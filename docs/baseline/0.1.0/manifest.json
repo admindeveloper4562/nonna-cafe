@@ -1,0 +1,120 @@
+{
+  "manifest_version": "0.1.0",
+  "specification_version": "0.1.0",
+  "date": "2026-11-26",
+  "state": "frozen-by-project-policy",
+  "normalization": "Notion fetch content body only; UTF-8, CRLF to LF, trailing whitespace removed at end of document, one final LF. Original Notion markup and Mermaid blocks preserved.",
+  "files": [
+    {
+      "path": "00-PROJECT_CHARTER.md",
+      "document_version": "0.1.0",
+      "blob_sha": "2222634a5e2fae3c410d80430464d8c0eb10f76e",
+      "sha256": "ce77aa4f7f8e6982648fcdc1fcd2fcdfc3a307d50560c9b972ddb0f2ed443a60",
+      "bytes": 4679,
+      "words": 626,
+      "notion_page_id": "4246d0ef-3a02-8150-a577-f65da34c8993"
+    },
+    {
+      "path": "01-GOVERNANCE.md",
+      "document_version": "0.1.0",
+      "blob_sha": "46f65a179e08943fed632c7ced9037c810f7e709",
+      "sha256": "edc977d81f3c541905915a52ab927226687775631a32af55acc613f32aee092c",
+      "bytes": 152315,
+      "words": 20808,
+      "notion_page_id": "4246d0ef-3a02-813e-9402-cd406def9daa"
+    },
+    {
+      "path": "02-PRD.md",
+      "document_version": "0.1.0",
+      "blob_sha": "051e6b6f9ae8f34cef834934e4b47fa774db20dc",
+      "sha256": "82a4bee1b192147fc299a51812c05bf24421b29f3d4d2762db15ca5bf3feffb0",
+      "bytes": 150805,
+      "words": 20678,
+      "notion_page_id": "4246d0ef-3a02-81e6-936b-e31830c01b9f"
+    },
+    {
+      "path": "03-ARCHITECTURE.md",
+      "document_version": "0.1.0",
+      "blob_sha": "9dfc66b168b7e5cbe48ca9d8decc932e74200447",
+      "sha256": "3b371cb57b7f649500d2507d593089013266e84b059f2fa702a2119d7adca46b",
+      "bytes": 142686,
+      "words": 19253,
+      "notion_page_id": "4246d0ef-3a02-81e7-aa6b-ebda9cbc386e"
+    },
+    {
+      "path": "04-TECHNICAL.md",
+      "document_version": "0.1.0",
+      "blob_sha": "44fceb3f9431c124cadda4c30fbe12886df4da35",
+      "sha256": "d85b9bfe98b1e4c08c410d54ba6cd494fe18a871b38dbcb478d9a5db9b0087d2",
+      "bytes": 180934,
+      "words": 24225,
+      "notion_page_id": "4246d0ef-3a02-8168-84e2-c8528884561c"
+    },
+    {
+      "path": "05-API_DATA.md",
+      "document_version": "0.1.0",
+      "blob_sha": "8351793051c56bd03bf3a906bdcc3213d2c07a66",
+      "sha256": "1b69b9bd8b35763ca8ac975c356714b854d7a5fbfeb5064d5666f37aaab31bc3",
+      "bytes": 152714,
+      "words": 20952,
+      "notion_page_id": "4246d0ef-3a02-8170-8b9d-f74ea47a8857"
+    },
+    {
+      "path": "06-DESIGN_MOTION_LOCALIZATION.md",
+      "document_version": "0.1.0",
+      "blob_sha": "68696bab21d6739505e832e834b4e4d755b7369b",
+      "sha256": "8c978d042e542839daff1141a9ffb9eca1511be949aca771b0d2146b9748222a",
+      "bytes": 118003,
+      "words": 16207,
+      "notion_page_id": "4246d0ef-3a02-816e-bc59-e034c6f85388"
+    },
+    {
+      "path": "07-MEDIA.md",
+      "document_version": "0.1.0",
+      "blob_sha": "bb92e6ed821075d96ff52e119733948bd6719da8",
+      "sha256": "80d8530751a24a95938b14b95a673a91cf4ab7beaf1770dba1686743c935c9c7",
+      "bytes": 117788,
+      "words": 16086,
+      "notion_page_id": "4246d0ef-3a02-81f2-a85e-f64ece889ba7"
+    },
+    {
+      "path": "08-SECURITY_PRIVACY.md",
+      "document_version": "0.1.0",
+      "blob_sha": "4118aae91889a465ff6c94ad3212e91117393cfb",
+      "sha256": "d6b4af93566dd72a65f9326f2a3c68d0071544dd5cb9c61824ee11e4212da926",
+      "bytes": 122762,
+      "words": 16737,
+      "notion_page_id": "4246d0ef-3a02-813b-b299-c5f310b3f982"
+    },
+    {
+      "path": "09-QA_RELEASE_RECOVERY_IPAD.md",
+      "document_version": "0.1.0",
+      "blob_sha": "3985d4baf34494a3753d6350548373271c54a2e4",
+      "sha256": "072060c40deb8677e0f0ba4d37306b46825fc6baa4993c70e34d8af5ff2f225d",
+      "bytes": 139290,
+      "words": 18744,
+      "notion_page_id": "4246d0ef-3a02-81a7-9b5d-e8e11e7ab176"
+    },
+    {
+      "path": "10-MARKETING_BI.md",
+      "document_version": "0.1.0",
+      "blob_sha": "6f25d43ecdc5022a4eb7e432c09fb188321a413c",
+      "sha256": "6d9cb9777f4a93ff191247fa59d3c16a4b3b89d39b98aebcba55b292a352bc79",
+      "bytes": 131563,
+      "words": 17717,
+      "notion_page_id": "4246d0ef-3a02-8117-a72f-c4e47702aef2"
+    },
+    {
+      "path": "11-DELIVERY_AGENT_ACCEPTANCE.md",
+      "document_version": "0.1.0",
+      "blob_sha": "a9211e03e07caed0f8eed23effc4ae5104874190",
+      "sha256": "901d256c1d55baf2b3970a41c81f40bfb3e2dbf1eb5a96c60c6c1b295320e8a5",
+      "bytes": 134219,
+      "words": 18043,
+      "notion_page_id": "4246d0ef-3a02-81c5-a557-fdd031a26ac0"
+    }
+  ],
+  "visuals": "Reconstructed portable SVG overviews, not byte-identical exports of the embedded Notion attachments; originals could not be retrieved through connector. Original embed references and Mermaid source remain in archived text.",
+  "notion_lock_status": "Notion connector does not expose physical page-lock action; owner must lock in UI.",
+  "owner_acceptance": "pending restaurant owner acceptance; specification freeze requested by project sponsor."
+}

@@ -1,0 +1,21 @@
+name: Verify frozen NONNA specification v0.1.0
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Verify frozen content checksums
+        run: python3 scripts/verify-baseline.py
+      - name: Reject changes to the frozen baseline on pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --exit-code "$BASE_SHA" HEAD -- docs/baseline/0.1.0 scripts/verify-baseline.py .github/workflows/verify-specification.yml
