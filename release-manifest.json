@@ -1,0 +1,30 @@
+{
+  "manifestVersion": "0.1.1",
+  "applicationVersion": "0.1.0",
+  "status": "unreleased-candidate",
+  "targetMilestone": "0.2.0",
+  "specificationBaseline": {
+    "version": "0.1.0",
+    "commit": "a51150f149b158ae857364906bae95f30040082e",
+    "path": "docs/baseline/0.1.0/",
+    "immutable": true
+  },
+  "source": {
+    "branch": "feature/INIT-001-engineering-foundation",
+    "checkpointCommit": "af6418877e20d7a9313609ba1b05ba094bb02275"
+  },
+  "qualification": {
+    "baselineIntegrity": "verified; 12 frozen specification documents",
+    "npmInstallPolicy": "strict reviewed allowlist; no unreviewed scripts",
+    "reproducibleInstall": "npm ci passed during INIT-001; lockfile unchanged in Phase 2",
+    "lint": "passed",
+    "typecheck": "passed",
+    "unitTests": "9 passed",
+    "browserTests": "8 passed; local real hero derivative assertion enabled",
+    "accessibility": "axe reported no violations at 1440x900 and 390x844",
+    "productionBuild": "passed; client entry 501.77 kB minified / 156.97 kB gzip, non-blocking Vite size warning",
+    "visualMilestone": "five requested viewport simulations and full-page capture visually reviewed",
+    "ownerAcceptance": "pending",
+    "productionDeployment": "not-authorized"
+  }
+}

@@ -1,47 +1,33 @@
-# Persistent task registry
+# Project task register
 
-Baseline: **docs/baseline/0.1.0** (frozen)
-Application candidate: **0.1.0** (unreleased)
-Updated: 2026-11-27
+Document version: 0.1.1
 
-## Completed task
+Application version: 0.1.0 (checkpointed; unreleased)
 
-| ID | Status | Branch | Scope | Specification references |
-| --- | --- | --- | --- | --- |
-| INIT-001 | Complete — local candidate | feature/INIT-001-engineering-foundation | Repository contract and task tracking; reproducible npm policy; React/Vite app scaffold; Cloudflare Worker API foundation; shared tokens and UI link; Thai-first concept homepage | GOV-001–003; NONNA-SPEC-04 §§1–3; NONNA-SPEC-06 §§6.01–6.03; NONNA-SPEC-11 D2, WP-01/WP-02, §§11.21–11.22 |
+Specification baseline: 0.1.0 (immutable)
 
-### Acceptance evidence
+`docs/implementation/tasks.json` is the machine-readable source of task state, dependencies, requirement traceability, acceptance criteria, and verification evidence. This file summarizes it for contributors. Update both in the same change.
 
-- [x] Frozen baseline hashes remain valid.
-- [x] npm ci succeeds using the locked Node/npm versions and the project install-script allowlist.
-- [x] Worker health and unknown API routes return stable JSON responses.
-- [x] Typecheck, focused tests, and production build pass.
-- [x] Homepage is Thai-first, responsive, keyboard operable, honors reduced motion, and retains essential content without JavaScript.
-- [x] Concept artwork and unapproved business details are clearly disclosed.
+## Delivery work packages
 
-### Verification log
+| Package | Frozen scope | Current mapping |
+| --- | --- | --- |
+| WP-01 | Governance, architecture, CI, environments | FOUNDATION-001–005 |
+| WP-02 | Public UI, design system, multilingual content and menu | DESIGN-001–003, WEB-001–004, I18N-001, SEO-001 |
+| WP-03 | CMS and rights-managed media | MEDIA-001–003; CMS remains future work |
+| WP-04 | Reservations, staff roles, feedback | No Phase 2 live workflow; owner policy and identity inputs remain open |
+| WP-05 | Campaign/content planner, attribution, reporting | Deferred beyond this visual and engineering milestone |
+| WP-06 | Hardening, QA, backup/restore, deployment and iPad runbook | QA-001; deployment, restore and physical iPad gates remain future work |
 
-Date: 2026-11-27. Environment: Node 24.22.3, npm 11.19.1, local Cloudflare Vite/Workerd, headless Chromium.
+## Active execution order
 
-- npm ci: passed using the existing lockfile; 392 packages installed, 0 audit findings. npm reported the unrelated deprecation notice for node-domexception@1.0.0.
-- npm install-scripts ls: no packages with unreviewed install scripts.
-- npm run typecheck: passed.
-- npm test: 1 file, 2 tests passed.
-- npm run build: passed; generated Worker config points to the client assets and runs the Worker first for /api/*.
-- npm run verify:baseline: verified all 12 frozen documents.
-- Local browser: homepage and Worker health returned 200; mobile menu opened and closed with Escape; no horizontal overflow; reduced-motion mode removed animation; essential no-JavaScript fallback rendered.
-- Axe WCAG 2.1 A/AA scan: no violations at desktop or mobile viewport sizes.
-- git diff --check: passed.
+The registry follows the directive order: FOUNDATION-001–005, MEDIA-001–003, DESIGN-001–003, WEB-001–004, I18N-001, SEO-001, QA-001. Do not mark a task complete without matching evidence. Keep deferred operational work in its package and do not imply release acceptance.
 
-Browser interaction checks used Chromium only. Firefox, WebKit, physical iPad workflows, staging, and production were not qualified.
+## Current evidence and owner gates
 
-### Open owner dependencies
-
-- Official logo, current approved menu and prices, exact address and hours, booking/contact channels, current venue photography, and usage rights.
-- Owner review of Thai copy, visual direction, privacy/retention policy, and reservation workflow.
-
-These dependencies block production use and factual marketing claims. The local concept is not approved for staging or production until the required evidence and approvals exist.
-
-## Next gate
-
-Replace concept artwork and copy only from owner-approved sources. Confirm contact, menu, location, and booking facts before implementing live links, forms, or reservations. Create a new task ID and record the supplied evidence before starting that work.
+- The initial implementation is checkpointed at `af6418877e20d7a9313609ba1b05ba094bb02275` on `feature/INIT-001-engineering-foundation`.
+- The frozen baseline verifier covers all 12 documents under `docs/baseline/0.1.0/`.
+- Sponsor commercial-use confirmation is recorded separately in `docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md`.
+- Restaurant-owner publication acceptance, venue accuracy, individual-image restrictions, menu and contact details remain separate gates.
+- All directed Phase 2 implementation tasks have local verification evidence; WP-02/WP-03 still have owner/CMS residual scope and WP-06 retains operational gates. The 0.2.0 milestone is not released.
+- For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).

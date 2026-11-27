@@ -1,0 +1,9 @@
+/* Generated from src/media/manifest.json; keeps per-photo crops compatible with the self-only style CSP. */
+.focal-50-50 { object-position: 50% 50%; }
+@media (max-width: 680px) {
+  .focal-mobile-26-50 { object-position: 26% 50%; }
+  .focal-mobile-50-50 { object-position: 50% 50%; }
+  .focal-mobile-52-50 { object-position: 52% 50%; }
+  .focal-mobile-64-50 { object-position: 64% 50%; }
+  .focal-mobile-76-50 { object-position: 76% 50%; }
+}

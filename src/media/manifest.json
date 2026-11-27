@@ -1,0 +1,1266 @@
+{
+  "schemaVersion": "0.1.0",
+  "archiveVersion": "0.1.0",
+  "archiveName": "NONNA-MEDIA-PRODUCTION-v0.1.0.zip",
+  "archiveSha256": "d663c5f37c4e93dea9ff10e0df15492a0d2d3a731afed2e926b226e1f12eb751",
+  "collectionSelectedCount": 60,
+  "rightsDecision": "docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md",
+  "assets": [
+    {
+      "id": "FB-000012",
+      "sourceAssetId": "NONNA-FB-000012",
+      "placement": "Homepage primary daytime hero",
+      "alt": {
+        "th": "ภาพมุมสูงของกลุ่มอาคารและพื้นที่สีเขียวริมทุ่งนา",
+        "en": "Aerial view of buildings and green fields."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=560875729414834&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000012.jpg",
+        "sha256": "37145ae12a6f2340ba7e7bfb56688dca841f11c640ce3a208f84caa60fd05c00",
+        "width": 2048,
+        "height": 1261
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/01-NONNA-FB-000012-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 43008,
+          "sha256": "fdb9c52819b49fa754b35c3473388fcaf9e7c2bd61213965d96074b089ec6714"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/01-NONNA-FB-000012-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 108526,
+          "sha256": "76dbfff49a28797efc58c9689d3b71964008b094e0fbf5f59e73316735bbc6c7"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/01-NONNA-FB-000012-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 309840,
+          "sha256": "d56b455b6d1bbe11d941847cc4e25cba98eaa7262c781a2f5c67b27ef6c3636c"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/01-NONNA-FB-000012-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 692242,
+          "sha256": "e07e6e7aaa2ba58f3e283a43dccb978039f4f9ede23aff5635c3fc13850463e6"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/01-NONNA-FB-000012-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000012/avif/01-NONNA-FB-000012-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 214599,
+          "sha256": "b74f4725135c47aa0df971449350894e8568d3d87217bf5f1a175087bf18eb14"
+        }
+      ]
+    },
+    {
+      "id": "FB-000020",
+      "sourceAssetId": "NONNA-FB-000020",
+      "placement": "Nonna After Dark hero",
+      "alt": {
+        "th": "อาคารไม้สว่างท่ามกลางสวนในยามค่ำคืน",
+        "en": "A warmly lit timber building surrounded by a garden at night."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=2549692005307545&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000020.jpg",
+        "sha256": "80a9109e9a63f2111f1d2009d28a5ba67903052a2d22406e802e0e2dc0de3390",
+        "width": 2048,
+        "height": 1365
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "Uncertain",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.52,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/02-NONNA-FB-000020-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000020/mobile/02-NONNA-FB-000020-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 853,
+          "bytes": 79404,
+          "sha256": "722ebdf8542fd8e310b16497935eea4948145252e4d092a2b0b0da16527b7eaf"
+        },
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/02-NONNA-FB-000020-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000020/mobile/02-NONNA-FB-000020-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 1365,
+          "bytes": 164114,
+          "sha256": "86679af05a49ae79180f38adaf5636c43014c14740f5e66bef3681a4417ff177"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/02-NONNA-FB-000020-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 33688,
+          "sha256": "7cca8707fdac17717fde4b1bfaa03388d68d4543b9fee3a3a3efce1d62ef2936"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/02-NONNA-FB-000020-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 80256,
+          "sha256": "d120f717ea72b5c4c82142068d8dfcd4f8728d19995b02727a9dfcd639e25b20"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/02-NONNA-FB-000020-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 188810,
+          "sha256": "9463222a338c4f4391a3c5c897e4cde53d89d0c7bfbb85317ec315b3cb7f4dc2"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/02-NONNA-FB-000020-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 341816,
+          "sha256": "2acd199772c8b71ab46dfc1a6c1ab8e8d09fcc9e9a91327aa67e33a7d760b7e9"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/02-NONNA-FB-000020-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000020/avif/02-NONNA-FB-000020-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 141707,
+          "sha256": "9a0f159cfc7675296bff0eb7b6cbf5c477c1cd86344b6592fe1cc5c1a30a8b88"
+        }
+      ]
+    },
+    {
+      "id": "FB-000015",
+      "sourceAssetId": "NONNA-FB-000015",
+      "placement": "Alternate daytime hero",
+      "alt": {
+        "th": "แนวทางเดินและแปลงสีเขียวที่เห็นจากมุมสูง",
+        "en": "Paths and green plots viewed from above."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=3164912733785466&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000015.jpg",
+        "sha256": "936d3cb5f445f268ddac415ec4387a74ead6b746fa7282055a7a6edf321fd22c",
+        "width": 2048,
+        "height": 1152
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/03-NONNA-FB-000015-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 41154,
+          "sha256": "243370439b0866d5cd51c94d049457f7b345bb6dfbe773cdb82d4400a9b1bc43"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/03-NONNA-FB-000015-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 102236,
+          "sha256": "870af0c4e888a05a93b2da7828b66a637056bd23efb8caec3b5c28095823e815"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/03-NONNA-FB-000015-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 283704,
+          "sha256": "81015aef6401c128a5a5b939be8b3c9cf38ae002c9b233e8e10c425c0df3553b"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/03-NONNA-FB-000015-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 603486,
+          "sha256": "dcc248d71ff503f5839c3bb976c1f48a9ab5d9fac317b2efa69868d4932fdb50"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/03-NONNA-FB-000015-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000015/avif/03-NONNA-FB-000015-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 202163,
+          "sha256": "7100e66e13a297667b7e7c65450731a970c8426a9ffd0841544412d3a8a62d83"
+        }
+      ]
+    },
+    {
+      "id": "FB-000022",
+      "sourceAssetId": "NONNA-FB-000022",
+      "placement": "Evening hero / mobile priority",
+      "alt": {
+        "th": "ด้านหน้าอาคารไม้สว่างใต้ท้องฟ้าสีน้ำเงินยามเย็น",
+        "en": "A lit timber frontage beneath a deep blue evening sky."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=2444850205791726&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000022.jpg",
+        "sha256": "0fdb2206b750596544dc24752bf7771baec6c76358e201ae9f56d1a903f3322d",
+        "width": 2048,
+        "height": 1362
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/04-NONNA-FB-000022-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000022/mobile/04-NONNA-FB-000022-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 853,
+          "bytes": 49400,
+          "sha256": "71698dd5a12002208d582c71fa4a3df18ee0ef81a5b832269a2d5ddd3cefaaac"
+        },
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/04-NONNA-FB-000022-766w.webp",
+          "key": "v0.1.0/NONNA-FB-000022/mobile/04-NONNA-FB-000022-766w.webp",
+          "format": "webp",
+          "width": 766,
+          "height": 1362,
+          "bytes": 95810,
+          "sha256": "d91818f5169142b976aa1838e3a7d8c54f931aeb5702a9922071919765ea1f4b"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/04-NONNA-FB-000022-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 29664,
+          "sha256": "8f46d136daf9020199852a3dec85c6863a637abea69c3b9ae7e3f28e54bd50f7"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/04-NONNA-FB-000022-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 65476,
+          "sha256": "6a662fdb9c1426214518bc4d578e80549886b43e86ac79b47d3edf7bc9a9227d"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/04-NONNA-FB-000022-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 134394,
+          "sha256": "762f190d78d6c63c9762cefa6aab64927ec99e39765f31917124782cedc68e2a"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/04-NONNA-FB-000022-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 229186,
+          "sha256": "4ede6f903eae50d36008447ed2ae3dcef3cca4057cc6a80b181ccf5d05ee9602"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/04-NONNA-FB-000022-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000022/avif/04-NONNA-FB-000022-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 107959,
+          "sha256": "a784a99fc3f0ae3d48d466cb2e4f2f7622adf31f88f2b9cb5f3b9e509d445a36"
+        }
+      ]
+    },
+    {
+      "id": "FB-000024",
+      "sourceAssetId": "NONNA-FB-000024",
+      "placement": "Experiences hero",
+      "alt": {
+        "th": "แนวทางเดินคดเคี้ยวผ่านทุ่งสีเขียว มองจากมุมสูง",
+        "en": "Winding paths through green fields seen from above."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=2436854213257992&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000024.jpg",
+        "sha256": "d145cd2a1db3ccdc45203aedc8f7c2cd9ee5841e4a9f90d5fc435cda6a98b701",
+        "width": 1920,
+        "height": 1080
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/05-NONNA-FB-000024-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 33788,
+          "sha256": "9b3ae5cbca05f7f9fe2c1bcc6accc9d28e62a6460ee227e909c01ff43e7846cf"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/05-NONNA-FB-000024-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 74646,
+          "sha256": "7031300702167333f205139d5cd47132844d4c7883606ac3d11feb71ac7cc1c1"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/05-NONNA-FB-000024-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 151524,
+          "sha256": "4730680efdb00133e751abc8be2d25547fb29b7150c51736867c502e88ce9121"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/05-NONNA-FB-000024-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 240848,
+          "sha256": "260de27582287bea2735831db42c74456ab05e6be6ab640e0f84edcbbafd60ad"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/05-NONNA-FB-000024-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000024/avif/05-NONNA-FB-000024-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 127562,
+          "sha256": "478cc7f920809223d3fc7a88d740844edf76255c449c64b23d1c236e7c70e0c2"
+        }
+      ]
+    },
+    {
+      "id": "FB-000025",
+      "sourceAssetId": "NONNA-FB-000025",
+      "placement": "Our Story hero",
+      "alt": {
+        "th": "อาคารไม้ยามพลบค่ำและผู้มาเยือนบริเวณทางเข้า",
+        "en": "Timber building at dusk with visitors near the entrance."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=2430249813918432&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000025.jpg",
+        "sha256": "c07f9d8be38b5c25d9a5755a10fdc2fe3e9d18612dc3c8a008417b8242453282",
+        "width": 2048,
+        "height": 1365
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "Uncertain",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/06-NONNA-FB-000025-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000025/mobile/06-NONNA-FB-000025-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 853,
+          "bytes": 40252,
+          "sha256": "3baeae0f6f3e316ba9db57f431113872d9b3d3289f98aa921ab43621aba66ae9"
+        },
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/06-NONNA-FB-000025-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000025/mobile/06-NONNA-FB-000025-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 1365,
+          "bytes": 70132,
+          "sha256": "ebc08d5391bca0e4292bb4e62e8bf2254d9124232a1260225c6677860baefdc0"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/06-NONNA-FB-000025-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 24822,
+          "sha256": "95390ebc8b57c07dcaa7121f5ba916ad98820a03b34d8a135eca14e93f448d03"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/06-NONNA-FB-000025-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 47032,
+          "sha256": "2d7a1ebb2979581280c56473b8b14af1648a37f1981770551151e4d53675011a"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/06-NONNA-FB-000025-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 88540,
+          "sha256": "c738d0ac9bd83b863db08b3f33ee05fef33a649992e85f3b5b1cbd885cb40a8b"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/06-NONNA-FB-000025-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 144176,
+          "sha256": "61cfc0d1401ff4c543ea691ee4e7b35a5e065c1a0b4b93bdd6e9a6200e2acee0"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/06-NONNA-FB-000025-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000025/avif/06-NONNA-FB-000025-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 77812,
+          "sha256": "d6950dbe0559aab1bcde96b7643df9ed8f61807de3a41d8b07c7886481c42009"
+        }
+      ]
+    },
+    {
+      "id": "FB-000071",
+      "sourceAssetId": "NONNA-FB-000071",
+      "placement": "Evening editorial banner",
+      "alt": {
+        "th": "ของประดับไฟเหนือทุ่งนาในช่วงพลบค่ำ",
+        "en": "Decorative lights above a field at dusk."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo.php?fbid=1275891644579902&set=pb.100064772345712.-2207520000&type=3",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000071.jpg",
+        "sha256": "f6ec7af97f52567aeb7a750700cd46181439d61abeb92e86e2abdcdfeef93055",
+        "width": 2048,
+        "height": 1362
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "Uncertain",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/07-NONNA-FB-000071-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 23634,
+          "sha256": "4027be6c3cb300e0216b6776f29660a1453cb26a56b2c70ecd666d8a8f761cae"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/07-NONNA-FB-000071-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 48742,
+          "sha256": "b49e7d1978fae5595856854dfc491675eaffcc16cf72a622481a10626776be2c"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/07-NONNA-FB-000071-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 99306,
+          "sha256": "243ad2e8f08d00c371154796042e7e8f828f012b232f62bc339df3838dbc8be0"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/07-NONNA-FB-000071-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 168050,
+          "sha256": "8be8e64f4653465b491cdf0bcdf68c576cf8fc161cb58e9dd7ca00fda8b1ee79"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/07-NONNA-FB-000071-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000071/avif/07-NONNA-FB-000071-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 84783,
+          "sha256": "f8c3d5036e4b3a1e38e5e7cb490219a9b6559ded00bc4cdb9d75c8d698a5eb8a"
+        }
+      ]
+    },
+    {
+      "id": "FB-000014",
+      "sourceAssetId": "NONNA-FB-000014",
+      "placement": "Day-to-night transition",
+      "alt": {
+        "th": "ศาลาเปิดไฟข้างผืนนาและแหล่งน้ำ",
+        "en": "A lit pavilion beside water and green fields."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=3257121337897938&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000014.jpg",
+        "sha256": "6216b1c809de93e1c72c6846efadece2498d907f2ea3749cbf38e961356f7c2e",
+        "width": 1776,
+        "height": 1184
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "Uncertain",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.76,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/08-NONNA-FB-000014-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000014/mobile/08-NONNA-FB-000014-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 853,
+          "bytes": 46842,
+          "sha256": "45748923d7fe28d4e6048e2c53ec15e105b97efb9c844a290990940c73c80776"
+        },
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/08-NONNA-FB-000014-666w.webp",
+          "key": "v0.1.0/NONNA-FB-000014/mobile/08-NONNA-FB-000014-666w.webp",
+          "format": "webp",
+          "width": 666,
+          "height": 1184,
+          "bytes": 69766,
+          "sha256": "37024837b38d0bca6d1153a7f002a60ca2f7ccfed22369c99f55accf1d6a6f82"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/08-NONNA-FB-000014-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 25800,
+          "sha256": "52496f7616920f9e4fa4a1c2764de7ebab2346f88b471196383a533ce33105fc"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/08-NONNA-FB-000014-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 51724,
+          "sha256": "6c0c57cbba4720be9e3c64661f3fdf5b3d1f98edfb498fce1dc1a9c76afb4a33"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/08-NONNA-FB-000014-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 98122,
+          "sha256": "3b333a7a47087c96cf3ee06d56d5001196a8bac0ea36b4dad4e10f81aa5163c4"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/08-NONNA-FB-000014-1776w.webp",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-1776w.webp",
+          "format": "webp",
+          "width": 1776,
+          "height": 999,
+          "bytes": 147672,
+          "sha256": "bbf96185032f42bb628ad657dfa1b3d01739e77f44105d34021d3a2f84483f41"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/08-NONNA-FB-000014-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000014/avif/08-NONNA-FB-000014-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 86191,
+          "sha256": "424740bceb50db80359296667c44666a5ab08d290e79eec021ccb07926515c05"
+        }
+      ]
+    },
+    {
+      "id": "FB-000036",
+      "sourceAssetId": "NONNA-FB-000036",
+      "placement": "Dining experience hero",
+      "alt": {
+        "th": "ระเบียงที่นั่งริมทุ่งสีเขียว",
+        "en": "Terrace seating beside green fields."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo.php?fbid=1542495567919507&set=pb.100064772345712.-2207520000&type=3",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000036.jpg",
+        "sha256": "5dbe149027730e2a261496e403f9302fed777ee10ac9655e447426d7db782768",
+        "width": 1500,
+        "height": 999
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "Uncertain",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.501
+        },
+        "mobile": {
+          "x": 0.26,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/09-NONNA-FB-000036-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000036/mobile/09-NONNA-FB-000036-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 853,
+          "bytes": 110486,
+          "sha256": "d169a53cf1cae427990bf1fe8a5b4b4c5a73aa4a1cd2d7a4957432dad7e8c127"
+        },
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/09-NONNA-FB-000036-562w.webp",
+          "key": "v0.1.0/NONNA-FB-000036/mobile/09-NONNA-FB-000036-562w.webp",
+          "format": "webp",
+          "width": 562,
+          "height": 999,
+          "bytes": 135848,
+          "sha256": "45e054e6bd54207e2d91be6e6b083dfaca480b2ba283281cc22ea32f17ec146f"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/09-NONNA-FB-000036-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 41036,
+          "sha256": "8966f176b60215b3be7f3ff3925ad961314439801c0e9dbb80f9f975f9993e35"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/09-NONNA-FB-000036-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 96952,
+          "sha256": "f1b3641bd6995e6103edf82e2221a4f72648ec68d387a8127762e94f84e27add"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/09-NONNA-FB-000036-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 223988,
+          "sha256": "3ec8d5a85d0a5fcad16ced7868c60f1a411bda8b9aebaf181a347e8670fafd36"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/09-NONNA-FB-000036-1500w.webp",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-1500w.webp",
+          "format": "webp",
+          "width": 1500,
+          "height": 844,
+          "bytes": 288530,
+          "sha256": "515aaacc53afa31379232ec30c96678045265126596eb132c85cda8dfbd3d6be"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/09-NONNA-FB-000036-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000036/avif/09-NONNA-FB-000036-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 720,
+          "bytes": 155632,
+          "sha256": "5d76542fed27a3a55769438cf6f79434555c046358e5781e16722d3be9a53e93"
+        }
+      ]
+    },
+    {
+      "id": "IG-000083",
+      "sourceAssetId": "NONNA-IG-000083",
+      "placement": "Golden-hour editorial alternate",
+      "alt": {
+        "th": "แสงอาทิตย์ต่ำส่องผ่านสวนและทุ่งนา",
+        "en": "Low sunlight across a garden and fields."
+      },
+      "source": {
+        "platform": "Instagram",
+        "postUrl": "https://www.instagram.com/p/CNMiE3bnzsz/",
+        "originalFilename": "02-ORIGINALS/INSTAGRAM/NONNA-IG-000083.jpg",
+        "sha256": "5c5efd0581fef22ded890e028639045f0bbfc7bab70b10e22976501f626290df",
+        "width": 1080,
+        "height": 810
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.64,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "sourcePath": "web/hero-mobile/10-NONNA-IG-000083-456w.webp",
+          "key": "v0.1.0/NONNA-IG-000083/mobile/10-NONNA-IG-000083-456w.webp",
+          "format": "webp",
+          "width": 456,
+          "height": 811,
+          "bytes": 41128,
+          "sha256": "2076d1cefec04c7448270bbb6e691f710f52ad41c2ea7ad3d8855e803ac323e8"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/10-NONNA-IG-000083-480w.webp",
+          "key": "v0.1.0/NONNA-IG-000083/desktop/10-NONNA-IG-000083-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 24294,
+          "sha256": "866881e7a175cc25fff2ce4e3d935b5c2c5d07cc2ebedf05da0934dbabd72161"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/10-NONNA-IG-000083-768w.webp",
+          "key": "v0.1.0/NONNA-IG-000083/desktop/10-NONNA-IG-000083-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 432,
+          "bytes": 57600,
+          "sha256": "263239066bf6ca895ac623f4b84ec4cc476f14b759bf2c1856cee9526d4197eb"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/01-hero/10-NONNA-IG-000083-1080w.webp",
+          "key": "v0.1.0/NONNA-IG-000083/desktop/10-NONNA-IG-000083-1080w.webp",
+          "format": "webp",
+          "width": 1080,
+          "height": 608,
+          "bytes": 104242,
+          "sha256": "280f1132c1d313bd6008c05239fff06a56300a1f5f090441e86d3c7b55789fbd"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/01-hero/10-NONNA-IG-000083-1080w.avif",
+          "key": "v0.1.0/NONNA-IG-000083/avif/10-NONNA-IG-000083-1080w.avif",
+          "format": "avif",
+          "width": 1080,
+          "height": 608,
+          "bytes": 81669,
+          "sha256": "344ae5fa195bb81738b62c5511ab5885681d67633bb4bcd5106fd326a1db36f7"
+        }
+      ]
+    },
+    {
+      "id": "FB-000011",
+      "sourceAssetId": "NONNA-FB-000011",
+      "placement": "Menu overview",
+      "alt": {
+        "th": "อาหารหลายจานจัดวางบนโต๊ะ มองจากด้านบน",
+        "en": "Several dishes arranged on a table, viewed from above."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo/?fbid=773173334851738&set=a.560875732748167",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000011.jpg",
+        "sha256": "262d89b4cde0b308e1c2dc601c3d624f6375a4b82d2faddbfcb73586da9b7f0b",
+        "width": 1478,
+        "height": 1108
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "Uncertain",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/01-NONNA-FB-000011-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 360,
+          "bytes": 52142,
+          "sha256": "ba5ed0f3a5c600eccc62c675539f6fdd86767aacbe6f55576a502dbe98874ce4"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/01-NONNA-FB-000011-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 576,
+          "bytes": 113472,
+          "sha256": "36c84c31178a9ba72aafb9bb294605d5c90fb8786fa9d7e0c445baa4f54da484"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/01-NONNA-FB-000011-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 960,
+          "bytes": 248876,
+          "sha256": "fb6f867c183e7537b7e88cdd00277a86e2d33671717c84e4545ed1aaeb12c26e"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/01-NONNA-FB-000011-1478w.webp",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-1478w.webp",
+          "format": "webp",
+          "width": 1478,
+          "height": 1108,
+          "bytes": 296360,
+          "sha256": "09eb5e7dd747d23f6910ab17ba804b726fc739cb3dfc08b8940a6986bef28d87"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/03-food-beverages-desserts/01-NONNA-FB-000011-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000011/avif/01-NONNA-FB-000011-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 960,
+          "bytes": 181187,
+          "sha256": "9b1c69d8671e140706e02be1254593c0b645fd8c384fdeeebf3cc523fee3a0f2"
+        }
+      ]
+    },
+    {
+      "id": "FB-000035",
+      "sourceAssetId": "NONNA-FB-000035",
+      "placement": "Menu candidate",
+      "alt": {
+        "th": "เนื้อย่างหั่นชิ้นพร้อมผักและถ้วยน้ำจิ้ม",
+        "en": "Sliced grilled meat with vegetables and dipping sauces."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo.php?fbid=1542499197919144&set=pb.100064772345712.-2207520000&type=3",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000035.jpg",
+        "sha256": "d889ae125ca5c0c2766ad68989881e95c318a366b705b641788a4bfab34fd389",
+        "width": 1569,
+        "height": 1044
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/07-NONNA-FB-000035-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 319,
+          "bytes": 41844,
+          "sha256": "0405cc83f2311225e4dc05f4c1a42569765203857a392af9904a06351ab8da11"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/07-NONNA-FB-000035-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 511,
+          "bytes": 83422,
+          "sha256": "f8d2f99929c79d8647a33c4569d8a41954492648974d2196f74b4521d6faa8ec"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/07-NONNA-FB-000035-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 852,
+          "bytes": 161346,
+          "sha256": "57bf3f12f8887bf4bc700c2264ea00b8fd1f8bb3fcb5e7da00619e576295f5b5"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/07-NONNA-FB-000035-1569w.webp",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-1569w.webp",
+          "format": "webp",
+          "width": 1569,
+          "height": 1044,
+          "bytes": 195216,
+          "sha256": "03eb8fb2a2a7ee539171a99f058918f10b56812e2329dd8513794db43c78216c"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/03-food-beverages-desserts/07-NONNA-FB-000035-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000035/avif/07-NONNA-FB-000035-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 852,
+          "bytes": 126321,
+          "sha256": "7422a820799eb1e8eea19b364dc8e3c3ceeedb00934d19317ffd9abcda6d0721"
+        }
+      ]
+    },
+    {
+      "id": "IG-000025",
+      "sourceAssetId": "NONNA-IG-000025",
+      "placement": "Beverage feature",
+      "alt": {
+        "th": "เครื่องดื่มสีสันสองแก้วบนระเบียง",
+        "en": "Two colorful drinks on a terrace."
+      },
+      "source": {
+        "platform": "Instagram",
+        "postUrl": "https://www.instagram.com/p/CX0nowoP6Zw/",
+        "originalFilename": "02-ORIGINALS/INSTAGRAM/NONNA-IG-000025.jpg",
+        "sha256": "1f261cc8a7607ca13f348decee2bc4ad2a724e7229f656af55e227a2a45a4424",
+        "width": 1080,
+        "height": 1350
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/25-NONNA-IG-000025-480w.webp",
+          "key": "v0.1.0/NONNA-IG-000025/desktop/25-NONNA-IG-000025-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 600,
+          "bytes": 44322,
+          "sha256": "665eb5a61e5ce77aae307e95e82ea9fc61ff26b269d2d92bb86cf90d6d07af61"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/25-NONNA-IG-000025-768w.webp",
+          "key": "v0.1.0/NONNA-IG-000025/desktop/25-NONNA-IG-000025-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 960,
+          "bytes": 95984,
+          "sha256": "f4e81ff00b8c299f7fac6b3425b7e6a1b55930b45d23470e512fd4233f5cde7a"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/25-NONNA-IG-000025-1080w.webp",
+          "key": "v0.1.0/NONNA-IG-000025/desktop/25-NONNA-IG-000025-1080w.webp",
+          "format": "webp",
+          "width": 1080,
+          "height": 1350,
+          "bytes": 163830,
+          "sha256": "a34d1f536beff27a6fb4afd7fa12d252b488a3c5a2292f3b02dc7a37aadaf92d"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/03-food-beverages-desserts/25-NONNA-IG-000025-1080w.avif",
+          "key": "v0.1.0/NONNA-IG-000025/avif/25-NONNA-IG-000025-1080w.avif",
+          "format": "avif",
+          "width": 1080,
+          "height": 1350,
+          "bytes": 132291,
+          "sha256": "535cef9f8bd04ca3ff6d6c22eb9bf883712b23c02ac2bf34e95ce9250d8bd20d"
+        }
+      ]
+    },
+    {
+      "id": "FB-000041",
+      "sourceAssetId": "NONNA-FB-000041",
+      "placement": "Dessert feature",
+      "alt": {
+        "th": "เค้กตกแต่งด้วยสตรอว์เบอร์รี",
+        "en": "A cake decorated with strawberries."
+      },
+      "source": {
+        "platform": "Facebook",
+        "postUrl": "https://www.facebook.com/photo.php?fbid=1376945431141189&set=pb.100064772345712.-2207520000&type=3",
+        "originalFilename": "02-ORIGINALS/FACEBOOK/NONNA-FB-000041.jpg",
+        "sha256": "91ec20af5fe01535f871860a99b5ae5eb5be18e645f3cae899b0284a34206c05",
+        "width": 2048,
+        "height": 1362
+      },
+      "reviews": {
+        "commercialUse": "sponsor-confirmed-2026-11-27; owner publication acceptance pending",
+        "venue": "UNVERIFIED — owner review required",
+        "people": "No visible identifiable person at contact-sheet scale",
+        "watermark": "Not evident at contact-sheet scale"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/11-NONNA-FB-000041-480w.webp",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-480w.webp",
+          "format": "webp",
+          "width": 480,
+          "height": 319,
+          "bytes": 29578,
+          "sha256": "e23cbab22df88db5f35e4be1b988874e82935ce5e95eb6a8544492f04215afc8"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/11-NONNA-FB-000041-768w.webp",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-768w.webp",
+          "format": "webp",
+          "width": 768,
+          "height": 511,
+          "bytes": 57656,
+          "sha256": "db66e6090179eb042971771662b6a35c5ed60fc30832b694a78b84272afc9975"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/11-NONNA-FB-000041-1280w.webp",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-1280w.webp",
+          "format": "webp",
+          "width": 1280,
+          "height": 851,
+          "bytes": 116122,
+          "sha256": "b5bc2ddcad346d1354ab0aa253e8122070185f6ef56461edbb994c5406229f94"
+        },
+        {
+          "variant": "desktop",
+          "sourcePath": "web/03-food-beverages-desserts/11-NONNA-FB-000041-1920w.webp",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-1920w.webp",
+          "format": "webp",
+          "width": 1920,
+          "height": 1277,
+          "bytes": 202108,
+          "sha256": "bed7cad5f16b1239a10bb5f4600fda872f9d1fa8af22f67e050e00f94e4dc9e6"
+        },
+        {
+          "variant": "avif",
+          "sourcePath": "web-avif/03-food-beverages-desserts/11-NONNA-FB-000041-1280w.avif",
+          "key": "v0.1.0/NONNA-FB-000041/avif/11-NONNA-FB-000041-1280w.avif",
+          "format": "avif",
+          "width": 1280,
+          "height": 851,
+          "bytes": 99441,
+          "sha256": "a6d6b47cf96c12d41bdea22065428c16ae8c52c5e4ae73b4da8d31a2a695a54f"
+        }
+      ]
+    }
+  ]
+}

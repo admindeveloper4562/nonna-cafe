@@ -15,7 +15,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
-  "include": ["apps/web/src", "packages/ui/src", "src", "tests", "vite.config.ts", "vitest.config.ts"]
+  "include": ["apps/web/src", "packages/ui/src", "packages/contracts/src", "src", "tests", ".local/worker-configuration.d.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
 }

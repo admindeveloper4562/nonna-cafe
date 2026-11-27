@@ -20,3 +20,15 @@
 .static-fallback section {
   margin-top: 2rem;
 }
+
+.static-fallback nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.static-fallback a {
+  color: #263b2a;
+  text-underline-offset: 0.25rem;
+}

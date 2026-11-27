@@ -7,9 +7,18 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "typecheck": "npm run worker:types && tsc --noEmit",
     "test": "vitest run",
-    "verify:baseline": "python3 scripts/verify-baseline.py"
+    "test:e2e": "playwright test",
+    "verify:baseline": "python3 scripts/verify-baseline.py",
+    "setup:cloud": "bash scripts/codex-cloud-setup.sh",
+    "visual:capture": "node scripts/capture-visual-review.mjs",
+    "worker:types": "wrangler types .local/worker-configuration.d.ts",
+    "db:migrate:local": "wrangler d1 migrations apply nonna-local --local",
+    "db:fixtures:local": "wrangler d1 execute nonna-local --local --file=migrations/fixtures/0001-synthetic.sql",
+    "media:import": "python3 scripts/import-media.py",
+    "check": "npm run verify:baseline && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
   },
   "repository": {
     "type": "git",

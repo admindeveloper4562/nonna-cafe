@@ -1,0 +1,489 @@
+{
+  "registryVersion": "0.1.1",
+  "applicationVersion": "0.1.0",
+  "targetMilestone": "0.2.0",
+  "specificationBaseline": "0.1.0",
+  "updated": "2026-11-27",
+  "workPackages": [
+    {
+      "id": "WP-01",
+      "name": "Foundations",
+      "scope": "Governance, architecture, CI and environment separation",
+      "status": "complete",
+      "tasks": [
+        "FOUNDATION-001",
+        "FOUNDATION-002",
+        "FOUNDATION-003",
+        "FOUNDATION-004",
+        "FOUNDATION-005"
+      ],
+      "residualScope": []
+    },
+    {
+      "id": "WP-02",
+      "name": "Public experience",
+      "scope": "Public UI, design system, multilingual content and menu",
+      "status": "in_progress",
+      "tasks": [
+        "DESIGN-001",
+        "DESIGN-002",
+        "DESIGN-003",
+        "WEB-001",
+        "WEB-002",
+        "WEB-003",
+        "WEB-004",
+        "I18N-001",
+        "SEO-001"
+      ],
+      "residualScope": [
+        "Restaurant-approved menu content and factual operational details"
+      ]
+    },
+    {
+      "id": "WP-03",
+      "name": "CMS and media",
+      "scope": "CMS and rights-managed media",
+      "status": "in_progress",
+      "tasks": [
+        "MEDIA-001",
+        "MEDIA-002",
+        "MEDIA-003"
+      ],
+      "residualScope": [
+        "CMS authoring workflow",
+        "Restaurant-owner media publication acceptance"
+      ]
+    },
+    {
+      "id": "WP-04",
+      "name": "Reservations and feedback",
+      "scope": "Reservations, staff roles and feedback; requires owner policy and identity decisions",
+      "status": "deferred",
+      "tasks": [],
+      "residualScope": [
+        "Reservation, staff and feedback workflows require owner policy and identity decisions"
+      ]
+    },
+    {
+      "id": "WP-05",
+      "name": "Campaigns and reporting",
+      "scope": "Campaign/content planner, attribution and reporting",
+      "status": "deferred",
+      "tasks": [],
+      "residualScope": [
+        "Campaign planning, attribution and reporting remain outside this milestone"
+      ]
+    },
+    {
+      "id": "WP-06",
+      "name": "Hardening and operations",
+      "scope": "Hardening, QA, backup/restore, deployment and physical iPad runbook",
+      "status": "in_progress",
+      "tasks": [
+        "QA-001"
+      ],
+      "residualScope": [
+        "Physical iPad UAT",
+        "Backup/restore and operational release runbooks"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "FOUNDATION-001",
+      "workPackage": "WP-01",
+      "title": "Checkpoint the verified INIT-001 foundation",
+      "status": "complete",
+      "dependsOn": [],
+      "requirements": [
+        "NONNA-SPEC-01",
+        "NONNA-SPEC-11 WP-01"
+      ],
+      "acceptance": [
+        "Create a local checkpoint without private or machine-specific files",
+        "Record the exact commit and preserve the frozen baseline"
+      ],
+      "evidence": [
+        "af6418877e20d7a9313609ba1b05ba094bb02275"
+      ]
+    },
+    {
+      "id": "FOUNDATION-002",
+      "workPackage": "WP-01",
+      "title": "Persistent records and Codex Cloud handover",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §1",
+        "NONNA-SPEC-11 D1, WP-01"
+      ],
+      "acceptance": [
+        "Maintain versioned status, changelog, registry, decisions, blockers and evidence",
+        "Document portable cloud setup and open owner gates"
+      ],
+      "evidence": [
+        "AGENTS.md",
+        "TASKS.md",
+        "STATUS.md",
+        "docs/implementation/tasks.json",
+        "docs/implementation/CODEX_CLOUD.md"
+      ]
+    },
+    {
+      "id": "FOUNDATION-003",
+      "workPackage": "WP-01",
+      "title": "Verify npm install-script policy and lockfile reproducibility",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §1"
+      ],
+      "acceptance": [
+        "Strict allowlist contains only reviewed scripts",
+        "Clean install is reproducible from the committed lockfile"
+      ],
+      "evidence": [
+        "npm install-scripts ls: no unreviewed scripts",
+        "npm ci passed during INIT-001; Phase 2 did not change the lockfile"
+      ]
+    },
+    {
+      "id": "FOUNDATION-004",
+      "workPackage": "WP-01",
+      "title": "Add real quality scripts and CI",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002",
+        "FOUNDATION-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §1",
+        "NONNA-SPEC-11 WP-01, WP-06"
+      ],
+      "acceptance": [
+        "All requested npm operations perform real checks",
+        "CI preserves baseline verification and runs install, lint, typecheck, tests and build"
+      ],
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "scripts/codex-cloud-setup.sh",
+        "npm run lint",
+        "npm run typecheck",
+        "npm test: 9 passed",
+        "npm run test:e2e: 8 passed",
+        "npm run build"
+      ]
+    },
+    {
+      "id": "FOUNDATION-005",
+      "workPackage": "WP-01",
+      "title": "Align typed Worker, API contracts and local bindings",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §3",
+        "NONNA-SPEC-05 API conventions, §05.29",
+        "NONNA-SPEC-08"
+      ],
+      "acceptance": [
+        "/healthz and versioned API errors follow the frozen contract",
+        "Typed bindings, request IDs, local D1/R2, additive migration and synthetic fixtures work locally"
+      ],
+      "evidence": [
+        "src/worker.ts",
+        "packages/contracts/src/",
+        "wrangler.jsonc",
+        "migrations/0001_content_media.sql",
+        "migrations/fixtures/0001-synthetic.sql",
+        "local D1 migrations and synthetic fixtures passed"
+      ]
+    },
+    {
+      "id": "MEDIA-001",
+      "workPackage": "WP-03",
+      "title": "Record sponsor authorization and verify the private archive",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 Acquisition, Processing",
+        "NONNA-SPEC-08 Media security"
+      ],
+      "acceptance": [
+        "Record commercial-use confirmation separately from the immutable manifest",
+        "Verify archive checksums, provenance and per-image restrictions"
+      ],
+      "evidence": [
+        "docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md",
+        "374 archive checksum entries verified"
+      ]
+    },
+    {
+      "id": "MEDIA-002",
+      "workPackage": "WP-03",
+      "title": "Create typed media manifest and deterministic local import",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 Processing, Targets",
+        "NONNA-SPEC-08 Media security"
+      ],
+      "acceptance": [
+        "Import only selected optimized derivatives after validation",
+        "Support private local source, local R2 emulation and synthetic tests"
+      ],
+      "evidence": [
+        "src/media/manifest.json",
+        "scripts/import-media.py",
+        "79 responsive derivatives for 14 photos validated and imported to local R2"
+      ]
+    },
+    {
+      "id": "MEDIA-003",
+      "workPackage": "WP-03",
+      "title": "Serve responsive, rights-aware photos",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-002",
+        "DESIGN-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 §2–4",
+        "NONNA-SPEC-08"
+      ],
+      "acceptance": [
+        "Support AVIF/WebP srcset, focal point, dimensions, localized alt and fallback",
+        "Public routes cannot retrieve originals or unlisted keys"
+      ],
+      "evidence": [
+        "src/media/provider.ts",
+        "src/worker.ts allowlists derivative keys",
+        "NONNA_REQUIRE_LOCAL_MEDIA=true npm run test:e2e verified FB-000012 loads"
+      ]
+    },
+    {
+      "id": "DESIGN-001",
+      "workPackage": "WP-02",
+      "title": "Implement licensed typography and semantic tokens",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Tokens, typography"
+      ],
+      "acceptance": [
+        "Self-host Noto Serif Thai, IBM Plex Sans Thai, Cormorant Garamond and Inter",
+        "Record licenses and verify actual browser font loading"
+      ],
+      "evidence": [
+        "apps/web/src/fonts.css",
+        "docs/implementation/fonts/FONT-LICENSES.md",
+        "Chromium verified all four font families load"
+      ]
+    },
+    {
+      "id": "DESIGN-002",
+      "workPackage": "WP-02",
+      "title": "Build reusable editorial, photo and navigation components",
+      "status": "complete",
+      "dependsOn": [
+        "DESIGN-001",
+        "MEDIA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Creative direction, Public pages"
+      ],
+      "acceptance": [
+        "Reuse accessible links, buttons, responsive photos, headings, cards and dialog",
+        "Use semantic spacing, color and focus tokens"
+      ],
+      "evidence": [
+        "packages/ui/src/",
+        "packages/design-tokens/src/tokens.css",
+        "axe desktop and mobile checks reported no violations"
+      ]
+    },
+    {
+      "id": "DESIGN-003",
+      "workPackage": "WP-02",
+      "title": "Add restrained motion and reduced-motion support",
+      "status": "complete",
+      "dependsOn": [
+        "DESIGN-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Motion specification"
+      ],
+      "acceptance": [
+        "Use non-blocking image/text reveals and gallery transitions",
+        "Content remains visible without JavaScript and when reduced motion is requested"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx uses Motion lazy features",
+        "reduced-motion and no-JavaScript browser checks passed"
+      ]
+    },
+    {
+      "id": "WEB-001",
+      "workPackage": "WP-02",
+      "title": "Build the cinematic Thai-first homepage",
+      "status": "complete",
+      "dependsOn": [
+        "DESIGN-002",
+        "DESIGN-003",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages, Home"
+      ],
+      "acceptance": [
+        "Use FB-000012 hero and actual selected photos",
+        "Keep unknown menu, hours, venue and booking facts clearly pending"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx homepage uses FB-000012",
+        "five viewport and full-page captures visually reviewed"
+      ]
+    },
+    {
+      "id": "WEB-002",
+      "workPackage": "WP-02",
+      "title": "Implement Story and Experiences pages",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages"
+      ],
+      "acceptance": [
+        "Pages use selected venue photos and editorial layout",
+        "Copy distinguishes visible content from unverified venue claims"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx story and experiences routes use selected photos"
+      ]
+    },
+    {
+      "id": "WEB-003",
+      "workPackage": "WP-02",
+      "title": "Implement curated gallery and accessible lightbox",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-001",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages",
+        "NONNA-SPEC-07 iPad media"
+      ],
+      "acceptance": [
+        "Open, close and navigate a small selected gallery by keyboard",
+        "Preserve responsive crops and meaningful localized alt text"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx gallery lightbox keyboard test passed"
+      ]
+    },
+    {
+      "id": "WEB-004",
+      "workPackage": "WP-02",
+      "title": "Prepare remaining public routes with truthful states",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages"
+      ],
+      "acceptance": [
+        "Route map covers all specified pages",
+        "Unimplemented operational pages disclose development status and offer no fake controls"
+      ],
+      "evidence": [
+        "apps/web/src/StatusPage.tsx truthful development states",
+        "reservation route browser check confirmed no fake form"
+      ]
+    },
+    {
+      "id": "I18N-001",
+      "workPackage": "WP-02",
+      "title": "Implement Thai and English locale routing",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-004"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Localization"
+      ],
+      "acceptance": [
+        "Thai is / and English is /en with working selector and localized document metadata",
+        "German and Simplified Chinese remain unpublished"
+      ],
+      "evidence": [
+        "packages/i18n/src/catalogs.ts",
+        "Thai / and English /en/ routes and refresh tested",
+        "catalog key parity unit test passed"
+      ]
+    },
+    {
+      "id": "SEO-001",
+      "workPackage": "WP-02",
+      "title": "Add locale metadata and noindex safeguards",
+      "status": "complete",
+      "dependsOn": [
+        "I18N-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Runtime behaviour",
+        "NONNA-SPEC-06 Localization"
+      ],
+      "acceptance": [
+        "Set localized titles, descriptions, canonical and hreflang links",
+        "Development and unapproved staging remain noindex"
+      ],
+      "evidence": [
+        "localized title, canonical, hreflang and noindex browser assertions passed"
+      ]
+    },
+    {
+      "id": "QA-001",
+      "workPackage": "WP-06",
+      "title": "Qualify the milestone and inspect five viewport compositions",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-004",
+        "FOUNDATION-005",
+        "MEDIA-003",
+        "WEB-004",
+        "I18N-001",
+        "SEO-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 QA and release",
+        "NONNA-SPEC-11 WP-06"
+      ],
+      "acceptance": [
+        "Pass baseline, typecheck, lint, unit, e2e and production build checks",
+        "Inspect screenshots at all five requested viewport sizes and refine the design"
+      ],
+      "evidence": [
+        "npm run verify:baseline verified 12 documents",
+        "NONNA_REQUIRE_LOCAL_MEDIA=true npm run check passed on the final worktree",
+        "five required viewport captures reviewed"
+      ]
+    }
+  ],
+  "candidateStatus": "unreleased; local phase qualification complete; owner and operations gates open"
+}
