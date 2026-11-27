@@ -1,10 +1,12 @@
 import { useState } from "react";
-import type { MediaAsset } from "../../contracts/src";
+import type { ResponsiveMediaAsset } from "../../contracts/src";
 
 type Locale = "th" | "en";
 
 type ResponsivePhotoProps = {
-  asset?: MediaAsset;
+  asset?: ResponsiveMediaAsset;
+  alt?: string;
+  focalPoint?: ResponsiveMediaAsset["focalPoint"];
   locale: Locale;
   className?: string;
   imageClassName?: string;
@@ -13,7 +15,7 @@ type ResponsivePhotoProps = {
   decorative?: boolean;
 };
 
-const sourceSet = (asset: MediaAsset, variant: "desktop" | "mobile" | "avif") =>
+const sourceSet = (asset: ResponsiveMediaAsset, variant: "desktop" | "mobile" | "avif") =>
   asset.derivatives
     .filter((derivative) => derivative.variant === variant)
     .sort((left, right) => left.width - right.width)
@@ -26,6 +28,8 @@ const focusClass = (point: { x: number; y: number }, prefix = "focal") =>
 
 export function ResponsivePhoto({
   asset,
+  alt: altOverride,
+  focalPoint: focalOverride,
   locale,
   className = "",
   imageClassName = "",
@@ -34,7 +38,7 @@ export function ResponsivePhoto({
   decorative = false,
 }: ResponsivePhotoProps) {
   const [failed, setFailed] = useState(false);
-  const alt = asset?.alt[locale] ?? (locale === "th" ? "ภาพจากคลังภาพที่คัดเลือก" : "Selected photo");
+  const alt = altOverride ?? asset?.alt[locale] ?? (locale === "th" ? "ภาพจากคลังภาพที่คัดเลือก" : "Selected photo");
 
   if (!asset || failed) {
     return (
@@ -52,6 +56,7 @@ export function ResponsivePhoto({
   const desktop = asset.derivatives.filter((item) => item.variant === "desktop").sort((a, b) => a.width - b.width);
   const mobile = asset.derivatives.filter((item) => item.variant === "mobile").sort((a, b) => a.width - b.width);
   const avif = asset.derivatives.filter((item) => item.variant === "avif").sort((a, b) => a.width - b.width);
+  const focalPoint = focalOverride ?? asset.focalPoint;
   const fallback = desktop.at(-1) ?? avif.at(-1);
   if (!fallback) {
     return (
@@ -69,7 +74,7 @@ export function ResponsivePhoto({
       {avif.length > 0 && <source type="image/avif" srcSet={sourceSet(asset, "avif")} sizes={sizes} />}
       {desktop.length > 0 && <source type="image/webp" srcSet={sourceSet(asset, "desktop")} sizes={sizes} />}
       <img
-        className={`responsive-photo__image ${focusClass(asset.focalPoint.desktop)} ${asset.focalPoint.mobile ? focusClass(asset.focalPoint.mobile, "focal-mobile") : ""} ${imageClassName}`.trim()}
+        className={`responsive-photo__image ${focusClass(focalPoint.desktop)} ${focalPoint.mobile ? focusClass(focalPoint.mobile, "focal-mobile") : ""} ${imageClassName}`.trim()}
         src={url(fallback.key)}
         srcSet={sourceSet(asset, "desktop") || undefined}
         sizes={sizes}

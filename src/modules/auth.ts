@@ -1,0 +1,175 @@
+import { Hono, type Context } from "hono";
+import { z } from "zod";
+import {
+  AdminSessionSchema,
+  ApiErrorSchema,
+  DevelopmentAccountSchema,
+} from "../../packages/contracts/src";
+
+export type RequestEnvironment = { Bindings: Env; Variables: { requestId: string } };
+export type RequestContext = Context<RequestEnvironment>;
+export type ApiStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503;
+
+export type Actor = {
+  sessionId: string;
+  csrfToken: string;
+  user: { id: string; email: string; displayName: string; role: "owner" | "manager" | "marketing" | "staff" };
+  capabilities: string[];
+};
+
+export const authApi = new Hono<RequestEnvironment>();
+const accountInput = z.object({ userId: z.string().min(1).max(80) });
+const cookieName = "nonna_session";
+const sessionSeconds = 8 * 60 * 60;
+
+authApi.get("/dev/accounts", async (context) => {
+  if (!isLocalDevelopment(context)) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  if (!context.env.DB) return serviceUnavailable(context);
+  const result = await context.env.DB.prepare(`
+    SELECT id, display_name AS displayName, role
+    FROM users
+    WHERE status = 'active' AND auth_provider = 'development'
+    ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 WHEN 'marketing' THEN 2 ELSE 3 END
+  `).all();
+  const accounts = z.array(DevelopmentAccountSchema).safeParse(result.results);
+  if (!accounts.success) return serviceUnavailable(context);
+  context.header("Cache-Control", "no-store");
+  return context.json({ accounts: accounts.data });
+});
+
+authApi.post("/dev/session", async (context) => {
+  if (!isLocalDevelopment(context)) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  if (!sameOrigin(context)) return apiFailure(context, "CSRF_REJECTED", "The request origin could not be verified.", 403);
+  if (!context.env.DB) return serviceUnavailable(context);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "INVALID_REQUEST", "A JSON account selection is required.", 400);
+  }
+
+  const body = await context.req.json().catch(() => null);
+  const input = accountInput.safeParse(body);
+  if (!input.success) return apiFailure(context, "INVALID_REQUEST", "The account selection is invalid.", 400, { userId: ["Choose a local synthetic account."] });
+  const account = await context.env.DB.prepare(`
+    SELECT id, email, display_name AS displayName, role
+    FROM users
+    WHERE id = ? AND status = 'active' AND auth_provider = 'development'
+  `).bind(input.data.userId).first<Actor["user"]>();
+  if (!account) return apiFailure(context, "UNAUTHORIZED", "The development account is unavailable.", 401);
+
+  const now = new Date();
+  const issuedAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + sessionSeconds * 1000).toISOString();
+  const sessionId = crypto.randomUUID();
+  const token = randomToken();
+  const csrfToken = randomToken();
+  const tokenHash = await digest(token);
+  await context.env.DB.batch([
+    context.env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(issuedAt, account.id),
+    context.env.DB.prepare("INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)").bind(sessionId, account.id, tokenHash, csrfToken, issuedAt, expiresAt),
+    context.env.DB.prepare("INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json) VALUES (?, ?, 'auth.dev.session.created', 'user', ?, ?, ?, '{}')").bind(crypto.randomUUID(), account.id, account.id, context.get("requestId"), issuedAt),
+  ]);
+
+  const profile = await sessionProfile(context.env.DB, account, csrfToken);
+  context.header("Set-Cookie", sessionCookie(token, context.req.url, sessionSeconds));
+  context.header("Cache-Control", "no-store");
+  return context.json(profile, 201);
+});
+
+authApi.get("/session", async (context) => {
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local development workspace.", 401);
+  context.header("Cache-Control", "no-store");
+  return context.json(AdminSessionSchema.parse(actor));
+});
+
+authApi.post("/logout", async (context) => {
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local development workspace.", 401);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const now = new Date().toISOString();
+  await context.env.DB!.batch([
+    context.env.DB!.prepare("UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").bind(now, actor.sessionId),
+    context.env.DB!.prepare("INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json) VALUES (?, ?, 'auth.session.revoked', 'user', ?, ?, ?, '{}')").bind(crypto.randomUUID(), actor.user.id, actor.user.id, context.get("requestId"), now),
+  ]);
+  context.header("Set-Cookie", sessionCookie("", context.req.url, 0));
+  context.header("Cache-Control", "no-store");
+  return context.body(null, 204);
+});
+
+export async function getActor(context: RequestContext): Promise<Actor | null> {
+  if (!isLocalDevelopment(context) || !context.env.DB) return null;
+  const token = readCookie(context.req.header("cookie"), cookieName);
+  if (!token) return null;
+  const tokenHash = await digest(token);
+  const row = await context.env.DB.prepare(`
+    SELECT s.id AS sessionId, s.csrf_token AS csrfToken,
+           u.id, u.email, u.display_name AS displayName, u.role
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?
+      AND u.status = 'active' AND u.auth_provider = 'development'
+    LIMIT 1
+  `).bind(tokenHash, new Date().toISOString()).first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"] }>();
+  if (!row) return null;
+  const permissions = await context.env.DB.prepare("SELECT capability FROM role_permissions WHERE role = ? ORDER BY capability").bind(row.role).all<{ capability: string }>();
+  const { id, email, displayName, role, sessionId, csrfToken } = row;
+  return { sessionId, csrfToken, user: { id, email, displayName, role }, capabilities: permissions.results.map(({ capability }) => capability) };
+}
+
+export function hasCapability(actor: Actor, capability: string) {
+  if (actor.capabilities.includes("*")) return true;
+  return actor.capabilities.includes(capability);
+}
+
+export function validCsrf(context: RequestContext, actor: Actor) {
+  return sameOrigin(context) && context.req.header("x-csrf-token") === actor.csrfToken;
+}
+
+export function apiFailure(
+  context: RequestContext,
+  code: string,
+  message: string,
+  status: ApiStatus,
+  fieldErrors?: Record<string, string[]>,
+) {
+  const payload = ApiErrorSchema.parse({ code, message, requestId: context.get("requestId"), fieldErrors });
+  return context.json(payload, status, { "Cache-Control": "no-store" });
+}
+
+export function isLocalDevelopment(context: RequestContext) {
+  if (context.env.APP_ENV !== "development" || context.env.DEV_AUTH_ENABLED !== "true") return false;
+  const hostname = new URL(context.req.url).hostname.toLowerCase();
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+}
+
+function sameOrigin(context: RequestContext) {
+  return context.req.header("origin") === new URL(context.req.url).origin;
+}
+
+function serviceUnavailable(context: RequestContext) {
+  return apiFailure(context, "SERVICE_UNAVAILABLE", "The local development identity store is unavailable.", 503);
+}
+
+async function sessionProfile(db: D1Database, account: Actor["user"], csrfToken: string) {
+  const result = await db.prepare("SELECT capability FROM role_permissions WHERE role = ? ORDER BY capability").bind(account.role).all<{ capability: string }>();
+  return AdminSessionSchema.parse({ user: account, csrfToken, capabilities: result.results.map(({ capability }) => capability) });
+}
+
+function randomToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function digest(value: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function sessionCookie(value: string, requestUrl: string, maxAge: number) {
+  const url = new URL(requestUrl);
+  return `${cookieName}=${value}; Path=/api/v1; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${url.protocol === "https:" ? "; Secure" : ""}`;
+}
+
+function readCookie(cookie: string | undefined, name: string) {
+  const prefix = `${name}=`;
+  return cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(prefix))?.slice(prefix.length) || null;
+}

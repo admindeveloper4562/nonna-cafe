@@ -1,10 +1,10 @@
 import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from "motion/react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Link, useLocation } from "react-router";
-import type { MediaAsset } from "../../../packages/contracts/src";
+import type { ContentBlock, PublicMenuResponse, PublicPage, ResponsiveMediaAsset } from "../../../packages/contracts/src";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { ActionLink, ResponsivePhoto } from "../../../packages/ui/src";
-import { mediaManifest } from "../../../src/media/manifest";
+import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 export type Page =
   | "home"
@@ -36,8 +36,8 @@ const pagePaths: Record<Exclude<Page, "not-found">, string> = {
   terms: "/policies/terms",
 };
 
-const assetById = new Map<string, MediaAsset>(mediaManifest.assets.map((asset) => [asset.id, asset]));
-const featuredPhotos = mediaManifest.assets.map((asset) => asset.id);
+const assetById = new Map<string, ResponsiveMediaAsset>(publicMediaAssets.map((asset) => [asset.id, asset]));
+const featuredPhotos = publicMediaAssets.map((asset) => asset.id);
 const menuItems: { page: Page; label: keyof typeof copy.th }[] = [
   { page: "story", label: "navStory" },
   { page: "menu", label: "navMenu" },
@@ -46,6 +46,8 @@ const menuItems: { page: Page; label: keyof typeof copy.th }[] = [
   { page: "visit", label: "navVisit" },
 ];
 const StatusPage = lazy(() => import("./StatusPage"));
+const MenuPage = lazy(() => import("./MenuPage").then((module) => ({ default: module.MenuPage })));
+const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
 
 export function App() {
   return (
@@ -63,6 +65,7 @@ function SiteExperience() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const locale: Locale = location.pathname === "/en" || location.pathname.startsWith("/en/") ? "en" : "th";
+  const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const routePath = normalizePath(locale === "en" ? location.pathname.slice(3) || "/" : location.pathname);
   const page = useMemo(() => pageForPath(routePath), [routePath]);
   const text = copy[locale];
@@ -71,15 +74,21 @@ function SiteExperience() {
 
   useEffect(() => {
     document.documentElement.lang = locale === "th" ? "th-TH" : "en";
+    if (isAdminRoute) {
+      document.title = "NONNA · Admin (local)";
+      setMeta("robots", "noindex, nofollow");
+      return;
+    }
     const metadata = metadataFor(page, locale);
     document.title = metadata.title;
     setMeta("description", metadata.description);
-    setLink("canonical", undefined, `${window.location.origin}${localizedPath(locale, pagePaths[page as Exclude<Page, "not-found">] ?? "/")}`);
-    setLink("alternate", "th-TH", `${window.location.origin}${localizedPath("th", pagePaths[page as Exclude<Page, "not-found">] ?? "/")}`);
-    setLink("alternate", "en", `${window.location.origin}${localizedPath("en", pagePaths[page as Exclude<Page, "not-found">] ?? "/")}`);
+    const canonicalPath = page === "not-found" ? routePath : pagePaths[page];
+    setLink("canonical", undefined, `${window.location.origin}${localizedPath(locale, canonicalPath)}`);
+    setLink("alternate", "th-TH", `${window.location.origin}${localizedPath("th", canonicalPath)}`);
+    setLink("alternate", "en", `${window.location.origin}${localizedPath("en", canonicalPath)}`);
     setLink("alternate", "x-default", `${window.location.origin}/`);
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-  }, [locale, page, reduceMotion]);
+  }, [isAdminRoute, locale, page, reduceMotion, routePath]);
 
   useEffect(() => {
     if (selected && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -92,6 +101,10 @@ function SiteExperience() {
     setSelectedId(featuredPhotos[nextIndex]);
   };
 
+  if (isAdminRoute) {
+    return <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดพื้นที่จัดการ…</main>}><AdminApp /></Suspense>;
+  }
+
   return (
     <div className={`site site--${locale}`}>
       <a className="skip-link" href="#main-content">{locale === "th" ? "ข้ามไปยังเนื้อหาหลัก" : "Skip to content"}</a>
@@ -100,7 +113,7 @@ function SiteExperience() {
       <AnimatePresence mode="wait" initial={false}>
         <m.main
           id="main-content"
-          key={`${locale}-${page}`}
+          key={`${locale}-${page}-${routePath}`}
           initial={false}
           animate={{ y: 0 }}
           exit={reduceMotion ? { y: 0 } : { y: -10 }}
@@ -108,9 +121,11 @@ function SiteExperience() {
         >
           {page === "home" && <HomePage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "story" && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
+          {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
           {page === "experiences" && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "gallery" && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
-          {page !== "home" && page !== "story" && page !== "experiences" && page !== "gallery" && (
+          {page === "not-found" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PublishedPageRoute locale={locale} slug={routePath.replace(/^\//, "")} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} /></Suspense>}
+          {page !== "home" && page !== "story" && page !== "menu" && page !== "experiences" && page !== "gallery" && page !== "not-found" && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
             </Suspense>
@@ -302,6 +317,14 @@ function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: s
 
 function StoryPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
   const text = copy[locale];
+  const [published, setPublished] = useState<PublicPage | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void import("../../../src/client/public-api")
+      .then(({ fetchPublicPage }) => fetchPublicPage("our-story", locale === "th" ? "th-TH" : "en", controller.signal))
+      .then(setPublished).catch(() => { if (!controller.signal.aborted) setPublished(null); });
+    return () => controller.abort();
+  }, [locale]);
   return (
     <article className="editorial-page story-page">
       <div className="editorial-hero page-width">
@@ -320,6 +343,14 @@ function StoryPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: 
           <p className="pending-copy">{text.pending}</p>
         </div>
       </section>
+      {published && <section className="cms-experiences page-width" aria-label={locale === "th" ? "เนื้อหาที่จัดการจากระบบ" : "CMS published content"}>
+        <article className="cms-experiences__item">
+          {published.synthetic && <p className="content-development-note" role="note">{text.menuSampleNotice}</p>}
+          <h2>{published.title}</h2>
+          {published.description && <p>{published.description}</p>}
+          <PublishedContentBlocks page={published} locale={locale} onPhotoOpen={onPhotoOpen} />
+        </article>
+      </section>}
       <VisitSection locale={locale} />
     </article>
   );
@@ -346,9 +377,95 @@ function ExperiencesPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen:
         <PhotoButton assetId="FB-000071" locale={locale} onOpen={onPhotoOpen} className="experience-pair__photo" sizes="(max-width: 720px) 88vw, 42vw" label={text.night} />
         <PhotoButton assetId="FB-000022" locale={locale} onOpen={onPhotoOpen} className="experience-pair__photo" sizes="(max-width: 720px) 88vw, 42vw" label={text.night} />
       </div>
+      <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />
       <div className="page-width experiences-page__note"><p>{text.pending}</p></div>
     </article>
   );
+}
+
+function PublishedPageRoute({ locale, slug, homePath, onPhotoOpen }: { locale: Locale; slug: string; homePath: string; onPhotoOpen: (id: string) => void }) {
+  const [page, setPage] = useState<PublicPage | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void import("../../../src/client/public-api").then(({ fetchPublicPage, PublicApiError }) =>
+      fetchPublicPage(slug, locale === "th" ? "th-TH" : "en", controller.signal).then((result) => {
+        setPage(result);
+        document.title = `${result.title} · NONNA`;
+        if (result.description) setMeta("description", result.description);
+      }).catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        if (reason instanceof PublicApiError && reason.status === 404) setNotFound(true);
+        else setError(true);
+      }),
+    ).catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [attempt, locale, slug]);
+  if (notFound) return <StatusPage locale={locale} page="not-found" homePath={homePath} />;
+  if (error) return <section className="status-page page-width"><p role="alert">{locale === "th" ? "โหลดเนื้อหาไม่ได้" : "This page could not be loaded."}</p><button type="button" onClick={() => { setPage(null); setNotFound(false); setError(false); setAttempt((value) => value + 1); }}>{locale === "th" ? "ลองอีกครั้ง" : "Try again"}</button></section>;
+  if (!page) return <section className="status-page page-width"><p role="status">{copy[locale].loading}</p></section>;
+  return <article className="editorial-page cms-public-page"><div className="page-width">
+    {page.synthetic && <p className="content-development-note" role="note">{copy[locale].menuSampleNotice}</p>}
+    <p className="eyebrow eyebrow--dark">NONNA · {locale === "th" ? "เรื่องราว" : "OUR JOURNAL"}</p>
+    <h1>{page.title}</h1>
+    {page.description && <p className="cms-public-page__description">{page.description}</p>}
+    <PublishedContentBlocks page={page} locale={locale} onPhotoOpen={onPhotoOpen} />
+  </div></article>;
+}
+
+function PublishedExperiences({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
+  const [pages, setPages] = useState<PublicPage[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void import("../../../src/client/public-api")
+      .then(({ fetchPublicExperiences }) => fetchPublicExperiences(locale === "th" ? "th-TH" : "en", controller.signal))
+      .then((response) => setPages(response.items)).catch(() => { if (!controller.signal.aborted) setPages([]); });
+    return () => controller.abort();
+  }, [locale]);
+  if (!pages.length) return null;
+  return <section className="cms-experiences page-width" aria-label={locale === "th" ? "ประสบการณ์ที่เผยแพร่" : "Published experiences"}>
+    {pages.map((page) => <article key={page.slug} className="cms-experiences__item">
+      {page.synthetic && <p className="content-development-note" role="note">{copy[locale].menuSampleNotice}</p>}
+      <h2>{page.title}</h2>
+      {page.description && <p>{page.description}</p>}
+      <PublishedContentBlocks page={page} locale={locale} onPhotoOpen={onPhotoOpen} />
+    </article>)}
+  </section>;
+}
+
+function PublishedContentBlocks({ page, locale, onPhotoOpen }: { page: PublicPage; locale: Locale; onPhotoOpen: (id: string) => void }) {
+  const [menu, setMenu] = useState<PublicMenuResponse | null>(null);
+  const needsMenu = page.blocks.some((block) => block.type === "menu-highlights");
+  useEffect(() => {
+    if (!needsMenu) return;
+    const controller = new AbortController();
+    void import("../../../src/client/public-api")
+      .then(({ fetchPublicMenu }) => fetchPublicMenu(locale === "th" ? "th-TH" : "en", { signal: controller.signal }))
+      .then(setMenu).catch(() => { if (!controller.signal.aborted) setMenu(null); });
+    return () => controller.abort();
+  }, [locale, needsMenu]);
+  return <div className="cms-public-blocks">{page.blocks.map((block, index) => <PublishedBlock key={`${page.slug}-${index}`} block={block} menu={menu} locale={locale} onPhotoOpen={onPhotoOpen} />)}</div>;
+}
+
+function PublishedBlock({ block, menu, locale, onPhotoOpen }: { block: ContentBlock; menu: PublicMenuResponse | null; locale: Locale; onPhotoOpen: (id: string) => void }) {
+  if (block.type === "heading") return block.level === 2 ? <h2>{block.text}</h2> : <h3>{block.text}</h3>;
+  if (block.type === "paragraph") return <p>{block.text}</p>;
+  if (block.type === "image") {
+    const asset = assetById.get(block.assetId);
+    return asset ? <figure className="cms-public-photo"><button type="button" aria-label={`${copy[locale].openPhoto}: ${block.alt}`} onClick={() => onPhotoOpen(asset.id)}><ResponsivePhoto asset={asset} locale={locale} alt={block.alt} sizes="(max-width: 760px) 90vw, 70vw" /></button><figcaption>{block.alt}</figcaption></figure> : null;
+  }
+  if (block.type === "gallery") return <div className="cms-public-gallery">{block.assetIds.map((id) => {
+    const asset = assetById.get(id);
+    return asset ? <button key={id} type="button" aria-label={`${copy[locale].openPhoto}: ${asset.alt[locale]}`} onClick={() => onPhotoOpen(id)}><ResponsivePhoto asset={asset} locale={locale} sizes="(max-width: 700px) 90vw, 32vw" /></button> : null;
+  })}</div>;
+  if (block.type === "menu-highlights") return <div className="cms-menu-highlights">
+    {(menu?.items ?? []).filter((item) => block.itemIds.includes(item.id)).map((item) => <article key={item.id}><h3>{item.name}</h3><p>{item.description}</p><strong>{new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-GB", { style: "currency", currency: "THB", maximumFractionDigits: 2 }).format(item.priceSatang / 100)}</strong></article>)}
+  </div>;
+  return block.href.startsWith("/") || block.href.startsWith("#")
+    ? <Link className="text-link cms-public-cta" to={block.href}>{block.label}<span aria-hidden="true">↗</span></Link>
+    : <a className="text-link cms-public-cta" href={block.href}>{block.label}<span aria-hidden="true">↗</span></a>;
 }
 
 function GalleryPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {

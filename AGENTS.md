@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.1
+Document version: 0.1.2
 
 ## Authority and scope
 
@@ -17,6 +17,8 @@ Document version: 0.1.1
 - Keep changes focused, dependencies pinned, and public assets self-hosted. Prefer typed contracts and accessible platform controls. Use the existing npm allowlist; do not install dependencies without a concrete need.
 - Keep essential public content available without JavaScript. Add focused tests for changed behavior. Never weaken security or quality gates to make a check pass.
 - Preserve the exact branch and existing worktree changes. Do not rewrite history.
+- Keep application release status, local milestone qualification, owner publication approval, staging qualification and production authorization distinct in `VERSION`, `STATUS.md`, `CHANGELOG.md` and `release-manifest.json`.
+- Keep local D1 and R2 changes local. Additive migrations and deterministic synthetic fixtures must work without private media or Cloudflare credentials.
 
 ## Local workflow
 

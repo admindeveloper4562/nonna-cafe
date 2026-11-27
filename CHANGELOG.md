@@ -1,22 +1,42 @@
 # Changelog
 
-Document version: 0.1.1
+Document version: 0.2.0
 
-All application versions follow MAJOR.MINOR.PATCH. The specification baseline remains frozen at 0.1.0.
+Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. The 0.2.0–0.5.0 entries below describe unreleased local-development milestone targets.
 
-## Unreleased — target 0.2.0
+## Unreleased development milestones
 
-- Complete the engineering foundation, local Worker contracts and cloud CI setup.
-- Record sponsor authorization separately and import selected responsive photography to local R2.
-- Build the Thai-first editorial site, shared Thai/English catalogs and reviewed visual page states.
-- Qualify five requested viewport simulations, accessibility, unit, browser and production-build checks.
-- Keep owner publication, live business functionality, physical iPad acceptance and deployment as open gates.
+### Target 0.2.0 — engineering foundation and public site
+
+- Foundation, Worker, CI, responsive public site, Thai/English routes and real selected responsive photography were previously completed and locally qualified.
+- Requalified locally: 12 frozen documents, lint, typecheck, 11 unit tests, 13 browser tests and production build passed.
+- Reduced the public entry from 501.77 kB / 156.97 kB gzip to 431.14 kB / 129.93 kB gzip by projecting responsive photo fields and loading API validation code on demand.
+
+### Target 0.3.0 — customer digital menu
+
+- Added bilingual API-backed category browsing, search, THB prices, availability and accessible menu item details.
+- Added persistent menu administration with guarded local publication and rollback.
+- Menu descriptions, ingredients, allergens, prices and availability remain synthetic until restaurant approval.
+
+### Target 0.4.0 — persistent content and public APIs
+
+- Added additive local D1 migrations for content, menu, media derivatives/translations/placements, users, sessions, permissions, audit events and settings revisions.
+- Added typed published-page, menu and experiences APIs with locale validation, request IDs, structured errors and draft/media filtering.
+- Added synthetic local fixtures and repeatable local migration setup.
+
+### Target 0.5.0 — administration platform
+
+- Added a D1-backed overview, local role-aware admin, structured page CMS and bilingual menu editor with revision checks, review, approval, publication and rollback.
+- Added a searchable rights-aware Media Studio with localized alt text, focal points, provenance, restrictions, placement references, optimistic revisions and safe archive/restore.
+- Stale media edits now leave translations, focal points and audit state unchanged when the revision guard rejects the request.
+- Added local-only synthetic sessions, CSRF protection, expiry, revocation and server-side role checks. Production authentication and privileged MFA are not enabled.
+- Browser media upload/replacement review remains open. Reservation, marketing, analytics, settings and other future modules are clearly marked unavailable.
 
 ## 0.1.0 — 2026-11-27 — local checkpoint
 
-- Added the initial React, Vite, TypeScript, Tailwind, Hono Worker, token, UI, and Thai-first homepage scaffold.
+- Added the initial React, Vite, TypeScript, Tailwind, Hono Worker, token, UI and Thai-first homepage scaffold.
 - Pinned the runtime and dependency lockfile, with a strict npm install-script allowlist.
 - Preserved the immutable 0.1.0 specification set and added baseline integrity verification.
-- Recorded checkpoint commit `af6418877e20d7a9313609ba1b05ba094bb02275`.
+- Recorded initial engineering checkpoint `af6418877e20d7a9313609ba1b05ba094bb02275`.
 
 This is a local engineering checkpoint, not a public or production release.

@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.1.1
+Document version: 0.2.0
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -12,22 +12,23 @@ Specification baseline: 0.1.0 (immutable)
 
 | Package | Frozen scope | Current mapping |
 | --- | --- | --- |
-| WP-01 | Governance, architecture, CI, environments | FOUNDATION-001–005 |
-| WP-02 | Public UI, design system, multilingual content and menu | DESIGN-001–003, WEB-001–004, I18N-001, SEO-001 |
-| WP-03 | CMS and rights-managed media | MEDIA-001–003; CMS remains future work |
-| WP-04 | Reservations, staff roles, feedback | No Phase 2 live workflow; owner policy and identity inputs remain open |
+| WP-01 | Governance, architecture, CI, environments | FOUNDATION-001–006 |
+| WP-02 | Public UI, design system, multilingual content, APIs and menu | DESIGN-001–003, WEB-001–005, MENU-001, API-001, I18N-001, SEO-001 |
+| WP-03 | Persistent content, CMS, menu administration and rights-managed media | DATA-001, ADMIN-001, CMS-001, MENU-002, MENU-003, MEDIA-001–005; category authoring and browser replacement remain open |
+| WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001; production identity/MFA and live reservation/feedback policies remain gated |
 | WP-05 | Campaign/content planner, attribution, reporting | Deferred beyond this visual and engineering milestone |
-| WP-06 | Hardening, QA, backup/restore, deployment and iPad runbook | QA-001; deployment, restore and physical iPad gates remain future work |
+| WP-06 | Hardening, QA, backup/restore, deployment and iPad runbook | QA-001–002; GitHub workflow execution, restore drill and physical iPad acceptance remain open |
 
 ## Active execution order
 
-The registry follows the directive order: FOUNDATION-001–005, MEDIA-001–003, DESIGN-001–003, WEB-001–004, I18N-001, SEO-001, QA-001. Do not mark a task complete without matching evidence. Keep deferred operational work in its package and do not imply release acceptance.
+The registry records Phase 2 work and Phase 3 additions with dependencies, acceptance criteria, requirements and evidence. Do not mark a task complete without matching evidence. The target plan spans 0.2.0–0.5.0; the application remains 0.1.0 unreleased until a release is explicitly qualified.
 
 ## Current evidence and owner gates
 
-- The initial implementation is checkpointed at `af6418877e20d7a9313609ba1b05ba094bb02275` on `feature/INIT-001-engineering-foundation`.
+- The INIT-001 and Phase 2 checkpoints remain in local Git history on `feature/INIT-001-engineering-foundation`.
 - The frozen baseline verifier covers all 12 documents under `docs/baseline/0.1.0/`.
 - Sponsor commercial-use confirmation is recorded separately in `docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md`.
 - Restaurant-owner publication acceptance, venue accuracy, individual-image restrictions, menu and contact details remain separate gates.
-- All directed Phase 2 implementation tasks have local verification evidence; WP-02/WP-03 still have owner/CMS residual scope and WP-06 retains operational gates. The 0.2.0 milestone is not released.
+- The bilingual public menu, typed public APIs, local D1 workflows, local RBAC, CMS and rights-aware media catalog are implemented. The final local check passed; category authoring/reordering (`MENU-003`) and browser upload/replacement (`MEDIA-006`) remain open.
+- The 0.2.0, 0.3.0 and 0.4.0 targets are locally qualified development milestones, not application releases. The 0.5.0 administration milestone is in progress. Production identity/MFA, owner content approval, GitHub-hosted CI, physical iPad acceptance and deployment are separate gates.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).

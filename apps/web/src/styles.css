@@ -455,3 +455,38 @@ button:focus-visible, a:focus-visible {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   .responsive-photo__image { transform: none !important; }
 }
+
+.content-development-note { display: inline-block; margin: 0 0 1rem; padding: .45rem .7rem; border: 1px solid rgb(155 91 56 / 32%); color: #5b3928; background: #fffaf0; font-size: .75rem; }
+.cms-public-page { min-height: 70svh; }
+.cms-public-page > .page-width { max-width: 74rem; }
+.cms-public-page > .page-width > h1 { max-width: 13ch; margin: 1rem 0 1.5rem; color: var(--color-forest); font-family: "Noto Serif Thai", Georgia, serif; font-size: clamp(3rem, 7vw, 6.8rem); font-weight: 500; line-height: 1.14; }
+.site--en .cms-public-page > .page-width > h1 { font-family: "Cormorant Garamond", Georgia, serif; line-height: .98; }
+.cms-public-page__description { max-width: 48rem; color: var(--text-dim); font-size: clamp(1rem, 1.4vw, 1.2rem); }
+.cms-public-blocks { display: grid; gap: 1.2rem; margin-top: 2rem; }
+.cms-public-blocks > h2, .cms-public-blocks > h3 { color: var(--color-forest); font-family: "Noto Serif Thai", Georgia, serif; font-weight: 500; }
+.site--en .cms-public-blocks > h2, .site--en .cms-public-blocks > h3 { font-family: "Cormorant Garamond", Georgia, serif; }
+.cms-public-blocks > p { max-width: 52rem; color: var(--text-dim); font-size: 1.05rem; line-height: 1.9; }
+.cms-public-photo { width: min(100%, 68rem); margin: 1rem auto; }
+.cms-public-photo button, .cms-public-gallery button { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; background: #e7e0d2; cursor: zoom-in; }
+.cms-public-photo .responsive-photo { aspect-ratio: 1.6; }
+.cms-public-photo figcaption { margin-top: .45rem; color: var(--text-dim); font-size: .78rem; }
+.cms-public-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+.cms-public-gallery .responsive-photo { aspect-ratio: 1.2; }
+.cms-menu-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.cms-menu-highlights article { padding: 1.2rem; border: 1px solid rgb(38 59 42 / 15%); background: #fffdf8; }
+.cms-menu-highlights h3 { color: var(--color-forest); font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.35rem; font-weight: 500; }
+.cms-menu-highlights p { color: var(--text-dim); }
+.cms-menu-highlights strong { color: #5b3928; font-variant-numeric: tabular-nums; }
+.cms-public-cta { width: fit-content; margin-top: .5rem; }
+.cms-experiences { display: grid; gap: 4rem; padding-block: 4rem; }
+.cms-experiences__item { padding: clamp(1.2rem, 5vw, 4rem); background: #f4eddf; }
+.cms-experiences__item > h2 { color: var(--color-forest); font-family: "Noto Serif Thai", Georgia, serif; font-weight: 500; }
+.site--en .cms-experiences__item > h2 { font-family: "Cormorant Garamond", Georgia, serif; }
+.cms-experiences__item > p { color: var(--text-dim); }
+.cms-public-page button:focus-visible, .cms-public-page a:focus-visible, .cms-experiences button:focus-visible { outline: 3px solid #263b2a; outline-offset: 3px; }
+
+@media (max-width: 700px) {
+  .cms-public-page > .page-width > h1 { font-size: clamp(2.8rem, 13vw, 4.5rem); }
+  .cms-public-photo .responsive-photo { aspect-ratio: 1.15; }
+  .cms-experiences { gap: 2rem; padding-block: 2rem; }
+}

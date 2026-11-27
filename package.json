@@ -2,7 +2,9 @@
   "name": "nonna-cafe",
   "version": "0.1.0",
   "description": "NONNA digital hospitality and growth platform",
-  "directories": {"doc": "docs"},
+  "directories": {
+    "doc": "docs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -16,9 +18,11 @@
     "visual:capture": "node scripts/capture-visual-review.mjs",
     "worker:types": "wrangler types .local/worker-configuration.d.ts",
     "db:migrate:local": "wrangler d1 migrations apply nonna-local --local",
-    "db:fixtures:local": "wrangler d1 execute nonna-local --local --file=migrations/fixtures/0001-synthetic.sql",
-    "media:import": "python3 scripts/import-media.py",
-    "check": "npm run verify:baseline && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
+    "db:fixtures:local": "wrangler d1 execute nonna-local --local --file=migrations/fixtures/0001-synthetic.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0002-synthetic-menu.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0003-selected-media.sql",
+    "media:manifest": "node scripts/generate-public-media-manifest.mjs",
+    "media:manifest:check": "node scripts/generate-public-media-manifest.mjs --check",
+    "media:import": "npm run media:manifest && python3 scripts/import-media.py",
+    "check": "npm run verify:baseline && npm run media:manifest:check && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
   },
   "repository": {
     "type": "git",
@@ -28,10 +32,14 @@
   "author": "",
   "license": "ISC",
   "type": "module",
-  "bugs": {"url": "https://github.com/admindeveloper4562/nonna-cafe/issues"},
+  "bugs": {
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/issues"
+  },
   "homepage": "https://github.com/admindeveloper4562/nonna-cafe#readme",
   "private": true,
-  "engines": {"node": ">=24 <25"},
+  "engines": {
+    "node": ">=24 <25"
+  },
   "packageManager": "npm@11.19.1",
   "dependencies": {
     "@hookform/resolvers": "7.0.9",

@@ -1,27 +1,36 @@
 # Project status
 
-Document version: 0.1.1
-Application version: 0.1.0 (local checkpoint; unreleased)
-Next milestone: 0.2.0 (qualification in progress)
+Document version: 0.2.0
+Application version: 0.1.0 (unreleased)
+Target milestones: 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 Specification baseline: 0.1.0 (immutable)
 Updated: 2026-11-27
 
 ## Current state
 
-The INIT-001 scaffold is checkpointed on `feature/INIT-001-engineering-foundation` at `af6418877e20d7a9313609ba1b05ba094bb02275`. Phase 2 implementation is locally committed and qualified; it has not been released or deployed. The package and `VERSION` remain at 0.1.0 while the 0.2.0 milestone awaits owner and operational gates.
+The feature branch `feature/INIT-001-engineering-foundation` preserves the INIT-001 and Phase 2 history. Phase 3 adds persistent local menu and page workflows, public APIs, development-only authentication/RBAC, a Thai-first admin application and a complete selected-photo metadata catalog. Local development milestones 0.2.0–0.4.0 passed qualification; 0.5.0 remains in progress. The application version remains 0.1.0 and no release or deployment is claimed.
 
-The selected photography archive is present in the private local workspace. Its manifest matches the extracted archive and all 374 checksum entries verify. Fourteen selected photos and 79 responsive AVIF/WebP derivatives are imported to local R2; original files and the archive remain outside Git. The sponsor confirmed commercial use of the 60 selected photographs on 2026-11-27; venue accuracy, attribution/provenance and individual-image restrictions remain in force. Final restaurant-owner publication acceptance remains a separate gate.
+The private archive at `~/Downloads/NONNA-MEDIA-PRODUCTION-v0.1.0.zip` and extracted source at `~/dev/nonna-private/media/` were validated locally. All 374 checksum entries match. The typed catalog contains 60 selected photos and 291 responsive AVIF/WebP derivatives; all 291 derivatives are in local R2. No archive, master or original photo bytes are tracked in Git. Sponsor commercial-use authorization is recorded in DEC-001; image restrictions, venue accuracy and restaurant-owner publication acceptance remain separate review gates.
 
-The Thai-first homepage, Story, Experiences and Gallery pages are implemented. English is available under `/en/`; other locales remain unpublished. Remaining operational routes show truthful development states. No production APIs for reservations, menu management, staff or campaigns are claimed.
+Migrations 0001–0004 and synthetic fixtures have been applied to local D1. The local platform now supports published Thai/English menu content, page revisions, experiences, sessions, role permissions, audit records, media metadata and placements. Public APIs expose published projections only. The site renders the customer menu, published CMS slugs and published experiences through typed contracts.
+
+The local `/admin/` application includes a D1-backed overview, menu item editor, page CMS and searchable Media Studio. The menu item create → draft → review → approve → publish → edit → rollback/archive workflow is browser-tested against public menu results. Menu category authoring/reordering remains open (`MENU-003`). The CMS keeps drafts private and supports guarded publication and rollback. Media metadata and focal edits use optimistic revisions; archive/restore gates the public derivative route. Other dashboard sections remain clearly unavailable. Browser upload and media replacement review remain open (`MEDIA-006`).
+
+## Milestones
+
+- **0.2.0 foundation and visual site:** qualified locally; baseline integrity, responsive UI, accessibility, visual review and production build passed.
+- **0.3.0 digital menu:** qualified locally; localized browse/search/filter/detail and synthetic menu content passed browser checks.
+- **0.4.0 persistent D1 and public APIs:** qualified locally; additive migrations, fixtures and published-only APIs passed local checks.
+- **0.5.0 administration platform:** in progress. Menu category management and browser media upload/replacement remain incomplete.
+
+Milestone qualification is local development evidence. Staging, owner publication acceptance, physical iPad use and production release are separate gates.
 
 ## Active blockers and owner gates
 
-See [BLOCKERS.md](docs/implementation/BLOCKERS.md). These do not prevent local implementation. They prevent factual public claims and production publication until resolved.
+See [BLOCKERS.md](docs/implementation/BLOCKERS.md). No external decision blocks local synthetic development. Current engineering work remains for browser media upload/replacement. Production identity/MFA, approved business facts, owner content/media acceptance, production resources, restore operations and physical iPad acceptance remain separate gates.
 
-## Verification
+## Verification and handover
 
-The exact check results and viewport evidence are maintained in [EVIDENCE.md](docs/implementation/EVIDENCE.md). `NONNA_REQUIRE_LOCAL_MEDIA=true npm run check` passed baseline integrity, lint, typecheck, 9 unit tests, 8 browser tests, desktop/mobile axe checks, and a production build. The current Git status intentionally excludes local `.serena/` metadata.
+The Phase 3 boundary check passed: 12 frozen documents verified, lint and typecheck passed, 11 unit tests and 13 browser tests passed, and the production build completed. The public entry is 431.14 kB minified / 129.93 kB gzip; details, migration evidence, media counts, screenshot paths and visual review are recorded in [EVIDENCE.md](docs/implementation/EVIDENCE.md). Task dependencies and acceptance criteria are in [tasks.json](docs/implementation/tasks.json).
 
-## Release decision
-
-Keep application version 0.1.0 until the 0.2.0 acceptance criteria are complete. Restaurant-owner media/content acceptance, physical iPad acceptance and production deployment are separate gates. The authored GitHub Actions workflow has not yet run on GitHub. See [release-manifest.json](release-manifest.json).
+GitHub Actions and `npm run setup:cloud` are configured for clean-checkout operation without private media, but GitHub-hosted execution remains unverified. The local dev server is available at `http://127.0.0.1:5173/`. No remote Cloudflare resources were created or changed, and nothing has been pushed, merged or deployed.

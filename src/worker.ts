@@ -2,6 +2,9 @@ import { Hono, type Context } from "hono";
 import { ApiErrorSchema, HealthResponseSchema } from "../packages/contracts/src";
 import { mediaKeys } from "./media/manifest";
 import { R2MediaProvider } from "./media/provider";
+import { publicApi } from "./modules/public-api";
+import { adminApi } from "./modules/admin-api";
+import { authApi } from "./modules/auth";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -25,13 +28,26 @@ app.get("/api/health", (context) => {
   return context.json({ status: "ok", service: "nonna-cafe" });
 });
 
+app.route("/api/v1/public", publicApi);
+app.route("/api/v1/auth", authApi);
+app.route("/api/v1/admin", adminApi);
+
 app.get("/media/*", async (context) => {
-  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA) {
+  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
     return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   }
 
   const key = context.req.path.slice("/media/".length);
-  const response = await new R2MediaProvider(context.env.MEDIA, mediaKeys).get(key);
+  if (!mediaKeys.has(key)) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  const approved = await context.env.DB.prepare(`
+    SELECT derivative.object_key AS objectKey FROM media_derivatives derivative
+    JOIN media_asset_records asset ON asset.asset_id = derivative.media_id
+    WHERE derivative.object_key = ? AND asset.archived_at IS NULL AND asset.rights_state = 'approved'
+      AND ((? = 1 AND asset.local_development_approved = 1) OR asset.owner_publication_status = 'approved')
+    LIMIT 1
+  `).bind(key, Number(context.env.APP_ENV === "development")).first<{ objectKey: string }>();
+  if (!approved) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  const response = await new R2MediaProvider(context.env.MEDIA, new Set([approved.objectKey])).get(key);
   if (!response) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   return response;
 });

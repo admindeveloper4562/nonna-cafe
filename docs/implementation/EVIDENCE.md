@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.1.1
+Document version: 0.2.0
 Updated: 2026-11-27
 
 ## Initial checkpoint
@@ -29,10 +29,24 @@ Updated: 2026-11-27
 - Licensed Noto Serif Thai, IBM Plex Sans Thai, Cormorant Garamond and Inter files load in Chromium. Their upstream sources and licenses are recorded in `docs/implementation/fonts/FONT-LICENSES.md`.
 - Playwright captured and visually reviewed 1440×900, 1920×1080, 1366×1024, 820×1180 and 390×844, plus a full-page desktop capture. Files are saved outside the repository through `NONNA_SCREENSHOT_DIR`; the local run used the directory provided to `npm run visual:capture`. The imagery, typography, crops and responsive composition were reviewed after the final content edits.
 
+## Phase 3 local qualification
+
+- `npm run check` passed on 2026-11-27: frozen baseline (12 documents), deterministic public-media-manifest check, ESLint, Worker types and TypeScript, 11 unit tests across 4 files, 13 Playwright tests, and the production build.
+- The admin workflow browser test covers role denial, menu draft isolation and publication, price updates, rollback, archive, CMS draft/publication/rollback/direct-route refresh, Media Studio metadata edits, stale revision rejection, derivative access and private-original denial. A stale media edit is also asserted to leave the accepted translation and focal point unchanged.
+- The browser web server applied local migrations/fixtures. A separate `npm run db:migrate:local` reported no pending migrations. No remote D1, R2 or Cloudflare resources were accessed.
+- The 60 selected-photo records and 291 responsive derivatives are in the typed manifest; the private archive audit verified all 374 checksum entries. The 291 derivatives are imported into local R2. E2E checks confirmed a selected derivative is served and an original path returns 404. Neither archive nor original bytes are tracked.
+- `npm install-scripts ls` reported no unreviewed install scripts. The strict allowlist remains limited to Workerd and esbuild. `npm ci` was not repeated because dependencies and the lockfile did not change; a clean install passed during INIT-001.
+- Public routes exercised include Thai and English home/menu routes, published page direct navigation and refresh, experiences, and honest development states. `/admin/` serves the local synthetic administration app; `/healthz` and versioned public page/menu/experience endpoints are covered by unit and browser checks.
+- Desktop and mobile axe checks reported no violations. Reduced-motion, keyboard lightbox, mobile navigation and no-JavaScript fallback browser tests passed. The admin workflow ran at an 820×1180 viewport simulation; this is not physical iPad acceptance.
+- The homepage and admin captures were visually inspected at:
+  `.local/evidence/phase3-2026-11-27/` in the repository workspace
+  Files: `desktop-1440x900.jpg`, `desktop-1920x1080.jpg`, `ipad-landscape-1366x1024.jpg`, `ipad-portrait-820x1180.jpg`, `mobile-390x844.jpg`, `homepage-full.jpg`, `admin-overview-1366x1024.png`, `admin-menu-1366x1024.png`, and `admin-media-820x1180.png`. The evidence directory is local and ignored by Git.
+- GitHub Actions files and cloud setup are present, but hosted GitHub execution has not been observed. No push, merge, deployment, production credentials or remote resource mutation occurred.
+
 ### Build note
 
-The production build succeeds. The client entry is 501.77 kB minified (156.97 kB gzip), just above Vite's 500 kB warning threshold; the Worker entry is 286.55 kB minified (65.73 kB gzip). Motion uses lazy-loaded animation features and the truthful status page is code-split. This is a non-blocking bundle-size warning, not a build failure.
+The Phase 2 client entry was 501.77 kB minified / 156.97 kB gzip. The current build passes without a chunk-size warning: public entry 431.14 kB / 129.93 kB gzip, Worker 500.11 kB / 99.40 kB gzip, lazy administration 200.22 kB / 42.45 kB gzip, and on-demand public API validation 99.51 kB / 28.24 kB gzip. The public entry is 70.63 kB smaller (14.1%) and 27.04 kB lighter compressed (17.2%) than the Phase 2 client entry. The full provenance manifest stays in the lazy admin route; the public site uses a checked, deterministic projection of responsive image data.
 
 ## Deferred qualification
 
-Restaurant-owner publication acceptance, individual-image review, approved business facts, physical iPad testing, staging, live data, restore drills and deployment are not verified by a local build or viewport simulation. No production deployment or remote resource mutation occurred.
+Menu category authoring/reordering and browser media upload/replacement remain unimplemented. Restaurant-owner publication acceptance, individual-image review, approved business facts, physical iPad testing, staging, live data, restore drills, GitHub-hosted CI and deployment are not verified by a local build or viewport simulation. No production deployment or remote resource mutation occurred.

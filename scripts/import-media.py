@@ -16,7 +16,6 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "src/media/manifest.json"
 ARCHIVE_NAME = "NONNA-MEDIA-PRODUCTION-v0.1.0.zip"
-EXTRACTED_NAME = "NONNA-MEDIA-PRODUCTION-v0.1.0"
 LOCAL_BUCKET = "nonna-media-local"
 CHUNK_SIZE = 1024 * 1024
 
@@ -89,10 +88,10 @@ class ArchiveSource:
 
 def default_source() -> Path:
     archive = Path.home() / "Downloads" / ARCHIVE_NAME
-    extracted = Path.home() / "dev/nonna-private/media" / EXTRACTED_NAME
+    extracted = Path.home() / "dev/nonna-private/media"
     if archive.is_file():
         return archive
-    if extracted.is_dir():
+    if extracted.is_dir() and (extracted / "manifest.json").is_file():
         return extracted
     raise FileNotFoundError(
         f"Media archive not found. Checked {archive} and {extracted}; "
@@ -200,6 +199,7 @@ def main() -> int:
         if not wrangler.exists():
             raise FileNotFoundError("Wrangler is missing; run npm ci before importing local media.")
         imported = 0
+        total = len(files)
         for key, contents in files.items():
             content_type = "image/avif" if key.endswith(".avif") else "image/webp"
             command = [
@@ -208,11 +208,16 @@ def main() -> int:
                 "--content-type", content_type,
                 "--cache-control", "public, max-age=3600",
             ]
-            result = subprocess.run(command, input=contents, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            if result.returncode:
+            for attempt in range(3):
+                result = subprocess.run(command, input=contents, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                if result.returncode == 0:
+                    break
                 error = result.stderr.decode("utf-8", errors="replace").strip()
-                raise RuntimeError(f"Local R2 write failed for {key}: {error}")
+                if attempt == 2:
+                    raise RuntimeError(f"Local R2 write failed for {key} after 3 attempts: {error}")
+                print(f"Retrying local R2 write ({attempt + 2}/3): {key}", file=sys.stderr)
             imported += 1
+            print(f"Imported {imported}/{total} local display derivatives.")
         print(f"Imported {imported} display derivatives to local R2 bucket {LOCAL_BUCKET}; no remote option was used.")
         return 0
     except Exception as error:

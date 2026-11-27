@@ -1,0 +1,714 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity, CalendarDays, ChartNoAxesCombined, ChevronLeft, CircleHelp, FileText,
+  Images, Languages, LayoutDashboard, Leaf, LogOut, Megaphone, Menu as MenuIcon,
+  MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, X,
+} from "lucide-react";
+import type { AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, ContentBlock, DevelopmentAccount } from "../../../packages/contracts/src";
+import { ResponsivePhoto } from "../../../packages/ui/src";
+import { mediaManifest } from "../../../src/media/manifest";
+import {
+  createAdminMenuItem,
+  createAdminPage,
+  createDevelopmentSession,
+  editAdminMenuItem,
+  editAdminPage,
+  endAdminSession,
+  getAdminMedia,
+  getAdminPages,
+  getAdminPageRevisions,
+  setAdminMediaArchived,
+  getAdminMenu,
+  getAdminMenuRevisions,
+  getAdminOverview,
+  getAdminSession,
+  getDevelopmentAccounts,
+  rollbackAdminMenuItem,
+  rollbackAdminPage,
+  transitionAdminPage,
+  updateAdminMedia,
+  transitionAdminMenuItem,
+} from "../../../src/client/admin-api";
+import { PublicApiError } from "../../../src/client/public-api";
+import "./admin.css";
+
+type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
+const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
+  { name: "Overview", icon: LayoutDashboard, ready: true },
+  { name: "Website", icon: Leaf, ready: false },
+  { name: "Pages", icon: FileText, ready: true },
+  { name: "Digital Menu", icon: UtensilsCrossed, ready: true },
+  { name: "Media Studio", icon: Images, ready: true },
+  { name: "Reservations", icon: CalendarDays, ready: false },
+  { name: "Marketing", icon: Megaphone, ready: false },
+  { name: "Content Calendar", icon: CalendarDays, ready: false },
+  { name: "Analytics", icon: ChartNoAxesCombined, ready: false },
+  { name: "Customer Feedback", icon: MessageSquare, ready: false },
+  { name: "Translations", icon: Languages, ready: false },
+  { name: "Users and Permissions", icon: Users, ready: false },
+  { name: "Settings", icon: Settings, ready: false },
+  { name: "System Health", icon: Activity, ready: false },
+];
+const mediaById = new Map(mediaManifest.assets.map((asset) => [asset.id, asset]));
+
+export function AdminApp() {
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [accounts, setAccounts] = useState<DevelopmentAccount[]>([]);
+  const [section, setSection] = useState<Section>("Overview");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    void getAdminSession().then(setSession).catch(async (reason: unknown) => {
+      if (reason instanceof PublicApiError && reason.status === 401) {
+        try { setAccounts(await getDevelopmentAccounts()); }
+        catch { setError("บัญชีพัฒนาสังเคราะห์เปิดได้เฉพาะในเครื่องพัฒนาเท่านั้น"); }
+      } else {
+        setError("เชื่อมต่อพื้นที่จัดการไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง");
+      }
+    }).finally(() => setLoading(false));
+  }, []);
+
+  async function signIn(userId: string) {
+    setSigningIn(true);
+    setError("");
+    try { setSession(await createDevelopmentSession(userId)); }
+    catch { setError("เปิดบัญชีพัฒนานี้ไม่ได้ ลองอีกครั้ง"); }
+    finally { setSigningIn(false); }
+  }
+
+  async function signOut() {
+    if (!session) return;
+    try { await endAdminSession(session.csrfToken); }
+    finally { setSession(null); setAccounts(await getDevelopmentAccounts().catch(() => [])); }
+  }
+
+  if (loading) return <main className="admin-loading" role="status">กำลังตรวจสอบบัญชีพัฒนา…</main>;
+  if (!session) return <DevSignIn accounts={accounts} error={error} busy={signingIn} onSignIn={signIn} />;
+
+  return (
+    <div className="admin-app">
+      <a className="admin-skip" href="#admin-main">ข้ามไปยังเนื้อหาหลัก</a>
+      <header className="admin-topbar">
+        <button className="admin-icon-button admin-sidebar-toggle" type="button" aria-label={sidebarOpen ? "ปิดเมนูจัดการ" : "เปิดเมนูจัดการ"} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}>
+          {sidebarOpen ? <X /> : <MenuIcon />}
+        </button>
+        <a className="admin-brand" href="/admin/">
+          <span className="admin-brand__seal"><Leaf aria-hidden="true" /></span>
+          <span><strong>NONNA</strong><small>พื้นที่จัดการ</small></span>
+        </a>
+        <div className="admin-topbar__right">
+          <span className="admin-local-pill"><i />LOCAL · SYNTHETIC DATA</span>
+          <span className="admin-user-chip"><b>{session.user.displayName}</b><small>{roleName[session.user.role]}</small></span>
+          <button className="admin-icon-button" type="button" aria-label="ออกจากบัญชี" onClick={() => void signOut()}><LogOut /></button>
+        </div>
+      </header>
+
+      <div className="admin-layout">
+        <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
+          <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
+          <nav aria-label="เมนูจัดการ">
+            {menuSections.map(({ name, icon: Icon, ready }) => (
+              <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
+                onClick={() => { setSection(name); setSidebarOpen(false); }}>
+                <Icon aria-hidden="true" size={18} />
+                <span>{name}</span>
+                {!ready && <small>เร็ว ๆ นี้</small>}
+              </button>
+            ))}
+          </nav>
+          <div className="admin-sidebar__footer"><ShieldCheck aria-hidden="true" size={16} /><span>ข้อมูลทดสอบในเครื่อง</span></div>
+        </aside>
+
+        {sidebarOpen && <button className="admin-sidebar-scrim" type="button" aria-label="ปิดเมนู" onClick={() => setSidebarOpen(false)} />}
+        <main id="admin-main" className="admin-main">
+          {section === "Overview" && <Overview />}
+          {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
+          {section === "Digital Menu" && <MenuManagement session={session} />}
+          {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
+          {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function DevSignIn({ accounts, error, busy, onSignIn }: { accounts: DevelopmentAccount[]; error: string; busy: boolean; onSignIn: (id: string) => void }) {
+  return (
+    <main className="admin-signin">
+      <section className="admin-signin__card" aria-labelledby="admin-signin-title">
+        <span className="admin-brand__seal"><Leaf aria-hidden="true" /></span>
+        <p className="admin-kicker">NONNA · DEVELOPMENT WORKSPACE</p>
+        <h1 id="admin-signin-title">พื้นที่จัดการร้าน</h1>
+        <p className="admin-signin__intro">บัญชีสังเคราะห์นี้ใช้ทดสอบสิทธิ์และข้อมูลในฐานข้อมูล D1 เฉพาะเครื่องพัฒนา ไม่มีบัญชีจริงหรือข้อมูลลูกค้า</p>
+        {error && <p className="admin-alert" role="alert">{error}</p>}
+        {accounts.length > 0 ? (
+          <div className="admin-signin__accounts" aria-label="เลือกบัญชีสังเคราะห์">
+            {accounts.map((account) => (
+              <button key={account.id} type="button" disabled={busy} onClick={() => onSignIn(account.id)}>
+                <span><b>{account.displayName}</b><small>{roleName[account.role]}</small></span>
+                <ChevronLeft aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        ) : <p className="admin-empty-note">ระบบยืนยันตัวตนจริงยังไม่เปิดใช้งานในสภาพแวดล้อมนี้</p>}
+        <p className="admin-signin__foot"><CircleHelp aria-hidden="true" size={15} />บัญชีพัฒนาไม่สามารถใช้บน staging หรือ production</p>
+      </section>
+    </main>
+  );
+}
+
+function Overview() {
+  const [data, setData] = useState<AdminOverview | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => { void getAdminOverview().then(setData).catch(() => setError(true)); }, []);
+  return (
+    <section className="admin-view">
+      <PageHeading eyebrow="ภาพรวมในเครื่อง" title="วันนี้ในพื้นที่จัดการ" note="ตัวเลขอ่านจากฐานข้อมูล D1 ในเครื่อง ข้อมูลเมนูเป็นข้อมูลสังเคราะห์" />
+      {error && <p className="admin-alert" role="alert">โหลดข้อมูลภาพรวมไม่ได้ <button type="button" onClick={() => window.location.reload()}>ลองอีกครั้ง</button></p>}
+      {!data && !error && <p className="admin-inline-loading" role="status">กำลังอ่านข้อมูลจากฐานข้อมูล…</p>}
+      {data && <>
+        <div className="admin-metric-grid">
+          <Metric label="หน้าที่มีในระบบ" value={data.counts.pages} icon={FileText} />
+          <Metric label="รายการเมนู" value={data.counts.menuItems} icon={UtensilsCrossed} />
+          <Metric label="เผยแพร่ในเครื่อง" value={data.counts.publishedMenuItems} icon={Leaf} />
+          <Metric label="ภาพในคลัง" value={data.counts.mediaAssets} icon={Images} />
+        </div>
+        <div className="admin-panel admin-overview-note">
+          <div className="admin-panel__icon"><ShieldCheck aria-hidden="true" /></div>
+          <div><h2>ข้อมูลทดสอบ ไม่ใช่รายงานร้าน</h2><p>มีภาพ {data.counts.pendingMediaReview.toLocaleString("th-TH")} ภาพที่ยังรอการตรวจสอบสิทธิ์เผยแพร่โดยเจ้าของร้าน</p></div>
+          <span className="admin-review-badge">รอตรวจสอบ</span>
+        </div>
+      </>}
+    </section>
+  );
+}
+
+type PageDraft = { slug: string; kind: "page" | "experience"; title: string; description: string; blocks: ContentBlock[] };
+
+function PagesCMS({ session }: { session: AdminSession }) {
+  const [pages, setPages] = useState<AdminPageRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [media, setMedia] = useState<AdminMediaResponse["assets"]>([]);
+  const [menuItems, setMenuItems] = useState<AdminMenuResponse["items"]>([]);
+  const [selectedSlug, setSelectedSlug] = useState("");
+  const [locale, setLocale] = useState<"th-TH" | "en">("th-TH");
+  const [draftEdit, setDraftEdit] = useState<{ key: string; value: PageDraft } | null>(null);
+  const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminPageRevisions>>["revisions"] }>({ key: "", revisions: [] });
+  const [newBlockType, setNewBlockType] = useState<"heading" | "paragraph" | "image" | "gallery" | "menu-highlights" | "cta">("paragraph");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const selectionMade = useRef(false);
+  const selected = pages.find((page) => page.slug === selectedSlug && page.locale === locale) ?? null;
+  const existing = pages.find((page) => page.slug === selectedSlug) ?? null;
+  const draftKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}:${selected.state}` : `new:${selectedSlug}:${locale}:${existing?.kind ?? "page"}`;
+  const initialDraft = selected
+    ? { slug: selected.slug, kind: selected.kind, title: selected.title, description: selected.description ?? "", blocks: selected.blocks }
+    : blankPageDraft(selectedSlug, existing?.kind ?? "page");
+  const draft = draftEdit?.key === draftKey ? draftEdit.value : initialDraft;
+  const setDraft: React.Dispatch<React.SetStateAction<PageDraft>> = (update) => setDraftEdit((current) => ({
+    key: draftKey,
+    value: typeof update === "function" ? update(current?.key === draftKey ? current.value : draft) : update,
+  }));
+  const historyKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}` : "";
+  const history = historyState.key === historyKey ? historyState.revisions : [];
+  const canWrite = can(session, "content:write");
+
+  async function reload(selectFirst = false) {
+    const [pageResult, mediaResult, menuResult] = await Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]);
+    setPages(pageResult.pages);
+    setMedia(mediaResult.assets);
+    setMenuItems(menuResult.items);
+    if (selectFirst && !selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
+  }
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]).then(([pageResult, mediaResult, menuResult]) => {
+      if (!active) return;
+      setPages(pageResult.pages);
+      setMedia(mediaResult.assets);
+      setMenuItems(menuResult.items);
+      if (!selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
+    }).catch(() => { if (active) setError("โหลดหน้าและคลังสื่อไม่ได้"); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!historyKey) return;
+    void getAdminPageRevisions(selectedSlug, locale).then((result) => setHistoryState({ key: historyKey, revisions: result.revisions })).catch(() => setHistoryState({ key: historyKey, revisions: [] }));
+  }, [historyKey, selectedSlug, locale]);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      if (selected) {
+        const result = await editAdminPage(selected.slug, { locale, title: draft.title, description: draft.description || null, blocks: draft.blocks, expectedRevision: selected.revision }, session.csrfToken);
+        setNotice(`บันทึกร่าง revision ${result.revision} แล้ว หน้าสาธารณะยังใช้ revision ที่เผยแพร่เดิม`);
+      } else {
+        const result = await createAdminPage({ ...draft, locale, description: draft.description || null }, session.csrfToken);
+        selectionMade.current = true;
+        setSelectedSlug(result.slug);
+        setNotice("สร้างฉบับร่างแล้ว ยังไม่แสดงต่อสาธารณะ");
+      }
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof PublicApiError && reason.status === 409 ? "มีการแก้ไขล่าสุดแล้ว โหลดข้อมูลใหม่ก่อนบันทึก" : "บันทึกไม่ได้ ตรวจสอบ slug, รูปภาพ และเนื้อหาบล็อกแล้วลองอีกครั้ง");
+    } finally { setBusy(false); }
+  }
+
+  async function transition(action: "review" | "approve" | "publish") {
+    if (!selected) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await transitionAdminPage(selected.slug, action, locale, selected.revision, session.csrfToken);
+      await reload();
+      setNotice(`อัปเดตสถานะเป็น ${result.state} แล้ว · revision ${result.revision}`);
+    } catch (reason) {
+      setError(reason instanceof PublicApiError && reason.status === 409 ? "revision เปลี่ยนไปแล้ว โหลดข้อมูลล่าสุดก่อนทำรายการต่อ" : "เปลี่ยนสถานะไม่ได้ ตรวจสอบสิทธิ์แล้วลองอีกครั้ง");
+    } finally { setBusy(false); }
+  }
+
+  async function rollback(targetRevision: number) {
+    if (!selected) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await rollbackAdminPage(selected.slug, locale, selected.revision, targetRevision, session.csrfToken);
+      await reload();
+      setNotice(`กู้คืน revision ${targetRevision} เป็น revision ${result.revision} แล้ว`);
+    } catch { setError("กู้คืนฉบับเผยแพร่ไม่ได้ ข้อมูลปัจจุบันยังคงอยู่"); }
+    finally { setBusy(false); }
+  }
+
+  function addBlock() {
+    const firstAsset = media[0]?.id ?? "FB-000011";
+    const block: ContentBlock = newBlockType === "heading" ? { type: "heading", level: 2, text: "หัวข้อใหม่" }
+      : newBlockType === "paragraph" ? { type: "paragraph", text: "ข้อความใหม่" }
+      : newBlockType === "image" ? { type: "image", assetId: firstAsset, alt: "" }
+      : newBlockType === "gallery" ? { type: "gallery", assetIds: media.length ? [firstAsset] : [] }
+      : newBlockType === "menu-highlights" ? { type: "menu-highlights", itemIds: [] }
+      : { type: "cta", label: "ดูเมนู", href: "/menu" };
+    setDraft((current) => ({ ...current, blocks: [...current.blocks, block] }));
+  }
+
+  return (
+    <section className="admin-view">
+      <PageHeading eyebrow="เนื้อหา · ฉบับสังเคราะห์ในเครื่อง" title="Pages · ระบบจัดการเนื้อหา" note="แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่" />
+      {notice && <p className="admin-success" role="status">{notice}</p>}
+      {error && <p className="admin-alert" role="alert">{error}</p>}
+      <div className="admin-cms-toolbar">
+        <label><span>หน้าที่แก้ไข</span><select aria-label="หน้าที่แก้ไข" value={selectedSlug} onChange={(event) => setSelectedSlug(event.target.value)}>
+          <option value="">เลือกหน้า</option>{[...new Set(pages.map((page) => page.slug))].map((slug) => <option key={slug} value={slug}>{slug}</option>)}
+        </select></label>
+        <label><span>ภาษา</span><select aria-label="ภาษาเนื้อหา" value={locale} onChange={(event) => setLocale(event.target.value as "th-TH" | "en")}><option value="th-TH">ไทย · th-TH</option><option value="en">English · en</option></select></label>
+        {canWrite && <button className="admin-secondary-button" type="button" onClick={() => { selectionMade.current = true; setSelectedSlug(""); setNotice(""); setError(""); }}>＋ สร้างหน้า</button>}
+      </div>
+      {loading && !pages.length && !error && <p className="admin-inline-loading" role="status">กำลังอ่านหน้าจากฐานข้อมูล…</p>}
+      {!loading && <div className="admin-cms-layout">
+        <nav className="admin-page-list" aria-label="หน้าที่มีเนื้อหา">
+          {pages.map((page) => <button key={`${page.slug}-${page.locale}`} type="button" className={page.slug === selectedSlug && page.locale === locale ? "is-current" : ""} onClick={() => { selectionMade.current = true; setSelectedSlug(page.slug); setLocale(page.locale); setError(""); }}>
+            <span><b>{page.title}</b><small>{page.slug} · {page.locale === "th-TH" ? "ไทย" : "EN"}</small></span><StateBadge state={page.state} />
+          </button>)}
+          {!pages.length && <p className="admin-empty-note">ยังไม่มีหน้า · เริ่มด้วยการสร้างฉบับร่างใหม่</p>}
+        </nav>
+        <div className="admin-cms-editor">
+          <form className="admin-menu-form" onSubmit={(event) => void save(event)}>
+            <div className="admin-form-grid">
+              <label><span>Slug</span><input required disabled={Boolean(selected || existing)} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} /></label>
+              <label><span>ชนิดหน้า</span><select disabled={Boolean(existing)} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as "page" | "experience" })}><option value="page">หน้าเว็บไซต์</option><option value="experience">ประสบการณ์</option></select></label>
+              <label className="admin-cms-wide"><span>หัวเรื่อง</span><input required maxLength={160} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+              <label className="admin-cms-wide"><span>คำอธิบายสำหรับการค้นหา</span><textarea rows={2} maxLength={320} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
+            </div>
+            <div className="admin-block-toolbar"><h2>บล็อกเนื้อหา</h2><div><label><span>เพิ่มบล็อก</span><select aria-label="ชนิดบล็อกใหม่" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as typeof newBlockType)}>
+              <option value="heading">หัวข้อ</option><option value="paragraph">ย่อหน้า</option><option value="image">ภาพ</option><option value="gallery">แกลเลอรี</option><option value="menu-highlights">เมนูแนะนำ</option><option value="cta">ปุ่มเรียกดู</option>
+            </select></label><button className="admin-secondary-button" type="button" onClick={addBlock}>เพิ่มบล็อก</button></div></div>
+            <div className="admin-cms-blocks">
+              {draft.blocks.map((block, index) => <PageBlockEditor key={`${selectedSlug}-${locale}-${index}`} block={block} media={media} menuItems={menuItems.filter((item) => item.publishedRevision !== null)} onChange={(next) => setDraft((current) => ({ ...current, blocks: current.blocks.map((old, slot) => slot === index ? next : old) }))} onRemove={() => setDraft((current) => ({ ...current, blocks: current.blocks.filter((_, slot) => slot !== index) }))} />)}
+              {!draft.blocks.length && <p className="admin-empty-note">ยังไม่มีบล็อก เลือกชนิดบล็อกเพื่อเพิ่มเนื้อหา</p>}
+            </div>
+            {selected && <p className="admin-form-warning">แก้ไขสร้าง revision ใหม่ · ปัจจุบัน {selected.revision} · เผยแพร่แล้ว {selected.publishedRevision ?? "ไม่มี"}</p>}
+            <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่าง"}</button>
+          </form>
+          {selected && <section className="admin-workflow" aria-label="ขั้นตอนการเผยแพร่หน้า">
+            <p className="admin-kicker">เผยแพร่เนื้อหา · {locale}</p>
+            <div className="admin-workflow__actions">
+              {selected.state === "draft" && can(session, "content:review") && <button type="button" onClick={() => void transition("review")} disabled={busy}>ส่งตรวจทาน</button>}
+              {selected.state === "review" && can(session, "content:review") && <button type="button" onClick={() => void transition("approve")} disabled={busy}>อนุมัติ revision</button>}
+              {selected.state === "approved" && can(session, "content:publish") && <button className="admin-primary-button" type="button" onClick={() => void transition("publish")} disabled={busy}>เผยแพร่ในเครื่อง</button>}
+            </div>
+            {history.filter((revision) => revision.state === "published" && revision.revision !== selected.revision).map((revision) => <button className="admin-history-button" key={revision.revision} type="button" disabled={busy || !can(session, "content:publish")} onClick={() => void rollback(revision.revision)}>กู้คืน revision {revision.revision} · {revision.title}</button>)}
+          </section>}
+          <section className="admin-cms-preview" aria-labelledby="admin-cms-preview-title"><p className="admin-kicker">ตัวอย่างแสดงผล · {locale}</p><h2 id="admin-cms-preview-title">{draft.title || "หัวเรื่องตัวอย่าง"}</h2><PageBlockPreview blocks={draft.blocks} /></section>
+        </div>
+      </div>}
+    </section>
+  );
+}
+
+function PageBlockEditor({ block, media, menuItems, onChange, onRemove }: {
+  block: ContentBlock; media: AdminMediaResponse["assets"]; menuItems: AdminMenuResponse["items"];
+  onChange: (block: ContentBlock) => void; onRemove: () => void;
+}) {
+  return <fieldset className="admin-cms-block"><legend>{block.type}</legend>
+    {block.type === "heading" && <><label><span>ระดับหัวข้อ</span><select value={block.level} onChange={(event) => onChange({ ...block, level: Number(event.target.value) as 2 | 3 })}><option value={2}>หัวข้อ 2</option><option value={3}>หัวข้อ 3</option></select></label><label><span>ข้อความหัวข้อ</span><input maxLength={500} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label></>}
+    {block.type === "paragraph" && <label><span>ข้อความย่อหน้า</span><textarea rows={3} maxLength={5000} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label>}
+    {block.type === "image" && <><label><span>ภาพที่อนุมัติสำหรับพัฒนา</span><select value={block.assetId} onChange={(event) => onChange({ ...block, assetId: event.target.value })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id}</option>)}</select></label><label><span>คำบรรยายภาพ</span><input maxLength={500} value={block.alt} onChange={(event) => onChange({ ...block, alt: event.target.value })} /></label></>}
+    {block.type === "gallery" && <label><span>เลือกภาพ · กดค้างเพื่อเลือกหลายภาพ</span><select multiple value={block.assetIds} onChange={(event) => onChange({ ...block, assetIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.alt ?? "ไม่มีคำบรรยาย"}</option>)}</select></label>}
+    {block.type === "menu-highlights" && <label><span>เมนูที่เผยแพร่แล้ว · เลือกได้หลายรายการ</span><select multiple value={block.itemIds} onChange={(event) => onChange({ ...block, itemIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{menuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+    {block.type === "cta" && <><label><span>ข้อความปุ่ม</span><input maxLength={100} value={block.label} onChange={(event) => onChange({ ...block, label: event.target.value })} /></label><label><span>ปลายทาง · ใช้ URL ภายในหรือ HTTPS</span><input maxLength={2048} value={block.href} onChange={(event) => onChange({ ...block, href: event.target.value })} /></label></>}
+    <button className="admin-text-button" type="button" onClick={onRemove}>ลบบล็อกนี้</button>
+  </fieldset>;
+}
+
+function PageBlockPreview({ blocks }: { blocks: ContentBlock[] }) {
+  return <div className="admin-preview-blocks">{blocks.map((block, index) => block.type === "heading"
+    ? block.level === 2 ? <h3 key={index}>{block.text || "หัวข้อ"}</h3> : <h4 key={index}>{block.text || "หัวข้อย่อย"}</h4>
+    : block.type === "paragraph" ? <p key={index}>{block.text || "ข้อความตัวอย่าง"}</p>
+      : block.type === "image" ? <p key={index}>ภาพ {block.assetId} · {block.alt || "ยังไม่มีคำบรรยาย"}</p>
+        : block.type === "gallery" ? <p key={index}>แกลเลอรี · {block.assetIds.length} ภาพที่เลือก</p>
+          : block.type === "menu-highlights" ? <p key={index}>เมนูแนะนำ · {block.itemIds.length} รายการ</p>
+            : <p key={index}>ปุ่ม “{block.label}” → {block.href}</p>)}</div>;
+}
+
+function Metric({ label, value, icon: Icon }: { label: string; value: number; icon: typeof Leaf }) {
+  return <article className="admin-metric"><span className="admin-metric__icon"><Icon aria-hidden="true" /></span><small>{label}</small><strong>{value.toLocaleString("th-TH")}</strong><span className="admin-metric__source">ข้อมูล D1 ในเครื่อง</span></article>;
+}
+
+function MenuManagement({ session }: { session: AdminSession }) {
+  const [data, setData] = useState<AdminMenuResponse | null>(null);
+  const [media, setMedia] = useState<AdminMediaResponse | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminMenuRevisions>>["revisions"] }>({ key: "", revisions: [] });
+  const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canWrite = can(session, "menu:write");
+  const selected = data?.items.find((item) => item.id === selectedId) ?? null;
+  const canRead = session.capabilities.includes("menu:read") || session.capabilities.includes("*");
+  const historyKey = canRead && selected ? `${selected.id}:${selected.revision}` : "";
+  const history = historyState.key === historyKey ? historyState.revisions : [];
+  const draftKey = selected ? `${selected.id}:${selected.revision}` : `new:${data?.categories[0]?.id ?? ""}`;
+  const initialDraft = selected ? {
+    slug: selected.slug,
+    categoryId: selected.categoryId,
+    price: (selected.priceSatang / 100).toFixed(2),
+    available: selected.available,
+    soldOut: selected.soldOut,
+    imageId: selected.imageId ?? "",
+    translations: selected.translations.map((translation) => ({ ...translation, allergenNote: translation.allergenNote ?? "" })),
+  } : blankDraft(data?.categories[0]?.id ?? "");
+  const [draftEdit, setDraftEdit] = useState<{ key: string; value: typeof initialDraft } | null>(null);
+  const draft = draftEdit?.key === draftKey ? draftEdit.value : initialDraft;
+  const setDraft: React.Dispatch<React.SetStateAction<typeof initialDraft>> = (update) => setDraftEdit((current) => ({
+    key: draftKey,
+    value: typeof update === "function" ? update(current?.key === draftKey ? current.value : draft) : update,
+  }));
+
+  async function reload() {
+    const [menuResult, mediaResult] = await Promise.all([getAdminMenu(), getAdminMedia()]);
+    setData(menuResult);
+    setMedia(mediaResult);
+  }
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getAdminMenu(), getAdminMedia()]).then(([menuResult, mediaResult]) => {
+      if (!active) return;
+      setData(menuResult);
+      setMedia(mediaResult);
+    }).catch(() => { if (active) setError("โหลดข้อมูลเมนูหรือคลังภาพไม่ได้"); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!historyKey || !selected) return;
+    void getAdminMenuRevisions(selected.id).then((result) => setHistoryState({ key: historyKey, revisions: result.revisions })).catch(() => setHistoryState({ key: historyKey, revisions: [] }));
+  }, [historyKey, selected]);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    const payload = { ...draft, imageId: draft.imageId || null, translations: draft.translations.map((translation) => ({ ...translation, allergenNote: translation.allergenNote || null })) };
+    try {
+      if (selected) {
+        const result = await editAdminMenuItem(selected.id, { ...payload, expectedRevision: selected.revision }, session.csrfToken);
+        setNotice(`บันทึกร่างแล้ว · revision ${result.revision} ยังไม่แสดงบนเมนูสาธารณะ`);
+      } else {
+        const result = await createAdminMenuItem(payload, session.csrfToken);
+        setSelectedId(result.id);
+        setNotice("บันทึกร่างแล้ว รายการนี้ยังไม่ปรากฏในเมนูสาธารณะ");
+      }
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof PublicApiError && reason.status === 409 ? "รายการนี้มีการแก้ไขจากบัญชีอื่น โหลดข้อมูลล่าสุดก่อนบันทึก" : "บันทึกร่างไม่ได้ ตรวจสอบช่องที่กรอกแล้วลองอีกครั้ง");
+    } finally { setBusy(false); }
+  }
+
+  async function workflow(action: "review" | "approve" | "publish" | "archive", item = selected) {
+    if (!item) return;
+    if (action === "archive" && !window.confirm("เก็บรายการนี้เข้าคลังหรือไม่? รายการจะหายจากเมนูสาธารณะ แต่ประวัติจะยังอยู่")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await transitionAdminMenuItem(item.id, action, item.revision, session.csrfToken);
+      await reload();
+      setNotice(`อัปเดตสถานะเป็น ${result.state} แล้ว · revision ${result.revision}`);
+    } catch (reason) {
+      setError(reason instanceof PublicApiError && reason.status === 409 ? "revision เปลี่ยนไปแล้ว โหลดข้อมูลล่าสุดก่อนทำรายการต่อ" : "ทำรายการไม่สำเร็จ ตรวจสอบสิทธิ์แล้วลองอีกครั้ง");
+    } finally { setBusy(false); }
+  }
+
+  async function rollback(targetRevision: number) {
+    if (!selected) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await rollbackAdminMenuItem(selected.id, selected.revision, targetRevision, session.csrfToken);
+      await reload();
+      setNotice(`กู้คืนข้อมูลจาก revision ${targetRevision} เป็น revision ${result.revision} แล้ว`);
+    } catch { setError("กู้คืน revision ไม่สำเร็จ ข้อมูลปัจจุบันยังคงอยู่"); }
+    finally { setBusy(false); }
+  }
+
+  const filteredItems = useMemo(() => (data?.items ?? []).filter((item) => `${item.name} ${item.slug} ${item.categoryName}`.toLowerCase().includes(query.toLowerCase())), [data, query]);
+
+  return (
+    <section className="admin-view">
+      <PageHeading eyebrow="เนื้อหา · ตัวอย่างในเครื่อง" title="เมนูดิจิทัล" note="ทุกชื่อ ราคา และรายละเอียดในชุดตัวอย่างยังไม่ได้รับการยืนยันจากร้าน" />
+      <div className="admin-menu-toolbar">
+        <label className="admin-search"><span>ค้นหาเมนู</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ชื่อรายการหรือหมวดหมู่" /></label>
+        {canWrite && <button className="admin-primary-button" type="button" onClick={() => { setSelectedId(null); setNotice(""); setError(""); }}>＋ เพิ่มรายการตัวอย่าง</button>}
+      </div>
+      {notice && <p className="admin-success" role="status">{notice}</p>}
+      {error && <p className="admin-alert" role="alert">{error}</p>}
+      {!data && !error && <p className="admin-inline-loading" role="status">กำลังโหลดรายการและ revision…</p>}
+      {data && <div className="admin-menu-workspace">
+        <div className="admin-menu-list" aria-label="รายการเมนู">
+          <div className="admin-menu-list__head"><span>รายการ</span><span>สถานะ</span></div>
+          {filteredItems.map((item) => (
+            <button key={item.id} type="button" className={`admin-menu-row${item.id === selectedId ? " is-selected" : ""}`} aria-pressed={item.id === selectedId} onClick={() => { setSelectedId(item.id); setError(""); }}>
+              <span className="admin-menu-row__main"><b>{item.name}</b><small>{item.categoryName} · revision {item.revision}</small></span>
+              <StateBadge state={item.state} />
+            </button>
+          ))}
+          {filteredItems.length === 0 && <p className="admin-empty-note">ไม่พบรายการในตัวกรองนี้</p>}
+        </div>
+        <div className="admin-editor-panel">
+          <div className="admin-editor-panel__head"><span className="admin-kicker">{selected ? `แก้ไข · revision ${selected.revision}` : "รายการใหม่ · ร่าง"}</span><span className="admin-synthetic-tag">ข้อมูลสังเคราะห์</span></div>
+          <form className="admin-menu-form" onSubmit={(event) => void save(event)}>
+            <div className="admin-form-grid">
+              <label><span>Slug สำหรับระบบ</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} /></label>
+              <label><span>หมวดหมู่</span><select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}><option value="">เลือกหมวดหมู่</option>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+              <label><span>ราคา THB · ไม่เกิน 2 ตำแหน่ง</span><div className="admin-price-input"><span>฿</span><input required inputMode="decimal" pattern="(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} /></div></label>
+              <label><span>ภาพที่อนุมัติสำหรับพัฒนา</span><select value={draft.imageId} onChange={(event) => setDraft({ ...draft, imageId: event.target.value })}><option value="">ไม่เลือกภาพ</option>{(media?.assets ?? []).map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.alt ?? "ภาพไม่มีคำบรรยาย"}</option>)}</select></label>
+            </div>
+            <div className="admin-checkbox-row">
+              <label><input type="checkbox" checked={draft.available} onChange={(event) => setDraft({ ...draft, available: event.target.checked })} /> พร้อมจำหน่าย</label>
+              <label><input type="checkbox" checked={draft.soldOut} onChange={(event) => setDraft({ ...draft, soldOut: event.target.checked })} /> หมดชั่วคราว</label>
+            </div>
+            {draft.translations.map((translation, index) => (
+              <fieldset className="admin-locale-fieldset" key={translation.locale}>
+                <legend>{translation.locale === "th-TH" ? "ภาษาไทย · ต้นฉบับ" : "English"}</legend>
+                <label><span>ชื่อรายการ</span><input required maxLength={160} value={translation.name} onChange={(event) => updateTranslation(setDraft, draft, index, "name", event.target.value)} /></label>
+                <label><span>คำอธิบาย · ใช้เฉพาะข้อมูลที่ยืนยันแล้ว</span><textarea rows={2} maxLength={600} value={translation.description} onChange={(event) => updateTranslation(setDraft, draft, index, "description", event.target.value)} /></label>
+                <label><span>สารก่อภูมิแพ้ · เว้นว่างหากยังไม่ยืนยัน</span><input maxLength={400} value={translation.allergenNote ?? ""} onChange={(event) => updateTranslation(setDraft, draft, index, "allergenNote", event.target.value)} /></label>
+              </fieldset>
+            ))}
+            {selected && <p className="admin-form-warning">การบันทึกจะสร้าง revision ร่างใหม่ ส่วน revision ที่เผยแพร่จะอยู่บนหน้าเมนูจนกว่าจะอนุมัติและเผยแพร่ revision ใหม่นี้</p>}
+            <div className="admin-form-actions">
+              <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "กำลังบันทึก…" : "บันทึกเป็นร่าง"}</button>
+              {selected && <button className="admin-secondary-button" type="button" onClick={() => void workflow("archive")} disabled={busy || !can(session, "menu:archive")}>เก็บเข้าคลัง</button>}
+            </div>
+          </form>
+          {selected && <WorkflowPanel item={selected} history={history} session={session} busy={busy} onAction={workflow} onRollback={rollback} />}
+        </div>
+      </div>}
+    </section>
+  );
+}
+
+function WorkflowPanel({ item, history, session, busy, onAction, onRollback }: {
+  item: AdminMenuItem;
+  history: Awaited<ReturnType<typeof getAdminMenuRevisions>>["revisions"];
+  session: AdminSession;
+  busy: boolean;
+  onAction: (action: "review" | "approve" | "publish" | "archive", item?: AdminMenuItem) => void;
+  onRollback: (revision: number) => void;
+}) {
+  return (
+    <section className="admin-workflow" aria-labelledby="admin-workflow-title">
+      <div><p className="admin-kicker">เผยแพร่แบบมี revision</p><h3 id="admin-workflow-title">ขั้นตอนถัดไป</h3></div>
+      <div className="admin-workflow__actions">
+        {item.state === "draft" && can(session, "menu:review") && <button type="button" onClick={() => onAction("review")} disabled={busy}>ส่งตรวจทาน</button>}
+        {item.state === "review" && can(session, "menu:review") && <button type="button" onClick={() => onAction("approve")} disabled={busy}>อนุมัติ revision</button>}
+        {item.state === "approved" && can(session, "menu:publish") && <button type="button" className="admin-primary-button" onClick={() => onAction("publish")} disabled={busy}>เผยแพร่ในเครื่อง</button>}
+      </div>
+      {history.length > 1 && <div className="admin-history"><strong>ประวัติ revision</strong>{history.filter((revision) => revision.state === "published" && revision.revision !== item.revision).map((revision) => <button key={revision.revision} type="button" onClick={() => onRollback(revision.revision)} disabled={busy || !can(session, "menu:publish")}>กู้คืน revision {revision.revision} · ฿{(revision.priceSatang / 100).toFixed(2)}</button>)}</div>}
+      <ol className="admin-workflow__steps"><li className={item.state === "draft" ? "is-current" : "is-done"}>ร่าง</li><li className={item.state === "review" ? "is-current" : ["approved", "published"].includes(item.state) ? "is-done" : ""}>ตรวจทาน</li><li className={item.state === "approved" ? "is-current" : item.state === "published" ? "is-done" : ""}>อนุมัติ</li><li className={item.state === "published" ? "is-current" : ""}>เผยแพร่</li></ol>
+    </section>
+  );
+}
+
+function MediaStudio({ session }: { session: AdminSession }) {
+  const [response, setResponse] = useState<AdminMediaResponse | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [locale, setLocale] = useState<"th-TH" | "en">("th-TH");
+  const [metadataEdit, setMetadataEdit] = useState<{ key: string; alt: string; focal: { x: number; y: number } } | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canWrite = can(session, "media:write");
+  const assets = response?.assets ?? [];
+  const selected = assets.find((asset) => asset.id === selectedId) ?? null;
+  const metadataKey = selected ? `${selected.id}:${selected.revision}:${locale}` : "";
+  const initialMetadata = { alt: locale === "th-TH" ? selected?.alt ?? "" : selected?.altEn ?? "", focal: selected?.focalPoint ?? { x: 0.5, y: 0.5 } };
+  const metadata = metadataEdit?.key === metadataKey ? metadataEdit : { key: metadataKey, ...initialMetadata };
+  const alt = metadata.alt;
+  const focal = metadata.focal;
+
+  async function reload(archived = showArchived) {
+    setResponse(await getAdminMedia(archived));
+  }
+
+  useEffect(() => {
+    let active = true;
+    void getAdminMedia().then((result) => { if (active) setResponse(result); }).catch(() => { if (active) setError("โหลดทะเบียนสื่อไม่ได้"); });
+    return () => { active = false; };
+  }, []);
+
+  const categories = [...new Set(assets.map((asset) => asset.category))].sort();
+  const filtered = assets.filter((asset) => (!category || asset.category === category)
+    && `${asset.id} ${asset.alt ?? ""} ${asset.altEn ?? ""} ${asset.tags.join(" ")} ${asset.sourcePlatform} ${asset.venueReview}`.toLowerCase().includes(query.toLowerCase()));
+
+  async function saveMetadata(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await updateAdminMedia(selected.id, { locale, alt, focalX: focal.x, focalY: focal.y, expectedRevision: selected.revision }, session.csrfToken);
+      await reload();
+      setNotice(`บันทึกข้อมูล ${selected.id} แล้ว · revision ${result.revision}`);
+    } catch (reason) {
+      setError(reason instanceof PublicApiError && reason.status === 409 ? "ข้อมูลเปลี่ยนจากอีกหน้าต่างแล้ว โหลดข้อมูลล่าสุดก่อนบันทึก" : "บันทึกข้อมูลสื่อไม่ได้ ตรวจคำบรรยายแล้วลองอีกครั้ง");
+    } finally { setBusy(false); }
+  }
+
+  async function toggleArchive() {
+    if (!selected) return;
+    const next = !selected.archived;
+    if (next && !window.confirm(`เก็บ ${selected.id} เข้าคลังหรือไม่? ไฟล์และประวัติจะไม่ถูกลบ`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await setAdminMediaArchived(selected.id, next, selected.revision, session.csrfToken);
+      setSelectedId(null);
+      await reload();
+      setNotice(next ? `${selected.id} ถูกเก็บเข้าคลังแล้ว` : `${selected.id} กลับมาอยู่ในคลังแล้ว · revision ${result.revision}`);
+    } catch { setError("เปลี่ยนสถานะคลังสื่อไม่ได้ ข้อมูลเดิมยังคงอยู่"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="admin-view">
+      <PageHeading eyebrow="คลังสื่อ · ตรวจสอบสิทธิ์" title="Media Studio" note="ต้นฉบับและไฟล์ความละเอียดสูงยังคงเป็นส่วนตัว ภาพแสดงผลจาก responsive derivatives ที่ผ่านการตรวจ checksum แล้ว" />
+      {notice && <p className="admin-success" role="status">{notice}</p>}
+      {error && <p className="admin-alert" role="alert">{error}</p>}
+      <div className="admin-media-toolbar">
+        <label className="admin-search"><span>ค้นหาภาพ แท็ก หรือที่มา</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="รหัสภาพ คำบรรยาย แท็ก หรือแหล่งที่มา" /></label>
+        <label><span>หมวดหมู่</span><select aria-label="หมวดหมู่สื่อ" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">ทุกหมวดหมู่</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <label className="admin-media-archived"><input type="checkbox" checked={showArchived} onChange={(event) => { const archived = event.target.checked; setShowArchived(archived); setSelectedId(null); void reload(archived).catch(() => setError("โหลดทะเบียนสื่อไม่ได้")); }} /> แสดงภาพที่เก็บเข้าคลัง</label>
+        <span>{filtered.length} / {assets.length} ภาพ</span>
+      </div>
+      {!response && !error && <p className="admin-inline-loading" role="status">กำลังอ่านทะเบียนสื่อ…</p>}
+      <div className="admin-media-grid">{filtered.map((asset) => {
+        const media = mediaById.get(asset.id);
+        return <article className="admin-media-card" key={asset.id}>
+          <button className="admin-media-card__select" type="button" aria-pressed={asset.id === selectedId} aria-label={`เลือกภาพ ${asset.id}`} onClick={() => { setSelectedId(asset.id); setError(""); }}>
+            {media ? <ResponsivePhoto asset={media} locale="th" imageClassName="admin-media-card__image" sizes="(max-width: 700px) 90vw, 30vw" /> : <span className="admin-media-card__placeholder">{asset.id}</span>}
+          </button>
+          <div className="admin-media-card__body"><div className="admin-media-card__id"><b>{asset.id}</b><span>{asset.publicationStatus === "approved" ? "อนุมัติร้าน" : "รอเจ้าของร้าน"}</span></div><p>{asset.alt ?? "ยังไม่มีคำบรรยาย"}</p><div className="admin-media-tags"><span>{asset.category}</span>{asset.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><dl><div><dt>ต้นฉบับ · pixels</dt><dd>{asset.width && asset.height ? `${asset.width} × ${asset.height}` : "ไม่ทราบ"}</dd></div><div><dt>เว็บ derivatives</dt><dd>{asset.derivativeCount} · {(asset.derivativeBytes / 1024).toFixed(0)} KB</dd></div><div><dt>สิทธิ์ใช้เชิงพาณิชย์</dt><dd>{asset.rightsState === "approved" ? "มีการยืนยัน" : "รอตรวจ"}</dd></div><div><dt>ตรวจสถานที่</dt><dd>{reviewLabel(asset.venueReview)}</dd></div><div><dt>ตรวจบุคคล</dt><dd>{reviewLabel(asset.peopleReview)}</dd></div></dl><a href={asset.sourceUrl} target="_blank" rel="noreferrer">เปิดที่มาของภาพ</a></div>
+        </article>;
+      })}</div>
+      {selected && <section className="admin-media-detail" aria-labelledby="admin-media-detail-title">
+        <header><div><p className="admin-kicker">รายละเอียดภาพ · revision {selected.revision}</p><h2 id="admin-media-detail-title">{selected.id} · {selected.category}</h2></div><span className="admin-state">{selected.archived ? "เก็บเข้าคลัง" : selected.publicationStatus === "approved" ? "อนุมัติร้าน" : "รอเจ้าของร้าน"}</span></header>
+        <div className="admin-media-detail__layout">
+          <div className="admin-media-detail__preview">{mediaById.get(selected.id) ? <ResponsivePhoto asset={mediaById.get(selected.id)} locale={locale === "th-TH" ? "th" : "en"} alt={alt || (locale === "th-TH" ? "ยังไม่มีคำบรรยาย" : "No alt text yet")} focalPoint={{ desktop: focal, mobile: mediaById.get(selected.id)?.focalPoint.mobile ?? null }} sizes="(max-width: 800px) 90vw, 40vw" /> : <p>{selected.id}</p>}</div>
+          <div className="admin-media-detail__body">
+            <form className="admin-media-edit" onSubmit={(event) => void saveMetadata(event)}>
+              <label><span>ภาษา alt text</span><select value={locale} onChange={(event) => setLocale(event.target.value as "th-TH" | "en")}><option value="th-TH">ไทย · th-TH</option><option value="en">English · en</option></select></label>
+              <label><span>คำบรรยายภาพ</span><textarea required maxLength={500} rows={3} value={alt} onChange={(event) => setMetadataEdit({ ...metadata, alt: event.target.value })} /></label>
+              <div className="admin-focal-controls"><h3>จุดโฟกัสภาพ · desktop preview</h3><label><span>แนวนอน · {Math.round(focal.x * 100)}%</span><input type="range" min="0" max="1" step="0.1" value={focal.x} onChange={(event) => setMetadataEdit({ ...metadata, focal: { ...focal, x: Number(event.target.value) } })} /></label><label><span>แนวตั้ง · {Math.round(focal.y * 100)}%</span><input type="range" min="0" max="1" step="0.1" value={focal.y} onChange={(event) => setMetadataEdit({ ...metadata, focal: { ...focal, y: Number(event.target.value) } })} /></label></div>
+              <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "กำลังบันทึก…" : "บันทึกคำบรรยายและจุดโฟกัส"}</button>
+            </form>
+            <dl className="admin-media-rights"><div><dt>สถานะสิทธิ์</dt><dd>{selected.rightsState} · {selected.commercialStatus}</dd></div><div><dt>ข้อจำกัดเฉพาะภาพ</dt><dd>{selected.rightsRestrictions ?? "ไม่มีข้อจำกัดเฉพาะใน manifest"}</dd></div><div><dt>การตรวจวันที่ในแหล่งเดิม</dt><dd>{selected.publicationDateStatus ?? "ไม่มีข้อมูล"}</dd></div><div><dt>การอ้างอิงตำแหน่ง</dt><dd>{selected.placementReferences.length ? selected.placementReferences.map((item) => `${item.pageSlug} · ${item.type} · ${item.locale}`).join("; ") : "ยังไม่มีตำแหน่งในหน้า CMS"}</dd></div></dl>
+            <button className="admin-secondary-button" type="button" onClick={() => void toggleArchive()} disabled={!canWrite || busy}>{selected.archived ? "กู้คืนจากคลัง" : "เก็บเข้าคลังแบบไม่ลบไฟล์"}</button>
+            <a className="admin-media-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">เปิดโพสต์ต้นทางและการระบุที่มา</a>
+          </div>
+        </div>
+      </section>}
+      {!filtered.length && response && <p className="admin-empty-note">ไม่พบภาพตามตัวกรองนี้</p>}
+      <p className="admin-media-footnote">นำเข้า responsive derivatives ผ่านคำสั่งตรวจ checksum ที่แสดงความคืบหน้าและ retry อัตโนมัติ ไฟล์ต้นฉบับและ replacement workflow ยังไม่เปิดในเบราว์เซอร์</p>
+    </section>
+  );
+}
+
+function UnavailableSection({ section }: { section: Section }) {
+  return <section className="admin-view"><PageHeading eyebrow="ยังไม่เปิดใช้งาน" title={section} note="ส่วนนี้จะแสดงเมื่อมี workflow และสิทธิ์ที่ตรวจสอบได้ครบถ้วน" /><div className="admin-panel admin-unavailable"><CircleHelp aria-hidden="true" /><p>ยังไม่มีข้อมูลหรือการดำเนินการจริงในส่วนนี้</p><span>ไม่มีตัวเลขจำลองหรือปุ่มที่ทำให้เข้าใจว่ารายการสำเร็จ</span></div></section>;
+}
+
+function RestrictedSection({ name }: { name: string }) {
+  return <section className="admin-view"><PageHeading eyebrow="ต้องมีสิทธิ์เพิ่มเติม" title={name} note="บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลในส่วนนี้" /><p className="admin-alert" role="alert">การเข้าถึงถูกปฏิเสธโดยการตรวจสอบสิทธิ์ฝั่งเซิร์ฟเวอร์</p></section>;
+}
+
+function PageHeading({ eyebrow, title, note }: { eyebrow: string; title: string; note: string }) {
+  return <header className="admin-page-heading"><p className="admin-kicker">{eyebrow}</p><h1>{title}</h1><p>{note}</p></header>;
+}
+
+function StateBadge({ state }: { state: string }) {
+  const labels: Record<string, string> = { draft: "ร่าง", review: "รอตรวจ", approved: "อนุมัติแล้ว", published: "เผยแพร่", archived: "เก็บเข้าคลัง", unpublished: "ยังไม่เผยแพร่" };
+  return <span className={`admin-state admin-state--${state}`}>{labels[state] ?? state}</span>;
+}
+
+function can(session: AdminSession, capability: string) {
+  return session.capabilities.includes("*") || session.capabilities.includes(capability);
+}
+
+const roleName: Record<AdminSession["user"]["role"], string> = { owner: "เจ้าของ · สังเคราะห์", manager: "ผู้จัดการ · สังเคราะห์", marketing: "การตลาด · สังเคราะห์", staff: "พนักงาน · สังเคราะห์" };
+
+function blankDraft(categoryId = "") {
+  return {
+    slug: "",
+    categoryId,
+    price: "",
+    available: true,
+    soldOut: false,
+    imageId: "",
+    translations: [
+      { locale: "th-TH" as const, name: "", description: "", allergenNote: "" },
+      { locale: "en" as const, name: "", description: "", allergenNote: "" },
+    ],
+  };
+}
+
+function blankPageDraft(slug = "", kind: "page" | "experience" = "page"): PageDraft {
+  return { slug, kind, title: "", description: "", blocks: [] };
+}
+
+function updateTranslation<T extends ReturnType<typeof blankDraft>>(
+  setDraft: React.Dispatch<React.SetStateAction<T>>,
+  draft: T,
+  index: number,
+  field: "name" | "description" | "allergenNote",
+  value: string,
+) {
+  setDraft({ ...draft, translations: draft.translations.map((translation, slot) => slot === index ? { ...translation, [field]: value } : translation) });
+}
+
+function reviewLabel(text: string) {
+  if (/uncertain|unverified/i.test(text) || text.includes("UNVERIFIED")) return "ยังไม่ยืนยัน";
+  if (/no visible|not evident/i.test(text)) return "ตรวจแล้ว";
+  return text;
+}

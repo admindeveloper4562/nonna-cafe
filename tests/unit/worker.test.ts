@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import worker from "../../src/worker";
 import { syntheticMediaKey, syntheticR2Bucket } from "../fixtures/media";
 
-const environment = (media: ReturnType<typeof syntheticR2Bucket>, enabled = "true") => ({
+const environment = (media: ReturnType<typeof syntheticR2Bucket>, enabled = "true", assetApproved = true) => ({
   APP_ENV: "development",
+  DEV_AUTH_ENABLED: "true",
   PUBLIC_ORIGIN: "",
   MEDIA_PUBLISHING_ENABLED: enabled,
   ASSETS: { fetch: () => new Response() },
   MEDIA: media,
+  DB: {
+    prepare: () => ({ bind: (key: string) => ({ first: async () => assetApproved ? { objectKey: key } : null }) }),
+  } as unknown as D1Database,
 });
 
 describe("Worker foundation", () => {
@@ -72,6 +76,14 @@ describe("Worker foundation", () => {
 
     expect(response.status).toBe(404);
     expect((await response.json() as { code: string }).code).toBe("NOT_FOUND");
+    expect(bucket.reads).toEqual([]);
+  });
+
+  it("does not serve an approved key when the D1 asset is pending or archived", async () => {
+    const bucket = syntheticR2Bucket();
+    const response = await worker.request(`http://localhost/media/${syntheticMediaKey}`, {}, environment(bucket, "true", false));
+
+    expect(response.status).toBe(404);
     expect(bucket.reads).toEqual([]);
   });
 

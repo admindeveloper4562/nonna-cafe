@@ -55,6 +55,68 @@ test("unapproved reservation details remain an honest development page", async (
   await expect(page.getByRole("form")).toHaveCount(0);
 });
 
+test("public menu API returns localized published entries and never returns drafts", async ({ request }) => {
+  const thai = await request.get("/api/v1/public/menu?locale=th-TH");
+  expect(thai.status()).toBe(200);
+  const menu = await thai.json();
+  expect(menu.locale).toBe("th-TH");
+  expect(menu.categories).toHaveLength(7);
+  expect(menu.items.some((item: { slug: string }) => item.slug === "sample-dessert")).toBe(true);
+  expect(menu.items.every((item: { synthetic: boolean; priceSatang: number }) => item.synthetic && Number.isInteger(item.priceSatang))).toBe(true);
+  expect(menu.items.some((item: { imageId: string | null }) => item.imageId === "FB-000035")).toBe(true);
+  expect(JSON.stringify(menu)).not.toContain("originalFilename");
+  expect(thai.headers()["cache-control"]).toBe("no-store");
+
+  const english = await request.get("/api/v1/public/menu?locale=en&q=coffee&category=coffee");
+  expect(english.status()).toBe(200);
+  const filtered = await english.json();
+  expect(filtered.categories.find((item: { slug: string }) => item.slug === "coffee").name).toBe("Coffee");
+  expect(filtered.items.map((item: { name: string }) => item.name)).toEqual(["Sample coffee"]);
+
+  const unknownCategory = await request.get("/api/v1/public/menu?category=unknown");
+  expect(unknownCategory.status()).toBe(404);
+  expect((await unknownCategory.json()).requestId).toBeTruthy();
+  expect((await request.get("/api/v1/public/menu?locale=de-DE")).status()).toBe(400);
+  expect((await request.get("/api/v1/public/menu?limit=0")).status()).toBe(400);
+});
+
+test("public page and experiences APIs expose only published localized projections", async ({ request }) => {
+  const page = await request.get("/api/v1/public/pages/our-story?locale=en");
+  expect(page.status()).toBe(200);
+  expect(await page.json()).toMatchObject({ slug: "our-story", title: "Sample story", synthetic: true });
+  expect((await request.get("/api/v1/public/pages/fixture-only?locale=th-TH")).status()).toBe(404);
+  const experiences = await request.get("/api/v1/public/experiences?locale=en");
+  expect(experiences.status()).toBe(200);
+  expect(await experiences.json()).toMatchObject({ locale: "en", items: [{ slug: "sample-evening", synthetic: true }] });
+});
+
+test("admin APIs deny requests without a development session", async ({ request }) => {
+  const response = await request.get("/api/v1/admin/menu");
+  expect(response.status()).toBe(401);
+  expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED", requestId: expect.any(String) });
+});
+
+test("digital menu searches, filters categories and opens an accessible item dialog", async ({ page }) => {
+  await page.goto("/en/menu");
+  await expect(page).toHaveTitle(/Digital menu/);
+  await expect(page.getByRole("heading", { level: 1, name: "A taste of NONNA" })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText(/development examples/);
+  await expect(page.getByRole("button", { name: /Sample coffee/ })).toBeVisible();
+  await page.getByRole("button", { name: "Coffee", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Sample coffee/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Sample dessert/ })).toHaveCount(0);
+  await page.getByLabel("Search menu").fill("no matching menu item");
+  await expect(page.getByRole("heading", { level: 2, name: "No items found" })).toBeVisible();
+  await page.getByLabel("Search menu").fill("");
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: /Sample dessert/ }).click();
+  const detail = page.getByRole("dialog");
+  await expect(detail.getByRole("heading", { name: "Sample dessert" })).toBeVisible();
+  await expect(detail.getByText(/Ingredients and allergen information await confirmation/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(detail).not.toBeVisible();
+});
+
 test("mobile navigation opens, changes route and closes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -64,6 +126,7 @@ test("mobile navigation opens, changes route and closes", async ({ page }) => {
   await expect(navigation).toBeVisible();
   await navigation.getByRole("link", { name: /ประสบการณ์/ }).click();
   await expect(page).toHaveURL(/\/experiences$/);
+  await expect(page.getByRole("heading", { name: "ประสบการณ์ตัวอย่าง" })).toBeVisible();
   await expect(navigation).not.toBeVisible();
 });
 

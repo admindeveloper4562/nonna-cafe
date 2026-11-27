@@ -19,6 +19,10 @@ const DerivativeSchema = z.object({
 export const MediaAssetSchema = z.object({
   id: z.string().regex(/^(?:FB|IG)-\d+$/),
   sourceAssetId: z.string().regex(/^NONNA-(?:FB|IG)-\d+$/),
+  category: z.string().min(1),
+  tags: z.array(z.string().min(1)),
+  rightsRestrictions: z.string().nullable(),
+  publicationDateStatus: z.string().nullable(),
   placement: z.string().min(1),
   alt: z.object({ th: z.string().min(1), en: z.string().min(1) }),
   source: z.object({
@@ -55,3 +59,6 @@ export const MediaManifestSchema = z.object({
 export type MediaAsset = z.infer<typeof MediaAssetSchema>;
 export type MediaDerivative = z.infer<typeof DerivativeSchema>;
 export type MediaManifest = z.infer<typeof MediaManifestSchema>;
+export type ResponsiveMediaAsset = Pick<MediaAsset, "id" | "alt" | "focalPoint"> & {
+  derivatives: Array<Pick<MediaDerivative, "variant" | "key" | "width" | "height">>;
+};

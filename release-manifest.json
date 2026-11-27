@@ -1,8 +1,8 @@
 {
-  "manifestVersion": "0.1.1",
+  "manifestVersion": "0.2.0",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
-  "targetMilestone": "0.2.0",
+  "targetMilestone": "0.5.0",
   "specificationBaseline": {
     "version": "0.1.0",
     "commit": "a51150f149b158ae857364906bae95f30040082e",
@@ -11,20 +11,60 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "af6418877e20d7a9313609ba1b05ba094bb02275"
+    "checkpointCommit": null,
+    "checkpointState": "pending local commit"
   },
   "qualification": {
-    "baselineIntegrity": "verified; 12 frozen specification documents",
-    "npmInstallPolicy": "strict reviewed allowlist; no unreviewed scripts",
-    "reproducibleInstall": "npm ci passed during INIT-001; lockfile unchanged in Phase 2",
+    "baselineIntegrity": "passed; 12 frozen documents verified without modifying docs/baseline/0.1.0/",
+    "npmInstallPolicy": "npm install-scripts ls passed; no unreviewed install scripts; strict Workerd/esbuild allowlist",
+    "reproducibleInstall": "npm ci passed during INIT-001; dependency set and lockfile unchanged in Phase 3; not reinstalled",
+    "manifestProjection": "passed; deterministic public projection covers 60 assets and is checked in npm run check",
     "lint": "passed",
-    "typecheck": "passed",
-    "unitTests": "9 passed",
-    "browserTests": "8 passed; local real hero derivative assertion enabled",
-    "accessibility": "axe reported no violations at 1440x900 and 390x844",
-    "productionBuild": "passed; client entry 501.77 kB minified / 156.97 kB gzip, non-blocking Vite size warning",
-    "visualMilestone": "five requested viewport simulations and full-page capture visually reviewed",
-    "ownerAcceptance": "pending",
-    "productionDeployment": "not-authorized"
-  }
+    "typecheck": "passed; Wrangler Worker types and tsc --noEmit",
+    "unitTests": "passed; 11 tests across 4 files",
+    "browserTests": "passed; 13 Playwright tests",
+    "accessibility": "axe passed at desktop and mobile widths; keyboard, reduced motion, mobile navigation and no-JavaScript checks passed",
+    "localMigrations": "migrations 0001-0004 applied; npm run db:migrate:local reported no pending migrations; fixtures are synthetic and local",
+    "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
+    "productionBuild": "passed without a chunk-size warning; public entry 431.14 kB / 129.93 kB gzip; admin chunk 200.22 kB / 42.45 kB gzip; on-demand public API chunk 99.51 kB / 28.24 kB gzip; Worker 500.11 kB / 99.40 kB gzip",
+    "visualReview": "five requested homepage viewport simulations and admin overview/menu/media captures visually reviewed under .local/evidence/phase3-2026-11-27/",
+    "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
+    "stagingQualification": "not run",
+    "githubHostedCI": "not verified; workflow has not run on GitHub",
+    "physicalIPadAcceptance": "not run; browser viewport simulations only",
+    "productionDeployment": "not authorized"
+  },
+  "localMilestones": [
+    {
+      "version": "0.2.0",
+      "status": "qualified-local",
+      "evidence": "docs/implementation/EVIDENCE.md#phase-3-local-qualification"
+    },
+    {
+      "version": "0.3.0",
+      "status": "qualified-local",
+      "evidence": "docs/implementation/EVIDENCE.md#phase-3-local-qualification"
+    },
+    {
+      "version": "0.4.0",
+      "status": "qualified-local",
+      "evidence": "docs/implementation/EVIDENCE.md#phase-3-local-qualification"
+    },
+    {
+      "version": "0.5.0",
+      "status": "in-progress",
+      "openTasks": [
+        "MENU-003",
+        "MEDIA-006"
+      ]
+    }
+  ],
+  "ownerAndInfrastructureGates": [
+    "Restaurant-owner content and media publication acceptance",
+    "Production identity provider and privileged MFA approval",
+    "Approved production business facts and policies",
+    "Physical iPad acceptance and backup/restore drill",
+    "GitHub-hosted Actions execution",
+    "Production resources and explicit release authorization"
+  ]
 }

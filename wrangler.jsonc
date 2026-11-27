@@ -6,6 +6,7 @@
   "upload_source_maps": true,
   "vars": {
     "APP_ENV": "development",
+    "DEV_AUTH_ENABLED": "true",
     "PUBLIC_ORIGIN": "",
     "MEDIA_PUBLISHING_ENABLED": "true"
   },
@@ -33,6 +34,7 @@
       "name": "nonna-cafe-staging",
       "vars": {
         "APP_ENV": "staging",
+        "DEV_AUTH_ENABLED": "false",
         "PUBLIC_ORIGIN": "",
         "MEDIA_PUBLISHING_ENABLED": "false"
       }
@@ -41,6 +43,7 @@
       "name": "nonna-cafe-production",
       "vars": {
         "APP_ENV": "production",
+        "DEV_AUTH_ENABLED": "false",
         "PUBLIC_ORIGIN": "",
         "MEDIA_PUBLISHING_ENABLED": "false"
       }

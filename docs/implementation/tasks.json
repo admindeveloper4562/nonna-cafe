@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.1.1",
+  "registryVersion": "0.2.0",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.2.0",
+  "targetMilestone": "0.5.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-11-27",
   "workPackages": [
@@ -9,13 +9,14 @@
       "id": "WP-01",
       "name": "Foundations",
       "scope": "Governance, architecture, CI and environment separation",
-      "status": "complete",
+      "status": "in_progress",
       "tasks": [
         "FOUNDATION-001",
         "FOUNDATION-002",
         "FOUNDATION-003",
         "FOUNDATION-004",
-        "FOUNDATION-005"
+        "FOUNDATION-005",
+        "FOUNDATION-006"
       ],
       "residualScope": []
     },
@@ -23,7 +24,7 @@
       "id": "WP-02",
       "name": "Public experience",
       "scope": "Public UI, design system, multilingual content and menu",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "DESIGN-001",
         "DESIGN-002",
@@ -33,10 +34,13 @@
         "WEB-003",
         "WEB-004",
         "I18N-001",
-        "SEO-001"
+        "SEO-001",
+        "API-001",
+        "MENU-001",
+        "WEB-005"
       ],
       "residualScope": [
-        "Restaurant-approved menu content and factual operational details"
+        "Restaurant-owner approval of menu, claims, prices, availability and business facts"
       ]
     },
     {
@@ -47,10 +51,19 @@
       "tasks": [
         "MEDIA-001",
         "MEDIA-002",
-        "MEDIA-003"
+        "MEDIA-003",
+        "DATA-001",
+        "ADMIN-001",
+        "CMS-001",
+        "MENU-002",
+        "MEDIA-004",
+        "MEDIA-005",
+        "MEDIA-006",
+        "MENU-003"
       ],
       "residualScope": [
-        "CMS authoring workflow",
+        "Menu category creation, localization, reordering and publication (MENU-003)",
+        "Browser upload and replacement review (MEDIA-006)",
         "Restaurant-owner media publication acceptance"
       ]
     },
@@ -58,10 +71,13 @@
       "id": "WP-04",
       "name": "Reservations and feedback",
       "scope": "Reservations, staff roles and feedback; requires owner policy and identity decisions",
-      "status": "deferred",
-      "tasks": [],
+      "status": "in_progress",
+      "tasks": [
+        "AUTH-001"
+      ],
       "residualScope": [
-        "Reservation, staff and feedback workflows require owner policy and identity decisions"
+        "Production identity provider and privileged MFA approval",
+        "Reservation and customer-feedback policies and workflows"
       ]
     },
     {
@@ -80,11 +96,13 @@
       "scope": "Hardening, QA, backup/restore, deployment and physical iPad runbook",
       "status": "in_progress",
       "tasks": [
-        "QA-001"
+        "QA-001",
+        "QA-002"
       ],
       "residualScope": [
-        "Physical iPad UAT",
-        "Backup/restore and operational release runbooks"
+        "GitHub-hosted workflow execution",
+        "Physical iPad acceptance",
+        "Backup/restore drill and operations runbook"
       ]
     }
   ],
@@ -483,7 +501,472 @@
         "NONNA_REQUIRE_LOCAL_MEDIA=true npm run check passed on the final worktree",
         "five required viewport captures reviewed"
       ]
+    },
+    {
+      "id": "DATA-001",
+      "workPackage": "WP-03",
+      "title": "Add canonical local D1 content, menu, access and media persistence",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Data model",
+        "NONNA-SPEC-05 Database requirements",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Additive migrations preserve the initial schema and define constrained content, menu, media, user, session, permission, audit and settings revision entities",
+        "Local migrations and synthetic fixtures can be applied repeatedly with foreign keys and revision checks intact"
+      ],
+      "evidence": [
+        "migrations/0002_persistent_platform.sql",
+        "migrations/0003_media_catalog_metadata.sql",
+        "migrations/0004_media_studio_workflow.sql",
+        "migrations/fixtures/0001-synthetic.sql through migrations/fixtures/0003-selected-media.sql",
+        "npm run db:migrate:local and npm run db:fixtures:local passed locally"
+      ]
+    },
+    {
+      "id": "API-001",
+      "workPackage": "WP-02",
+      "title": "Implement localized published-content APIs and typed clients",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-05 API conventions",
+        "NONNA-SPEC-05 public content contracts",
+        "NONNA-SPEC-11 WP-02"
+      ],
+      "acceptance": [
+        "GET /healthz, public page, menu and experiences routes use shared Zod contracts, request IDs and structured errors",
+        "Public projections exclude drafts, archived or unapproved media, internal data and unsupported locales"
+      ],
+      "evidence": [
+        "src/modules/public-api.ts",
+        "src/client/public-api.ts",
+        "tests/e2e/site.spec.ts public API and draft-isolation checks"
+      ]
+    },
+    {
+      "id": "MENU-001",
+      "workPackage": "WP-02",
+      "title": "Build the Thai and English customer digital menu",
+      "status": "complete",
+      "dependsOn": [
+        "API-001",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public menu",
+        "NONNA-SPEC-07 responsive photography",
+        "NONNA-SPEC-11 WP-02"
+      ],
+      "acceptance": [
+        "Search, category filtering, THB satang prices, availability, item details and truthful synthetic-data states work by keyboard and touch",
+        "Thai and English direct routes and refresh render localized API data"
+      ],
+      "evidence": [
+        "apps/web/src/MenuPage.tsx",
+        "tests/e2e/site.spec.ts menu search, filtering, dialog, locale and empty-state checks"
+      ]
+    },
+    {
+      "id": "AUTH-001",
+      "workPackage": "WP-04",
+      "title": "Establish isolated development sessions and server-side RBAC",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 Authentication and authorization",
+        "NONNA-SPEC-11 WP-04"
+      ],
+      "acceptance": [
+        "Synthetic sessions are local-only, expiring, revocable, HttpOnly and CSRF-protected",
+        "Server checks Owner, Manager, Marketing and Staff capabilities; unauthenticated, expired and insufficient-role requests are denied"
+      ],
+      "evidence": [
+        "src/modules/auth.ts",
+        "tests/unit/auth.test.ts expired-session rejection",
+        "tests/e2e/admin-workflow.spec.ts marketing 403 and revoked-session 401 checks",
+        "Production identity provider and privileged MFA remain disabled pending security approval"
+      ]
+    },
+    {
+      "id": "ADMIN-001",
+      "workPackage": "WP-03",
+      "title": "Implement a responsive administration overview and permission-aware navigation",
+      "status": "complete",
+      "dependsOn": [
+        "AUTH-001",
+        "DATA-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 Role capabilities",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Overview numbers come from local D1; functional areas are distinguished from unavailable development sections",
+        "Sidebar and forms support touch, keyboard and narrow viewports"
+      ],
+      "evidence": [
+        "apps/admin/src/AdminApp.tsx",
+        "tests/e2e/admin-workflow.spec.ts dashboard, responsive navigation and axe checks"
+      ]
+    },
+    {
+      "id": "CMS-001",
+      "workPackage": "WP-03",
+      "title": "Implement structured page authoring and guarded publication",
+      "status": "complete",
+      "dependsOn": [
+        "ADMIN-001",
+        "API-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Content revisions",
+        "NONNA-SPEC-05 Publication API",
+        "NONNA-SPEC-08 authorization",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Structured blocks are validated and rendered as text; drafts remain invisible until approved and published",
+        "Revision conflicts are rejected, revisions can be inspected and eligible content can be rolled back"
+      ],
+      "evidence": [
+        "src/modules/admin-api.ts page workflow",
+        "apps/admin/src/AdminApp.tsx Pages CMS",
+        "tests/e2e/admin-workflow.spec.ts CMS draft, publish, route refresh, conflict and rollback checks"
+      ]
+    },
+    {
+      "id": "MENU-002",
+      "workPackage": "WP-03",
+      "title": "Complete the persistent bilingual menu editing and publication workflow",
+      "status": "complete",
+      "dependsOn": [
+        "ADMIN-001",
+        "MENU-001",
+        "DATA-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Menu entities",
+        "NONNA-SPEC-05 public menu",
+        "NONNA-SPEC-08 role permissions",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Authorized Owner creates a synthetic item with an approved-for-development image, saves a draft and verifies it is hidden publicly",
+        "Review, approval, publication, satang price changes, availability, archival and rollback update the public projection safely"
+      ],
+      "evidence": [
+        "src/modules/admin-api.ts menu state transitions",
+        "tests/e2e/admin-workflow.spec.ts full local persistence and public menu workflow"
+      ]
+    },
+    {
+      "id": "MEDIA-004",
+      "workPackage": "WP-03",
+      "title": "Import the complete selected responsive-photo catalog to local R2",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-002",
+        "DATA-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 acquisition and responsive derivatives",
+        "NONNA-SPEC-08 media security"
+      ],
+      "acceptance": [
+        "Validate all archive checksums and metadata before import",
+        "Register 60 selected photos and all display derivatives without storing originals in Git or exposing the archive"
+      ],
+      "evidence": [
+        "npm run media:import -- --validate-only: 374 checksums and 291 responsive derivatives verified for 60 assets",
+        "npm run media:import: 291/291 local R2 derivatives present; 212 new keys added beyond the prior 79",
+        "migrations/fixtures/0003-selected-media.sql catalogs 60 assets and 291 derivative records"
+      ]
+    },
+    {
+      "id": "MEDIA-005",
+      "workPackage": "WP-03",
+      "title": "Implement searchable rights-aware media metadata and archive controls",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-004",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 media metadata and attribution",
+        "NONNA-SPEC-08 private originals and media permissions"
+      ],
+      "acceptance": [
+        "Search and category filtering show provenance, rights restrictions, review states, dimensions, size, localized alt text, focal point and placements",
+        "Metadata uses optimistic revisions; archive and restore preserve objects and remove archived derivatives from public access"
+      ],
+      "evidence": [
+        "apps/admin/src/AdminApp.tsx Media Studio",
+        "src/modules/admin-api.ts media metadata and archive endpoints",
+        "tests/e2e/admin-workflow.spec.ts media edit, stale conflict, derivative gate, private-original 404, archive and restore"
+      ]
+    },
+    {
+      "id": "MEDIA-006",
+      "workPackage": "WP-03",
+      "title": "Add browser upload and reviewed media replacement for Files and Photos",
+      "status": "not_started",
+      "dependsOn": [
+        "MEDIA-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 media import and replacement",
+        "NONNA-SPEC-08 access-controlled media handling",
+        "NONNA-SPEC-11 iPad content workflow"
+      ],
+      "acceptance": [
+        "Authenticated local upload displays progress and supports safe retry without duplicate objects",
+        "Replacement candidates remain private until review and can be previewed, approved or rejected without changing the public image prematurely"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "WEB-005",
+      "workPackage": "WP-02",
+      "title": "Render localized CMS pages and experiences on public routes",
+      "status": "complete",
+      "dependsOn": [
+        "API-001",
+        "I18N-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-05 public page and experiences contracts",
+        "NONNA-SPEC-06 locale routing and content blocks"
+      ],
+      "acceptance": [
+        "Published CMS slugs render through the typed client on direct navigation and refresh",
+        "Published experiences use locale-aware content and safe structured blocks; missing and failed content have distinct states"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx PublishedPageRoute and PublishedExperiences",
+        "tests/e2e/admin-workflow.spec.ts published CMS direct-route and refresh assertions",
+        "tests/e2e/site.spec.ts published experiences UI assertion"
+      ]
+    },
+    {
+      "id": "QA-002",
+      "workPackage": "WP-06",
+      "title": "Qualify the integrated local platform and prepare handover evidence",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "API-001",
+        "MENU-001",
+        "AUTH-001",
+        "CMS-001",
+        "MENU-002",
+        "MEDIA-005",
+        "WEB-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 testing and release gates",
+        "NONNA-SPEC-11 WP-06"
+      ],
+      "acceptance": [
+        "Run baseline, lint, typecheck, unit, browser, migration and production-build checks on the integrated worktree",
+        "Inspect homepage and admin screenshots; record actual build sizes, local routes and unsupported owner/infrastructure gates"
+      ],
+      "evidence": [
+        "npm run check passed 2026-11-27: baseline 12 documents, deterministic media manifest, lint, typecheck, 11 unit tests across 4 files, 13 Playwright tests and production build",
+        "npm run db:migrate:local reported no pending migrations after local migrations 0001-0004 and synthetic fixtures were applied",
+        "Desktop/mobile axe checks passed; reduced-motion, keyboard lightbox, mobile navigation, no-JavaScript and admin publishing workflows passed",
+        "Homepage viewport and full-page captures plus clean admin overview/menu/media captures were visually inspected under .local/evidence/phase3-2026-11-27/",
+        "Final public entry 431.14 kB / 129.93 kB gzip; admin 200.22 kB / 42.45 kB gzip; public API 99.51 kB / 28.24 kB gzip; Worker 500.11 kB / 99.40 kB gzip"
+      ]
+    },
+    {
+      "id": "FOUNDATION-006",
+      "workPackage": "WP-01",
+      "title": "Commit a clean local feature checkpoint and prepare cloud handover",
+      "status": "in_progress",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-01 version and change control",
+        "NONNA-SPEC-11 WP-01 and WP-06"
+      ],
+      "acceptance": [
+        "Commit only reviewed application, migration, test and versioned project records",
+        "Exclude Serena metadata, local databases, generated output, secrets and private photo bytes; do not push or merge"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "MENU-003",
+      "workPackage": "WP-03",
+      "title": "Complete menu category authoring and ordering workflow",
+      "status": "not_started",
+      "dependsOn": [
+        "MENU-002",
+        "DATA-001",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Menu category state and localization",
+        "NONNA-SPEC-05 menu administration contracts",
+        "NONNA-SPEC-08 role authorization",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Authorized users can create, edit, reorder, publish and archive Thai/English categories with optimistic revision checks",
+        "Public category order and menu item projections change only after the category publication is eligible"
+      ],
+      "evidence": []
     }
   ],
-  "candidateStatus": "unreleased; local phase qualification complete; owner and operations gates open"
+  "candidateStatus": "application 0.1.0 remains unreleased; local 0.2.0, 0.3.0 and 0.4.0 milestones qualified; 0.5.0 is in progress with MENU-003 and MEDIA-006 open; staging, owner approval and production gates are not claimed",
+  "milestones": [
+    {
+      "version": "0.2.0",
+      "scope": "Engineering foundation and cinematic public site",
+      "status": "qualified-local"
+    },
+    {
+      "version": "0.3.0",
+      "scope": "Localized customer digital menu and public menu API",
+      "status": "qualified-local"
+    },
+    {
+      "version": "0.4.0",
+      "scope": "Persistent local D1 content, menu, media and access model",
+      "status": "qualified-local"
+    },
+    {
+      "version": "0.5.0",
+      "scope": "Local authentication, CMS, administration and media workflows",
+      "status": "in-progress; MENU-003 and MEDIA-006 remain open"
+    }
+  ],
+  "checkpoint": null,
+  "blockers": [
+    {
+      "id": "BLK-001",
+      "state": "owner-gate",
+      "task": null,
+      "summary": "Restaurant-owner publication acceptance and asset-level media review remain pending."
+    },
+    {
+      "id": "BLK-002",
+      "state": "owner-gate",
+      "task": null,
+      "summary": "Approved menu, prices, address, hours, contact details and reservation policy remain pending."
+    },
+    {
+      "id": "BLK-003",
+      "state": "infrastructure-gate",
+      "task": null,
+      "summary": "Production domain, account access and approved resources are not configured."
+    },
+    {
+      "id": "BLK-004",
+      "state": "future-gate",
+      "task": "QA-002",
+      "summary": "Physical iPad acceptance, backup/restore and operations runbook remain open."
+    },
+    {
+      "id": "BLK-005",
+      "state": "engineering",
+      "task": "MEDIA-006",
+      "summary": "Browser upload, progress/retry and media replacement review are not implemented."
+    },
+    {
+      "id": "BLK-006",
+      "state": "owner-gate",
+      "task": "AUTH-001",
+      "summary": "Production identity provider, privileged MFA and recovery policy are not approved."
+    },
+    {
+      "id": "BLK-007",
+      "state": "external-verification",
+      "task": "QA-002",
+      "summary": "GitHub-hosted Actions execution remains unverified."
+    },
+    {
+      "id": "BLK-008",
+      "state": "engineering",
+      "task": "MENU-003",
+      "summary": "Menu category creation, localization, ordering and archive/publication workflow are not implemented."
+    }
+  ],
+  "evidence": {
+    "date": "2026-11-27",
+    "command": "npm run check",
+    "result": "passed",
+    "baseline": {
+      "frozenDocuments": 12,
+      "modified": false
+    },
+    "unitTests": {
+      "files": 4,
+      "passed": 11,
+      "failed": 0
+    },
+    "browserTests": {
+      "passed": 13,
+      "failed": 0,
+      "browser": "headless Chromium"
+    },
+    "accessibility": {
+      "axeDesktop": "passed",
+      "axeMobile": "passed"
+    },
+    "migrations": {
+      "files": [
+        "0001",
+        "0002",
+        "0003",
+        "0004"
+      ],
+      "scope": "local D1 only",
+      "pendingAfterCheck": 0
+    },
+    "media": {
+      "selectedAssets": 60,
+      "verifiedArchiveChecksums": 374,
+      "responsiveDerivatives": 291,
+      "importedToLocalR2": 291
+    },
+    "productionBuild": {
+      "publicEntry": {
+        "minifiedKB": 431.14,
+        "gzipKB": 129.93
+      },
+      "adminChunk": {
+        "minifiedKB": 200.22,
+        "gzipKB": 42.45
+      },
+      "publicApiChunk": {
+        "minifiedKB": 99.51,
+        "gzipKB": 28.24
+      },
+      "worker": {
+        "minifiedKB": 500.11,
+        "gzipKB": 99.4
+      },
+      "chunkWarning": false
+    },
+    "screenshots": ".local/evidence/phase3-2026-11-27/ (five requested homepage viewports, full-page, and admin overview/menu/media)",
+    "externalVerification": {
+      "githubActions": "not run",
+      "staging": "not run",
+      "physicalIPad": "not run",
+      "production": "not authorized"
+    }
+  }
 }
