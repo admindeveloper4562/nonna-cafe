@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.0
+Document version: 0.2.1
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -25,7 +25,7 @@ The registry records Phase 2 work and Phase 3 additions with dependencies, accep
 
 ## Current evidence and owner gates
 
-- The INIT-001 and Phase 2 checkpoints remain in local Git history on `feature/INIT-001-engineering-foundation`.
+- The INIT-001 and Phase 2 checkpoints remain in local Git history. The Phase 3 feature checkpoint is `dfabac2c409a643533ba18a3c960abf2c9ca0231` on `feature/INIT-001-engineering-foundation`.
 - The frozen baseline verifier covers all 12 documents under `docs/baseline/0.1.0/`.
 - Sponsor commercial-use confirmation is recorded separately in `docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md`.
 - Restaurant-owner publication acceptance, venue accuracy, individual-image restrictions, menu and contact details remain separate gates.

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.0",
+  "registryVersion": "0.2.1",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.5.0",
   "specificationBaseline": "0.1.0",
@@ -9,7 +9,7 @@
       "id": "WP-01",
       "name": "Foundations",
       "scope": "Governance, architecture, CI and environment separation",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "FOUNDATION-001",
         "FOUNDATION-002",
@@ -793,7 +793,7 @@
       "id": "FOUNDATION-006",
       "workPackage": "WP-01",
       "title": "Commit a clean local feature checkpoint and prepare cloud handover",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "QA-002"
       ],
@@ -805,7 +805,11 @@
         "Commit only reviewed application, migration, test and versioned project records",
         "Exclude Serena metadata, local databases, generated output, secrets and private photo bytes; do not push or merge"
       ],
-      "evidence": []
+      "evidence": [
+        "Local feature checkpoint committed as dfabac2c409a643533ba18a3c960abf2c9ca0231 on feature/INIT-001-engineering-foundation",
+        "Staged review excluded .serena metadata, Python cache, local database, screenshots, secrets and private photographic bytes",
+        "No push, merge or deployment was performed"
+      ]
     },
     {
       "id": "MENU-003",
@@ -830,7 +834,7 @@
       "evidence": []
     }
   ],
-  "candidateStatus": "application 0.1.0 remains unreleased; local 0.2.0, 0.3.0 and 0.4.0 milestones qualified; 0.5.0 is in progress with MENU-003 and MEDIA-006 open; staging, owner approval and production gates are not claimed",
+  "candidateStatus": "application 0.1.0 remains unreleased; local 0.2.0, 0.3.0 and 0.4.0 milestones qualified; 0.5.0 is in progress with MENU-003 and MEDIA-006 open; code checkpoint dfabac2c409a643533ba18a3c960abf2c9ca0231 is local-only",
   "milestones": [
     {
       "version": "0.2.0",
@@ -853,7 +857,14 @@
       "status": "in-progress; MENU-003 and MEDIA-006 remain open"
     }
   ],
-  "checkpoint": null,
+  "checkpoint": {
+    "branch": "feature/INIT-001-engineering-foundation",
+    "commit": "dfabac2c409a643533ba18a3c960abf2c9ca0231",
+    "applicationVersion": "0.1.0",
+    "localOnly": true,
+    "pushed": false,
+    "merged": false
+  },
   "blockers": [
     {
       "id": "BLK-001",

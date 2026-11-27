@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.0
+Document version: 0.2.1
 Updated: 2026-11-27
 
 ## Initial checkpoint
@@ -32,6 +32,7 @@ Updated: 2026-11-27
 ## Phase 3 local qualification
 
 - `npm run check` passed on 2026-11-27: frozen baseline (12 documents), deterministic public-media-manifest check, ESLint, Worker types and TypeScript, 11 unit tests across 4 files, 13 Playwright tests, and the production build.
+- The qualified local feature checkpoint is commit `dfabac2c409a643533ba18a3c960abf2c9ca0231` on `feature/INIT-001-engineering-foundation`.
 - The admin workflow browser test covers role denial, menu draft isolation and publication, price updates, rollback, archive, CMS draft/publication/rollback/direct-route refresh, Media Studio metadata edits, stale revision rejection, derivative access and private-original denial. A stale media edit is also asserted to leave the accepted translation and focal point unchanged.
 - The browser web server applied local migrations/fixtures. A separate `npm run db:migrate:local` reported no pending migrations. No remote D1, R2 or Cloudflare resources were accessed.
 - The 60 selected-photo records and 291 responsive derivatives are in the typed manifest; the private archive audit verified all 374 checksum entries. The 291 derivatives are imported into local R2. E2E checks confirmed a selected derivative is served and an original path returns 404. Neither archive nor original bytes are tracked.

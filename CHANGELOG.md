@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.0
+Document version: 0.2.1
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. The 0.2.0–0.5.0 entries below describe unreleased local-development milestone targets.
 
@@ -31,6 +31,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - Stale media edits now leave translations, focal points and audit state unchanged when the revision guard rejects the request.
 - Added local-only synthetic sessions, CSRF protection, expiry, revocation and server-side role checks. Production authentication and privileged MFA are not enabled.
 - Browser media upload/replacement review remains open. Reservation, marketing, analytics, settings and other future modules are clearly marked unavailable.
+- Created the local Phase 3 code checkpoint `dfabac2c409a643533ba18a3c960abf2c9ca0231`; the application remains 0.1.0 and unreleased.
 
 ## 0.1.0 — 2026-11-27 — local checkpoint
 

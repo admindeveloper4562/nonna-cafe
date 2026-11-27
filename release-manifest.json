@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.0",
+  "manifestVersion": "0.2.1",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.5.0",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": null,
-    "checkpointState": "pending local commit"
+    "checkpointCommit": "dfabac2c409a643533ba18a3c960abf2c9ca0231",
+    "checkpointState": "committed local feature checkpoint"
   },
   "qualification": {
     "baselineIntegrity": "passed; 12 frozen documents verified without modifying docs/baseline/0.1.0/",

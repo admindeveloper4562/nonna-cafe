@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.0
+Document version: 0.2.1
 Application version: 0.1.0 (unreleased)
 Target milestones: 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 Specification baseline: 0.1.0 (immutable)
@@ -8,7 +8,7 @@ Updated: 2026-11-27
 
 ## Current state
 
-The feature branch `feature/INIT-001-engineering-foundation` preserves the INIT-001 and Phase 2 history. Phase 3 adds persistent local menu and page workflows, public APIs, development-only authentication/RBAC, a Thai-first admin application and a complete selected-photo metadata catalog. Local development milestones 0.2.0–0.4.0 passed qualification; 0.5.0 remains in progress. The application version remains 0.1.0 and no release or deployment is claimed.
+The feature branch `feature/INIT-001-engineering-foundation` preserves the INIT-001 and Phase 2 history. Phase 3 local code checkpoint: `dfabac2c409a643533ba18a3c960abf2c9ca0231`. It adds persistent local menu and page workflows, public APIs, development-only authentication/RBAC, a Thai-first admin application and a complete selected-photo metadata catalog. Local development milestones 0.2.0–0.4.0 passed qualification; 0.5.0 remains in progress. The application version remains 0.1.0 and no release or deployment is claimed.
 
 The private archive at `~/Downloads/NONNA-MEDIA-PRODUCTION-v0.1.0.zip` and extracted source at `~/dev/nonna-private/media/` were validated locally. All 374 checksum entries match. The typed catalog contains 60 selected photos and 291 responsive AVIF/WebP derivatives; all 291 derivatives are in local R2. No archive, master or original photo bytes are tracked in Git. Sponsor commercial-use authorization is recorded in DEC-001; image restrictions, venue accuracy and restaurant-owner publication acceptance remain separate review gates.
 
