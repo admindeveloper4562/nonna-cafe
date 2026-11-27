@@ -17,3 +17,5 @@ test-results/
 *.sqlite
 *.sqlite3
 *.log
+.serena/
+__pycache__/
