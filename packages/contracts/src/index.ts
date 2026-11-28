@@ -112,6 +112,7 @@ export {
   CalendarContentTypeSchema,
   CalendarStatusSchema,
   CalendarDraftInputSchema,
+  CalendarEditInputSchema,
   CalendarRescheduleInputSchema,
   CalendarWorkflowInputSchema,
   CalendarRangeSchema,

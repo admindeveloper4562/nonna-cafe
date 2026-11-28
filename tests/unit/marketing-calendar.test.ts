@@ -12,6 +12,7 @@ describe("marketing calendar contract", () => {
     expect(CalendarDraftInputSchema.safeParse(item).success).toBe(true);
     expect(CalendarDraftInputSchema.safeParse({ ...item, titleTh: " " }).success).toBe(false);
     expect(CalendarDraftInputSchema.safeParse({ ...item, scheduledAt: "2026-12-01T10:30" }).success).toBe(false);
+    expect(CalendarDraftInputSchema.safeParse({ ...item, hashtags: ["no-hash"] }).success).toBe(false);
   });
 
   it("requires an expected revision before rescheduling", () => {

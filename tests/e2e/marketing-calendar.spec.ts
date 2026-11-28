@@ -7,6 +7,9 @@ test("calendar drafts use Bangkok time, stay role-checked and retain revision hi
   await page.goto("/admin/");
   await page.getByRole("button", { name: /Synthetic Marketing/ }).click();
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Content Studio" }).click();
+  await expect(page.getByRole("heading", { name: "สตูดิโอผลิตเนื้อหา" })).toBeVisible();
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Content Calendar" }).click();
   await expect(page.getByRole("heading", { name: "ปฏิทินเนื้อหา" })).toBeVisible();
   await expect(page.getByRole("button", { name: "เปิดเมนูจัดการ" })).toHaveAttribute("aria-expanded", "false");
@@ -20,6 +23,7 @@ test("calendar drafts use Bangkok time, stay role-checked and retain revision hi
   await page.getByLabel("หัวข้อภาษาไทย").fill(title);
   const scheduled = `${new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10)}T14:30`;
   await page.getByLabel("เวลาที่วางแผน · กรุงเทพฯ").fill(scheduled);
+  await page.getByLabel("ภาพที่อนุมัติสำหรับสภาพแวดล้อมนี้").selectOption({ index: 1 });
   await page.getByRole("button", { name: "บันทึกฉบับร่าง" }).click();
   await expect(page.getByRole("status")).toContainText("บันทึกฉบับร่างในปฏิทินแล้ว");
   const event = page.getByRole("button", { name: new RegExp(title) });
@@ -29,7 +33,7 @@ test("calendar drafts use Bangkok time, stay role-checked and retain revision hi
   await page.locator(".calendar-filters select").nth(0).selectOption("facebook");
   await expect(event).toBeVisible();
   await event.click();
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.locator("#calendar-detail-title")).toHaveText(title);
   await page.screenshot({ path: ".local/evidence/phase5/content-calendar-ipad-landscape.png" });
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForTimeout(250);
@@ -53,6 +57,35 @@ test("calendar drafts use Bangkok time, stay role-checked and retain revision hi
     body: JSON.stringify({ expectedRevision: 1, scheduledAt }),
   })).status, { id: stored.id, csrfToken: csrf, scheduledAt: new Date(`${scheduled}:00+07:00`).toISOString() });
   expect(staleScheduleStatus).toBe(409);
+  await page.getByRole("button", { name: "แก้ไขเนื้อหา" }).click();
+  await page.getByLabel("หัวเปิดเรื่องภาษาไทย").fill("เรื่องราวจากฉบับทดสอบ");
+  await page.getByLabel("คำบรรยายภาษาไทย").fill("ข้อความประกอบภาพสังเคราะห์");
+  await page.getByLabel("คำเชิญให้ดำเนินการภาษาไทย").fill("เปิดดูรายละเอียด");
+  await page.getByLabel("แฮชแท็ก · คั่นด้วยเว้นวรรคหรือบรรทัดใหม่").fill("#NONNA #MomentsAtNONNA");
+  await page.getByLabel("ชุดเนื้อหา · ข้อเสนอ").fill("Moments at NONNA");
+  await page.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
+  await expect(page.getByRole("article", { name: /ตัวอย่าง facebook/ }).getByText("เรื่องราวจากฉบับทดสอบ")).toBeVisible();
+  await page.getByRole("button", { name: "Content Studio" }).click();
+  await expect(page.getByRole("heading", { name: "สตูดิโอผลิตเนื้อหา" })).toBeVisible();
+  await page.getByRole("button", { name: new RegExp(title) }).click();
+  await expect(page.locator(".studio-media-fallback")).toBeVisible();
+  await expect(page.locator(".studio-preview-card img")).toHaveCount(0);
+  await page.screenshot({ path: ".local/evidence/phase5/content-studio-ipad-landscape.png" });
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: ".local/evidence/phase5/content-studio-ipad-portrait.png" });
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await page.getByRole("button", { name: "Reels / Story" }).click();
+  await expect(page.getByRole("button", { name: "Reels / Story" })).toHaveAttribute("aria-pressed", "true");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "คัดลอกข้อความภาษาไทย" }).click();
+  await expect(page.getByRole("status")).toContainText("คัดลอกข้อความภาษาไทยแล้ว");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("#NONNA #MomentsAtNONNA");
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "ส่งออกชุดเนื้อหา JSON" }).click();
+  expect((await downloadPromise).suggestedFilename()).toMatch(/^nonna-content-.*\.json$/);
+  await page.getByRole("button", { name: "Content Calendar" }).click();
+  await page.getByRole("button", { name: new RegExp(title) }).click();
   await page.getByRole("button", { name: "ส่งตรวจ" }).click();
   await expect(page.getByText("ส่งฉบับร่างเข้าตรวจแล้ว")).toBeVisible();
   await expect(page.getByRole("button", { name: /อนุมัติ/ })).toHaveCount(0);
@@ -63,8 +96,9 @@ test("calendar drafts use Bangkok time, stay role-checked and retain revision hi
   await page.getByRole("button", { name: new RegExp(title) }).click();
   await page.getByRole("button", { name: "อนุมัติฉบับ" }).click();
   await expect(page.getByText("อนุมัติเนื้อหาในเครื่องแล้ว")).toBeVisible();
+  await expect(page.getByRole("link", { name: "ดาวน์โหลดภาพที่อนุมัติสำหรับสภาพแวดล้อมนี้" })).toHaveCount(0);
   await page.getByRole("button", { name: "ประวัติฉบับแก้ไข" }).click();
-  await expect(page.getByText(/Revision 4 · อนุมัติแล้ว/)).toBeVisible();
+  await expect(page.getByText(/Revision 5 · อนุมัติแล้ว/)).toBeVisible();
   expect(scheduled).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 });
 

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import {
   CalendarDraftInputSchema,
+  CalendarEditInputSchema,
   CalendarItemSchema,
   CalendarItemResponseSchema,
   CalendarListResponseSchema,
@@ -16,12 +17,15 @@ import { apiFailure, getActor, hasCapability, type RequestContext, type RequestE
 
 export const marketingCalendarApi = new Hono<RequestEnvironment>();
 
-type CalendarRow = Omit<CalendarItem, "isSynthetic"> & { isSynthetic: number };
+type CalendarRow = Omit<CalendarItem, "isSynthetic" | "hashtags"> & { isSynthetic: number; hashtagsJson: string };
 const selectItem = `SELECT item.id, item.campaign_id AS campaignId, item.channel, item.content_type AS contentType,
   item.scheduled_at AS scheduledAt, item.status, item.assigned_user_id AS assignedUserId,
   assigned.display_name AS assignedUserName, item.media_asset_id AS mediaAssetId,
   CASE WHEN media.asset_id IS NOT NULL THEN '/media/assets/' || media.asset_id END AS mediaPreviewUrl,
+  mediaTranslation.alt AS mediaAlt,
   item.title_th AS titleTh, item.title_en AS titleEn, item.caption_th AS captionTh, item.caption_en AS captionEn,
+  item.hook_th AS hookTh, item.hook_en AS hookEn, item.cta_th AS ctaTh, item.cta_en AS ctaEn,
+  item.hashtags_json AS hashtagsJson, item.series,
   item.review_notes AS reviewNotes, item.revision, item.is_synthetic AS isSynthetic,
   item.created_by AS createdBy, item.reviewed_by AS reviewedBy, item.approved_at AS approvedAt,
   item.published_at AS publishedAt, item.created_at AS createdAt, item.updated_at AS updatedAt,
@@ -31,7 +35,8 @@ const selectItem = `SELECT item.id, item.campaign_id AS campaignId, item.channel
   LEFT JOIN campaigns campaign ON campaign.id = item.campaign_id
   LEFT JOIN campaign_translations campaignTitle ON campaignTitle.campaign_id = campaign.id AND campaignTitle.locale = 'th-TH'
   LEFT JOIN media_asset_records media ON media.asset_id = item.media_asset_id AND media.archived_at IS NULL
-    AND media.rights_state = 'approved' AND ((media.local_development_approved = 1 AND ? = 1) OR media.owner_publication_status = 'approved')`;
+    AND media.rights_state = 'approved' AND ((media.local_development_approved = 1 AND ? = 1) OR media.owner_publication_status = 'approved')
+  LEFT JOIN media_translations mediaTranslation ON mediaTranslation.media_id = media.asset_id AND mediaTranslation.locale = 'th-TH'`;
 
 marketingCalendarApi.get("/calendar/options", async (context) => {
   const access = await requireAccess(context, "campaigns:read");
@@ -86,7 +91,10 @@ marketingCalendarApi.get("/calendar", async (context) => {
       item.scheduled_at AS scheduledAt, item.status, item.assigned_user_id AS assignedUserId,
       assigned.display_name AS assignedUserName, item.media_asset_id AS mediaAssetId,
       CASE WHEN media.asset_id IS NOT NULL THEN '/media/assets/' || media.asset_id END AS mediaPreviewUrl,
+      mediaTranslation.alt AS mediaAlt,
       item.title_th AS titleTh, item.title_en AS titleEn, item.caption_th AS captionTh, item.caption_en AS captionEn,
+      item.hook_th AS hookTh, item.hook_en AS hookEn, item.cta_th AS ctaTh, item.cta_en AS ctaEn,
+      item.hashtags_json AS hashtagsJson, item.series,
       item.review_notes AS reviewNotes, item.revision, item.is_synthetic AS isSynthetic,
       item.created_by AS createdBy, item.reviewed_by AS reviewedBy, item.approved_at AS approvedAt,
       item.published_at AS publishedAt, item.created_at AS createdAt, item.updated_at AS updatedAt,
@@ -97,12 +105,13 @@ marketingCalendarApi.get("/calendar", async (context) => {
       LEFT JOIN campaign_translations campaignTitle ON campaignTitle.campaign_id = campaign.id AND campaignTitle.locale = 'th-TH'
       LEFT JOIN media_asset_records media ON media.asset_id = item.media_asset_id AND media.archived_at IS NULL
         AND media.rights_state = 'approved' AND ((media.local_development_approved = 1 AND ? = 1) OR media.owner_publication_status = 'approved')
+      LEFT JOIN media_translations mediaTranslation ON mediaTranslation.media_id = media.asset_id AND mediaTranslation.locale = 'th-TH'
       WHERE item.scheduled_at >= ? AND item.scheduled_at < ?
         AND (? = '' OR item.channel = ?) AND (? = '' OR item.campaign_id = ?) AND (? = '' OR item.status = ?)
       ORDER BY item.scheduled_at, item.id LIMIT 500`;
     const result = await db.prepare(query).bind(Number(context.env.APP_ENV === "development"), new Date(fromDate).toISOString(), new Date(toDate).toISOString(), channel ?? "", channel ?? "", campaignId ?? "", campaignId ?? "", status ?? "", status ?? "").all<CalendarRow>();
     context.header("Cache-Control", "no-store");
-    return context.json(CalendarListResponseSchema.parse({ items: result.results.map((row) => ({ ...row, isSynthetic: Boolean(row.isSynthetic) })) }));
+    return context.json(CalendarListResponseSchema.parse({ items: result.results.map(toCalendarItem) }));
   } catch {
     return unavailable(context);
   }
@@ -125,22 +134,68 @@ marketingCalendarApi.post("/calendar", async (context) => {
   const synthetic = context.env.APP_ENV === "development";
   const item: CalendarItem = {
     id, ...input, status: "draft", revision: 1, isSynthetic: synthetic, createdBy: access.user.id,
-    assignedUserName: references.assignedUserName, mediaPreviewUrl: references.mediaPreviewUrl,
+    assignedUserName: references.assignedUserName, mediaPreviewUrl: references.mediaPreviewUrl, mediaAlt: references.mediaAlt,
     campaignSlug: references.campaignSlug, campaignTitleTh: references.campaignTitleTh,
     reviewedBy: null, approvedAt: null, publishedAt: null, createdAt: now, updatedAt: now,
   };
   try {
     await db.batch([
       db.prepare(`INSERT INTO content_calendar (id, campaign_id, channel, content_type, scheduled_at, status, assigned_user_id, media_asset_id,
-        title_th, title_en, caption_th, caption_en, review_notes, revision, is_synthetic, created_by, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`)
+        title_th, title_en, caption_th, caption_en, hook_th, hook_en, cta_th, cta_en, hashtags_json, series, review_notes, revision,
+        is_synthetic, created_by, created_at, updated_at)
+        VALUES (
+          ?, ?, ?, ?, ?, 'draft',
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          1, ?, ?, ?, ?
+        )`)
         .bind(id, input.campaignId, input.channel, input.contentType, input.scheduledAt, input.assignedUserId, input.mediaAssetId,
-          input.titleTh, input.titleEn, input.captionTh, input.captionEn, input.reviewNotes, Number(synthetic), access.user.id, now, now),
+          input.titleTh, input.titleEn, input.captionTh, input.captionEn, input.hookTh, input.hookEn, input.ctaTh, input.ctaEn,
+          JSON.stringify(input.hashtags), input.series, input.reviewNotes, Number(synthetic), access.user.id, now, now),
       revisionInsert(db, item, access.user.id, context.get("requestId"), now),
       audit(context, access.user.id, id, "calendar.created", now, { revision: 1, state: "draft" }),
     ]);
     context.header("Cache-Control", "no-store");
     return context.json(CalendarItemResponseSchema.parse({ item }), 201);
+  } catch (error) {
+    return /constraint|unique/i.test(String(error)) ? conflict(context) : unavailable(context);
+  }
+});
+
+marketingCalendarApi.put("/calendar/:id/content", async (context) => {
+  const access = await requireAccess(context, "campaigns:write", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const body = await readJson(context);
+  if (body instanceof Response) return body;
+  const parsed = CalendarEditInputSchema.safeParse(body);
+  if (!parsed.success) return invalid(context, parsed.error.flatten().fieldErrors);
+  const { expectedRevision, ...inputValue } = parsed.data;
+  const input = { ...inputValue, scheduledAt: new Date(inputValue.scheduledAt).toISOString() };
+  const id = context.req.param("id");
+  const current = await readItem(db, id, context.env.APP_ENV === "development");
+  if (!current) return notFound(context);
+  if (current.status !== "draft" || current.revision !== expectedRevision) return conflict(context);
+  const references = await validateReferences(context, input);
+  if (references instanceof Response) return references;
+  const now = new Date().toISOString();
+  const item: CalendarItem = {
+    ...current, ...input, ...references, id, status: "draft", revision: expectedRevision + 1, updatedAt: now,
+  };
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE content_calendar SET campaign_id = ?, channel = ?, content_type = ?, scheduled_at = ?, assigned_user_id = ?, media_asset_id = ?,
+        title_th = ?, title_en = ?, caption_th = ?, caption_en = ?, hook_th = ?, hook_en = ?, cta_th = ?, cta_en = ?, hashtags_json = ?, series = ?,
+        review_notes = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND status = 'draft' AND revision = ?`)
+        .bind(input.campaignId, input.channel, input.contentType, input.scheduledAt, input.assignedUserId, input.mediaAssetId,
+          input.titleTh, input.titleEn, input.captionTh, input.captionEn, input.hookTh, input.hookEn, input.ctaTh, input.ctaEn,
+          JSON.stringify(input.hashtags), input.series, input.reviewNotes, now, id, expectedRevision),
+      revisionInsert(db, item, access.user.id, context.get("requestId"), now),
+      audit(context, access.user.id, id, "calendar.content-updated", now, { revision: item.revision }),
+    ]);
+    if (result[0]?.meta.changes !== 1) return conflict(context);
+    context.header("Cache-Control", "no-store");
+    return context.json(CalendarItemResponseSchema.parse({ item }));
   } catch (error) {
     return /constraint|unique/i.test(String(error)) ? conflict(context) : unavailable(context);
   }
@@ -249,25 +304,29 @@ async function validateReferences(context: RequestContext, input: CalendarDraftI
       WHERE campaign.id = ?`).bind(input.campaignId).first<{ slug: string; title: string }>() : null,
     input.assignedUserId ? db.prepare("SELECT display_name FROM users WHERE id = ? AND status = 'active'")
       .bind(input.assignedUserId).first<{ display_name: string }>() : null,
-    input.mediaAssetId ? db.prepare(`SELECT asset.asset_id, '/media/assets/' || asset.asset_id AS url FROM media_asset_records asset
+    input.mediaAssetId ? db.prepare(`SELECT asset.asset_id, '/media/assets/' || asset.asset_id AS url, translation.alt FROM media_asset_records asset
+      JOIN media_translations translation ON translation.media_id = asset.asset_id AND translation.locale = 'th-TH' AND length(trim(translation.alt)) > 0
       WHERE asset.asset_id = ? AND asset.archived_at IS NULL AND asset.rights_state = 'approved'
         AND ((asset.local_development_approved = 1 AND ? = 1) OR asset.owner_publication_status = 'approved')`)
-      .bind(input.mediaAssetId, dev).first<{ asset_id: string; url: string }>() : null,
+      .bind(input.mediaAssetId, dev).first<{ asset_id: string; url: string; alt: string }>() : null,
   ]);
   if (input.campaignId && !campaign) return notFound(context);
   if (input.assignedUserId && !assigned) return apiFailure(context, "INVALID_REQUEST", "Choose an active content owner.", 422);
   if (input.mediaAssetId && !media) return apiFailure(context, "INVALID_REQUEST", "Choose a reviewed media asset available for this environment.", 422);
-  const alt = media ? await db.prepare("SELECT alt FROM media_translations WHERE media_id = ? AND locale = 'th-TH'").bind(media.asset_id).first<{ alt: string }>() : null;
   return {
     campaignSlug: campaign?.slug ?? null, campaignTitleTh: campaign?.title ?? null,
     assignedUserName: assigned?.display_name ?? null,
-    mediaPreviewUrl: media && alt?.alt.trim() ? media.url : null,
+    mediaPreviewUrl: media?.url ?? null, mediaAlt: media?.alt ?? null,
   };
 }
 
 async function readItem(db: D1Database, id: string, dev: boolean): Promise<CalendarItem | undefined> {
   const result = await db.prepare(`${selectItem} WHERE item.id = ?`).bind(Number(dev), id).first<CalendarRow>();
-  return result ? CalendarItemSchema.parse({ ...result, isSynthetic: Boolean(result.isSynthetic) }) : undefined;
+  return result ? toCalendarItem(result) : undefined;
+}
+
+function toCalendarItem(row: CalendarRow): CalendarItem {
+  return CalendarItemSchema.parse({ ...row, hashtags: JSON.parse(row.hashtagsJson), isSynthetic: Boolean(row.isSynthetic) });
 }
 
 function revisionInsert(db: D1Database, item: CalendarItem, actorId: string, requestId: string, now: string) {

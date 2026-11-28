@@ -26,6 +26,10 @@ export function createCalendarItem(input: CalendarDraftInput, session: AdminSess
   return mutate("/calendar", "POST", input, session, CalendarItemResponseSchema);
 }
 
+export function editCalendarItem(id: string, input: CalendarDraftInput & { expectedRevision: number }, session: AdminSession) {
+  return mutate(`/calendar/${encodeURIComponent(id)}/content`, "PUT", input, session, CalendarItemResponseSchema);
+}
+
 export function rescheduleCalendarItem(item: CalendarItem, scheduledAt: string, session: AdminSession) {
   return mutate(`/calendar/${encodeURIComponent(item.id)}/schedule`, "PATCH", { expectedRevision: item.revision, scheduledAt }, session, CalendarItemResponseSchema);
 }

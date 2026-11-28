@@ -49,7 +49,7 @@ import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
 import "./admin.css";
 
-type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
+type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
 const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
   { name: "Overview", icon: LayoutDashboard, ready: true },
   { name: "Website", icon: Leaf, ready: false },
@@ -59,6 +59,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Reservations", icon: CalendarDays, ready: true },
   { name: "Marketing", icon: Megaphone, ready: true },
   { name: "Content Calendar", icon: CalendarDays, ready: true },
+  { name: "Content Studio", icon: FileText, ready: true },
   { name: "Analytics", icon: ChartNoAxesCombined, ready: false },
   { name: "Customer Feedback", icon: MessageSquare, ready: true },
   { name: "Translations", icon: Languages, ready: false },
@@ -146,6 +147,7 @@ export function AdminApp() {
           {section === "Digital Menu" && <MenuManagement session={session} />}
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
           {section === "Content Calendar" && (can(session, "campaigns:read") ? <ContentCalendar session={session} /> : <RestrictedSection name="Content Calendar" />)}
+          {section === "Content Studio" && (can(session, "campaigns:read") ? <ContentCalendar session={session} mode="studio" /> : <RestrictedSection name="Content Studio" />)}
           {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
           {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
