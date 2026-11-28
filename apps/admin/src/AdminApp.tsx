@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, CalendarDays, ChartNoAxesCombined, ChevronLeft, CircleHelp, FileText,
   Images, Languages, LayoutDashboard, Leaf, LogOut, Megaphone, Menu as MenuIcon,
@@ -47,6 +47,7 @@ import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
+const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard").then((module) => ({ default: module.AnalyticsDashboard })));
 import "./admin.css";
 
 type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
@@ -60,7 +61,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Marketing", icon: Megaphone, ready: true },
   { name: "Content Calendar", icon: CalendarDays, ready: true },
   { name: "Content Studio", icon: FileText, ready: true },
-  { name: "Analytics", icon: ChartNoAxesCombined, ready: false },
+  { name: "Analytics", icon: ChartNoAxesCombined, ready: true },
   { name: "Customer Feedback", icon: MessageSquare, ready: true },
   { name: "Translations", icon: Languages, ready: false },
   { name: "Users and Permissions", icon: Users, ready: true },
@@ -148,6 +149,7 @@ export function AdminApp() {
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
           {section === "Content Calendar" && (can(session, "campaigns:read") ? <ContentCalendar session={session} /> : <RestrictedSection name="Content Calendar" />)}
           {section === "Content Studio" && (can(session, "campaigns:read") ? <ContentCalendar session={session} mode="studio" /> : <RestrictedSection name="Content Studio" />)}
+          {section === "Analytics" && (can(session, "analytics:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดข้อมูลวิเคราะห์…</main>}><AnalyticsDashboard /></Suspense> : <RestrictedSection name="Analytics" />)}
           {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
           {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}

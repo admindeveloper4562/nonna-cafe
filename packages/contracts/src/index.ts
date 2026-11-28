@@ -2,6 +2,8 @@ export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
 export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEventNameSchema, AnalyticsRouteIdSchema } from "./analytics";
 export type { AnalyticsEventInput } from "./analytics";
+export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema } from "./analytics-reports";
+export type { AnalyticsFunnelReport } from "./analytics-reports";
 export {
   AdminMenuItemSchema,
   AdminMenuCategorySchema,

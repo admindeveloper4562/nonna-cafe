@@ -14,7 +14,7 @@ const run = (args) => {
 
 await rm(persistPath, { recursive: true, force: true });
 run(["d1", "migrations", "apply", "nonna-local", "--local", "--force", "--persist-to", persistPath]);
-for (const fixture of ["0001-synthetic.sql", "0002-synthetic-menu.sql", "0003-selected-media.sql", "0004-synthetic-reservations.sql"]) {
+for (const fixture of ["0001-synthetic.sql", "0002-synthetic-menu.sql", "0003-selected-media.sql", "0004-synthetic-reservations.sql", "0005-synthetic-analytics-funnel.sql"]) {
   run(["d1", "execute", "nonna-local", "--local", "--persist-to", persistPath, `--file=migrations/fixtures/${fixture}`]);
 }
 
