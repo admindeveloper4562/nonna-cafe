@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.16
+Document version: 0.2.17
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -21,12 +21,12 @@ Specification baseline: 0.1.0 (immutable)
 
 ## Active execution order
 
-The registry contains 61 task IDs: 55 complete, 5 not started and 1 in progress (CLOUD-001). BI-003 is complete locally with revisioned daily metrics, owner approval and validated CSV import; MKT-001 and BI-004–007 remain open. Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress and unqualified. The application remains 0.1.0 unreleased.
+The registry contains 61 task IDs: 56 complete, 4 not started and 1 in progress (CLOUD-001). MKT-001 now summarizes bounded persisted campaign, content, tracking-open and redemption records; BI-003 provides revisioned daily metrics, owner approval and validated CSV import. BI-004–007 remain open. Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress and unqualified. The application remains 0.1.0 unreleased.
 
 ## Current evidence and owner gates
 
 - The INIT-001, Phase 2 and Phase 3 checkpoints remain in local Git history. The qualified 0.5.0 checkpoint is `e67f3e00d0b00eebfa88f4b0aebccc8cc5fb543a`; the 0.6.0 implementation checkpoint is `9af907988e63995954acdfe548e88d32b6a9a823` on `feature/INIT-001-engineering-foundation`.
-- Latest Phase 5 code checkpoint: `45aba207f706c5c7b973d252083a98636805de61`. Do not claim 0.7.0 or 0.8.0 qualification from focused BI-003 checks.
+- Latest Phase 5 code checkpoint: `5e74655f35ab43fdb79a3498afaee6617a8494bc`. Do not claim 0.7.0 or 0.8.0 qualification from focused checks.
 - The frozen baseline verifier covers all 12 documents under `docs/baseline/0.1.0/`.
 - Sponsor commercial-use confirmation is recorded separately in `docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md`.
 - Restaurant-owner publication acceptance, venue accuracy, individual-image restrictions, menu and contact details remain separate gates.
@@ -38,4 +38,4 @@ The registry contains 61 task IDs: 55 complete, 5 not started and 1 in progress 
 - `origin` currently exposes only `main`; no remote `develop` exists. `gh auth status` and read-only repository API access now succeed. Branch synchronization and PR creation remain unauthorized and unperformed.
 - A scan of the candidate history ahead of `origin/main` found no credential signatures, database files, photo/archive bytes or prohibited binary assets. Older commits do contain path-only workstation cache and private archive references; current files are sanitized, and BLK-010 records the history review before any push.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: MKT-001 marketing overview; BI-004 attribution is also dependency-ready. CLOUD-001 remains read-only; no push is authorized.
+- Next dependency-ready work: BI-004 campaign attribution. CLOUD-001 remains read-only; no push is authorized.

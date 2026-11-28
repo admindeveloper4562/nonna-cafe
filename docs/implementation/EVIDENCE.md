@@ -1,7 +1,15 @@
 # Verification evidence
 
-Document version: 0.2.16
+Document version: 0.2.17
 Updated: 2026-11-28
+
+## MKT-001 — persisted marketing overview
+
+- Code checkpoint `5e74655f35ab43fdb79a3498afaee6617a8494bc` extends the typed marketing overview API to query campaigns overlapping a selected period, scheduled calendar content, server-recorded tracking/QR redirects and voucher redemptions. The Bangkok calendar window is validated and capped at 93 days; responses contain bounded aggregates and no customer identifiers or campaign budgets.
+- Campaign, calendar, redirect and redemption summaries separate synthetic records from records not flagged synthetic. The interface explicitly says the latter are not thereby verified. Link/QR redirects are labelled opens, not visits; campaign-attributed revenue remains null/unavailable because attribution is not verified.
+- `tests/unit/campaign-contract.test.ts`: 5 passed, including nonnegative aggregate validation and unavailable revenue remaining null. `tests/e2e/marketing-campaigns.spec.ts`: 1 passed, including initial unauthenticated 401, staff 403, campaign and calendar record deltas from local D1, 400 responses for invalid/overlong ranges, axe scan with no violations, and no horizontal overflow at 820×1180.
+- `npm run lint`, `npm run typecheck`, and `npm run build` passed. Latest bundles: public entry 427.30 kB / 128.50 kB gzip, admin 322.58 / 66.14 kB, staff 16.94 / 4.63 kB and Worker 793.63 / 149.27 kB. Public entry size did not grow from the previous built checkpoint. `.local/evidence/phase5/marketing-overview-ipad-portrait.png` is a local viewport capture, not physical iPad acceptance.
+- All values are local database aggregates; zero means no matching persisted row in the selected window. Synthetic and unflagged values remain separate. Financial actuals, revenue contribution and causal campaign attribution are not shown. No 0.7.0 qualification, owner approval, staging or production evidence is claimed.
 
 ## BI-003 — daily financial records and CSV import
 

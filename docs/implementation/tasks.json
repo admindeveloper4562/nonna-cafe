@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.16",
+  "registryVersion": "0.2.17",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1218,7 +1218,7 @@
       "id": "MKT-001",
       "workPackage": "WP-05",
       "title": "Marketing overview",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "MKT-002",
         "MKT-003",
@@ -1233,7 +1233,9 @@
         "Dashboard values come from bounded persisted records; synthetic data is visibly labelled and unknown business values remain unavailable."
       ],
       "evidence": [
-        "Phase 5 implementation in progress; evidence will be added after focused verification."
+        "Code checkpoint 5e74655f35ab43fdb79a3498afaee6617a8494bc; typed overview aggregates persisted campaign, scheduled content, server redirect and voucher records over validated Bangkok date windows capped at 93 days.",
+        "5 focused unit tests and 1 Playwright workflow passed, including local D1 campaign/calendar increments, invalid range responses, anonymous/staff denial, axe with no violations and 820×1180 no-overflow viewport.",
+        "npm run lint, npm run typecheck and npm run build passed. Synthetic records are separated; unflagged records are not presented as verified. Campaign-attributed revenue remains null pending BI-004."
       ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },

@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.14
+Document version: 0.2.15
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.6.0 are qualified locally; 0.7.0 and 0.8.0 are active targets.
 
@@ -53,7 +53,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - Campaign tracking links now generate constrained internal destinations and local downloadable QR codes. Pausing or ending a promotion routes visitors to an expired-status page; link/QR and viewport workflows passed on local D1. No click is presented as a verified visit.
 - Added a date-bounded conversion funnel over stored engagement, reservation transitions and voucher redemptions. It reports page-view rows rather than people/sessions, keeps unmatched stages separate, and only exposes financial values from approved daily metric records.
 - BI-002 passed 3 focused unit tests and 1 disposable-D1 Playwright workflow, with role denial and iPad portrait viewport coverage. Public entry remains 427.30 kB / 128.50 kB gzip; the admin analytics route is split into a 9.57 kB / 3.12 kB gzip chunk.
-- MKT-005–007 and BI-001–003 are complete locally. MKT-001, BI-004–007 and CLOUD-001 remain open; milestone 0.7.0 is not yet qualified.
+- MKT-001–007 and BI-001–003 are complete locally. BI-004–007 and CLOUD-001 remain open; milestone 0.7.0 is not yet qualified.
 - External publication, campaign spending and real financial promotions remain disabled pending owner authorization.
 
 ### Target 0.8.0 — analytics and business intelligence
@@ -62,6 +62,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - Public event intake rejects extra/PII fields and authoritative business-event names. Reservation, arrival, redemption and feedback measures remain derived from validated source records; financial entry, attribution, dashboards and reports remain open and unqualified.
 - BI-002 defines the conversion report’s date window and same-reservation confirmation/arrival denominators. Link opens remain unverified traffic; reservations remain separate from page events. BI-003 adds revisioned daily business metrics, provenance/completeness states, owner approval, bounded CSV preview/commit and role-restricted aggregates on local D1 migrations 0019–0020. No actual restaurant figures were entered; attribution and financial reporting remain open.
 - Synthetic, actual, estimated and projected records must remain distinct.
+- MKT-001 adds a Bangkok-date-bounded marketing overview for persisted campaigns, calendar content, tracking/QR redirect opens and redemptions. It separates synthetic flags, labels opens and redemptions without overstating visits or sales, and keeps campaign revenue unavailable pending verified attribution. Local viewport and accessibility checks passed; no Phase 5 milestone is yet qualified.
 
 ## 0.1.0 — 2026-11-27 — local checkpoint
 
