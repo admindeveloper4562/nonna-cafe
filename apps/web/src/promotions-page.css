@@ -1,0 +1,12 @@
+.promotions-page { min-height: 60vh; padding-block: clamp(3rem, 8vw, 7rem); }
+.promotions-page > h1 { max-width: 16ch; margin: .6rem 0 1rem; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: clamp(2.2rem, 6vw, 4.6rem); font-weight: 500; line-height: 1.12; }
+.promotions-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 2rem; }
+.promotion-card { display: grid; align-content: start; gap: .75rem; min-width: 0; padding: clamp(1rem, 3vw, 1.7rem); border: 1px solid rgb(38 59 42 / 15%); background: #fffdf8; }
+.promotion-card h2 { margin: 0; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: clamp(1.35rem, 2vw, 2rem); font-weight: 500; }
+.promotion-card > p { margin: 0; color: #596252; }
+.promotion-card__synthetic { padding: .55rem .7rem; border-left: 3px solid #d8ac66; background: #fbf5e9; font-size: .75rem; }
+.promotion-card__terms { padding-top: .8rem; border-top: 1px solid rgb(38 59 42 / 14%); color: #263b2a; }
+.promotion-card__terms p { margin: .35rem 0 0; line-height: 1.6; white-space: pre-wrap; }
+.promotion-card__dates { font-size: .73rem; }
+.promotions-empty { padding: 1rem; border-left: 3px solid #82934e; color: #536048; background: #f4f1e9; }
+@media (max-width: 720px) { .promotions-list { grid-template-columns: 1fr; } }

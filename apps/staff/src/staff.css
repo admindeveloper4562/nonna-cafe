@@ -69,6 +69,13 @@
 .staff-signin__card label { display: grid; gap: .3rem; font-size: .8rem; }
 .staff-signin__card .staff-button { width: 100%; }
 .staff-loading { display: grid; place-items: center; color: #536048; }
+.staff-voucher { display: grid; width: min(100% - 2rem, 44rem); gap: .8rem; margin: clamp(1rem, 4vw, 3rem) auto; padding: clamp(1rem, 4vw, 2rem); border: 1px solid rgb(38 59 42 / 14%); background: #fffdf8; }
+.staff-voucher h1, .staff-voucher h2 { margin: .1rem 0; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-weight: 500; }
+.staff-voucher > p { margin: 0; color: #5d6756; font-size: .82rem; }
+.staff-voucher form { display: grid; gap: .55rem; }
+.staff-voucher input { min-height: 3.25rem; border: 1px solid rgb(38 59 42 / 30%); padding: .65rem; color: #263b2a; font: inherit; font-size: 1.1rem; letter-spacing: .08em; text-transform: uppercase; }
+.staff-voucher-result { display: grid; gap: .7rem; margin-top: .8rem; border-left: 3px solid #82934e; padding: 1rem; background: #f4eddf; }
+.staff-voucher-result p { margin: 0; color: #475341; line-height: 1.6; }
 @media (max-width: 900px) {
   .staff-layout { grid-template-columns: 1fr; }
   .staff-detail { position: static; min-height: auto; }

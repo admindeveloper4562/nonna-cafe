@@ -19,7 +19,7 @@ export default function StatusPage({ locale, page, homePath }: { locale: Locale;
   }, [locale, page]);
   const title: Record<Page, string> = {
     home: "", story: text.storyPage, menu: text.menuPage, experiences: text.experiencePage,
-    gallery: text.galleryPage, reservations: text.reservationsPage, feedback: text.feedbackPage, events: text.eventsPage,
+    gallery: text.galleryPage, reservations: text.reservationsPage, feedback: text.feedbackPage, promotions: text.promotionsPage, events: text.eventsPage,
     journal: text.journalPage, visit: text.visitPage, contact: text.contactPage,
     privacy: text.privacyPage, terms: text.termsPage, "not-found": text.notFoundTitle,
   };

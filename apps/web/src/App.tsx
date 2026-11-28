@@ -14,6 +14,7 @@ export type Page =
   | "gallery"
   | "reservations"
   | "feedback"
+  | "promotions"
   | "events"
   | "journal"
   | "visit"
@@ -30,6 +31,7 @@ const pagePaths: Record<Exclude<Page, "not-found">, string> = {
   gallery: "/gallery",
   reservations: "/reservations",
   feedback: "/feedback",
+  promotions: "/promotions",
   events: "/events",
   journal: "/journal",
   visit: "/visit",
@@ -45,12 +47,14 @@ const menuItems: { page: Page; label: keyof typeof copy.th }[] = [
   { page: "menu", label: "navMenu" },
   { page: "experiences", label: "navExperiences" },
   { page: "gallery", label: "navGallery" },
+  { page: "promotions", label: "navPromotions" },
   { page: "visit", label: "navVisit" },
 ];
 const StatusPage = lazy(() => import("./StatusPage"));
 const MenuPage = lazy(() => import("./MenuPage").then((module) => ({ default: module.MenuPage })));
 const ReservationPage = lazy(() => import("./ReservationPage").then((module) => ({ default: module.ReservationPage })));
 const FeedbackPage = lazy(() => import("./FeedbackPage").then((module) => ({ default: module.FeedbackPage })));
+const PromotionsPage = lazy(() => import("./PromotionsPage").then((module) => ({ default: module.PromotionsPage })));
 const StoryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.StoryView })));
 const ExperiencesView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.ExperiencesView })));
 const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.GalleryView })));
@@ -126,10 +130,11 @@ function SiteExperience() {
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
           {page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
           {page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
+          {page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
           {page === "experiences" && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "gallery" && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "not-found" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PublishedPageRoute locale={locale} slug={routePath.replace(/^\//, "")} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} /></Suspense>}
-          {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "experiences" && page !== "gallery" && page !== "not-found" && (
+          {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && page !== "not-found" && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
             </Suspense>
@@ -545,7 +550,7 @@ function metadataFor(page: Page, locale: Locale) {
     home: copy[locale].homePageTitle,
     story: copy[locale].storyPage, menu: copy[locale].menuPage, experiences: copy[locale].experiencePage,
     gallery: copy[locale].galleryPage, reservations: copy[locale].reservationsPage, feedback: copy[locale].feedbackPage,
-    events: copy[locale].eventsPage, journal: copy[locale].journalPage, visit: copy[locale].visitPage,
+    promotions: copy[locale].promotionsPage, events: copy[locale].eventsPage, journal: copy[locale].journalPage, visit: copy[locale].visitPage,
     contact: copy[locale].contactPage, privacy: copy[locale].privacyPage, terms: copy[locale].termsPage,
     "not-found": copy[locale].notFoundTitle,
   };

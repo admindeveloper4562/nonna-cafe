@@ -19,6 +19,9 @@ const CampaignDraftFieldsSchema = z.object({
   startAt: z.string().datetime({ offset: true }),
   endAt: z.string().datetime({ offset: true }),
   budgetSatang: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
+  offerRedemptionLimit: z.number().int().min(1).max(1_000_000).nullable().default(null),
+  promotionPublicDisplay: z.boolean().default(false),
+  isSynthetic: z.boolean().default(true),
   responsibleUserId: z.string().min(1).max(80).nullable(),
   channels: z.array(CampaignChannelSchema).min(1).max(8),
   translations: z.array(CampaignTranslationSchema).length(2),
@@ -32,6 +35,9 @@ const CampaignDraftFieldsSchema = z.object({
   if (new Set(campaign.translations.map(({ locale }) => locale)).size !== 2) {
     context.addIssue({ code: "custom", path: ["translations"], message: "Provide Thai and English campaign content." });
   }
+  if (campaign.promotionPublicDisplay && campaign.translations.some(({ offerTerms }) => !offerTerms?.trim())) {
+    context.addIssue({ code: "custom", path: ["translations"], message: "Both Thai and English terms are required for a displayed offer." });
+  }
 });
 
 export const CampaignDraftInputSchema = CampaignDraftFieldsSchema;
@@ -41,6 +47,8 @@ export const CampaignWorkflowInputSchema = z.object({ expectedRevision: z.number
 export const AdminCampaignSchema = z.object({
   id: z.string().min(1), slug: z.string(), objective: z.string(), targetAudience: z.string(),
   startAt: z.string().datetime(), endAt: z.string().datetime(), budgetSatang: z.number().int().nonnegative().nullable(),
+  offerRedemptionLimit: z.number().int().positive().max(1_000_000).nullable().default(null),
+  promotionPublicDisplay: z.boolean().default(false), ownerPublicationApproved: z.boolean().default(false), isSynthetic: z.boolean().default(false),
   responsibleUserId: z.string().nullable(), status: CampaignStatusSchema, revision: z.number().int().positive(),
   approvedBy: z.string().nullable(), approvedAt: z.string().datetime().nullable(),
   createdBy: z.string(), createdAt: z.string().datetime(), updatedAt: z.string().datetime(),

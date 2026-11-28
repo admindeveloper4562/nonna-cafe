@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AdminCampaignSchema, CampaignChannelSchema, CampaignDraftInputSchema, type AdminCampaign, type AdminSession, type CampaignDraftInput } from "../../../packages/contracts/src";
 import { createCampaign, getAdminCampaigns, getCampaignRevisions, getMarketingOverview, transitionCampaign } from "../../../src/client/campaigns-api";
 import { bahtToSatang, bangkokInputToUtc, defaultBangkokInput } from "../../../src/marketing/campaign-fields";
+import { VoucherManagement } from "./VoucherManagement";
 import "./marketing.css";
 
 const channelLabels = {
@@ -14,7 +15,8 @@ type FormState = Omit<CampaignDraftInput, "budgetSatang" | "startAt" | "endAt"> 
 function emptyForm(): FormState {
   return {
     slug: "", objective: "", targetAudience: "", startLocal: defaultBangkokInput(1, 10), endLocal: defaultBangkokInput(8, 20),
-    budgetBaht: "", responsibleUserId: null, channels: ["facebook", "instagram"],
+    budgetBaht: "", offerRedemptionLimit: null, promotionPublicDisplay: false, isSynthetic: true,
+    responsibleUserId: null, channels: ["facebook", "instagram"],
     translations: [
       { locale: "th-TH", title: "", description: "", offerTerms: null },
       { locale: "en", title: "", description: "", offerTerms: null },
@@ -63,6 +65,7 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
     const input = CampaignDraftInputSchema.safeParse({
       slug: form.slug, objective: form.objective, targetAudience: form.targetAudience,
       startAt, endAt, budgetSatang, responsibleUserId: form.responsibleUserId,
+      offerRedemptionLimit: form.offerRedemptionLimit, promotionPublicDisplay: form.promotionPublicDisplay, isSynthetic: form.isSynthetic,
       channels: form.channels, translations: form.translations,
     });
     if (!input.success) { setError("กรอกชื่อภาษาไทย ภาษาอังกฤษ ช่วงเวลา และช่องทางให้ครบถ้วน"); setBusy(false); return; }
@@ -94,6 +97,7 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
 
   const canApprove = session.capabilities.includes("*") || session.capabilities.includes("campaigns:approve");
   const canWrite = session.capabilities.includes("*") || session.capabilities.includes("campaigns:write");
+  const canManageVouchers = session.capabilities.includes("*") || session.capabilities.includes("vouchers:write");
   const channels = CampaignChannelSchema.options;
 
   return (
@@ -129,12 +133,14 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
                 <div className="marketing-campaign-card__top"><div><p className="admin-kicker">{campaign.slug}</p><h3>{campaign.translations.find((item) => item.locale === "th-TH")?.title}</h3><p>{campaign.translations.find((item) => item.locale === "en")?.title}</p></div><span className={`marketing-status marketing-status--${campaign.status}`}>{statusLabel[campaign.status]}</span></div>
                 <p className="marketing-campaign-card__meta">{new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" }).format(new Date(campaign.startAt))} – {new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" }).format(new Date(campaign.endAt))} · revision {campaign.revision}</p>
                 <p className="marketing-channel-list">{campaign.channels.map((channel) => channelLabels[channel]).join(" · ")}</p>
+                {campaign.promotionPublicDisplay && <p className="marketing-channel-list">{campaign.isSynthetic ? "ข้อมูลสังเคราะห์ · แสดงได้เฉพาะเครื่องพัฒนา" : campaign.ownerPublicationApproved ? "ได้รับอนุมัติเพื่อเผยแพร่" : "รอเจ้าของร้านอนุมัติ · ซ่อนจากเว็บไซต์สาธารณะ"}</p>}
                 <div className="marketing-actions">
                   {canApprove && campaign.status === "draft" && <button type="button" disabled={busy} onClick={() => void transition(campaign, "approve")}>อนุมัติแผน</button>}
                   {canApprove && campaign.status === "approved" && <button type="button" disabled={busy} onClick={() => void transition(campaign, "activate")}>เริ่มสถานะในเครื่อง</button>}
                   {canApprove && campaign.status === "active" && <button type="button" disabled={busy} onClick={() => void transition(campaign, "end")}>จบแคมเปญ</button>}
                   <button type="button" disabled={busy} onClick={() => void showHistory(campaign)}>ประวัติ</button>
                 </div>
+                {canManageVouchers && (campaign.status === "approved" || campaign.status === "active") && <VoucherManagement campaign={campaign} session={session} />}
                 {history[campaign.id] && <ol className="marketing-history">{history[campaign.id].map((item) => <li key={item.revision}>Revision {item.revision} · {statusLabel[item.state as keyof typeof statusLabel]} · {new Date(item.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</li>)}</ol>}
               </article>
             ))}
@@ -144,14 +150,21 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
             <label>Slug ภาษาอังกฤษ<input required maxLength={80} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={form.slug} onChange={(event) => patchForm({ slug: event.target.value })} /></label>
             <label>ชื่อแคมเปญภาษาไทย<input required maxLength={200} value={form.translations[0].title} onChange={(event) => patchTranslation(0, "title", event.target.value)} /></label>
             <label>ชื่อแคมเปญภาษาอังกฤษ<input required maxLength={200} value={form.translations[1].title} onChange={(event) => patchTranslation(1, "title", event.target.value)} /></label>
+            <label>ข้อกำหนดโปรโมชันภาษาไทย<textarea maxLength={2000} value={form.translations[0].offerTerms ?? ""} onChange={(event) => patchTranslation(0, "offerTerms", event.target.value)} /></label>
+            <label>ข้อกำหนดโปรโมชันภาษาอังกฤษ<textarea maxLength={2000} value={form.translations[1].offerTerms ?? ""} onChange={(event) => patchTranslation(1, "offerTerms", event.target.value)} /></label>
             <div className="marketing-form-grid">
               <label>เป้าหมาย<input required maxLength={500} value={form.objective} onChange={(event) => patchForm({ objective: event.target.value })} /></label>
               <label>กลุ่มเป้าหมาย (สมมติฐาน)<input maxLength={500} value={form.targetAudience} onChange={(event) => patchForm({ targetAudience: event.target.value })} /></label>
               <label>เริ่ม · เวลาเอเชีย/กรุงเทพฯ<input required type="datetime-local" value={form.startLocal} onChange={(event) => patchForm({ startLocal: event.target.value })} /></label>
               <label>สิ้นสุด · เวลาเอเชีย/กรุงเทพฯ<input required type="datetime-local" value={form.endLocal} onChange={(event) => patchForm({ endLocal: event.target.value })} /></label>
               <label>งบประมาณแผน (บาท · เว้นว่างได้)<input inputMode="decimal" placeholder="ไม่ทราบ" value={form.budgetBaht} onChange={(event) => patchForm({ budgetBaht: event.target.value })} /></label>
+              <label>จำกัดการแลกใช้ทั้งหมด (เว้นว่างได้)<input type="number" min="1" max="1000000" value={form.offerRedemptionLimit ?? ""} onChange={(event) => patchForm({ offerRedemptionLimit: event.target.value ? Number(event.target.value) : null })} /></label>
             </div>
             <fieldset className="marketing-channel-fieldset"><legend>ช่องทางที่เสนอ</legend>{channels.map((channel) => <label key={channel}><input type="checkbox" checked={form.channels.includes(channel)} onChange={(event) => patchForm({ channels: event.target.checked ? [...form.channels, channel] : form.channels.filter((item) => item !== channel) })} />{channelLabels[channel]}</label>)}</fieldset>
+            <fieldset className="marketing-channel-fieldset"><legend>ข้อเสนอ · เนื้อหาสังเคราะห์เท่านั้น</legend>
+              <label><input type="checkbox" checked={form.isSynthetic} onChange={(event) => patchForm({ isSynthetic: event.target.checked })} />ทำเครื่องหมายข้อมูลนี้เป็นข้อมูลสังเคราะห์</label>
+              <label><input type="checkbox" checked={form.promotionPublicDisplay} onChange={(event) => patchForm({ promotionPublicDisplay: event.target.checked })} />แสดงโปรโมชันในหน้าเว็บไซต์ท้องถิ่น</label>
+            </fieldset>
             <p className="admin-form-warning">การบันทึกเป็นเพียงฉบับร่างสังเคราะห์ ไม่มีการจองงบ ไม่มีส่วนลดจริง และไม่มีการเผยแพร่ผ่านแพลตฟอร์มภายนอก</p>
             {canWrite ? <button className="marketing-primary" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกฉบับร่าง"}</button> : <p className="admin-alert" role="alert">บัญชีนี้ไม่มีสิทธิ์สร้างแคมเปญ</p>}
           </form>

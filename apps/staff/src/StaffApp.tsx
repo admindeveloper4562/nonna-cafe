@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AdminSession, DevelopmentAccount, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
 import { createDevelopmentSession, endAdminSession, getAdminSession, getDevelopmentAccounts } from "../../../src/client/admin-api";
 import { getStaffReservation, getStaffReservations, updateStaffReservation } from "../../../src/client/staff-reservation-api";
+import { VoucherRedemption } from "./VoucherRedemption";
 import "./staff.css";
 
 type QueueState = "today" | "upcoming" | "pending";
@@ -12,6 +13,7 @@ export function StaffApp() {
   const [selectedAccount, setSelectedAccount] = useState("dev-staff");
   const [date, setDate] = useState(bangkokDate(0));
   const [queueState, setQueueState] = useState<QueueState>("today");
+  const [activeWorkspace, setActiveWorkspace] = useState<"reservations" | "vouchers">("reservations");
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<ReservationStaffSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -142,8 +144,9 @@ export function StaffApp() {
       <a className="staff-skip" href="#staff-main">ข้ามไปยังรายการ</a>
       <header className="staff-topbar">
         <a href="/staff/" className="staff-brand"><span className="staff-brand__seal">น</span><span><b>NONNA</b><small>พื้นที่ปฏิบัติงาน</small></span></a>
-        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span><button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
+        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span>{session.capabilities.includes("vouchers:redeem") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "vouchers"} onClick={() => setActiveWorkspace(activeWorkspace === "vouchers" ? "reservations" : "vouchers")}>ตรวจสอบวอเชอร์</button>}<button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
       </header>
+      {activeWorkspace === "vouchers" ? <VoucherRedemption session={session} /> : <>
       <div id="staff-main" className="staff-layout">
         <section className="staff-queue" aria-labelledby="staff-title">
           <div className="staff-heading">
@@ -179,6 +182,7 @@ export function StaffApp() {
           </> : <div className="staff-detail__empty"><p className="staff-eyebrow">NONNA · SHIFT</p><h2 id="staff-detail-title">เลือกรายการเพื่อดูรายละเอียด</h2><p>ข้อมูลติดต่อจะแสดงเมื่อเปิดรายการที่ได้รับอนุญาตเท่านั้น</p></div>}
         </aside>
       </div>
+      </>}
       <footer className="staff-footer">ข้อมูลจำลองในเครื่อง · ไม่ใช่รายการจองจากร้านจริง</footer>
     </main>
   );

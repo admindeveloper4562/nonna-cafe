@@ -16,6 +16,7 @@
 .marketing-form { display: grid; gap: .8rem; }
 .marketing-form label { display: grid; min-width: 0; gap: .28rem; color: #374435; font-size: .75rem; }
 .marketing-form input:not([type="checkbox"]) { width: 100%; min-height: 2.75rem; padding: .55rem .65rem; border: 1px solid rgb(38 59 42 / 26%); border-radius: 0; color: #263b2a; background: #fff; font: inherit; }
+.marketing-form textarea { width: 100%; min-height: 5rem; padding: .55rem .65rem; border: 1px solid rgb(38 59 42 / 26%); color: #263b2a; background: #fff; font: inherit; }
 .marketing-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
 .marketing-subheading { display: flex; min-height: 3.6rem; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .75rem; }
 .marketing-subheading h2 { margin: .15rem 0 0; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.35rem; font-weight: 500; }
@@ -36,5 +37,17 @@
 .marketing-channel-fieldset label { display: flex; align-items: center; gap: .4rem; min-height: 2.35rem; }
 .marketing-channel-fieldset input { width: 1.1rem; height: 1.1rem; accent-color: #263b2a; }
 .marketing-form :focus-visible, .marketing-tabs :focus-visible, .marketing-actions :focus-visible, .marketing-primary:focus-visible { outline: 3px solid #d8ac66; outline-offset: 3px; }
+.voucher-management { display: grid; gap: .55rem; padding: .8rem; border: 1px solid rgb(38 59 42 / 16%); background: #f4eddf; }
+.voucher-management h4 { margin: 0; color: #263b2a; }
+.voucher-management form, .voucher-management li, .voucher-once { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.voucher-management label { display: grid; flex: 1 1 9rem; gap: .25rem; color: #596252; font-size: .7rem; }
+.voucher-management input { min-width: 0; min-height: 2.7rem; padding: .45rem; border: 1px solid rgb(38 59 42 / 24%); background: white; }
+.voucher-management button { min-height: 2.7rem; padding: .5rem .65rem; border: 1px solid #263b2a; color: #263b2a; background: transparent; cursor: pointer; }
+.voucher-management ul { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.voucher-management li { justify-content: space-between; padding-top: .45rem; border-top: 1px solid rgb(38 59 42 / 12%); }
+.voucher-management li span { display: grid; flex: 1 1 10rem; gap: .15rem; color: #263b2a; }
+.voucher-management li small, .voucher-error { color: #714c3d; }
+.voucher-once { align-items: center; padding: .7rem; background: #fffdf8; }
+.voucher-once code { flex: 1 1 12rem; overflow-wrap: anywhere; color: #263b2a; font-weight: 700; }
 @media (max-width: 900px) { .marketing-campaign-layout { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .marketing-count-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .marketing-form-grid { grid-template-columns: 1fr; } .marketing-subheading h2 { font-size: 1.15rem; } }

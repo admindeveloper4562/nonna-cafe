@@ -17,7 +17,8 @@ export const marketingCampaignsApi = new Hono<RequestEnvironment>();
 
 type CampaignRow = {
   id: string; slug: string; objective: string; targetAudience: string; startAt: string; endAt: string;
-  budgetSatang: number | null; responsibleUserId: string | null; status: AdminCampaign["status"];
+  budgetSatang: number | null; offerRedemptionLimit: number | null; promotionPublicDisplay: number;
+  ownerPublicationApproved: number; isSynthetic: number; responsibleUserId: string | null; status: AdminCampaign["status"];
   revision: number; approvedBy: string | null; approvedAt: string | null; createdBy: string;
   createdAt: string; updatedAt: string; locale: "th-TH" | "en"; title: string;
   description: string; offerTerms: string | null; channelsJson: string;
@@ -25,6 +26,8 @@ type CampaignRow = {
 
 const campaignSelect = `SELECT c.id, c.slug, c.objective, c.target_audience AS targetAudience,
   c.start_at AS startAt, c.end_at AS endAt, c.budget_satang AS budgetSatang,
+  c.offer_redemption_limit AS offerRedemptionLimit, c.promotion_public_display AS promotionPublicDisplay,
+  c.owner_publication_approved AS ownerPublicationApproved, c.is_synthetic AS isSynthetic,
   c.responsible_user_id AS responsibleUserId, c.status, c.revision,
   c.approved_by AS approvedBy, c.approved_at AS approvedAt, c.created_by AS createdBy,
   c.created_at AS createdAt, c.updated_at AS updatedAt,
@@ -83,12 +86,13 @@ marketingCampaignsApi.post("/campaigns", async (context) => {
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    const campaign = campaignFromInput({ ...input, id, status: "draft", revision: 1, approvedBy: null, approvedAt: null, createdBy: access.user.id, createdAt: now, updatedAt: now });
+    const campaign = campaignFromInput({ ...input, id, ownerPublicationApproved: false, status: "draft", revision: 1, approvedBy: null, approvedAt: null, createdBy: access.user.id, createdAt: now, updatedAt: now });
     const statements = [
       db.prepare(`INSERT INTO campaigns (id, slug, objective, target_audience, start_at, end_at, budget_satang, responsible_user_id,
-        status, revision, approved_by, approved_at, created_by, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, NULL, NULL, ?, ?, ?)`)
-        .bind(id, input.slug, input.objective, input.targetAudience, input.startAt, input.endAt, input.budgetSatang, input.responsibleUserId, access.user.id, now, now),
+        offer_redemption_limit, promotion_public_display, is_synthetic, status, revision, approved_by, approved_at, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, NULL, NULL, ?, ?, ?)`)
+        .bind(id, input.slug, input.objective, input.targetAudience, input.startAt, input.endAt, input.budgetSatang, input.responsibleUserId,
+          input.offerRedemptionLimit, Number(input.promotionPublicDisplay), Number(input.isSynthetic), access.user.id, now, now),
       ...input.translations.map((translation) => db.prepare(`INSERT INTO campaign_translations (campaign_id, locale, title, description, offer_terms)
         VALUES (?, ?, ?, ?, ?)`).bind(id, translation.locale, translation.title, translation.description, translation.offerTerms)),
       ...input.channels.map((channel) => db.prepare("INSERT INTO campaign_channels (campaign_id, channel) VALUES (?, ?)").bind(id, channel)),
@@ -125,12 +129,13 @@ marketingCampaignsApi.put("/campaigns/:id", async (context) => {
     const now = new Date().toISOString();
     const snapshot = campaignFromInput({ ...input, id, status: "draft", revision: expectedRevision + 1,
       approvedBy: existing.approvedBy, approvedAt: existing.approvedAt, createdBy: existing.createdBy,
-      createdAt: existing.createdAt, updatedAt: now });
+      ownerPublicationApproved: existing.ownerPublicationApproved, createdAt: existing.createdAt, updatedAt: now });
     const result = await db.batch([
       db.prepare(`UPDATE campaigns SET slug = ?, objective = ?, target_audience = ?, start_at = ?, end_at = ?,
-        budget_satang = ?, responsible_user_id = ?, revision = revision + 1, updated_at = ?
+      budget_satang = ?, offer_redemption_limit = ?, promotion_public_display = ?, is_synthetic = ?, responsible_user_id = ?, revision = revision + 1, updated_at = ?
         WHERE id = ? AND status = 'draft' AND revision = ?`)
-        .bind(input.slug, input.objective, input.targetAudience, input.startAt, input.endAt, input.budgetSatang, input.responsibleUserId, now, id, expectedRevision),
+        .bind(input.slug, input.objective, input.targetAudience, input.startAt, input.endAt, input.budgetSatang, input.offerRedemptionLimit,
+          Number(input.promotionPublicDisplay), Number(input.isSynthetic), input.responsibleUserId, now, id, expectedRevision),
       ...input.translations.map((translation) => db.prepare(`UPDATE campaign_translations SET title = ?, description = ?, offer_terms = ?
         WHERE campaign_id = ? AND locale = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND revision = ? AND status = 'draft')`)
         .bind(translation.title, translation.description, translation.offerTerms, id, translation.locale, id, expectedRevision + 1)),
@@ -173,6 +178,9 @@ marketingCampaignsApi.post("/campaigns/:id/:action", async (context) => {
   const current = await readCampaign(db, id);
   if (!current) return apiFailure(context, "NOT_FOUND", "The campaign was not found.", 404);
   const { expectedRevision } = parsed.data;
+  if (action === "approve" && current.promotionPublicDisplay && current.translations.some((translation) => !translation.offerTerms?.trim())) {
+    return apiFailure(context, "INVALID_REQUEST", "Both Thai and English offer terms are required before approving a displayed promotion.", 422);
+  }
   const transition = action === "approve" ? ["draft", "approved"] as const : action === "activate" ? ["approved", "active"] as const : ["active", "ended"] as const;
   if (current.revision !== expectedRevision || current.status !== transition[0]) return conflict(context);
   const now = new Date().toISOString();
@@ -278,6 +286,8 @@ function groupCampaignRows(rows: CampaignRow[]): AdminCampaign[] {
       campaign = {
         id: row.id, slug: row.slug, objective: row.objective, targetAudience: row.targetAudience,
         startAt: row.startAt, endAt: row.endAt, budgetSatang: row.budgetSatang,
+        offerRedemptionLimit: row.offerRedemptionLimit, promotionPublicDisplay: Boolean(row.promotionPublicDisplay),
+        ownerPublicationApproved: Boolean(row.ownerPublicationApproved), isSynthetic: Boolean(row.isSynthetic),
         responsibleUserId: row.responsibleUserId, status: row.status, revision: row.revision,
         approvedBy: row.approvedBy, approvedAt: row.approvedAt, createdBy: row.createdBy,
         createdAt: row.createdAt, updatedAt: row.updatedAt, channels, translations: [],
