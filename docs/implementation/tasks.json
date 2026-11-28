@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.15",
+  "registryVersion": "0.2.16",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1449,7 +1449,7 @@
       "id": "BI-003",
       "workPackage": "WP-05",
       "title": "Daily financial records and CSV import",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "DATA-001",
         "AUTH-001"
@@ -1464,7 +1464,11 @@
         "CSV preview validates schema, duplicates, integer-satang amounts and formula-safe errors before guarded commit.",
         "Actual, imported, estimated, projected and synthetic values remain distinct."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint 45aba207f706c5c7b973d252083a98636805de61; additive migrations 0019_daily_metrics.sql and 0020_daily_metric_bounds.sql applied to local D1 only.",
+        "Role-protected daily metric read, revision, owner approval, CSV preview and guarded commit APIs; unknown values stay null and money is integer satang.",
+        "Focused verification: 7 unit tests and 3 Playwright workflows passed; lint, typecheck, baseline verification and production build passed. No actual business financial records, staging, physical iPad or 0.8.0 qualification."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {

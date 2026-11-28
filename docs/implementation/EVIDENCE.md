@@ -1,7 +1,15 @@
 # Verification evidence
 
-Document version: 0.2.15
+Document version: 0.2.16
 Updated: 2026-11-28
+
+## BI-003 — daily financial records and CSV import
+
+- Code checkpoint `45aba207f706c5c7b973d252083a98636805de61` adds local-only migrations `0019_daily_metrics.sql` and `0020_daily_metric_bounds.sql`. D1 now stores date-keyed business metric import batches and revision snapshots with source, completeness, value basis, verification, approval, audit and guarded current-revision pointers. Unknown monetary/count fields remain null; amounts use integer satang. No actual restaurant financial data was entered.
+- `GET /api/v1/admin/metrics/daily`, `GET /api/v1/admin/metrics/daily/:date/revisions`, `PUT /api/v1/admin/metrics/daily/:date`, `POST /api/v1/admin/metrics/daily/:date/approve`, and CSV `preview`/`commit` endpoints require server-side metrics capabilities; approval is owner-only. Marketing can receive operational aggregates with financial values withheld. Writes use CSRF and expected-revision checks; CSV commit is bounded, hashed, duplicate-checked and batch-guarded.
+- `tests/unit/daily-metrics.test.ts`: 4 passed. `tests/e2e/daily-metrics.spec.ts`: 3 passed against disposable D1, covering role denial, manual revision conflict, bounds, approval isolation, CSV preview/commit and repeated-import conflict. `tests/unit/analytics-funnel.test.ts`: 3 passed; its financial projection reads approved revisions and withholds them from marketing. Total focused unit tests: 7; focused browser workflows: 3.
+- `npm run lint`, `npm run typecheck`, `npm run verify:baseline` and `npm run build` passed. All 12 frozen documents verified. The full test suite was not rerun. Latest production bundles: public entry 427.30 kB / 128.49 kB gzip, admin 318.10 / 65.44 kB, staff 16.94 / 4.63 kB, Worker 786.45 / 147.97 kB and lazy Analytics route 31.09 / 7.67 kB. The public entry stays within the Phase 2 budget and is 1.20 kB / 0.32 kB above the 0.6.0 baseline.
+- `.local/evidence/phase5/daily-metrics-ipad-portrait.png` is a locally captured 820×1180 browser simulation. It does not establish physical iPad acceptance. Migrations and fixtures use local D1 only; staging, production, owner financial-data approval and 0.8.0 qualification remain open.
 
 ## Latest Phase 5 conversion funnel verification — 2026-11-28
 
