@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.11
+Document version: 0.2.12
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.6.0 are qualified locally; 0.7.0 and 0.8.0 are active targets.
 
@@ -56,7 +56,8 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 
 ### Target 0.8.0 — analytics and business intelligence
 
-- Phase 5 tasks BI-001–007 are registered. Analytics, financial entry, attribution, dashboards and reporting remain in progress and unqualified.
+- BI-001 now stores bounded first-party engagement events in local D1 with deduplication, configurable 90-day retention, privacy-signal opt-out and global rate limiting. Tracking links distinguish link opens from QR opens; neither is represented as a verified restaurant visit.
+- Public event intake rejects extra/PII fields and authoritative business-event names. Reservation, arrival, redemption and feedback measures remain derived from validated source records; financial entry, attribution, dashboards and reports remain open and unqualified.
 - Synthetic, actual, estimated and projected records must remain distinct.
 
 ## 0.1.0 — 2026-11-27 — local checkpoint

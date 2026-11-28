@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.13
+Document version: 0.2.14
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -21,7 +21,7 @@ Specification baseline: 0.1.0 (immutable)
 
 ## Active execution order
 
-The registry contains 61 task IDs: 52 complete, 8 not started and 1 in progress (CLOUD-001). Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress and unqualified. The application remains 0.1.0 unreleased.
+The registry contains 61 task IDs: 53 complete, 7 not started and 1 in progress (CLOUD-001). Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress and unqualified. The application remains 0.1.0 unreleased.
 
 ## Current evidence and owner gates
 
@@ -32,8 +32,9 @@ The registry contains 61 task IDs: 52 complete, 8 not started and 1 in progress 
 - The bilingual menu, typed APIs, local D1 workflows, RBAC, CMS, category authoring/publication, rights-aware media, browser upload/retry/cancel and reviewed replacement (`MEDIA-006`) are implemented and locally verified.
 - MKT-004 Content Studio is locally verified at `a649a738af4de6d930cd1927a90dc10b5281551c`: revisioned bilingual copy, platform previews, copy/export, approved-media selection, role review and fallback when isolated environments lack image bytes.
 - MKT-005/007 were completed at `bfe45e66ec3973da69b3daf28a37e6bd087728fb`; synthetic offer issuance, staff authorization, replay rejection and campaign limits passed focused tests. MKT-006 tracking links and QR codes were completed at `e81efc686beda85dba3ebeec1bfd99a0fbc177be`; unsafe destinations, roles, stale revisions, generated QR decoding and paused-offer routing passed.
+- BI-001 privacy-conscious analytics completed at `bab6dc446c1f1d46167ca57c8865a6b717c1cc28`: allowlisted engagement events, path-only routes, bounded client timestamps, UUID deduplication, global minute throttling, daily 90-day pruning and server-classified campaign/QR opens. Operational reservations, arrivals and redemptions remain sourced from their validated domain records, never client event names.
 - The 0.2.0–0.6.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, backup/restore and deployment remain separate gates.
 - `origin` currently exposes only `main`; no remote `develop` exists. `gh auth status` and read-only repository API access now succeed. Branch synchronization and PR creation remain unauthorized and unperformed.
 - A scan of the candidate history ahead of `origin/main` found no credential signatures, database files, photo/archive bytes or prohibited binary assets. Older commits do contain path-only workstation cache and private archive references; current files are sanitized, and BLK-010 records the history review before any push.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: BI-001 first-party analytics. CLOUD-001 remains read-only; no push is authorized.
+- Next dependency-ready work: BI-002 conversion funnel and BI-003 daily financial records. CLOUD-001 remains read-only; no push is authorized.

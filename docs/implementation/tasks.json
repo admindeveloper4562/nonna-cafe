@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.13",
+  "registryVersion": "0.2.14",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1395,7 +1395,7 @@
       "id": "BI-001",
       "workPackage": "WP-05",
       "title": "Privacy-conscious first-party analytics",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "MKT-006",
         "AUTH-001"
@@ -1410,7 +1410,13 @@
         "Allowlisted bounded events are validated, server-timestamped, deduplicated and rate-limited without raw contacts, fingerprinting or full PII-bearing URLs.",
         "Tracking can be disabled; authoritative reservation, arrival and redemption events originate only from server mutations."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint bab6dc446c1f1d46167ca57c8865a6b717c1cc28; additive migration 0018 applied to local D1 only.",
+        "tests/unit/analytics-ingestion.test.ts: 4 passed; tests/e2e/analytics-ingestion.spec.ts: 1 passed, covering bounded events, privacy signals, strict PII rejection, idempotency, conflict and 60/minute rate limit.",
+        "tests/e2e/campaign-links.spec.ts: 1 passed with server-recorded social-link and QR redirect types; local D1 query verified server_redirect provenance and synthetic separation.",
+        "npm run lint, npm run typecheck, npm run verify:baseline and production build passed; all 12 immutable baseline documents verified.",
+        "Production and staging ANALYTICS_ENABLED are false; local development is synthetic. Global minute limiting is a local privacy-preserving cap, not production edge-abuse qualification."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
