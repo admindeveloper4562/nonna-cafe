@@ -1,6 +1,6 @@
 # Blocker register
 
-Document version: 0.2.7
+Document version: 0.2.8
 Updated: 2026-11-28
 
 | ID | State | Dependency | Effect | Owner action to close |
@@ -13,8 +13,9 @@ Updated: 2026-11-28
 | BLK-008 | Closed 2026-11-28 | Menu category authoring and ordering workflow | `MENU-003` category revisions and publication passed focused local browser verification; public projections remain unchanged until publish | Closed by the local evidence recorded in `docs/implementation/EVIDENCE.md` |
 | BLK-006 | Open | Approved identity provider and privileged MFA/security review | Production authentication remains disabled; local synthetic sessions do not qualify production access | Select and approve the provider, MFA policy, recovery flow and security configuration |
 | BLK-007 | External verification | GitHub-hosted Actions execution | Local workflow files do not prove hosted runner behavior | Run the authorized workflow after branch synchronization is approved |
-| BLK-009 | Open — authorization/target | Remote `develop` and explicit synchronization authorization | GitHub API access works, but `origin` exposes only `main`; `develop` returns 404 and no push is authorized | Sponsor confirms the PR target and explicitly authorizes branch synchronization; do not create a remote branch autonomously |
+| BLK-009 | External verification | Valid GitHub CLI authentication, confirmed PR target and explicit synchronization authorization | `origin` exposes only `main`, `develop` is absent, and `gh auth status` reports the saved token invalid; no push is authorized | Sponsor restores GitHub CLI authentication and confirms the target, then explicitly authorizes synchronization; do not create a remote branch autonomously |
 | BLK-010 | External review | Workstation/cache and private archive path strings in older branch commits | The current tree is sanitized, but prior commits still contain path-only references; the history scan found no credential patterns, media/database bytes or prohibited binary assets | Decide whether path-only history references are acceptable or approve a separate clean handoff strategy before any push; do not rewrite this branch without authorization |
 | BLK-011 | Closed 2026-11-28 | Public entry bundle budget for milestone 0.6.0 | Final entry is 426.10 kB / 128.17 kB gzip, within the 431.14 / 129.93 kB target; public routes and admin/staff isolation remain intact | Closed by PERF-001 and the final local production build recorded in EVIDENCE.md |
+| BLK-012 | Open | Phase 5 public-entry target for milestone 0.8.0 | Current entry is 427.31 kB / 128.50 kB gzip, 1.21 kB / 0.33 kB above 426.10 / 128.17 kB | Close PERF-002 by reducing the entry while preserving public behavior and lazy admin/staff/chart boundaries |
 
 No external blocker prevents local development or synthetic testing. Do not mark owner, infrastructure, hosted-CI or physical-device gates complete without evidence.

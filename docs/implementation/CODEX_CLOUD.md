@@ -1,7 +1,7 @@
 # Codex Cloud handover
 
-Document version: 0.2.1
-Updated: 2026-11-27
+Document version: 0.2.2
+Updated: 2026-11-28
 
 This repository is designed to build and test without the sponsor's workstation or private media archive. The lockfile, `.npmrc` install-script allowlist, Node/npm pins, baseline verifier, tests, metadata-only selected-media fixtures and static-media fallback are the portable inputs.
 
@@ -25,6 +25,25 @@ npm run check
 - The public site, customer menu, typed content APIs and admin application build without workstation paths. `npm run media:import` alone depends on the private approved archive and writes local responsive derivatives only.
 - CI pins Node via `.nvmrc` and installs npm 11.19.1 before `npm ci`. The workflow is configured but has not yet been executed on GitHub.
 - No staging/production resource IDs or secrets are committed. Do not run deploy or mutate remote resources as part of setup.
+
+## Current synchronization preflight — 2026-11-28
+
+- The credential-free `origin` URL is HTTPS. `git ls-remote --heads origin` returned `main` only; there is no `develop` branch.
+- `gh auth status` reports that the saved token is invalid. No token value was printed and no global or host authentication settings were changed. The sponsor must restore authentication interactively with `gh auth login -h github.com`.
+- No push, remote branch creation, PR, merge or deployment is authorized or performed. Before synchronization, review the exact feature range and confirm an approved PR target. Older history has path-only workstation/private-archive references; see BLK-010.
+
+After separate explicit sponsor authorization and confirmation that the target branch exists, the operator can run:
+
+```sh
+gh auth status
+git fetch origin --prune
+git ls-remote --heads origin
+git push --dry-run origin feature/INIT-001-engineering-foundation
+git push --set-upstream origin feature/INIT-001-engineering-foundation
+gh pr create --base develop --head feature/INIT-001-engineering-foundation
+```
+
+Do not run the push or PR commands while authentication, target branch, history review, or sponsor authorization is unresolved. A clean checkout can be verified independently with `npm run setup:cloud` and `npm run check`; neither requires the private photography archive or Cloudflare credentials.
 
 ## Repository memory
 

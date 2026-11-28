@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.2.18",
+  "registryVersion": "0.2.19",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.7.0",
+  "targetMilestone": "0.8.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-11-28",
   "workPackages": [
@@ -1215,6 +1215,28 @@
       ]
     },
     {
+      "id": "PERF-002",
+      "workPackage": "WP-06",
+      "title": "Preserve the Phase 5 public-entry bundle target",
+      "status": "in_progress",
+      "dependsOn": [
+        "BI-001",
+        "BI-005",
+        "BI-006",
+        "BI-007"
+      ],
+      "requirements": [
+        "Phase 5 §29"
+      ],
+      "acceptance": [
+        "The public entry is at or below 426.10 kB minified and 128.17 kB gzip, while public behavior remains functional and admin/staff/chart code stays out of ordinary visitor loads."
+      ],
+      "evidence": [
+        "Production build at b11b9b1f28df5b27457f17ec02be501a3d7d582e measured 427.31 kB / 128.50 kB gzip; 1.21 kB / 0.33 kB above the Phase 5 target, while below PERF-001’s 431.14 / 129.93 kB ceiling."
+      ],
+      "scopeAuthority": "Phase 5 performance directive; reconciles its stricter target with PERF-001"
+    },
+    {
       "id": "MKT-001",
       "workPackage": "WP-05",
       "title": "Marketing overview",
@@ -1505,7 +1527,7 @@
       "id": "BI-005",
       "workPackage": "WP-05",
       "title": "Business intelligence dashboard",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "BI-002",
         "BI-003",
@@ -1520,14 +1542,18 @@
         "Bounded aggregate queries drive accessible KPI, trend, comparison, funnel, campaign and feedback views with source/definition/data-completeness labels.",
         "Missing data and unlinked totals are explicit; charts include table alternatives and remain outside public bundles."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint b11b9b1f28df5b27457f17ec02be501a3d7d582e adds GET /api/v1/admin/analytics/trends with a validated 93-day Asia/Bangkok window, role checks and daily event, reservation, reviewed-feedback and authorized financial trends.",
+        "The admin analytics view has equal-length prior-period comparisons, responsive charts and table alternatives. Recharts is isolated in the lazy AnalyticsDashboard chunk; finance remains hidden without metrics:read.",
+        "tests/unit/analytics-trends.test.ts: 2 passed. tests/e2e/analytics-funnel.spec.ts: 2 passed, including iPad viewport and axe checks for the dashboard. The full 29-test browser suite passed."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
       "id": "BI-006",
       "workPackage": "WP-05",
       "title": "Financial calculation and scenario planning",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "BI-003",
         "BI-005"
@@ -1540,14 +1566,17 @@
         "Validated calculations use integer-satang inputs and safe precision; zero denominators return unavailable.",
         "Conservative/base/optimistic assumptions are kept separate from actual records and labelled as projections, never profit guarantees."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint b11b9b1f28df5b27457f17ec02be501a3d7d582e adds integer-satang, basis-point and safe-integer scenario calculations with explicit unavailable states for missing/invalid/overflow inputs.",
+        "The manager scenario planner keeps conservative/base/optimistic assumptions separate from stored actuals and labels outputs as projections. tests/unit/scenario-calculations.test.ts: 4 passed; the manager iPad-landscape browser workflow passed with axe clean. Assumptions are currently session-only and are not persisted."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
       "id": "BI-007",
       "workPackage": "WP-05",
       "title": "Reports, exports and period comparison",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "BI-002",
         "BI-003",
@@ -1565,7 +1594,11 @@
         "Bounded daily, weekly, monthly, campaign, reservation, feedback and completeness reports reflect selected stored data.",
         "Role-scoped CSV/print exports neutralize formula cells, exclude unnecessary contact data and preserve metric provenance."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint b11b9b1f28df5b27457f17ec02be501a3d7d582e adds GET /api/v1/admin/reports for bounded daily, weekly, monthly, campaign, reservation, feedback, financial and completeness reports with role-gated aggregates and metric provenance.",
+        "CSV output neutralizes formula-leading strings, excludes contact details and comments, and retains source/definitions. JSON is no-store; the admin UI supports preview, CSV download and print/PDF.",
+        "tests/unit/admin-reports.test.ts: 4 passed for daily provenance/completeness, marketing financial denial, Bangkok weekly/monthly aggregation, CSV safety and range/auth validation. The Playwright report workflow passed daily CSV/print and campaign-report SQL checks."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
@@ -1588,12 +1621,13 @@
         "Do not push, create remote branches or merge without explicit authorization."
       ],
       "evidence": [
-        "Phase 5 implementation in progress; evidence will be added after focused verification."
+        "Read-only synchronization preflight on 2026-11-28: credential-free HTTPS origin; git ls-remote confirms origin/main only and no develop; gh auth status reports the saved token invalid. No auth config was changed and no push, branch, PR or merge was performed.",
+        "Cloud setup remains independent of workstation paths and private media; GitHub-hosted Actions remain unverified. Sponsor must re-authenticate and confirm the intended PR target before synchronization."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; MKT-001–007 and BI-001–004 passed focused local verification; BI-005–007 remain open; CLOUD-001 is in progress; 0.7.0 and 0.8.0 remain unqualified; no production release.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.7.0 milestones are qualified; MKT-001–007 and BI-001–007 passed local verification; 0.8.0 remains in progress for PERF-002; CLOUD-001 remains in progress; no production release.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1625,23 +1659,23 @@
     {
       "version": "0.7.0",
       "scope": "Marketing studio, campaigns, calendar, content, promotions, vouchers, tracking and staff redemption",
-      "status": "in-progress",
-      "openTasks": []
+      "status": "qualified-local",
+      "openTasks": [],
+      "evidence": "docs/implementation/EVIDENCE.md#phase5-local-0.7.0"
     },
     {
       "version": "0.8.0",
       "scope": "First-party analytics, financial records, attribution, business intelligence and reports",
       "status": "in-progress",
       "openTasks": [
-        "BI-005",
-        "BI-006",
-        "BI-007"
-      ]
+        "PERF-002"
+      ],
+      "evidence": "BI-005–007 passed focused and full local checks; Phase 5 public bundle target remains open under PERF-002."
     }
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "ad1745abd3098602a4127836c84a006e0de9fdd7",
+    "commit": "b11b9b1f28df5b27457f17ec02be501a3d7d582e",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
@@ -1700,13 +1734,19 @@
       "id": "BLK-009",
       "state": "external-verification",
       "task": "QA-002",
-      "summary": "origin exposes only main; GitHub CLI repository API returns HTTP 401; restore authentication and confirm develop before an explicitly authorized push and PR."
+      "summary": "The remote exposes only main and no develop branch; the saved GitHub CLI token is invalid. No push is authorized or performed."
     },
     {
       "id": "BLK-010",
       "state": "external-review",
       "task": "QA-002",
       "summary": "Older branch commits contain path-only workstation cache and private archive references; current files are sanitized, and no credential signatures or private media/database bytes were found."
+    },
+    {
+      "id": "BLK-012",
+      "state": "engineering-gap",
+      "task": "PERF-002",
+      "summary": "The current public entry (427.31 kB / 128.50 kB gzip) exceeds the Phase 5 target (426.10 / 128.17 kB); 0.8.0 qualification remains open until corrected."
     }
   ],
   "evidence": {
@@ -1864,10 +1904,105 @@
         "minifiedKB": 5.04,
         "gzipKB": 1.76
       }
+    },
+    "phase5Analytics": {
+      "date": "2026-11-28",
+      "codeCheckpoint": "b11b9b1f28df5b27457f17ec02be501a3d7d582e",
+      "baselineIntegrity": "passed; 12 frozen documents verified and unchanged",
+      "publicMediaManifest": "passed; 60 selected assets checked",
+      "lint": "passed",
+      "typecheck": "passed; Wrangler Worker types and tsc --noEmit",
+      "unitTests": {
+        "files": 18,
+        "passed": 52,
+        "failed": 0
+      },
+      "browserTests": {
+        "passed": 29,
+        "failed": 0,
+        "workers": 1,
+        "data": "disposable local synthetic D1/R2; no private archive required"
+      },
+      "localMilestone07": "qualified-local; MKT-001–007 full browser workflows and verification suite passed",
+      "localMilestone08": "in-progress; BI-001–007 local checks pass, PERF-002 remains open",
+      "analyticsDashboard": {
+        "route": "/api/v1/admin/analytics/trends",
+        "unitTests": 2,
+        "accessibleAlternatives": "charts include tables; manager viewport/axe workflow passed"
+      },
+      "scenarioPlanning": {
+        "unitTests": 4,
+        "browser": "manager conservative/base/optimistic projections passed at 1366x1024; assumptions remain session-only"
+      },
+      "reports": {
+        "route": "/api/v1/admin/reports",
+        "reportTypes": [
+          "daily",
+          "weekly",
+          "monthly",
+          "campaign",
+          "reservation",
+          "feedback",
+          "financial",
+          "completeness"
+        ],
+        "unitTests": 4,
+        "browser": "daily preview, CSV download, print mode and campaign SQL passed"
+      },
+      "build": {
+        "publicEntry": {
+          "minifiedKB": 427.31,
+          "gzipKB": 128.5
+        },
+        "analyticsDashboardLazyChunk": {
+          "minifiedKB": 470.89,
+          "gzipKB": 129.21
+        },
+        "adminChunk": {
+          "minifiedKB": 322.58,
+          "gzipKB": 66.11
+        },
+        "staffChunk": {
+          "minifiedKB": 16.94,
+          "gzipKB": 4.63
+        },
+        "worker": {
+          "minifiedKB": 836.11,
+          "gzipKB": 157.46
+        }
+      },
+      "phase5PublicEntryTarget": {
+        "status": "open",
+        "target": {
+          "minifiedKB": 426.1,
+          "gzipKB": 128.17
+        },
+        "measured": {
+          "minifiedKB": 427.31,
+          "gzipKB": 128.5
+        },
+        "delta": {
+          "minifiedKB": 1.21,
+          "gzipKB": 0.33
+        },
+        "nextTask": "PERF-002"
+      },
+      "productionOrOwnerData": "none; no actual financial records, customer data, provider messages, publication, staging or deployment",
+      "qualificationNote": "Baseline, manifest, lint, typecheck and all 52 unit tests passed; after test-fixture fixes the full 29-test Playwright suite and production build passed separately. A single final npm run check was not rerun after the last test-only edits."
+    },
+    "currentGithubPreflight": {
+      "date": "2026-11-28",
+      "remote": "credential-free HTTPS origin",
+      "heads": [
+        "main"
+      ],
+      "develop": "absent",
+      "ghAuth": "invalid saved token",
+      "push": "not authorized or performed",
+      "action": "no authentication settings changed"
     }
   },
   "targetMilestones": [
-    "0.7.0",
     "0.8.0"
   ],
   "phase5ScopeNotes": [

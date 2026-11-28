@@ -1,7 +1,18 @@
 # Verification evidence
 
-Document version: 0.2.18
+Document version: 0.2.19
 Updated: 2026-11-28
+
+## Phase 5 local 0.7.0 and BI-005–007 verification
+
+- Code checkpoint `b11b9b1f28df5b27457f17ec02be501a3d7d582e` on `feature/INIT-001-engineering-foundation`. No schema migration was needed: reports aggregate existing migrations 0018–0022 and existing business, reservation, campaign and feedback records.
+- BI-005 adds `GET /api/v1/admin/analytics/trends`, bounded to 93 Bangkok dates and protected by `analytics:read`; finance is omitted without `metrics:read`. The lazy admin dashboard provides equal-length period comparisons, charts with table alternatives, provenance/coverage labels, reviewed-feedback aggregates and role-scoped financial trends.
+- BI-006 adds integer-satang scenario math with bounded basis-point assumptions and explicit unavailable states. The manager workflow calculates conservative/base/optimistic projections at a 1366×1024 viewport and passes axe. Assumptions are clearly projections, are not populated from actuals, and are not persisted.
+- BI-007 adds `GET /api/v1/admin/reports` for bounded daily, weekly, monthly, campaign, reservation, feedback, financial and completeness reports. Financial and feedback report access is role-checked; output excludes contact details and comments. CSV neutralizes formula-leading strings and carries definitions/provenance; browser preview, download and print/PDF controls are available.
+- `tests/unit/analytics-trends.test.ts`: 2 passed; `tests/unit/scenario-calculations.test.ts`: 4 passed; `tests/unit/admin-reports.test.ts`: 4 passed. All unit tests: 52 passed across 18 files. The 29-test serial Playwright suite passed, including manager trends/scenarios, daily CSV/print and campaign-report queries. Lint, typecheck, media-manifest check and frozen-baseline verification passed. The full `npm run check` was not rerun as one command after the final test-only fixes; its stages passed separately.
+- Production build passed: public entry 427.31 kB / 128.50 kB gzip, lazy AnalyticsDashboard 470.89 / 129.21 kB, admin 322.58 / 66.11 kB, staff 16.94 / 4.63 kB and Worker 836.11 / 157.46 kB. Public code remains below PERF-001's 431.14 / 129.93 kB ceiling but exceeds the stricter Phase 5 target 426.10 / 128.17 kB by 1.21 / 0.33 kB; PERF-002 remains open. The ordinary public entry does not include the lazy admin chart chunk.
+- Local milestone 0.7.0 is qualified. Milestone 0.8.0 is not qualified until PERF-002 closes. Only synthetic data was used; there is no actual restaurant revenue, verified causal campaign lift or production reporting. Browser viewport checks do not establish physical iPad acceptance.
+- Current GitHub preflight was read-only: `origin/main` is the only remote branch; `develop` is absent; `gh auth status` reports the saved token invalid. No authentication configuration, remote branch, PR or push was changed or created.
 
 ## BI-004 — evidence-based campaign attribution
 
@@ -18,7 +29,7 @@ Updated: 2026-11-28
 - Campaign, calendar, redirect and redemption summaries separate synthetic records from records not flagged synthetic. The interface explicitly says the latter are not thereby verified. Link/QR redirects are labelled opens, not visits; campaign-attributed revenue remains null/unavailable because attribution is not verified.
 - `tests/unit/campaign-contract.test.ts`: 5 passed, including nonnegative aggregate validation and unavailable revenue remaining null. `tests/e2e/marketing-campaigns.spec.ts`: 1 passed, including initial unauthenticated 401, staff 403, campaign and calendar record deltas from local D1, 400 responses for invalid/overlong ranges, axe scan with no violations, and no horizontal overflow at 820×1180.
 - `npm run lint`, `npm run typecheck`, and `npm run build` passed. Latest bundles: public entry 427.30 kB / 128.50 kB gzip, admin 322.58 / 66.14 kB, staff 16.94 / 4.63 kB and Worker 793.63 / 149.27 kB. Public entry size did not grow from the previous built checkpoint. `.local/evidence/phase5/marketing-overview-ipad-portrait.png` is a local viewport capture, not physical iPad acceptance.
-- All values are local database aggregates; zero means no matching persisted row in the selected window. Synthetic and unflagged values remain separate. Financial actuals, revenue contribution and causal campaign attribution are not shown. No 0.7.0 qualification, owner approval, staging or production evidence is claimed.
+- All values are local database aggregates; zero means no matching persisted row in the selected window. Synthetic and unflagged values remain separate. Financial actuals, revenue contribution and causal campaign attribution are not shown. At this checkpoint, no 0.7.0 qualification was claimed; its later local qualification is recorded in the Phase 5 evidence above. Owner approval, staging and production evidence remain separate.
 
 ## BI-003 — daily financial records and CSV import
 
