@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.12
+Document version: 0.2.13
 Updated: 2026-11-28
 
 ## Initial checkpoint
@@ -112,3 +112,11 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - `npm run lint`, `npm run typecheck`, `npm run build` and `npm run verify:baseline` passed; the baseline verifier confirmed all 12 immutable documents. Build: public entry 426.10 kB / 128.17 kB gzip; admin 310.49 / 63.77 kB; staff 13.33 / 3.69 kB; shared client 114.82 / 31.60 kB; Worker 708.34 / 133.62 kB.
 - Playwright screenshots were visually reviewed at `.local/evidence/phase5/content-studio-ipad-landscape.png` and `content-studio-ipad-portrait.png`. These are viewport simulations, not physical iPad acceptance. Screenshots are local-only and ignored by Git.
 - MKT-004 is complete locally. Promotions/vouchers, external publisher integration, real campaign activation and 0.7.0 qualification remain open.
+
+## Phase 5 promotions, redemption and tracking checkpoint — 2026-11-28
+
+- MKT-005 and MKT-007 code checkpoint: `bfe45e66ec3973da69b3daf28a37e6bd087728fb`. Migration `0016_campaign_offers_vouchers.sql` was applied to local D1 only. Two voucher contract tests and `tests/e2e/marketing-vouchers.spec.ts` passed, covering synthetic offer issuance, staff permission checks, duplicate redemption and campaign limits.
+- MKT-006 code checkpoint: `e81efc686beda85dba3ebeec1bfd99a0fbc177be`. Migration `0017_campaign_tracking_links.sql` was applied to local D1 only. `tests/unit/campaign-links.test.ts` passed 2 tests; `tests/e2e/campaign-links.spec.ts` passed 1 workflow covering role denial, rejected unsafe input, QR PNG decoding and download, redirect attribution, pause/expired status, stale revision, resume and archive behavior.
+- `npm run lint`, `npm run typecheck` and `npm run verify:baseline` passed; all 12 baseline documents verified. The MKT-006 production build passed: public entry 426.69 kB / 128.30 kB gzip, admin 317.58 / 65.27 kB, staff 16.94 / 4.63 kB, Worker 741.70 / 138.73 kB. Tracking UI and QR code generation are route-split; the QR library is not part of the public entry.
+- Campaign-link workflow screenshots were visually reviewed at `.local/evidence/phase5/campaign-links-ipad-landscape.png` and `campaign-links-ipad-portrait.png`. These are browser viewport simulations, not physical iPad acceptance; evidence remains local and ignored by Git.
+- Link visits and QR scans are not reported as verified restaurant visits. Real promotion activation, external publishing, privacy/owner approval and production infrastructure remain gated. The 0.7.0 and 0.8.0 milestones are not qualified.

@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.10
+Document version: 0.2.11
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.6.0 are qualified locally; 0.7.0 and 0.8.0 are active targets.
 
@@ -49,7 +49,9 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - Added a persistent content calendar with month/week/list views, Bangkok-local planning, bounded channel/campaign/status filtering, assigned owners, reviewed-media selection, guarded rescheduling, approval and revision history. Focused local browser checks passed at iPad portrait and landscape viewport simulations.
 - Added the Content Studio on additive local migration 0015: revisioned bilingual hooks, captions, calls to action, hashtags, series and rights-checked media references; platform previews, copy, package export, approved-media download and approval history. A missing derivative in a private-media-free environment shows a clear fallback instead of a broken image.
 - MKT-004 passed 3 focused unit tests, the end-to-end calendar/studio workflow, lint, typecheck, baseline verification and production build. Local R2 routes for FB-000012 and FB-000020 returned image bytes; no private media is required by E2E.
-- Promotions, vouchers, tracking, staff redemption and BI remain in progress; milestone 0.7.0 is not yet qualified.
+- Promotions and vouchers now use local additive schema, reviewed synthetic promotion state, guarded issuance and touch-first staff redemption. MKT-005 and MKT-007 passed focused contract and browser workflows, including duplicate/replay and campaign-limit rejection.
+- Campaign tracking links now generate constrained internal destinations and local downloadable QR codes. Pausing or ending a promotion routes visitors to an expired-status page; link/QR and viewport workflows passed on local D1. No click is presented as a verified visit.
+- MKT-005, MKT-006 and MKT-007 are complete locally. BI-001–007 and CLOUD-001 remain open; milestone 0.7.0 is not yet qualified.
 - External publication, campaign spending and real financial promotions remain disabled pending owner authorization.
 
 ### Target 0.8.0 — analytics and business intelligence

@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.12
+Document version: 0.2.13
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.6.0
 Target milestones: 0.7.0 and 0.8.0
@@ -9,11 +9,11 @@ Updated: 2026-11-28
 
 ## Current state
 
-The current Phase 5 code checkpoint is `a649a738af4de6d930cd1927a90dc10b5281551c` on `feature/INIT-001-engineering-foundation`. Local milestones 0.2.0–0.6.0 are qualified. MKT-002 campaigns, MKT-003 calendar and MKT-004 Content Studio passed focused local verification. MKT-005 promotions/vouchers and CLOUD-001 cloud handover are in progress; milestones 0.7.0 and 0.8.0 remain unqualified. The application remains version 0.1.0 and unreleased.
+The current Phase 5 code checkpoint is `e81efc686beda85dba3ebeec1bfd99a0fbc177be` on `feature/INIT-001-engineering-foundation`. Local milestones 0.2.0–0.6.0 are qualified. MKT-002 through MKT-007 passed focused local verification, including synthetic voucher issuance/redemption and campaign link/QR workflows. BI-001 through BI-007 remain ahead; CLOUD-001 is still in progress. Milestones 0.7.0 and 0.8.0 remain unqualified. The application remains version 0.1.0 and unreleased.
 
 The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
-Local D1 migrations 0001–0015 are applied. The public Worker provides published content, menu and experiences; the admin marketing API persists campaigns and content calendar/studio entries; local synthetic reservation request/status, feedback, settings and administration APIs use typed contracts and role checks. Draft content, private media originals, unmoderated feedback and customer contact details remain outside public projections.
+Local D1 migrations 0001–0017 are applied. The public Worker provides published content, menu and experiences; the admin marketing API persists campaigns, content calendar/studio entries, promotions, vouchers and tracking links. Local synthetic reservation request/status, feedback, settings and administration APIs use typed contracts and role checks. Draft content, private media originals, unmoderated feedback and customer contact details remain outside public projections.
 
 The local `/admin/` application now has working reservation operations, feedback moderation and aggregates, versioned restaurant settings, and synthetic user management alongside the previously qualified menu, CMS and Media Studio workflows. `/staff/` supports the pending queue, search/filter, allocation, confirmation, arrival and no-show operations with server-enforced permissions. Reservation, seating and notification data are synthetic; no email or LINE provider sends messages.
 
@@ -33,7 +33,7 @@ See [BLOCKERS.md](docs/implementation/BLOCKERS.md). Approved business facts and 
 
 ## Verification and handover
 
-The prior `.6` qualification used `npm run check` and passed. Phase 5 focused verification: MKT-002 and MKT-003 passed, and MKT-004 passed 3 focused unit tests plus its end-to-end studio/calendar workflow, lint, TypeScript, baseline verification and production build after migration 0015. Desktop/mobile axe checks, reduced-motion, keyboard, no-JavaScript and viewport-simulated staff workflows passed in the earlier qualification. The current build is 426.10 kB / 128.17 kB gzip for the public entry, 310.49 kB / 63.77 kB for admin, 13.33 kB / 3.69 kB for staff and 708.34 kB / 133.62 kB for the Worker. Local D1 migration listing previously showed no pending migrations through 0012; 0013–0015 were subsequently applied locally.
+The prior `.6` qualification used `npm run check` and passed. Phase 5 focused verification includes MKT-002 through MKT-007, with MKT-005/007 voucher contract and staff workflow checks and MKT-006 link contract, QR decoding, route, role and revision checks. `npm run lint`, `npm run typecheck`, `npm run verify:baseline` and the MKT-006 production build passed. The latest build is 426.69 kB / 128.30 kB gzip for the public entry, 317.58 / 65.27 kB for admin, 16.94 / 4.63 kB for staff and 741.70 / 138.73 kB for the Worker. Migrations 0016–0017 were applied to local D1 only.
 
 The last qualified public client entry is 426.10 kB minified / 128.17 kB gzip; admin is 273.15 / 55.96 kB; staff is 13.33 / 3.69 kB; shared client is 110.49 / 30.64 kB; Worker is 663.47 / 126.98 kB. Story, Experiences, Gallery, menu, reservation and feedback routes plus admin and staff applications are split from the public entry.
 

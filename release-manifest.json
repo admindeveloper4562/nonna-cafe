@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.12",
+  "manifestVersion": "0.2.13",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.7.0",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "a649a738af4de6d930cd1927a90dc10b5281551c",
-    "checkpointState": "Phase 5 code checkpoint; MKT-002 campaigns, MKT-003 calendar and MKT-004 content studio verified locally; MKT-005 promotions/vouchers in progress; local 0.2.0–0.6.0 qualified; application 0.1.0 unreleased; no push or deployment"
+    "checkpointCommit": "e81efc686beda85dba3ebeec1bfd99a0fbc177be",
+    "checkpointState": "Phase 5 local checkpoint; MKT-002–007 verified; BI-001–007 remain open; CLOUD-001 remains in progress; local 0.2.0–0.6.0 qualified; application 0.1.0 unreleased; no push or deployment"
   },
   "qualification": {
     "baselineIntegrity": "passed; all 12 frozen documents verified without modifying docs/baseline/0.1.0/",
@@ -24,9 +24,9 @@
     "unitTests": "passed; 15 tests across 6 files",
     "browserTests": "passed; 20 serial Playwright tests against fresh isolated local D1/R2 fixtures",
     "accessibility": "desktop/mobile axe passed; keyboard, reduced-motion and no-JavaScript checks passed; staff portrait/landscape viewport simulations passed; physical iPad not tested",
-    "localMigrations": "migrations 0001–0015 applied to local D1; remote D1 was not accessed",
+    "localMigrations": "migrations 0001–0017 applied to local D1 only; remote D1 was not accessed",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
-    "productionBuild": "passed after MKT-004; public entry 426.10 kB / 128.17 kB gzip, admin 310.49 / 63.77 kB, staff 13.33 / 3.69 kB, shared client 114.82 / 31.60 kB, Worker 708.34 / 133.62 kB",
+    "productionBuild": "MKT-006 build passed; public entry 426.69 kB / 128.30 kB gzip, admin 317.58 / 65.27 kB, staff 16.94 / 4.63 kB, Worker 741.70 / 138.73 kB",
     "visualReview": "five requested homepage viewport simulations and admin overview/menu/media captures visually reviewed under .local/evidence/phase3-2026-11-27/",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "not run",
@@ -44,7 +44,7 @@
     "codexCloud": "clean-checkout setup script uses pinned Node/npm and npm ci; tests recreate isolated synthetic D1/R2; GitHub-hosted workflow execution remains unverified",
     "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
     "contentStudio": "MKT-004 passed at a649a738af4de6d930cd1927a90dc10b5281551c: 3 focused unit tests, 1 full calendar/studio Playwright workflow, lint, typecheck, baseline integrity and production build; approved local R2 media routes returned image bytes; isolated E2E fallback works without private media",
-    "phase5": "MKT-002 campaigns, MKT-003 content calendar and MKT-004 content studio passed focused local checks; MKT-005 promotions/vouchers and CLOUD-001 are in progress; no 0.7.0 or 0.8.0 qualification claimed"
+    "phase5": "MKT-002–007 passed focused local checks, including voucher redemption and tracking-link/QR workflows; BI-001–007 remain open; CLOUD-001 is in progress; no 0.7.0 or 0.8.0 qualification claimed"
   },
   "localMilestones": [
     {

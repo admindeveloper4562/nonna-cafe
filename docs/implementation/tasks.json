@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.12",
+  "registryVersion": "0.2.13",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1319,7 +1319,7 @@
       "id": "MKT-005",
       "workPackage": "WP-05",
       "title": "Promotions and vouchers",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "MKT-002",
         "AUTH-001"
@@ -1334,14 +1334,17 @@
         "Voucher codes are securely represented, single-use/capped redemption is guarded and duplicate or concurrent attempts fail safely.",
         "Synthetic offers cannot become real public discounts without owner approval."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint bfe45e66ec3973da69b3daf28a37e6bd087728fb; additive migration 0016 applied to local D1 only.",
+        "tests/unit/voucher-contract.test.ts: 2 passed; tests/e2e/marketing-vouchers.spec.ts: 1 passed, including approval/issuance, role denial, duplicate redemption and campaign limits."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
       "id": "MKT-006",
       "workPackage": "WP-05",
       "title": "Campaign links and QR codes",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "MKT-002",
         "CMS-001"
@@ -1355,14 +1358,19 @@
         "Allowlisted destinations produce stable UTM URLs and locally generated, downloadable QR codes.",
         "Open redirects and personal data in URLs are rejected; link visits are not represented as verified visits."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint e81efc686beda85dba3ebeec1bfd99a0fbc177be; additive migration 0017 applied to local D1 only.",
+        "tests/unit/campaign-links.test.ts: 2 passed; tests/e2e/campaign-links.spec.ts: 1 passed, including redirect safety, QR PNG decoding/download, state/revision controls and iPad viewport simulations.",
+        "npm run lint, npm run typecheck, npm run verify:baseline and production build passed; all 12 frozen baseline documents verified.",
+        "Local screenshots: .local/evidence/phase5/campaign-links-ipad-landscape.png and campaign-links-ipad-portrait.png; viewport simulation only, not physical iPad acceptance."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
       "id": "MKT-007",
       "workPackage": "WP-05",
       "title": "Staff voucher redemption",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "MKT-005",
         "STAFF-001",
@@ -1377,7 +1385,10 @@
         "Touch-first staff verification enforces server capability, approval, expiry, limits and idempotency.",
         "Concurrent redemption leaves at most one eligible redemption and appends auditable records."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint bfe45e66ec3973da69b3daf28a37e6bd087728fb; tests/unit/voucher-contract.test.ts: 2 passed and tests/e2e/marketing-vouchers.spec.ts: 1 passed.",
+        "Staff redemption required server authorization and rejected duplicate/replay and campaign-limit violations using synthetic local records."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {

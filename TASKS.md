@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.12
+Document version: 0.2.13
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -21,7 +21,7 @@ Specification baseline: 0.1.0 (immutable)
 
 ## Active execution order
 
-The registry contains 61 task IDs: 49 complete, 10 not started and 2 in progress (MKT-005 and CLOUD-001). Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress. The application remains 0.1.0 unreleased.
+The registry contains 61 task IDs: 52 complete, 8 not started and 1 in progress (CLOUD-001). Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress and unqualified. The application remains 0.1.0 unreleased.
 
 ## Current evidence and owner gates
 
@@ -30,9 +30,10 @@ The registry contains 61 task IDs: 49 complete, 10 not started and 2 in progress
 - Sponsor commercial-use confirmation is recorded separately in `docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md`.
 - Restaurant-owner publication acceptance, venue accuracy, individual-image restrictions, menu and contact details remain separate gates.
 - The bilingual menu, typed APIs, local D1 workflows, RBAC, CMS, category authoring/publication, rights-aware media, browser upload/retry/cancel and reviewed replacement (`MEDIA-006`) are implemented and locally verified.
-- MKT-004 Content Studio is locally verified at `a649a738af4de6d930cd1927a90dc10b5281551c`: revisioned bilingual copy, platform previews, copy/export, approved-media selection, role review and fallback when isolated environments lack image bytes. MKT-005 promotions/vouchers is the next active task.
+- MKT-004 Content Studio is locally verified at `a649a738af4de6d930cd1927a90dc10b5281551c`: revisioned bilingual copy, platform previews, copy/export, approved-media selection, role review and fallback when isolated environments lack image bytes.
+- MKT-005/007 were completed at `bfe45e66ec3973da69b3daf28a37e6bd087728fb`; synthetic offer issuance, staff authorization, replay rejection and campaign limits passed focused tests. MKT-006 tracking links and QR codes were completed at `e81efc686beda85dba3ebeec1bfd99a0fbc177be`; unsafe destinations, roles, stale revisions, generated QR decoding and paused-offer routing passed.
 - The 0.2.0–0.6.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, backup/restore and deployment remain separate gates.
 - `origin` currently exposes only `main`; no remote `develop` exists. `gh auth status` and read-only repository API access now succeed. Branch synchronization and PR creation remain unauthorized and unperformed.
 - A scan of the candidate history ahead of `origin/main` found no credential signatures, database files, photo/archive bytes or prohibited binary assets. Older commits do contain path-only workstation cache and private archive references; current files are sanitized, and BLK-010 records the history review before any push.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: implement promotion approval and voucher redemption for MKT-005. CLOUD-001 remains read-only; no push is authorized.
+- Next dependency-ready work: BI-001 first-party analytics. CLOUD-001 remains read-only; no push is authorized.
