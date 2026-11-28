@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { AdminSession, AnalyticsFunnelReport } from "../../../packages/contracts/src";
-import { getAnalyticsFunnel } from "../../../src/client/analytics-reports-api";
+import type { AdminSession, AnalyticsFunnelReport, CampaignAttributionReport } from "../../../packages/contracts/src";
+import { getAnalyticsFunnel, getCampaignAttribution } from "../../../src/client/analytics-reports-api";
 import { PublicApiError } from "../../../src/client/public-api";
 import { DailyMetricsManagement } from "./DailyMetricsManagement";
 import "./analytics-dashboard.css";
@@ -14,13 +14,14 @@ export function AnalyticsDashboard({ session }: { session: AdminSession }) {
   const [applied, setApplied] = useState(initial);
   const [scope, setScope] = useState<Scope>("synthetic");
   const [report, setReport] = useState<AnalyticsFunnelReport | null>(null);
+  const [attribution, setAttribution] = useState<CampaignAttributionReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    void getAnalyticsFunnel(applied.from, applied.to).then((value) => {
-      if (active) { setReport(value); setError(""); }
+    void Promise.all([getAnalyticsFunnel(applied.from, applied.to), getCampaignAttribution(applied.from, applied.to)]).then(([value, attributionValue]) => {
+      if (active) { setReport(value); setAttribution(attributionValue); setError(""); }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof PublicApiError && reason.status === 403
         ? "บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลวิเคราะห์"
@@ -97,6 +98,37 @@ export function AnalyticsDashboard({ session }: { session: AdminSession }) {
                 </div>
               </div>}
           </section>
+
+          {attribution && <section className="analytics-block" aria-labelledby="analytics-attribution-title">
+            <div className="analytics-heading"><div><p className="admin-kicker">04 · EVIDENCE-BASED ATTRIBUTION</p><h2 id="analytics-attribution-title">หลักฐานที่เชื่อมกับแคมเปญ</h2></div><span>{attribution.period.from}–{attribution.period.to} · Asia/Bangkok</span></div>
+            <p className="analytics-note">การเปิดลิงก์คือ server redirect ไม่ใช่คนหรือการมาเยือน · คำขอจองจะถูกจัดเข้ากับแคมเปญเมื่อส่ง active link parameter ที่ตรงกันมากับคำขอเดียวกัน ค่าใน URL ปลอมได้ จึงไม่ใช่หลักฐานว่าคลิกหรือมาเยือน และไม่มีการเชื่อมข้ามเซสชัน · การแลกคูปองเป็นจำนวนครั้ง ไม่ใช่ยอดขาย</p>
+            <div className="analytics-attribution-summary">
+              <Metric label="คำขอที่มี direct link" value={scope === "synthetic" ? attribution.syntheticReservationSources.trackedLinkRequests : attribution.actualReservationSources.trackedLinkRequests} note="ใช้ content ID ที่เซิร์ฟเวอร์ตรวจสอบแล้ว ณ เวลาส่งคำขอ" />
+              <Metric label="แจ้งแหล่งที่มาเอง" value={scope === "synthetic" ? attribution.syntheticReservationSources.selfReportedOnlyRequests : attribution.actualReservationSources.selfReportedOnlyRequests} note="แยกจากเครดิตแคมเปญ ไม่ map ไปยังแคมเปญ" />
+              <Metric label="ไม่ทราบแหล่งที่มา" value={scope === "synthetic" ? attribution.syntheticReservationSources.unattributedRequests : attribution.actualReservationSources.unattributedRequests} note="ไม่มี direct link และไม่มีคำตอบแหล่งที่มา" />
+              <Metric label="แหล่งข้อมูลไม่ตรงกัน" value={scope === "synthetic" ? attribution.syntheticReservationSources.sourceConflicts : attribution.actualReservationSources.sourceConflicts} note="เก็บคำตอบทั้งสองด้าน; direct link ยังคงเป็นแหล่งเครดิตแคมเปญ" />
+            </div>
+            <div className="analytics-attribution-table-wrap">
+              <table className="analytics-attribution-table">
+                <caption>{scope === "synthetic" ? "กิจกรรมแคมเปญสังเคราะห์" : "กิจกรรมแคมเปญที่ไม่ได้ทำเครื่องหมายสังเคราะห์"}</caption>
+                <thead><tr><th scope="col">แคมเปญ</th><th scope="col">เปิดลิงก์</th><th scope="col">เปิด QR</th><th scope="col">คำขอ</th><th scope="col">ยืนยัน</th><th scope="col">มาถึง</th><th scope="col">แลกคูปอง</th><th scope="col">รายได้ที่ระบุได้</th></tr></thead>
+                <tbody>{attribution.campaigns.map((campaign) => {
+                  const evidence = campaign[scope];
+                  if (!evidence.linkOpens && !evidence.qrOpens && !evidence.reservationRequests && !evidence.voucherRedemptions) return null;
+                  return <tr key={campaign.campaignId}>
+                    <th scope="row">{scope === "synthetic" ? "[สังเคราะห์] " : ""}{campaign.titleThai || campaign.titleEnglish || campaign.slug}<small>{campaign.slug}</small></th>
+                    <td>{evidence.linkOpens.toLocaleString("th-TH")}</td><td>{evidence.qrOpens.toLocaleString("th-TH")}</td>
+                    <td>{evidence.reservationRequests.toLocaleString("th-TH")}</td><td>{evidence.confirmedReservations.toLocaleString("th-TH")}</td>
+                    <td>{evidence.arrivedReservations.toLocaleString("th-TH")}</td><td>{evidence.voucherRedemptions.toLocaleString("th-TH")}</td>
+                    <td>ไม่ทราบ</td>
+                  </tr>;
+                })}</tbody>
+              </table>
+              {attribution.campaignsTruncated && <p className="analytics-note">แสดง 200 แคมเปญแรกในช่วงนี้ ให้จำกัดช่วงวันที่เพื่อดูข้อมูลส่วนที่เหลือ</p>}
+              {attribution.campaigns.every((campaign) => !Object.values(campaign[scope]).some((value) => value > 0)) && <p className="analytics-unavailable">ไม่มีหลักฐานแคมเปญในช่วงวันที่นี้</p>}
+            </div>
+            <p className="analytics-attribution-limits">รายได้รวมแสดงแยกในข้อมูลรายวันและไม่ถูกจัดสรรให้แคมเปญ · รายได้แคมเปญยังไม่พร้อมเพราะไม่มีการเชื่อมธุรกรรมรายรายการที่ตรวจสอบแล้ว · รายได้ส่วนเพิ่มไม่ได้วัด และผลเชิงสาเหตุยังไม่ยืนยัน.</p>
+          </section>}
         </>
       )}
       <DailyMetricsManagement session={session} />

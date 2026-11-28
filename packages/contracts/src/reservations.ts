@@ -1,5 +1,10 @@
 import { z } from "zod";
+import { CampaignLinkContentIdSchema } from "./campaign-links";
 import { ApiLocaleSchema } from "./public";
+
+export const ReservationDiscoverySourceSchema = z.enum([
+  "facebook", "instagram", "tiktok", "line", "google-business-profile", "friend", "print", "event", "walk-in", "other",
+]);
 
 const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(`${value}T12:00:00+07:00`);
@@ -16,6 +21,8 @@ export const ReservationRequestInputSchema = z.object({
   contactType: z.enum(["phone", "email"]),
   contactValue: z.string().trim().min(3).max(254),
   specialRequest: z.string().trim().max(500).nullable(),
+  campaignContentId: CampaignLinkContentIdSchema.optional(),
+  selfReportedSource: ReservationDiscoverySourceSchema.optional(),
   consentNoticeVersion: z.string().min(1).max(80),
   privacyNoticeAccepted: z.literal(true),
 }).strict();

@@ -77,6 +77,37 @@ test("campaign links reject unsafe input, generate a decodable QR and preserve a
   const qrLink = qrCreated.body as { path: string };
   expect((await page.request.get(new URL(qrLink.path, page.url()).href, { maxRedirects: 0 })).status()).toBe(302);
 
+  const reservationLinkCreated = await api(page, "/api/v1/admin/campaign-links", { method: "POST", csrf: managerCsrf, body: {
+    campaignId: campaign.id, expectedCampaignRevision: campaign.revision, source: "facebook", medium: "organic-social", destinationPath: "/en/reservations",
+  } });
+  expect(reservationLinkCreated.status).toBe(201);
+  const reservationLink = reservationLinkCreated.body as { path: string; link: { id: string; contentId: string } };
+  await page.goto(reservationLink.path);
+  expect(new URL(page.url()).searchParams.get("utm_content")).toBe(reservationLink.link.contentId);
+  await page.getByLabel("Contact name").fill("Synthetic campaign guest");
+  await page.getByLabel("Phone number or email address").fill("+66812345678");
+  await page.getByLabel("How did you hear about NONNA? (optional)").selectOption("instagram");
+  await page.getByLabel("I acknowledge the development privacy notice").check();
+  await page.getByRole("button", { name: "Send request" }).click();
+  await expect(page.getByRole("heading", { name: "Request received" })).toBeVisible();
+  expect((await api(page, `/api/v1/admin/campaign-links/${reservationLink.link.id}/pause`, { method: "POST", csrf: managerCsrf, body: { expectedRevision: 1 } })).status).toBe(200);
+
+  const replayedPromoLink = await page.request.post("/api/v1/reservations", { headers: { "Idempotency-Key": crypto.randomUUID() }, data: {
+    locale: "en", businessDate: futureBusinessDate(), requestedTimeLocal: "11:00", partySize: 2, seatingPreference: null,
+    guestName: "Synthetic unlinked guest", contactType: "phone", contactValue: "+66812345678", specialRequest: null,
+    campaignContentId: value.link.contentId, selfReportedSource: "facebook", consentNoticeVersion: "synthetic-development-v2", privacyNoticeAccepted: true,
+  } });
+  expect(replayedPromoLink.status(), await replayedPromoLink.text()).toBe(201);
+
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const attributionResult = await api(page, `/api/v1/admin/analytics/attribution?from=${today}&to=${today}`);
+  expect(attributionResult.status).toBe(200);
+  const attribution = attributionResult.body as { campaigns: Array<{ campaignId: string; actual: Record<string, number | null>; synthetic: Record<string, number | null>; attributedRevenueSatang: number | null }>; syntheticReservationSources: { trackedLinkRequests: number; selfReportedOnlyRequests: number; sourceConflicts: number } };
+  const attributedCampaign = attribution.campaigns.find((item) => item.campaignId === campaign.id)!;
+  expect(attributedCampaign.synthetic).toMatchObject({ reservationRequests: 1, confirmedReservations: 0, arrivedReservations: 0 });
+  expect(attributedCampaign.attributedRevenueSatang).toBeNull();
+  expect(attribution.syntheticReservationSources).toMatchObject({ trackedLinkRequests: 1, selfReportedOnlyRequests: 1, sourceConflicts: 1 });
+
   expect((await api(page, `/api/v1/admin/campaign-links/${value.link.id}/pause`, { method: "POST", csrf: managerCsrf, body: { expectedRevision: 1 } })).status).toBe(200);
   expect((await api(page, `/api/v1/admin/campaign-links/${value.link.id}/resume`, { method: "POST", csrf: managerCsrf, body: { expectedRevision: 1 } })).status).toBe(409);
   await page.goto(value.path);
@@ -108,6 +139,12 @@ async function createActiveCampaign(page: Page, csrf: string) {
   expect((await api(page, `/api/v1/admin/campaigns/${campaign.id}/approve`, { method: "POST", csrf, body: { expectedRevision: 1 } })).status).toBe(200);
   expect((await api(page, `/api/v1/admin/campaigns/${campaign.id}/activate`, { method: "POST", csrf, body: { expectedRevision: 2 } })).status).toBe(200);
   return { ...campaign, revision: 3, startAt, endAt };
+}
+
+function futureBusinessDate(daysAhead = 2) {
+  const date = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
 }
 
 async function createSession(page: Page, userId: string) {

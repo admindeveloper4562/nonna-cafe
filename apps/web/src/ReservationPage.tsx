@@ -1,10 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
-import type { ReservationReceipt, ReservationStatus } from "../../../packages/contracts/src";
+import { CampaignLinkContentIdSchema, ReservationDiscoverySourceSchema, type ReservationReceipt, type ReservationStatus } from "../../../packages/contracts/src";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { reservationCopy } from "../../../packages/i18n/src/reservation-catalogs";
 import { ReservationApiError, fetchReservationStatus, submitReservation } from "../../../src/client/reservation-api";
 
-const noticeVersion = "synthetic-development-v1";
+const noticeVersion = "synthetic-development-v2";
 type ReservationCopy = (typeof reservationCopy)[Locale];
 
 export function ReservationPage({ locale }: { locale: Locale }) {
@@ -29,6 +29,8 @@ export function ReservationPage({ locale }: { locale: Locale }) {
       setBusy(false);
       return;
     }
+    const reportedSourceValue = String(values.get("selfReportedSource") || "");
+    const reportedSource = reportedSourceValue ? ReservationDiscoverySourceSchema.safeParse(reportedSourceValue) : null;
     const input = {
       locale: locale === "th" ? "th-TH" as const : "en" as const,
       businessDate: String(values.get("businessDate")),
@@ -39,6 +41,8 @@ export function ReservationPage({ locale }: { locale: Locale }) {
       contactType: String(values.get("contactType")) as "phone" | "email",
       contactValue: String(values.get("contactValue")),
       specialRequest: String(values.get("specialRequest") || "") || null,
+      campaignContentId: directCampaignContentId(),
+      selfReportedSource: reportedSource?.success ? reportedSource.data : undefined,
       consentNoticeVersion: noticeVersion,
       privacyNoticeAccepted: true as const,
     };
@@ -113,6 +117,12 @@ export function ReservationPage({ locale }: { locale: Locale }) {
                 <label>{text.reservationParty}<select name="partySize" defaultValue="2">{[1, 2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count}</option>)}</select></label>
                 <label>{text.reservationPreference}<select name="seatingPreference" defaultValue=""><option value="">{text.reservationNoPreference}</option><option value="zone-test-a">{text.reservationZoneA}</option><option value="zone-test-b">{text.reservationZoneB}</option></select></label>
               </div>
+              <label>{text.reservationSource}<select name="selfReportedSource" defaultValue=""><option value="">{text.reservationNoPreference}</option>
+                <option value="facebook">{text.reservationSourceFacebook}</option><option value="instagram">{text.reservationSourceInstagram}</option>
+                <option value="tiktok">{text.reservationSourceTiktok}</option><option value="line">{text.reservationSourceLine}</option>
+                <option value="google-business-profile">{text.reservationSourceGoogle}</option><option value="friend">{text.reservationSourceFriend}</option>
+                <option value="print">{text.reservationSourcePrint}</option><option value="event">{text.reservationSourceEvent}</option>
+                <option value="walk-in">{text.reservationSourceWalkIn}</option><option value="other">{text.reservationSourceOther}</option></select></label>
               <label>{text.reservationGuest}<input name="guestName" autoComplete="name" maxLength={120} required /></label>
               <div className="reservation-form__pair">
                 <label>{text.reservationContactType}<select name="contactType" defaultValue="phone"><option value="phone">{text.reservationPhone}</option><option value="email">{text.reservationEmail}</option></select></label>
@@ -152,6 +162,11 @@ function defaultReservationDate() {
   const date = new Date(Date.now() + 48 * 60 * 60 * 1000);
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
   return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
+}
+
+function directCampaignContentId() {
+  const values = new URLSearchParams(window.location.search).getAll("utm_content");
+  return values.length === 1 && CampaignLinkContentIdSchema.safeParse(values[0]).success ? values[0] : undefined;
 }
 
 function formatDate(value: string, locale: Locale) {

@@ -19,7 +19,7 @@ INSERT OR IGNORE INTO settings_revisions
   (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
 VALUES
   ('synthetic-reservation-policy-v1', 'reservation_policy', 1,
-   '{"mode":"synthetic","enabled":true,"timeZone":"Asia/Bangkok","minLeadMinutes":60,"maxAdvanceDays":30,"minPartySize":1,"maxPartySize":6,"defaultDurationMinutes":120,"statusTokenTtlHours":720,"noticeVersion":"synthetic-development-v1"}',
+   '{"mode":"synthetic","enabled":true,"timeZone":"Asia/Bangkok","minLeadMinutes":60,"maxAdvanceDays":30,"minPartySize":1,"maxPartySize":6,"defaultDurationMinutes":120,"statusTokenTtlHours":720,"noticeVersion":"synthetic-development-v2"}',
    'published', 'dev-owner', '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z');
 
 INSERT OR IGNORE INTO reservation_requests
@@ -28,6 +28,6 @@ INSERT OR IGNORE INTO reservation_requests
    status, status_token_hash, status_token_expires_at, is_synthetic, created_at, updated_at)
 VALUES
   ('synthetic-expired-token', 'NNA-EXPIRED-SYNTHETIC-TOKEN', 'en', '2030-01-01', '11:00', '2030-01-01T04:00:00Z',
-   1, 'Expired synthetic token fixture', 'phone', '0000000000', 'synthetic-development-v1',
+   1, 'Expired synthetic token fixture', 'phone', '0000000000', 'synthetic-development-v2',
    'expired', 'add5b41fc5a881fc87ef4640581ed5ff7fe5eab39640b3a3e6e8b90f0aa71730', '2000-01-01T00:00:00.000Z', 1,
    '2000-01-01T00:00:00.000Z', '2000-01-01T00:00:00.000Z');

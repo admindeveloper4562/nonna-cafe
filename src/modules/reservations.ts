@@ -132,16 +132,23 @@ reservationApi.post("/reservations", async (context) => {
   const token = await tokenFor(secret, idempotencyKey);
   const statusTokenHash = await sha256(token);
   const contactValue = input.contactType === "email" ? input.contactValue.toLowerCase() : input.contactValue.replace(/[ ()-]/g, "");
+  const campaignLink = input.campaignContentId ? await db.prepare(`SELECT link.id FROM campaign_links link
+    JOIN campaigns campaign ON campaign.id = link.campaign_id
+    WHERE link.content_id = ? AND link.state = 'active' AND campaign.status = 'active'
+      AND link.destination_path = ?
+      AND campaign.start_at <= ? AND campaign.end_at > ?
+      AND (campaign.is_synthetic = 1 OR campaign.owner_publication_approved = 1)
+    LIMIT 1`).bind(input.campaignContentId, input.locale === "en" ? "/en/reservations" : "/reservations", createdAt, createdAt).first<{ id: string }>() : null;
   try {
     await db.batch([
       db.prepare(`INSERT INTO reservation_requests
         (id, public_reference, locale, business_date, requested_time_local, starts_at_utc, party_size, seating_preference,
          guest_name, contact_type, contact_value, special_request, consent_notice_version, status, revision,
-         status_token_hash, status_token_expires_at, is_synthetic, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?, 1, ?, ?)`)
+         status_token_hash, status_token_expires_at, is_synthetic, created_at, updated_at, campaign_link_id, self_reported_source)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?, 1, ?, ?, ?, ?)`)
         .bind(id, reference, input.locale, input.businessDate, input.requestedTimeLocal, startAt.toISOString(), input.partySize,
           input.seatingPreference, input.guestName, input.contactType, contactValue, input.specialRequest, policy.noticeVersion,
-          statusTokenHash, expiresAt, createdAt, createdAt),
+          statusTokenHash, expiresAt, createdAt, createdAt, campaignLink?.id ?? null, input.selfReportedSource ?? null),
       db.prepare(`INSERT INTO reservation_events
         (id, reservation_id, event_key, prior_state, next_state, actor_id, reason_code, request_id, occurred_at, revision)
         VALUES (?, ?, ?, NULL, 'pending', NULL, 'public_request', ?, ?, 1)`)

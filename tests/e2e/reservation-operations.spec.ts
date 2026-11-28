@@ -12,7 +12,7 @@ async function createRequest(request: APIRequestContext, partySize: number) {
     data: {
       locale: "en", businessDate: futureBangkokDate(), requestedTimeLocal: "11:00", partySize,
       seatingPreference: null, guestName: `Synthetic ${partySize}`, contactType: "phone", contactValue: "+66812345678",
-      specialRequest: "synthetic test only", consentNoticeVersion: "synthetic-development-v1", privacyNoticeAccepted: true,
+      specialRequest: "synthetic test only", consentNoticeVersion: "synthetic-development-v2", privacyNoticeAccepted: true,
     },
   });
   expect(response.status(), await response.text()).toBe(201);
@@ -171,7 +171,7 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
     headers: { "Idempotency-Key": crypto.randomUUID() },
     data: { locale: "en", businessDate: closureDate, requestedTimeLocal: "11:00", partySize: 2, seatingPreference: null,
       guestName: "Synthetic closure check", contactType: "phone", contactValue: "+66812345678", specialRequest: null,
-      consentNoticeVersion: "synthetic-development-v1", privacyNoticeAccepted: true },
+      consentNoticeVersion: "synthetic-development-v2", privacyNoticeAccepted: true },
   });
   expect(closedRequest.status()).toBe(422);
   expect(await closedRequest.json()).toMatchObject({ fieldErrors: { requestedTimeLocal: expect.any(Array) } });

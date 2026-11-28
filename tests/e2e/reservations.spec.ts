@@ -17,7 +17,7 @@ function requestBody() {
     contactType: "phone",
     contactValue: "+66812345678",
     specialRequest: null,
-    consentNoticeVersion: "synthetic-development-v1",
+    consentNoticeVersion: "synthetic-development-v2",
     privacyNoticeAccepted: true,
   };
 }

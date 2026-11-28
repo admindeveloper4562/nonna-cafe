@@ -4,6 +4,8 @@ export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEve
 export type { AnalyticsEventInput } from "./analytics";
 export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema } from "./analytics-reports";
 export type { AnalyticsFunnelReport } from "./analytics-reports";
+export { CampaignAttributionReportSchema } from "./analytics-attribution";
+export type { CampaignAttributionReport } from "./analytics-attribution";
 export {
   DailyMetricValuesSchema,
   DailyMetricWriteSchema,
@@ -71,6 +73,7 @@ export { MediaAssetSchema, MediaManifestSchema } from "./media";
 export type { MediaAsset, MediaDerivative, MediaManifest, ResponsiveMediaAsset } from "./media";
 export {
   ReservationRequestInputSchema,
+  ReservationDiscoverySourceSchema,
   ReservationReceiptSchema,
   ReservationStatusSchema,
   ReservationStaffListSchema,

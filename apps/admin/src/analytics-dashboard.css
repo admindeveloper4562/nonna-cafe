@@ -24,6 +24,18 @@
 .analytics-unavailable { padding: .9rem; border-left: 3px solid #d8ac66; color: #544b3b; background: rgb(216 172 102 / 13%); }
 .analytics-unavailable p { margin: .3rem 0 0; font-size: .72rem; line-height: 1.5; }
 .analytics-dashboard :focus-visible { outline: 3px solid #d8ac66; outline-offset: 3px; }
+.analytics-attribution-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; margin: .8rem 0; }
+.analytics-attribution-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid rgb(38 59 42 / 15%); background: #fffdf8; }
+.analytics-attribution-table { width: 100%; min-width: 62rem; border-collapse: collapse; font-size: .75rem; text-align: right; }
+.analytics-attribution-table caption { padding: .75rem; color: #45523e; font-weight: 650; text-align: left; }
+.analytics-attribution-table th, .analytics-attribution-table td { padding: .65rem .75rem; border-top: 1px solid rgb(38 59 42 / 12%); white-space: nowrap; }
+.analytics-attribution-table thead th { color: #596451; font-size: .7rem; font-weight: 650; }
+.analytics-attribution-table th:first-child, .analytics-attribution-table td:first-child { text-align: left; }
+.analytics-attribution-table tbody th { color: #263b2a; font-weight: 600; }
+.analytics-attribution-table tbody th small { display: block; color: #687163; font-size: .65rem; font-weight: 400; }
+.analytics-attribution-limits { margin: .8rem 0 0; color: #596451; font-size: .74rem; line-height: 1.55; }
+@media (max-width: 900px) { .analytics-attribution-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .analytics-attribution-summary { grid-template-columns: 1fr; } }
 @media (max-width: 1050px) { .analytics-outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .analytics-unavailable { grid-column: 1 / -1; } }
 @media (max-width: 900px) { .analytics-metrics, .analytics-metrics--four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .analytics-range { align-items: stretch; } .analytics-range label, .analytics-range button { width: 100%; } .analytics-outcomes { grid-template-columns: 1fr; } .analytics-unavailable { grid-column: auto; } }
