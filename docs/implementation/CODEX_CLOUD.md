@@ -1,6 +1,6 @@
 # Codex Cloud handover
 
-Document version: 0.2.0
+Document version: 0.2.1
 Updated: 2026-11-27
 
 This repository is designed to build and test without the sponsor's workstation or private media archive. The lockfile, `.npmrc` install-script allowlist, Node/npm pins, baseline verifier, tests, metadata-only selected-media fixtures and static-media fallback are the portable inputs.
@@ -14,7 +14,7 @@ npm run setup:cloud
 npm run check
 ```
 
-`setup:cloud` validates the runtime and runs `npm ci` from the lockfile. It has no dependency on `/opt/nonna-development/`, a home-directory cache, Cloudflare credentials or private media. The user may set `npm_config_cache` or `PLAYWRIGHT_BROWSERS_PATH` in their own environment to relocate caches.
+`setup:cloud` validates the runtime and runs `npm ci` from the lockfile. It has no dependency on workstation-specific caches, Cloudflare credentials or private media. The user may set `npm_config_cache` or `PLAYWRIGHT_BROWSERS_PATH` in their own environment to relocate caches.
 
 ## Development
 

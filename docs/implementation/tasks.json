@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.4",
+  "registryVersion": "0.2.6",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.6.0",
   "specificationBaseline": "0.1.0",
@@ -881,7 +881,7 @@
       "id": "RES-001",
       "workPackage": "WP-04",
       "title": "Add reservation persistence and synthetic operating configuration",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "DATA-001",
         "AUTH-001"
@@ -895,13 +895,18 @@
         "Add only missing canonical entities through additive local D1 migrations with UTC timestamps, foreign keys and indexes",
         "Seed explicitly synthetic local policy, seating zones and service windows without representing them as restaurant facts"
       ],
-      "evidence": []
+      "evidence": [
+        "migrations/0009_reservations.sql",
+        "migrations/0012_reservation_schedule_revisions.sql",
+        "migrations/fixtures/0004-synthetic-reservations.sql",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "RES-002",
       "workPackage": "WP-04",
       "title": "Implement idempotent reservation request and opaque status APIs",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "RES-001",
         "FOUNDATION-005"
@@ -915,13 +920,17 @@
         "POST creates pending only and exact idempotency replay returns the same receipt while conflicting payloads return 409",
         "GET uses an expiring high-entropy token digest and returns a minimal no-store projection without customer contact or internal IDs"
       ],
-      "evidence": []
+      "evidence": [
+        "src/modules/reservations.ts",
+        "tests/e2e/reservations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "WEB-006",
       "workPackage": "WP-02",
       "title": "Build the localized reservation request and status experience",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "RES-002",
         "I18N-001"
@@ -935,13 +944,17 @@
         "Thai and English request, receipt and status routes distinguish pending from confirmed and retain accessible loading/error states",
         "Synthetic business hours and policy are identified as development fixtures; real-world submission remains disabled"
       ],
-      "evidence": []
+      "evidence": [
+        "apps/web/src/ReservationPage.tsx",
+        "tests/e2e/site.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "RES-003",
       "workPackage": "WP-04",
       "title": "Implement guarded reservation transitions and capacity allocation",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "RES-001",
         "AUTH-001"
@@ -955,13 +968,17 @@
         "Server validates the canonical state machine and expected revision, with an actor/reason event for each transition",
         "Capacity is guarded at the D1 mutation boundary and concurrent confirmations cannot double-allocate"
       ],
-      "evidence": []
+      "evidence": [
+        "src/modules/reservations.ts",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "STAFF-001",
       "workPackage": "WP-04",
       "title": "Build the iPad-first staff reservation application",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "RES-003"
       ],
@@ -974,13 +991,17 @@
         "Authorized staff can view/filter the queue, open details, allocate, confirm, record arrival and manage no-shows",
         "Every mutation is enforced server-side and pages work in portrait and landscape without hover controls"
       ],
-      "evidence": []
+      "evidence": [
+        "apps/staff/src/StaffApp.tsx",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "ADMIN-RES-001",
       "workPackage": "WP-04",
       "title": "Add reservation management and capacity configuration to admin",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "RES-003",
         "ADMIN-001"
@@ -994,13 +1015,17 @@
         "Show actual local reservations, pending queue, history and zone filters with guarded actions",
         "Synthetic capacity and policies are clearly separated from owner-approved settings"
       ],
-      "evidence": []
+      "evidence": [
+        "apps/admin/src/ReservationManagement.tsx",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "NOTIFY-001",
       "workPackage": "WP-04",
       "title": "Add the durable notification outbox and synthetic adapter",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "RES-001",
         "RES-003"
@@ -1014,13 +1039,17 @@
         "Delivery state, idempotency, bounded retries and failure recovery remain independent of reservation state",
         "Local adapter records synthetic delivery only and never sends email or LINE messages"
       ],
-      "evidence": []
+      "evidence": [
+        "src/modules/feedback-notifications.ts",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "FEEDBACK-001",
       "workPackage": "WP-04",
       "title": "Implement private public feedback submission",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "DATA-001",
         "FOUNDATION-005"
@@ -1034,13 +1063,17 @@
         "Accept neutral rating dimensions and optional comments with size, rate and spam controls",
         "Unmoderated comments remain private and no unnecessary contact information is collected"
       ],
-      "evidence": []
+      "evidence": [
+        "src/modules/feedback-notifications.ts",
+        "tests/e2e/feedback.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "FEEDBACK-002",
       "workPackage": "WP-04",
       "title": "Add role-aware feedback moderation and safe reporting",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "FEEDBACK-001",
         "ADMIN-001"
@@ -1053,13 +1086,17 @@
         "Authorized users can filter/moderate feedback and view persisted rating aggregates",
         "CSV export neutralizes spreadsheet formulas and marketing access excludes unnecessary contact data"
       ],
-      "evidence": []
+      "evidence": [
+        "apps/admin/src/FeedbackManagement.tsx",
+        "tests/e2e/feedback.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "SETTINGS-001",
       "workPackage": "WP-04",
       "title": "Implement revisioned restaurant settings with safe public projection",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "DATA-001",
         "AUTH-001"
@@ -1073,13 +1110,18 @@
         "Support draft/review/publication and revision conflict checks for business settings",
         "Unknown business facts remain unset and sensitive operational settings never enter public projections"
       ],
-      "evidence": []
+      "evidence": [
+        "src/modules/business-settings.ts",
+        "apps/admin/src/RestaurantSettingsManagement.tsx",
+        "tests/e2e/settings.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "AUTH-002",
       "workPackage": "WP-04",
       "title": "Add authorized user management and session revocation",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "AUTH-001",
         "ADMIN-001"
@@ -1092,13 +1134,18 @@
         "Authorized owner/manager can list users, change roles/state and revoke sessions with audit records",
         "Development accounts remain isolated and production provider/MFA stays disabled pending approval"
       ],
-      "evidence": []
+      "evidence": [
+        "src/modules/users-admin.ts",
+        "apps/admin/src/UserManagement.tsx",
+        "tests/e2e/users.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      ]
     },
     {
       "id": "QA-004",
       "workPackage": "WP-06",
       "title": "Qualify the synthetic 0.6.0 restaurant operations workflow",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "RES-002",
         "WEB-006",
@@ -1118,10 +1165,14 @@
         "Demonstrate request → pending → staff allocation/confirmation → arrival → feedback with durable state and safe recovery",
         "Record browser checks, bundle sizes, migration state, owner gates and separate physical-device/production status"
       ],
-      "evidence": []
+      "evidence": [
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification",
+        "npm run check (2026-11-28; 15 unit and 20 browser tests)"
+      ]
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local development milestones 0.2.0–0.5.0 qualified; 0.6.0 operations workflows in progress; staging, owner publication and production gates remain separate.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local development milestones 0.2.0–0.6.0 are qualified; owner publication, physical iPad, hosted CI, synchronization and production gates remain separate.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1147,26 +1198,13 @@
     {
       "version": "0.6.0",
       "scope": "Reservation, staff operations, notification, customer feedback, settings and user management",
-      "status": "in-progress",
-      "openTasks": [
-        "RES-001",
-        "RES-002",
-        "WEB-006",
-        "RES-003",
-        "STAFF-001",
-        "ADMIN-RES-001",
-        "NOTIFY-001",
-        "FEEDBACK-001",
-        "FEEDBACK-002",
-        "SETTINGS-001",
-        "AUTH-002",
-        "QA-004"
-      ]
+      "status": "qualified-local",
+      "evidence": "QA-004; 33c3284e3da5e3847939a1faaf787518f9148363; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
     }
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "e67f3e00d0b00eebfa88f4b0aebccc8cc5fb543a",
+    "commit": "33c3284e3da5e3847939a1faaf787518f9148363",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
@@ -1220,6 +1258,18 @@
       "state": "closed",
       "task": "MENU-003",
       "summary": "MENU-003 category authoring, revision workflow and safe archive passed focused local browser verification on 2026-11-28."
+    },
+    {
+      "id": "BLK-009",
+      "state": "external-verification",
+      "task": "QA-002",
+      "summary": "origin exposes only main; GitHub CLI repository API returns HTTP 401; restore authentication and confirm develop before an explicitly authorized push and PR."
+    },
+    {
+      "id": "BLK-010",
+      "state": "external-review",
+      "task": "QA-002",
+      "summary": "Older branch commits contain path-only workstation cache and private archive references; current files are sanitized, and no credential signatures or private media/database bytes were found."
     }
   ],
   "evidence": {
@@ -1230,13 +1280,17 @@
       "frozenDocuments": 12,
       "modified": false
     },
+    "publicMediaManifest": {
+      "selectedAssets": 60,
+      "checked": true
+    },
     "unitTests": {
-      "files": 5,
-      "passed": 13,
+      "files": 6,
+      "passed": 15,
       "failed": 0
     },
     "browserTests": {
-      "passed": 14,
+      "passed": 20,
       "failed": 0,
       "browser": "headless Chromium",
       "workers": 1,
@@ -1244,7 +1298,14 @@
     },
     "accessibility": {
       "axeDesktop": "passed",
-      "axeMobile": "passed"
+      "axeMobile": "passed",
+      "reducedMotion": "passed",
+      "noJavaScript": "passed",
+      "staffViewportSimulation": [
+        "820x1180 portrait",
+        "1366x1024 landscape"
+      ],
+      "physicalIPad": "not run"
     },
     "migrations": {
       "files": [
@@ -1255,44 +1316,86 @@
         "0005",
         "0006",
         "0007",
-        "0008"
+        "0008",
+        "0009",
+        "0010",
+        "0011",
+        "0012"
       ],
       "scope": "local D1 only",
       "pendingAfterCheck": 0
+    },
+    "reservationWorkflow": {
+      "requestToArrivalToFeedback": "passed",
+      "duplicateReplay": "passed",
+      "unauthorizedMutation": "denied",
+      "capacityRace": "guarded",
+      "staleRevision": "rejected",
+      "tokenProjection": "opaque, expiring and contact-free",
+      "expiredAndUnknownToken": "same 404, verified with deterministic expired-token fixture"
+    },
+    "notifications": {
+      "adapter": "synthetic local only",
+      "retryRecovery": "passed",
+      "reservationStateIndependent": true,
+      "realEmailOrLineSent": false
+    },
+    "feedback": {
+      "submission": "private",
+      "moderation": "role-checked",
+      "aggregate": "persisted values",
+      "export": "formula-safe"
+    },
+    "settingsAndIdentity": {
+      "settings": "versioned with truthful unset values",
+      "userManagement": "synthetic accounts and server-side role checks",
+      "productionIdentity": "disabled pending provider/MFA approval"
     },
     "media": {
       "selectedAssets": 60,
       "verifiedArchiveChecksums": 374,
       "responsiveDerivatives": 291,
       "importedToLocalR2": 291,
-      "browserUpload": "synthetic retry/cancel/review/replacement workflow passed in isolated E2E R2"
+      "browserUpload": "previously qualified under MEDIA-006; not needed for Phase 4 E2E"
     },
     "productionBuild": {
       "publicEntry": {
-        "minifiedKB": 431.04,
-        "gzipKB": 129.95
+        "minifiedKB": 432.98,
+        "gzipKB": 130.36
       },
       "adminChunk": {
-        "minifiedKB": 222.0,
-        "gzipKB": 46.9
+        "minifiedKB": 273.15,
+        "gzipKB": 55.97
       },
-      "publicApiChunk": {
-        "minifiedKB": 102.19,
-        "gzipKB": 28.76
+      "staffChunk": {
+        "minifiedKB": 13.33,
+        "gzipKB": 3.69
+      },
+      "sharedClientChunk": {
+        "minifiedKB": 110.49,
+        "gzipKB": 30.64
       },
       "worker": {
-        "minifiedKB": 554.96,
-        "gzipKB": 109.02
+        "minifiedKB": 663.47,
+        "gzipKB": 126.98
+      },
+      "publicDeltaFrom05": {
+        "minifiedKB": 1.94,
+        "gzipKB": 0.41
       },
       "chunkWarning": false
     },
-    "screenshots": ".local/evidence/phase3-2026-11-27/ (prior visual qualification; this media milestone adds no new homepage screenshots)",
+    "screenshots": ".local/evidence/phase3-2026-11-27/ (prior visual review); Phase 4 iPad-sized checks are viewport simulations in tests/e2e/reservation-operations.spec.ts",
     "externalVerification": {
       "githubActions": "not run",
+      "remoteBranches": "origin/main only; no origin/develop",
+      "githubCliAuth": "gh auth status exits successfully but repository API request returns HTTP 401; authenticated GitHub operations are unavailable",
+      "featurePush": "not authorized or performed",
       "staging": "not run",
       "physicalIPad": "not run",
       "production": "not authorized",
-      "ownerPublication": "pending"
+      "ownerPublication": "pending",
+      "historyScan": "Candidate history ahead of origin/main scanned; no credential signatures, personal commit email, private photo/archive/database bytes or prohibited binary assets; path-only references remain under BLK-010."
     }
   }
 }

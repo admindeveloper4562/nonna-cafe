@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.4
+Document version: 0.2.6
 Application version: 0.1.0 (unreleased)
 Target milestones: 0.2.0, 0.3.0, 0.4.0, 0.5.0 and 0.6.0
 Specification baseline: 0.1.0 (immutable)
@@ -8,30 +8,34 @@ Updated: 2026-11-28
 
 ## Current state
 
-The feature branch `feature/INIT-001-engineering-foundation` preserves the INIT-001 and Phase 2 history. Phase 3 code checkpoint: `dfabac2c409a643533ba18a3c960abf2c9ca0231`; Phase 4 began from `2023296876a1cde54fdc4d17a6641c6e47f581dd`, and the qualified local 0.5.0 checkpoint is `e67f3e00d0b00eebfa88f4b0aebccc8cc5fb543a`. Local development milestones 0.2.0–0.5.0 are qualified; 0.6.0 is in progress. Application version remains 0.1.0 and no application release or deployment is claimed.
+The local implementation checkpoint is `33c3284e3da5e3847939a1faaf787518f9148363` on `feature/INIT-001-engineering-foundation`. Local development milestones 0.2.0–0.6.0 are qualified. The application remains version 0.1.0 and unreleased; no staging or production qualification is claimed.
 
-The private archive at `~/Downloads/NONNA-MEDIA-PRODUCTION-v0.1.0.zip` and extracted source at `~/dev/nonna-private/media/` were validated locally. All 374 checksum entries match. The typed catalog contains 60 selected photos and 291 responsive AVIF/WebP derivatives; all 291 derivatives are in local R2. No archive, master or original photo bytes are tracked in Git. Sponsor commercial-use authorization is recorded in DEC-001; image restrictions, venue accuracy and restaurant-owner publication acceptance remain separate review gates.
+The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
-Migrations 0001–0008 and synthetic fixtures have been applied to local D1. The local platform now supports published Thai/English menu content, page revisions, experiences, sessions, role permissions, audit records, media metadata and placements. Public APIs expose published projections only. The site renders the customer menu, published CMS slugs and published experiences through typed contracts.
+Local D1 migrations 0001–0012 are applied with none pending. The public Worker provides published content, menu and experiences; local synthetic reservation request/status, feedback, settings and administration APIs use typed contracts and role checks. Draft content, private media originals, unmoderated feedback and customer contact details remain outside public projections.
 
-The local `/admin/` application includes a D1-backed overview, menu item and category editors, page CMS and searchable Media Studio. Category creation, Thai/English descriptions, draft → review → approve → publish, published order changes, history, stale revision rejection, and archive dependency checks passed browser verification; drafts remain outside public menu responses. The CMS supports guarded publication and rollback. Media Studio accepts browser uploads from Files and Photos, reports transfer progress, retries idempotently, cancels partial transfers, validates image content, records localized alt text and provenance, and requires review before local publication. Reviewed replacements update CMS and menu projections through a guarded mapping while retaining private originals. Other dashboard sections remain unavailable until implemented.
+The local `/admin/` application now has working reservation operations, feedback moderation and aggregates, versioned restaurant settings, and synthetic user management alongside the previously qualified menu, CMS and Media Studio workflows. `/staff/` supports the pending queue, search/filter, allocation, confirmation, arrival and no-show operations with server-enforced permissions. Reservation, seating and notification data are synthetic; no email or LINE provider sends messages.
 
 ## Milestones
 
-- **0.2.0 foundation and visual site:** qualified locally; baseline integrity, responsive UI, accessibility, visual review and production build passed.
-- **0.3.0 digital menu:** qualified locally; localized browse/search/filter/detail and synthetic menu content passed browser checks.
-- **0.4.0 persistent D1 and public APIs:** qualified locally; additive migrations, fixtures and published-only APIs passed local checks.
-- **0.5.0 administration platform:** qualified locally on 2026-11-28. Menu categories, CMS publication/rollback, RBAC, browser upload/retry/cancel, rights review, derivative privacy and safe replacement passed local verification.
-- **0.6.0 restaurant operations:** in progress. Reservation persistence and workflows, staff operations, notifications, feedback, settings and user management remain to be implemented.
+- **0.2.0 foundation and visual site:** qualified locally; responsive Thai-first site, accessibility, visual review and build passed.
+- **0.3.0 digital menu:** qualified locally; bilingual browse, search, filtering, detail and synthetic menu passed.
+- **0.4.0 persistent D1 and public APIs:** qualified locally; additive schema, fixtures and published-only APIs passed.
+- **0.5.0 administration platform:** qualified locally; CMS, menu/category publication, RBAC and private media upload/review/replacement passed.
+- **0.6.0 restaurant operations:** qualified locally; reservation request through staff confirmation and arrival, capacity conflict protection, synthetic outbox recovery, feedback moderation, settings and user management passed the acceptance workflow.
 
-Milestone qualification is local development evidence. Staging, owner publication acceptance, physical iPad use and production release are separate gates.
+Milestone qualification describes local engineering evidence only. Owner publication approval, physical iPad acceptance, staging, production identity/MFA and production release remain separate gates.
 
 ## Active blockers and owner gates
 
-See [BLOCKERS.md](docs/implementation/BLOCKERS.md). No external decision blocks local synthetic development. Production identity/MFA, approved business facts, owner content/media acceptance, production resources, restore operations and physical iPad acceptance remain separate gates. Real-world reservation submissions remain disabled outside the local synthetic environment.
+See [BLOCKERS.md](docs/implementation/BLOCKERS.md). Approved business facts and policies, owner content/media acceptance, production identity/MFA, approved infrastructure, backup/restore and physical iPad acceptance remain open. Remote `origin` currently has only `main`; there is no remote `develop` target. Although `gh auth status` exits successfully, the repository API returned HTTP 401, so authenticated sync is not usable. No branch has been pushed and no PR has been opened. Older feature commits contain workstation/cache and private archive path strings; they are absent from the current tree, but remain visible in the history.
 
 ## Verification and handover
 
-The 0.5.0 boundary check passed: 12 frozen documents verified, lint and typecheck passed, 13 unit tests across 5 files, 14 serial browser tests in isolated D1/R2 state, axe checks and a production build. Migrations 0001–0008 are applied locally with none pending. The public entry is 431.04 kB minified / 129.95 kB gzip; details, migration evidence, media counts, screenshot paths and visual review are recorded in [EVIDENCE.md](docs/implementation/EVIDENCE.md). Task dependencies and acceptance criteria are in [tasks.json](docs/implementation/tasks.json).
+`npm run check` passed: 12 frozen specifications and the 60-asset media manifest verified; lint, TypeScript, 15 unit tests across 6 files, and 20 serial Playwright tests passed. Desktop/mobile axe checks, reduced-motion, keyboard, no-JavaScript and viewport-simulated staff workflows passed. Production build passed. Local D1 migration listing reports no pending migrations through 0012.
 
-GitHub Actions and `npm run setup:cloud` are configured for clean-checkout operation without private media, but GitHub-hosted execution remains unverified. The local dev server is available at `http://127.0.0.1:5173/`. No remote Cloudflare resources were created or changed, and nothing has been pushed, merged or deployed.
+The public client entry is 432.98 kB minified / 130.36 kB gzip; admin is 273.15 / 55.97 kB; staff is 13.33 / 3.69 kB; Worker is 663.47 / 126.98 kB. Reservation and feedback pages, plus admin and staff applications, are separate route/application chunks. The public entry is 1.94 kB minified / 0.41 kB gzip above the recorded 0.5.0 measurement; this small increase is tracked as a performance follow-up.
+
+Local routes respond at `http://127.0.0.1:5173/`, `/admin/`, `/staff/`, `/reservations`, `/en/reservations` and `/feedback`. Prior homepage captures remain under `.local/evidence/phase3-2026-11-27/`; the Phase 4 viewport checks are recorded in `tests/e2e/reservation-operations.spec.ts` and `docs/implementation/EVIDENCE.md`.
+
+GitHub-hosted Actions remain unverified. `npm run setup:cloud` uses the pinned runtime and `npm ci`; browser tests recreate isolated synthetic D1/R2 state without the private archive. No remote Cloudflare resources were changed, and nothing has been pushed, merged or deployed.

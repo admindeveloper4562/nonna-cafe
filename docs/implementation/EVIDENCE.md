@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.4
+Document version: 0.2.6
 Updated: 2026-11-28
 
 ## Initial checkpoint
@@ -64,3 +64,17 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - The same scenario verified local manager review and replacement of an image referenced by a published CMS page and menu. Public projections switched to the approved-for-development derivative; the original stayed private and old references resolved through the guarded replacement projection.
 - Final build sizes: public entry 431.04 kB minified / 129.95 kB gzip; admin 222.00 kB / 46.90 kB gzip; on-demand public API 102.19 kB / 28.76 kB gzip; Worker 554.96 kB / 109.02 kB gzip. No chunk-size warning was emitted.
 - Application version remains 0.1.0 unreleased. Owner publication acceptance, production identity/MFA, staging, hosted GitHub Actions, physical iPad operation, restore drill and production deployment remain unverified or unauthorized.
+
+## Phase 4 local 0.6.0 qualification
+
+- Local implementation checkpoint: `33c3284e3da5e3847939a1faaf787518f9148363` on `feature/INIT-001-engineering-foundation`; repository records are updated in a separate follow-up commit.
+- `npm run check` passed on 2026-11-28: all 12 immutable baseline documents and the 60-asset public media manifest verified; ESLint, Worker types and TypeScript passed; 15 unit tests across 6 files and 20 serial Playwright tests passed; production build passed.
+- The isolated Playwright server uses disposable local D1/R2 fixtures. The integrated reservation scenario covers request receipt and pending state, authorized zone allocation and confirmation, safe capacity/revision conflicts, arrival, feedback persistence, moderation and aggregate updates. It verifies synthetic outbox failure/retry without changing reservation state and denial of unauthorized mutations. The reservation API test verifies exact idempotent replay, conflicting-payload rejection, and that an expired token receives the same 404 as an unknown token.
+- Additional browser checks cover bilingual request/status pages, private feedback submission, formula-safe export, settings revisions and truthful unset values, synthetic user/session safeguards, admin reservation configuration, and staff operations at simulated 820×1180 portrait and 1366×1024 landscape viewports. These are viewport simulations, not physical iPad qualification.
+- Local D1 migrations 0001–0012 are applied; `npx wrangler d1 migrations list nonna-local --local` reported no migrations to apply. No remote D1 or R2 resource was accessed.
+- Public routes: `POST /api/v1/reservations`, `GET /api/v1/reservations/:token`, and `POST /api/v1/feedback`. Reservation status is a minimal no-store projection addressed by an expiring opaque token digest. Real reservation intake remains disabled outside local synthetic development. The notification adapter records synthetic delivery only.
+- Media remains 60 catalogued selected photographs, 291 responsive derivatives in local R2, and 374 verified archive checksums. The 0.6.0 suite does not need the private archive; masters and original uploads remain private and untracked.
+- Final measured production bundles: public entry 432.98 kB / 130.36 kB gzip; admin 273.15 / 55.97 kB; staff 13.33 / 3.69 kB; shared client chunk 110.49 / 30.64 kB; Worker 663.47 / 126.98 kB. Reservation and feedback route code, admin and staff code are split from the public entry. The public entry is 1.94 kB / 0.41 kB gzip above the 0.5.0 measurement (431.04 / 129.95 kB); keep this small increase visible for follow-up.
+- The existing visual captures are in `.local/evidence/phase3-2026-11-27/`; Phase 4 viewport operation is evidenced by `tests/e2e/reservation-operations.spec.ts`. No fresh screenshot set or physical iPad run was made.
+- The candidate history ahead of the verified `origin/main` baseline was scanned. No credential signatures, personal commit email, private photo/archive/database bytes or prohibited binary assets were found. Older history does include path-only workstation cache and private archive references; the current tracked tree no longer contains those paths. This is recorded as BLK-010; history was not rewritten.
+- Application version remains 0.1.0 unreleased. Restaurant-owner content/media approval, approved business facts and policies, production identity/MFA, staging, GitHub-hosted Actions, physical iPad acceptance, backup/restore and production deployment remain separate and unsatisfied gates.

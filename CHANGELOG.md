@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.3
+Document version: 0.2.4
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. The 0.2.0–0.6.0 entries below describe local-development milestone targets.
 
@@ -38,8 +38,10 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 
 ### Target 0.6.0 — restaurant operations platform
 
-- In progress: reservation requests and status lookup, capacity-safe staff operations, administration workflows, synthetic notification delivery, customer feedback, restaurant settings and user management.
-- Real reservation intake, restaurant policies, customer communications and production identity remain disabled pending approved configuration and infrastructure gates.
+- Qualified locally on 2026-11-28: persistent reservation requests/status, guarded state transitions and capacity allocation, staff and admin operations, synthetic notification outbox/retry, private customer feedback and moderation, revisioned restaurant settings, and local user/session management.
+- The integrated synthetic flow covers request → pending → allocation/confirmation → arrival → feedback, plus duplicate, authorization, capacity and failed-notification recovery. Local D1 migrations 0001–0012, 15 unit tests, 20 browser tests and production build passed.
+- Public entry is 432.98 kB / 130.36 kB gzip, 1.94 / 0.41 kB above the 0.5.0 measurement; operations and route code is separately split. This small increase is retained and recorded for follow-up.
+- Real reservation intake, restaurant policies, customer communications and production identity remain disabled pending approved configuration and infrastructure gates. Application version remains 0.1.0 unreleased.
 
 ## 0.1.0 — 2026-11-27 — local checkpoint
 
