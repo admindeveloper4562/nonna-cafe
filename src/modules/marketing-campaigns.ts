@@ -7,11 +7,13 @@ import {
   CampaignDraftInputSchema,
   CampaignEditInputSchema,
   CampaignWorkflowInputSchema,
+  AnalyticsFunnelQuerySchema,
   MarketingOverviewSchema,
   type AdminCampaign,
   type CampaignDraftInput,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, type RequestContext, type RequestEnvironment, validCsrf } from "./auth";
+import { analyticsPeriod } from "../marketing/analytics-period";
 
 export const marketingCampaignsApi = new Hono<RequestEnvironment>();
 
@@ -38,23 +40,101 @@ const campaignSelect = `SELECT c.id, c.slug, c.objective, c.target_audience AS t
 marketingCampaignsApi.get("/marketing/overview", async (context) => {
   const access = await requireAccess(context, "campaigns:read");
   if (access instanceof Response) return access;
+  if (!hasCapability(access, "analytics:read")) return apiFailure(context, "FORBIDDEN", "This account cannot view marketing aggregates.", 403);
   const db = context.env.DB;
   if (!db) return unavailable(context);
+  const suppliedFrom = context.req.query("from");
+  const suppliedTo = context.req.query("to");
+  const range = suppliedFrom || suppliedTo ? { from: suppliedFrom, to: suppliedTo } : defaultOverviewRange();
+  const parsedRange = AnalyticsFunnelQuerySchema.safeParse(range);
+  if (!parsedRange.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid Bangkok date range of up to 93 days.", 400);
+  const { from, to } = parsedRange.data;
+  const window = analyticsPeriod(from, to);
   try {
-    const counts = await db.prepare(`SELECT COUNT(*) AS campaignCount,
-      SUM(status = 'draft') AS draftCount, SUM(status = 'approved') AS approvedCount,
-      SUM(status = 'active') AS activeCount, SUM(status = 'ended') AS endedCount
-      FROM campaigns`).first<{ campaignCount: number; draftCount: number | null; approvedCount: number | null; activeCount: number | null; endedCount: number | null }>();
+    const [campaignRows, contentRows, engagementRows, redemptionRows] = await Promise.all([
+      db.prepare(`SELECT is_synthetic AS synthetic, COUNT(*) AS total,
+        SUM(status = 'draft') AS draft, SUM(status = 'approved') AS approved,
+        SUM(status = 'active') AS active, SUM(status = 'ended') AS ended
+        FROM campaigns WHERE start_at < ? AND end_at >= ? GROUP BY is_synthetic`)
+        .bind(window.endUtc, window.startUtc).all<OverviewCampaignRow>(),
+      db.prepare(`SELECT is_synthetic AS synthetic, COUNT(*) AS total,
+        SUM(status = 'draft') AS draft, SUM(status = 'review') AS review,
+        SUM(status = 'approved') AS approved, SUM(status = 'published') AS published
+        FROM content_calendar WHERE scheduled_at >= ? AND scheduled_at < ? GROUP BY is_synthetic`)
+        .bind(window.startUtc, window.endUtc).all<OverviewContentRow>(),
+      db.prepare(`SELECT is_synthetic AS synthetic,
+        SUM(event_name = 'campaign_link_visit') AS campaignLinkOpens,
+        SUM(event_name = 'qr_code_visit') AS qrCodeOpens
+        FROM analytics_events WHERE provenance = 'server_redirect' AND received_at >= ? AND received_at < ?
+        AND event_name IN ('campaign_link_visit', 'qr_code_visit') GROUP BY is_synthetic`)
+        .bind(window.startUtc, window.endUtc).all<OverviewEngagementRow>(),
+      db.prepare(`SELECT campaign.is_synthetic AS synthetic, COUNT(*) AS total
+        FROM redemptions redemption JOIN vouchers voucher ON voucher.id = redemption.voucher_id
+        JOIN campaigns campaign ON campaign.id = voucher.campaign_id
+        WHERE redemption.redeemed_at >= ? AND redemption.redeemed_at < ? GROUP BY campaign.is_synthetic`)
+        .bind(window.startUtc, window.endUtc).all<OverviewRedemptionRow>(),
+    ]);
+    const syntheticCampaigns = campaignRows.results.find((row) => row.synthetic === 1);
+    const otherCampaigns = campaignRows.results.find((row) => row.synthetic === 0);
+    const syntheticContent = contentRows.results.find((row) => row.synthetic === 1);
+    const otherContent = contentRows.results.find((row) => row.synthetic === 0);
+    const syntheticEngagement = engagementRows.results.find((row) => row.synthetic === 1);
+    const otherEngagement = engagementRows.results.find((row) => row.synthetic === 0);
+    const syntheticRedemptions = redemptionRows.results.find((row) => row.synthetic === 1)?.total ?? 0;
+    const nonSyntheticRedemptions = redemptionRows.results.find((row) => row.synthetic === 0)?.total ?? 0;
     context.header("Cache-Control", "no-store");
     return context.json(MarketingOverviewSchema.parse({
-      campaignCount: counts?.campaignCount ?? 0, draftCount: counts?.draftCount ?? 0,
-      approvedCount: counts?.approvedCount ?? 0, activeCount: counts?.activeCount ?? 0,
-      endedCount: counts?.endedCount ?? 0,
+      period: { from, to, timeZone: "Asia/Bangkok" },
+      campaigns: {
+        total: count(syntheticCampaigns?.total) + count(otherCampaigns?.total),
+        draft: count(syntheticCampaigns?.draft) + count(otherCampaigns?.draft),
+        approved: count(syntheticCampaigns?.approved) + count(otherCampaigns?.approved),
+        active: count(syntheticCampaigns?.active) + count(otherCampaigns?.active),
+        ended: count(syntheticCampaigns?.ended) + count(otherCampaigns?.ended),
+        synthetic: count(syntheticCampaigns?.total), nonSynthetic: count(otherCampaigns?.total),
+      },
+      content: {
+        total: count(syntheticContent?.total) + count(otherContent?.total),
+        draft: count(syntheticContent?.draft) + count(otherContent?.draft),
+        review: count(syntheticContent?.review) + count(otherContent?.review),
+        approved: count(syntheticContent?.approved) + count(otherContent?.approved),
+        published: count(syntheticContent?.published) + count(otherContent?.published),
+        synthetic: count(syntheticContent?.total), nonSynthetic: count(otherContent?.total),
+      },
+      engagement: {
+        campaignLinkOpens: count(syntheticEngagement?.campaignLinkOpens) + count(otherEngagement?.campaignLinkOpens),
+        qrCodeOpens: count(syntheticEngagement?.qrCodeOpens) + count(otherEngagement?.qrCodeOpens),
+        campaignLinkOpensSynthetic: count(syntheticEngagement?.campaignLinkOpens),
+        campaignLinkOpensNonSynthetic: count(otherEngagement?.campaignLinkOpens),
+        qrCodeOpensSynthetic: count(syntheticEngagement?.qrCodeOpens),
+        qrCodeOpensNonSynthetic: count(otherEngagement?.qrCodeOpens),
+      },
+      redemptions: {
+        total: count(syntheticRedemptions) + count(nonSyntheticRedemptions),
+        synthetic: count(syntheticRedemptions), nonSynthetic: count(nonSyntheticRedemptions),
+      },
+      campaignRevenue: { status: "unavailable", revenueSatang: null },
     }));
   } catch {
     return unavailable(context);
   }
 });
+
+type OverviewCampaignRow = { synthetic: number; total: number; draft: number | null; approved: number | null; active: number | null; ended: number | null };
+type OverviewContentRow = { synthetic: number; total: number; draft: number | null; review: number | null; approved: number | null; published: number | null };
+type OverviewEngagementRow = { synthetic: number; campaignLinkOpens: number | null; qrCodeOpens: number | null };
+type OverviewRedemptionRow = { synthetic: number; total: number };
+
+function count(value: number | null | undefined) { return value == null ? 0 : Number(value); }
+
+function defaultOverviewRange() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date());
+  const part = (type: "year" | "month" | "day") => parts.find((item) => item.type === type)?.value ?? "";
+  const to = `${part("year")}-${part("month")}-${part("day")}`;
+  const from = new Date(Date.parse(`${to}T00:00:00.000Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
+  return { from, to };
+}
 
 marketingCampaignsApi.get("/campaigns", async (context) => {
   const access = await requireAccess(context, "campaigns:read");

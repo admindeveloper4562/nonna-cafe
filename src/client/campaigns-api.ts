@@ -16,8 +16,9 @@ export async function getAdminCampaigns(): Promise<AdminCampaign[]> {
   return result.campaigns;
 }
 
-export function getMarketingOverview() {
-  return request("/marketing/overview", undefined, MarketingOverviewSchema);
+export function getMarketingOverview(from?: string, to?: string) {
+  const query = from && to ? `?${new URLSearchParams({ from, to })}` : "";
+  return request(`/marketing/overview${query}`, undefined, MarketingOverviewSchema);
 }
 
 export function createCampaign(input: CampaignDraftInput, session: AdminSession) {

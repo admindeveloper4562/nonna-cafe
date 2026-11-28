@@ -65,12 +65,32 @@ export const AdminCampaignRevisionsSchema = z.object({
   })),
 });
 export const MarketingOverviewSchema = z.object({
-  campaignCount: z.number().int().nonnegative(),
-  draftCount: z.number().int().nonnegative(),
-  approvedCount: z.number().int().nonnegative(),
-  activeCount: z.number().int().nonnegative(),
-  endedCount: z.number().int().nonnegative(),
+  period: z.object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    timeZone: z.literal("Asia/Bangkok"),
+  }),
+  campaigns: z.object({
+    total: z.number().int().nonnegative(), draft: z.number().int().nonnegative(),
+    approved: z.number().int().nonnegative(), active: z.number().int().nonnegative(), ended: z.number().int().nonnegative(),
+    synthetic: z.number().int().nonnegative(), nonSynthetic: z.number().int().nonnegative(),
+  }),
+  content: z.object({
+    total: z.number().int().nonnegative(), draft: z.number().int().nonnegative(),
+    review: z.number().int().nonnegative(), approved: z.number().int().nonnegative(), published: z.number().int().nonnegative(),
+    synthetic: z.number().int().nonnegative(), nonSynthetic: z.number().int().nonnegative(),
+  }),
+  engagement: z.object({
+    campaignLinkOpens: z.number().int().nonnegative(), campaignLinkOpensSynthetic: z.number().int().nonnegative(),
+    campaignLinkOpensNonSynthetic: z.number().int().nonnegative(), qrCodeOpens: z.number().int().nonnegative(),
+    qrCodeOpensSynthetic: z.number().int().nonnegative(), qrCodeOpensNonSynthetic: z.number().int().nonnegative(),
+  }),
+  redemptions: z.object({
+    total: z.number().int().nonnegative(), synthetic: z.number().int().nonnegative(), nonSynthetic: z.number().int().nonnegative(),
+  }),
+  campaignRevenue: z.object({ status: z.literal("unavailable"), revenueSatang: z.null() }),
 });
 
 export type CampaignDraftInput = z.infer<typeof CampaignDraftInputSchema>;
 export type AdminCampaign = z.infer<typeof AdminCampaignSchema>;
+export type MarketingOverview = z.infer<typeof MarketingOverviewSchema>;

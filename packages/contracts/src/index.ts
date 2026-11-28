@@ -126,7 +126,7 @@ export {
   CampaignWorkflowInputSchema,
   MarketingOverviewSchema,
 } from "./campaigns";
-export type { AdminCampaign, CampaignDraftInput } from "./campaigns";
+export type { AdminCampaign, CampaignDraftInput, MarketingOverview } from "./campaigns";
 export {
   CampaignLinkSourceSchema,
   CampaignLinkMediumSchema,

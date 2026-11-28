@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
-import { AdminCampaignSchema, CampaignChannelSchema, CampaignDraftInputSchema, type AdminCampaign, type AdminSession, type CampaignDraftInput } from "../../../packages/contracts/src";
+import { AdminCampaignSchema, CampaignChannelSchema, CampaignDraftInputSchema, type AdminCampaign, type AdminSession, type CampaignDraftInput, type MarketingOverview } from "../../../packages/contracts/src";
 import { createCampaign, getAdminCampaigns, getCampaignRevisions, getMarketingOverview, transitionCampaign } from "../../../src/client/campaigns-api";
 import { bahtToSatang, bangkokInputToUtc, defaultBangkokInput } from "../../../src/marketing/campaign-fields";
 import { VoucherManagement } from "./VoucherManagement";
@@ -29,7 +29,9 @@ function emptyForm(): FormState {
 export function MarketingWorkspace({ session }: { session: AdminSession }) {
   const [view, setView] = useState<"overview" | "campaigns" | "links">("overview");
   const [campaigns, setCampaigns] = useState<AdminCampaign[]>([]);
-  const [counts, setCounts] = useState<{ campaignCount: number; draftCount: number; approvedCount: number; activeCount: number; endedCount: number } | null>(null);
+  const [overview, setOverview] = useState<MarketingOverview | null>(null);
+  const [period, setPeriod] = useState({ from: "", to: "" });
+  const [overviewLoading, setOverviewLoading] = useState(true);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -37,18 +39,31 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
   const [history, setHistory] = useState<Record<string, Array<{ revision: number; state: string; createdAt: string }>>>({});
 
   async function refresh() {
-    const [items, overview] = await Promise.all([getAdminCampaigns(), getMarketingOverview()]);
+    const [items, summary] = await Promise.all([getAdminCampaigns(), getMarketingOverview(period.from || undefined, period.to || undefined)]);
     setCampaigns(items);
-    setCounts(overview);
+    setOverview(summary);
+    setPeriod(summary.period);
   }
 
   useEffect(() => {
     let active = true;
     void Promise.all([getAdminCampaigns(), getMarketingOverview()]).then(([items, overview]) => {
-      if (active) { setCampaigns(items); setCounts(overview); }
-    }).catch(() => { if (active) setError("โหลดข้อมูลแคมเปญไม่ได้ กรุณาลองอีกครั้ง"); });
+      if (active) { setCampaigns(items); setOverview(overview); setPeriod(overview.period); }
+    }).catch(() => { if (active) setError("โหลดข้อมูลการตลาดไม่ได้ กรุณาลองอีกครั้ง"); })
+      .finally(() => { if (active) setOverviewLoading(false); });
     return () => { active = false; };
   }, []);
+
+  async function applyOverviewPeriod(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setOverviewLoading(true); setError("");
+    try {
+      const result = await getMarketingOverview(period.from, period.to);
+      setOverview(result); setPeriod(result.period);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "ช่วงเวลานี้ใช้ไม่ได้ กรุณาตรวจสอบวันที่");
+    } finally { setOverviewLoading(false); }
+  }
 
   function patchForm(patch: Partial<FormState>) { setForm((current) => ({ ...current, ...patch })); }
   function patchTranslation(index: number, field: "title" | "description" | "offerTerms", value: string) {
@@ -116,14 +131,27 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
       </nav>
       {error && <p className="admin-alert" role="alert">{error}</p>}
       {message && <p className="admin-success" role="status">{message}</p>}
-      {view === "overview" && counts && (
+      {view === "overview" && (
         <div className="marketing-overview">
-          <p className="marketing-synthetic-note">ตัวเลขด้านล่างนับจากระเบียนที่บันทึกในฐานข้อมูลเครื่องนี้เท่านั้น ไม่ใช่ผลประกอบการจริง</p>
-          <div className="marketing-count-grid">
-            {[["แคมเปญทั้งหมด", counts.campaignCount], ["ฉบับร่าง", counts.draftCount], ["รอเริ่ม", counts.approvedCount], ["กำลังดำเนินการ", counts.activeCount]].map(([label, count]) => (
-              <article className="marketing-count-card" key={label}><span>{label}</span><strong>{count}</strong><small>ข้อมูลทดสอบในเครื่อง</small></article>
-            ))}
-          </div>
+          <p className="marketing-synthetic-note">สรุปจากระเบียนที่บันทึกในเครื่อง แยกข้อมูลสังเคราะห์ออกจากข้อมูลที่ไม่ได้ติดป้ายสังเคราะห์ ซึ่งยังไม่ถือว่าเป็นข้อมูลจริงที่ตรวจสอบแล้ว</p>
+          <form className="marketing-overview-period" onSubmit={(event) => void applyOverviewPeriod(event)}>
+            <label>ตั้งแต่<input type="date" required value={period.from} onChange={(event) => setPeriod((value) => ({ ...value, from: event.target.value }))} /></label>
+            <label>ถึง<input type="date" required value={period.to} onChange={(event) => setPeriod((value) => ({ ...value, to: event.target.value }))} /></label>
+            <span>วันที่ธุรกิจ · Asia/Bangkok · สูงสุด 93 วัน</span>
+            <button className="marketing-primary" type="submit" disabled={overviewLoading || !period.from || !period.to}>{overviewLoading ? "กำลังโหลด…" : "ใช้ช่วงวันที่"}</button>
+          </form>
+          {overviewLoading && <p className="marketing-empty" role="status">กำลังสรุประเบียนที่บันทึก…</p>}
+          {overview && !overviewLoading && <>
+            <div className="marketing-overview-grid">
+              <article className="marketing-count-card"><span>แคมเปญในช่วงนี้</span><strong>{overview.campaigns.total}</strong><small>ฉบับร่าง {overview.campaigns.draft} · อนุมัติ {overview.campaigns.approved} · เริ่มแล้ว {overview.campaigns.active} · จบ {overview.campaigns.ended}</small><small>สังเคราะห์ {overview.campaigns.synthetic} · ไม่ติดป้ายสังเคราะห์ {overview.campaigns.nonSynthetic}</small></article>
+              <article className="marketing-count-card"><span>เนื้อหาในปฏิทิน</span><strong>{overview.content.total}</strong><small>ฉบับร่าง {overview.content.draft} · รอตรวจ {overview.content.review} · อนุมัติ {overview.content.approved} · บันทึกว่าเผยแพร่ {overview.content.published}</small><small>สังเคราะห์ {overview.content.synthetic} · ไม่ติดป้ายสังเคราะห์ {overview.content.nonSynthetic}</small></article>
+              <article className="marketing-count-card"><span>เปิดลิงก์ติดตาม</span><strong>{overview.engagement.campaignLinkOpens}</strong><small>สังเคราะห์ {overview.engagement.campaignLinkOpensSynthetic} · ไม่ติดป้ายสังเคราะห์ {overview.engagement.campaignLinkOpensNonSynthetic}</small></article>
+              <article className="marketing-count-card"><span>เปิดลิงก์ QR</span><strong>{overview.engagement.qrCodeOpens}</strong><small>สังเคราะห์ {overview.engagement.qrCodeOpensSynthetic} · ไม่ติดป้ายสังเคราะห์ {overview.engagement.qrCodeOpensNonSynthetic} · ไม่ใช่จำนวนผู้เข้าร้าน</small></article>
+              <article className="marketing-count-card"><span>การแลกใช้คูปอง</span><strong>{overview.redemptions.total}</strong><small>สังเคราะห์ {overview.redemptions.synthetic} · ไม่ติดป้ายสังเคราะห์ {overview.redemptions.nonSynthetic}</small></article>
+              <article className="marketing-outcome-card"><span>รายได้ที่ระบุแคมเปญ</span><strong>ยังไม่มีข้อมูล</strong><small>ยังไม่มีวิธีระบุรายได้ต่อแคมเปญที่ผ่านการตรวจสอบ · ค่านี้ไม่ใช่ศูนย์</small></article>
+            </div>
+            <p className="marketing-measurement-note">การเปิดลิงก์ไม่ยืนยันผู้เข้าชมหรือผู้มาใช้บริการ การแลกคูปองไม่ยืนยันยอดขาย และข้อมูลที่ไม่ได้ติดป้ายสังเคราะห์ไม่ได้รับรองว่าเป็นข้อมูลจริง</p>
+          </>}
           <button className="marketing-primary" type="button" onClick={() => setView("campaigns")}>เปิดแคมเปญ</button>
         </div>
       )}
