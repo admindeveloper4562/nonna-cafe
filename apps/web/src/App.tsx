@@ -550,7 +550,7 @@ function metadataFor(page: Page, locale: Locale) {
     home: copy[locale].homePageTitle,
     story: copy[locale].storyPage, menu: copy[locale].menuPage, experiences: copy[locale].experiencePage,
     gallery: copy[locale].galleryPage, reservations: copy[locale].reservationsPage, feedback: copy[locale].feedbackPage,
-    promotions: copy[locale].promotionsPage, events: copy[locale].eventsPage, journal: copy[locale].journalPage, visit: copy[locale].visitPage,
+    promotions: copy[locale].navPromotions, events: copy[locale].eventsPage, journal: copy[locale].journalPage, visit: copy[locale].visitPage,
     contact: copy[locale].contactPage, privacy: copy[locale].privacyPage, terms: copy[locale].termsPage,
     "not-found": copy[locale].notFoundTitle,
   };

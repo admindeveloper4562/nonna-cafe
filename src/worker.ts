@@ -12,6 +12,7 @@ import { usersAdminApi } from "./modules/users-admin";
 import { marketingCampaignsApi } from "./modules/marketing-campaigns";
 import { marketingCalendarApi } from "./modules/marketing-calendar";
 import { marketingVouchersApi } from "./modules/marketing-vouchers";
+import { campaignLinksApi, campaignLinkRedirectApi } from "./modules/campaign-links";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -56,7 +57,9 @@ app.route("/api/v1/auth", authApi);
 app.route("/api/v1/admin", adminApi);
 app.route("/api/v1/admin", marketingCampaignsApi);
 app.route("/api/v1/admin", marketingCalendarApi);
+app.route("/api/v1/admin", campaignLinksApi);
 app.route("/api/v1", marketingVouchersApi);
+app.route("/r", campaignLinkRedirectApi);
 app.route("/api/v1", reservationApi);
 app.route("/api/v1", feedbackNotificationApi);
 app.route("/api/v1", businessSettingsApi);

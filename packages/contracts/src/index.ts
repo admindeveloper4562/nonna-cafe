@@ -108,6 +108,21 @@ export {
   MarketingOverviewSchema,
 } from "./campaigns";
 export type { AdminCampaign, CampaignDraftInput } from "./campaigns";
+export {
+  CampaignLinkSourceSchema,
+  CampaignLinkMediumSchema,
+  CampaignLinkDestinationSchema,
+  CampaignLinkContentIdSchema,
+  CampaignLinkFieldsSchema,
+  CampaignLinkCreateInputSchema,
+  CampaignLinkStateSchema,
+  CampaignLinkStateInputSchema,
+  AdminCampaignLinkSchema,
+  AdminCampaignLinksSchema,
+  CampaignLinkMutationSchema,
+  CampaignLinkStateResultSchema,
+} from "./campaign-links";
+export type { CampaignLinkCreateInput, AdminCampaignLink } from "./campaign-links";
 export { AdminVoucherSchema, AdminVouchersSchema, VoucherCodeInputSchema, VoucherIssueInputSchema, VoucherIssueResultSchema, VoucherStateInputSchema, VoucherStateResultSchema, VoucherVerifyInputSchema, VoucherVerificationSchema, VoucherRedeemInputSchema, VoucherRedemptionReceiptSchema, PublicPromotionsSchema } from "./vouchers";
 export {
   CalendarContentTypeSchema,

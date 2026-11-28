@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { AdminCampaignSchema, CampaignChannelSchema, CampaignDraftInputSchema, type AdminCampaign, type AdminSession, type CampaignDraftInput } from "../../../packages/contracts/src";
 import { createCampaign, getAdminCampaigns, getCampaignRevisions, getMarketingOverview, transitionCampaign } from "../../../src/client/campaigns-api";
 import { bahtToSatang, bangkokInputToUtc, defaultBangkokInput } from "../../../src/marketing/campaign-fields";
 import { VoucherManagement } from "./VoucherManagement";
 import "./marketing.css";
+
+const CampaignLinks = lazy(() => import("./CampaignLinks").then((module) => ({ default: module.CampaignLinks })));
 
 const channelLabels = {
   facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", line: "LINE",
@@ -25,7 +27,7 @@ function emptyForm(): FormState {
 }
 
 export function MarketingWorkspace({ session }: { session: AdminSession }) {
-  const [view, setView] = useState<"overview" | "campaigns">("overview");
+  const [view, setView] = useState<"overview" | "campaigns" | "links">("overview");
   const [campaigns, setCampaigns] = useState<AdminCampaign[]>([]);
   const [counts, setCounts] = useState<{ campaignCount: number; draftCount: number; approvedCount: number; activeCount: number; endedCount: number } | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -110,6 +112,7 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
       <nav className="marketing-tabs" aria-label="ส่วนงานการตลาด">
         <button type="button" aria-pressed={view === "overview"} onClick={() => setView("overview")}>ภาพรวม</button>
         <button type="button" aria-pressed={view === "campaigns"} onClick={() => setView("campaigns")}>แคมเปญ</button>
+        <button type="button" aria-pressed={view === "links"} onClick={() => setView("links")}>ลิงก์ติดตามและ QR</button>
       </nav>
       {error && <p className="admin-alert" role="alert">{error}</p>}
       {message && <p className="admin-success" role="status">{message}</p>}
@@ -170,6 +173,7 @@ export function MarketingWorkspace({ session }: { session: AdminSession }) {
           </form>
         </div>
       )}
+      {view === "links" && <Suspense fallback={<p role="status">กำลังเปิดเครื่องมือลิงก์…</p>}><CampaignLinks session={session} /></Suspense>}
     </section>
   );
 }

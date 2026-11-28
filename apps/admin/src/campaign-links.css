@@ -1,0 +1,31 @@
+/* Generated using AppDeploy UI skill */
+.campaign-links { max-width: 82rem; }
+.campaign-links__layout { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; align-items: start; gap: 1rem; }
+.campaign-links__form, .campaign-links__qr, .campaign-links__list { min-width: 0; padding: clamp(.9rem, 2vw, 1.35rem); border: 1px solid #ded6c6; border-radius: .5rem; background: #fcfaf5; }
+.campaign-links__form { display: grid; gap: .85rem; }
+.campaign-links__form h3, .campaign-links__list h3 { margin: 0; color: #263b2a; font-family: "Noto Serif Thai", serif; font-size: 1.2rem; }
+.campaign-links__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.campaign-links__form label { display: grid; min-width: 0; gap: .3rem; color: #374537; font-size: .82rem; font-weight: 650; }
+.campaign-links__form input, .campaign-links__form select { width: 100%; min-height: 2.85rem; padding: .55rem .65rem; border: 1px solid #aaa998; border-radius: .3rem; background: #fff; color: #263b2a; font: inherit; }
+.campaign-links__form small { color: #665f51; font-size: .7rem; font-weight: 400; }
+.campaign-links__notice { margin: 0; padding: .7rem .85rem; border-left: 3px solid #9b5b38; background: #f4eddf; color: #4a463d; font-size: .82rem; }
+.campaign-links__qr { display: grid; justify-items: center; gap: .65rem; text-align: center; }
+.campaign-links__qr img { display: block; width: min(100%, 14rem); height: auto; image-rendering: pixelated; }
+.campaign-links__qr p { overflow-wrap: anywhere; margin: 0; color: #4a463d; font-size: .72rem; }
+.campaign-links__download, .campaign-links__actions button { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; padding: .55rem .8rem; border: 1px solid #82934e; border-radius: .3rem; background: #263b2a; color: #fff; font: inherit; font-size: .8rem; font-weight: 650; text-decoration: none; cursor: pointer; }
+.campaign-links__list { margin-top: 1rem; }
+.campaign-links__list h3 { display: flex; justify-content: space-between; margin-bottom: .65rem; }
+.campaign-links__list h3 span { color: #6d695e; font-family: "IBM Plex Sans Thai", sans-serif; font-size: .8rem; }
+.campaign-links__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .65rem 1rem; padding: 1rem 0; border-top: 1px solid #e3ddcf; }
+.campaign-links__item h4 { margin: .1rem 0 .25rem; color: #263b2a; font-family: "Noto Serif Thai", serif; font-size: 1rem; }
+.campaign-links__item p:not(.admin-kicker) { margin: .15rem 0; color: #5c5a50; font-size: .8rem; }
+.campaign-links__item code { overflow-wrap: anywhere; color: #394b32; font-size: .72rem; }
+.campaign-links__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .45rem; }
+.campaign-links__actions button { background: #fff; color: #263b2a; }
+.campaign-links__actions button:disabled { opacity: .5; cursor: not-allowed; }
+.campaign-links button:focus-visible, .campaign-links a:focus-visible, .campaign-links input:focus-visible, .campaign-links select:focus-visible { outline: 3px solid #9b5b38; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .campaign-links__layout { grid-template-columns: minmax(0, 1fr); }
+  .campaign-links__qr { grid-row: 2; }
+  .campaign-links__fields { grid-template-columns: minmax(0, 1fr); }
+}
