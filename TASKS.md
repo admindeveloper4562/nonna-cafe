@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.8
+Document version: 0.2.10
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -16,12 +16,12 @@ Specification baseline: 0.1.0 (immutable)
 | WP-02 | Public UI, design system, multilingual content, APIs and menu | DESIGN-001–003, WEB-001–006, MENU-001, API-001, I18N-001, SEO-001 |
 | WP-03 | Persistent content, CMS, menu administration and rights-managed media | DATA-001, ADMIN-001, CMS-001, MENU-002–003, MEDIA-001–006; local browser upload/replacement is qualified, owner publication remains gated |
 | WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002; local workflows functionally verified |
-| WP-05 | Campaign/content planner, attribution, reporting | Deferred beyond this visual and engineering milestone |
-| WP-06 | Hardening, QA, performance, backup/restore, deployment and iPad runbook | QA-001–004, PERF-001; GitHub workflow execution, restore drill and physical iPad acceptance remain open |
+| WP-05 | Campaigns, content planning/production, promotions, attribution, analytics, BI and reporting | MKT-001–007, BI-001–007; registered for 0.7.0–0.8.0 and in progress |
+| WP-06 | Hardening, QA, cloud handover, backup/restore, deployment and iPad runbook | QA-001–004, PERF-001, CLOUD-001; hosted CI, sync authorization, restore drill and physical iPad acceptance remain open |
 
 ## Active execution order
 
-The registry records 46 completed local implementation tasks with dependencies, acceptance criteria, requirements and evidence. Milestones 0.2.0–0.6.0 are qualified locally; WP-06 remains in progress for hosted CI, backup/restore and physical iPad residual gates. The application remains 0.1.0 unreleased.
+The registry contains 61 task IDs: 47 complete, 12 not started and 2 in progress (MKT-003 and CLOUD-001). Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress. The application remains 0.1.0 unreleased.
 
 ## Current evidence and owner gates
 
@@ -31,7 +31,7 @@ The registry records 46 completed local implementation tasks with dependencies, 
 - Restaurant-owner publication acceptance, venue accuracy, individual-image restrictions, menu and contact details remain separate gates.
 - The bilingual menu, typed APIs, local D1 workflows, RBAC, CMS, category authoring/publication, rights-aware media, browser upload/retry/cancel and reviewed replacement (`MEDIA-006`) are implemented and locally verified.
 - The 0.2.0–0.6.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, backup/restore and deployment remain separate gates.
-- `origin` currently exposes only `main`; no remote `develop` exists. `gh auth status` exits successfully, but the GitHub repository API returns HTTP 401. Branch synchronization and PR creation remain unauthorized and unperformed.
+- `origin` currently exposes only `main`; no remote `develop` exists. `gh auth status` and read-only repository API access now succeed. Branch synchronization and PR creation remain unauthorized and unperformed.
 - A scan of the candidate history ahead of `origin/main` found no credential signatures, database files, photo/archive bytes or prohibited binary assets. Older commits do contain path-only workstation cache and private archive references; current files are sanitized, and BLK-010 records the history review before any push.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: complete the local backup/restore drill and operations runbook; then verify hosted CI after authorized branch synchronization. Physical iPad and owner publication acceptance remain separate gates.
+- Next dependency-ready work: implement the Asia/Bangkok content calendar, then continue the content studio and promotion workflows. CLOUD-001 remains read-only; no push is authorized.

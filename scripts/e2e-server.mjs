@@ -18,7 +18,7 @@ for (const fixture of ["0001-synthetic.sql", "0002-synthetic-menu.sql", "0003-se
   run(["d1", "execute", "nonna-local", "--local", "--persist-to", persistPath, `--file=migrations/fixtures/${fixture}`]);
 }
 
-const server = spawn(process.execPath, [vite, "--host", "127.0.0.1", "--port", "5174", "--strictPort"], {
+const server = spawn(process.execPath, [vite, "--host", "127.0.0.1", "--port", "5174", "--strictPort", "--bypass-lock"], {
   env: { ...process.env, NONNA_E2E: "true", NONNA_REQUIRE_LOCAL_MEDIA: "false" },
   stdio: "inherit",
 });

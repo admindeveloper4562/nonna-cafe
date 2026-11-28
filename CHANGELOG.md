@@ -1,8 +1,8 @@
 # Changelog
 
-Document version: 0.2.6
+Document version: 0.2.8
 
-Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. The 0.2.0–0.6.0 entries below describe local-development milestone targets.
+Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.6.0 are qualified locally; 0.7.0 and 0.8.0 are active targets.
 
 ## Unreleased development milestones
 
@@ -42,6 +42,17 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - The integrated synthetic flow covers request → pending → allocation/confirmation → arrival → feedback, plus duplicate, authorization, capacity and failed-notification recovery. Local D1 migrations 0001–0012, 15 unit tests, 20 browser tests and production build passed.
 - Closed `PERF-001`: Story, Experiences and Gallery now load on demand; the reduced-motion-aware CSS page entrance replaces the small route-motion wrapper. The final public entry is 426.10 kB / 128.17 kB gzip, within budget. Full local check passed with 15 unit and 20 browser tests; milestone 0.6.0 is qualified locally.
 - Real reservation intake, restaurant policies, customer communications and production identity remain disabled pending approved configuration and infrastructure gates. Application version remains 0.1.0 unreleased.
+
+### Target 0.7.0 — marketing studio and campaign operations
+
+- Added additive local campaign schema and bilingual campaign authoring, revision history, capability-protected approval/activation, guarded edits and persisted campaign overview. Focused API/UI browser and contract tests passed locally; external publishing and spending remain disabled.
+- Calendar, content production, promotions, vouchers, tracking and staff redemption remain in progress; milestone 0.7.0 is not yet qualified.
+- External publication, campaign spending and real financial promotions remain disabled pending owner authorization.
+
+### Target 0.8.0 — analytics and business intelligence
+
+- Phase 5 tasks BI-001–007 are registered. Analytics, financial entry, attribution, dashboards and reporting remain in progress and unqualified.
+- Synthetic, actual, estimated and projected records must remain distinct.
 
 ## 0.1.0 — 2026-11-27 — local checkpoint
 

@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.8
+Document version: 0.2.10
 Updated: 2026-11-28
 
 ## Initial checkpoint
@@ -79,3 +79,18 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - The candidate history ahead of the verified `origin/main` baseline was scanned. No credential signatures, personal commit email, private photo/archive/database bytes or prohibited binary assets were found. Older history does include path-only workstation cache and private archive references; the current tracked tree no longer contains those paths. This is recorded as BLK-010; history was not rewritten.
 - `PERF-001` is complete. The committed build and full check meet the public-entry budget while preserving the required routes and administration/staff code splitting; the reduced-motion-aware CSS entrance preserves restrained page transitions.
 - Application version remains 0.1.0 unreleased. Restaurant-owner content/media approval, approved business facts and policies, production identity/MFA, staging, GitHub-hosted Actions, physical iPad acceptance, backup/restore and production deployment remain separate and unsatisfied gates.
+
+## Phase 5 implementation start
+
+- Registry version 0.2.9 adds MKT-001–007, BI-001–007 and CLOUD-001. Existing local qualification through 0.6.0 is preserved; 0.7.0 and 0.8.0 remain in progress.
+- Read-only GitHub review on 2026-11-28 confirms `gh auth status` and repository API access succeed. The public origin exposes only `main`; `develop` returns 404. No push or remote branch creation was attempted or authorized.
+- Frozen NONNA-SPEC-10 content pillars, series, audiences, budgets and targets remain proposed until supported by owner-approved evidence. Phase 5 scope reconciliation is recorded in `decisions/DEC-002-phase5-scope-reconciliation-v0.1.0.md`.
+
+## Phase 5 campaign checkpoint — 2026-11-28
+
+- Applied additive migration `0013_campaigns.sql` to local D1 only. No remote Cloudflare resource was accessed.
+- MKT-002: campaign authoring persists bilingual drafts, channels, UTC schedule, nullable satang budget, actor, audit and revisions. Manager approval and activation are server-checked; optimistic revisions reject stale edits.
+- `tests/unit/campaign-contract.test.ts` and `tests/unit/campaign-fields.test.ts`: 5 passed. `tests/e2e/marketing-campaigns.spec.ts`: 1 passed, including concurrent stale edits (one accepted, one conflict), role denial, manager approval and activation.
+- `npm run lint`, `npm run typecheck`, and `npm run verify:baseline` passed. Baseline verifier confirmed all 12 frozen documents.
+- Existing development server was left running. `scripts/e2e-server.mjs` uses Vite `--bypass-lock` so the isolated 5174 E2E server can run alongside it.
+- Campaign activation is local workflow state only; no external publication or budget commitment occurs. MKT-003 remains active work; 0.7.0 is not qualified.

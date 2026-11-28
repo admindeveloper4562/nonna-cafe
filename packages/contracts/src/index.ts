@@ -95,3 +95,16 @@ export {
 export type { RestaurantSettings, AdminRestaurantSettings, PublicRestaurantSettings } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
+export {
+  AdminCampaignSchema,
+  AdminCampaignsResponseSchema,
+  AdminCampaignMutationSchema,
+  AdminCampaignRevisionsSchema,
+  CampaignChannelSchema,
+  CampaignStatusSchema,
+  CampaignDraftInputSchema,
+  CampaignEditInputSchema,
+  CampaignWorkflowInputSchema,
+  MarketingOverviewSchema,
+} from "./campaigns";
+export type { AdminCampaign, CampaignDraftInput } from "./campaigns";

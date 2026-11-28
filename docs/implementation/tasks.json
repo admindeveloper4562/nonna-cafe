@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.2.8",
+  "registryVersion": "0.2.10",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.6.0",
+  "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-11-28",
   "workPackages": [
@@ -91,11 +91,26 @@
     {
       "id": "WP-05",
       "name": "Campaigns and reporting",
-      "scope": "Campaign/content planner, attribution and reporting",
-      "status": "deferred",
-      "tasks": [],
+      "scope": "Campaigns, content planning/production, promotions, attribution, analytics, business intelligence and reporting",
+      "status": "in_progress",
+      "tasks": [
+        "MKT-001",
+        "MKT-002",
+        "MKT-003",
+        "MKT-004",
+        "MKT-005",
+        "MKT-006",
+        "MKT-007",
+        "BI-001",
+        "BI-002",
+        "BI-003",
+        "BI-004",
+        "BI-005",
+        "BI-006",
+        "BI-007"
+      ],
       "residualScope": [
-        "Campaign planning, attribution and reporting remain outside this milestone"
+        "Phase 5 tasks are unqualified and in progress; external publication and owner approval remain separate gates"
       ]
     },
     {
@@ -108,12 +123,14 @@
         "QA-002",
         "QA-003",
         "QA-004",
-        "PERF-001"
+        "PERF-001",
+        "CLOUD-001"
       ],
       "residualScope": [
         "GitHub-hosted workflow execution",
         "Physical iPad acceptance",
-        "Backup/restore drill and operations runbook"
+        "Backup/restore drill and operations runbook",
+        "Explicit authorization for GitHub synchronization"
       ]
     }
   ],
@@ -1196,9 +1213,349 @@
         "Story, Experiences and Gallery are on-demand; admin/staff and reservation/feedback modules remain split. Navigation and reduced-motion checks passed.",
         "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
+    },
+    {
+      "id": "MKT-001",
+      "workPackage": "WP-05",
+      "title": "Marketing overview",
+      "status": "not_started",
+      "dependsOn": [
+        "MKT-002",
+        "MKT-003",
+        "MKT-005",
+        "BI-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.01, 10.22–10.25",
+        "Phase 5 §§6, 30"
+      ],
+      "acceptance": [
+        "Dashboard values come from bounded persisted records; synthetic data is visibly labelled and unknown business values remain unavailable."
+      ],
+      "evidence": [
+        "Phase 5 implementation in progress; evidence will be added after focused verification."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-002",
+      "workPackage": "WP-05",
+      "title": "Campaign persistence, authoring and approval",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §02.20",
+        "NONNA-SPEC-04 T13",
+        "NONNA-SPEC-05 §05.15",
+        "NONNA-SPEC-10 §§10.17–10.23"
+      ],
+      "acceptance": [
+        "Unique slug, Thai and English content, UTC date interval, channels, nullable integer-satang budget, owner, revisions and audit persist locally.",
+        "Only authorized roles approve and activate; stale revisions, duplicate slugs and invalid transitions fail without partial change.",
+        "Local campaign activation never publishes externally or spends money."
+      ],
+      "evidence": [
+        "migrations/0013_campaigns.sql applied locally; campaign and bilingual translation tables, channel validation, revisions and manager approval permissions verified.",
+        "GET /api/v1/admin/campaigns, GET /api/v1/admin/marketing/overview, POST /api/v1/admin/campaigns, PUT /api/v1/admin/campaigns/:id, guarded approve/activate/end transitions and revision history implemented in src/modules/marketing-campaigns.ts.",
+        "tests/e2e/marketing-campaigns.spec.ts passed: draft persistence, concurrent stale edit (one 200/one 409), marketing approval denial, manager approval, stale transition conflict, activation and persisted overview.",
+        "tests/unit/campaign-contract.test.ts and campaign-fields.test.ts: 5 passed; npm run lint, npm run typecheck and npm run verify:baseline passed."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-003",
+      "workPackage": "WP-05",
+      "title": "Content calendar and editorial settings",
+      "status": "in_progress",
+      "dependsOn": [
+        "MKT-002",
+        "CMS-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.04–10.16",
+        "NONNA-SPEC-11 §11.11"
+      ],
+      "acceptance": [
+        "Month, week and list views use Asia/Bangkok time, bounded records and touch-accessible non-drag scheduling controls.",
+        "Thai-first drafts, channel/campaign filters, assigned owner and approval/history are persisted; external auto-publication stays disabled."
+      ],
+      "evidence": [
+        "Implementation started after campaign persistence and CMS dependencies qualified locally."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-004",
+      "workPackage": "WP-05",
+      "title": "Content production studio",
+      "status": "not_started",
+      "dependsOn": [
+        "MKT-003",
+        "MEDIA-004",
+        "MEDIA-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.03–10.16",
+        "NONNA-SPEC-08 §§08.17, 08.22"
+      ],
+      "acceptance": [
+        "Thai/English captions, hooks, CTA, hashtags, series, campaign and approved media are revisioned and role-reviewed.",
+        "Platform previews, copy, download and package export preserve image rights and publication status; no external AI or publisher is activated."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-005",
+      "workPackage": "WP-05",
+      "title": "Promotions and vouchers",
+      "status": "not_started",
+      "dependsOn": [
+        "MKT-002",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §§02.10, 02.21",
+        "NONNA-SPEC-05 §05.16",
+        "NONNA-SPEC-08 §08.15"
+      ],
+      "acceptance": [
+        "Promotion terms, validity and limits remain draft until authorized approval; money uses integer satang.",
+        "Voucher codes are securely represented, single-use/capped redemption is guarded and duplicate or concurrent attempts fail safely.",
+        "Synthetic offers cannot become real public discounts without owner approval."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-006",
+      "workPackage": "WP-05",
+      "title": "Campaign links and QR codes",
+      "status": "not_started",
+      "dependsOn": [
+        "MKT-002",
+        "CMS-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 T13",
+        "NONNA-SPEC-09 §09.16",
+        "NONNA-SPEC-10 §10.22"
+      ],
+      "acceptance": [
+        "Allowlisted destinations produce stable UTM URLs and locally generated, downloadable QR codes.",
+        "Open redirects and personal data in URLs are rejected; link visits are not represented as verified visits."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-007",
+      "workPackage": "WP-05",
+      "title": "Staff voucher redemption",
+      "status": "not_started",
+      "dependsOn": [
+        "MKT-005",
+        "STAFF-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-05 §05.16",
+        "NONNA-SPEC-09 §09.17",
+        "NONNA-SPEC-08 §08.15"
+      ],
+      "acceptance": [
+        "Touch-first staff verification enforces server capability, approval, expiry, limits and idempotency.",
+        "Concurrent redemption leaves at most one eligible redemption and appends auditable records."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-001",
+      "workPackage": "WP-05",
+      "title": "Privacy-conscious first-party analytics",
+      "status": "not_started",
+      "dependsOn": [
+        "MKT-006",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §02.22",
+        "NONNA-SPEC-04 T15",
+        "NONNA-SPEC-05 §05.17",
+        "NONNA-SPEC-08 §08.22"
+      ],
+      "acceptance": [
+        "Allowlisted bounded events are validated, server-timestamped, deduplicated and rate-limited without raw contacts, fingerprinting or full PII-bearing URLs.",
+        "Tracking can be disabled; authoritative reservation, arrival and redemption events originate only from server mutations."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-002",
+      "workPackage": "WP-05",
+      "title": "Defined customer conversion funnel",
+      "status": "not_started",
+      "dependsOn": [
+        "BI-001",
+        "RES-003",
+        "MKT-007"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.22, 10.25",
+        "NONNA-SPEC-11 §11.13"
+      ],
+      "acceptance": [
+        "Reports separate visits, engagement, requests, confirmations, arrivals, redemptions and transactions; unmatched stages remain unlinked aggregates.",
+        "Denominators, date windows, zero and missing data states are explicit."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-003",
+      "workPackage": "WP-05",
+      "title": "Daily financial records and CSV import",
+      "status": "not_started",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §02.23",
+        "NONNA-SPEC-04 T16",
+        "NONNA-SPEC-10 §§10.24–10.25"
+      ],
+      "acceptance": [
+        "Role-authorized manual entry/import records ICT business date, provenance, completeness, approval and revision; missing stays null.",
+        "CSV preview validates schema, duplicates, integer-satang amounts and formula-safe errors before guarded commit.",
+        "Actual, imported, estimated, projected and synthetic values remain distinct."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-004",
+      "workPackage": "WP-05",
+      "title": "Campaign attribution and reconciliation",
+      "status": "not_started",
+      "dependsOn": [
+        "BI-001",
+        "BI-002",
+        "BI-003",
+        "MKT-006",
+        "MKT-007"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.22–10.25",
+        "NONNA-SPEC-05 §05.19"
+      ],
+      "acceptance": [
+        "Document attribution windows, source precedence and conflicts; associate eligible evidence once.",
+        "Attributed revenue is distinct from total revenue, estimated incrementality and causal contribution."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-005",
+      "workPackage": "WP-05",
+      "title": "Business intelligence dashboard",
+      "status": "not_started",
+      "dependsOn": [
+        "BI-002",
+        "BI-003",
+        "BI-004"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.24–10.27",
+        "NONNA-SPEC-04 T17",
+        "NONNA-SPEC-08 §08.22"
+      ],
+      "acceptance": [
+        "Bounded aggregate queries drive accessible KPI, trend, comparison, funnel, campaign and feedback views with source/definition/data-completeness labels.",
+        "Missing data and unlinked totals are explicit; charts include table alternatives and remain outside public bundles."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-006",
+      "workPackage": "WP-05",
+      "title": "Financial calculation and scenario planning",
+      "status": "not_started",
+      "dependsOn": [
+        "BI-003",
+        "BI-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.25–10.27",
+        "NONNA-SPEC-04 T17"
+      ],
+      "acceptance": [
+        "Validated calculations use integer-satang inputs and safe precision; zero denominators return unavailable.",
+        "Conservative/base/optimistic assumptions are kept separate from actual records and labelled as projections, never profit guarantees."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-007",
+      "workPackage": "WP-05",
+      "title": "Reports, exports and period comparison",
+      "status": "not_started",
+      "dependsOn": [
+        "BI-002",
+        "BI-003",
+        "BI-004",
+        "BI-005",
+        "BI-006"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 T17",
+        "NONNA-SPEC-05 §05.19",
+        "NONNA-SPEC-09 §09.17",
+        "NONNA-SPEC-11 §11.13"
+      ],
+      "acceptance": [
+        "Bounded daily, weekly, monthly, campaign, reservation, feedback and completeness reports reflect selected stored data.",
+        "Role-scoped CSV/print exports neutralize formula cells, exclude unnecessary contact data and preserve metric provenance."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "CLOUD-001",
+      "workPackage": "WP-06",
+      "title": "GitHub synchronization preparation and cloud readiness",
+      "status": "in_progress",
+      "dependsOn": [
+        "FOUNDATION-003",
+        "FOUNDATION-005",
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-11 §11.13",
+        "Phase 5 §27"
+      ],
+      "acceptance": [
+        "Verify remote, authentication availability, target branch, workflows and clean-clone synthetic setup without printing secrets.",
+        "Scan intended history for secrets, customer/private media, DB and machine-specific files; document sponsor-executed sync steps.",
+        "Do not push, create remote branches or merge without explicit authorization."
+      ],
+      "evidence": [
+        "Phase 5 implementation in progress; evidence will be added after focused verification."
+      ],
+      "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local milestones 0.2.0–0.6.0 are qualified; external owner, hardware, hosted-CI, synchronization, backup/restore and production gates remain separate.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; Phase 5 local implementation for 0.7.0 and 0.8.0 is in progress; MKT-002 campaign workflows are locally verified; no production release.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1226,6 +1583,34 @@
       "scope": "Reservation, staff operations, notification, customer feedback, settings and user management",
       "status": "qualified-local",
       "evidence": "QA-004 and PERF-001 passed; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+    },
+    {
+      "version": "0.7.0",
+      "scope": "Marketing studio, campaigns, calendar, content, promotions, vouchers, tracking and staff redemption",
+      "status": "in-progress",
+      "openTasks": [
+        "MKT-001",
+        "MKT-002",
+        "MKT-003",
+        "MKT-004",
+        "MKT-005",
+        "MKT-006",
+        "MKT-007"
+      ]
+    },
+    {
+      "version": "0.8.0",
+      "scope": "First-party analytics, financial records, attribution, business intelligence and reports",
+      "status": "in-progress",
+      "openTasks": [
+        "BI-001",
+        "BI-002",
+        "BI-003",
+        "BI-004",
+        "BI-005",
+        "BI-006",
+        "BI-007"
+      ]
     }
   ],
   "checkpoint": {
@@ -1454,5 +1839,26 @@
         "gzipKB": 1.76
       }
     }
-  }
+  },
+  "targetMilestones": [
+    "0.7.0",
+    "0.8.0"
+  ],
+  "phase5ScopeNotes": [
+    {
+      "id": "PSN-001",
+      "authority": "Phase 5 directive",
+      "item": "GitHub synchronization preparation is operational handover work, not a new product requirement; it does not authorize a push or remote branch creation."
+    },
+    {
+      "id": "PSN-002",
+      "authority": "Phase 5 directive",
+      "item": "Admin workspace labels and convenience previews are implementation choices, not approved restaurant claims or campaign commitments."
+    },
+    {
+      "id": "PSN-003",
+      "authority": "Frozen NONNA-SPEC-10",
+      "item": "Content pillars and named series are proposed editorial defaults, not verified business facts; owner approval is required before publication."
+    }
+  ]
 }
