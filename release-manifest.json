@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.19",
+  "manifestVersion": "0.2.20",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.8.0",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "b11b9b1f28df5b27457f17ec02be501a3d7d582e",
-    "checkpointState": "Local Phase 5 code checkpoint; 0.7.0 qualified locally; BI-001–007 verified; 0.8.0 remains in progress under PERF-002; CLOUD-001 remains blocked on GitHub authentication/target confirmation; app 0.1.0 unreleased; no push or deployment"
+    "checkpointCommit": "97501296bb72abd0e454dbf92c5a4f4b7c904e26",
+    "checkpointState": "Local Phase 5 implementation checkpoint; milestones 0.2.0–0.8.0 qualified locally; WP-05 complete; OPS-001 synthetic local recovery verified; CLOUD-001 remains in progress on GitHub authentication/target confirmation; app 0.1.0 unreleased; no push or deployment"
   },
   "qualification": {
     "baselineIntegrity": "passed; all 12 frozen documents verified without modifying docs/baseline/0.1.0/",
@@ -26,7 +26,7 @@
     "accessibility": "desktop/mobile axe passed; keyboard, reduced-motion and no-JavaScript checks passed; staff portrait/landscape viewport simulations passed; physical iPad not tested",
     "localMigrations": "migrations 0001–0022 applied to local D1 only; remote D1 was not accessed",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
-    "productionBuild": "passed at b11b9b1f28df5b27457f17ec02be501a3d7d582e; public entry 427.31 kB / 128.50 kB gzip; lazy AnalyticsDashboard 470.89 / 129.21 kB; admin 322.58 / 66.11 kB; staff 16.94 / 4.63 kB; Worker 836.11 / 157.46 kB",
+    "productionBuild": "passed at 622b4e8633afd8d9132643445c068365b091863d; public entry 340.24 kB / 97.73 kB gzip; analytics dashboard 470.89 / 129.21 kB; admin 322.58 / 66.12 kB; staff 16.94 / 4.63 kB; Worker 836.11 / 157.46 kB",
     "visualReview": "Homepage, admin, analytics funnel, daily metrics, marketing overview and campaign attribution viewport simulations visually reviewed; .local/evidence/phase5/analytics-funnel-ipad-portrait.png at 820×1180; browser simulation only, not physical-device acceptance",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "not run",
@@ -44,7 +44,7 @@
     "codexCloud": "clean-checkout setup script uses pinned Node/npm and npm ci; tests recreate isolated synthetic D1/R2; GitHub-hosted workflow execution remains unverified",
     "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
     "contentStudio": "MKT-004 passed at a649a738af4de6d930cd1927a90dc10b5281551c: 3 focused unit tests, 1 full calendar/studio Playwright workflow, lint, typecheck, baseline integrity and production build; approved local R2 media routes returned image bytes; isolated E2E fallback works without private media",
-    "phase5": "MKT-001–007 and BI-001–007 passed local verification; 0.7.0 qualified locally. 0.8.0 remains in progress because the 427.31 / 128.50 kB public entry is 1.21 / 0.33 kB above the Phase 5 target; PERF-002 remains open. CLOUD-001 is in progress; no push or production release.",
+    "phase5": "MKT-001–007, BI-001–007 and PERF-002 passed local verification; milestones 0.7.0 and 0.8.0 qualified locally. OPS-001 passed a synthetic local D1/R2 restore drill. Public entry is 340.24 / 97.73 kB against target 426.10 / 128.17 kB. CLOUD-001, hosted CI and owner/production gates remain open; no push or production release.",
     "analyticsCollection": "Migration 0018 local only; 4 unit and 1 Playwright analytics-ingestion workflow passed; client payload is allowlisted and PII-free, links/QR classified from server redirects, production and staging disabled; global minute cap is not edge-abuse qualification",
     "analyticsFunnel": "BI-002 reads financial totals only from approved daily-metric revisions, separates synthetic/actual records, and withholds finance fields from Marketing; page-view rows are not people/sessions, party_size is not actual guest count, and no campaign revenue attribution is claimed.",
     "dailyMetrics": "BI-003 passed locally at 45aba207f706c5c7b973d252083a98636805de61. Migrations 0019–0020 are local only. Daily reads, revision history, guarded entry, owner approval, CSV preview and atomic commit are capability/CSRF protected; expected-revision and duplicate import conflicts are covered. Seven unit tests and three Playwright workflows passed. No actual restaurant financial data has been entered; no staging, physical iPad or 0.8.0 qualification.",
@@ -53,7 +53,10 @@
     "analyticsDashboard": "BI-005 passed: bounded 93-day trend API, same-length period comparisons, table alternatives, financial role checks and lazy admin charts; two focused unit tests and dashboard browser/axe checks passed.",
     "scenarioPlanning": "BI-006 passed: integer-satang and basis-point calculations; four focused unit tests and manager iPad-landscape projection workflow passed. Scenarios are not persisted and are never presented as actuals.",
     "adminReports": "BI-007 passed: bounded daily/weekly/monthly/campaign/reservation/feedback/financial/completeness exports, role checks, no-store, formula-safe CSV without customer contact/comment data; four focused unit tests and browser CSV/print/campaign report checks passed.",
-    "phase5PublicEntryTarget": "open; target 426.10 kB / 128.17 kB gzip; measured 427.31 / 128.50; delta +1.21 / +0.33; task PERF-002"
+    "phase5PublicEntryTarget": "passed; target 426.10 kB / 128.17 kB gzip; measured 340.24 / 97.73; margin 85.86 / 30.44; PERF-002 at 622b4e8633afd8d9132643445c068365b091863d",
+    "localMilestone08": "qualified locally; BI-001–007 and PERF-002 passed; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification; application 0.1.0 remains unreleased",
+    "analyticsClientPrivacy": "Development tracking enabled; production client analytics defaults off and requires explicit VITE_NONNA_ANALYTICS_ENABLED=true; staging and production Worker ANALYTICS_ENABLED remain false.",
+    "localRecovery": "OPS-001 passed at 97501296bb72abd0e454dbf92c5a4f4b7c904e26: synthetic local D1/R2 snapshot and isolated restore, 22 migrations, 10 critical row counts, 2 R2 object byte checks, 6 SHA-256 inventory entries. Evidence manifest SHA-256 89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc. Production backup encryption, retention, RPO/RTO and remote restore remain unverified."
   },
   "localMilestones": [
     {
@@ -88,15 +91,18 @@
     },
     {
       "version": "0.8.0",
-      "status": "in-progress",
-      "evidence": "BI-001–007 passed local verification; Phase 5 public entry target remains open under PERF-002; no 0.8.0 qualification claimed"
+      "status": "qualified-local",
+      "evidence": "PERF-002 and BI-001–007 passed; docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification"
     }
   ],
   "ownerAndInfrastructureGates": [
     "Restaurant-owner content and media publication acceptance",
     "Production identity provider and privileged MFA approval",
     "Approved production business facts and policies",
-    "Physical iPad acceptance and backup/restore drill",
+    [
+      "Physical iPad acceptance and backup/restore drill",
+      "Physical iPad acceptance and provider-native encrypted backup/restore qualification"
+    ],
     "GitHub-hosted Actions execution",
     "Production resources and explicit release authorization",
     "Review path-only workstation/private archive references in older feature history before synchronization",

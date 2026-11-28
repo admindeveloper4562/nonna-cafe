@@ -1,8 +1,8 @@
 # Changelog
 
-Document version: 0.2.17
+Document version: 0.2.18
 
-Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.7.0 are qualified locally; 0.8.0 remains an active target.
+Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
 ## Unreleased development milestones
 
@@ -65,7 +65,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - BI-005 adds bounded daily analytics trends, equal-period comparisons, chart/table alternatives and role-gated financial trends. Recharts remains in the lazy administration analytics chunk.
 - BI-006 adds a Thai-first conservative/base/optimistic scenario planner with integer-satang calculations and explicit projection/unavailable states. Assumptions remain in-session and are not stored as actual metrics.
 - BI-007 adds role-scoped daily, weekly, monthly, campaign, reservation, feedback, financial and completeness reports, with safe CSV and print/PDF workflows. Exports contain no unnecessary contact details or feedback comments.
-- BI-005–007 passed focused unit and browser checks; the full 29-test Playwright suite and 52 unit tests passed. Local milestone 0.8.0 remains in progress because the 427.31 kB / 128.50 kB gzip public entry is 1.21 kB / 0.33 kB above the Phase 5 target of 426.10 / 128.17 kB. PERF-002 tracks the reduction.
+- At the BI-005–007 checkpoint, the 427.31 kB / 128.50 kB gzip public entry exceeded the Phase 5 target. PERF-002 was then completed and milestone 0.8.0 qualified locally as recorded below.
 - Synthetic, actual, estimated and projected records must remain distinct.
 - MKT-001 adds a Bangkok-date-bounded marketing overview for persisted campaigns, calendar content, tracking/QR redirect opens and redemptions. It separates synthetic flags, labels opens and redemptions without overstating visits or sales, and keeps campaign revenue unavailable pending verified attribution. Local viewport and accessibility checks passed.
 
@@ -77,3 +77,14 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - Recorded initial engineering checkpoint `af6418877e20d7a9313609ba1b05ba094bb02275`.
 
 This is a local engineering checkpoint, not a public or production release.
+
+### Local milestone 0.8.0 qualification — 2026-11-28
+
+- PERF-002 passed at code checkpoint `622b4e8633afd8d9132643445c068365b091863d`: public entry 340.24 kB minified / 97.73 kB gzip, below the 426.10 / 128.17 kB Phase 5 target. The homepage reveal now uses equivalent reduced-motion-aware CSS instead of loading Motion in the public bootstrap.
+- Production client analytics defaults off; local development remains enabled and production builds require `VITE_NONNA_ANALYTICS_ENABLED=true`. Staging and production Worker bindings remain disabled.
+- Qualification: 52 unit tests, 29 Playwright tests, lint, TypeScript, production build and verification of all 12 frozen baseline documents passed. This does not qualify the unreleased application for staging or production.
+
+### Local recovery preparation — 2026-11-28
+
+- OPS-001 added a repeatable synthetic local D1/R2 backup and isolated restore drill at `97501296bb72abd0e454dbf92c5a4f4b7c904e26`. It verified 22 migrations, critical table counts, two R2 object byte restores and six SHA-256 snapshot file checks; the local evidence manifest SHA-256 is `89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc`.
+- `docs/operations/RECOVERY.md` records inventory, restore, migration recovery, feature-disable, rollback and incident steps. Provider-native encrypted backup, retention and production RPO/RTO remain unverified.

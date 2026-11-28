@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.19
+Document version: 0.2.20
 Updated: 2026-11-28
 
 ## Phase 5 local 0.7.0 and BI-005–007 verification
@@ -176,3 +176,17 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - Analytics fields exclude raw IP, referrer, URL query, contacts and session/device identifiers. Client event names are allowlisted; authoritative reservation, arrival, voucher redemption and feedback results continue to come from their validated source records. Client timestamps are bounded and retained separately from the server `received_at` timestamp.
 - Local collection is enabled for synthetic development events. Staging and production are configured off; global privacy signals are honored. The local global limiter is privacy-preserving but lets one noisy client consume the shared minute allowance; production collection stays disabled pending owner privacy approval and an approved edge-abuse control.
 - `npm run lint`, `npm run typecheck`, `npm run verify:baseline` and `npm run build` passed. Baseline integrity still verifies all 12 frozen documents. Public entry is 427.30 kB / 128.50 kB gzip; admin 317.58 / 65.27 kB; staff 16.94 / 4.63 kB; Worker 750.90 / 140.97 kB. This remains below the Phase 2 budget but is 1.20 / 0.33 kB above the previous 0.6.0 public measurement.
+
+## Phase 5 local 0.8.0 qualification
+
+- Code checkpoint `622b4e8633afd8d9132643445c068365b091863d` on `feature/INIT-001-engineering-foundation`. No database migration or dependency change was made.
+- `npm run verify:baseline` passed and verified all 12 frozen documents unchanged; `npm run lint`, `npm run typecheck`, and `npm run build` passed. Full local tests passed: 52/52 unit tests across 18 files and 29/29 serial Playwright tests. Four focused public-route/browser checks also passed, including homepage, menu, axe and reduced-motion checks.
+- Production build: public entry `340.24 kB / 97.73 kB gzip`; lazy analytics dashboard `470.89 / 129.21 kB`; admin `322.58 / 66.12 kB`; staff `16.94 / 4.63 kB`; route-shared client `127.02 / 34.68 kB`; Worker `836.11 / 157.46 kB`. Admin, staff, charts and non-home public routes remain out of the entry chunk.
+- The hero photo and copy retain the prior reveal timing and easing using CSS; `prefers-reduced-motion` disables those animations and native `matchMedia` controls smooth scrolling. Analytics is enabled in local development, disabled by default in production client builds, and requires explicit `VITE_NONNA_ANALYTICS_ENABLED=true` opt-in; staging and production Worker flags remain false. No real business financial records or personal customer data were introduced.
+- Local milestone 0.8.0 is qualified. The app remains version 0.1.0 and unreleased. No push, deployment, owner publication acceptance, staging qualification or physical iPad test was performed.
+
+## Phase 5 local recovery verification
+
+- OPS-001 code checkpoint `97501296bb72abd0e454dbf92c5a4f4b7c904e26`. `npm run ops:recovery:verify` passed against `.local/e2e-state`, a disposable synthetic state created by the serial E2E harness. The drill checked migration count 22, ten critical D1 table counts, SQLite integrity/foreign keys, a read through Wrangler, two restored R2 object byte hashes and SHA-256 for six snapshot files.
+- Local evidence manifest: `.local/evidence/phase5/local-recovery-drill.json`; SHA-256 `89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc`. Temporary backup and restore directories were removed after the test. The runbook is `docs/operations/RECOVERY.md` (document 0.1.0).
+- No active `.wrangler` state, original photos, private media archive, remote resource or production data was read or changed. Local Miniflare verification does not demonstrate provider backups, encryption, retention, staging restore, RPO or RTO.

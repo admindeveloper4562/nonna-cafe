@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.19",
+  "registryVersion": "0.2.20",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.8.0",
   "specificationBaseline": "0.1.0",
@@ -92,7 +92,7 @@
       "id": "WP-05",
       "name": "Campaigns and reporting",
       "scope": "Campaigns, content planning/production, promotions, attribution, analytics, business intelligence and reporting",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "MKT-001",
         "MKT-002",
@@ -110,7 +110,7 @@
         "BI-007"
       ],
       "residualScope": [
-        "Phase 5 tasks are unqualified and in progress; external publication and owner approval remain separate gates"
+        "Owner approval, actual business data and external campaign publication remain separate gates"
       ]
     },
     {
@@ -124,13 +124,15 @@
         "QA-003",
         "QA-004",
         "PERF-001",
+        "PERF-002",
+        "OPS-001",
         "CLOUD-001"
       ],
       "residualScope": [
-        "GitHub-hosted workflow execution",
+        "GitHub-hosted Actions execution and authorized synchronization",
         "Physical iPad acceptance",
-        "Backup/restore drill and operations runbook",
-        "Explicit authorization for GitHub synchronization"
+        "Provider-native encrypted backup, production retention and measured RPO/RTO",
+        "Owner-approved staging and production operations runbook"
       ]
     }
   ],
@@ -1218,7 +1220,7 @@
       "id": "PERF-002",
       "workPackage": "WP-06",
       "title": "Preserve the Phase 5 public-entry bundle target",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "BI-001",
         "BI-005",
@@ -1232,7 +1234,8 @@
         "The public entry is at or below 426.10 kB minified and 128.17 kB gzip, while public behavior remains functional and admin/staff/chart code stays out of ordinary visitor loads."
       ],
       "evidence": [
-        "Production build at b11b9b1f28df5b27457f17ec02be501a3d7d582e measured 427.31 kB / 128.50 kB gzip; 1.21 kB / 0.33 kB above the Phase 5 target, while below PERF-001’s 431.14 / 129.93 kB ceiling."
+        "Production build at b11b9b1f28df5b27457f17ec02be501a3d7d582e measured 427.31 kB / 128.50 kB gzip; 1.21 kB / 0.33 kB above the Phase 5 target, while below PERF-001’s 431.14 / 129.93 kB ceiling.",
+        "Code checkpoint 622b4e8633afd8d9132643445c068365b091863d; production public entry measured 340.24 kB minified / 97.73 kB gzip, below target. Full qualification: 52 unit tests, 29 Playwright tests, lint, typecheck, build and 12-document frozen baseline verification passed; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification."
       ],
       "scopeAuthority": "Phase 5 performance directive; reconciles its stricter target with PERF-001"
     },
@@ -1602,6 +1605,31 @@
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
+      "id": "OPS-001",
+      "workPackage": "WP-06",
+      "title": "Local backup and restore preparation",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-005",
+        "QA-004"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 T24",
+        "NONNA-SPEC-09 QA-13",
+        "Phase 5 §28"
+      ],
+      "acceptance": [
+        "Provide a versioned recovery runbook for inventory, checksum verification, isolated restore, migration recovery, feature disable, candidate rollback and incident response.",
+        "Verify a synthetic local D1/R2 snapshot restores into a separate local persistence directory with integrity, relationship, object and checksum assertions.",
+        "Keep production backup encryption, retention, RPO/RTO and provider restore gates explicitly unqualified."
+      ],
+      "evidence": [
+        "Local verification at code checkpoint 97501296bb72abd0e454dbf92c5a4f4b7c904e26: npm run ops:recovery:verify passed against the serial E2E synthetic .local/e2e-state. It verified 22 migrations, 10 critical table counts, 2 R2 object byte restores and SHA-256 for 6 snapshot files. Local evidence manifest SHA-256 89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc; see .local/evidence/phase5/local-recovery-drill.json and docs/operations/RECOVERY.md.",
+        "No .wrangler state, private image bytes, remote resource, real customer data or production backup was accessed; provider encryption and production RPO/RTO remain unverified."
+      ],
+      "scopeAuthority": "NONNA-SPEC-04 T24 and NONNA-SPEC-09 QA-13; local implementation scope from Phase 5 §28"
+    },
+    {
       "id": "CLOUD-001",
       "workPackage": "WP-06",
       "title": "GitHub synchronization preparation and cloud readiness",
@@ -1627,7 +1655,7 @@
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.7.0 milestones are qualified; MKT-001–007 and BI-001–007 passed local verification; 0.8.0 remains in progress for PERF-002; CLOUD-001 remains in progress; no production release.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local milestones 0.2.0–0.8.0 are qualified; WP-05 is complete; OPS-001 passed local synthetic recovery verification; CLOUD-001 remains in progress; no production release.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1666,11 +1694,9 @@
     {
       "version": "0.8.0",
       "scope": "First-party analytics, financial records, attribution, business intelligence and reports",
-      "status": "in-progress",
-      "openTasks": [
-        "PERF-002"
-      ],
-      "evidence": "BI-005–007 passed focused and full local checks; Phase 5 public bundle target remains open under PERF-002."
+      "status": "qualified-local",
+      "openTasks": [],
+      "evidence": "BI-001–007 and PERF-002 passed local verification; public entry is 340.24 kB / 97.73 kB gzip; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification. Application 0.1.0 remains unreleased."
     }
   ],
   "checkpoint": {
@@ -1704,7 +1730,7 @@
       "id": "BLK-004",
       "state": "future-gate",
       "task": "QA-002",
-      "summary": "Physical iPad acceptance, backup/restore and operations runbook remain open."
+      "summary": "Physical iPad acceptance and provider-native backup/recovery qualification remain open; local synthetic Miniflare restore evidence does not establish production backup encryption, retention, RPO or RTO."
     },
     {
       "id": "BLK-005",
@@ -1744,9 +1770,9 @@
     },
     {
       "id": "BLK-012",
-      "state": "engineering-gap",
+      "state": "closed",
       "task": "PERF-002",
-      "summary": "The current public entry (427.31 kB / 128.50 kB gzip) exceeds the Phase 5 target (426.10 / 128.17 kB); 0.8.0 qualification remains open until corrected."
+      "summary": "Closed 2026-11-28: PERF-002 measured public entry at 340.24 kB / 97.73 kB gzip, below the 426.10 / 128.17 kB target; public behavior and accessibility tests passed."
     }
   ],
   "evidence": {
@@ -1907,7 +1933,7 @@
     },
     "phase5Analytics": {
       "date": "2026-11-28",
-      "codeCheckpoint": "b11b9b1f28df5b27457f17ec02be501a3d7d582e",
+      "codeCheckpoint": "622b4e8633afd8d9132643445c068365b091863d",
       "baselineIntegrity": "passed; 12 frozen documents verified and unchanged",
       "publicMediaManifest": "passed; 60 selected assets checked",
       "lint": "passed",
@@ -1921,10 +1947,11 @@
         "passed": 29,
         "failed": 0,
         "workers": 1,
+        "duration": "2.0m",
         "data": "disposable local synthetic D1/R2; no private archive required"
       },
       "localMilestone07": "qualified-local; MKT-001–007 full browser workflows and verification suite passed",
-      "localMilestone08": "in-progress; BI-001–007 local checks pass, PERF-002 remains open",
+      "localMilestone08": "qualified-local; BI-001–007 and PERF-002 passed; application remains 0.1.0 unreleased",
       "analyticsDashboard": {
         "route": "/api/v1/admin/analytics/trends",
         "unitTests": 2,
@@ -1951,8 +1978,8 @@
       },
       "build": {
         "publicEntry": {
-          "minifiedKB": 427.31,
-          "gzipKB": 128.5
+          "minifiedKB": 340.24,
+          "gzipKB": 97.73
         },
         "analyticsDashboardLazyChunk": {
           "minifiedKB": 470.89,
@@ -1960,7 +1987,7 @@
         },
         "adminChunk": {
           "minifiedKB": 322.58,
-          "gzipKB": 66.11
+          "gzipKB": 66.12
         },
         "staffChunk": {
           "minifiedKB": 16.94,
@@ -1969,26 +1996,32 @@
         "worker": {
           "minifiedKB": 836.11,
           "gzipKB": 157.46
+        },
+        "sharedClientChunk": {
+          "minifiedKB": 127.02,
+          "gzipKB": 34.68,
+          "loading": "deferred with public route modules"
         }
       },
       "phase5PublicEntryTarget": {
-        "status": "open",
+        "status": "passed",
         "target": {
           "minifiedKB": 426.1,
           "gzipKB": 128.17
         },
         "measured": {
-          "minifiedKB": 427.31,
-          "gzipKB": 128.5
+          "minifiedKB": 340.24,
+          "gzipKB": 97.73
         },
-        "delta": {
-          "minifiedKB": 1.21,
-          "gzipKB": 0.33
+        "margin": {
+          "minifiedKB": 85.86,
+          "gzipKB": 30.44
         },
-        "nextTask": "PERF-002"
+        "task": "PERF-002"
       },
       "productionOrOwnerData": "none; no actual financial records, customer data, provider messages, publication, staging or deployment",
-      "qualificationNote": "Baseline, manifest, lint, typecheck and all 52 unit tests passed; after test-fixture fixes the full 29-test Playwright suite and production build passed separately. A single final npm run check was not rerun after the last test-only edits."
+      "qualificationNote": "Final milestone-boundary verification ran baseline verification, lint, typecheck, all 52 unit tests, all 29 serial Playwright tests and production build separately; all passed. No remote services, real customer records, financial actuals, staging, physical iPad or production deployment were used.",
+      "analyticsClientPrivacy": "Local development remains enabled; production client tracking defaults off and requires VITE_NONNA_ANALYTICS_ENABLED=true. Staging and production Worker flags remain false; no external analytics service was activated."
     },
     "currentGithubPreflight": {
       "date": "2026-11-28",
@@ -2000,6 +2033,31 @@
       "ghAuth": "invalid saved token",
       "push": "not authorized or performed",
       "action": "no authentication settings changed"
+    },
+    "localRecovery": {
+      "date": "2026-11-28",
+      "codeCheckpoint": "97501296bb72abd0e454dbf92c5a4f4b7c904e26",
+      "script": "npm run ops:recovery:verify",
+      "result": "passed",
+      "scope": "disposable synthetic Miniflare D1/R2 only",
+      "migrationsApplied": 22,
+      "criticalTableCounts": {
+        "users": 4,
+        "pages": 6,
+        "menu_items": 8,
+        "reservation_requests": 13,
+        "campaigns": 5,
+        "media_asset_records": 63,
+        "analytics_events": 99,
+        "daily_metrics": 3,
+        "customer_feedback": 3,
+        "redemptions": 4
+      },
+      "r2ObjectCount": 2,
+      "snapshotFilesHashed": 6,
+      "manifestSha256": "89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc",
+      "remoteOrActiveResourcesTouched": false,
+      "productionRpoRto": "not measured"
     }
   },
   "targetMilestones": [
