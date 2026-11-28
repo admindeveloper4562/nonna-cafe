@@ -108,3 +108,17 @@ export {
   MarketingOverviewSchema,
 } from "./campaigns";
 export type { AdminCampaign, CampaignDraftInput } from "./campaigns";
+export {
+  CalendarContentTypeSchema,
+  CalendarStatusSchema,
+  CalendarDraftInputSchema,
+  CalendarRescheduleInputSchema,
+  CalendarWorkflowInputSchema,
+  CalendarRangeSchema,
+  CalendarItemSchema,
+  CalendarItemResponseSchema,
+  CalendarListResponseSchema,
+  CalendarOptionsSchema,
+  CalendarRevisionsSchema,
+} from "./marketing-calendar";
+export type { CalendarDraftInput, CalendarItem } from "./marketing-calendar";

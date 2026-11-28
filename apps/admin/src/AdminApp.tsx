@@ -46,6 +46,7 @@ import { FeedbackManagement } from "./FeedbackManagement";
 import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
+import { ContentCalendar } from "./ContentCalendar";
 import "./admin.css";
 
 type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
@@ -57,7 +58,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Media Studio", icon: Images, ready: true },
   { name: "Reservations", icon: CalendarDays, ready: true },
   { name: "Marketing", icon: Megaphone, ready: true },
-  { name: "Content Calendar", icon: CalendarDays, ready: false },
+  { name: "Content Calendar", icon: CalendarDays, ready: true },
   { name: "Analytics", icon: ChartNoAxesCombined, ready: false },
   { name: "Customer Feedback", icon: MessageSquare, ready: true },
   { name: "Translations", icon: Languages, ready: false },
@@ -144,6 +145,7 @@ export function AdminApp() {
           {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
           {section === "Digital Menu" && <MenuManagement session={session} />}
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
+          {section === "Content Calendar" && (can(session, "campaigns:read") ? <ContentCalendar session={session} /> : <RestrictedSection name="Content Calendar" />)}
           {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
           {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
