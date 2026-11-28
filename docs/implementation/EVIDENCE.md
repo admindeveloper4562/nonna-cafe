@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.10
+Document version: 0.2.11
 Updated: 2026-11-28
 
 ## Initial checkpoint
@@ -94,3 +94,11 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - `npm run lint`, `npm run typecheck`, and `npm run verify:baseline` passed. Baseline verifier confirmed all 12 frozen documents.
 - Existing development server was left running. `scripts/e2e-server.mjs` uses Vite `--bypass-lock` so the isolated 5174 E2E server can run alongside it.
 - Campaign activation is local workflow state only; no external publication or budget commitment occurs. MKT-003 remains active work; 0.7.0 is not qualified.
+
+## Phase 5 content calendar checkpoint — 2026-11-28
+
+- Applied additive migration `0014_content_calendar.sql` to local D1 only. It adds bounded schedule indexes and revision history; remote D1 was not accessed.
+- MKT-003: local calendar supports month/week/list views, channel/campaign/status filters, Bangkok-time draft scheduling, approved-for-environment media options, active-user assignment, rescheduling with optimistic revision checks, submit/review/approval, manually recorded publication history, and synthetic labeling. No external publisher is connected.
+- `tests/unit/marketing-calendar.test.ts` and the campaign contract/field tests: 8 passed. `tests/e2e/marketing-calendar.spec.ts`: 1 passed, covering unauthenticated access, views, filters, Bangkok-to-UTC persistence, stale schedule rejection, role-gated submit/approval, revisions, and viewport simulations at 820×1180 and 1366×1024.
+- Screenshot evidence: `.local/evidence/phase5/content-calendar-ipad-portrait.png` and `.local/evidence/phase5/content-calendar-ipad-landscape.png` (local-only, ignored by Git). These are viewport simulations, not physical-device checks.
+- `npm run lint`, `npm run typecheck`, and `npm run verify:baseline` passed; 12 frozen documents remain verified. MKT-004 is now active; 0.7.0 remains unqualified.

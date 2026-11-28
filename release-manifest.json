@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.10",
+  "manifestVersion": "0.2.11",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.7.0",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "485818c48f2ff922a673a722e983d4240f87d507",
-    "checkpointState": "Phase 5 local implementation in progress; MKT-002 campaign persistence/approval/authoring verified; local milestones 0.2.0–0.6.0 remain qualified; application 0.1.0 unreleased; no push or deployment"
+    "checkpointCommit": "344ddbe010a7bbb925cf2a7e88eac8ab40b06b8f",
+    "checkpointState": "Phase 5 code checkpoint; MKT-002 campaigns and MKT-003 calendar verified locally; MKT-004 content studio in progress; local 0.2.0–0.6.0 qualified; application 0.1.0 unreleased; no push or deployment"
   },
   "qualification": {
     "baselineIntegrity": "passed; all 12 frozen documents verified without modifying docs/baseline/0.1.0/",
@@ -24,7 +24,7 @@
     "unitTests": "passed; 15 tests across 6 files",
     "browserTests": "passed; 20 serial Playwright tests against fresh isolated local D1/R2 fixtures",
     "accessibility": "desktop/mobile axe passed; keyboard, reduced-motion and no-JavaScript checks passed; staff portrait/landscape viewport simulations passed; physical iPad not tested",
-    "localMigrations": "migrations 0001–0013 applied to local D1; remote D1 was not accessed",
+    "localMigrations": "migrations 0001–0014 applied to local D1; remote D1 was not accessed",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
     "productionBuild": "passed; public entry 426.10 kB / 128.17 kB gzip, admin 273.15 / 55.96 kB, staff 13.33 / 3.69 kB, shared client 110.49 / 30.64 kB, Worker 663.47 / 126.98 kB",
     "visualReview": "five requested homepage viewport simulations and admin overview/menu/media captures visually reviewed under .local/evidence/phase3-2026-11-27/",
@@ -43,7 +43,7 @@
     "githubSync": "read-only review: gh auth status succeeds and GitHub API is available; repository is public with main only, develop returns 404; no push authorized or performed",
     "codexCloud": "clean-checkout setup script uses pinned Node/npm and npm ci; tests recreate isolated synthetic D1/R2; GitHub-hosted workflow execution remains unverified",
     "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
-    "phase5": "MKT-002 campaign persistence, draft authoring, revisions, role-checked approval/activation and stale-edit protection passed focused local verification; MKT-003 is in progress; no 0.7.0 or 0.8.0 qualification claimed"
+    "phase5": "MKT-002 campaigns and MKT-003 content calendar passed focused local checks; MKT-004 is in progress; no 0.7.0 or 0.8.0 qualification claimed"
   },
   "localMilestones": [
     {
@@ -74,7 +74,7 @@
     {
       "version": "0.7.0",
       "status": "in-progress",
-      "evidence": "MKT-002 locally verified; remaining MKT tasks open; no milestone qualification claimed"
+      "evidence": "MKT-002 and MKT-003 locally verified; remaining MKT tasks open; no milestone qualification claimed"
     },
     {
       "version": "0.8.0",

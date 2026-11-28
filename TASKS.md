@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.10
+Document version: 0.2.11
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -21,7 +21,7 @@ Specification baseline: 0.1.0 (immutable)
 
 ## Active execution order
 
-The registry contains 61 task IDs: 47 complete, 12 not started and 2 in progress (MKT-003 and CLOUD-001). Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress. The application remains 0.1.0 unreleased.
+The registry contains 61 task IDs: 48 complete, 11 not started and 2 in progress (MKT-004 and CLOUD-001). Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress. The application remains 0.1.0 unreleased.
 
 ## Current evidence and owner gates
 
@@ -34,4 +34,4 @@ The registry contains 61 task IDs: 47 complete, 12 not started and 2 in progress
 - `origin` currently exposes only `main`; no remote `develop` exists. `gh auth status` and read-only repository API access now succeed. Branch synchronization and PR creation remain unauthorized and unperformed.
 - A scan of the candidate history ahead of `origin/main` found no credential signatures, database files, photo/archive bytes or prohibited binary assets. Older commits do contain path-only workstation cache and private archive references; current files are sanitized, and BLK-010 records the history review before any push.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: implement the Asia/Bangkok content calendar, then continue the content studio and promotion workflows. CLOUD-001 remains read-only; no push is authorized.
+- Next dependency-ready work: complete MKT-004 Content Production Studio, then continue promotions and vouchers. CLOUD-001 remains read-only; no push is authorized.

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.10",
+  "registryVersion": "0.2.11",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1270,7 +1270,7 @@
       "id": "MKT-003",
       "workPackage": "WP-05",
       "title": "Content calendar and editorial settings",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "MKT-002",
         "CMS-001",
@@ -1285,7 +1285,10 @@
         "Thai-first drafts, channel/campaign filters, assigned owner and approval/history are persisted; external auto-publication stays disabled."
       ],
       "evidence": [
-        "Implementation started after campaign persistence and CMS dependencies qualified locally."
+        "migrations/0014_content_calendar.sql applied to local D1; bounded 62-day range, channel/campaign indexes, revision snapshots and approval/publication timestamps verified.",
+        "GET /api/v1/admin/calendar/options and /calendar, POST /calendar, guarded PATCH /calendar/:id/schedule, submit/approve/manual-publication record and revision-history routes implemented in src/modules/marketing-calendar.ts.",
+        "tests/e2e/marketing-calendar.spec.ts passed: authenticated access, month/week/list controls, channel filter, Thai-first draft, Bangkok-to-UTC persistence, stale schedule rejection, marketing submit, manager approval and revision history at 820×1180 and 1366×1024 viewport simulations.",
+        "tests/unit/marketing-calendar.test.ts and campaign contract/field tests: 8 passed; npm run lint, npm run typecheck and npm run verify:baseline passed."
       ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
@@ -1293,7 +1296,7 @@
       "id": "MKT-004",
       "workPackage": "WP-05",
       "title": "Content production studio",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "MKT-003",
         "MEDIA-004",
@@ -1307,7 +1310,9 @@
         "Thai/English captions, hooks, CTA, hashtags, series, campaign and approved media are revisioned and role-reviewed.",
         "Platform previews, copy, download and package export preserve image rights and publication status; no external AI or publisher is activated."
       ],
-      "evidence": [],
+      "evidence": [
+        "Implementation started after campaign and calendar dependencies were locally verified."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
@@ -1555,7 +1560,7 @@
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; Phase 5 local implementation for 0.7.0 and 0.8.0 is in progress; MKT-002 campaign workflows are locally verified; no production release.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; MKT-002 campaigns and MKT-003 content calendar are locally verified; Phase 5 local implementation for 0.7.0 and 0.8.0 remains in progress; no production release.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1590,8 +1595,6 @@
       "status": "in-progress",
       "openTasks": [
         "MKT-001",
-        "MKT-002",
-        "MKT-003",
         "MKT-004",
         "MKT-005",
         "MKT-006",
@@ -1615,7 +1618,7 @@
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "9af907988e63995954acdfe548e88d32b6a9a823",
+    "commit": "344ddbe010a7bbb925cf2a7e88eac8ab40b06b8f",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,

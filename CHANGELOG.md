@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.8
+Document version: 0.2.9
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.6.0 are qualified locally; 0.7.0 and 0.8.0 are active targets.
 
@@ -46,7 +46,8 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 ### Target 0.7.0 — marketing studio and campaign operations
 
 - Added additive local campaign schema and bilingual campaign authoring, revision history, capability-protected approval/activation, guarded edits and persisted campaign overview. Focused API/UI browser and contract tests passed locally; external publishing and spending remain disabled.
-- Calendar, content production, promotions, vouchers, tracking and staff redemption remain in progress; milestone 0.7.0 is not yet qualified.
+- Added a persistent content calendar with month/week/list views, Bangkok-local planning, bounded channel/campaign/status filtering, assigned owners, reviewed-media selection, guarded rescheduling, approval and revision history. Focused local browser checks passed at iPad portrait and landscape viewport simulations.
+- Content production, promotions, vouchers, tracking and staff redemption remain in progress; milestone 0.7.0 is not yet qualified.
 - External publication, campaign spending and real financial promotions remain disabled pending owner authorization.
 
 ### Target 0.8.0 — analytics and business intelligence
