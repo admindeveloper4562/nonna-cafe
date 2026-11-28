@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 test("analytics keeps engagement, reservation cohort and redemptions separate on an iPad viewport", async ({ page, request }) => {
   expect((await request.get("/api/v1/admin/analytics/funnel?from=2026-11-26&to=2026-11-27")).status()).toBe(401);
+  expect((await request.get("/api/v1/admin/analytics/attribution?from=2026-11-26&to=2026-11-27")).status()).toBe(401);
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   await page.getByRole("button", { name: /Synthetic Marketing/ }).click();
@@ -26,7 +28,11 @@ test("analytics keeps engagement, reservation cohort and redemptions separate on
   await expect(redemptions.locator("strong")).toHaveText("1");
   await expect(page.getByText(/ไม่มีสิทธิ์ดูข้อมูลการเงิน/)).toBeVisible();
   await expect(page.getByText(/ไม่ใช่จำนวนคนหรือ sessions/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "หลักฐานที่เชื่อมกับแคมเปญ" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "รายได้ที่ระบุได้" })).toBeVisible();
+  await expect(page.getByText(/ไม่ใช่หลักฐานว่าคลิกหรือมาเยือน/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: ".local/evidence/phase5/analytics-funnel-ipad-portrait.png", fullPage: true });
 
   const response = await page.request.get("/api/v1/admin/analytics/funnel?from=2026-11-26&to=2026-11-27");
@@ -41,4 +47,6 @@ test("analytics keeps engagement, reservation cohort and redemptions separate on
   }));
   const staffStatus = await page.evaluate(async () => (await fetch("/api/v1/admin/analytics/funnel?from=2026-11-26&to=2026-11-27")).status);
   expect(staffStatus).toBe(403);
+  const staffAttributionStatus = await page.evaluate(async () => (await fetch("/api/v1/admin/analytics/attribution?from=2026-11-26&to=2026-11-27")).status);
+  expect(staffAttributionStatus).toBe(403);
 });

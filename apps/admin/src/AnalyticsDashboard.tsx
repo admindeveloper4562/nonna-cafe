@@ -108,7 +108,7 @@ export function AnalyticsDashboard({ session }: { session: AdminSession }) {
               <Metric label="ไม่ทราบแหล่งที่มา" value={scope === "synthetic" ? attribution.syntheticReservationSources.unattributedRequests : attribution.actualReservationSources.unattributedRequests} note="ไม่มี direct link และไม่มีคำตอบแหล่งที่มา" />
               <Metric label="แหล่งข้อมูลไม่ตรงกัน" value={scope === "synthetic" ? attribution.syntheticReservationSources.sourceConflicts : attribution.actualReservationSources.sourceConflicts} note="เก็บคำตอบทั้งสองด้าน; direct link ยังคงเป็นแหล่งเครดิตแคมเปญ" />
             </div>
-            <div className="analytics-attribution-table-wrap">
+            <div className="analytics-attribution-table-wrap" role="region" aria-label="ตารางหลักฐานแคมเปญ · เลื่อนแนวนอนได้" tabIndex={0}>
               <table className="analytics-attribution-table">
                 <caption>{scope === "synthetic" ? "กิจกรรมแคมเปญสังเคราะห์" : "กิจกรรมแคมเปญที่ไม่ได้ทำเครื่องหมายสังเคราะห์"}</caption>
                 <thead><tr><th scope="col">แคมเปญ</th><th scope="col">เปิดลิงก์</th><th scope="col">เปิด QR</th><th scope="col">คำขอ</th><th scope="col">ยืนยัน</th><th scope="col">มาถึง</th><th scope="col">แลกคูปอง</th><th scope="col">รายได้ที่ระบุได้</th></tr></thead>
