@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.18
+Document version: 0.2.19
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Phase 6 — 0.9.0 local candidate, not qualified
+
+- Added bounded streamed JSON parsing, request security headers, owner-only local System Health diagnostics and cross-browser regression coverage.
+- Fixed interior-page navigation contrast on linen backgrounds; verified the mobile toggle and header colors in Playwright.
+- Final local `npm run check` passed on code checkpoint `b32e5a02e42e41d7b63da9b0751cdd22f4acbff1`: 54 unit tests and 34 browser tests passed; build public entry 340.27 kB / 97.75 kB gzip.
+- The candidate remains unqualified while the P0 reservation retention/data-subject workflow, candidate-bound staging security review and external owner/cloud/device gates remain open. No push or deployment occurred.
 
 ## Unreleased development milestones
 

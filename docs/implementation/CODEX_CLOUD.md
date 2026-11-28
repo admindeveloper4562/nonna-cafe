@@ -1,6 +1,6 @@
 # Codex Cloud handover
 
-Document version: 0.2.2
+Document version: 0.2.3
 Updated: 2026-11-28
 
 This repository is designed to build and test without the sponsor's workstation or private media archive. The lockfile, `.npmrc` install-script allowlist, Node/npm pins, baseline verifier, tests, metadata-only selected-media fixtures and static-media fallback are the portable inputs.
@@ -28,11 +28,12 @@ npm run check
 
 ## Current synchronization preflight — 2026-11-28
 
-- The credential-free `origin` URL is HTTPS. `git ls-remote --heads origin` returned `main` only; there is no `develop` branch.
-- `gh auth status` reports that the saved token is invalid. No token value was printed and no global or host authentication settings were changed. The sponsor must restore authentication interactively with `gh auth login -h github.com`.
-- No push, remote branch creation, PR, merge or deployment is authorized or performed. Before synchronization, review the exact feature range and confirm an approved PR target. Older history has path-only workstation/private-archive references; see BLK-010.
+- The `origin` URL is credential-free HTTPS. `gh auth status` succeeded without displaying or recording a token. `git ls-remote --heads origin` returned `main` only; there is no `develop` branch.
+- The reviewed local code checkpoint is `b32e5a02e42e41d7b63da9b0751cdd22f4acbff1`. No push, remote branch creation, PR, merge or deployment is authorized or performed.
+- The full local history range since the frozen specification commit was reviewed by a static scan and source-list checks. No secret values, customer data, database files or private photographic bytes were identified. Older commits contain path-only workstation/cache references; BLK-010 remains open for sponsor review before publication.
+- Hosted GitHub Actions and a clean-cloud checkout have not been executed. Local setup and the workflow configuration are not proof of hosted behavior.
 
-After separate explicit sponsor authorization and confirmation that the target branch exists, the operator can run:
+The sponsor should confirm the PR base, inspect BLK-010 and explicitly authorize synchronization. The remote currently has no `develop`; create/approve that branch through the reviewed GitHub workflow before opening the PR. After authorization, the operator can run:
 
 ```sh
 gh auth status
@@ -43,7 +44,23 @@ git push --set-upstream origin feature/INIT-001-engineering-foundation
 gh pr create --base develop --head feature/INIT-001-engineering-foundation
 ```
 
-Do not run the push or PR commands while authentication, target branch, history review, or sponsor authorization is unresolved. A clean checkout can be verified independently with `npm run setup:cloud` and `npm run check`; neither requires the private photography archive or Cloudflare credentials.
+Do not run the push or PR commands until the target branch, history review and sponsor authorization are resolved. If GitHub authentication expires, use `gh auth login --hostname github.com --web --git-protocol https`; never put a token in a remote URL.
+
+## Clean-checkout verification procedure
+
+This procedure remains unverified in a separate cloud checkout. It does not use the private photography archive or Cloudflare credentials:
+
+```sh
+git clone https://github.com/admindeveloper4562/nonna-cafe.git nonna-cafe-cloud-check
+cd nonna-cafe-cloud-check
+npm run setup:cloud
+npm run db:migrate:local
+npm run db:fixtures:local
+npm run check
+npm run ops:recovery:verify
+```
+
+For the feature candidate, use an authorized feature-branch checkout rather than `main`. Record the exact SHA, runtime versions, workflow commands, test totals and any unsupported browser dependencies. Do not describe the procedure as passed until it has actually run in the target cloud environment.
 
 ## Repository memory
 

@@ -1,15 +1,15 @@
 # Project status
 
-Document version: 0.2.20
+Document version: 0.2.21
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
-Target milestone: 0.8.0 (qualified locally)
+Target milestone: 0.9.0 (local candidate; not qualified)
 Specification baseline: 0.1.0 (immutable)
 Updated: 2026-11-28
 
 ## Current state
 
-The Phase 5 code checkpoint is `97501296bb72abd0e454dbf92c5a4f4b7c904e26` on `feature/INIT-001-engineering-foundation`. Local milestones 0.2.0–0.8.0 are qualified. WP-05 and MKT-001–007 / BI-001–007 have local verification evidence; OPS-001 passed the synthetic local recovery drill. CLOUD-001 remains in progress: GitHub has only `main`, no `develop`, and the saved CLI token is invalid. The application remains version 0.1.0 and unreleased.
+The Phase 6 code checkpoint is `b32e5a02e42e41d7b63da9b0751cdd22f4acbff1` on `feature/INIT-001-engineering-foundation`. Local milestones 0.2.0–0.8.0 remain qualified. The 0.9.0 candidate passes the local composite suite, but is not qualified: the P0 reservation retention/data-subject workflow and staged security gate remain open. GitHub CLI authentication is valid; `origin` has `main` only and no `develop`. No push is authorized or performed. The application remains version 0.1.0 and unreleased.
 
 The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
@@ -31,14 +31,14 @@ Milestone qualification describes local engineering evidence only. Owner publica
 
 ## Active blockers and owner gates
 
-See [BLOCKERS.md](docs/implementation/BLOCKERS.md). Approved business facts and policies, owner content/media acceptance, production identity/MFA, approved infrastructure, provider backup/restore and physical iPad acceptance remain open. `origin` currently exposes only `main`; `develop` is absent. `gh auth status` reports an invalid saved token. No branch has been pushed and no PR has been opened; explicit synchronization authorization remains required. Older feature commits contain workstation/cache and private archive path strings; they are absent from the current tree, but remain visible in the history.
+See [BLOCKERS.md](docs/implementation/BLOCKERS.md). P0 privacy retention and data-subject handling requires owner/legal policy; staged security review, hosted CI, a clean Codex Cloud run, owner publication approval, production identity/MFA, provider backup/restore, physical iPad acceptance, domain/infrastructure approval and production authorization remain open. GitHub authentication currently works, but the remote has no `develop`; no branch has been pushed and no PR has been opened. Older history contains path-only workstation/cache references, documented under BLK-010.
 
 ## Verification and handover
 
-Phase 5 qualification on 2026-11-28: all 12 frozen documents verified; lint, typecheck, 52 unit tests across 18 files, 29 serial Playwright tests and production build passed. The public entry is 340.24 kB / 97.73 kB gzip; analytics dashboard is 470.89 / 129.21 kB, admin 322.58 / 66.12 kB, staff 16.94 / 4.63 kB, lazy shared client 127.02 / 34.68 kB and Worker 836.11 / 157.46 kB. Admin, staff, charting and route modules remain split from the public entry. Analytics defaults off in production builds and requires an explicit build opt-in; staging/production Worker bindings remain off. Local milestone 0.8.0 is qualified, but the app remains unreleased. Dashboard viewport simulations and existing screenshots are not physical iPad acceptance. No real business financial data was used.
+Phase 6 local candidate check at code checkpoint `b32e5a02e42e41d7b63da9b0751cdd22f4acbff1`: 12 frozen documents verified; lint and TypeScript passed; 54 unit tests across 19 files passed; 34 serial Playwright tests passed (32 Chromium, 1 Firefox, 1 WebKit); production build passed. `npm audit --audit-level=high` reported zero vulnerabilities. The public entry is 340.27 kB / 97.75 kB gzip; admin is 323.31 / 66.33 kB; staff 16.94 / 4.63 kB; lazy AnalyticsDashboard 470.89 / 129.22 kB; Worker 846.06 / 160.29 kB. The small public-entry increase is from the interior-page navigation contrast fix; route/admin/staff/chart code remains split. No production data or services were used.
 
-The 0.6.0 public client baseline was 426.10 kB minified / 128.17 kB gzip; the qualified 0.8.0 entry is 340.24 / 97.73 kB. Current admin is 322.58 / 66.12 kB; staff 16.94 / 4.63 kB; deferred shared client 127.02 / 34.68 kB; Worker 836.11 / 157.46 kB. Story, Experiences, Gallery, menu, reservation and feedback routes plus admin and staff applications are split from the public entry.
+The 0.8.0 public-entry baseline was 340.24 / 97.73 kB; the 0.9.0 candidate is 340.27 / 97.75 kB. The lazy System Health module is 4.33 / 1.60 kB. Local recovery evidence remains the prior OPS-001 synthetic 22-migration D1/R2 restore; it was not rerun because this phase changed no backup or migration code. That drill does not establish provider backups, production RPO/RTO or staging recovery.
 
-Local routes respond at `http://127.0.0.1:5173/`, `/admin/`, `/staff/`, `/reservations`, `/en/reservations` and `/feedback`. Prior homepage captures remain under `.local/evidence/phase3-2026-11-27/`; the Phase 4 viewport checks are recorded in `tests/e2e/reservation-operations.spec.ts` and `docs/implementation/EVIDENCE.md`.
+Local routes are available through `npm run dev` at `http://127.0.0.1:5173/`, `/admin/`, `/staff/`, `/reservations`, `/en/reservations` and `/feedback`. Phase 6 viewport and surface screenshots are local-only under `.local/evidence/phase6/`; viewport simulations are not physical-device acceptance.
 
-GitHub-hosted Actions remain unverified. `npm run setup:cloud` uses the pinned runtime and `npm ci`; browser tests recreate isolated synthetic D1/R2 state without the private archive. No remote Cloudflare resources were changed, and nothing has been pushed, merged or deployed. The final composite `npm run check` was not run; its current baseline verification, lint, typecheck, 52 unit tests, 29 Playwright tests and production build passed separately. The local recovery verifier also passed after these checks.
+GitHub-hosted Actions and clean-cloud checkout remain unverified. `npm run setup:cloud` uses the pinned runtime and `npm ci`; the local browser suite recreates synthetic D1/R2 without the private archive. The local OPS-001 recovery drill is reused as unchanged evidence. No remote Cloudflare resources were changed, and nothing has been pushed, merged or deployed. Candidate records and open gates are in [TRACEABILITY.md](docs/implementation/TRACEABILITY.md), [EVIDENCE.md](docs/implementation/EVIDENCE.md), and [BLOCKERS.md](docs/implementation/BLOCKERS.md).

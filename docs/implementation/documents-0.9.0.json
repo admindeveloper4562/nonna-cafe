@@ -1,0 +1,84 @@
+{
+  "documentVersion": "0.1.0",
+  "applicationVersion": "0.1.0",
+  "targetMilestone": "0.9.0",
+  "sourceCodeCommit": "b32e5a02e42e41d7b63da9b0751cdd22f4acbff1",
+  "scope": "maintained candidate documents and immutable baseline checksum manifest; release-manifest.json and this self-manifest are source-commit/version bound but excluded to avoid circular digests",
+  "documents": [
+    {
+      "path": "AGENTS.md",
+      "version": "0.1.2",
+      "sha256": "05c927f4e31cf0d5e5909c2757a1a3253e4ffe400ae0a7b1ef5f05e6a031ec31"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "version": "0.2.19",
+      "sha256": "2d46bef0c0857b62df86e5eeb5a4f1cc2c4a649c770e57798830128a0da4009e"
+    },
+    {
+      "path": "docs/baseline/0.1.0/SHA256SUMS",
+      "version": "0.1.0",
+      "sha256": "dce16a90eb4de86f07f4107500ce534043a9e1ea7f0c6ce5460721dcdd97ac89"
+    },
+    {
+      "path": "docs/implementation/artifacts-0.9.0.json",
+      "version": "0.1.0",
+      "sha256": "430a165e78e162c05c798c5a94df3c6e72f6cecd814b79c841666d4dc175e89a"
+    },
+    {
+      "path": "docs/implementation/BLOCKERS.md",
+      "version": "0.2.10",
+      "sha256": "797711968e844ac3a6b666a85b38e0b38ded54850f39398732840f244d170fbe"
+    },
+    {
+      "path": "docs/implementation/CODEX_CLOUD.md",
+      "version": "0.2.3",
+      "sha256": "0a04ab153f8c05805393c4a36044504049257f4c93082ac1c2311fbf576c454b"
+    },
+    {
+      "path": "docs/implementation/EVIDENCE.md",
+      "version": "0.2.21",
+      "sha256": "0ff46cd0ebdde85878210e36143a1a0d7f24e573bca2866e879d83b5eb68867e"
+    },
+    {
+      "path": "docs/implementation/FUTURE_BACKLOG.md",
+      "version": "0.1.0",
+      "sha256": "d306e1fe48f59987dc1f0ca5cce444e59c35e28209a9d5808ae0e3aa0d02fbf0"
+    },
+    {
+      "path": "docs/implementation/IPAD_ACCEPTANCE.md",
+      "version": "0.1.0",
+      "sha256": "bc7b7419e4e408bfab20d8137a199d5ff6bf43b41759a13e6cf3433dc9f49b45"
+    },
+    {
+      "path": "docs/implementation/OWNER_ACCEPTANCE.md",
+      "version": "0.1.0",
+      "sha256": "e7e90259e962101f4f8ff7a023942dc653c4d8c01a302aab47002cb534cebf04"
+    },
+    {
+      "path": "docs/implementation/tasks.json",
+      "version": "0.2.21",
+      "sha256": "0e363d2ed3eabd835bc352e67692e45c1548e937dee078918c0cfe3fb932df2c"
+    },
+    {
+      "path": "docs/implementation/TRACEABILITY.md",
+      "version": "0.1.0",
+      "sha256": "29002cb65604902f0dbbfc790e475fdbce40daccb5abfe91f18830e072b9f97d"
+    },
+    {
+      "path": "STATUS.md",
+      "version": "0.2.21",
+      "sha256": "65a9839e5f08fce371955161211132408db6d9231016103e23d58ed8545b9b8f"
+    },
+    {
+      "path": "TASKS.md",
+      "version": "0.2.21",
+      "sha256": "c82e1bdecf9ac6d98c3ee8a9bd1ba7570e9262ff6d2d9f58a5a494657513d83f"
+    },
+    {
+      "path": "VERSION",
+      "version": "0.1.0",
+      "sha256": "e9dd8507f4bf0c6f42458e41aea833ad0bd3f6127272335eee9bf4d58541ed67"
+    }
+  ]
+}

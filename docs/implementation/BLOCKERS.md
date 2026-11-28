@@ -1,6 +1,6 @@
 # Blocker register
 
-Document version: 0.2.9
+Document version: 0.2.10
 Updated: 2026-11-28
 
 | ID | State | Dependency | Effect | Owner action to close |
@@ -13,9 +13,11 @@ Updated: 2026-11-28
 | BLK-008 | Closed 2026-11-28 | Menu category authoring and ordering workflow | `MENU-003` category revisions and publication passed focused local browser verification; public projections remain unchanged until publish | Closed by the local evidence recorded in `docs/implementation/EVIDENCE.md` |
 | BLK-006 | Open | Approved identity provider and privileged MFA/security review | Production authentication remains disabled; local synthetic sessions do not qualify production access | Select and approve the provider, MFA policy, recovery flow and security configuration |
 | BLK-007 | External verification | GitHub-hosted Actions execution | Local workflow files do not prove hosted runner behavior | Run the authorized workflow after branch synchronization is approved |
-| BLK-009 | External verification | Valid GitHub CLI authentication, confirmed PR target and explicit synchronization authorization | `origin` exposes only `main`, `develop` is absent, and `gh auth status` reports the saved token invalid; no push is authorized | Sponsor restores GitHub CLI authentication and confirms the target, then explicitly authorizes synchronization; do not create a remote branch autonomously |
+| BLK-009 | External authorization | Confirmed PR target branch and explicit synchronization authorization | GitHub CLI authentication is currently valid, but `origin` exposes only `main` and has no `develop`; no push is authorized | Sponsor confirms/creates the reviewed `develop` target and explicitly authorizes the feature-branch push; do not create a remote branch autonomously |
 | BLK-010 | External review | Workstation/cache and private archive path strings in older branch commits | The current tree is sanitized, but prior commits still contain path-only references; the history scan found no credential patterns, media/database bytes or prohibited binary assets | Decide whether path-only history references are acceptable or approve a separate clean handoff strategy before any push; do not rewrite this branch without authorization |
 | BLK-011 | Closed 2026-11-28 | Public entry bundle budget for milestone 0.6.0 | Final entry is 426.10 kB / 128.17 kB gzip, within the 431.14 / 129.93 kB target; public routes and admin/staff isolation remain intact | Closed by PERF-001 and the final local production build recorded in EVIDENCE.md |
 | BLK-012 | Closed 2026-11-28 | Phase 5 public-entry target for milestone 0.8.0 | Production entry measured 340.24 kB / 97.73 kB gzip, below the 426.10 / 128.17 kB target; public route, accessibility and reduced-motion checks passed | Closed by PERF-002 at `622b4e8633afd8d9132643445c068365b091863d`; see `docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification` |
+| BLK-013 | Open — P0 | Owner/legal privacy policy for reservation retention and data-subject requests | Reservation workflows minimize data and protect status tokens, but no approved retention period, customer correction/deletion workflow, legal-hold exception or restore reconciliation is implemented | Owner/legal reviewer supplies the approved data map, retention, authority and legal-hold rules; engineering then closes `PRIV-001` with audited tests |
+| BLK-014 | External qualification | Authorized isolated staging resources and independent security review | §08.28 requires candidate-bound security verification in staging; static review was partial and no independent reviewer or staged runtime was available | After staging authorization, run the candidate-bound security catalog, resolve high-risk findings and record exact SHA/reviewer; keep 0.9.0 unqualified until then |
 
-No external blocker prevents local development or synthetic testing. Do not mark owner, infrastructure, hosted-CI or physical-device gates complete without evidence.
+No external blocker prevents independent local work. The P0 privacy gap and staging security gate prevent 0.9.0 qualification. Do not mark owner, infrastructure, hosted-CI or physical-device gates complete without evidence.

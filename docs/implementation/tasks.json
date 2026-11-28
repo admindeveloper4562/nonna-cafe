@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.2.20",
+  "registryVersion": "0.2.21",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.8.0",
+  "targetMilestone": "0.9.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-11-28",
   "workPackages": [
@@ -70,7 +70,7 @@
       "id": "WP-04",
       "name": "Reservations and feedback",
       "scope": "Reservations, staff roles and feedback; requires owner policy and identity decisions",
-      "status": "complete",
+      "status": "in_progress",
       "tasks": [
         "AUTH-001",
         "RES-001",
@@ -82,10 +82,11 @@
         "FEEDBACK-001",
         "FEEDBACK-002",
         "SETTINGS-001",
-        "AUTH-002"
+        "AUTH-002",
+        "PRIV-001"
       ],
       "residualScope": [
-        "Production identity/MFA and owner-approved reservation policy remain external gates"
+        "Approved reservation retention and customer data-subject request workflow remains open under PRIV-001."
       ]
     },
     {
@@ -126,13 +127,17 @@
         "PERF-001",
         "PERF-002",
         "OPS-001",
-        "CLOUD-001"
+        "CLOUD-001",
+        "SEC-001",
+        "OPS-002",
+        "TRACE-001",
+        "QA-005",
+        "REL-001",
+        "REL-002"
       ],
       "residualScope": [
-        "GitHub-hosted Actions execution and authorized synchronization",
-        "Physical iPad acceptance",
-        "Provider-native encrypted backup, production retention and measured RPO/RTO",
-        "Owner-approved staging and production operations runbook"
+        "QA-005 remains open: privacy and staging security gates prevent 0.9.0 qualification.",
+        "Hosted CI, cloud checkout, physical iPad, owner acceptance and provider-native recovery remain external."
       ]
     }
   ],
@@ -1649,13 +1654,166 @@
         "Do not push, create remote branches or merge without explicit authorization."
       ],
       "evidence": [
-        "Read-only synchronization preflight on 2026-11-28: credential-free HTTPS origin; git ls-remote confirms origin/main only and no develop; gh auth status reports the saved token invalid. No auth config was changed and no push, branch, PR or merge was performed.",
-        "Cloud setup remains independent of workstation paths and private media; GitHub-hosted Actions remain unverified. Sponsor must re-authenticate and confirm the intended PR target before synchronization."
+        "Read-only preflight on 2026-11-28: GitHub CLI authentication succeeded without recording token values; origin is credential-free HTTPS and origin/main is the only remote branch; develop is absent. No push, branch creation, PR or merge was performed.",
+        "The full feature history since canonical baseline a51150f149b158ae857364906bae95f30040082e was scanned: no secret values, customer data, database files or private photographic bytes were identified. Path-only workstation/cache references remain under BLK-010.",
+        "Local workflow and clean-checkout instructions are documented in docs/implementation/CODEX_CLOUD.md. A clean cloud checkout and GitHub-hosted Actions have not run; sponsor must approve/create the target and explicitly authorize any push."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
+    },
+    {
+      "id": "SEC-001",
+      "workPackage": "WP-06",
+      "title": "Close local candidate security hardening findings",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 §08.11",
+        "NONNA-SPEC-08 §08.28",
+        "Phase 6 §14"
+      ],
+      "acceptance": [
+        "Bound JSON request bodies while streaming and retain endpoint-specific security headers.",
+        "Verify HTTPS HSTS and reservation no-referrer behavior; run focused regressions."
+      ],
+      "evidence": [
+        "Static partial scan 08b13aef-2ab0-4446-ab8f-49e85b0fd5af, snapshot fecaff9a099e169c659b821ffc1e29c95fdca663cd1f62af507276452b54e9ff: two low findings, no high/critical. Both remediated; request-body and Worker unit tests plus oversized media E2E passed. Final composite passed on b32e5a02e42e41d7b63da9b0751cdd22f4acbff1. Scan itself was not rerun after fixes."
+      ]
+    },
+    {
+      "id": "OPS-002",
+      "workPackage": "WP-06",
+      "title": "Provide truthful owner-only local System Health view",
+      "status": "complete",
+      "dependsOn": [
+        "AUTH-001",
+        "DATA-001"
+      ],
+      "requirements": [
+        "Phase 6 §23"
+      ],
+      "acceptance": [
+        "Expose bounded local D1 migration, R2 binding, feature flag and notification queue data to authorized owners only.",
+        "Show external monitoring and provider backups as unavailable when not configured; do not fabricate uptime."
+      ],
+      "evidence": [
+        "GET /api/v1/admin/system-health is owner-capability guarded, no-store and schema validated; E2E verified 401/403, actual local fields and portrait/landscape viewport behavior. Lazy view chunk 4.33 kB / 1.60 kB gzip."
+      ]
+    },
+    {
+      "id": "TRACE-001",
+      "workPackage": "WP-06",
+      "title": "Audit frozen P0 coverage across all six work packages",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-11 WP-01–WP-06",
+        "NONNA-SPEC-08 §08.11, §08.23, §08.24, §08.28",
+        "NONNA-SPEC-09 §09.20, §09.21, §09.27–§09.29"
+      ],
+      "acceptance": [
+        "Classify each scoped requirement with code, test/evidence, gap, dependency and resolution.",
+        "Separate local evidence from owner, hosted, staging, physical-device and production gates."
+      ],
+      "evidence": [
+        "docs/implementation/TRACEABILITY.md records six work packages, Phase 6 gates, missing PRIV-001 task and candidate limitations."
+      ]
+    },
+    {
+      "id": "PRIV-001",
+      "workPackage": "WP-04",
+      "title": "Implement approved reservation retention and data-subject request workflow",
+      "status": "in_progress",
+      "dependsOn": [
+        "RES-001",
+        "AUTH-001",
+        "OPS-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 §08.23",
+        "NONNA-SPEC-08 §08.24",
+        "NONNA-SPEC-08 §08.25"
+      ],
+      "acceptance": [
+        "Use owner/legal-approved retention, correction/deletion, token revocation and legal-hold rules.",
+        "Record a data map and auditable request/offboarding outcomes; reconcile retained backups after restore.",
+        "Test normal, denied, legal-hold and recovery paths without real customer data."
+      ],
+      "evidence": [
+        "Current implementation minimizes reservation projections, hashes expiring status tokens, restricts staff data and supports account/session revocation. Approved retention/legal-hold policy and customer correction/deletion workflow are absent; BLK-013 remains open."
+      ],
+      "scopeAuthority": "Frozen security/privacy specification; owner/legal policy values are an external prerequisite."
+    },
+    {
+      "id": "QA-005",
+      "workPackage": "WP-06",
+      "title": "Qualify the 0.9.0 local release candidate",
+      "status": "in_progress",
+      "dependsOn": [
+        "SEC-001",
+        "TRACE-001",
+        "PRIV-001",
+        "OPS-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 §08.28",
+        "NONNA-SPEC-09 WP-06"
+      ],
+      "acceptance": [
+        "Run the final composite against the exact code candidate and bind evidence to its SHA.",
+        "Close all P0 requirement gaps and record unresolved external gates without calling them passed."
+      ],
+      "evidence": [
+        "Local composite passed at b32e5a02e42e41d7b63da9b0751cdd22f4acbff1, but qualification remains blocked by PRIV-001 and BLK-014; hosted CI and staging are not verified."
+      ]
+    },
+    {
+      "id": "REL-001",
+      "workPackage": "WP-06",
+      "title": "Review publication history and verify private Git bundle",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-01",
+        "Phase 6 §6"
+      ],
+      "acceptance": [
+        "Review the full baseline-to-candidate publication range for secrets, personal/customer data, private media, databases and machine-specific files.",
+        "Create and verify a private local bundle without rewriting history; record checksum without committing the bundle."
+      ],
+      "evidence": [
+        "Full history from canonical baseline through candidate was reviewed by static scan and source-list checks; no secret values, customer records, DB files or private photographic bytes were identified. Path-only history remains under BLK-010.",
+        "Private Git bundle is created and verified after the local documentation checkpoint; it is retained only under ignored .local/private-handover/ and is not committed or pushed. Its SHA-256 is reported in the session handover."
+      ]
+    },
+    {
+      "id": "REL-002",
+      "workPackage": "WP-06",
+      "title": "Prepare exact-SHA 0.9.0 candidate manifest",
+      "status": "complete",
+      "dependsOn": [
+        "QA-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-01",
+        "NONNA-SPEC-09 §09.29"
+      ],
+      "acceptance": [
+        "Record exact candidate source, frozen baseline, build artifact hashes, lockfile identity, migration inventory, requirements and gates.",
+        "Keep application 0.1.0 unreleased and local candidate status distinct from production release."
+      ],
+      "evidence": [
+        "release-manifest.json validates at 0.2.21, target 0.9.0, with exact code checkpoint b32e5a02e42e41d7b63da9b0751cdd22f4acbff1; application remains 0.1.0 unreleased.",
+        "docs/implementation/artifacts-0.9.0.json records 39 build artifact checksums and lockfile/migration inventory; documents-0.9.0.json records SHA-256 values for the maintained candidate docs and frozen baseline checksum manifest."
+      ]
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local milestones 0.2.0–0.8.0 are qualified; WP-05 is complete; OPS-001 passed local synthetic recovery verification; CLOUD-001 remains in progress; no production release.",
+  "candidateStatus": "Application 0.1.0 remains unreleased. Local milestones 0.2.0–0.8.0 remain qualified. Code checkpoint b32e5a02e42e41d7b63da9b0751cdd22f4acbff1 passed local composite checks. Candidate 0.9.0 is not qualified because P0 PRIV-001 and BLK-014 remain open; CLOUD-001 is in progress. No hosted CI, staging, physical iPad, owner acceptance, production release or remote mutation.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1697,11 +1855,22 @@
       "status": "qualified-local",
       "openTasks": [],
       "evidence": "BI-001–007 and PERF-002 passed local verification; public entry is 340.24 kB / 97.73 kB gzip; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification. Application 0.1.0 remains unreleased."
+    },
+    {
+      "version": "0.9.0",
+      "scope": "Release engineering, security hardening, cross-browser QA, traceability and cloud handover",
+      "status": "candidate-not-qualified",
+      "openTasks": [
+        "PRIV-001",
+        "QA-005",
+        "CLOUD-001"
+      ],
+      "evidence": "docs/implementation/EVIDENCE.md#phase-6-local-candidate"
     }
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "b11b9b1f28df5b27457f17ec02be501a3d7d582e",
+    "commit": "b32e5a02e42e41d7b63da9b0751cdd22f4acbff1",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
@@ -1760,7 +1929,7 @@
       "id": "BLK-009",
       "state": "external-verification",
       "task": "QA-002",
-      "summary": "The remote exposes only main and no develop branch; the saved GitHub CLI token is invalid. No push is authorized or performed."
+      "summary": "GitHub CLI authentication currently succeeds, but origin exposes only main and no develop; no push is authorized or performed."
     },
     {
       "id": "BLK-010",
@@ -1773,6 +1942,18 @@
       "state": "closed",
       "task": "PERF-002",
       "summary": "Closed 2026-11-28: PERF-002 measured public entry at 340.24 kB / 97.73 kB gzip, below the 426.10 / 128.17 kB target; public behavior and accessibility tests passed."
+    },
+    {
+      "id": "BLK-013",
+      "state": "p0-owner-legal-policy",
+      "task": "PRIV-001",
+      "summary": "Approved reservation retention, correction/deletion authority, legal-hold handling and restore reconciliation are missing; this P0 gap prevents 0.9.0 qualification."
+    },
+    {
+      "id": "BLK-014",
+      "state": "external-verification",
+      "task": "QA-005",
+      "summary": "Frozen §08.28 requires exact-candidate staging security verification and independent review; no staging runtime or independent reviewer evidence exists."
     }
   ],
   "evidence": {
@@ -2058,10 +2239,93 @@
       "manifestSha256": "89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc",
       "remoteOrActiveResourcesTouched": false,
       "productionRpoRto": "not measured"
+    },
+    "phase6LocalCandidate": {
+      "date": "2026-11-28",
+      "codeCheckpoint": "b32e5a02e42e41d7b63da9b0751cdd22f4acbff1",
+      "compositeCommand": "npm run check",
+      "result": "passed",
+      "baselineDocuments": 12,
+      "lint": "passed",
+      "typecheck": "passed",
+      "unitTests": {
+        "files": 19,
+        "passed": 54,
+        "failed": 0
+      },
+      "browserTests": {
+        "passed": 34,
+        "failed": 0,
+        "browserCoverage": {
+          "chromium": 32,
+          "firefox": 1,
+          "webkit": 1
+        },
+        "workers": 1,
+        "scope": "full local synthetic suite; Firefox/WebKit critical cross-browser smoke"
+      },
+      "build": {
+        "publicEntry": {
+          "minifiedKB": 340.27,
+          "gzipKB": 97.75
+        },
+        "admin": {
+          "minifiedKB": 323.31,
+          "gzipKB": 66.33
+        },
+        "staff": {
+          "minifiedKB": 16.94,
+          "gzipKB": 4.63
+        },
+        "analyticsLazy": {
+          "minifiedKB": 470.89,
+          "gzipKB": 129.22
+        },
+        "worker": {
+          "minifiedKB": 846.06,
+          "gzipKB": 160.29
+        }
+      },
+      "dependencyAudit": "npm audit --audit-level=high passed; zero reported vulnerabilities",
+      "securityScan": {
+        "id": "08b13aef-2ab0-4446-ab8f-49e85b0fd5af",
+        "snapshotDigest": "codex-security-snapshot/v1:sha256:fecaff9a099e169c659b821ffc1e29c95fdca663cd1f62af507276452b54e9ff",
+        "coverage": "partial static review; pre-remediation snapshot; no independent second reviewer or staging runtime",
+        "findings": "two low severity, no high/critical; targeted fixes verified on candidate"
+      },
+      "migrationInventory": {
+        "applied": 22,
+        "remoteDatabaseTouched": false
+      },
+      "recoveryEvidence": "OPS-001 previous isolated synthetic Miniflare D1/R2 drill reused; no recovery-code changes",
+      "visualEvidence": ".local/evidence/phase6/; refreshed loaded menu desktop/mobile captures after contrast fix; system health and public/admin/staff surface review",
+      "github": {
+        "authenticated": true,
+        "originHeads": [
+          "main"
+        ],
+        "develop": false,
+        "pushAuthorized": false,
+        "pushed": false,
+        "hostedCi": "unverified"
+      },
+      "qualification": "not qualified; PRIV-001 and staged security gate remain open",
+      "buildArtifactManifest": {
+        "path": "docs/implementation/artifacts-0.9.0.json",
+        "sha256": "430a165e78e162c05c798c5a94df3c6e72f6cecd814b79c841666d4dc175e89a",
+        "files": 39,
+        "packageLockSha256": "72346b619da33f049f8dc25ea3e4dda8b8307bfb5e985318020715d9b4fea618"
+      },
+      "browserVersions": {
+        "chromium": "159.0.8154.6",
+        "firefox": "159.0",
+        "webkit": "27.2"
+      },
+      "candidateStatus": "not qualified: PRIV-001 and BLK-014 remain open"
     }
   },
   "targetMilestones": [
-    "0.8.0"
+    "0.9.0"
   ],
   "phase5ScopeNotes": [
     {
@@ -2078,6 +2342,13 @@
       "id": "PSN-003",
       "authority": "Frozen NONNA-SPEC-10",
       "item": "Content pillars and named series are proposed editorial defaults, not verified business facts; owner approval is required before publication."
+    }
+  ],
+  "phase6ScopeNotes": [
+    {
+      "id": "PSN-004",
+      "authority": "Phase 6 directive",
+      "item": "P0 feature freeze applies during 0.9.0 candidate qualification; items in FUTURE_BACKLOG.md remain deferred and are not treated as frozen approved scope."
     }
   ]
 }

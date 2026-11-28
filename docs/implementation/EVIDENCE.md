@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.20
+Document version: 0.2.21
 Updated: 2026-11-28
 
 ## Phase 5 local 0.7.0 and BI-005–007 verification
@@ -190,3 +190,14 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - OPS-001 code checkpoint `97501296bb72abd0e454dbf92c5a4f4b7c904e26`. `npm run ops:recovery:verify` passed against `.local/e2e-state`, a disposable synthetic state created by the serial E2E harness. The drill checked migration count 22, ten critical D1 table counts, SQLite integrity/foreign keys, a read through Wrangler, two restored R2 object byte hashes and SHA-256 for six snapshot files.
 - Local evidence manifest: `.local/evidence/phase5/local-recovery-drill.json`; SHA-256 `89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc`. Temporary backup and restore directories were removed after the test. The runbook is `docs/operations/RECOVERY.md` (document 0.1.0).
 - No active `.wrangler` state, original photos, private media archive, remote resource or production data was read or changed. Local Miniflare verification does not demonstrate provider backups, encryption, retention, staging restore, RPO or RTO.
+
+## Phase 6 local 0.9.0 candidate qualification — 2026-11-28
+
+- Code checkpoint `b32e5a02e42e41d7b63da9b0751cdd22f4acbff1` on `feature/INIT-001-engineering-foundation`; application remains 0.1.0, unreleased. `npm run check` exited 0: baseline integrity verified all 12 frozen documents; release-manifest validation, public media manifest, lint, TypeScript, unit tests, browser tests and production build passed.
+- Unit tests: 54 passed across 19 files. Playwright: 34 passed, 0 failed: 32 Chromium tests, one Firefox cross-browser smoke and one WebKit cross-browser smoke. Browser versions: Chromium 159.0.8154.6, Firefox 159.0, WebKit 27.2. These are headless browser builds; WebKit does not establish physical iPad Safari support.
+- `npm audit --audit-level=high` exited 0 and reported zero vulnerabilities. License metadata inventory covered 428 locally installed locked packages with zero missing license fields; 91 other-platform optional entries had no local package files. Declared transitive licenses include MPL-2.0, LGPL-3.0-or-later, CC-BY-4.0 and BlueOak-1.0.0; distribution notice/compatibility review remains a separate legal check.
+- Migration inventory remains 0001–0022, local only; Phase 6 made no schema changes. The prior OPS-001 restore drill is reused because the backup/recovery code was unchanged. It verified a disposable synthetic D1/R2 state and is not provider-native backup evidence.
+- Security scan `08b13aef-2ab0-4446-ab8f-49e85b0fd5af` was static, partial and bound to pre-remediation snapshot digest `codex-security-snapshot/v1:sha256:fecaff9a099e169c659b821ffc1e29c95fdca663cd1f62af507276452b54e9ff`. It reported two low-severity findings and no high/critical findings: unbounded JSON body parsing and missing HSTS. Both were fixed; streamed body-limit, HTTPS-only HSTS, generic header and reservation no-referrer regressions passed current tests. The scan was not rerun on the final code and had no independent second reviewer or staging/runtime assessment.
+- Visual evidence is local-only under `.local/evidence/phase6/`. The refreshed menu captures at `surfaces/actual-menu-loaded-desktop-1440x900.jpg` and `surfaces/actual-menu-loaded-mobile-390x844.jpg` were inspected after the interior navigation contrast fix. The existing five homepage viewport captures, public/admin/staff surface sheet and System Health tablet views were also inspected. All are browser simulations, not physical-device tests. No automated color-contrast audit was run across every route.
+- Final build sizes: public entry 340.27 kB / 97.75 kB gzip; admin 323.31 / 66.33 kB; staff 16.94 / 4.63 kB; lazy analytics 470.89 / 129.22 kB; Worker 846.06 / 160.29 kB. System Health is a lazy 4.33 / 1.60 kB admin module. Public code remains separate from admin, staff and analytics charts.
+- `release-manifest.json` binds the 0.9.0 target to this code checkpoint and records the checksummed document inventory at `documents-0.9.0.json`; `artifacts-0.9.0.json` records 39 generated build-file SHA-256 values, lockfile identity and migration inventory. The 0.9.0 local candidate is not qualified: P0 `PRIV-001` and candidate-bound staging security review remain open. Hosted CI and a clean cloud checkout are unverified; no owner acceptance, staging, physical iPad test, remote mutation, push or deployment occurred.
