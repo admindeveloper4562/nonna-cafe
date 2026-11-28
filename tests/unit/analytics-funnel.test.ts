@@ -51,7 +51,7 @@ describe("admin conversion funnel", () => {
       redemptions: 1,
     });
     expect(body.actual).toMatchObject({ hasRecords: false, reservationCohort: { requests: 0, confirmationRate: null, arrivalRate: null } });
-    expect(body.financials).toEqual({ status: "unavailable", reason: "daily_financial_records_not_available" });
+    expect(body.financials).toEqual({ status: "unavailable", reason: "daily_financial_records_not_available", transactionCount: null, revenueSatang: null });
     expect(aggregates[0]?.values).toEqual(["2026-11-25T17:00:00.000Z", "2026-11-27T17:00:00.000Z"]);
     expect(aggregates[1]?.values).toEqual(["2026-11-27T17:00:00.000Z", "2026-11-27T17:00:00.000Z", "2026-11-27T17:00:00.000Z", "2026-11-25T17:00:00.000Z", "2026-11-27T17:00:00.000Z"]);
   });

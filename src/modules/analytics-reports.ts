@@ -54,7 +54,7 @@ analyticsReportsApi.get("/admin/analytics/funnel", async (context) => {
       period: { from, to, timeZone: "Asia/Bangkok", untilExclusiveUtc: window.untilExclusiveUtc },
       actual: dataset(0, eventRows.results, reservationRows.results, redemptionRows.results),
       synthetic: dataset(1, eventRows.results, reservationRows.results, redemptionRows.results),
-      financials: { status: "unavailable", reason: "daily_financial_records_not_available" },
+      financials: { status: "unavailable", reason: "daily_financial_records_not_available", transactionCount: null, revenueSatang: null },
     });
     return context.json(response);
   } catch {

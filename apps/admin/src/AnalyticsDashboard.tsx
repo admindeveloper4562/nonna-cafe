@@ -84,7 +84,7 @@ export function AnalyticsDashboard() {
           <section className="analytics-block analytics-outcomes" aria-labelledby="analytics-outcomes-title">
             <div><p className="admin-kicker">03 · VERIFIED OPERATIONS</p><h2 id="analytics-outcomes-title">การใช้คูปองและข้อมูลการเงิน</h2></div>
             <Metric label="การแลกใช้คูปอง" value={data.redemptions} note="ระเบียนแลกใช้ที่บันทึกโดยพนักงานในช่วงนี้ · ยังไม่ผูกเป็นรายได้" />
-            <div className="analytics-unavailable"><strong>รายได้ยังไม่มีข้อมูล</strong><p>ยังไม่มีระเบียนการเงินรายวันที่อนุมัติให้ใช้คำนวณ (BI-003) จึงไม่แสดงยอดขายหรือตัวเลขเฉลี่ยเป็นศูนย์</p></div>
+            <div className="analytics-unavailable"><strong>ธุรกรรมและรายได้ยังไม่มีข้อมูล</strong><p>ยังไม่มีระเบียนการเงินรายวันที่อนุมัติให้ใช้คำนวณ (BI-003) จึงแสดงเป็นข้อมูลที่ยังไม่มี ไม่ใช่ศูนย์</p></div>
           </section>
         </>
       )}

@@ -43,7 +43,10 @@ export const AnalyticsFunnelReportSchema = z.object({
   period: z.object({ from: businessDay, to: businessDay, timeZone: z.literal("Asia/Bangkok"), untilExclusiveUtc: z.string().datetime() }),
   actual: FunnelDatasetSchema,
   synthetic: FunnelDatasetSchema,
-  financials: z.object({ status: z.literal("unavailable"), reason: z.literal("daily_financial_records_not_available") }),
+  financials: z.object({
+    status: z.literal("unavailable"), reason: z.literal("daily_financial_records_not_available"),
+    transactionCount: z.null(), revenueSatang: z.null(),
+  }),
 });
 
 export type AnalyticsFunnelReport = z.infer<typeof AnalyticsFunnelReportSchema>;
