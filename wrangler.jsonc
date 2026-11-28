@@ -6,6 +6,9 @@
   "upload_source_maps": true,
   "vars": {
     "APP_ENV": "development",
+    "ANALYTICS_ENABLED": "true",
+    "ANALYTICS_RATE_LIMIT": "60",
+    "ANALYTICS_RETENTION_DAYS": "90",
     "DEV_AUTH_ENABLED": "true",
     "RESERVATIONS_ENABLED": "true",
     "RESERVATION_TOKEN_SECRET": "nonna-local-synthetic-reservation-token-key-v1",
@@ -36,6 +39,9 @@
       "name": "nonna-cafe-staging",
       "vars": {
         "APP_ENV": "staging",
+        "ANALYTICS_ENABLED": "false",
+        "ANALYTICS_RATE_LIMIT": "60",
+        "ANALYTICS_RETENTION_DAYS": "90",
         "DEV_AUTH_ENABLED": "false",
         "RESERVATIONS_ENABLED": "false",
         "PUBLIC_ORIGIN": "",
@@ -46,6 +52,9 @@
       "name": "nonna-cafe-production",
       "vars": {
         "APP_ENV": "production",
+        "ANALYTICS_ENABLED": "false",
+        "ANALYTICS_RATE_LIMIT": "60",
+        "ANALYTICS_RETENTION_DAYS": "90",
         "DEV_AUTH_ENABLED": "false",
         "RESERVATIONS_ENABLED": "false",
         "PUBLIC_ORIGIN": "",

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { PublicRestaurantSettingsSchema, type PublicRestaurantSettings } from "../../../packages/contracts/src";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import type { Page } from "./App";
+import { trackPublicEvent } from "../../../src/client/analytics";
 
 export default function StatusPage({ locale, page, homePath }: { locale: Locale; page: Page; homePath: string }) {
   const text = copy[locale];
@@ -52,7 +53,7 @@ function VisitPage({ locale, settings, loaded, homePath }: { locale: Locale; set
         <div><dt>{text.location}</dt><dd>{settings.address ?? text.locationPending}</dd></div>
         <div><dt>{text.hours}</dt><dd><ul>{settings.openingHours.map((day) => <li key={day.weekday}><span>{days[day.weekday]}</span><span>{day.status === "open" ? `${day.opensAt}–${day.closesAt}` : day.status === "closed" ? (locale === "th" ? "ปิด" : "Closed") : text.detailsPending}</span></li>)}</ul></dd></div>
         <div><dt>{locale === "th" ? "ติดต่อ" : "Contact"}</dt><dd>{settings.phone && <a href={`tel:${settings.phone}`}>{settings.phone}</a>}{settings.phone && settings.email && " · "}{settings.email && <a href={`mailto:${settings.email}`}>{settings.email}</a>}{!settings.phone && !settings.email && text.detailsPending}</dd></div>
-        <div><dt>{locale === "th" ? "เส้นทาง" : "Directions"}</dt><dd>{settings.directionsUrl ? <a href={settings.directionsUrl} target="_blank" rel="noreferrer">{locale === "th" ? "เปิดแผนที่" : "Open map"}</a> : text.detailsPending}</dd></div>
+        <div><dt>{locale === "th" ? "เส้นทาง" : "Directions"}</dt><dd>{settings.directionsUrl ? <a href={settings.directionsUrl} target="_blank" rel="noreferrer" onClick={() => trackPublicEvent("directions_click", locale === "th" ? "th-TH" : "en", "/visit")}>{locale === "th" ? "เปิดแผนที่" : "Open map"}</a> : text.detailsPending}</dd></div>
         <div><dt>{locale === "th" ? "ช่องทางสังคม" : "Social links"}</dt><dd className="visit-social">{Object.entries(settings.socialLinks).filter((entry): entry is [string, string] => Boolean(entry[1])).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer">{name}</a>)}{Object.values(settings.socialLinks).every((url) => !url) && text.detailsPending}</dd></div>
       </dl>
     </>}

@@ -58,6 +58,7 @@ const PromotionsPage = lazy(() => import("./PromotionsPage").then((module) => ({
 const StoryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.StoryView })));
 const ExperiencesView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.ExperiencesView })));
 const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.GalleryView })));
+const AnalyticsPageView = lazy(() => import("./AnalyticsPageView").then((module) => ({ default: module.AnalyticsPageView })));
 const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
 const StaffApp = lazy(() => import("../../staff/src/StaffApp").then((module) => ({ default: module.StaffApp })));
 
@@ -108,7 +109,12 @@ function SiteExperience() {
     if (!selected && dialog.current?.open) dialog.current.close();
   }, [selected]);
 
-  const openPhoto = (assetId: string) => setSelectedId(assetId);
+  const openPhoto = (assetId: string) => {
+    if (page === "gallery") {
+      void import("../../../src/client/analytics").then(({ trackPublicEvent }) => trackPublicEvent("gallery_interaction", locale === "th" ? "th-TH" : "en", pagePaths.gallery, assetId));
+    }
+    setSelectedId(assetId);
+  };
   const movePhoto = (step: number) => {
     const nextIndex = (selectedIndex + step + featuredPhotos.length) % featuredPhotos.length;
     setSelectedId(featuredPhotos[nextIndex]);
@@ -121,6 +127,13 @@ function SiteExperience() {
 
   return (
     <div className={`site site--${locale}`}>
+      {page !== "not-found" && <Suspense fallback={null}><AnalyticsPageView
+        locale={locale === "th" ? "th-TH" : "en"}
+        routeId={pagePaths[page]}
+        locationKey={location.key}
+        menu={page === "menu"}
+        reservation={page === "reservations"}
+      /></Suspense>}
       <a className="skip-link" href="#main-content">{locale === "th" ? "ข้ามไปยังเนื้อหาหลัก" : "Skip to content"}</a>
       <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>
       <SiteHeader locale={locale} page={page} path={location.pathname} />

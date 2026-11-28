@@ -9,6 +9,7 @@ import {
   CampaignLinkStateResultSchema,
 } from "../../packages/contracts/src";
 import { buildCampaignTrackingDestination } from "../marketing/tracking-links";
+import { recordCampaignLinkEvent } from "./analytics";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, type RequestContext, type RequestEnvironment, validCsrf } from "./auth";
 
 export const campaignLinksApi = new Hono<RequestEnvironment>();
@@ -109,13 +110,13 @@ campaignLinkRedirectApi.get("/:code", async (context) => {
   const code = context.req.param("code");
   if (!/^[0-9a-f]{32}$/.test(code) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The tracking link was not found.", 404);
   try {
-    const link = await context.env.DB.prepare(`SELECT l.source, l.medium, l.content_id AS contentId, c.id AS campaignId,
+    const link = await context.env.DB.prepare(`SELECT l.id AS linkId, l.source, l.medium, l.content_id AS contentId, c.id AS campaignId,
       l.destination_path AS destinationPath, l.state AS linkState, c.slug AS campaignSlug,
       c.status AS campaignState, c.start_at AS startAt, c.end_at AS endAt, c.promotion_public_display AS promotionPublicDisplay,
       c.is_synthetic AS isSynthetic, c.owner_publication_approved AS ownerPublicationApproved
       FROM campaign_links l JOIN campaigns c ON c.id = l.campaign_id WHERE l.code = ? LIMIT 1`)
       .bind(code).first<{ source: string; medium: string; contentId: string; destinationPath: string; linkState: "active" | "paused" | "archived";
-        campaignId: string; campaignSlug: string; campaignState: string; startAt: string; endAt: string; promotionPublicDisplay: number; isSynthetic: number; ownerPublicationApproved: number }>();
+        linkId: string; campaignId: string; campaignSlug: string; campaignState: string; startAt: string; endAt: string; promotionPublicDisplay: number; isSynthetic: number; ownerPublicationApproved: number }>();
     if (!link || link.linkState === "archived" || (link.isSynthetic && !isLocalDevelopment(context))
       || (!link.isSynthetic && !link.ownerPublicationApproved)) return apiFailure(context, "NOT_FOUND", "The tracking link was not found.", 404);
     const now = new Date().toISOString();
@@ -128,6 +129,15 @@ campaignLinkRedirectApi.get("/:code", async (context) => {
       campaignId: link.campaignId, expiredOffer,
     });
     if (!destination) return apiFailure(context, "NOT_FOUND", "The tracking link was not found.", 404);
+    if (context.req.header("dnt") !== "1" && context.req.header("sec-gpc") !== "1") {
+      await recordCampaignLinkEvent(context.env, {
+        eventName: link.medium === "qr-print" ? "qr_code_visit" : "campaign_link_visit",
+        routeId: destinationPath.replace(/\/+$/, "") || "/",
+        locale: destinationPath.startsWith("/en/") ? "en" : "th-TH",
+        campaignId: link.campaignId,
+        campaignLinkId: link.linkId,
+      });
+    }
     context.header("Cache-Control", "no-store");
     context.header("Referrer-Policy", "no-referrer");
     return context.redirect(destination, 302);

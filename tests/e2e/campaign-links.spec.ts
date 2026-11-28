@@ -70,6 +70,13 @@ test("campaign links reject unsafe input, generate a decodable QR and preserve a
   expect(activeDestination.searchParams.get("utm_content")).toBe(value.link.contentId);
   expect(activeDestination.searchParams.get("offer")).toBeNull();
 
+  const qrCreated = await api(page, "/api/v1/admin/campaign-links", { method: "POST", csrf: managerCsrf, body: {
+    campaignId: campaign.id, expectedCampaignRevision: campaign.revision, source: "print", medium: "qr-print", destinationPath: "/menu",
+  } });
+  expect(qrCreated.status).toBe(201);
+  const qrLink = qrCreated.body as { path: string };
+  expect((await page.request.get(new URL(qrLink.path, page.url()).href, { maxRedirects: 0 })).status()).toBe(302);
+
   expect((await api(page, `/api/v1/admin/campaign-links/${value.link.id}/pause`, { method: "POST", csrf: managerCsrf, body: { expectedRevision: 1 } })).status).toBe(200);
   expect((await api(page, `/api/v1/admin/campaign-links/${value.link.id}/resume`, { method: "POST", csrf: managerCsrf, body: { expectedRevision: 1 } })).status).toBe(409);
   await page.goto(value.path);
