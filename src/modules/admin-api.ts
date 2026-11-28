@@ -40,6 +40,7 @@ import {
 } from "./auth";
 import type { ContentBlock } from "../../packages/contracts/src";
 import { inspectImage, type SupportedImageMime } from "../media/inspect-image";
+import { readBoundedJsonBody } from "./request-body";
 
 export const adminApi = new Hono<RequestEnvironment>();
 type PageRow = {
@@ -118,7 +119,9 @@ adminApi.post("/pages", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = AdminPageDraftInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminPageDraftInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const input = parsed.data;
   if (!(await validContentMedia(db, input.blocks, context.env.APP_ENV === "development"))) return apiFailure(context, "INVALID_REQUEST", "Select images approved for local development or publication.", 422);
@@ -153,7 +156,9 @@ adminApi.patch("/pages/:slug", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = AdminPageEditInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminPageEditInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const input = parsed.data;
   if (!(await validContentMedia(db, input.blocks, context.env.APP_ENV === "development"))) return apiFailure(context, "INVALID_REQUEST", "Select images approved for local development or publication.", 422);
@@ -189,7 +194,9 @@ for (const [action, capability, from, approval, to] of [
     if (access instanceof Response) return access;
     const db = context.env.DB;
     if (!db) return unavailable(context);
-    const parsed = AdminPageWorkflowInputSchema.safeParse(await context.req.json().catch(() => null));
+    const requestBody = await readAdminJson(context);
+    if (requestBody instanceof Response) return requestBody;
+    const parsed = AdminPageWorkflowInputSchema.safeParse(requestBody);
     if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
     const { locale: apiLocaleValue, expectedRevision } = parsed.data;
     const locale = storageLocale(apiLocaleValue);
@@ -226,7 +233,9 @@ adminApi.post("/pages/:slug/rollback", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = AdminPageRollbackInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminPageRollbackInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const { locale: apiLocaleValue, expectedRevision, targetRevision } = parsed.data;
   if (targetRevision === expectedRevision) return apiFailure(context, "INVALID_REQUEST", "Choose a previous published revision.", 422);
@@ -383,7 +392,9 @@ adminApi.post("/menu/categories", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = MenuCategoryDraftInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = MenuCategoryDraftInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const input = parsed.data;
   const id = crypto.randomUUID();
@@ -414,7 +425,9 @@ adminApi.patch("/menu/categories/:id", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = MenuCategoryEditInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = MenuCategoryEditInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const { expectedRevision, ...input } = parsed.data;
   const id = context.req.param("id");
@@ -460,7 +473,9 @@ for (const [action, capability, from, to] of [
     if (access instanceof Response) return access;
     const db = context.env.DB;
     if (!db) return unavailable(context);
-    const parsed = MenuCategoryWorkflowInputSchema.safeParse(await context.req.json().catch(() => null));
+    const requestBody = await readAdminJson(context);
+    if (requestBody instanceof Response) return requestBody;
+    const parsed = MenuCategoryWorkflowInputSchema.safeParse(requestBody);
     if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
     const id = context.req.param("id");
     const { expectedRevision } = parsed.data;
@@ -494,7 +509,9 @@ adminApi.post("/menu/categories/:id/archive", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = MenuCategoryWorkflowInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = MenuCategoryWorkflowInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const id = context.req.param("id");
   const expectedRevision = parsed.data.expectedRevision;
@@ -524,7 +541,9 @@ adminApi.post("/media/uploads", async (context) => {
   const db = context.env.DB;
   const bucket = context.env.MEDIA;
   if (!db || !bucket) return unavailable(context);
-  const body = await context.req.json().catch(() => null) as Record<string, unknown> | null;
+  const bodyResult = await readAdminJson(context);
+  if (bodyResult instanceof Response) return bodyResult;
+  const body = bodyResult && typeof bodyResult === "object" ? bodyResult as Record<string, unknown> : null;
   const source = body?.source as Record<string, unknown> | undefined;
   const derivative = body?.derivative as Record<string, unknown> | undefined;
   if (typeof source?.bytes === "number" && source.bytes > 10 * 1024 * 1024 || typeof derivative?.bytes === "number" && derivative.bytes > 3 * 1024 * 1024) {
@@ -783,7 +802,9 @@ adminApi.post("/media/:id/review", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = AdminMediaReviewInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminMediaReviewInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const id = context.req.param("id");
   const { decision, expectedRevision } = parsed.data;
@@ -932,7 +953,9 @@ adminApi.patch("/media/:id", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const parsed = AdminMediaEditInputSchema.safeParse(await context.req.json().catch(() => null));
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminMediaEditInputSchema.safeParse(requestBody);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const id = context.req.param("id");
   const input = parsed.data;
@@ -976,7 +999,9 @@ for (const [action, archived] of [["archive", true], ["restore", false]] as cons
     if (access instanceof Response) return access;
     const db = context.env.DB;
     if (!db) return unavailable(context);
-    const parsed = AdminMediaRevisionInputSchema.safeParse(await context.req.json().catch(() => null));
+    const requestBody = await readAdminJson(context);
+    if (requestBody instanceof Response) return requestBody;
+    const parsed = AdminMediaRevisionInputSchema.safeParse(requestBody);
     if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
     const id = context.req.param("id");
     if (archived) {
@@ -1043,7 +1068,8 @@ adminApi.post("/menu/items", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const body = await context.req.json().catch(() => null);
+  const body = await readAdminJson(context);
+  if (body instanceof Response) return body;
   const parsed = MenuItemDraftInputSchema.safeParse(body);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const input = parsed.data;
@@ -1085,7 +1111,8 @@ adminApi.patch("/menu/items/:id", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const body = await context.req.json().catch(() => null);
+  const body = await readAdminJson(context);
+  if (body instanceof Response) return body;
   const parsed = MenuItemEditInputSchema.safeParse(body);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const { expectedRevision, ...input } = parsed.data;
@@ -1130,7 +1157,8 @@ for (const [action, from, to, capability] of [
     if (access instanceof Response) return access;
     const db = context.env.DB;
     if (!db) return unavailable(context);
-    const body = await context.req.json().catch(() => null);
+    const body = await readAdminJson(context);
+    if (body instanceof Response) return body;
     const parsed = MenuWorkflowInputSchema.safeParse(body);
     if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
     const { expectedRevision } = parsed.data;
@@ -1164,7 +1192,8 @@ adminApi.post("/menu/items/:id/archive", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const body = await context.req.json().catch(() => null);
+  const body = await readAdminJson(context);
+  if (body instanceof Response) return body;
   const parsed = MenuWorkflowInputSchema.safeParse(body);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const { expectedRevision } = parsed.data;
@@ -1199,7 +1228,8 @@ adminApi.post("/menu/items/:id/rollback", async (context) => {
   if (access instanceof Response) return access;
   const db = context.env.DB;
   if (!db) return unavailable(context);
-  const body = await context.req.json().catch(() => null);
+  const body = await readAdminJson(context);
+  if (body instanceof Response) return body;
   const parsed = MenuRollbackInputSchema.safeParse(body);
   if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
   const { expectedRevision, targetRevision } = parsed.data;
@@ -1315,6 +1345,15 @@ function categoryAudit(db: D1Database, actor: Actor, action: string, id: string,
 function validationFailure(context: RequestContext, issues: [string, string][]) {
   const fieldErrors = Object.fromEntries(issues.map(([field, message]) => [field, [message]]));
   return apiFailure(context, "INVALID_REQUEST", "Check the highlighted menu fields.", 422, fieldErrors);
+}
+
+async function readAdminJson(context: RequestContext): Promise<unknown | Response> {
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "INVALID_REQUEST", "A JSON request body is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 256 * 1024);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The request body is too large.", 413);
+  return body.kind === "valid" ? body.value : null;
 }
 
 function unavailable(context: RequestContext) {

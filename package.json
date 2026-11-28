@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "verify:baseline": "python3 scripts/verify-baseline.py",
+    "validate:release-manifest": "node scripts/validate-release-manifest.mjs",
     "ops:recovery:verify": "python3 scripts/verify-local-recovery.py",
     "setup:cloud": "bash scripts/codex-cloud-setup.sh",
     "visual:capture": "node scripts/capture-visual-review.mjs",
@@ -23,7 +24,7 @@
     "media:manifest": "node scripts/generate-public-media-manifest.mjs",
     "media:manifest:check": "node scripts/generate-public-media-manifest.mjs --check",
     "media:import": "npm run media:manifest && python3 scripts/import-media.py",
-    "check": "npm run verify:baseline && npm run media:manifest:check && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
+    "check": "npm run verify:baseline && npm run validate:release-manifest && npm run media:manifest:check && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
   },
   "repository": {
     "type": "git",

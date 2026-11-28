@@ -1,5 +1,7 @@
 export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
+export { AdminSystemHealthSchema } from "./system-health";
+export type { AdminSystemHealth } from "./system-health";
 export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEventNameSchema, AnalyticsRouteIdSchema } from "./analytics";
 export type { AnalyticsEventInput } from "./analytics";
 export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrendReportSchema } from "./analytics-reports";

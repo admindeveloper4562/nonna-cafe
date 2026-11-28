@@ -388,7 +388,16 @@
 .admin-feedback-summary article > small { color: #64705f; font-size: .67rem; }
 .admin-feedback-bars { display: flex; align-items: end; gap: .45rem; min-height: 2.8rem; }
 .admin-feedback-bars span { display: grid; justify-items: center; gap: .12rem; color: #66715e; font-size: .58rem; }
-.admin-feedback-bars i { display: block; width: .65rem; min-height: 2px; background: #82934e; }
+.admin-feedback-bars svg { display: block; width: .65rem; color: #82934e; }
+.admin-health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .8rem; margin-block: 1rem; }
+.admin-health-grid .admin-panel { display: grid; align-content: start; gap: .45rem; min-height: 8rem; }
+.admin-health-grid .admin-panel > p, .admin-health-panel h2 { margin: 0; color: #64705f; font-size: .78rem; }
+.admin-health-grid .admin-panel > strong { overflow-wrap: anywhere; font-size: 1.05rem; }
+.admin-health-grid .admin-panel > small, .admin-health-panel > p { color: #64705f; font-size: .72rem; }
+.admin-health-panel { margin-block: .8rem; }
+.admin-health-panel ul { display: grid; gap: .5rem; padding: 0; margin: .7rem 0 0; list-style: none; }
+.admin-health-panel li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .45rem; border-bottom: 1px solid rgb(38 59 42 / 10%); }
+.admin-health-panel li strong { font-size: .75rem; }
 .admin-feedback-list { border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
 .admin-feedback-entry { display: grid; gap: .55rem; padding: 1rem; border-bottom: 1px solid rgb(38 59 42 / 10%); }
 .admin-feedback-entry:last-child { border-bottom: 0; }

@@ -52,10 +52,19 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-  await page.locator("img").evaluateAll((images) => Promise.all(images.map((image) => {
+  await page.locator("img").evaluateAll(async (images) => {
+    await Promise.all(images.map(async (image) => {
     image.loading = "eager";
-    return image.decode();
-  })));
+      if (!image.complete) await new Promise((resolve) => {
+        image.addEventListener("load", resolve, { once: true });
+        image.addEventListener("error", resolve, { once: true });
+      });
+      if (image.naturalWidth) await image.decode();
+    }));
+  });
+  await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0));
+  const brokenImages = await page.locator("img").evaluateAll((images) => images.filter((image) => image.naturalWidth === 0).map((image) => image.alt || image.currentSrc || image.src));
+  assert.deepEqual(brokenImages, [], "full-page visual capture found broken images");
   const fullPagePath = join(outputDir, "homepage-full.jpg");
   await page.screenshot({ path: fullPagePath, type: "jpeg", quality: 84, fullPage: true });
   console.log(`full-page ${fullPagePath}`);

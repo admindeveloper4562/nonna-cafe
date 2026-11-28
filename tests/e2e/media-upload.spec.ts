@@ -56,6 +56,11 @@ test("browser media upload stays private until authorized review", async ({ page
     derivative: { mime: "image/webp", bytes: 50, sha256: "3".repeat(64), width: 1, height: 1 }, altTh: "ภาพทดสอบ", altEn: "Test image",
   }, marketingCsrf);
   expect(oversized.status()).toBe(413);
+  const oversizedMetadata = await adminPost(page, "/api/v1/admin/media/uploads", {
+    filename: "x".repeat(300 * 1024), source: { mime: "image/png", bytes: 100, sha256: "4".repeat(64), width: 1, height: 1 },
+    derivative: { mime: "image/webp", bytes: 50, sha256: "5".repeat(64), width: 1, height: 1 }, altTh: "ภาพทดสอบ", altEn: "Test image",
+  }, marketingCsrf);
+  expect(oversizedMetadata.status()).toBe(413);
 
   await page.getByRole("button", { name: "ออกจากบัญชี" }).click();
   await page.getByRole("button", { name: /Synthetic Manager/ }).click();

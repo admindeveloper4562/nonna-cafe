@@ -5,6 +5,7 @@ import {
   ApiErrorSchema,
   DevelopmentAccountSchema,
 } from "../../packages/contracts/src";
+import { readBoundedJsonBody } from "./request-body";
 
 export type RequestEnvironment = { Bindings: Env; Variables: { requestId: string } };
 export type RequestContext = Context<RequestEnvironment>;
@@ -45,8 +46,9 @@ authApi.post("/dev/session", async (context) => {
     return apiFailure(context, "INVALID_REQUEST", "A JSON account selection is required.", 400);
   }
 
-  const body = await context.req.json().catch(() => null);
-  const input = accountInput.safeParse(body);
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The account selection is too large.", 413);
+  const input = accountInput.safeParse(body.kind === "valid" ? body.value : null);
   if (!input.success) return apiFailure(context, "INVALID_REQUEST", "The account selection is invalid.", 400, { userId: ["Choose a local synthetic account."] });
   const account = await context.env.DB.prepare(`
     SELECT id, email, display_name AS displayName, role

@@ -93,6 +93,9 @@ button:focus-visible, a:focus-visible {
   padding-inline: var(--page-gutter);
   color: var(--color-linen);
 }
+.site-header--light { color: var(--color-forest); }
+.site-header--light .wordmark, .site-header--light .desktop-nav a, .site-header--light .header-reserve { text-shadow: none; }
+.site-header--light .header-reserve { border-color: rgb(38 59 42 / 55%); }
 .wordmark { display: flex; width: max-content; flex-direction: column; flex: 0 0 auto; color: inherit; text-decoration: none; text-shadow: 0 1px 14px rgb(0 0 0 / 35%); }
 .wordmark__thai { font-family: var(--font-display); font-size: 1.7rem; font-weight: 600; line-height: 1.13; }
 .wordmark__latin { margin-top: .24rem; font-family: "Cormorant Garamond", Georgia, serif; font-size: .68rem; font-weight: 600; letter-spacing: .19em; line-height: 1.2; }
@@ -390,6 +393,7 @@ button:focus-visible, a:focus-visible {
 
 @media (max-width: 900px) {
   .site-header { min-height: 5.1rem; }
+  .site-header--light .menu-toggle { border-color: rgb(38 59 42 / 55%); color: var(--color-forest); background: rgb(38 59 42 / 5%); }
   .desktop-nav, .header-actions { display: none; }
   .menu-toggle { display: flex; width: 3rem; height: 3rem; flex-direction: column; align-items: center; justify-content: center; gap: .38rem; border: 1px solid rgb(244 237 223 / 70%); color: var(--color-linen); background: rgb(21 34 24 / 15%); cursor: pointer; }
   .menu-toggle span { display: block; width: 1.15rem; height: 1px; background: currentColor; }

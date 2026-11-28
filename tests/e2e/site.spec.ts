@@ -118,6 +118,14 @@ test("digital menu searches, filters categories and opens an accessible item dia
   await expect(detail).not.toBeVisible();
 });
 
+test("interior page navigation keeps readable contrast on linen backgrounds", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/menu");
+
+  await expect(page.locator(".site-header")).toHaveCSS("color", "rgb(38, 59, 42)");
+  await expect(page.locator(".menu-toggle")).toHaveCSS("color", "rgb(38, 59, 42)");
+});
+
 test("mobile navigation opens, changes route and closes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

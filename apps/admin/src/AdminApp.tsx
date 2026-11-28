@@ -48,6 +48,7 @@ import { UserManagement } from "./UserManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
 const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard").then((module) => ({ default: module.AnalyticsDashboard })));
+const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({ default: module.SystemHealth })));
 import "./admin.css";
 
 type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
@@ -66,7 +67,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Translations", icon: Languages, ready: false },
   { name: "Users and Permissions", icon: Users, ready: true },
   { name: "Settings", icon: Settings, ready: true },
-  { name: "System Health", icon: Activity, ready: false },
+  { name: "System Health", icon: Activity, ready: true },
 ];
 const mediaById = new Map(mediaManifest.assets.map((asset) => [asset.id, asset]));
 
@@ -155,6 +156,7 @@ export function AdminApp() {
           {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
+          {section === "System Health" && (can(session, "system:health:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView /></Suspense> : <RestrictedSection name="System Health" />)}
           {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
         </main>
       </div>

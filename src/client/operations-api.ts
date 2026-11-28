@@ -1,6 +1,7 @@
 import {
   AdminFeedbackListSchema,
   AdminFeedbackSummarySchema,
+  AdminSystemHealthSchema,
   NotificationProcessResultSchema,
   NotificationQueueSchema,
 } from "../../packages/contracts/src";
@@ -10,6 +11,11 @@ type DateRange = { from?: string; to?: string };
 export type AdminFeedbackList = ReturnType<typeof AdminFeedbackListSchema.parse>;
 export type AdminFeedbackSummary = ReturnType<typeof AdminFeedbackSummarySchema.parse>;
 export type NotificationQueue = ReturnType<typeof NotificationQueueSchema.parse>;
+export type AdminSystemHealth = ReturnType<typeof AdminSystemHealthSchema.parse>;
+
+export async function getAdminSystemHealth() {
+  return request("/api/v1/admin/system-health", AdminSystemHealthSchema);
+}
 
 export async function getFeedbackSummary(range: DateRange = {}) {
   return request(`/api/v1/admin/feedback/summary${query(range)}`, AdminFeedbackSummarySchema);

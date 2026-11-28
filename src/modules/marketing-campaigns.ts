@@ -14,6 +14,7 @@ import {
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, type RequestContext, type RequestEnvironment, validCsrf } from "./auth";
 import { analyticsPeriod } from "../marketing/analytics-period";
+import { readBoundedJsonBody } from "./request-body";
 
 export const marketingCampaignsApi = new Hono<RequestEnvironment>();
 
@@ -325,10 +326,9 @@ async function readJson(context: RequestContext): Promise<unknown | Response> {
   if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
     return apiFailure(context, "INVALID_REQUEST", "A JSON request body is required.", 400);
   }
-  if (Number(context.req.header("content-length") ?? 0) > 16_384) {
-    return apiFailure(context, "PAYLOAD_TOO_LARGE", "The campaign request is too large.", 413);
-  }
-  return context.req.json().catch(() => null);
+  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The campaign request is too large.", 413);
+  return body.kind === "valid" ? body.value : null;
 }
 
 function invalid(context: RequestContext, fieldErrors: Record<string, string[] | undefined>) {

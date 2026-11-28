@@ -46,6 +46,9 @@ test("feedback stays private, supports aggregate-only marketing access and formu
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await expect(page.getByRole("button", { name: "Customer Feedback" })).toBeVisible();
   await page.getByRole("button", { name: "Customer Feedback" }).click();
+  const distribution = page.getByRole("img", { name: /การกระจายคะแนนโดยรวม/ });
+  await expect(distribution.locator("svg")).toHaveCount(5);
+  await expect(distribution.locator("svg[style]")).toHaveCount(0);
   const entry = page.locator(".admin-feedback-entry").filter({ hasText: reference ?? "" });
   await expect(entry).toContainText('=HYPERLINK("https://example.invalid")');
   await expect(entry.getByText("ข้อมูลสังเคราะห์")).toBeVisible();

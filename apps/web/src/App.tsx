@@ -187,7 +187,7 @@ function SiteHeader({ locale, page, path }: { locale: Locale; page: Page; path: 
   const close = () => dialog.current?.close();
 
   return (
-    <header className="site-header">
+    <header className={`site-header${page === "home" ? "" : " site-header--light"}`}>
       <Link className="wordmark" to={localizedPath(locale, "/")}>
         <span className="wordmark__thai">นอนนา</span>
         <span className="wordmark__latin">NONNA · ISAN COUNTRYSIDE</span>
@@ -241,7 +241,7 @@ function LocaleSelector({ locale, path, onSelect }: { locale: Locale; path: stri
 function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
   const text = copy[locale];
   const hero = assetById.get("FB-000012");
-  const food = ["FB-000011", "FB-000035", "IG-000025", "FB-000041"];
+  const food = ["FB-000029", "FB-000035", "IG-000025", "FB-000041"];
   const gallery = ["FB-000015", "FB-000024", "FB-000036"];
 
   return (

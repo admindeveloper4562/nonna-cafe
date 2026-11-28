@@ -17,6 +17,7 @@ import { analyticsApi } from "./modules/analytics";
 import { analyticsReportsApi } from "./modules/analytics-reports";
 import { adminReportsApi } from "./modules/admin-reports";
 import { dailyMetricsApi } from "./modules/daily-metrics";
+import { systemHealthApi } from "./modules/system-health";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -25,6 +26,12 @@ const requestIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
 app.use("*", async (context, next) => {
   const supplied = context.req.header("x-request-id")?.trim();
   context.set("requestId", supplied && requestIdPattern.test(supplied) ? supplied : crypto.randomUUID());
+  context.header("X-Content-Type-Options", "nosniff");
+  context.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  context.header("X-Frame-Options", "DENY");
+  context.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  context.header("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'");
+  if (new URL(context.req.url).protocol === "https:") context.header("Strict-Transport-Security", "max-age=31536000");
   await next();
   context.header("X-Request-ID", context.get("requestId"));
 });
@@ -65,7 +72,6 @@ app.route("/api/v1/admin", campaignLinksApi);
 app.route("/api/v1", marketingVouchersApi);
 app.route("/api/v1", analyticsApi);
 app.route("/api/v1", analyticsReportsApi);
-app.route("/api/v1", analyticsReportsApi);
 app.route("/api/v1", adminReportsApi);
 app.route("/api/v1", dailyMetricsApi);
 app.route("/r", campaignLinkRedirectApi);
@@ -73,6 +79,7 @@ app.route("/api/v1", reservationApi);
 app.route("/api/v1", feedbackNotificationApi);
 app.route("/api/v1", businessSettingsApi);
 app.route("/api/v1", usersAdminApi);
+app.route("/api/v1", systemHealthApi);
 
 app.get("/media/*", async (context) => {
   if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {

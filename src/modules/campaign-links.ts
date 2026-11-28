@@ -11,6 +11,7 @@ import {
 import { buildCampaignTrackingDestination } from "../marketing/tracking-links";
 import { recordCampaignLinkEvent } from "./analytics";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, type RequestContext, type RequestEnvironment, validCsrf } from "./auth";
+import { readBoundedJsonBody } from "./request-body";
 
 export const campaignLinksApi = new Hono<RequestEnvironment>();
 export const campaignLinkRedirectApi = new Hono<RequestEnvironment>();
@@ -158,8 +159,9 @@ async function readJson(context: RequestContext): Promise<unknown | Response> {
   if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
     return apiFailure(context, "INVALID_REQUEST", "A JSON request body is required.", 400);
   }
-  if (Number(context.req.header("content-length") ?? 0) > 8192) return apiFailure(context, "PAYLOAD_TOO_LARGE", "The link request is too large.", 413);
-  return context.req.json().catch(() => null);
+  const body = await readBoundedJsonBody(context.req.raw, 8192);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The link request is too large.", 413);
+  return body.kind === "valid" ? body.value : null;
 }
 
 async function readLink(context: RequestContext, id: string) {

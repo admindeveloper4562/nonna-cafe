@@ -95,7 +95,11 @@ export function FeedbackManagement({ session }: { session: AdminSession }) {
 }
 
 function RatingDistribution({ distribution }: { distribution: AdminFeedbackSummary["byRating"] }) {
-  return <div className="admin-feedback-bars" aria-label="การกระจายคะแนนโดยรวม">{distribution.map(({ rating, count }) => <span key={rating} title={`${rating}/5: ${count}`}><i style={{ height: `${Math.max(count ? 12 : 2, count * 8)}px` }} /><small>{rating}</small></span>)}</div>;
+  const label = distribution.map(({ rating, count }) => `${rating} ดาว ${count} รายการ`).join(", ");
+  return <div className="admin-feedback-bars" role="img" aria-label={`การกระจายคะแนนโดยรวม: ${label}`}>{distribution.map(({ rating, count }) => {
+    const height = Math.max(count ? 12 : 2, count * 8);
+    return <span key={rating} aria-hidden="true"><svg width="10" height={height} viewBox={`0 0 10 ${height}`}><rect width="10" height={height} fill="currentColor" /></svg><small>{rating}</small></span>;
+  })}</div>;
 }
 
 function has(session: AdminSession, capability: string) { return session.capabilities.includes("*") || session.capabilities.includes(capability); }
