@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.6",
+  "manifestVersion": "0.2.8",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.6.0",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "33c3284e3da5e3847939a1faaf787518f9148363",
-    "checkpointState": "locally qualified 0.6.0 implementation checkpoint; records updated in a separate follow-up commit; no remote synchronization or deployment"
+    "checkpointCommit": "9af907988e63995954acdfe548e88d32b6a9a823",
+    "checkpointState": "Local 0.6.0 milestone qualified after PERF-001; application remains 0.1.0 unreleased; no remote synchronization or deployment"
   },
   "qualification": {
     "baselineIntegrity": "passed; all 12 frozen documents verified without modifying docs/baseline/0.1.0/",
@@ -26,7 +26,7 @@
     "accessibility": "desktop/mobile axe passed; keyboard, reduced-motion and no-JavaScript checks passed; staff portrait/landscape viewport simulations passed; physical iPad not tested",
     "localMigrations": "migrations 0001–0012 applied to local D1; wrangler d1 migrations list reports none pending; remote D1 was not accessed",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
-    "productionBuild": "passed; public entry 432.98 kB / 130.36 kB gzip, admin 273.15 / 55.97 kB, staff 13.33 / 3.69 kB, shared client 110.49 / 30.64 kB, Worker 663.47 / 126.98 kB",
+    "productionBuild": "passed; public entry 426.10 kB / 128.17 kB gzip, admin 273.15 / 55.96 kB, staff 13.33 / 3.69 kB, shared client 110.49 / 30.64 kB, Worker 663.47 / 126.98 kB",
     "visualReview": "five requested homepage viewport simulations and admin overview/menu/media captures visually reviewed under .local/evidence/phase3-2026-11-27/",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "not run",
@@ -35,13 +35,14 @@
     "productionDeployment": "not authorized",
     "menuCategories": "MENU-003 and end-to-end admin workflow passed in the 0.5.0 npm run check suite; drafts remain private and category ordering/revisions/archive constraints were verified",
     "mediaUpload": "MEDIA-006 passed: bounded browser upload, image byte/dimension/checksum verification, progress, retry/cancel, duplicate detection, private originals, review and guarded replacement; no archive required by E2E",
-    "publicBundleDelta": "public entry is 1.94 kB minified / 0.41 kB gzip above the 0.5.0 measurement; operation pages and admin/staff bundles are separately split",
-    "reservationWorkflow": "passed locally: public request/status, role-checked allocation and transitions, race-safe capacity, arrival, status lookup and feedback workflow; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification; expired and unknown status tokens return the same 404",
-    "notificationOutbox": "synthetic local delivery, bounded retry and failure recovery passed without changing reservation state; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification",
-    "feedbackAndSettings": "private submission, moderation, aggregates, formula-safe export, versioned settings and truthful unset facts passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification",
-    "userManagement": "local synthetic account roles and session revocation safeguards passed; production identity/MFA remains disabled; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification",
+    "publicBundleDelta": "passed PERF-001; public entry is 5.04 kB minified / 1.76 kB gzip below the 0.6.0 budget",
+    "reservationWorkflow": "passed locally: public request/status, role-checked allocation and transitions, race-safe capacity, arrival, status lookup and feedback workflow; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification; expired and unknown status tokens return the same 404",
+    "notificationOutbox": "synthetic local delivery, bounded retry and failure recovery passed without changing reservation state; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
+    "feedbackAndSettings": "private submission, moderation, aggregates, formula-safe export, versioned settings and truthful unset facts passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
+    "userManagement": "local synthetic account roles and session revocation safeguards passed; production identity/MFA remains disabled; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
     "githubSync": "not performed; gh auth status exits successfully but the repository API returns HTTP 401; origin has main only and no develop branch; candidate history scan found path-only workstation/archive references (BLK-010)",
-    "codexCloud": "clean-checkout setup script uses pinned Node/npm and npm ci; tests recreate isolated synthetic D1/R2; GitHub-hosted workflow execution remains unverified"
+    "codexCloud": "clean-checkout setup script uses pinned Node/npm and npm ci; tests recreate isolated synthetic D1/R2; GitHub-hosted workflow execution remains unverified",
+    "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
   },
   "localMilestones": [
     {
@@ -67,7 +68,7 @@
     {
       "version": "0.6.0",
       "status": "qualified-local",
-      "evidence": "33c3284e3da5e3847939a1faaf787518f9148363; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      "evidence": "QA-004 and PERF-001 passed; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
     }
   ],
   "ownerAndInfrastructureGates": [

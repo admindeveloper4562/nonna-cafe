@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.6",
+  "registryVersion": "0.2.8",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.6.0",
   "specificationBaseline": "0.1.0",
@@ -70,7 +70,7 @@
       "id": "WP-04",
       "name": "Reservations and feedback",
       "scope": "Reservations, staff roles and feedback; requires owner policy and identity decisions",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "AUTH-001",
         "RES-001",
@@ -101,13 +101,14 @@
     {
       "id": "WP-06",
       "name": "Hardening and operations",
-      "scope": "Hardening, QA, backup/restore, deployment and physical iPad runbook",
+      "scope": "Hardening, QA, public bundle qualification, backup/restore, deployment and physical iPad runbook",
       "status": "in_progress",
       "tasks": [
         "QA-001",
         "QA-002",
         "QA-003",
-        "QA-004"
+        "QA-004",
+        "PERF-001"
       ],
       "residualScope": [
         "GitHub-hosted workflow execution",
@@ -899,7 +900,7 @@
         "migrations/0009_reservations.sql",
         "migrations/0012_reservation_schedule_revisions.sql",
         "migrations/fixtures/0004-synthetic-reservations.sql",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -923,7 +924,7 @@
       "evidence": [
         "src/modules/reservations.ts",
         "tests/e2e/reservations.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -947,7 +948,7 @@
       "evidence": [
         "apps/web/src/ReservationPage.tsx",
         "tests/e2e/site.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -971,7 +972,7 @@
       "evidence": [
         "src/modules/reservations.ts",
         "tests/e2e/reservation-operations.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -994,7 +995,7 @@
       "evidence": [
         "apps/staff/src/StaffApp.tsx",
         "tests/e2e/reservation-operations.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -1018,7 +1019,7 @@
       "evidence": [
         "apps/admin/src/ReservationManagement.tsx",
         "tests/e2e/reservation-operations.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -1042,7 +1043,7 @@
       "evidence": [
         "src/modules/feedback-notifications.ts",
         "tests/e2e/reservation-operations.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -1066,7 +1067,7 @@
       "evidence": [
         "src/modules/feedback-notifications.ts",
         "tests/e2e/feedback.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -1089,7 +1090,7 @@
       "evidence": [
         "apps/admin/src/FeedbackManagement.tsx",
         "tests/e2e/feedback.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -1114,7 +1115,7 @@
         "src/modules/business-settings.ts",
         "apps/admin/src/RestaurantSettingsManagement.tsx",
         "tests/e2e/settings.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -1138,7 +1139,7 @@
         "src/modules/users-admin.ts",
         "apps/admin/src/UserManagement.tsx",
         "tests/e2e/users.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     },
     {
@@ -1167,12 +1168,37 @@
       ],
       "evidence": [
         "tests/e2e/reservation-operations.spec.ts",
-        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
         "npm run check (2026-11-28; 15 unit and 20 browser tests)"
+      ]
+    },
+    {
+      "id": "PERF-001",
+      "workPackage": "WP-06",
+      "title": "Return the public entry to the recorded bundle budget",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-006",
+        "FEEDBACK-001",
+        "QA-004"
+      ],
+      "requirements": [
+        "Phase 4 §23 public bundle budget",
+        "NONNA-SPEC-09 performance and release qualification"
+      ],
+      "acceptance": [
+        "Production public entry is at or below 431.14 kB minified and 129.93 kB gzip.",
+        "Preserve reservation and feedback routes and keep administration and staff code out of ordinary public-page loads."
+      ],
+      "evidence": [
+        "npm run check passed on the committed candidate 2026-11-28: 15 unit tests across 6 files, 20 Playwright tests, lint, TypeScript, baseline and public-media-manifest verification.",
+        "Final npm run build: public entry 426.10 kB / 128.17 kB gzip; admin 273.15 / 55.96 kB; staff 13.33 / 3.69 kB; shared client 110.49 / 30.64 kB; Worker 663.47 / 126.98 kB.",
+        "Story, Experiences and Gallery are on-demand; admin/staff and reservation/feedback modules remain split. Navigation and reduced-motion checks passed.",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
       ]
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local development milestones 0.2.0–0.6.0 are qualified; owner publication, physical iPad, hosted CI, synchronization and production gates remain separate.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local milestones 0.2.0–0.6.0 are qualified; external owner, hardware, hosted-CI, synchronization, backup/restore and production gates remain separate.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1199,12 +1225,12 @@
       "version": "0.6.0",
       "scope": "Reservation, staff operations, notification, customer feedback, settings and user management",
       "status": "qualified-local",
-      "evidence": "QA-004; 33c3284e3da5e3847939a1faaf787518f9148363; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-qualification"
+      "evidence": "QA-004 and PERF-001 passed; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
     }
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "33c3284e3da5e3847939a1faaf787518f9148363",
+    "commit": "9af907988e63995954acdfe548e88d32b6a9a823",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
@@ -1360,12 +1386,12 @@
     },
     "productionBuild": {
       "publicEntry": {
-        "minifiedKB": 432.98,
-        "gzipKB": 130.36
+        "minifiedKB": 426.1,
+        "gzipKB": 128.17
       },
       "adminChunk": {
         "minifiedKB": 273.15,
-        "gzipKB": 55.97
+        "gzipKB": 55.96
       },
       "staffChunk": {
         "minifiedKB": 13.33,
@@ -1380,8 +1406,8 @@
         "gzipKB": 126.98
       },
       "publicDeltaFrom05": {
-        "minifiedKB": 1.94,
-        "gzipKB": 0.41
+        "minifiedKB": -4.94,
+        "gzipKB": -1.78
       },
       "chunkWarning": false
     },
@@ -1396,6 +1422,37 @@
       "production": "not authorized",
       "ownerPublication": "pending",
       "historyScan": "Candidate history ahead of origin/main scanned; no credential signatures, personal commit email, private photo/archive/database bytes or prohibited binary assets; path-only references remain under BLK-010."
+    },
+    "performanceGate": {
+      "status": "passed",
+      "task": "PERF-001",
+      "target": {
+        "minifiedKB": 431.14,
+        "gzipKB": 129.93
+      },
+      "measured": {
+        "minifiedKB": 426.1,
+        "gzipKB": 128.17
+      },
+      "margin": {
+        "minifiedKB": 5.04,
+        "gzipKB": 1.76
+      }
+    },
+    "publicBundleBudget": {
+      "status": "passed",
+      "target": {
+        "minifiedKB": 431.14,
+        "gzipKB": 129.93
+      },
+      "measured": {
+        "minifiedKB": 426.1,
+        "gzipKB": 128.17
+      },
+      "margin": {
+        "minifiedKB": 5.04,
+        "gzipKB": 1.76
+      }
     }
   }
 }
