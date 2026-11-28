@@ -50,6 +50,12 @@ INSERT OR IGNORE INTO menu_categories (id, slug, sort_order, active, state, revi
   ('cat-non-coffee', 'non-coffee', '5', '1', 'published', '1', '1', '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z'),
   ('cat-desserts', 'desserts', '6', '1', 'published', '1', '1', '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z');
 
+UPDATE menu_categories SET published_revision = revision WHERE state = 'published' AND published_revision IS NULL;
+
+INSERT OR IGNORE INTO menu_category_revisions (category_id, revision, slug, sort_order, active, state, created_at, published_at)
+SELECT id, revision, slug, sort_order, active, state, created_at, updated_at
+FROM menu_categories WHERE state = 'published';
+
 INSERT OR IGNORE INTO menu_category_translations (category_id, locale, revision, name, state) VALUES
 
   ('cat-recommended', 'th-TH', '1', 'จานแนะนำ', 'published'),

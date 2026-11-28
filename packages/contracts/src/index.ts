@@ -2,6 +2,8 @@ export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
 export {
   AdminMenuItemSchema,
+  AdminMenuCategorySchema,
+  AdminMenuCategoryRevisionsSchema,
   AdminMenuResponseSchema,
   AdminMenuRevisionsSchema,
   AdminMediaAssetSchema,
@@ -22,10 +24,13 @@ export {
   DevelopmentAccountSchema,
   MenuItemDraftInputSchema,
   MenuItemEditInputSchema,
+  MenuCategoryDraftInputSchema,
+  MenuCategoryEditInputSchema,
+  MenuCategoryWorkflowInputSchema,
   MenuRollbackInputSchema,
   MenuWorkflowInputSchema,
 } from "./admin";
-export type { AdminMediaResponse, AdminMenuItem, AdminMenuResponse, AdminMenuRevisions, AdminOverview, AdminPageDraftInput, AdminPageEditInput, AdminPageRecord, AdminPageRevisions, AdminPagesResponse, AdminRole, AdminSession, DevelopmentAccount, MenuItemDraftInput } from "./admin";
+export type { AdminMediaResponse, AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMenuRevisions, AdminOverview, AdminPageDraftInput, AdminPageEditInput, AdminPageRecord, AdminPageRevisions, AdminPagesResponse, AdminRole, AdminSession, DevelopmentAccount, MenuItemDraftInput } from "./admin";
 export {
   ApiLocaleSchema,
   PublicExperiencesResponseSchema,

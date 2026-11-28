@@ -25,7 +25,7 @@ type MenuRow = {
   synthetic: number;
   revision: number;
 };
-type CategoryRow = { id: string; slug: string; name: string; sortOrder: number; synthetic: number };
+type CategoryRow = { id: string; slug: string; name: string; description: string; sortOrder: number; synthetic: number };
 type PageRow = {
   slug: string;
   revision: number;
@@ -118,13 +118,16 @@ publicApi.get("/menu", async (context) => {
 
   try {
     const categoryRows = await context.env.DB.prepare(`
-      SELECT c.id, c.slug, translation.name, c.sort_order AS sortOrder, c.is_synthetic AS synthetic
+      SELECT c.id, category_revision.slug, translation.name, translation.description,
+             category_revision.sort_order AS sortOrder, c.is_synthetic AS synthetic
       FROM menu_categories c
+      JOIN menu_category_revisions category_revision ON category_revision.category_id = c.id
+        AND category_revision.revision = c.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
       JOIN menu_category_translations translation
         ON translation.category_id = c.id AND translation.locale = ?
-       AND translation.revision = c.revision AND translation.state = 'published'
-      WHERE c.active = 1 AND c.state = 'published' AND (c.is_synthetic = 0 OR ? = 1)
-      ORDER BY c.sort_order, c.id
+       AND translation.revision = c.published_revision AND translation.state = 'published'
+      WHERE c.active = 1 AND c.state = 'published' AND c.archived_at IS NULL AND (c.is_synthetic = 0 OR ? = 1)
+      ORDER BY category_revision.sort_order, c.id
     `).bind(storage, Number(includeSynthetic)).all<CategoryRow>();
     const categories = categoryRows.results;
     if (category && !categories.some((item) => item.slug === category)) {
@@ -132,10 +135,10 @@ publicApi.get("/menu", async (context) => {
     }
 
     const filter = `
-      c.active = 1 AND c.state = 'published'
+      c.active = 1 AND c.state = 'published' AND c.archived_at IS NULL AND c.published_revision IS NOT NULL
       AND translation.state = 'published'
       AND (item.is_synthetic = 0 OR ? = 1)
-      AND (? IS NULL OR c.slug = ?)
+      AND (? IS NULL OR category_revision.slug = ?)
       AND (? = '' OR translation.name LIKE ? ESCAPE '\\' OR translation.description LIKE ? ESCAPE '\\')
       AND revision.state = 'published'
     `;
@@ -145,6 +148,7 @@ publicApi.get("/menu", async (context) => {
       FROM menu_items item
       JOIN menu_item_revisions revision ON revision.item_id = item.id AND revision.revision = item.published_revision
       JOIN menu_categories c ON c.id = revision.category_id
+      JOIN menu_category_revisions category_revision ON category_revision.category_id = c.id AND category_revision.revision = c.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
       JOIN menu_translations translation ON translation.item_id = item.id AND translation.revision = revision.revision AND translation.locale = ?
       WHERE item.archived_at IS NULL AND ${filter}
     `).bind(storage, ...bindFilter).first<{ total: number }>();
@@ -158,18 +162,19 @@ publicApi.get("/menu", async (context) => {
       FROM menu_items item
       JOIN menu_item_revisions revision ON revision.item_id = item.id AND revision.revision = item.published_revision
       JOIN menu_categories c ON c.id = revision.category_id
+      JOIN menu_category_revisions category_revision ON category_revision.category_id = c.id AND category_revision.revision = c.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
       JOIN menu_translations translation ON translation.item_id = item.id AND translation.revision = revision.revision AND translation.locale = ?
       LEFT JOIN media_asset_records media ON media.asset_id = revision.image_id
         AND media.rights_state = 'approved' AND media.archived_at IS NULL
         AND ((media.local_development_approved = 1 AND ? = 1) OR media.owner_publication_status = 'approved')
       WHERE item.archived_at IS NULL AND ${filter}
-      ORDER BY c.sort_order, item.sort_order, item.id
+      ORDER BY category_revision.sort_order, item.sort_order, item.id
       LIMIT ? OFFSET ?
     `).bind(Number(context.env.MEDIA_PUBLISHING_ENABLED === "true"), storage, Number(includeSynthetic), ...bindFilter, limit, offset).all<MenuRow>();
 
     const response = PublicMenuResponseSchema.parse({
       locale,
-      categories: categories.map(({ id, slug, name, sortOrder }) => ({ id, slug, name, sortOrder })),
+      categories: categories.map(({ id, slug, name, description, sortOrder }) => ({ id, slug, name, description, sortOrder })),
       items: result.results.map((item) => ({
         ...item,
         available: Boolean(item.available),

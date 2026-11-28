@@ -1,9 +1,9 @@
 {
-  "registryVersion": "0.2.1",
+  "registryVersion": "0.2.2",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.5.0",
   "specificationBaseline": "0.1.0",
-  "updated": "2026-11-27",
+  "updated": "2026-11-28",
   "workPackages": [
     {
       "id": "WP-01",
@@ -62,8 +62,7 @@
         "MENU-003"
       ],
       "residualScope": [
-        "Menu category creation, localization, reordering and publication (MENU-003)",
-        "Browser upload and replacement review (MEDIA-006)",
+        "Browser media upload, progress/retry and safe replacement review (MEDIA-006)",
         "Restaurant-owner media publication acceptance"
       ]
     },
@@ -815,7 +814,7 @@
       "id": "MENU-003",
       "workPackage": "WP-03",
       "title": "Complete menu category authoring and ordering workflow",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "MENU-002",
         "DATA-001",
@@ -831,10 +830,14 @@
         "Authorized users can create, edit, reorder, publish and archive Thai/English categories with optimistic revision checks",
         "Public category order and menu item projections change only after the category publication is eligible"
       ],
-      "evidence": []
+      "evidence": [
+        "Migrations 0005_menu_categories.sql applied locally and seeded category revisions are repeatable through migrations/fixtures/0002-synthetic-menu.sql.",
+        "Focused Playwright admin workflow passed: role denial, bilingual category drafts, public draft isolation, review/approval/publication, published ordering, stale revision conflict, revision history, and active-item archive protection.",
+        "Existing menu, CMS and media administration workflow also passed in the same browser scenario."
+      ]
     }
   ],
-  "candidateStatus": "application 0.1.0 remains unreleased; local 0.2.0, 0.3.0 and 0.4.0 milestones qualified; 0.5.0 is in progress with MENU-003 and MEDIA-006 open; code checkpoint dfabac2c409a643533ba18a3c960abf2c9ca0231 is local-only",
+  "candidateStatus": "application 0.1.0 remains unreleased; local 0.2.0, 0.3.0 and 0.4.0 milestones qualified; 0.5.0 remains in progress with MEDIA-006 browser upload/replacement open; no staging or production gates claimed",
   "milestones": [
     {
       "version": "0.2.0",
@@ -854,7 +857,8 @@
     {
       "version": "0.5.0",
       "scope": "Local authentication, CMS, administration and media workflows",
-      "status": "in-progress; MENU-003 and MEDIA-006 remain open"
+      "status": "in-progress; MEDIA-006 remains open",
+      "evidence": "MENU-003 local evidence recorded in docs/implementation/EVIDENCE.md; MEDIA-006 incomplete"
     }
   ],
   "checkpoint": {
@@ -910,9 +914,9 @@
     },
     {
       "id": "BLK-008",
-      "state": "engineering",
+      "state": "closed",
       "task": "MENU-003",
-      "summary": "Menu category creation, localization, ordering and archive/publication workflow are not implemented."
+      "summary": "MENU-003 category authoring, revision workflow and safe archive passed focused local browser verification on 2026-11-28."
     }
   ],
   "evidence": {

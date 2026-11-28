@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import {
   AdminMenuResponseSchema,
+  AdminMenuCategoryRevisionsSchema,
   AdminMenuRevisionsSchema,
   AdminMediaEditInputSchema,
   AdminMediaMutationSchema,
@@ -16,6 +17,9 @@ import {
   AdminPageWorkflowInputSchema,
   MenuItemDraftInputSchema,
   MenuItemEditInputSchema,
+  MenuCategoryDraftInputSchema,
+  MenuCategoryEditInputSchema,
+  MenuCategoryWorkflowInputSchema,
   MenuRollbackInputSchema,
   MenuWorkflowInputSchema,
 } from "../../packages/contracts/src";
@@ -274,14 +278,21 @@ adminApi.get("/menu", async (context) => {
   try {
     const [categoryRows, itemRows] = await Promise.all([
       db.prepare(`
-        SELECT category.id, category.slug, translation.name
+        SELECT category.id, category.slug, category.revision, category.published_revision AS publishedRevision,
+               current.sort_order AS sortOrder, current.active, current.state,
+               th.name AS thName, th.description AS thDescription,
+               en.name AS enName, en.description AS enDescription
         FROM menu_categories category
-        JOIN menu_category_translations translation
-          ON translation.category_id = category.id AND translation.locale = 'th-TH'
-         AND translation.revision = category.revision AND translation.state = 'published'
-        WHERE category.state = 'published' AND category.active = 1
-        ORDER BY category.sort_order, category.id
-      `).all<{ id: string; slug: string; name: string }>(),
+        JOIN menu_category_revisions current ON current.category_id = category.id AND current.revision = category.revision
+        LEFT JOIN menu_category_translations th ON th.category_id = category.id AND th.revision = category.revision AND th.locale = 'th-TH'
+        LEFT JOIN menu_category_translations en ON en.category_id = category.id AND en.revision = category.revision AND en.locale = 'en'
+        WHERE category.archived_at IS NULL
+        ORDER BY current.sort_order, category.id
+      `).all<{
+        id: string; slug: string; revision: number; publishedRevision: number | null;
+        sortOrder: number; active: number; state: "draft" | "review" | "approved" | "published" | "archived";
+        thName: string | null; thDescription: string | null; enName: string | null; enDescription: string | null;
+      }>(),
       db.prepare(`
         SELECT item.id, item.slug, item.category_id AS categoryId,
                COALESCE(category_translation.name, category.slug) AS categoryName,
@@ -314,7 +325,14 @@ adminApi.get("/menu", async (context) => {
       }>(),
     ]);
     const response = AdminMenuResponseSchema.parse({
-      categories: categoryRows.results,
+      categories: categoryRows.results.map((row) => ({
+        ...row, active: Boolean(row.active),
+        name: row.thName || row.enName || row.slug, description: row.thDescription ?? "",
+        translations: [
+          { locale: "th-TH", name: row.thName ?? "", description: row.thDescription ?? "" },
+          { locale: "en", name: row.enName ?? "", description: row.enDescription ?? "" },
+        ],
+      })),
       items: itemRows.results.map((row) => ({
         ...row,
         available: Boolean(row.available),
@@ -334,6 +352,161 @@ adminApi.get("/menu", async (context) => {
   } catch {
     return unavailable(context);
   }
+});
+
+adminApi.get("/menu/categories/:id/revisions", async (context) => {
+  const access = await authorize(context, "menu:read");
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const categoryId = context.req.param("id");
+  try {
+    const result = await db.prepare(`SELECT revision, sort_order AS sortOrder, state, created_at AS createdAt, published_at AS publishedAt
+      FROM menu_category_revisions WHERE category_id = ? ORDER BY revision DESC`).bind(categoryId).all();
+    if (!result.results.length) return apiFailure(context, "NOT_FOUND", "The menu category was not found.", 404);
+    context.header("Cache-Control", "no-store");
+    return context.json(AdminMenuCategoryRevisionsSchema.parse({ categoryId, revisions: result.results }));
+  } catch { return unavailable(context); }
+});
+
+adminApi.post("/menu/categories", async (context) => {
+  const access = await authorize(context, "menu:write", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const parsed = MenuCategoryDraftInputSchema.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const input = parsed.data;
+  const id = crypto.randomUUID();
+  try {
+    if (await db.prepare("SELECT 1 FROM menu_categories WHERE slug = ?").bind(input.slug).first()) {
+      return apiFailure(context, "CONFLICT", "A menu category already uses this address.", 409);
+    }
+    const now = new Date().toISOString();
+    await db.batch([
+      db.prepare(`INSERT INTO menu_categories (id, slug, sort_order, active, state, revision, is_synthetic, created_at, updated_at)
+        VALUES (?, ?, ?, 1, 'draft', 1, 1, ?, ?)`).bind(id, input.slug, input.sortOrder, now, now),
+      db.prepare(`INSERT INTO menu_category_revisions (category_id, revision, slug, sort_order, active, state, author_id, created_at)
+        VALUES (?, 1, ?, ?, 1, 'draft', ?, ?)`).bind(id, input.slug, input.sortOrder, access.user.id, now),
+      ...input.translations.map((translation) => db.prepare(`INSERT INTO menu_category_translations (category_id, locale, revision, name, state, description)
+        VALUES (?, ?, 1, ?, 'draft', ?)`).bind(id, translation.locale, translation.name, translation.description)),
+      categoryAudit(db, access, "menu.category.created", id, context.get("requestId"), now, 1),
+    ]);
+    context.header("Cache-Control", "no-store");
+    return context.json({ id, revision: 1, state: "draft" }, 201);
+  } catch {
+    if (await db.prepare("SELECT 1 FROM menu_categories WHERE slug = ?").bind(input.slug).first()) return apiFailure(context, "CONFLICT", "A menu category already uses this address.", 409);
+    return unavailable(context);
+  }
+});
+
+adminApi.patch("/menu/categories/:id", async (context) => {
+  const access = await authorize(context, "menu:write", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const parsed = MenuCategoryEditInputSchema.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const { expectedRevision, ...input } = parsed.data;
+  const id = context.req.param("id");
+  const now = new Date().toISOString();
+  const revision = expectedRevision + 1;
+  try {
+    if (await db.prepare("SELECT 1 FROM menu_categories WHERE slug = ? AND id <> ?").bind(input.slug, id).first()) {
+      return apiFailure(context, "CONFLICT", "A menu category already uses this address.", 409);
+    }
+    const result = await db.batch([
+      db.prepare(`UPDATE menu_categories SET slug = ?, revision = ?, updated_at = ?
+        WHERE id = ? AND revision = ? AND archived_at IS NULL AND state <> 'archived'`)
+        .bind(input.slug, revision, now, id, expectedRevision),
+      db.prepare(`INSERT INTO menu_category_revisions (category_id, revision, slug, sort_order, active, state, author_id, created_at)
+        SELECT id, ?, slug, ?, 1, 'draft', ?, ? FROM menu_categories WHERE id = ? AND revision = ?`)
+        .bind(revision, input.sortOrder, access.user.id, now, id, revision),
+      ...input.translations.map((translation) => db.prepare(`INSERT INTO menu_category_translations (category_id, locale, revision, name, state, description)
+        SELECT ?, ?, ?, ?, 'draft', ? WHERE EXISTS (SELECT 1 FROM menu_categories WHERE id = ? AND revision = ?)`)
+        .bind(id, translation.locale, revision, translation.name, translation.description, id, revision)),
+      categoryAudit(db, access, "menu.category.draft.saved", id, context.get("requestId"), now, revision),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The category changed or was archived. Reload it before saving.", 409);
+    context.header("Cache-Control", "no-store");
+    return context.json({ id, revision, state: "draft" });
+  } catch {
+    const [current, duplicate] = await Promise.all([
+      db.prepare("SELECT revision FROM menu_categories WHERE id = ?").bind(id).first<{ revision: number }>(),
+      db.prepare("SELECT 1 FROM menu_categories WHERE slug = ? AND id <> ?").bind(input.slug, id).first(),
+    ]);
+    if (duplicate) return apiFailure(context, "CONFLICT", "A menu category already uses this address.", 409);
+    if (!current || current.revision !== expectedRevision) return apiFailure(context, "CONFLICT", "The category changed or was archived. Reload it before saving.", 409);
+    return unavailable(context);
+  }
+});
+
+for (const [action, capability, from, to] of [
+  ["review", "menu:review", "draft", "review"],
+  ["approve", "menu:review", "review", "approved"],
+  ["publish", "menu:publish", "approved", "published"],
+] as const) {
+  adminApi.post(`/menu/categories/:id/${action}`, async (context) => {
+    const access = await authorize(context, capability, true);
+    if (access instanceof Response) return access;
+    const db = context.env.DB;
+    if (!db) return unavailable(context);
+    const parsed = MenuCategoryWorkflowInputSchema.safeParse(await context.req.json().catch(() => null));
+    if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+    const id = context.req.param("id");
+    const { expectedRevision } = parsed.data;
+    const now = new Date().toISOString();
+    try {
+      const statements = [db.prepare(`UPDATE menu_category_revisions SET state = ?,
+          ${to === "approved" ? "approved_at = ?" : to === "published" ? "published_at = ?" : "approved_at = approved_at"}
+        WHERE category_id = ? AND revision = ? AND state = ?
+          AND EXISTS (SELECT 1 FROM menu_categories WHERE id = ? AND revision = ? AND archived_at IS NULL)`)
+        .bind(...(to === "review" ? [to, id, expectedRevision, from, id, expectedRevision] : [to, now, id, expectedRevision, from, id, expectedRevision]))];
+      if (to === "published") {
+        statements.push(db.prepare(`UPDATE menu_category_translations SET state = 'published'
+          WHERE category_id = ? AND revision = ? AND state = 'draft'`).bind(id, expectedRevision));
+        statements.push(db.prepare(`UPDATE menu_categories SET slug = (SELECT slug FROM menu_category_revisions WHERE category_id = ? AND revision = ?),
+          sort_order = (SELECT sort_order FROM menu_category_revisions WHERE category_id = ? AND revision = ?),
+          active = 1, state = 'published', published_revision = ?, archived_at = NULL, updated_at = ?
+          WHERE id = ? AND revision = ? AND EXISTS (SELECT 1 FROM menu_category_revisions WHERE category_id = ? AND revision = ? AND state = 'published')`)
+          .bind(id, expectedRevision, id, expectedRevision, expectedRevision, now, id, expectedRevision, id, expectedRevision));
+      }
+      statements.push(categoryAudit(db, access, `menu.category.${action}`, id, context.get("requestId"), now, expectedRevision));
+      const result = await db.batch(statements);
+      if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The current category revision cannot make that transition.", 409);
+      context.header("Cache-Control", "no-store");
+      return context.json({ id, revision: expectedRevision, state: to });
+    } catch { return unavailable(context); }
+  });
+}
+
+adminApi.post("/menu/categories/:id/archive", async (context) => {
+  const access = await authorize(context, "menu:archive", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const parsed = MenuCategoryWorkflowInputSchema.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const id = context.req.param("id");
+  const expectedRevision = parsed.data.expectedRevision;
+  const activeItems = await db.prepare("SELECT COUNT(*) AS count FROM menu_items WHERE category_id = ? AND archived_at IS NULL").bind(id).first<{ count: number }>();
+  if ((activeItems?.count ?? 0) > 0) return apiFailure(context, "CONFLICT", "Archive or move every active menu item in this category before archiving it.", 409);
+  const now = new Date().toISOString();
+  const revision = expectedRevision + 1;
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE menu_categories SET revision = ?, state = 'archived', active = 0, published_revision = NULL, archived_at = ?, updated_at = ?
+        WHERE id = ? AND revision = ? AND archived_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM menu_items WHERE category_id = ? AND archived_at IS NULL)`)
+        .bind(revision, now, now, id, expectedRevision, id),
+      db.prepare(`INSERT INTO menu_category_revisions (category_id, revision, slug, sort_order, active, state, author_id, created_at)
+        SELECT id, ?, slug, sort_order, 0, 'archived', ?, ? FROM menu_categories WHERE id = ? AND revision = ?`)
+        .bind(revision, access.user.id, now, id, revision),
+      categoryAudit(db, access, "menu.category.archived", id, context.get("requestId"), now, revision),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The category changed or now contains active menu items.", 409);
+    return context.json({ id, revision, state: "archived" });
+  } catch { return unavailable(context); }
 });
 
 adminApi.get("/media", async (context) => {
@@ -732,7 +905,7 @@ async function validContentMedia(db: D1Database, blocks: ContentBlock[], localDe
 }
 
 async function validCategory(db: D1Database, id: string) {
-  return Boolean(await db.prepare("SELECT 1 AS found FROM menu_categories WHERE id = ? AND active = 1 AND state = 'published' LIMIT 1").bind(id).first());
+  return Boolean(await db.prepare("SELECT 1 AS found FROM menu_categories WHERE id = ? AND active = 1 AND state = 'published' AND published_revision IS NOT NULL AND archived_at IS NULL LIMIT 1").bind(id).first());
 }
 
 async function validImage(db: D1Database, id: string | null, localDevelopment: boolean) {
@@ -756,6 +929,12 @@ function audit(db: D1Database, actor: Actor, action: string, entityType: string,
   }
   return db.prepare("INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(crypto.randomUUID(), actor.user.id, action, entityType, entityId, requestId, now, JSON.stringify({ revision }));
+}
+
+function categoryAudit(db: D1Database, actor: Actor, action: string, id: string, requestId: string, now: string, revision: number) {
+  return db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    SELECT ?, ?, ?, 'menu_category', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM menu_categories WHERE id = ? AND revision = ?)`)
+    .bind(crypto.randomUUID(), actor.user.id, action, id, requestId, now, JSON.stringify({ revision }), id, revision);
 }
 
 function validationFailure(context: RequestContext, issues: [string, string][]) {

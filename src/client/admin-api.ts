@@ -3,6 +3,7 @@ import {
   AdminMediaResponseSchema,
   AdminMediaMutationSchema,
   AdminMenuResponseSchema,
+  AdminMenuCategoryRevisionsSchema,
   AdminMenuRevisionsSchema,
   AdminOverviewSchema,
   AdminPageRevisionsSchema,
@@ -54,6 +55,22 @@ export function getAdminOverview(): Promise<AdminOverview> {
 
 export function getAdminMenu(): Promise<AdminMenuResponse> {
   return request("/api/v1/admin/menu", AdminMenuResponseSchema);
+}
+
+export function createAdminMenuCategory(body: unknown, csrfToken: string) {
+  return request("/api/v1/admin/menu/categories", mutationSchema, { method: "POST", body, csrfToken });
+}
+
+export function editAdminMenuCategory(id: string, body: unknown, csrfToken: string) {
+  return request(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}`, mutationSchema, { method: "PATCH", body, csrfToken });
+}
+
+export function transitionAdminMenuCategory(id: string, action: "review" | "approve" | "publish" | "archive", expectedRevision: number, csrfToken: string) {
+  return request(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}/${action}`, mutationSchema, { method: "POST", body: { expectedRevision }, csrfToken });
+}
+
+export function getAdminMenuCategoryRevisions(id: string) {
+  return request(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}/revisions`, AdminMenuCategoryRevisionsSchema);
 }
 
 export function getAdminMedia(showArchived = false): Promise<AdminMediaResponse> {

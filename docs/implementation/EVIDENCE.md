@@ -1,7 +1,7 @@
 # Verification evidence
 
-Document version: 0.2.1
-Updated: 2026-11-27
+Document version: 0.2.2
+Updated: 2026-11-28
 
 ## Initial checkpoint
 
@@ -50,4 +50,6 @@ The Phase 2 client entry was 501.77 kB minified / 156.97 kB gzip. The current bu
 
 ## Deferred qualification
 
-Menu category authoring/reordering and browser media upload/replacement remain unimplemented. Restaurant-owner publication acceptance, individual-image review, approved business facts, physical iPad testing, staging, live data, restore drills, GitHub-hosted CI and deployment are not verified by a local build or viewport simulation. No production deployment or remote resource mutation occurred.
+`MENU-003` passed a focused Playwright scenario after additive local migration 0005: unauthorized role denial, bilingual category draft and description persistence, no public draft leakage, review/approval/publication, published order and content remaining stable during edits, stale revision conflict, revision history, and archive blocked by dependent active items. A dependency-free category archived after publication disappeared from the public category projection. The full existing admin workflow continued through menu, CMS, media metadata, archive and restore checks in the same passing browser run (1 test passed).
+
+Browser media upload/replacement (`MEDIA-006`) remains unimplemented. Restaurant-owner publication acceptance, individual-image review, approved business facts, physical iPad testing, staging, live data, restore drills, GitHub-hosted CI and deployment are not verified by a local build or viewport simulation. No production deployment or remote resource mutation occurred.

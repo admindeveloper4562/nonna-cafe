@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.1
+Document version: 0.2.2
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. The 0.2.0–0.5.0 entries below describe unreleased local-development milestone targets.
 
@@ -28,6 +28,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 
 - Added a D1-backed overview, local role-aware admin, structured page CMS and bilingual menu editor with revision checks, review, approval, publication and rollback.
 - Added a searchable rights-aware Media Studio with localized alt text, focal points, provenance, restrictions, placement references, optimistic revisions and safe archive/restore.
+- Added bilingual category authoring and descriptions with guarded drafts, review, approval, published ordering, history and dependency-safe archival. Focused Playwright coverage verifies draft isolation and published menu projections.
 - Stale media edits now leave translations, focal points and audit state unchanged when the revision guard rejects the request.
 - Added local-only synthetic sessions, CSRF protection, expiry, revocation and server-side role checks. Production authentication and privileged MFA are not enabled.
 - Browser media upload/replacement review remains open. Reservation, marketing, analytics, settings and other future modules are clearly marked unavailable.

@@ -103,6 +103,7 @@ export function MenuPage({ locale }: { locale: Locale }) {
                 <h2 id={`menu-group-${group.slug}`}>{group.name}</h2>
                 <span>{items.length} {text.menuCount}</span>
               </div>
+              {group.description && <p className="menu-group__description">{group.description}</p>}
               <div className="menu-grid">
                 {items.map((item) => <MenuCard key={item.id} item={item} locale={locale} onOpen={() => setSelected(item)} />)}
               </div>

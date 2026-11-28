@@ -50,6 +50,39 @@ export const MenuItemEditInputSchema = MenuItemDraftInputSchema.extend({
 export const MenuWorkflowInputSchema = z.object({ expectedRevision: z.number().int().positive() });
 export const MenuRollbackInputSchema = MenuWorkflowInputSchema.extend({ targetRevision: z.number().int().positive() });
 
+const MenuCategoryTranslationInputSchema = z.object({
+  locale: z.enum(["th-TH", "en"]),
+  name: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(500),
+});
+const MenuCategoryTranslationsSchema = z.array(MenuCategoryTranslationInputSchema).length(2).superRefine((translations, context) => {
+  if (new Set(translations.map(({ locale }) => locale)).size !== 2) {
+    context.addIssue({ code: "custom", message: "Provide one Thai and one English translation." });
+  }
+});
+const MenuCategoryInputSchema = z.object({
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),
+  sortOrder: z.number().int().min(0).max(10000),
+  translations: MenuCategoryTranslationsSchema,
+});
+export const MenuCategoryDraftInputSchema = MenuCategoryInputSchema;
+export const MenuCategoryEditInputSchema = MenuCategoryInputSchema.extend({ expectedRevision: z.number().int().positive() });
+export const MenuCategoryWorkflowInputSchema = MenuWorkflowInputSchema;
+export const AdminMenuCategorySchema = z.object({
+  id: z.string(), slug: z.string(), sortOrder: z.number().int().nonnegative(), active: z.boolean(),
+  revision: z.number().int().positive(), publishedRevision: z.number().int().positive().nullable(),
+  state: z.enum(["draft", "review", "approved", "published", "archived"]),
+  name: z.string(), description: z.string(),
+  translations: MenuCategoryTranslationsSchema,
+});
+export const AdminMenuCategoryRevisionsSchema = z.object({
+  categoryId: z.string(), revisions: z.array(z.object({
+    revision: z.number().int().positive(), sortOrder: z.number().int().nonnegative(),
+    state: z.enum(["draft", "review", "approved", "published", "archived"]),
+    createdAt: z.string(), publishedAt: z.string().nullable(),
+  })),
+});
+
 export const AdminMenuItemSchema = z.object({
   id: z.string(),
   slug: z.string(),
@@ -70,7 +103,7 @@ export const AdminMenuItemSchema = z.object({
 });
 
 export const AdminMenuResponseSchema = z.object({
-  categories: z.array(z.object({ id: z.string(), slug: z.string(), name: z.string() })),
+  categories: z.array(AdminMenuCategorySchema),
   items: z.array(AdminMenuItemSchema),
 });
 
@@ -168,6 +201,7 @@ export type AdminRole = z.infer<typeof AdminRoleSchema>;
 export type AdminSession = z.infer<typeof AdminSessionSchema>;
 export type DevelopmentAccount = z.infer<typeof DevelopmentAccountSchema>;
 export type MenuItemDraftInput = z.infer<typeof MenuItemDraftInputSchema>;
+export type AdminMenuCategory = z.infer<typeof AdminMenuCategorySchema>;
 export type AdminMenuItem = z.infer<typeof AdminMenuItemSchema>;
 export type AdminMenuResponse = z.infer<typeof AdminMenuResponseSchema>;
 export type AdminMenuRevisions = z.infer<typeof AdminMenuRevisionsSchema>;

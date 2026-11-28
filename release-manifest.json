@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.1",
+  "manifestVersion": "0.2.2",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.5.0",
@@ -32,7 +32,8 @@
     "stagingQualification": "not run",
     "githubHostedCI": "not verified; workflow has not run on GitHub",
     "physicalIPadAcceptance": "not run; browser viewport simulations only",
-    "productionDeployment": "not authorized"
+    "productionDeployment": "not authorized",
+    "menuCategories": "focused local Playwright workflow passed; category create/edit, Thai/English descriptions, draft isolation, review/approval/publication, published ordering, history, stale revision rejection and dependency-safe archive verified; 0.5.0 remains incomplete on MEDIA-006"
   },
   "localMilestones": [
     {
@@ -54,7 +55,6 @@
       "version": "0.5.0",
       "status": "in-progress",
       "openTasks": [
-        "MENU-003",
         "MEDIA-006"
       ]
     }

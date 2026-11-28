@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 test("local RBAC and menu revisions publish to the public menu without exposing drafts", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   await expect(page).toHaveTitle("NONNA · Admin (local)");
@@ -22,6 +23,7 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
     ],
   });
   expect(forbidden.status).toBe(403);
+  expect((await adminRequest(page, "/api/v1/admin/menu/categories", "POST", { slug: "forbidden-category", sortOrder: 9, translations: [] })).status).toBe(403);
 
   await page.getByRole("button", { name: "ออกจากบัญชี" }).click();
   await expect(page.getByRole("button", { name: /Synthetic Owner/ })).toBeVisible();
@@ -31,6 +33,53 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Digital Menu" }).click();
   await expect(page.getByRole("heading", { name: "เมนูดิจิทัล" })).toBeVisible();
+  const categorySlug = `category-${Date.now().toString(36)}`;
+  const categoryPanel = page.getByRole("region", { name: "จัดการหมวดหมู่เมนู" });
+  await categoryPanel.getByRole("button", { name: "＋ เพิ่มหมวดหมู่" }).click();
+  await categoryPanel.getByLabel("Slug", { exact: true }).fill(categorySlug);
+  await categoryPanel.getByLabel("ลำดับที่เผยแพร่").fill("7");
+  await categoryPanel.getByLabel("ชื่อหมวดหมู่").nth(0).fill("หมวดทดสอบ");
+  await categoryPanel.getByLabel("คำอธิบาย").nth(0).fill("คำอธิบายสังเคราะห์");
+  await categoryPanel.getByLabel("ชื่อหมวดหมู่").nth(1).fill("Test category one");
+  await categoryPanel.getByLabel("คำอธิบาย").nth(1).fill("Synthetic category description");
+  await expect(categoryPanel.getByLabel("คำอธิบาย").nth(1)).toHaveValue("Synthetic category description");
+  const categoryCreateRequest = page.waitForRequest((request) => request.url().endsWith("/api/v1/admin/menu/categories") && request.method() === "POST");
+  await categoryPanel.getByRole("button", { name: "บันทึกร่างหมวดหมู่" }).click();
+  expect((await categoryCreateRequest).postDataJSON().translations).toContainEqual({ locale: "en", name: "Test category one", description: "Synthetic category description" });
+  await expect(page.getByRole("status")).toContainText("ยังไม่เปลี่ยนหน้าเมนูสาธารณะ");
+  const categoryBeforePublish = await page.request.get("/api/v1/public/menu?locale=en").then((response) => response.json()) as { categories: Array<{ slug: string; name: string }> };
+  expect(categoryBeforePublish.categories.some((category) => category.slug === categorySlug)).toBe(false);
+  const categoryDrafts = await page.request.get("/api/v1/admin/menu").then((response) => response.json()) as { categories: Array<{ slug: string; translations: Array<{ locale: string; description: string }> }> };
+  expect(categoryDrafts.categories.find((item) => item.slug === categorySlug)?.translations.find((translation) => translation.locale === "en")?.description).toBe("Synthetic category description");
+  const archiveWithItems = await adminRequest(page, "/api/v1/admin/menu/categories/cat-thai-food/archive", "POST", { expectedRevision: 1 }, (await page.evaluate(async () => (await (await fetch("/api/v1/auth/session")).json() as { csrfToken: string }).csrfToken)));
+  expect(archiveWithItems.status).toBe(409);
+  await categoryPanel.getByRole("button", { name: "ส่งตรวจทาน" }).click();
+  await categoryPanel.getByRole("button", { name: "อนุมัติหมวดหมู่" }).click();
+  await categoryPanel.getByRole("button", { name: "เผยแพร่หมวดหมู่ในเครื่อง" }).click();
+  await expect(categoryPanel.getByRole("status")).toContainText("published");
+  let publishedCategories = await page.request.get("/api/v1/public/menu?locale=en").then((response) => response.json()) as { categories: Array<{ slug: string; name: string; sortOrder: number }> };
+  expect(publishedCategories.categories.find((category) => category.slug === categorySlug)).toMatchObject({ name: "Test category one", sortOrder: 7 });
+  await categoryPanel.getByLabel("ชื่อหมวดหมู่").nth(1).fill("Test category two");
+  await categoryPanel.getByLabel("ลำดับที่เผยแพร่").fill("0");
+  await categoryPanel.getByRole("button", { name: "บันทึกร่างหมวดหมู่" }).click();
+  await expect(categoryPanel.getByRole("status")).toContainText("บันทึกร่างหมวดหมู่แล้ว");
+  publishedCategories = await page.request.get("/api/v1/public/menu?locale=en").then((response) => response.json()) as { categories: Array<{ slug: string; name: string; sortOrder: number }> };
+  expect(publishedCategories.categories.find((category) => category.slug === categorySlug)).toMatchObject({ name: "Test category one", sortOrder: 7 });
+  await categoryPanel.getByRole("button", { name: "ส่งตรวจทาน" }).click();
+  await categoryPanel.getByRole("button", { name: "อนุมัติหมวดหมู่" }).click();
+  await categoryPanel.getByRole("button", { name: "เผยแพร่หมวดหมู่ในเครื่อง" }).click();
+  await expect(categoryPanel.getByRole("status")).toContainText("published");
+  publishedCategories = await page.request.get("/api/v1/public/menu?locale=en").then((response) => response.json()) as { categories: Array<{ slug: string; name: string; sortOrder: number }> };
+  expect(publishedCategories.categories.find((category) => category.slug === categorySlug)).toMatchObject({ name: "Test category two", sortOrder: 0 });
+  const categoryList = await page.request.get("/api/v1/admin/menu").then((response) => response.json()) as { categories: Array<{ id: string; slug: string; revision: number }> };
+  const category = categoryList.categories.find((item) => item.slug === categorySlug)!;
+  expect((await adminRequest(page, `/api/v1/admin/menu/categories/${category.id}/publish`, "POST", { expectedRevision: 1 }, await page.evaluate(async () => (await (await fetch("/api/v1/auth/session")).json() as { csrfToken: string }).csrfToken))).status).toBe(409);
+  const categoryHistory = await page.request.get(`/api/v1/admin/menu/categories/${category.id}/revisions`).then((response) => response.json()) as { revisions: Array<{ revision: number; state: string }> };
+  expect(categoryHistory.revisions.some((revision) => revision.revision === 2 && revision.state === "published")).toBe(true);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await categoryPanel.getByRole("button", { name: "เก็บเข้าคลัง", exact: true }).click();
+  await expect(categoryPanel.getByRole("status")).toContainText("archived");
+  await expect.poll(async () => (await page.request.get("/api/v1/public/menu?locale=en").then((response) => response.json()) as { categories: Array<{ slug: string }> }).categories.some((item) => item.slug === categorySlug)).toBe(false);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Digital Menu" }).click();
   await expect(page.getByRole("heading", { name: "เมนูดิจิทัล" })).toBeVisible();
@@ -38,7 +87,7 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   const suffix = Date.now().toString(36);
   await page.getByRole("button", { name: "＋ เพิ่มรายการตัวอย่าง" }).click();
   await page.getByLabel("Slug สำหรับระบบ").fill(`workflow-${suffix}`);
-  await page.getByLabel("หมวดหมู่").selectOption("cat-thai-food");
+  await page.locator(".admin-editor-panel").getByLabel("หมวดหมู่").selectOption("cat-thai-food");
   await page.getByLabel("ราคา THB · ไม่เกิน 2 ตำแหน่ง").fill("100.25");
   await page.getByLabel("ภาพที่อนุมัติสำหรับพัฒนา").selectOption("FB-000035");
   await page.getByLabel("ชื่อรายการ").nth(0).fill("รายการทดสอบในเครื่อง");
@@ -46,7 +95,7 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   await page.getByLabel("ชื่อรายการ").nth(1).fill("Local workflow sample");
   await page.getByLabel("คำอธิบาย · ใช้เฉพาะข้อมูลที่ยืนยันแล้ว").nth(1).fill("Synthetic development entry");
   await page.getByRole("button", { name: "บันทึกเป็นร่าง" }).click();
-  await expect(page.getByRole("status")).toContainText("ยังไม่ปรากฏในเมนูสาธารณะ");
+  await expect(page.getByText("บันทึกร่างแล้ว รายการนี้ยังไม่ปรากฏในเมนูสาธารณะ", { exact: true })).toBeVisible();
   expect((await publicMenuItems(page)).some((item) => item.slug === `workflow-${suffix}`)).toBe(false);
 
   await page.getByRole("button", { name: "ส่งตรวจทาน" }).click();

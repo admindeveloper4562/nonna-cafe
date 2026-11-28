@@ -19,6 +19,7 @@
 .menu-group__heading > span:first-child { color: var(--color-timber); font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.15rem; }
 .menu-group__heading h2 { flex: 1; margin: 0 0 .7rem; font-family: "Noto Serif Thai", Georgia, serif; font-size: clamp(1.6rem, 3.2vw, 2.6rem); font-weight: 500; }
 .menu-group__heading > span:last-child { color: var(--text-dim); font-size: .78rem; }
+.menu-group__description { max-width: 42rem; margin: -1rem 0 1.2rem 2.5rem; color: var(--text-dim); font-size: .9rem; line-height: 1.75; }
 .menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2.3vw, 2rem); }
 .menu-card { min-width: 0; }
 .menu-card__open { display: flex; width: 100%; height: 100%; flex-direction: column; padding: 0; border: 0; color: inherit; background: transparent; cursor: pointer; text-align: left; }

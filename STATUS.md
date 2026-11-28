@@ -1,10 +1,10 @@
 # Project status
 
-Document version: 0.2.1
+Document version: 0.2.2
 Application version: 0.1.0 (unreleased)
 Target milestones: 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 Specification baseline: 0.1.0 (immutable)
-Updated: 2026-11-27
+Updated: 2026-11-28
 
 ## Current state
 
@@ -14,14 +14,14 @@ The private archive at `~/Downloads/NONNA-MEDIA-PRODUCTION-v0.1.0.zip` and extra
 
 Migrations 0001–0004 and synthetic fixtures have been applied to local D1. The local platform now supports published Thai/English menu content, page revisions, experiences, sessions, role permissions, audit records, media metadata and placements. Public APIs expose published projections only. The site renders the customer menu, published CMS slugs and published experiences through typed contracts.
 
-The local `/admin/` application includes a D1-backed overview, menu item editor, page CMS and searchable Media Studio. The menu item create → draft → review → approve → publish → edit → rollback/archive workflow is browser-tested against public menu results. Menu category authoring/reordering remains open (`MENU-003`). The CMS keeps drafts private and supports guarded publication and rollback. Media metadata and focal edits use optimistic revisions; archive/restore gates the public derivative route. Other dashboard sections remain clearly unavailable. Browser upload and media replacement review remain open (`MEDIA-006`).
+The local `/admin/` application includes a D1-backed overview, menu item and category editors, page CMS and searchable Media Studio. Category creation, Thai/English descriptions, draft → review → approve → publish, published order changes, history, stale revision rejection, and archive dependency checks passed the focused browser workflow; drafts remain outside public menu responses. The menu item create → draft → review → approve → publish → edit → rollback/archive workflow also remains covered. The CMS keeps drafts private and supports guarded publication and rollback. Media metadata and focal edits use optimistic revisions; archive/restore gates the public derivative route. Other dashboard sections remain clearly unavailable. Browser upload and media replacement review remain open (`MEDIA-006`).
 
 ## Milestones
 
 - **0.2.0 foundation and visual site:** qualified locally; baseline integrity, responsive UI, accessibility, visual review and production build passed.
 - **0.3.0 digital menu:** qualified locally; localized browse/search/filter/detail and synthetic menu content passed browser checks.
 - **0.4.0 persistent D1 and public APIs:** qualified locally; additive migrations, fixtures and published-only APIs passed local checks.
-- **0.5.0 administration platform:** in progress. Menu category management and browser media upload/replacement remain incomplete.
+- **0.5.0 administration platform:** in progress. Menu category management is implemented and browser-tested; browser media upload/replacement remains incomplete.
 
 Milestone qualification is local development evidence. Staging, owner publication acceptance, physical iPad use and production release are separate gates.
 

@@ -15,6 +15,7 @@ export const PublicMenuCategorySchema = z.object({
   id: z.string().min(1),
   slug: z.string().min(1),
   name: z.string().min(1),
+  description: z.string().max(500),
   sortOrder: z.number().int(),
 });
 

@@ -4,14 +4,16 @@ import {
   Images, Languages, LayoutDashboard, Leaf, LogOut, Megaphone, Menu as MenuIcon,
   MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, X,
 } from "lucide-react";
-import type { AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, ContentBlock, DevelopmentAccount } from "../../../packages/contracts/src";
+import type { AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, ContentBlock, DevelopmentAccount } from "../../../packages/contracts/src";
 import { ResponsivePhoto } from "../../../packages/ui/src";
 import { mediaManifest } from "../../../src/media/manifest";
 import {
   createAdminMenuItem,
+  createAdminMenuCategory,
   createAdminPage,
   createDevelopmentSession,
   editAdminMenuItem,
+  editAdminMenuCategory,
   editAdminPage,
   endAdminSession,
   getAdminMedia,
@@ -20,6 +22,7 @@ import {
   setAdminMediaArchived,
   getAdminMenu,
   getAdminMenuRevisions,
+  getAdminMenuCategoryRevisions,
   getAdminOverview,
   getAdminSession,
   getDevelopmentAccounts,
@@ -28,6 +31,7 @@ import {
   transitionAdminPage,
   updateAdminMedia,
   transitionAdminMenuItem,
+  transitionAdminMenuCategory,
 } from "../../../src/client/admin-api";
 import { PublicApiError } from "../../../src/client/public-api";
 import "./admin.css";
@@ -524,6 +528,121 @@ function MenuManagement({ session }: { session: AdminSession }) {
           {selected && <WorkflowPanel item={selected} history={history} session={session} busy={busy} onAction={workflow} onRollback={rollback} />}
         </div>
       </div>}
+      {data && <MenuCategoryManagement categories={data.categories} session={session} csrfToken={session.csrfToken} onReload={reload} />}
+    </section>
+  );
+}
+
+type MenuCategoryDraft = {
+  slug: string;
+  sortOrder: number;
+  translations: AdminMenuCategory["translations"];
+};
+
+function MenuCategoryManagement({ categories, session, csrfToken, onReload }: {
+  categories: AdminMenuCategory[]; session: AdminSession; csrfToken: string; onReload: () => Promise<void>;
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [draftEdit, setDraftEdit] = useState<{ key: string; value: MenuCategoryDraft } | null>(null);
+  const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminMenuCategoryRevisions>>["revisions"] }>({ key: "", revisions: [] });
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const selected = categories.find((category) => category.id === selectedId) ?? null;
+  const historyKey = selected ? `${selected.id}:${selected.revision}` : "";
+  const history = historyState.key === historyKey ? historyState.revisions : [];
+  const key = selected ? `${selected.id}:${selected.revision}` : creating ? "new" : "none";
+  const fallback: MenuCategoryDraft = selected ? {
+    slug: selected.slug, sortOrder: selected.sortOrder,
+    translations: selected.translations.map((translation) => ({ ...translation })),
+  } : { slug: "", sortOrder: categories.length, translations: [
+    { locale: "th-TH", name: "", description: "" }, { locale: "en", name: "", description: "" },
+  ] };
+  const draft = draftEdit?.key === key ? draftEdit.value : fallback;
+  const canWrite = can(session, "menu:write");
+
+  const selectedRevision = selected?.revision;
+  useEffect(() => {
+    if (!selectedId || selectedRevision === undefined) return;
+    const requestKey = `${selectedId}:${selectedRevision}`;
+    void getAdminMenuCategoryRevisions(selectedId)
+      .then((result) => setHistoryState({ key: requestKey, revisions: result.revisions }))
+      .catch(() => setHistoryState({ key: requestKey, revisions: [] }));
+  }, [selectedId, selectedRevision]);
+
+  function update(next: (current: MenuCategoryDraft) => MenuCategoryDraft) {
+    setDraftEdit((current) => ({ key, value: next(current?.key === key ? current.value : draft) }));
+  }
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      const result = selected
+        ? await editAdminMenuCategory(selected.id, { ...draft, expectedRevision: selected.revision }, csrfToken)
+        : await createAdminMenuCategory(draft, csrfToken);
+      setSelectedId(result.id); setCreating(false); setDraftEdit(null);
+      await onReload();
+      setNotice(`บันทึกร่างหมวดหมู่แล้ว · revision ${result.revision} ยังไม่เปลี่ยนหน้าเมนูสาธารณะ`);
+    } catch (reason) {
+      setError(reason instanceof PublicApiError && reason.status === 409 ? "หมวดหมู่นี้มีการเปลี่ยนแปลงหรือใช้ slug แล้ว โหลดข้อมูลล่าสุดก่อนบันทึก" : "บันทึกร่างหมวดหมู่ไม่ได้ ตรวจสอบข้อมูลแล้วลองอีกครั้ง");
+    } finally { setBusy(false); }
+  }
+
+  async function transition(action: "review" | "approve" | "publish" | "archive") {
+    if (!selected) return;
+    if (action === "archive" && !window.confirm("เก็บหมวดหมู่นี้เข้าคลังหรือไม่? ต้องเก็บหรือย้ายรายการเมนูที่ยังใช้งานก่อน")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await transitionAdminMenuCategory(selected.id, action, selected.revision, csrfToken);
+      await onReload();
+      if (action === "archive") { setSelectedId(null); setCreating(false); }
+      setNotice(`อัปเดตหมวดหมู่เป็น ${result.state} แล้ว · revision ${result.revision}`);
+    } catch (reason) {
+      setError(reason instanceof PublicApiError ? reason.message : "ทำรายการหมวดหมู่ไม่สำเร็จ");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="admin-category-workspace" aria-labelledby="admin-category-title">
+      <header className="admin-category-heading"><div><p className="admin-kicker">หมวดหมู่ · เนื้อหาสังเคราะห์</p><h2 id="admin-category-title">จัดการหมวดหมู่เมนู</h2><p>เปลี่ยนลำดับหรือเนื้อหาได้ในร่าง และเผยแพร่เมื่อผ่านการตรวจทานแล้ว</p></div>
+        {canWrite && <button className="admin-secondary-button" type="button" onClick={() => { setSelectedId(null); setCreating(true); setDraftEdit(null); setError(""); }}>＋ เพิ่มหมวดหมู่</button>}
+      </header>
+      {notice && <p className="admin-success" role="status">{notice}</p>}{error && <p className="admin-alert" role="alert">{error}</p>}
+      <div className="admin-category-layout">
+        <nav className="admin-category-list" aria-label="หมวดหมู่เมนู">
+          {categories.map((category) => <button type="button" key={category.id} aria-pressed={selected?.id === category.id} className={selected?.id === category.id ? "is-selected" : ""}
+            onClick={() => { setSelectedId(category.id); setCreating(false); setDraftEdit(null); setError(""); }}>
+            <span><b>{category.name || category.slug}</b><small>{category.slug} · ลำดับ {category.sortOrder}</small></span><StateBadge state={category.state} />
+          </button>)}
+        </nav>
+        {(selected || creating) ? <div className="admin-category-editor">
+          <p className="admin-kicker">{selected ? `revision ${selected.revision}${selected.publishedRevision ? ` · เผยแพร่แล้ว ${selected.publishedRevision}` : " · ยังไม่เผยแพร่"}` : "หมวดหมู่ใหม่ · ร่าง"}</p>
+          <form className="admin-menu-form" onSubmit={(event) => void save(event)}>
+            <label><span>Slug</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={draft.slug} onChange={(event) => update((value) => ({ ...value, slug: event.target.value }))} /></label>
+            <label><span>ลำดับที่เผยแพร่</span><input type="number" min="0" max="10000" step="1" value={draft.sortOrder} onChange={(event) => update((value) => ({ ...value, sortOrder: Number(event.target.value) }))} /></label>
+            <div className="admin-category-order" aria-label="ปรับลำดับหมวดหมู่">
+              <button type="button" aria-label="เลื่อนหมวดหมู่ขึ้น" onClick={() => update((value) => ({ ...value, sortOrder: Math.max(0, value.sortOrder - 1) }))}>↑ เลื่อนขึ้น</button>
+              <button type="button" aria-label="เลื่อนหมวดหมู่ลง" onClick={() => update((value) => ({ ...value, sortOrder: Math.min(10000, value.sortOrder + 1) }))}>↓ เลื่อนลง</button>
+            </div>
+            {draft.translations.map((translation, index) => <fieldset className="admin-locale-fieldset" key={translation.locale}>
+              <legend>{translation.locale === "th-TH" ? "ภาษาไทย" : "English"}</legend>
+              <label><span>ชื่อหมวดหมู่</span><input required maxLength={160} value={translation.name} onChange={(event) => update((value) => ({ ...value, translations: value.translations.map((item, i) => i === index ? { ...item, name: event.target.value } : item) }))} /></label>
+              <label><span>คำอธิบาย</span><textarea rows={2} maxLength={500} value={translation.description} onChange={(event) => update((value) => ({ ...value, translations: value.translations.map((item, i) => i === index ? { ...item, description: event.target.value } : item) }))} /></label>
+            </fieldset>)}
+            <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่างหมวดหมู่"}</button>
+          </form>
+          {selected && <section className="admin-workflow" aria-label="เผยแพร่หมวดหมู่">
+            <div className="admin-workflow__actions">
+              {selected.state === "draft" && can(session, "menu:review") && <button type="button" onClick={() => void transition("review")} disabled={busy}>ส่งตรวจทาน</button>}
+              {selected.state === "review" && can(session, "menu:review") && <button type="button" onClick={() => void transition("approve")} disabled={busy}>อนุมัติหมวดหมู่</button>}
+              {selected.state === "approved" && can(session, "menu:publish") && <button className="admin-primary-button" type="button" onClick={() => void transition("publish")} disabled={busy}>เผยแพร่หมวดหมู่ในเครื่อง</button>}
+              {can(session, "menu:archive") && <button className="admin-secondary-button" type="button" onClick={() => void transition("archive")} disabled={busy}>เก็บเข้าคลัง</button>}
+            </div>
+            {history.length > 0 && <div className="admin-history"><strong>ประวัติ revision</strong>{history.map((revision) => <span key={revision.revision}>revision {revision.revision} · {revision.state} · ลำดับ {revision.sortOrder}</span>)}</div>}
+          </section>}
+        </div> : <p className="admin-empty-note">เลือกหมวดหมู่เพื่อแก้ไข หรือเพิ่มหมวดหมู่ใหม่</p>}
+      </div>
     </section>
   );
 }
