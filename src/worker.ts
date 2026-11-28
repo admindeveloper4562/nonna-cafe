@@ -5,6 +5,10 @@ import { R2MediaProvider } from "./media/provider";
 import { publicApi } from "./modules/public-api";
 import { adminApi } from "./modules/admin-api";
 import { authApi } from "./modules/auth";
+import { reservationApi } from "./modules/reservations";
+import { feedbackNotificationApi } from "./modules/feedback-notifications";
+import { businessSettingsApi } from "./modules/business-settings";
+import { usersAdminApi } from "./modules/users-admin";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -47,6 +51,10 @@ app.get("/media/assets/:id", async (context) => {
 app.route("/api/v1/public", publicApi);
 app.route("/api/v1/auth", authApi);
 app.route("/api/v1/admin", adminApi);
+app.route("/api/v1", reservationApi);
+app.route("/api/v1", feedbackNotificationApi);
+app.route("/api/v1", businessSettingsApi);
+app.route("/api/v1", usersAdminApi);
 
 app.get("/media/*", async (context) => {
   if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {

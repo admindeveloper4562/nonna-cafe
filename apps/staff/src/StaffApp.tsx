@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { AdminSession, DevelopmentAccount, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
+import { createDevelopmentSession, endAdminSession, getAdminSession, getDevelopmentAccounts } from "../../../src/client/admin-api";
+import { getStaffReservation, getStaffReservations, updateStaffReservation } from "../../../src/client/staff-reservation-api";
+import "./staff.css";
+
+type QueueState = "today" | "upcoming" | "pending";
+
+export function StaffApp() {
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [accounts, setAccounts] = useState<DevelopmentAccount[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState("dev-staff");
+  const [date, setDate] = useState(bangkokDate(0));
+  const [queueState, setQueueState] = useState<QueueState>("today");
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<ReservationStaffSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ReservationStaffRecord | null>(null);
+  const [zoneId, setZoneId] = useState("zone-test-a");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    if (!session?.capabilities.includes("reservations:read") && !session?.capabilities.includes("*")) return;
+    try {
+      const result = await getStaffReservations(date, queueState === "pending" ? "pending" : undefined);
+      setItems(result.items);
+      setError("");
+    } catch {
+      setError("โหลดรายการไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง");
+    } finally {
+      setLoading(false);
+    }
+  }, [date, queueState, session]);
+
+  useEffect(() => {
+    void getAdminSession().then(setSession).catch(async () => {
+      try {
+        const available = await getDevelopmentAccounts();
+        setAccounts(available.filter((account) => account.role === "staff" || account.role === "manager" || account.role === "owner"));
+      } catch {
+        setError("พื้นที่ปฏิบัติงานเปิดได้เฉพาะในเครื่องพัฒนาที่ได้รับอนุญาต");
+      }
+    }).finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (!session?.capabilities.includes("reservations:read") && !session?.capabilities.includes("*")) return;
+    let active = true;
+    void getStaffReservations(date, queueState === "pending" ? "pending" : undefined).then((result) => {
+      if (active) { setItems(result.items); setError(""); setLoading(false); }
+    }).catch(() => {
+      if (active) { setError("โหลดรายการไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); setLoading(false); }
+    });
+    return () => { active = false; };
+  }, [date, queueState, session]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let active = true;
+    void getStaffReservation(selectedId).then((record) => {
+      if (active) { setDetail(record); setZoneId(record.zoneId ?? "zone-test-a"); }
+    }).catch(() => { if (active) { setDetail(null); setError("ไม่สามารถเปิดรายละเอียดรายการนี้ได้"); } });
+    return () => { active = false; };
+  }, [selectedId, items]);
+
+  const visibleItems = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return items;
+    return items.filter((item) => `${item.reference} ${item.requestedTimeLocal} ${item.partySize}`.toLocaleLowerCase().includes(query));
+  }, [items, search]);
+  const canWrite = Boolean(session?.capabilities.includes("reservations:write") || session?.capabilities.includes("*"));
+  const counts = {
+    pending: items.filter((item) => item.status === "pending").length,
+    confirmed: items.filter((item) => item.status === "confirmed").length,
+    arrived: items.filter((item) => item.status === "arrived").length,
+  };
+
+  async function signIn() {
+    setBusy(true); setError("");
+    try { setSession(await createDevelopmentSession(selectedAccount)); }
+    catch { setError("เปิดบัญชีตัวอย่างไม่ได้ กรุณาลองอีกครั้ง"); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    if (session) await endAdminSession(session.csrfToken).catch(() => undefined);
+    setSession(null); setDetail(null); setItems([]);
+    setAccounts(await getDevelopmentAccounts().catch(() => []));
+  }
+
+  async function act(action: "confirm" | "decline" | "cancel" | "arrived" | "no_show") {
+    if (!session || !detail) return;
+    if (["decline", "cancel", "no_show"].includes(action) && !window.confirm("ยืนยันการเปลี่ยนสถานะรายการนี้หรือไม่?")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await updateStaffReservation(detail.id, {
+        expectedRevision: detail.revision,
+        action,
+        reasonCode: ({ confirm: "staff_accepted", decline: "staff_declined", cancel: "staff_cancelled", arrived: "guest_arrived", no_show: "guest_no_show" })[action],
+        zoneId: action === "confirm" ? zoneId : null,
+      }, session.csrfToken);
+      setNotice("บันทึกสถานะจากฐานข้อมูลในเครื่องแล้ว");
+      await load();
+      setDetail(await getStaffReservation(detail.id).catch(() => null));
+    } catch {
+      setError("รายการอาจเปลี่ยนหรือความจุเต็มแล้ว โหลดข้อมูลล่าสุดก่อนลองอีกครั้ง");
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading && !session && !accounts.length) return <main className="staff-loading" role="status">กำลังตรวจสอบบัญชี…</main>;
+  if (!session) return (
+    <main className="staff-signin">
+      <section className="staff-signin__card">
+        <p className="staff-eyebrow">NONNA · LOCAL OPERATIONS</p>
+        <h1>พื้นที่ทีมงาน</h1>
+        <p>เข้าสู่ระบบบัญชีสังเคราะห์ในเครื่องเพื่อทดสอบขั้นตอนปฏิบัติงาน</p>
+        <label>บัญชีพัฒนา<select value={selectedAccount} onChange={(event) => setSelectedAccount(event.target.value)}>
+          {accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName} · {account.role}</option>)}
+        </select></label>
+        {error && <p className="staff-error" role="alert">{error}</p>}
+        <button className="staff-button" disabled={!accounts.length || busy} onClick={() => void signIn()} type="button">{busy ? "กำลังเปิดบัญชี…" : "เข้าสู่ระบบในเครื่อง"}</button>
+      </section>
+    </main>
+  );
+  if (!session.capabilities.includes("reservations:read") && !session.capabilities.includes("*")) return (
+    <main className="staff-app"><section className="staff-empty"><h1>ไม่มีสิทธิ์เข้าถึง</h1><p>บัญชีนี้ไม่ได้รับสิทธิ์ดูรายการสำรองที่นั่ง</p><button className="staff-button staff-button--quiet" onClick={() => void signOut()}>ออกจากระบบ</button></section></main>
+  );
+
+  const tabs: { id: QueueState; label: string }[] = [
+    { id: "today", label: "วันนี้" },
+    { id: "upcoming", label: "วันถัดไป" },
+    { id: "pending", label: "รอตรวจสอบ" },
+  ];
+  return (
+    <main className="staff-app">
+      <a className="staff-skip" href="#staff-main">ข้ามไปยังรายการ</a>
+      <header className="staff-topbar">
+        <a href="/staff/" className="staff-brand"><span className="staff-brand__seal">น</span><span><b>NONNA</b><small>พื้นที่ปฏิบัติงาน</small></span></a>
+        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span><button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
+      </header>
+      <div id="staff-main" className="staff-layout">
+        <section className="staff-queue" aria-labelledby="staff-title">
+          <div className="staff-heading">
+            <div><p className="staff-eyebrow">SHIFT DESK · {date}</p><h1 id="staff-title">รายการสำรองที่นั่ง</h1></div>
+            <label className="staff-date">วันที่<input type="date" value={date} onChange={(event) => { setDate(event.target.value); setQueueState("today"); }} /></label>
+          </div>
+          <nav className="staff-tabs" aria-label="มุมมองรายการ">
+            {tabs.map((tab) => <button key={tab.id} type="button" className={queueState === tab.id ? "is-active" : ""} aria-current={queueState === tab.id ? "page" : undefined} onClick={() => {
+              setQueueState(tab.id); setDate(bangkokDate(tab.id === "upcoming" ? 1 : 0));
+            }}>{tab.label}{tab.id === "pending" && counts.pending > 0 ? <span>{counts.pending}</span> : null}</button>)}
+          </nav>
+          <div className="staff-shift-summary" aria-label="สรุปข้อมูลจากฐานข้อมูลในเครื่อง">
+            <div><b>{items.length}</b><span>รายการในวันที่เลือก</span></div><div><b>{counts.pending}</b><span>รอตรวจสอบ</span></div><div><b>{counts.confirmed}</b><span>ยืนยันแล้ว</span></div><div><b>{counts.arrived}</b><span>มาถึงแล้ว</span></div>
+          </div>
+          <div className="staff-list-toolbar"><label htmlFor="staff-search">ค้นหาด้วยรหัส เวลา หรือจำนวนผู้เข้าร่วม</label><input id="staff-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          {error && <p role="alert" className="staff-error">{error}</p>}
+          {notice && <p role="status" className="staff-notice">{notice}</p>}
+          {loading ? <p role="status" className="staff-empty">กำลังโหลดรายการ…</p> : visibleItems.length ? <div className="staff-list" aria-label="รายการสำรองที่นั่ง">
+            {visibleItems.map((item) => <button key={item.id} type="button" className={`staff-list-row${selectedId === item.id ? " is-selected" : ""}`} aria-pressed={selectedId === item.id} onClick={() => { setDetail(null); setSelectedId(item.id); }}>
+              <span className="staff-list-row__time">{item.requestedTimeLocal}</span><span className="staff-list-row__main"><b>{item.reference}</b><small>{item.partySize} คน · {item.zoneNameTh ?? "ยังไม่จัดโซน"}</small></span><span className={`staff-state staff-state--${item.status}`}>{statusLabel(item.status)}</span>
+            </button>)}
+          </div> : <p className="staff-empty">ไม่มีรายการในวันที่และตัวกรองนี้</p>}
+        </section>
+
+        <aside className="staff-detail" aria-labelledby="staff-detail-title">
+          {detail ? <>
+            <p className="staff-eyebrow">รายละเอียดคำขอ · {detail.revision}</p>
+            <h2 id="staff-detail-title">{detail.reference}</h2>
+            <span className={`staff-state staff-state--${detail.status}`}>{statusLabel(detail.status)}</span>
+            <dl><div><dt>วันและเวลา</dt><dd>{detail.businessDate} · {detail.requestedTimeLocal}</dd></div><div><dt>จำนวน</dt><dd>{detail.partySize} คน</dd></div><div><dt>ผู้ติดต่อ</dt><dd>{detail.guestName}</dd></div><div><dt>ช่องทาง</dt><dd>{detail.contactType}: <a href={detail.contactType === "phone" ? `tel:${detail.contactValue}` : `mailto:${detail.contactValue}`}>{detail.contactValue}</a></dd></div><div><dt>คำขอเพิ่มเติม</dt><dd>{detail.specialRequest || "ไม่มี"}</dd></div><div><dt>ที่นั่ง</dt><dd>{detail.zoneNameTh ?? "ยังไม่จัดโซน"}</dd></div></dl>
+            {canWrite && detail.status === "pending" && <div className="staff-actions"><label>โซนจำลอง<select value={zoneId} onChange={(event) => setZoneId(event.target.value)}><option value="zone-test-a">โซนตัวอย่าง A · 4 คน</option><option value="zone-test-b">โซนตัวอย่าง B · 6 คน</option></select></label><button className="staff-button" disabled={busy} onClick={() => void act("confirm")}>ยืนยันและจัดที่นั่ง</button><button className="staff-button staff-button--quiet" disabled={busy} onClick={() => void act("decline")}>ปฏิเสธคำขอ</button></div>}
+            {canWrite && detail.status === "confirmed" && <div className="staff-actions"><button className="staff-button" disabled={busy} onClick={() => void act("arrived")}>บันทึกว่าแขกมาถึง</button><button className="staff-button staff-button--quiet" disabled={busy} onClick={() => void act("cancel")}>ยกเลิก</button><button className="staff-button staff-button--danger" disabled={busy} onClick={() => void act("no_show")}>บันทึกไม่มาตามนัด</button></div>}
+          </> : <div className="staff-detail__empty"><p className="staff-eyebrow">NONNA · SHIFT</p><h2 id="staff-detail-title">เลือกรายการเพื่อดูรายละเอียด</h2><p>ข้อมูลติดต่อจะแสดงเมื่อเปิดรายการที่ได้รับอนุญาตเท่านั้น</p></div>}
+        </aside>
+      </div>
+      <footer className="staff-footer">ข้อมูลจำลองในเครื่อง · ไม่ใช่รายการจองจากร้านจริง</footer>
+    </main>
+  );
+}
+
+function bangkokDate(days: number) {
+  const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
+}
+
+function statusLabel(status: string) {
+  return ({ pending: "รอยืนยัน", confirmed: "ยืนยันแล้ว", declined: "ปฏิเสธ", cancelled: "ยกเลิก", expired: "หมดอายุ", arrived: "มาถึงแล้ว", no_show: "ไม่มาตามนัด" })[status] ?? status;
+}

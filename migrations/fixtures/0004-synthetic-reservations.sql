@@ -1,0 +1,23 @@
+-- These values are synthetic development fixtures, not restaurant operating facts.
+INSERT OR IGNORE INTO zones (id, name_th, name_en, capacity, active, is_synthetic, created_at, updated_at)
+VALUES
+  ('zone-test-a', 'โซนทดสอบ A', 'Synthetic zone A', 4, 1, 1, '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z'),
+  ('zone-test-b', 'โซนทดสอบ B', 'Synthetic zone B', 6, 1, 1, '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z');
+
+INSERT OR IGNORE INTO reservation_service_windows
+  (id, zone_id, weekday, starts_at_local, ends_at_local, duration_minutes, active, is_synthetic)
+VALUES
+  ('synthetic-window-0', NULL, 0, '10:00', '19:00', 120, 1, 1),
+  ('synthetic-window-1', NULL, 1, '10:00', '19:00', 120, 1, 1),
+  ('synthetic-window-2', NULL, 2, '10:00', '19:00', 120, 1, 1),
+  ('synthetic-window-3', NULL, 3, '10:00', '19:00', 120, 1, 1),
+  ('synthetic-window-4', NULL, 4, '10:00', '19:00', 120, 1, 1),
+  ('synthetic-window-5', NULL, 5, '10:00', '19:00', 120, 1, 1),
+  ('synthetic-window-6', NULL, 6, '10:00', '19:00', 120, 1, 1);
+
+INSERT OR IGNORE INTO settings_revisions
+  (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+VALUES
+  ('synthetic-reservation-policy-v1', 'reservation_policy', 1,
+   '{"mode":"synthetic","enabled":true,"timeZone":"Asia/Bangkok","minLeadMinutes":60,"maxAdvanceDays":30,"minPartySize":1,"maxPartySize":6,"defaultDurationMinutes":120,"statusTokenTtlHours":720,"noticeVersion":"synthetic-development-v1"}',
+   'published', 'dev-owner', '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z');

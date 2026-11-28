@@ -13,6 +13,7 @@ export type Page =
   | "experiences"
   | "gallery"
   | "reservations"
+  | "feedback"
   | "events"
   | "journal"
   | "visit"
@@ -28,6 +29,7 @@ const pagePaths: Record<Exclude<Page, "not-found">, string> = {
   experiences: "/experiences",
   gallery: "/gallery",
   reservations: "/reservations",
+  feedback: "/feedback",
   events: "/events",
   journal: "/journal",
   visit: "/visit",
@@ -47,7 +49,10 @@ const menuItems: { page: Page; label: keyof typeof copy.th }[] = [
 ];
 const StatusPage = lazy(() => import("./StatusPage"));
 const MenuPage = lazy(() => import("./MenuPage").then((module) => ({ default: module.MenuPage })));
+const ReservationPage = lazy(() => import("./ReservationPage").then((module) => ({ default: module.ReservationPage })));
+const FeedbackPage = lazy(() => import("./FeedbackPage").then((module) => ({ default: module.FeedbackPage })));
 const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
+const StaffApp = lazy(() => import("../../staff/src/StaffApp").then((module) => ({ default: module.StaffApp })));
 
 export function App() {
   return (
@@ -66,6 +71,7 @@ function SiteExperience() {
   const dialog = useRef<HTMLDialogElement>(null);
   const locale: Locale = location.pathname === "/en" || location.pathname.startsWith("/en/") ? "en" : "th";
   const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+  const isStaffRoute = location.pathname === "/staff" || location.pathname.startsWith("/staff/");
   const routePath = normalizePath(locale === "en" ? location.pathname.slice(3) || "/" : location.pathname);
   const page = useMemo(() => pageForPath(routePath), [routePath]);
   const text = copy[locale];
@@ -74,8 +80,8 @@ function SiteExperience() {
 
   useEffect(() => {
     document.documentElement.lang = locale === "th" ? "th-TH" : "en";
-    if (isAdminRoute) {
-      document.title = "NONNA · Admin (local)";
+    if (isAdminRoute || isStaffRoute) {
+      document.title = isAdminRoute ? "NONNA · Admin (local)" : "NONNA · Staff (local)";
       setMeta("robots", "noindex, nofollow");
       return;
     }
@@ -88,7 +94,7 @@ function SiteExperience() {
     setLink("alternate", "en", `${window.location.origin}${localizedPath("en", canonicalPath)}`);
     setLink("alternate", "x-default", `${window.location.origin}/`);
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-  }, [isAdminRoute, locale, page, reduceMotion, routePath]);
+  }, [isAdminRoute, isStaffRoute, locale, page, reduceMotion, routePath]);
 
   useEffect(() => {
     if (selected && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -104,6 +110,7 @@ function SiteExperience() {
   if (isAdminRoute) {
     return <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดพื้นที่จัดการ…</main>}><AdminApp /></Suspense>;
   }
+  if (isStaffRoute) return <Suspense fallback={<main className="staff-loading" role="status">กำลังเปิดพื้นที่ทีมงาน…</main>}><StaffApp /></Suspense>;
 
   return (
     <div className={`site site--${locale}`}>
@@ -122,10 +129,12 @@ function SiteExperience() {
           {page === "home" && <HomePage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "story" && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
+          {page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
+          {page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
           {page === "experiences" && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "gallery" && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "not-found" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PublishedPageRoute locale={locale} slug={routePath.replace(/^\//, "")} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} /></Suspense>}
-          {page !== "home" && page !== "story" && page !== "menu" && page !== "experiences" && page !== "gallery" && page !== "not-found" && (
+          {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "experiences" && page !== "gallery" && page !== "not-found" && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
             </Suspense>
@@ -530,6 +539,7 @@ function SiteFooter({ locale }: { locale: Locale }) {
       <div className="site-footer__bottom page-width">
         <p>{text.footerNote}</p>
         <nav aria-label={locale === "th" ? "นโยบาย" : "Policies"}>
+          <Link to={localizedPath(locale, pagePaths.feedback)}>{text.feedbackPage}</Link>
           <Link to={localizedPath(locale, pagePaths.privacy)}>{text.privacyPage}</Link>
           <Link to={localizedPath(locale, pagePaths.terms)}>{text.termsPage}</Link>
         </nav>
@@ -596,7 +606,7 @@ function metadataFor(page: Page, locale: Locale) {
   const labels: Record<Page, string> = {
     home: copy[locale].homePageTitle,
     story: copy[locale].storyPage, menu: copy[locale].menuPage, experiences: copy[locale].experiencePage,
-    gallery: copy[locale].galleryPage, reservations: copy[locale].reservationsPage,
+    gallery: copy[locale].galleryPage, reservations: copy[locale].reservationsPage, feedback: copy[locale].feedbackPage,
     events: copy[locale].eventsPage, journal: copy[locale].journalPage, visit: copy[locale].visitPage,
     contact: copy[locale].contactPage, privacy: copy[locale].privacyPage, terms: copy[locale].termsPage,
     "not-found": copy[locale].notFoundTitle,

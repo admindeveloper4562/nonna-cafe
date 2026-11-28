@@ -50,3 +50,48 @@ export {
 export type { ApiLocale, ContentBlock, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
 export { MediaAssetSchema, MediaManifestSchema } from "./media";
 export type { MediaAsset, MediaDerivative, MediaManifest, ResponsiveMediaAsset } from "./media";
+export {
+  ReservationRequestInputSchema,
+  ReservationReceiptSchema,
+  ReservationStatusSchema,
+  ReservationStaffListSchema,
+  ReservationStaffRecordSchema,
+  ReservationTransitionInputSchema,
+  ReservationMutationSchema,
+  ReservationPolicySchema,
+  ReservationZoneSchema,
+  ReservationServiceWindowSchema,
+  ReservationBlackoutSchema,
+  ReservationConfigurationSchema,
+  ReservationZoneEditInputSchema,
+  ReservationServiceWindowEditInputSchema,
+  ReservationServiceWindowCreateInputSchema,
+  ReservationBlackoutCreateInputSchema,
+  ReservationBlackoutEditInputSchema,
+  ReservationPolicyEditInputSchema,
+  ReservationSettingsWorkflowInputSchema,
+} from "./reservations";
+export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
+export {
+  FeedbackSubmissionSchema,
+  FeedbackReceiptSchema,
+  AdminFeedbackEntrySchema,
+  AdminFeedbackListSchema,
+  AdminFeedbackSummarySchema,
+  FeedbackModerationInputSchema,
+  NotificationProcessInputSchema,
+  NotificationProcessResultSchema,
+  NotificationRetryInputSchema,
+  NotificationQueueSchema,
+} from "./feedback";
+export type { FeedbackSubmission, FeedbackReceipt, AdminFeedbackEntry, AdminFeedbackSummary } from "./feedback";
+export {
+  RestaurantSettingsSchema,
+  RestaurantSettingsDraftInputSchema,
+  RestaurantSettingsWorkflowInputSchema,
+  AdminRestaurantSettingsSchema,
+  PublicRestaurantSettingsSchema,
+} from "./settings";
+export type { RestaurantSettings, AdminRestaurantSettings, PublicRestaurantSettings } from "./settings";
+export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
+export type { AdminUser } from "./users";

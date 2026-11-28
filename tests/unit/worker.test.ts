@@ -5,6 +5,8 @@ import { syntheticMediaKey, syntheticR2Bucket } from "../fixtures/media";
 const environment = (media: ReturnType<typeof syntheticR2Bucket>, enabled = "true", assetApproved = true) => ({
   APP_ENV: "development",
   DEV_AUTH_ENABLED: "true",
+  RESERVATIONS_ENABLED: "true",
+  RESERVATION_TOKEN_SECRET: "nonna-local-synthetic-reservation-token-key-v1",
   PUBLIC_ORIGIN: "",
   MEDIA_PUBLISHING_ENABLED: enabled,
   ASSETS: { fetch: () => new Response() },
@@ -93,5 +95,16 @@ describe("Worker foundation", () => {
 
     expect(response.status).toBe(404);
     expect(bucket.reads).toEqual([]);
+  });
+
+  it("keeps synthetic reservation submission unavailable outside local development", async () => {
+    const response = await worker.request("http://localhost/api/v1/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+      body: JSON.stringify({}),
+    }, { ...environment(syntheticR2Bucket()), APP_ENV: "production", RESERVATIONS_ENABLED: "false" });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
   });
 });

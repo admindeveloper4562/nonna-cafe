@@ -7,6 +7,8 @@
   "vars": {
     "APP_ENV": "development",
     "DEV_AUTH_ENABLED": "true",
+    "RESERVATIONS_ENABLED": "true",
+    "RESERVATION_TOKEN_SECRET": "nonna-local-synthetic-reservation-token-key-v1",
     "PUBLIC_ORIGIN": "",
     "MEDIA_PUBLISHING_ENABLED": "true"
   },
@@ -35,6 +37,7 @@
       "vars": {
         "APP_ENV": "staging",
         "DEV_AUTH_ENABLED": "false",
+        "RESERVATIONS_ENABLED": "false",
         "PUBLIC_ORIGIN": "",
         "MEDIA_PUBLISHING_ENABLED": "false"
       }
@@ -44,6 +47,7 @@
       "vars": {
         "APP_ENV": "production",
         "DEV_AUTH_ENABLED": "false",
+        "RESERVATIONS_ENABLED": "false",
         "PUBLIC_ORIGIN": "",
         "MEDIA_PUBLISHING_ENABLED": "false"
       }

@@ -41,6 +41,10 @@ import {
 } from "../../../src/client/admin-api";
 import { prepareBrowserImage, type PreparedBrowserImage } from "../../../src/client/prepare-media-upload";
 import { PublicApiError } from "../../../src/client/public-api";
+import { ReservationManagement } from "./ReservationManagement";
+import { FeedbackManagement } from "./FeedbackManagement";
+import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
+import { UserManagement } from "./UserManagement";
 import "./admin.css";
 
 type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
@@ -50,14 +54,14 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Pages", icon: FileText, ready: true },
   { name: "Digital Menu", icon: UtensilsCrossed, ready: true },
   { name: "Media Studio", icon: Images, ready: true },
-  { name: "Reservations", icon: CalendarDays, ready: false },
+  { name: "Reservations", icon: CalendarDays, ready: true },
   { name: "Marketing", icon: Megaphone, ready: false },
   { name: "Content Calendar", icon: CalendarDays, ready: false },
   { name: "Analytics", icon: ChartNoAxesCombined, ready: false },
-  { name: "Customer Feedback", icon: MessageSquare, ready: false },
+  { name: "Customer Feedback", icon: MessageSquare, ready: true },
   { name: "Translations", icon: Languages, ready: false },
-  { name: "Users and Permissions", icon: Users, ready: false },
-  { name: "Settings", icon: Settings, ready: false },
+  { name: "Users and Permissions", icon: Users, ready: true },
+  { name: "Settings", icon: Settings, ready: true },
   { name: "System Health", icon: Activity, ready: false },
 ];
 const mediaById = new Map(mediaManifest.assets.map((asset) => [asset.id, asset]));
@@ -138,6 +142,10 @@ export function AdminApp() {
           {section === "Overview" && <Overview />}
           {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
           {section === "Digital Menu" && <MenuManagement session={session} />}
+          {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
+          {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
+          {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
+          {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
           {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
         </main>

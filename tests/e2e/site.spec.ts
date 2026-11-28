@@ -48,11 +48,12 @@ test("English route refreshes with English content and metadata", async ({ page 
   });
 });
 
-test("unapproved reservation details remain an honest development page", async ({ page }) => {
+test("reservation page clearly separates the synthetic request flow from the real restaurant", async ({ page }) => {
   await page.goto("/en/reservations");
   await expect(page.getByRole("heading", { level: 1, name: "Reservations" })).toBeVisible();
-  await expect(page.getByText(/not active/)).toBeVisible();
-  await expect(page.getByRole("form")).toHaveCount(0);
+  await expect(page.getByRole("note")).toContainText(/synthetic development data/);
+  await expect(page.locator(".reservation-form").first()).toBeVisible();
+  await expect(page.getByLabel("Contact name")).toBeVisible();
 });
 
 test("public menu API returns localized published entries and never returns drafts", async ({ request }) => {
