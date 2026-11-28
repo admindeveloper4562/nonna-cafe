@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.3
+Document version: 0.2.4
 Updated: 2026-11-28
 
 ## Initial checkpoint
@@ -56,6 +56,7 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 
 ## Phase 4 local 0.5.0 qualification
 
+- Qualified local code checkpoint: `e67f3e00d0b00eebfa88f4b0aebccc8cc5fb543a` on `feature/INIT-001-engineering-foundation`.
 - `npm run check` passed on 2026-11-28: baseline integrity (12 immutable documents), deterministic manifest (60 assets), ESLint, TypeScript, 13 unit tests across 5 files, 14 Playwright tests, desktop/mobile axe, and production build.
 - Playwright starts a fresh disposable Worker on `127.0.0.1:5174`, recreates D1 and R2 fixtures under ignored `.local/e2e-state/`, and runs serially. It leaves the regular development server on port 5173 and its D1/R2 data untouched. The isolated suite does not require the private archive.
 - `npm run db:migrate:local` reported no pending migrations. Local D1 has migrations 0001–0008 applied; no remote database was accessed.

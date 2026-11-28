@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.3
+Document version: 0.2.4
 Application version: 0.1.0 (unreleased)
 Target milestones: 0.2.0, 0.3.0, 0.4.0, 0.5.0 and 0.6.0
 Specification baseline: 0.1.0 (immutable)
@@ -8,7 +8,7 @@ Updated: 2026-11-28
 
 ## Current state
 
-The feature branch `feature/INIT-001-engineering-foundation` preserves the INIT-001 and Phase 2 history. Phase 3 code checkpoint: `dfabac2c409a643533ba18a3c960abf2c9ca0231`; Phase 4 started from `2023296876a1cde54fdc4d17a6641c6e47f581dd`. Local development milestones 0.2.0–0.5.0 are qualified; 0.6.0 is in progress. Application version remains 0.1.0 and no application release or deployment is claimed.
+The feature branch `feature/INIT-001-engineering-foundation` preserves the INIT-001 and Phase 2 history. Phase 3 code checkpoint: `dfabac2c409a643533ba18a3c960abf2c9ca0231`; Phase 4 began from `2023296876a1cde54fdc4d17a6641c6e47f581dd`, and the qualified local 0.5.0 checkpoint is `e67f3e00d0b00eebfa88f4b0aebccc8cc5fb543a`. Local development milestones 0.2.0–0.5.0 are qualified; 0.6.0 is in progress. Application version remains 0.1.0 and no application release or deployment is claimed.
 
 The private archive at `~/Downloads/NONNA-MEDIA-PRODUCTION-v0.1.0.zip` and extracted source at `~/dev/nonna-private/media/` were validated locally. All 374 checksum entries match. The typed catalog contains 60 selected photos and 291 responsive AVIF/WebP derivatives; all 291 derivatives are in local R2. No archive, master or original photo bytes are tracked in Git. Sponsor commercial-use authorization is recorded in DEC-001; image restrictions, venue accuracy and restaurant-owner publication acceptance remain separate review gates.
 
