@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.11
+Document version: 0.2.12
 Updated: 2026-11-28
 
 ## Initial checkpoint
@@ -102,3 +102,13 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - `tests/unit/marketing-calendar.test.ts` and the campaign contract/field tests: 8 passed. `tests/e2e/marketing-calendar.spec.ts`: 1 passed, covering unauthenticated access, views, filters, Bangkok-to-UTC persistence, stale schedule rejection, role-gated submit/approval, revisions, and viewport simulations at 820×1180 and 1366×1024.
 - Screenshot evidence: `.local/evidence/phase5/content-calendar-ipad-portrait.png` and `.local/evidence/phase5/content-calendar-ipad-landscape.png` (local-only, ignored by Git). These are viewport simulations, not physical-device checks.
 - `npm run lint`, `npm run typecheck`, and `npm run verify:baseline` passed; 12 frozen documents remain verified. MKT-004 is now active; 0.7.0 remains unqualified.
+
+## Phase 5 content studio checkpoint — 2026-11-28
+
+- Local code checkpoint: `a649a738af4de6d930cd1927a90dc10b5281551c` on `feature/INIT-001-engineering-foundation`.
+- Applied additive migration `0015_content_studio_fields.sql` to local D1. It extends the content-calendar revision snapshots with bilingual hooks and calls to action, hashtags and content series; no remote database was accessed.
+- MKT-004 uses the existing calendar records and role-gated review flow. It supports Thai/English copy, campaign and reviewed-media selection, platform-format previews, copy-to-clipboard, approved-media download, JSON content-package export, submission, manager approval and revision history. External AI and publishing providers remain disabled.
+- `tests/unit/marketing-calendar.test.ts`: 3 passed. `tests/e2e/marketing-calendar.spec.ts`: 1 passed, covering draft creation/edit, approved-development media selection, preview fallback when the isolated environment has metadata but no R2 bytes, copy/export, role denial, approval and revision history. The local R2 routes for FB-000012 and FB-000020 separately returned `200 image/webp` with non-empty bytes.
+- `npm run lint`, `npm run typecheck`, `npm run build` and `npm run verify:baseline` passed; the baseline verifier confirmed all 12 immutable documents. Build: public entry 426.10 kB / 128.17 kB gzip; admin 310.49 / 63.77 kB; staff 13.33 / 3.69 kB; shared client 114.82 / 31.60 kB; Worker 708.34 / 133.62 kB.
+- Playwright screenshots were visually reviewed at `.local/evidence/phase5/content-studio-ipad-landscape.png` and `content-studio-ipad-portrait.png`. These are viewport simulations, not physical iPad acceptance. Screenshots are local-only and ignored by Git.
+- MKT-004 is complete locally. Promotions/vouchers, external publisher integration, real campaign activation and 0.7.0 qualification remain open.

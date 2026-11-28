@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.11",
+  "registryVersion": "0.2.12",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1296,7 +1296,7 @@
       "id": "MKT-004",
       "workPackage": "WP-05",
       "title": "Content production studio",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "MKT-003",
         "MEDIA-004",
@@ -1311,7 +1311,7 @@
         "Platform previews, copy, download and package export preserve image rights and publication status; no external AI or publisher is activated."
       ],
       "evidence": [
-        "Implementation started after campaign and calendar dependencies were locally verified."
+        "MKT-004 verified at a649a738af4de6d930cd1927a90dc10b5281551c: migration 0015, 3 focused unit tests, the end-to-end draft/edit/media-fallback/preview/copy/export/review/approval/revision workflow, lint, TypeScript, baseline integrity and production build passed. iPad viewport screenshots were visually reviewed at .local/evidence/phase5/content-studio-ipad-landscape.png and content-studio-ipad-portrait.png. Local R2 media routes for FB-000012 and FB-000020 returned image/webp bytes; isolated cloud-style E2E correctly showed an unavailable-media fallback without requiring private media. No external publisher or AI provider is enabled."
       ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
@@ -1319,7 +1319,7 @@
       "id": "MKT-005",
       "workPackage": "WP-05",
       "title": "Promotions and vouchers",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "MKT-002",
         "AUTH-001"
@@ -1560,7 +1560,7 @@
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; MKT-002 campaigns and MKT-003 content calendar are locally verified; Phase 5 local implementation for 0.7.0 and 0.8.0 remains in progress; no production release.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; MKT-002 campaigns, MKT-003 content calendar and MKT-004 content studio are locally verified; MKT-005 and CLOUD-001 are in progress; 0.7.0 and 0.8.0 remain unqualified; no production release.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1618,7 +1618,7 @@
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "344ddbe010a7bbb925cf2a7e88eac8ab40b06b8f",
+    "commit": "a649a738af4de6d930cd1927a90dc10b5281551c",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,

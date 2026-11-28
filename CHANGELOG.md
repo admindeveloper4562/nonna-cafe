@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.9
+Document version: 0.2.10
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.6.0 are qualified locally; 0.7.0 and 0.8.0 are active targets.
 
@@ -47,7 +47,9 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 
 - Added additive local campaign schema and bilingual campaign authoring, revision history, capability-protected approval/activation, guarded edits and persisted campaign overview. Focused API/UI browser and contract tests passed locally; external publishing and spending remain disabled.
 - Added a persistent content calendar with month/week/list views, Bangkok-local planning, bounded channel/campaign/status filtering, assigned owners, reviewed-media selection, guarded rescheduling, approval and revision history. Focused local browser checks passed at iPad portrait and landscape viewport simulations.
-- Content production, promotions, vouchers, tracking and staff redemption remain in progress; milestone 0.7.0 is not yet qualified.
+- Added the Content Studio on additive local migration 0015: revisioned bilingual hooks, captions, calls to action, hashtags, series and rights-checked media references; platform previews, copy, package export, approved-media download and approval history. A missing derivative in a private-media-free environment shows a clear fallback instead of a broken image.
+- MKT-004 passed 3 focused unit tests, the end-to-end calendar/studio workflow, lint, typecheck, baseline verification and production build. Local R2 routes for FB-000012 and FB-000020 returned image bytes; no private media is required by E2E.
+- Promotions, vouchers, tracking, staff redemption and BI remain in progress; milestone 0.7.0 is not yet qualified.
 - External publication, campaign spending and real financial promotions remain disabled pending owner authorization.
 
 ### Target 0.8.0 — analytics and business intelligence
