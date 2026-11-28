@@ -1,4 +1,4 @@
-import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from "motion/react";
+import { LazyMotion, domAnimation, m, useReducedMotion } from "motion/react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Link, useLocation } from "react-router";
 import type { ContentBlock, PublicMenuResponse, PublicPage, ResponsiveMediaAsset } from "../../../packages/contracts/src";
@@ -51,6 +51,9 @@ const StatusPage = lazy(() => import("./StatusPage"));
 const MenuPage = lazy(() => import("./MenuPage").then((module) => ({ default: module.MenuPage })));
 const ReservationPage = lazy(() => import("./ReservationPage").then((module) => ({ default: module.ReservationPage })));
 const FeedbackPage = lazy(() => import("./FeedbackPage").then((module) => ({ default: module.FeedbackPage })));
+const StoryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.StoryView })));
+const ExperiencesView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.ExperiencesView })));
+const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.GalleryView })));
 const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
 const StaffApp = lazy(() => import("../../staff/src/StaffApp").then((module) => ({ default: module.StaffApp })));
 
@@ -117,15 +120,7 @@ function SiteExperience() {
       <a className="skip-link" href="#main-content">{locale === "th" ? "ข้ามไปยังเนื้อหาหลัก" : "Skip to content"}</a>
       <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>
       <SiteHeader locale={locale} page={page} path={location.pathname} />
-      <AnimatePresence mode="wait" initial={false}>
-        <m.main
-          id="main-content"
-          key={`${locale}-${page}-${routePath}`}
-          initial={false}
-          animate={{ y: 0 }}
-          exit={reduceMotion ? { y: 0 } : { y: -10 }}
-          transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
-        >
+      <main id="main-content" className="page-transition" key={`${locale}-${page}-${routePath}`}>
           {page === "home" && <HomePage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "story" && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
@@ -139,8 +134,7 @@ function SiteExperience() {
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
             </Suspense>
           )}
-        </m.main>
-      </AnimatePresence>
+        </main>
       <SiteFooter locale={locale} />
 
       <dialog
@@ -334,62 +328,26 @@ function StoryPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: 
       .then(setPublished).catch(() => { if (!controller.signal.aborted) setPublished(null); });
     return () => controller.abort();
   }, [locale]);
-  return (
-    <article className="editorial-page story-page">
-      <div className="editorial-hero page-width">
-        <div className="editorial-hero__copy">
-          <p className="eyebrow eyebrow--dark">01 / {text.storyKicker}</p>
-          <h1>{text.storyPage}</h1>
-          <p>{text.storyBody}</p>
-        </div>
-        <PhotoButton assetId="FB-000025" locale={locale} onOpen={onPhotoOpen} className="editorial-hero__photo" sizes="(max-width: 820px) 100vw, 55vw" />
-      </div>
-      <section className="story-page__body section-pad">
-        <div className="narrow-copy page-width">
-          <p className="eyebrow eyebrow--dark">NONNA · ISAN COUNTRYSIDE</p>
-          <h2>{text.storyTitle}</h2>
-          <p>{text.storyBody}</p>
-          <p className="pending-copy">{text.pending}</p>
-        </div>
-      </section>
-      {published && <section className="cms-experiences page-width" aria-label={locale === "th" ? "เนื้อหาที่จัดการจากระบบ" : "CMS published content"}>
+  const cmsContent = published && <section className="cms-experiences page-width" aria-label={locale === "th" ? "เนื้อหาที่จัดการจากระบบ" : "CMS published content"}>
         <article className="cms-experiences__item">
           {published.synthetic && <p className="content-development-note" role="note">{text.menuSampleNotice}</p>}
           <h2>{published.title}</h2>
           {published.description && <p>{published.description}</p>}
           <PublishedContentBlocks page={published} locale={locale} onPhotoOpen={onPhotoOpen} />
         </article>
-      </section>}
-      <VisitSection locale={locale} />
-    </article>
-  );
+      </section>;
+  return <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
+    <StoryView locale={locale} onPhotoOpen={onPhotoOpen} PhotoButton={PhotoButton} cmsContent={cmsContent} visitContent={<VisitSection locale={locale} />} />
+  </Suspense>;
 }
 
 function ExperiencesPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
   const text = copy[locale];
-  return (
-    <article className="editorial-page experiences-page">
-      <div className="experiences-heading page-width">
-        <p className="eyebrow eyebrow--dark">02 / {text.countrysideKicker}</p>
-        <h1>{text.experiencePage}</h1>
-        <p>{text.pending}</p>
-      </div>
-      <div className="experience-feature page-width">
-        <PhotoButton assetId="FB-000036" locale={locale} onOpen={onPhotoOpen} className="experience-feature__photo" sizes="(max-width: 820px) 100vw, 68vw" />
-        <div className="experience-feature__copy">
-          <span className="section-index">01 / 03</span>
-          <h2>{text.countrysideTitle}</h2>
-          <p>{text.countrysideBody}</p>
-        </div>
-      </div>
-      <div className="experience-pair page-width">
-        <PhotoButton assetId="FB-000071" locale={locale} onOpen={onPhotoOpen} className="experience-pair__photo" sizes="(max-width: 720px) 88vw, 42vw" label={text.night} />
-        <PhotoButton assetId="FB-000022" locale={locale} onOpen={onPhotoOpen} className="experience-pair__photo" sizes="(max-width: 720px) 88vw, 42vw" label={text.night} />
-      </div>
+  return <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
+    <ExperiencesView locale={locale} onPhotoOpen={onPhotoOpen} PhotoButton={PhotoButton}>
       <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />
-      <div className="page-width experiences-page__note"><p>{text.pending}</p></div>
-    </article>
-  );
+    </ExperiencesView>
+  </Suspense>;
 }
 
 function PublishedPageRoute({ locale, slug, homePath, onPhotoOpen }: { locale: Locale; slug: string; homePath: string; onPhotoOpen: (id: string) => void }) {
@@ -479,29 +437,9 @@ function PublishedBlock({ block, menu, locale, onPhotoOpen }: { block: ContentBl
 
 function GalleryPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
   const text = copy[locale];
-  return (
-    <article className="gallery-page">
-      <div className="gallery-page__heading page-width">
-        <p className="eyebrow eyebrow--dark">03 / {text.galleryKicker}</p>
-        <h1>{text.galleryPage}</h1>
-        <p>{text.pending}</p>
-      </div>
-      <div className="gallery-masonry page-width">
-        {featuredPhotos.map((id, index) => (
-          <PhotoButton
-            key={id}
-            assetId={id}
-            locale={locale}
-            onOpen={onPhotoOpen}
-            className={`masonry-photo masonry-photo--${(index % 5) + 1}`}
-            sizes="(max-width: 720px) 82vw, (max-width: 1100px) 46vw, 30vw"
-            label={String(index + 1).padStart(2, "0")}
-          />
-        ))}
-      </div>
-      <p className="page-width gallery-page__note">{text.footerNote}</p>
-    </article>
-  );
+  return <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
+    <GalleryView locale={locale} onPhotoOpen={onPhotoOpen} PhotoButton={PhotoButton} photoIds={featuredPhotos} />
+  </Suspense>;
 }
 
 function VisitSection({ locale }: { locale: Locale }) {

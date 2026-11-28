@@ -40,6 +40,8 @@ button:focus-visible, a:focus-visible {
 ::selection { color: var(--color-forest); background: var(--color-sunset); }
 
 .site { overflow: clip; }
+.page-transition { animation: page-in .22s ease-out both; }
+@keyframes page-in { from { opacity: .96; transform: translateY(10px); } }
 .page-width { width: min(calc(100% - var(--page-gutter) * 2), 94rem); margin-inline: auto; }
 .section-pad { padding-block: var(--space-section); }
 .skip-link {
