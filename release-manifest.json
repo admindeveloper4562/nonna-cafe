@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.17",
+  "manifestVersion": "0.2.18",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.7.0",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "5e74655f35ab43fdb79a3498afaee6617a8494bc",
-    "checkpointState": "Phase 5 local checkpoint; MKT-001–007 and BI-001–003 passed focused local verification; BI-004–007 remain open; CLOUD-001 remains in progress; local 0.2.0–0.6.0 qualified; application 0.1.0 unreleased; no push or deployment"
+    "checkpointCommit": "ad1745abd3098602a4127836c84a006e0de9fdd7",
+    "checkpointState": "Phase 5 local checkpoint; MKT-001–007 and BI-001–004 passed focused local verification; BI-005–007 remain open; CLOUD-001 remains in progress; local 0.2.0–0.6.0 qualified; application 0.1.0 unreleased; no push or deployment"
   },
   "qualification": {
     "baselineIntegrity": "passed; all 12 frozen documents verified without modifying docs/baseline/0.1.0/",
@@ -24,10 +24,10 @@
     "unitTests": "passed; 15 tests across 6 files",
     "browserTests": "passed; 20 serial Playwright tests against fresh isolated local D1/R2 fixtures",
     "accessibility": "desktop/mobile axe passed; keyboard, reduced-motion and no-JavaScript checks passed; staff portrait/landscape viewport simulations passed; physical iPad not tested",
-    "localMigrations": "migrations 0001–0020 applied to local D1 only; remote D1 was not accessed",
+    "localMigrations": "migrations 0001–0022 applied to local D1 only; remote D1 was not accessed",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
-    "productionBuild": "MKT-001 build passed; public entry 427.30 kB / 128.50 kB gzip, admin 322.58 / 66.14 kB, staff 16.94 / 4.63 kB, Worker 793.63 / 149.27 kB; lazy Analytics route 31.09 kB / 7.67 kB",
-    "visualReview": "Homepage, admin, analytics funnel, daily metrics and marketing overview viewport simulations visually reviewed; latest .local/evidence/phase5/marketing-overview-ipad-portrait.png at 820×1180; browser simulation only, not physical-device acceptance",
+    "productionBuild": "BI-004 implementation build passed at dec59f86; public entry 427.30 kB / 128.49 kB gzip, admin 322.58 / 66.13 kB, staff 16.94 / 4.63 kB, Worker 804.83 / 151.47 kB; lazy Analytics route 37.08 / 8.77 kB",
+    "visualReview": "Homepage, admin, analytics funnel, daily metrics, marketing overview and campaign attribution viewport simulations visually reviewed; .local/evidence/phase5/analytics-funnel-ipad-portrait.png at 820×1180; browser simulation only, not physical-device acceptance",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "not run",
     "githubHostedCI": "not verified; workflow has not run on GitHub",
@@ -44,11 +44,12 @@
     "codexCloud": "clean-checkout setup script uses pinned Node/npm and npm ci; tests recreate isolated synthetic D1/R2; GitHub-hosted workflow execution remains unverified",
     "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
     "contentStudio": "MKT-004 passed at a649a738af4de6d930cd1927a90dc10b5281551c: 3 focused unit tests, 1 full calendar/studio Playwright workflow, lint, typecheck, baseline integrity and production build; approved local R2 media routes returned image bytes; isolated E2E fallback works without private media",
-    "phase5": "MKT-001–007 and BI-001–003 passed focused local checks; BI-004–007 remain open; CLOUD-001 is in progress; no 0.7.0 or 0.8.0 qualification claimed",
+    "phase5": "MKT-001–007 and BI-001–004 passed focused local checks; BI-005–007 remain open; CLOUD-001 is in progress; no 0.7.0 or 0.8.0 qualification claimed",
     "analyticsCollection": "Migration 0018 local only; 4 unit and 1 Playwright analytics-ingestion workflow passed; client payload is allowlisted and PII-free, links/QR classified from server redirects, production and staging disabled; global minute cap is not edge-abuse qualification",
     "analyticsFunnel": "BI-002 reads financial totals only from approved daily-metric revisions, separates synthetic/actual records, and withholds finance fields from Marketing; page-view rows are not people/sessions, party_size is not actual guest count, and no campaign revenue attribution is claimed.",
     "dailyMetrics": "BI-003 passed locally at 45aba207f706c5c7b973d252083a98636805de61. Migrations 0019–0020 are local only. Daily reads, revision history, guarded entry, owner approval, CSV preview and atomic commit are capability/CSRF protected; expected-revision and duplicate import conflicts are covered. Seven unit tests and three Playwright workflows passed. No actual restaurant financial data has been entered; no staging, physical iPad or 0.8.0 qualification.",
-    "marketingOverview": "MKT-001 passed at 5e74655f35ab43fdb79a3498afaee6617a8494bc. Role-protected API aggregates campaigns, scheduled content, server-recorded link/QR opens and voucher redemptions over validated Bangkok ranges up to 93 days. Synthetic flags remain separate; unflagged is not treated as verified. Campaign revenue stays null pending verified attribution. Five unit tests and one Playwright workflow passed with axe clean and 820×1180 viewport."
+    "marketingOverview": "MKT-001 passed at 5e74655f35ab43fdb79a3498afaee6617a8494bc. Role-protected API aggregates campaigns, scheduled content, server-recorded link/QR opens and voucher redemptions over validated Bangkok ranges up to 93 days. Synthetic flags remain separate; unflagged is not treated as verified. Campaign revenue stays null pending verified attribution. Five unit tests and one Playwright workflow passed with axe clean and 820×1180 viewport.",
+    "campaignAttribution": "BI-004 code dec59f86 plus accessibility correction ad1745ab. Migrations 0021–0022 are local only. Active reservation-destination link parameters associate to the same request; self-reported sources stay separate, conflicts are counted, and URL parameters are not proof of a click or visit. Voucher use is a count. Attributed revenue is null without verified transaction linkage; incrementality is not measured and causal contribution is not established. Two unit tests and four focused Playwright tests passed, including axe and 820×1180 viewport coverage."
   },
   "localMilestones": [
     {
@@ -79,12 +80,12 @@
     {
       "version": "0.7.0",
       "status": "in-progress",
-      "evidence": "MKT-002–004 locally verified; remaining MKT tasks open; no milestone qualification claimed"
+      "evidence": "MKT-001–007 passed focused local verification; milestone-level consolidated qualification remains open"
     },
     {
       "version": "0.8.0",
       "status": "in-progress",
-      "evidence": "Phase 5 task registry; no qualification claimed"
+      "evidence": "BI-001–004 passed focused local verification; BI-005–007 and milestone-level qualification remain open"
     }
   ],
   "ownerAndInfrastructureGates": [

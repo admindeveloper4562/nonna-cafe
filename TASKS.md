@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.17
+Document version: 0.2.18
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -21,7 +21,7 @@ Specification baseline: 0.1.0 (immutable)
 
 ## Active execution order
 
-The registry contains 61 task IDs: 56 complete, 4 not started and 1 in progress (CLOUD-001). MKT-001 now summarizes bounded persisted campaign, content, tracking-open and redemption records; BI-003 provides revisioned daily metrics, owner approval and validated CSV import. BI-004–007 remain open. Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 are in progress and unqualified. The application remains 0.1.0 unreleased.
+The registry contains 61 task IDs: 57 complete, 3 not started and 1 in progress (CLOUD-001). MKT-001–007 and BI-001–004 passed focused local verification. BI-004 keeps URL-parameter associations distinct from proved visits and does not allocate aggregate revenue. BI-005–007 remain open. Milestones 0.2.0–0.6.0 remain qualified locally; 0.7.0 and 0.8.0 await milestone-level qualification. The application remains 0.1.0 unreleased.
 
 ## Current evidence and owner gates
 
@@ -38,4 +38,4 @@ The registry contains 61 task IDs: 56 complete, 4 not started and 1 in progress 
 - `origin` currently exposes only `main`; no remote `develop` exists. `gh auth status` and read-only repository API access now succeed. Branch synchronization and PR creation remain unauthorized and unperformed.
 - A scan of the candidate history ahead of `origin/main` found no credential signatures, database files, photo/archive bytes or prohibited binary assets. Older commits do contain path-only workstation cache and private archive references; current files are sanitized, and BLK-010 records the history review before any push.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: BI-004 campaign attribution. CLOUD-001 remains read-only; no push is authorized.
+- Next dependency-ready work: BI-005 business intelligence dashboard. CLOUD-001 remains read-only; no push is authorized.

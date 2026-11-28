@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.15
+Document version: 0.2.16
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. Milestones 0.2.0–0.6.0 are qualified locally; 0.7.0 and 0.8.0 are active targets.
 
@@ -61,6 +61,8 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - BI-001 now stores bounded first-party engagement events in local D1 with deduplication, configurable 90-day retention, privacy-signal opt-out and global rate limiting. Tracking links distinguish link opens from QR opens; neither is represented as a verified restaurant visit.
 - Public event intake rejects extra/PII fields and authoritative business-event names. Reservation, arrival, redemption and feedback measures remain derived from validated source records; financial entry, attribution, dashboards and reports remain open and unqualified.
 - BI-002 defines the conversion report’s date window and same-reservation confirmation/arrival denominators. Link opens remain unverified traffic; reservations remain separate from page events. BI-003 adds revisioned daily business metrics, provenance/completeness states, owner approval, bounded CSV preview/commit and role-restricted aggregates on local D1 migrations 0019–0020. No actual restaurant figures were entered; attribution and financial reporting remain open.
+- BI-004 adds local migrations 0021–0022, optional fixed-choice reservation source capture, same-request campaign-link matching, and a bounded role-protected attribution report. Link/QR opens, reservations and voucher redemption remain separate evidence; campaign revenue stays unavailable, incrementality is not measured, and causal contribution is not established.
+- BI-004 contract, campaign-link/reservation integration, role-denial, iPad viewport and axe checks passed locally. BI-005–007 remain open; 0.7.0/0.8.0 are not qualified.
 - Synthetic, actual, estimated and projected records must remain distinct.
 - MKT-001 adds a Bangkok-date-bounded marketing overview for persisted campaigns, calendar content, tracking/QR redirect opens and redemptions. It separates synthetic flags, labels opens and redemptions without overstating visits or sales, and keeps campaign revenue unavailable pending verified attribution. Local viewport and accessibility checks passed; no Phase 5 milestone is yet qualified.
 

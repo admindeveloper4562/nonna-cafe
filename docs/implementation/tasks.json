@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.17",
+  "registryVersion": "0.2.18",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1477,7 +1477,7 @@
       "id": "BI-004",
       "workPackage": "WP-05",
       "title": "Campaign attribution and reconciliation",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "BI-001",
         "BI-002",
@@ -1493,7 +1493,12 @@
         "Document attribution windows, source precedence and conflicts; associate eligible evidence once.",
         "Attributed revenue is distinct from total revenue, estimated incrementality and causal contribution."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint dec59f86ede890f0c55b58d5a8943984883b1fce adds local migrations 0021–0022, fixed-choice self-reported reservation source, eligible same-request campaign-link association, and the role-protected bounded attribution report.",
+        "Decision DEC-003-attribution-evidence-v0.1.0.md defines Bangkok report windows, direct-link matching limits, source precedence/conflict handling, deduplication and financial boundaries.",
+        "Focused checks: 2 attribution contract unit tests passed; campaign-links plus reservations Playwright run passed 3 tests; analytics-funnel Playwright run passed 1 test with role denial, keyboard-scrollable iPad table and axe showing no violations.",
+        "Migrations 0021–0022 applied to local D1 only. No real customer source or restaurant financial data was entered; campaign-attributed revenue remains null. No full Phase 5 or 0.8.0 qualification is claimed."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
@@ -1588,7 +1593,7 @@
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; MKT-002 campaigns, MKT-003 content calendar and MKT-004 content studio are locally verified; MKT-005 and CLOUD-001 are in progress; 0.7.0 and 0.8.0 remain unqualified; no production release.",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local 0.2.0–0.6.0 milestones are qualified; MKT-001–007 and BI-001–004 passed focused local verification; BI-005–007 remain open; CLOUD-001 is in progress; 0.7.0 and 0.8.0 remain unqualified; no production release.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1621,23 +1626,13 @@
       "version": "0.7.0",
       "scope": "Marketing studio, campaigns, calendar, content, promotions, vouchers, tracking and staff redemption",
       "status": "in-progress",
-      "openTasks": [
-        "MKT-001",
-        "MKT-004",
-        "MKT-005",
-        "MKT-006",
-        "MKT-007"
-      ]
+      "openTasks": []
     },
     {
       "version": "0.8.0",
       "scope": "First-party analytics, financial records, attribution, business intelligence and reports",
       "status": "in-progress",
       "openTasks": [
-        "BI-001",
-        "BI-002",
-        "BI-003",
-        "BI-004",
         "BI-005",
         "BI-006",
         "BI-007"
@@ -1646,7 +1641,7 @@
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "a649a738af4de6d930cd1927a90dc10b5281551c",
+    "commit": "ad1745abd3098602a4127836c84a006e0de9fdd7",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,

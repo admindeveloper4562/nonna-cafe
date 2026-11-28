@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.17
+Document version: 0.2.18
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.6.0
 Target milestones: 0.7.0 and 0.8.0
@@ -9,11 +9,11 @@ Updated: 2026-11-28
 
 ## Current state
 
-The current Phase 5 code checkpoint is `5e74655f35ab43fdb79a3498afaee6617a8494bc` on `feature/INIT-001-engineering-foundation`. Local milestones 0.2.0–0.6.0 are qualified. MKT-001 through MKT-007 and BI-001–003 passed focused local verification, including the persisted campaign overview, synthetic voucher redemption, link/QR redirects, bounded analytics, revisioned daily-metric entry and import. BI-004 through BI-007 remain open; CLOUD-001 is still in progress. Milestones 0.7.0 and 0.8.0 remain unqualified. The application remains version 0.1.0 and unreleased.
+The current Phase 5 code checkpoint is `ad1745abd3098602a4127836c84a006e0de9fdd7` on `feature/INIT-001-engineering-foundation`. Local milestones 0.2.0–0.6.0 are qualified. MKT-001–007 and BI-001–004 passed focused local verification, including bounded campaign evidence attribution. BI-005–007 remain open; CLOUD-001 is still in progress. Milestones 0.7.0 and 0.8.0 remain unqualified pending milestone-level checks. The application remains version 0.1.0 and unreleased.
 
 The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
-Local D1 migrations 0001–0020 are applied. The public Worker provides published content, menu, experiences and privacy-conscious analytics ingestion; the admin APIs persist marketing records, bounded conversion-funnel aggregates and versioned daily business metrics. Financial summaries use approved revisions only and separate synthetic from non-synthetic records. No actual restaurant financial data has been entered. Local synthetic reservation request/status, feedback, settings and administration APIs use typed contracts and role checks. Draft content, private media originals, unmoderated feedback and customer contact details remain outside public projections.
+Local D1 migrations 0001–0022 are applied. The public Worker provides published content, menu, experiences and privacy-conscious analytics ingestion; the admin APIs persist marketing records, bounded conversion-funnel aggregates, evidence-based attribution and versioned daily business metrics. Reservation campaign association uses a matching active reservation-destination parameter from that request only; a URL parameter does not prove a click or visit. Financial summaries use approved revisions only and separate synthetic from non-synthetic records. No actual restaurant financial data or customer source answers have been entered. Local synthetic reservation request/status, feedback, settings and administration APIs use typed contracts and role checks. Draft content, private media originals, unmoderated feedback and customer contact details remain outside public projections.
 
 The local `/admin/` application now has working reservation operations, feedback moderation and aggregates, versioned restaurant settings, and synthetic user management alongside the previously qualified menu, CMS and Media Studio workflows. `/staff/` supports the pending queue, search/filter, allocation, confirmation, arrival and no-show operations with server-enforced permissions. Reservation, seating and notification data are synthetic; no email or LINE provider sends messages.
 

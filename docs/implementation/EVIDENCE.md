@@ -1,7 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.17
+Document version: 0.2.18
 Updated: 2026-11-28
+
+## BI-004 — evidence-based campaign attribution
+
+- Code checkpoint `dec59f86ede890f0c55b58d5a8943984883b1fce` adds local migrations `0021_campaign_attribution.sql` and `0022_reservation_source_notice.sql`. Reservations store one optional campaign-link FK and one fixed-choice self-reported source; a campaign link must be active, within its campaign dates, and target the same locale-specific reservation path. Migration 0022 advances only an existing published synthetic reservation policy; fresh fixtures use notice version `synthetic-development-v2`.
+- `GET /api/v1/admin/analytics/attribution?from=YYYY-MM-DD&to=YYYY-MM-DD` requires `analytics:read`, is no-store, and caps the Bangkok report period at 93 dates. It aggregates server redirect opens, same-request reservations and milestones, and staff-recorded voucher redemptions; reservation source totals remain aggregate and contain no identifiers.
+- Decision [DEC-003](decisions/DEC-003-attribution-evidence-v0.1.0.md) records the direct-submission window, active-link matching, source mismatch handling, deduplication and financial boundaries. A URL parameter is user-controlled and is not proof of a click or visit. Campaign revenue remains null because daily totals have no transaction-level campaign join; incrementality is not measured and causal contribution is not established.
+- `tests/unit/attribution-contract.test.ts`: 2 passed. `tests/e2e/campaign-links.spec.ts` plus `tests/e2e/reservations.spec.ts`: 3 passed, including reservation-destination matching, self-report conflict retention, rejection of a promotional link as reservation attribution, and retained history after pausing the link. `tests/e2e/analytics-funnel.spec.ts`: 1 passed with unauthenticated 401, staff 403, 820×1180 layout, no horizontal page overflow, keyboard-scrollable attribution table, and zero axe violations.
+- `npm run typecheck`, `npm run lint`, `npm run build`, and baseline verification passed on the BI-004 implementation checkpoint. Build sizes: public entry 427.30 kB / 128.49 kB gzip; admin entry 322.58 / 66.13 kB; lazy Analytics dashboard 37.08 / 8.77 kB; staff 16.94 / 4.63 kB; Worker 804.83 / 151.47 kB. Accessibility correction checkpoint: `ad1745abd3098602a4127836c84a006e0de9fdd7`; its focused iPad/axe workflow passed.
+- Screenshot `.local/evidence/phase5/analytics-funnel-ipad-portrait.png` was visually inspected as an 820×1180 browser viewport simulation, not physical iPad acceptance. Only synthetic test data was used. No verified transaction associations or actual customer source responses exist; 0.8.0 remains unqualified.
 
 ## MKT-001 — persisted marketing overview
 
