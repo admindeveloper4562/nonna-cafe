@@ -192,7 +192,7 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
     headers: { "Idempotency-Key": crypto.randomUUID() },
     data: { locale: "en", businessDate: closureDate, requestedTimeLocal: "20:00", partySize: 2, seatingPreference: null,
       guestName: "Synthetic zone-window check", contactType: "phone", contactValue: "+66812345678", specialRequest: null,
-      consentNoticeVersion: "synthetic-development-v1", privacyNoticeAccepted: true },
+      consentNoticeVersion: configBefore.latestPolicy.noticeVersion, privacyNoticeAccepted: true },
   });
   expect(reopenedRequest.status(), await reopenedRequest.text()).toBe(201);
   const reopenedReceipt = await reopenedRequest.json() as { reference: string; statusToken: string };

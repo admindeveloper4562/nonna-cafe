@@ -15,6 +15,7 @@ import { marketingVouchersApi } from "./modules/marketing-vouchers";
 import { campaignLinksApi, campaignLinkRedirectApi } from "./modules/campaign-links";
 import { analyticsApi } from "./modules/analytics";
 import { analyticsReportsApi } from "./modules/analytics-reports";
+import { adminReportsApi } from "./modules/admin-reports";
 import { dailyMetricsApi } from "./modules/daily-metrics";
 
 type WorkerVariables = { requestId: string };
@@ -65,6 +66,7 @@ app.route("/api/v1", marketingVouchersApi);
 app.route("/api/v1", analyticsApi);
 app.route("/api/v1", analyticsReportsApi);
 app.route("/api/v1", analyticsReportsApi);
+app.route("/api/v1", adminReportsApi);
 app.route("/api/v1", dailyMetricsApi);
 app.route("/r", campaignLinkRedirectApi);
 app.route("/api/v1", reservationApi);

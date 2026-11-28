@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, CampaignAttributionReportSchema } from "../../packages/contracts/src";
+import { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrendReportSchema, CampaignAttributionReportSchema } from "../../packages/contracts/src";
 import { analyticsPeriod } from "../marketing/analytics-period";
 import { apiFailure, getActor, hasCapability, type RequestEnvironment } from "./auth";
 
@@ -15,6 +15,12 @@ type AttributionRow = { campaignId: string; slug: string; titleThai: string | nu
   syntheticReservationRequests: number; syntheticConfirmedReservations: number; syntheticArrivedReservations: number; syntheticVoucherRedemptions: number };
 type ReservationSourceGroup = { synthetic: number; trackedLinkRequests: number; selfReportedOnlyRequests: number;
   unattributedRequests: number; sourceConflicts: number };
+type TrendEventRow = { day: string; synthetic: number; eventRecords: number; pageViews: number; menuViews: number };
+type TrendReservationRow = { day: string; synthetic: number; reservationRequests: number };
+type TrendStateRow = { day: string; synthetic: number; confirmations: number; arrivals: number };
+type TrendFeedbackRow = { day: string; synthetic: number; reviewedFeedback: number; averageFeedbackRating: number | null };
+type TrendFinancialRow = { day: string; valueBasis: "actual" | "synthetic"; revenueSatang: number | null; transactions: number | null;
+  guests: number | null; marketingCostSatang: number | null };
 
 export const analyticsReportsApi = new Hono<RequestEnvironment>();
 
@@ -83,6 +89,81 @@ analyticsReportsApi.get("/admin/analytics/funnel", async (context) => {
     return context.json(response);
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Analytics is temporarily unavailable.", 503);
+  }
+});
+
+analyticsReportsApi.get("/admin/analytics/trends", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to view analytics.", 401);
+  if (!hasCapability(actor, "analytics:read")) return apiFailure(context, "FORBIDDEN", "This account cannot view analytics.", 403);
+  const parsed = AnalyticsFunnelQuerySchema.safeParse({ from: context.req.query("from"), to: context.req.query("to") });
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid range of up to 93 Bangkok calendar days.", 400);
+  const db = context.env.DB;
+  if (!db) return apiFailure(context, "SERVICE_UNAVAILABLE", "Analytics trends are temporarily unavailable.", 503);
+
+  const { from, to } = parsed.data;
+  const window = analyticsPeriod(from, to);
+  try {
+    const [events, requests, states, feedback, financials] = await Promise.all([
+      db.prepare(`SELECT date(received_at, '+7 hours') AS day, is_synthetic AS synthetic, COUNT(*) AS eventRecords,
+        SUM(CASE WHEN event_name = 'page_view' THEN 1 ELSE 0 END) AS pageViews,
+        SUM(CASE WHEN event_name = 'menu_view' THEN 1 ELSE 0 END) AS menuViews
+        FROM analytics_events WHERE received_at >= ? AND received_at < ? GROUP BY day, is_synthetic`)
+        .bind(window.startUtc, window.endUtc).all<TrendEventRow>(),
+      db.prepare(`SELECT date(created_at, '+7 hours') AS day, is_synthetic AS synthetic, COUNT(*) AS reservationRequests
+        FROM reservation_requests WHERE created_at >= ? AND created_at < ? GROUP BY day, is_synthetic`)
+        .bind(window.startUtc, window.endUtc).all<TrendReservationRow>(),
+      db.prepare(`SELECT date(event.occurred_at, '+7 hours') AS day, request.is_synthetic AS synthetic,
+        COUNT(DISTINCT CASE WHEN event.next_state = 'confirmed' THEN event.reservation_id END) AS confirmations,
+        COUNT(DISTINCT CASE WHEN event.next_state = 'arrived' THEN event.reservation_id END) AS arrivals
+        FROM reservation_events event JOIN reservation_requests request ON request.id = event.reservation_id
+        WHERE event.occurred_at >= ? AND event.occurred_at < ?
+          AND event.next_state IN ('confirmed', 'arrived') GROUP BY day, request.is_synthetic`)
+        .bind(window.startUtc, window.endUtc).all<TrendStateRow>(),
+      db.prepare(`SELECT date(created_at, '+7 hours') AS day, is_synthetic AS synthetic, COUNT(*) AS reviewedFeedback,
+        AVG(overall_rating) AS averageFeedbackRating FROM customer_feedback
+        WHERE moderation_state = 'reviewed' AND created_at >= ? AND created_at < ? GROUP BY day, is_synthetic`)
+        .bind(window.startUtc, window.endUtc).all<TrendFeedbackRow>(),
+      hasCapability(actor, "metrics:read") ? db.prepare(`SELECT metric.business_date AS day, revision.value_basis AS valueBasis,
+        revision.revenue_satang AS revenueSatang, revision.transactions, revision.guests,
+        revision.ad_cost_satang AS marketingCostSatang
+        FROM daily_metrics metric JOIN daily_metric_revisions revision
+          ON revision.daily_metric_id = metric.id AND revision.revision = metric.approved_revision
+        WHERE metric.business_date >= ? AND metric.business_date <= ? AND revision.approval_state = 'approved'
+          AND (revision.value_basis = 'synthetic' OR (revision.value_basis = 'actual' AND revision.verification_state = 'verified'))`)
+        .bind(from, to).all<TrendFinancialRow>() : Promise.resolve({ results: [] as TrendFinancialRow[] }),
+    ]);
+    const dates = businessDates(from, to);
+    const point = (synthetic: number) => dates.map((date) => {
+      const event = events.results.find((row) => row.day === date && row.synthetic === synthetic);
+      const request = requests.results.find((row) => row.day === date && row.synthetic === synthetic);
+      const state = states.results.find((row) => row.day === date && row.synthetic === synthetic);
+      const review = feedback.results.find((row) => row.day === date && row.synthetic === synthetic);
+      return {
+        date, eventRecords: numeric(event?.eventRecords),
+        pageViews: event ? numeric(event.pageViews) : null, menuViews: event ? numeric(event.menuViews) : null,
+        reservationRequests: numeric(request?.reservationRequests), confirmations: numeric(state?.confirmations),
+        arrivals: numeric(state?.arrivals), reviewedFeedback: numeric(review?.reviewedFeedback),
+        averageFeedbackRating: review?.averageFeedbackRating == null ? null : Number(review.averageFeedbackRating),
+      };
+    });
+    const financialPoints = (valueBasis: TrendFinancialRow["valueBasis"]) => dates.map((date) => {
+      const row = financials.results.find((item) => item.day === date && item.valueBasis === valueBasis);
+      return {
+        date, recordPresent: Boolean(row), revenueSatang: row?.revenueSatang ?? null,
+        transactions: row?.transactions ?? null, guests: row?.guests ?? null, marketingCostSatang: row?.marketingCostSatang ?? null,
+      };
+    });
+    return context.json(AnalyticsTrendReportSchema.parse({
+      period: { from, to, timeZone: "Asia/Bangkok" },
+      actual: point(0), synthetic: point(1),
+      financials: hasCapability(actor, "metrics:read")
+        ? { status: "available", actual: financialPoints("actual"), synthetic: financialPoints("synthetic") }
+        : { status: "restricted", actual: null, synthetic: null },
+    }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Analytics trends are temporarily unavailable.", 503);
   }
 });
 
@@ -228,6 +309,14 @@ function dataset(synthetic: number, events: Group[], reservations: Group[], rede
 
 function numeric(value: number | null | undefined) { return value == null ? 0 : Number(value); }
 function ratio(numerator: number, denominator: number) { return denominator === 0 ? null : numerator / denominator; }
+
+function businessDates(from: string, to: string) {
+  const days: string[] = [];
+  for (let day = Date.parse(`${from}T00:00:00.000Z`), last = Date.parse(`${to}T00:00:00.000Z`); day <= last; day += 86400000) {
+    days.push(new Date(day).toISOString().slice(0, 10));
+  }
+  return days;
+}
 
 function restrictedFinancialDataset(periodDays: number) {
   return { status: "restricted" as const, periodDays, recordDays: 0, revenueDays: 0, transactionDays: 0, guestDays: 0,

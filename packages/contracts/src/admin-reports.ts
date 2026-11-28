@@ -1,0 +1,61 @@
+import { z } from "zod";
+import { AnalyticsFunnelQuerySchema } from "./analytics-reports";
+
+export const AdminReportTypeSchema = z.enum(["daily", "weekly", "monthly", "campaign", "reservation", "feedback", "financial", "completeness"]);
+export const AdminReportBasisSchema = z.enum(["actual", "synthetic", "both"]);
+export const AdminReportQuerySchema = AnalyticsFunnelQuerySchema.extend({
+  type: AdminReportTypeSchema,
+  basis: AdminReportBasisSchema.default("both"),
+  format: z.enum(["json", "csv"]).default("json"),
+}).strict();
+
+const count = z.number().int().nonnegative();
+const money = z.number().int().safe().nonnegative().nullable();
+const nullableCount = count.nullable();
+const ReportRowSchema = z.object({
+  period: z.string().min(1).max(23),
+  basis: z.enum(["actual", "synthetic"]),
+  campaignSlug: z.string().max(100).nullable(),
+  eventRecords: nullableCount,
+  pageViews: nullableCount,
+  menuViews: nullableCount,
+  reservationRequests: nullableCount,
+  confirmedRequests: nullableCount,
+  arrivedReservations: nullableCount,
+  requestedPartySize: nullableCount,
+  arrivedPartySizeBooked: nullableCount,
+  redemptions: nullableCount,
+  reviewedFeedback: nullableCount,
+  averageFeedbackRating: z.number().min(1).max(5).nullable(),
+  expectedDays: count,
+  recordDays: nullableCount,
+  revenueDays: nullableCount,
+  transactionDays: nullableCount,
+  guestDays: nullableCount,
+  marketingCostDays: nullableCount,
+  revenueSatang: money,
+  transactions: nullableCount,
+  guests: nullableCount,
+  marketingCostSatang: money,
+  financialStatus: z.enum(["restricted", "unavailable", "partial", "complete", "not_applicable"]),
+  sourceTypes: z.array(z.enum(["pos", "accounting", "bank", "manual", "other"])),
+  verificationStates: z.array(z.enum(["verified", "estimated", "unverified"])),
+  revisionCount: nullableCount,
+  linkOpens: nullableCount,
+  qrOpens: nullableCount,
+  attributedRevenueSatang: z.null(),
+});
+
+export const AdminReportSchema = z.object({
+  reportVersion: z.literal("0.1.0"),
+  type: AdminReportTypeSchema,
+  period: z.object({ from: z.string(), to: z.string(), timeZone: z.literal("Asia/Bangkok"), granularity: z.enum(["daily", "weekly", "monthly", "campaign"]) }),
+  basis: AdminReportBasisSchema,
+  generatedAt: z.string().datetime(),
+  definitions: z.array(z.string().min(1).max(300)).max(12),
+  rows: z.array(ReportRowSchema).max(200),
+  truncated: z.boolean(),
+});
+
+export type AdminReport = z.infer<typeof AdminReportSchema>;
+export type AdminReportQuery = z.infer<typeof AdminReportQuerySchema>;

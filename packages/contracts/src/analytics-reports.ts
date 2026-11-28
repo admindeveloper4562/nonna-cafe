@@ -61,3 +61,37 @@ export const AnalyticsFunnelReportSchema = z.object({
 });
 
 export type AnalyticsFunnelReport = z.infer<typeof AnalyticsFunnelReportSchema>;
+
+const trendCount = count.nullable();
+const AnalyticsTrendPointSchema = z.object({
+  date: businessDay,
+  eventRecords: count,
+  pageViews: trendCount,
+  menuViews: trendCount,
+  reservationRequests: count,
+  confirmations: count,
+  arrivals: count,
+  reviewedFeedback: count,
+  averageFeedbackRating: z.number().min(1).max(5).nullable(),
+});
+const AnalyticsFinancialTrendPointSchema = z.object({
+  date: businessDay,
+  recordPresent: z.boolean(),
+  revenueSatang: financialMetric,
+  transactions: financialMetric,
+  guests: financialMetric,
+  marketingCostSatang: financialMetric,
+});
+
+export const AnalyticsTrendReportSchema = z.object({
+  period: z.object({ from: businessDay, to: businessDay, timeZone: z.literal("Asia/Bangkok") }),
+  actual: z.array(AnalyticsTrendPointSchema).max(93),
+  synthetic: z.array(AnalyticsTrendPointSchema).max(93),
+  financials: z.object({
+    status: z.enum(["available", "restricted"]),
+    actual: z.array(AnalyticsFinancialTrendPointSchema).max(93).nullable(),
+    synthetic: z.array(AnalyticsFinancialTrendPointSchema).max(93).nullable(),
+  }),
+});
+
+export type AnalyticsTrendReport = z.infer<typeof AnalyticsTrendReportSchema>;

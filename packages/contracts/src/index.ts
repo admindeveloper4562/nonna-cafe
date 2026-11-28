@@ -2,10 +2,12 @@ export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
 export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEventNameSchema, AnalyticsRouteIdSchema } from "./analytics";
 export type { AnalyticsEventInput } from "./analytics";
-export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema } from "./analytics-reports";
-export type { AnalyticsFunnelReport } from "./analytics-reports";
+export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrendReportSchema } from "./analytics-reports";
+export type { AnalyticsFunnelReport, AnalyticsTrendReport } from "./analytics-reports";
 export { CampaignAttributionReportSchema } from "./analytics-attribution";
 export type { CampaignAttributionReport } from "./analytics-attribution";
+export { AdminReportQuerySchema, AdminReportSchema, AdminReportTypeSchema } from "./admin-reports";
+export type { AdminReport, AdminReportQuery } from "./admin-reports";
 export {
   DailyMetricValuesSchema,
   DailyMetricWriteSchema,

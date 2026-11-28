@@ -21,7 +21,7 @@ test("synthetic offers issue private codes and enforce staff redemption, replay,
   expect((offers.body as { items: Array<{ slug: string; synthetic: boolean }> }).items).toContainEqual(expect.objectContaining({ slug: primary.slug, synthetic: true }));
   await page.goto("/promotions");
   await expect(page.getByRole("heading", { name: "โปรโมชัน" })).toBeVisible();
-  await expect(page.getByText("ข้อเสนอทดสอบ")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ข้อเสนอทดสอบ", exact: true })).toBeVisible();
   await page.goto("/en/promotions");
   await expect(page.getByRole("heading", { name: "Offers" })).toBeVisible();
 
@@ -111,7 +111,7 @@ async function issueVoucherInAdmin(page: Page, campaign: Campaign): Promise<Issu
   await page.goto("/admin/");
   await page.setViewportSize({ width: 1366, height: 1024 });
   await page.getByRole("button", { name: "Marketing" }).click();
-  await page.getByRole("button", { name: "แคมเปญ" }).click();
+  await page.getByRole("button", { name: "แคมเปญ", exact: true }).click();
   const card = page.locator(".marketing-campaign-card").filter({ hasText: campaign.slug });
   await card.getByRole("button", { name: "สร้างรหัสสังเคราะห์" }).click();
   const code = card.locator(".voucher-once code");

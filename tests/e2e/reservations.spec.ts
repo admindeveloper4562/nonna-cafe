@@ -64,8 +64,15 @@ test("localized reservation form acknowledges pending without claiming confirmed
   await expect(page.getByRole("note")).toContainText(/does not send a request to the real restaurant/);
   await page.getByLabel("Contact name").fill("Browser synthetic guest");
   await page.getByLabel("Phone number or email address").fill("+66812345678");
+  await page.getByLabel("Preferred date").fill(futureBangkokDate(20));
   await page.getByLabel("I acknowledge the development privacy notice").check();
+  await page.route("**/api/v1/reservations", async (route) => route.continue({
+    headers: { ...route.request().headers(), "cf-connecting-ip": "192.0.2.20" },
+  }));
+  const submitted = page.waitForResponse((response) => response.url().endsWith("/api/v1/reservations")
+    && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send request" }).click();
+  expect((await submitted).status()).toBe(201);
 
   const receipt = page.locator(".reservation-receipt");
   await expect(page.getByRole("heading", { name: "Request received" })).toBeVisible();
