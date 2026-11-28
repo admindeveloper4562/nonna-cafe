@@ -1,9 +1,9 @@
-import { LazyMotion, domAnimation, m, useReducedMotion } from "motion/react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Link, useLocation } from "react-router";
 import type { ContentBlock, PublicMenuResponse, PublicPage, ResponsiveMediaAsset } from "../../../packages/contracts/src";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { ActionLink, ResponsivePhoto } from "../../../packages/ui/src";
+import { analyticsEnabled } from "../../../src/client/analytics-enabled";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 export type Page =
@@ -58,23 +58,17 @@ const PromotionsPage = lazy(() => import("./PromotionsPage").then((module) => ({
 const StoryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.StoryView })));
 const ExperiencesView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.ExperiencesView })));
 const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.GalleryView })));
-const AnalyticsPageView = lazy(() => import("./AnalyticsPageView").then((module) => ({ default: module.AnalyticsPageView })));
+const AnalyticsPageView = analyticsEnabled ? lazy(() => import("./AnalyticsPageView").then((module) => ({ default: module.AnalyticsPageView }))) : null;
 const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
 const StaffApp = lazy(() => import("../../staff/src/StaffApp").then((module) => ({ default: module.StaffApp })));
 
 export function App() {
-  return (
-    <LazyMotion features={domAnimation}>
-      <BrowserRouter>
-        <SiteExperience />
-      </BrowserRouter>
-    </LazyMotion>
-  );
+  return <BrowserRouter><SiteExperience /></BrowserRouter>;
 }
 
 function SiteExperience() {
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const locale: Locale = location.pathname === "/en" || location.pathname.startsWith("/en/") ? "en" : "th";
@@ -110,7 +104,7 @@ function SiteExperience() {
   }, [selected]);
 
   const openPhoto = (assetId: string) => {
-    if (page === "gallery") {
+    if (analyticsEnabled && page === "gallery") {
       void import("../../../src/client/analytics").then(({ trackPublicEvent }) => trackPublicEvent("gallery_interaction", locale === "th" ? "th-TH" : "en", pagePaths.gallery, assetId));
     }
     setSelectedId(assetId);
@@ -127,7 +121,7 @@ function SiteExperience() {
 
   return (
     <div className={`site site--${locale}`}>
-      {page !== "not-found" && <Suspense fallback={null}><AnalyticsPageView
+      {AnalyticsPageView && page !== "not-found" && <Suspense fallback={null}><AnalyticsPageView
         locale={locale === "th" ? "th-TH" : "en"}
         routeId={pagePaths[page]}
         locationKey={location.key}
@@ -249,16 +243,15 @@ function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: s
   const hero = assetById.get("FB-000012");
   const food = ["FB-000011", "FB-000035", "IG-000025", "FB-000041"];
   const gallery = ["FB-000015", "FB-000024", "FB-000036"];
-  const reduceMotion = useReducedMotion();
 
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
-        <m.div className="hero__media" initial={{ scale: 1.045 }} animate={{ scale: 1 }} transition={{ duration: reduceMotion ? 0 : 1.15, ease: [0.22, 1, 0.36, 1] }}>
+        <div className="hero__media hero__media--reveal">
           <ResponsivePhoto asset={hero} locale={locale} className="hero__photo" imageClassName="hero__image" sizes="100vw" priority decorative />
-        </m.div>
+        </div>
         <div className="hero__veil" aria-hidden="true" />
-        <m.div className="hero__content page-width" initial={{ y: 16 }} animate={{ y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.7, delay: reduceMotion ? 0 : 0.12, ease: "easeOut" }}>
+        <div className="hero__content hero__content--reveal page-width">
           <p className="eyebrow">{text.heroKicker}</p>
           <h1 id="hero-title">{text.heroTitleFirst}<br /><span>{text.heroTitleSecond}</span></h1>
           <p className="hero__description">{text.heroIntro}</p>
@@ -266,7 +259,7 @@ function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: s
             <ActionLink href="#featured-gallery">{text.browse}</ActionLink>
             <Link className="quiet-link" to={localizedPath(locale, pagePaths.story)}>{text.story}<span aria-hidden="true">↗</span></Link>
           </div>
-        </m.div>
+        </div>
         <p className="hero__caption">FB-000012 · {text.pending}</p>
         <a className="hero__scroll" href="#introduction"><span aria-hidden="true" />{text.scroll}</a>
         <span className="hero__folio" aria-hidden="true">01 — 04</span>

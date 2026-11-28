@@ -3,6 +3,7 @@ import type { PublicMenuItem, PublicMenuResponse } from "../../../packages/contr
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { ResponsivePhoto } from "../../../packages/ui/src";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
+import { analyticsEnabled } from "../../../src/client/analytics-enabled";
 import { fetchPublicMenu } from "../../../src/client/public-api";
 import { trackPublicEvent } from "../../../src/client/analytics";
 import "./menu-page.css";
@@ -107,7 +108,7 @@ export function MenuPage({ locale }: { locale: Locale }) {
               {group.description && <p className="menu-group__description">{group.description}</p>}
               <div className="menu-grid">
                 {items.map((item) => <MenuCard key={item.id} item={item} locale={locale} onOpen={() => {
-                  trackPublicEvent("menu_item_interaction", apiLocale, "/menu", item.id);
+                  if (analyticsEnabled) trackPublicEvent("menu_item_interaction", apiLocale, "/menu", item.id);
                   setSelected(item);
                 }} />)}
               </div>

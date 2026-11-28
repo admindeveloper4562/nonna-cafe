@@ -1,4 +1,5 @@
 import type { AnalyticsEventInput } from "../../packages/contracts/src";
+import { analyticsEnabled } from "./analytics-enabled";
 
 export function trackPublicEvent(
   eventName: AnalyticsEventInput["eventName"],
@@ -6,7 +7,7 @@ export function trackPublicEvent(
   routeId: string,
   targetId?: string,
 ) {
-  if (typeof window === "undefined" || navigator.doNotTrack === "1"
+  if (!analyticsEnabled || typeof window === "undefined" || navigator.doNotTrack === "1"
     || ("globalPrivacyControl" in navigator && (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true)) return;
   const candidate = new URLSearchParams(window.location.search).get("utm_campaign");
   const campaignId = candidate && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate)
