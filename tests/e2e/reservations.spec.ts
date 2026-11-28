@@ -51,7 +51,10 @@ test("reservation API persists pending requests, returns exact retries and expos
   expect(projection).not.toHaveProperty("guestName");
   expect(projection).not.toHaveProperty("contactValue");
   expect(projection).not.toHaveProperty("id");
-  expect((await request.get(`/api/v1/reservations/${"a".repeat(64)}`)).status()).toBe(404);
+  const unknown = await request.get(`/api/v1/reservations/${"a".repeat(64)}`);
+  const expired = await request.get(`/api/v1/reservations/${"e".repeat(64)}`);
+  expect(unknown.status()).toBe(404);
+  expect(expired.status()).toBe(unknown.status());
 });
 
 test("localized reservation form acknowledges pending without claiming confirmed seating", async ({ page }) => {
