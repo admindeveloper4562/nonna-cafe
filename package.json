@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "verify:baseline": "python3 scripts/verify-baseline.py",
+    "ops:recovery:verify": "python3 scripts/verify-local-recovery.py",
     "setup:cloud": "bash scripts/codex-cloud-setup.sh",
     "visual:capture": "node scripts/capture-visual-review.mjs",
     "worker:types": "wrangler types .local/worker-configuration.d.ts",
