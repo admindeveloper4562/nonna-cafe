@@ -1,7 +1,18 @@
 # Verification evidence
 
-Document version: 0.2.14
+Document version: 0.2.15
 Updated: 2026-11-28
+
+## Latest Phase 5 conversion funnel verification — 2026-11-28
+
+- Code checkpoint: `771a5ffef7190fa2c417a366395b6a958a3978f0` on `feature/INIT-001-engineering-foundation`. Added no schema migration; the report aggregates existing analytics events, reservation requests/transitions and voucher redemptions.
+- `GET /api/v1/admin/analytics/funnel?from=YYYY-MM-DD&to=YYYY-MM-DD` enforces `analytics:read`, validates real calendar dates and limits the selected Asia/Bangkok range to 93 days. It returns `Cache-Control: no-store` aggregates only.
+- The synthetic fixture produced 5 page-view event rows, 2 menu views, 4 item interactions, 3 reservation starts, 3 requests in the same request cohort, 2 confirmation transitions and 1 arrived reservation. Confirmation was 2/3; arrival was 1/2 of confirmed requests, both observed by the inclusive Bangkok period end. One synthetic redemption appeared separately. Transaction count and revenue remained null/unavailable.
+- `tests/unit/analytics-funnel.test.ts`: 3 passed for range bounds, permission denial, same-cohort rates, empty scope and null financials. `tests/e2e/analytics-funnel.spec.ts`: 1 passed against the actual disposable local D1 schema, with unauthenticated 401, staff 403 and 820×1180 viewport coverage.
+- `npm run lint`, `npm run typecheck`, `npm run verify:baseline` and production build passed; all 12 frozen documents verified. Build: public entry 427.30 kB / 128.50 kB gzip, admin 318.08 / 65.43 kB, staff 16.94 / 4.63 kB, Worker 759.47 / 142.67 kB.
+- Visual screenshot `.local/evidence/phase5/analytics-funnel-ipad-portrait.png` is local-only and ignored by Git. It is a browser viewport simulation, not physical iPad qualification.
+- Metric limits are explicit: page views are unverified event rows, not unique visitors or sessions; link/QR opens may include preview bots; reservation requests are unlinked from page activity; `party_size` is not the actual number of arrived guests; redemption is not automatically revenue. No causal campaign attribution is implied.
+- BI-002 is locally complete. MKT-001, BI-003–007 and CLOUD-001 remain open; 0.7.0/0.8.0 and production release are unqualified.
 
 ## Initial checkpoint
 

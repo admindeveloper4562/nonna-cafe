@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.14",
+  "registryVersion": "0.2.15",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.7.0",
   "specificationBaseline": "0.1.0",
@@ -1423,7 +1423,7 @@
       "id": "BI-002",
       "workPackage": "WP-05",
       "title": "Defined customer conversion funnel",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "BI-001",
         "RES-003",
@@ -1437,7 +1437,12 @@
         "Reports separate visits, engagement, requests, confirmations, arrivals, redemptions and transactions; unmatched stages remain unlinked aggregates.",
         "Denominators, date windows, zero and missing data states are explicit."
       ],
-      "evidence": [],
+      "evidence": [
+        "Code checkpoint 771a5ffef7190fa2c417a366395b6a958a3978f0; GET /api/v1/admin/analytics/funnel uses server-side analytics:read authorization and a bounded 93-day Bangkok date window.",
+        "tests/unit/analytics-funnel.test.ts: 3 passed; tests/e2e/analytics-funnel.spec.ts: 1 passed against disposable local D1 synthetic fixtures. The fixture returned 5 page views, 3 requests, 2 confirmed requests, 1 arrival party and 1 redemption; confirmation and arrival rates used the same request cohort.",
+        "Actual-marked and synthetic records are separated; staff receives 403, unauthenticated requests 401, invalid/oversized windows 400. Page views are not unique sessions, tracking opens are not verified visits, party_size is not actual arrived guest count, and transaction/revenue values remain null until BI-003.",
+        "Lint, typecheck, baseline integrity and production build passed. Browser viewport simulation passed at 820×1180; screenshot .local/evidence/phase5/analytics-funnel-ipad-portrait.png is local-only. Physical iPad acceptance was not performed."
+      ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {

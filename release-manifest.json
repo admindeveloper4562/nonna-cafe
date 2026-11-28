@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.14",
+  "manifestVersion": "0.2.15",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.7.0",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "bab6dc446c1f1d46167ca57c8865a6b717c1cc28",
-    "checkpointState": "Phase 5 local checkpoint; MKT-002–007 and BI-001 verified locally; BI-002–007 remain open; CLOUD-001 remains in progress; local 0.2.0–0.6.0 qualified; application 0.1.0 unreleased; no push or deployment"
+    "checkpointCommit": "771a5ffef7190fa2c417a366395b6a958a3978f0",
+    "checkpointState": "Phase 5 local checkpoint; MKT-002–007 and BI-001–002 verified locally; MKT-001 and BI-003–007 remain open; CLOUD-001 remains in progress; local 0.2.0–0.6.0 qualified; application 0.1.0 unreleased; no push or deployment"
   },
   "qualification": {
     "baselineIntegrity": "passed; all 12 frozen documents verified without modifying docs/baseline/0.1.0/",
@@ -26,8 +26,8 @@
     "accessibility": "desktop/mobile axe passed; keyboard, reduced-motion and no-JavaScript checks passed; staff portrait/landscape viewport simulations passed; physical iPad not tested",
     "localMigrations": "migrations 0001–0018 applied to local D1 only; remote D1 was not accessed",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
-    "productionBuild": "BI-001 build passed; public entry 427.30 kB / 128.50 kB gzip, admin 317.58 / 65.27 kB, staff 16.94 / 4.63 kB, Worker 750.90 / 140.97 kB",
-    "visualReview": "five requested homepage viewport simulations and admin overview/menu/media captures visually reviewed under .local/evidence/phase3-2026-11-27/",
+    "productionBuild": "BI-002 build passed; public entry 427.30 kB / 128.50 kB gzip, admin 318.08 / 65.43 kB, staff 16.94 / 4.63 kB, Worker 759.47 / 142.67 kB",
+    "visualReview": "five requested homepage viewport simulations, admin overview/menu/media captures, and the 820×1180 analytics funnel viewport visually reviewed; latest local-only screenshot .local/evidence/phase5/analytics-funnel-ipad-portrait.png",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "not run",
     "githubHostedCI": "not verified; workflow has not run on GitHub",
@@ -44,8 +44,9 @@
     "codexCloud": "clean-checkout setup script uses pinned Node/npm and npm ci; tests recreate isolated synthetic D1/R2; GitHub-hosted workflow execution remains unverified",
     "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
     "contentStudio": "MKT-004 passed at a649a738af4de6d930cd1927a90dc10b5281551c: 3 focused unit tests, 1 full calendar/studio Playwright workflow, lint, typecheck, baseline integrity and production build; approved local R2 media routes returned image bytes; isolated E2E fallback works without private media",
-    "phase5": "MKT-002–007 and BI-001 passed focused local checks; BI-002–007 remain open; CLOUD-001 is in progress; no 0.7.0 or 0.8.0 qualification claimed",
-    "analyticsCollection": "Migration 0018 local only; 4 unit and 1 Playwright analytics workflow passed; client payload is allowlisted and PII-free, links/QR classified from server redirects, production and staging disabled; global minute cap is not edge-abuse qualification"
+    "phase5": "MKT-002–007 and BI-001–002 passed focused local checks; MKT-001 and BI-003–007 remain open; CLOUD-001 is in progress; no 0.7.0 or 0.8.0 qualification claimed",
+    "analyticsCollection": "Migration 0018 local only; 4 unit and 1 Playwright analytics-ingestion workflow passed; client payload is allowlisted and PII-free, links/QR classified from server redirects, production and staging disabled; global minute cap is not edge-abuse qualification",
+    "analyticsFunnel": "BI-002 passed 3 unit tests and 1 disposable local D1 Playwright workflow. GET /api/v1/admin/analytics/funnel is restricted by analytics:read, bounds date windows to 93 Bangkok days, separates synthetic/non-synthetic records, uses a same-request cohort for confirmation and arrival rates, and returns null for unavailable transaction/revenue values. Page views are event rows, not people or sessions; party_size is not actual arrived guest count; no campaign revenue attribution is claimed."
   },
   "localMilestones": [
     {
