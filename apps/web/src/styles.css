@@ -469,9 +469,11 @@ button:focus-visible, a:focus-visible {
 .cms-public-photo { width: min(100%, 68rem); margin: 1rem auto; }
 .cms-public-photo button, .cms-public-gallery button { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; background: #e7e0d2; cursor: zoom-in; }
 .cms-public-photo .responsive-photo { aspect-ratio: 1.6; }
+.cms-public-photo > img { display: block; width: 100%; aspect-ratio: 1.6; object-fit: cover; }
 .cms-public-photo figcaption { margin-top: .45rem; color: var(--text-dim); font-size: .78rem; }
 .cms-public-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
 .cms-public-gallery .responsive-photo { aspect-ratio: 1.2; }
+.cms-public-gallery > img { width: 100%; aspect-ratio: 1.2; object-fit: cover; }
 .cms-menu-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
 .cms-menu-highlights article { padding: 1.2rem; border: 1px solid rgb(38 59 42 / 15%); background: #fffdf8; }
 .cms-menu-highlights h3 { color: var(--color-forest); font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.35rem; font-weight: 500; }

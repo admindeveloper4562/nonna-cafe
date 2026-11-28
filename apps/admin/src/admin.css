@@ -129,6 +129,18 @@
 .admin-workflow__steps li.is-current { border-color: #9b5b38; color: #633d29; font-weight: 700; }
 .admin-workflow__steps li.is-done { border-color: #82934e; color: #52602e; }
 .admin-media-toolbar > span { color: #586250; font-size: .73rem; }
+.admin-media-upload { display: grid; gap: .8rem; margin: 1rem 0; padding: clamp(.9rem, 2.4vw, 1.35rem); border: 1px solid #d9d1c1; border-radius: 1rem; background: #f4eddf; }
+.admin-media-upload h2 { margin: .15rem 0 .35rem; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.35rem; }
+.admin-media-upload p { max-width: 72ch; margin: 0; color: #586250; font-size: .82rem; }
+.admin-media-upload__file, .admin-media-upload__fields label { display: grid; gap: .3rem; color: #344333; font-size: .75rem; font-weight: 650; }
+.admin-media-upload__file input, .admin-media-upload__fields input, .admin-media-upload__fields textarea { width: 100%; min-height: 2.75rem; padding: .55rem .65rem; border: 1px solid #b7b09f; border-radius: .45rem; background: #fffdf8; color: #263b2a; font: inherit; }
+.admin-media-upload__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.admin-media-upload__wide { grid-column: 1 / -1; }
+.admin-media-upload progress { width: 100%; min-height: .65rem; accent-color: #82934e; }
+.admin-media-upload__actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.admin-upload-queue, .admin-upload-expiry { color: #586250; font-size: .73rem; }
+.admin-media-detail__preview > img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 620px) { .admin-media-upload__fields { grid-template-columns: 1fr; } .admin-media-upload__wide { grid-column: auto; } }
 .admin-media-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .admin-media-card { min-width: 0; overflow: hidden; border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
 .admin-media-card .responsive-photo, .admin-media-card__placeholder { display: block; width: 100%; aspect-ratio: 1.25; overflow: hidden; background: linear-gradient(130deg, #d2c2a1, #82934e 55%, #263b2a); }

@@ -26,6 +26,12 @@ import {
   getAdminOverview,
   getAdminSession,
   getDevelopmentAccounts,
+  createAdminMediaUpload,
+  transferAdminMediaUpload,
+  finalizeAdminMediaUpload,
+  cancelAdminMediaUpload,
+  reviewAdminMedia,
+  adminMediaPreviewUrl,
   rollbackAdminMenuItem,
   rollbackAdminPage,
   transitionAdminPage,
@@ -33,6 +39,7 @@ import {
   transitionAdminMenuItem,
   transitionAdminMenuCategory,
 } from "../../../src/client/admin-api";
+import { prepareBrowserImage, type PreparedBrowserImage } from "../../../src/client/prepare-media-upload";
 import { PublicApiError } from "../../../src/client/public-api";
 import "./admin.css";
 
@@ -224,7 +231,7 @@ function PagesCMS({ session }: { session: AdminSession }) {
   async function reload(selectFirst = false) {
     const [pageResult, mediaResult, menuResult] = await Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]);
     setPages(pageResult.pages);
-    setMedia(mediaResult.assets);
+    setMedia(mediaResult.assets.filter(selectableMedia));
     setMenuItems(menuResult.items);
     if (selectFirst && !selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
   }
@@ -234,7 +241,7 @@ function PagesCMS({ session }: { session: AdminSession }) {
     void Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]).then(([pageResult, mediaResult, menuResult]) => {
       if (!active) return;
       setPages(pageResult.pages);
-      setMedia(mediaResult.assets);
+      setMedia(mediaResult.assets.filter(selectableMedia));
       setMenuItems(menuResult.items);
       if (!selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
     }).catch(() => { if (active) setError("โหลดหน้าและคลังสื่อไม่ได้"); }).finally(() => { if (active) setLoading(false); });
@@ -415,7 +422,7 @@ function MenuManagement({ session }: { session: AdminSession }) {
   async function reload() {
     const [menuResult, mediaResult] = await Promise.all([getAdminMenu(), getAdminMedia()]);
     setData(menuResult);
-    setMedia(mediaResult);
+    setMedia({ ...mediaResult, assets: mediaResult.assets.filter(selectableMedia) });
   }
 
   useEffect(() => {
@@ -423,7 +430,7 @@ function MenuManagement({ session }: { session: AdminSession }) {
     void Promise.all([getAdminMenu(), getAdminMedia()]).then(([menuResult, mediaResult]) => {
       if (!active) return;
       setData(menuResult);
-      setMedia(mediaResult);
+      setMedia({ ...mediaResult, assets: mediaResult.assets.filter(selectableMedia) });
     }).catch(() => { if (active) setError("โหลดข้อมูลเมนูหรือคลังภาพไม่ได้"); });
     return () => { active = false; };
   }, []);
@@ -677,15 +684,33 @@ function MediaStudio({ session }: { session: AdminSession }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [locale, setLocale] = useState<"th-TH" | "en">("th-TH");
   const [metadataEdit, setMetadataEdit] = useState<{ key: string; alt: string; focal: { x: number; y: number } } | null>(null);
+  const [rightsEdit, setRightsEdit] = useState<{ key: string; holder: string; sourceUrl: string; restrictions: string } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [preparedUpload, setPreparedUpload] = useState<PreparedBrowserImage | null>(null);
+  const [uploadTarget, setUploadTarget] = useState<Awaited<ReturnType<typeof createAdminMediaUpload>> | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [altTh, setAltTh] = useState("");
+  const [altEn, setAltEn] = useState("");
+  const [rightsHolder, setRightsHolder] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [rightsRestrictions, setRightsRestrictions] = useState("");
+  const [replacementOf, setReplacementOf] = useState("");
+  const uploadAbort = useRef<AbortController | null>(null);
   const canWrite = can(session, "media:write");
+  const canUpload = can(session, "media.upload");
+  const canReview = can(session, "media:review");
   const assets = response?.assets ?? [];
   const selected = assets.find((asset) => asset.id === selectedId) ?? null;
+  const replacementTarget = assets.find((asset) => asset.id === replacementOf) ?? null;
   const metadataKey = selected ? `${selected.id}:${selected.revision}:${locale}` : "";
   const initialMetadata = { alt: locale === "th-TH" ? selected?.alt ?? "" : selected?.altEn ?? "", focal: selected?.focalPoint ?? { x: 0.5, y: 0.5 } };
   const metadata = metadataEdit?.key === metadataKey ? metadataEdit : { key: metadataKey, ...initialMetadata };
+  const rights = rightsEdit?.key === metadataKey ? rightsEdit : { key: metadataKey, holder: selected?.rightsHolder ?? "", sourceUrl: selected?.sourceUrl ?? "", restrictions: selected?.rightsRestrictions ?? "" };
   const alt = metadata.alt;
   const focal = metadata.focal;
 
@@ -708,7 +733,11 @@ function MediaStudio({ session }: { session: AdminSession }) {
     if (!selected) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await updateAdminMedia(selected.id, { locale, alt, focalX: focal.x, focalY: focal.y, expectedRevision: selected.revision }, session.csrfToken);
+      const result = await updateAdminMedia(selected.id, {
+        locale, alt, focalX: focal.x, focalY: focal.y, expectedRevision: selected.revision,
+        rightsHolder: rights.holder.trim() || null, sourceUrl: rights.sourceUrl.trim() || null,
+        rightsRestrictions: rights.restrictions.trim() || null,
+      }, session.csrfToken);
       await reload();
       setNotice(`บันทึกข้อมูล ${selected.id} แล้ว · revision ${result.revision}`);
     } catch (reason) {
@@ -730,11 +759,89 @@ function MediaStudio({ session }: { session: AdminSession }) {
     finally { setBusy(false); }
   }
 
+  async function startUpload() {
+    const file = uploadFiles[0];
+    if (!file) return;
+    setUploadBusy(true); setUploadError(""); setError("");
+    const controller = new AbortController();
+    uploadAbort.current = controller;
+    try {
+      const prepared = preparedUpload ?? await prepareBrowserImage(file);
+      if (!preparedUpload) setPreparedUpload(prepared);
+      const target = uploadTarget ?? await createAdminMediaUpload({
+        filename: file.name,
+        source: prepared.source,
+        derivative: prepared.derivativeInfo,
+        sourceUrl: sourceUrl.trim() || null,
+        rightsHolder: rightsHolder.trim() || null,
+        rightsRestrictions: rightsRestrictions.trim() || null,
+        replacementOf: replacementTarget ? { id: replacementTarget.id, expectedRevision: replacementTarget.revision } : null,
+        altTh,
+        altEn,
+      }, session.csrfToken);
+      if (!uploadTarget) setUploadTarget(target);
+      await transferAdminMediaUpload(target.uploadId, "original", prepared.original, target.uploadToken, session.csrfToken,
+        (loaded, total) => setUploadProgress(Math.round(loaded / total * 45)), controller.signal);
+      await transferAdminMediaUpload(target.uploadId, "derivative", prepared.derivative, target.uploadToken, session.csrfToken,
+        (loaded, total) => setUploadProgress(45 + Math.round(loaded / total * 55)), controller.signal);
+      const result = await finalizeAdminMediaUpload(target.uploadId, target.uploadToken, session.csrfToken);
+      setUploadProgress(0);
+      setUploadTarget(null); setPreparedUpload(null); setUploadFiles((files) => files.slice(1));
+      setAltTh(""); setAltEn(""); setSourceUrl(""); setRightsHolder(""); setRightsRestrictions(""); setReplacementOf("");
+      await reload(); setSelectedId(result.assetId);
+      setNotice(`${file.name} ถูกเก็บเป็นต้นฉบับส่วนตัวแล้ว · รอตรวจสิทธิ์และภาพแสดงผล`);
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === "AbortError") setUploadError("ยกเลิกการส่งไฟล์แล้ว คุณสามารถลองใหม่หรือยกเลิกรายการนี้ได้");
+      else setUploadError(reason instanceof Error ? reason.message : "ส่งไฟล์ไม่สำเร็จ ตรวจข้อมูลแล้วลองใหม่");
+    } finally { uploadAbort.current = null; setUploadBusy(false); }
+  }
+
+  async function cancelUpload() {
+    uploadAbort.current?.abort();
+    if (uploadTarget) {
+      try { await cancelAdminMediaUpload(uploadTarget.uploadId, uploadTarget.uploadToken, session.csrfToken); }
+      catch { setUploadError("หยุดการส่งแล้ว แต่ยืนยันการลบไฟล์ชั่วคราวไม่ได้ โหลดรายการใหม่ก่อนเริ่มอีกครั้ง"); return; }
+    }
+    setUploadTarget(null); setPreparedUpload(null); setUploadFiles((files) => files.slice(1)); setUploadProgress(0);
+    setUploadError(""); setNotice("ยกเลิกรายการอัปโหลดแล้ว ไฟล์ต้นฉบับไม่ถูกเผยแพร่");
+  }
+
+  async function reviewSelected(decision: "approve-local" | "reject") {
+    if (!selected) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await reviewAdminMedia(selected.id, { expectedRevision: selected.revision, decision }, session.csrfToken);
+      await reload();
+      setNotice(decision === "approve-local"
+        ? selected.replacementOfId ? `อนุมัติและแทนภาพ ${selected.replacementOfId} ในตำแหน่งเดิมสำหรับการพัฒนาแล้ว · การยอมรับจากเจ้าของร้านยังรออยู่` : "อนุมัติภาพแสดงผลสำหรับการพัฒนาในเครื่องแล้ว · การยอมรับจากเจ้าของร้านยังรออยู่"
+        : "ปฏิเสธไฟล์นี้แล้ว ภาพจะไม่ปรากฏต่อสาธารณะ");
+    } catch (reason) { setError(reason instanceof PublicApiError && reason.status === 409 ? "ข้อมูลเปลี่ยนหรือยังไม่พร้อมตรวจ โหลดข้อมูลล่าสุดก่อนลองอีกครั้ง" : "บันทึกผลการตรวจสื่อไม่ได้"); }
+    finally { setBusy(false); }
+  }
+
   return (
     <section className="admin-view">
       <PageHeading eyebrow="คลังสื่อ · ตรวจสอบสิทธิ์" title="Media Studio" note="ต้นฉบับและไฟล์ความละเอียดสูงยังคงเป็นส่วนตัว ภาพแสดงผลจาก responsive derivatives ที่ผ่านการตรวจ checksum แล้ว" />
       {notice && <p className="admin-success" role="status">{notice}</p>}
       {error && <p className="admin-alert" role="alert">{error}</p>}
+      {canUpload && <form className="admin-media-upload" onSubmit={(event) => { event.preventDefault(); void startUpload(); }}>
+        <div><p className="admin-kicker">นำเข้าภาพ · ต้นฉบับเป็นส่วนตัว</p><h2>อัปโหลดภาพ</h2><p>เลือก JPEG, PNG หรือ WebP ไม่เกิน 10 MB ระบบสร้าง WebP สำหรับเว็บในเบราว์เซอร์ และตรวจชนิดภาพกับ checksum ฝั่ง Worker อีกครั้ง</p></div>
+        <label className="admin-media-upload__file"><span>ไฟล์จากอุปกรณ์</span><input aria-label="เลือกภาพจากอุปกรณ์" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploadBusy || Boolean(uploadTarget)} onChange={(event) => { const files = [...(event.target.files ?? [])]; setUploadFiles(files); setPreparedUpload(null); setUploadTarget(null); setUploadProgress(0); setUploadError(""); }} /></label>
+        <p className="admin-upload-queue" aria-live="polite">{uploadFiles.length ? `${uploadFiles[0]?.name} · คิว ${uploadFiles.length} ไฟล์` : "เลือกได้หลายไฟล์ ระบบส่งทีละไฟล์เพื่อให้ใส่คำบรรยายแยกภาพได้"}</p>
+        <div className="admin-media-upload__fields">
+          <label><span>คำบรรยายภาษาไทย</span><input required maxLength={500} value={altTh} onChange={(event) => setAltTh(event.target.value)} /></label>
+          <label><span>English alt text</span><input required maxLength={500} value={altEn} onChange={(event) => setAltEn(event.target.value)} /></label>
+          <label><span>ผู้ถือสิทธิ์ · ถ้าทราบ</span><input maxLength={200} value={rightsHolder} onChange={(event) => setRightsHolder(event.target.value)} /></label>
+          <label><span>ที่มาของภาพ · URL หากมี</span><input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} /></label>
+          <label className="admin-media-upload__wide"><span>แทนที่ภาพที่มีตำแหน่งใช้งาน</span><select value={replacementOf} onChange={(event) => setReplacementOf(event.target.value)}><option value="">ไม่แทนที่ภาพเดิม</option>{assets.filter((asset) => selectableMedia(asset) && !asset.replacedById).map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.placementReferences.length} ตำแหน่ง</option>)}</select></label>
+          <label className="admin-media-upload__wide"><span>ข้อจำกัดหรือหมายเหตุสิทธิ์ · ถ้ามี</span><textarea rows={2} maxLength={1000} value={rightsRestrictions} onChange={(event) => setRightsRestrictions(event.target.value)} /></label>
+        </div>
+        {replacementTarget && <p className="admin-upload-expiry">ผลต่อหน้าเว็บ: {replacementTarget.placementReferences.length ? replacementTarget.placementReferences.map((item) => `${item.pageSlug ?? "หน้าเมนู"} · ${item.type} · ${item.locale ?? "ทุกภาษา"}`).join("; ") : "ยังไม่มีตำแหน่งที่อ้างถึงภาพนี้"}. ผู้จัดการจะตรวจภาพใหม่ก่อนสลับตำแหน่ง และระบบเก็บไฟล์เดิมไว้ในคลัง</p>}
+        {uploadTarget && <p className="admin-upload-expiry">เป้าหมายส่งไฟล์หมดอายุ {new Date(uploadTarget.expiresAt).toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok" })} · การส่งซ้ำใช้ checksum เดิมเท่านั้น</p>}
+        {(uploadBusy || uploadProgress > 0) && <progress aria-label="ความคืบหน้าการอัปโหลด" max={100} value={uploadProgress} />}
+        {uploadError && <p className="admin-alert" role="alert">{uploadError}</p>}
+        <div className="admin-media-upload__actions"><button className="admin-primary-button" type="submit" disabled={!uploadFiles.length || uploadBusy || !altTh.trim() || !altEn.trim()}>{uploadBusy ? "กำลังอัปโหลด…" : uploadTarget ? "ลองส่งรายการนี้อีกครั้ง" : "อัปโหลดและส่งตรวจ"}</button>{(uploadBusy || uploadTarget) && <button className="admin-secondary-button" type="button" onClick={() => void cancelUpload()}>ยกเลิกไฟล์นี้</button>}</div>
+      </form>}
       <div className="admin-media-toolbar">
         <label className="admin-search"><span>ค้นหาภาพ แท็ก หรือที่มา</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="รหัสภาพ คำบรรยาย แท็ก หรือแหล่งที่มา" /></label>
         <label><span>หมวดหมู่</span><select aria-label="หมวดหมู่สื่อ" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">ทุกหมวดหมู่</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
@@ -746,30 +853,35 @@ function MediaStudio({ session }: { session: AdminSession }) {
         const media = mediaById.get(asset.id);
         return <article className="admin-media-card" key={asset.id}>
           <button className="admin-media-card__select" type="button" aria-pressed={asset.id === selectedId} aria-label={`เลือกภาพ ${asset.id}`} onClick={() => { setSelectedId(asset.id); setError(""); }}>
-            {media ? <ResponsivePhoto asset={media} locale="th" imageClassName="admin-media-card__image" sizes="(max-width: 700px) 90vw, 30vw" /> : <span className="admin-media-card__placeholder">{asset.id}</span>}
+            {media ? <ResponsivePhoto asset={media} locale="th" imageClassName="admin-media-card__image" sizes="(max-width: 700px) 90vw, 30vw" /> : asset.derivativeCount > 0 ? <img className="admin-media-card__image" src={adminMediaPreviewUrl(asset.id)} alt={asset.alt || asset.sourceFilename || "ภาพที่รอตรวจ"} /> : <span className="admin-media-card__placeholder">{asset.id}</span>}
           </button>
-          <div className="admin-media-card__body"><div className="admin-media-card__id"><b>{asset.id}</b><span>{asset.publicationStatus === "approved" ? "อนุมัติร้าน" : "รอเจ้าของร้าน"}</span></div><p>{asset.alt ?? "ยังไม่มีคำบรรยาย"}</p><div className="admin-media-tags"><span>{asset.category}</span>{asset.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><dl><div><dt>ต้นฉบับ · pixels</dt><dd>{asset.width && asset.height ? `${asset.width} × ${asset.height}` : "ไม่ทราบ"}</dd></div><div><dt>เว็บ derivatives</dt><dd>{asset.derivativeCount} · {(asset.derivativeBytes / 1024).toFixed(0)} KB</dd></div><div><dt>สิทธิ์ใช้เชิงพาณิชย์</dt><dd>{asset.rightsState === "approved" ? "มีการยืนยัน" : "รอตรวจ"}</dd></div><div><dt>ตรวจสถานที่</dt><dd>{reviewLabel(asset.venueReview)}</dd></div><div><dt>ตรวจบุคคล</dt><dd>{reviewLabel(asset.peopleReview)}</dd></div></dl><a href={asset.sourceUrl} target="_blank" rel="noreferrer">เปิดที่มาของภาพ</a></div>
+          <div className="admin-media-card__body"><div className="admin-media-card__id"><b>{asset.id}</b><span>{asset.localDevelopmentApproved ? "อนุมัติสำหรับพัฒนาในเครื่อง" : asset.rightsState === "rejected" ? "ปฏิเสธแล้ว" : "รอตรวจสิทธิ์"}</span></div><p>{asset.alt ?? "ยังไม่มีคำบรรยาย"}</p><div className="admin-media-tags"><span>{asset.category}</span>{asset.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><dl><div><dt>ต้นฉบับ · pixels</dt><dd>{asset.width && asset.height ? `${asset.width} × ${asset.height}` : "ไม่ทราบ"}</dd></div><div><dt>เว็บ derivatives</dt><dd>{asset.derivativeCount} · {(asset.derivativeBytes / 1024).toFixed(0)} KB</dd></div><div><dt>สิทธิ์ใช้เชิงพาณิชย์</dt><dd>{asset.rightsState === "approved" ? "ผ่านการตรวจ" : "รอตรวจ"}</dd></div><div><dt>ผู้ถือสิทธิ์</dt><dd>{asset.rightsHolder ?? "ไม่ระบุ"}</dd></div><div><dt>แทนที่ภาพ</dt><dd>{asset.replacementOfId ?? asset.replacedById ?? "ไม่มี"}</dd></div><div><dt>ตรวจสถานที่</dt><dd>{reviewLabel(asset.venueReview)}</dd></div><div><dt>ตรวจบุคคล</dt><dd>{reviewLabel(asset.peopleReview)}</dd></div></dl>{asset.sourceUrl && <a href={asset.sourceUrl} target="_blank" rel="noreferrer">เปิดที่มาของภาพ</a>}</div>
         </article>;
       })}</div>
       {selected && <section className="admin-media-detail" aria-labelledby="admin-media-detail-title">
         <header><div><p className="admin-kicker">รายละเอียดภาพ · revision {selected.revision}</p><h2 id="admin-media-detail-title">{selected.id} · {selected.category}</h2></div><span className="admin-state">{selected.archived ? "เก็บเข้าคลัง" : selected.publicationStatus === "approved" ? "อนุมัติร้าน" : "รอเจ้าของร้าน"}</span></header>
         <div className="admin-media-detail__layout">
-          <div className="admin-media-detail__preview">{mediaById.get(selected.id) ? <ResponsivePhoto asset={mediaById.get(selected.id)} locale={locale === "th-TH" ? "th" : "en"} alt={alt || (locale === "th-TH" ? "ยังไม่มีคำบรรยาย" : "No alt text yet")} focalPoint={{ desktop: focal, mobile: mediaById.get(selected.id)?.focalPoint.mobile ?? null }} sizes="(max-width: 800px) 90vw, 40vw" /> : <p>{selected.id}</p>}</div>
+          <div className="admin-media-detail__preview">{mediaById.get(selected.id) ? <ResponsivePhoto asset={mediaById.get(selected.id)} locale={locale === "th-TH" ? "th" : "en"} alt={alt || (locale === "th-TH" ? "ยังไม่มีคำบรรยาย" : "No alt text yet")} focalPoint={{ desktop: focal, mobile: mediaById.get(selected.id)?.focalPoint.mobile ?? null }} sizes="(max-width: 800px) 90vw, 40vw" /> : selected.derivativeCount > 0 ? <img src={adminMediaPreviewUrl(selected.id)} alt={alt || selected.sourceFilename || "ภาพที่รอตรวจ"} /> : <p>{selected.sourceFilename ?? selected.id} · กำลังส่งไฟล์</p>}</div>
           <div className="admin-media-detail__body">
             <form className="admin-media-edit" onSubmit={(event) => void saveMetadata(event)}>
               <label><span>ภาษา alt text</span><select value={locale} onChange={(event) => setLocale(event.target.value as "th-TH" | "en")}><option value="th-TH">ไทย · th-TH</option><option value="en">English · en</option></select></label>
               <label><span>คำบรรยายภาพ</span><textarea required maxLength={500} rows={3} value={alt} onChange={(event) => setMetadataEdit({ ...metadata, alt: event.target.value })} /></label>
+              <label><span>ผู้ถือสิทธิ์ · หากทราบ</span><input maxLength={200} value={rights.holder} onChange={(event) => setRightsEdit({ ...rights, holder: event.target.value })} /></label>
+              <label><span>ที่มาของภาพ · URL หากมี</span><input type="url" value={rights.sourceUrl} onChange={(event) => setRightsEdit({ ...rights, sourceUrl: event.target.value })} /></label>
+              <label><span>ข้อจำกัดหรือหมายเหตุสิทธิ์</span><textarea maxLength={1000} rows={2} value={rights.restrictions} onChange={(event) => setRightsEdit({ ...rights, restrictions: event.target.value })} /></label>
               <div className="admin-focal-controls"><h3>จุดโฟกัสภาพ · desktop preview</h3><label><span>แนวนอน · {Math.round(focal.x * 100)}%</span><input type="range" min="0" max="1" step="0.1" value={focal.x} onChange={(event) => setMetadataEdit({ ...metadata, focal: { ...focal, x: Number(event.target.value) } })} /></label><label><span>แนวตั้ง · {Math.round(focal.y * 100)}%</span><input type="range" min="0" max="1" step="0.1" value={focal.y} onChange={(event) => setMetadataEdit({ ...metadata, focal: { ...focal, y: Number(event.target.value) } })} /></label></div>
               <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "กำลังบันทึก…" : "บันทึกคำบรรยายและจุดโฟกัส"}</button>
             </form>
             <dl className="admin-media-rights"><div><dt>สถานะสิทธิ์</dt><dd>{selected.rightsState} · {selected.commercialStatus}</dd></div><div><dt>ข้อจำกัดเฉพาะภาพ</dt><dd>{selected.rightsRestrictions ?? "ไม่มีข้อจำกัดเฉพาะใน manifest"}</dd></div><div><dt>การตรวจวันที่ในแหล่งเดิม</dt><dd>{selected.publicationDateStatus ?? "ไม่มีข้อมูล"}</dd></div><div><dt>การอ้างอิงตำแหน่ง</dt><dd>{selected.placementReferences.length ? selected.placementReferences.map((item) => `${item.pageSlug} · ${item.type} · ${item.locale}`).join("; ") : "ยังไม่มีตำแหน่งในหน้า CMS"}</dd></div></dl>
+            {selected.sourceFilename && <p className="admin-upload-expiry">ไฟล์ต้นฉบับส่วนตัว: {selected.sourceFilename} · การเผยแพร่จาก Media Studio ใช้ derivative เท่านั้น</p>}
+            {selected.sourcePlatform === "browser-upload" && selected.rightsState === "review" && selected.derivativeCount > 0 && <div className="admin-media-upload__actions"><button className="admin-primary-button" type="button" disabled={!canReview || busy} onClick={() => void reviewSelected("approve-local")}>อนุมัติภาพสำหรับพัฒนาในเครื่อง</button><button className="admin-secondary-button" type="button" disabled={!canReview || busy} onClick={() => void reviewSelected("reject")}>ปฏิเสธภาพ</button></div>}
             <button className="admin-secondary-button" type="button" onClick={() => void toggleArchive()} disabled={!canWrite || busy}>{selected.archived ? "กู้คืนจากคลัง" : "เก็บเข้าคลังแบบไม่ลบไฟล์"}</button>
-            <a className="admin-media-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">เปิดโพสต์ต้นทางและการระบุที่มา</a>
+            {selected.sourceUrl && <a className="admin-media-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">เปิดโพสต์ต้นทางและการระบุที่มา</a>}
           </div>
         </div>
       </section>}
       {!filtered.length && response && <p className="admin-empty-note">ไม่พบภาพตามตัวกรองนี้</p>}
-      <p className="admin-media-footnote">นำเข้า responsive derivatives ผ่านคำสั่งตรวจ checksum ที่แสดงความคืบหน้าและ retry อัตโนมัติ ไฟล์ต้นฉบับและ replacement workflow ยังไม่เปิดในเบราว์เซอร์</p>
+      <p className="admin-media-footnote">ภาพใหม่จะไม่แสดงบนเว็บไซต์จนกว่าผู้มีสิทธิ์ตรวจสิทธิ์และอนุมัติ derivative สำหรับพัฒนาในเครื่อง การอนุมัตินี้ไม่ใช่การยอมรับจากเจ้าของร้าน</p>
     </section>
   );
 }
@@ -793,6 +905,10 @@ function StateBadge({ state }: { state: string }) {
 
 function can(session: AdminSession, capability: string) {
   return session.capabilities.includes("*") || session.capabilities.includes(capability);
+}
+
+function selectableMedia(asset: AdminMediaResponse["assets"][number]) {
+  return !asset.archived && asset.rightsState === "approved" && (asset.localDevelopmentApproved || asset.publicationStatus === "approved");
 }
 
 const roleName: Record<AdminSession["user"]["role"], string> = { owner: "เจ้าของ · สังเคราะห์", manager: "ผู้จัดการ · สังเคราะห์", marketing: "การตลาด · สังเคราะห์", staff: "พนักงาน · สังเคราะห์" };

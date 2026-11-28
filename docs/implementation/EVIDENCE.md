@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.2
+Document version: 0.2.3
 Updated: 2026-11-28
 
 ## Initial checkpoint
@@ -52,4 +52,14 @@ The Phase 2 client entry was 501.77 kB minified / 156.97 kB gzip. The current bu
 
 `MENU-003` passed a focused Playwright scenario after additive local migration 0005: unauthorized role denial, bilingual category draft and description persistence, no public draft leakage, review/approval/publication, published order and content remaining stable during edits, stale revision conflict, revision history, and archive blocked by dependent active items. A dependency-free category archived after publication disappeared from the public category projection. The full existing admin workflow continued through menu, CMS, media metadata, archive and restore checks in the same passing browser run (1 test passed).
 
-Browser media upload/replacement (`MEDIA-006`) remains unimplemented. Restaurant-owner publication acceptance, individual-image review, approved business facts, physical iPad testing, staging, live data, restore drills, GitHub-hosted CI and deployment are not verified by a local build or viewport simulation. No production deployment or remote resource mutation occurred.
+Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evidence below. Restaurant-owner publication acceptance, approved business facts, physical iPad testing, staging, live data, restore drills, GitHub-hosted CI and deployment remain separate gates. No production deployment or remote resource mutation occurred.
+
+## Phase 4 local 0.5.0 qualification
+
+- `npm run check` passed on 2026-11-28: baseline integrity (12 immutable documents), deterministic manifest (60 assets), ESLint, TypeScript, 13 unit tests across 5 files, 14 Playwright tests, desktop/mobile axe, and production build.
+- Playwright starts a fresh disposable Worker on `127.0.0.1:5174`, recreates D1 and R2 fixtures under ignored `.local/e2e-state/`, and runs serially. It leaves the regular development server on port 5173 and its D1/R2 data untouched. The isolated suite does not require the private archive.
+- `npm run db:migrate:local` reported no pending migrations. Local D1 has migrations 0001–0008 applied; no remote database was accessed.
+- `MEDIA-006` browser evidence covers role denial, size limits, unsupported SVG rejection, checksum and image-byte validation, progress, retry after an interrupted derivative transfer, cancellation and private cleanup, duplicate-source detection, pending-derivative privacy, and separation from owner publication approval.
+- The same scenario verified local manager review and replacement of an image referenced by a published CMS page and menu. Public projections switched to the approved-for-development derivative; the original stayed private and old references resolved through the guarded replacement projection.
+- Final build sizes: public entry 431.04 kB minified / 129.95 kB gzip; admin 222.00 kB / 46.90 kB gzip; on-demand public API 102.19 kB / 28.76 kB gzip; Worker 554.96 kB / 109.02 kB gzip. No chunk-size warning was emitted.
+- Application version remains 0.1.0 unreleased. Owner publication acceptance, production identity/MFA, staging, hosted GitHub Actions, physical iPad operation, restore drill and production deployment remain unverified or unauthorized.

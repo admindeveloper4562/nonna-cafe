@@ -8,5 +8,6 @@ test("a failed photo request replaces the image with its localized fallback", ()
   const asset = mediaManifest.assets[0];
   render(<ResponsivePhoto asset={asset} locale="th" />);
   fireEvent.error(screen.getByRole("img", { name: asset.alt.th }));
-  expect(screen.getByText("NONNA · ภาพตัวอย่าง")).toBeTruthy();
+  const fallback = screen.getByRole("img", { name: asset.alt.th });
+  expect(fallback.className).toContain("responsive-photo__fallback");
 });

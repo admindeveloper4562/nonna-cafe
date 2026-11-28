@@ -8,7 +8,7 @@ import {
 
 export type RequestEnvironment = { Bindings: Env; Variables: { requestId: string } };
 export type RequestContext = Context<RequestEnvironment>;
-export type ApiStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503;
+export type ApiStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 415 | 422 | 429 | 503;
 
 export type Actor = {
   sessionId: string;

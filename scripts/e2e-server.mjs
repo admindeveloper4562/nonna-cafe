@@ -1,0 +1,26 @@
+import { spawn, spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { rm } from "node:fs/promises";
+
+const require = createRequire(import.meta.url);
+const wrangler = require.resolve("wrangler");
+const vite = fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url));
+const persistPath = ".local/e2e-state";
+const run = (args) => {
+  const result = spawnSync(process.execPath, [wrangler, ...args], { stdio: "inherit" });
+  if (result.status !== 0) process.exit(result.status ?? 1);
+};
+
+await rm(persistPath, { recursive: true, force: true });
+run(["d1", "migrations", "apply", "nonna-local", "--local", "--force", "--persist-to", persistPath]);
+for (const fixture of ["0001-synthetic.sql", "0002-synthetic-menu.sql", "0003-selected-media.sql"]) {
+  run(["d1", "execute", "nonna-local", "--local", "--persist-to", persistPath, `--file=migrations/fixtures/${fixture}`]);
+}
+
+const server = spawn(process.execPath, [vite, "--host", "127.0.0.1", "--port", "5174", "--strictPort"], {
+  env: { ...process.env, NONNA_E2E: "true", NONNA_REQUIRE_LOCAL_MEDIA: "false" },
+  stdio: "inherit",
+});
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.kill(signal));
+server.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

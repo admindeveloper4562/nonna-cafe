@@ -237,7 +237,8 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
 
   const derivativePath = "/media/v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-480w.webp";
   const derivative = await page.request.get(derivativePath);
-  expect(derivative.status()).toBe(200);
+  // The isolated test bucket has no private archive; browser-uploaded derivative delivery is tested separately.
+  expect(derivative.status()).toBe(404);
   const privateOriginal = await page.request.get("/media/02-ORIGINALS/FACEBOOK/NONNA-FB-000071.jpg");
   expect(privateOriginal.status()).toBe(404);
 
@@ -254,7 +255,7 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   await page.getByRole("button", { name: "กู้คืนจากคลัง" }).click();
   await expect(page.getByRole("status")).toContainText("FB-000071 กลับมาอยู่ในคลังแล้ว");
   expect(((await (await page.request.get("/api/v1/admin/media")).json()) as { assets: Array<{ id: string }> }).assets.some((asset) => asset.id === "FB-000071")).toBe(true);
-  expect((await page.request.get(derivativePath)).status()).toBe(200);
+  expect((await page.request.get(derivativePath)).status()).toBe(404);
 
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target, html, failureSummary }) => ({ target, html, failureSummary })) }))).toEqual([]);

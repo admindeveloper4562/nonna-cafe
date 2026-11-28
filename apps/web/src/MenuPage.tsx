@@ -160,6 +160,7 @@ function MenuCard({ item, locale, onOpen }: { item: PublicMenuItem; locale: Loca
 function MenuPhoto({ item, locale, large = false }: { item: PublicMenuItem; locale: Locale; large?: boolean }) {
   const asset = item.imageId ? photos.get(item.imageId) : undefined;
   if (asset) return <ResponsivePhoto asset={asset} locale={locale} imageClassName={large ? "menu-photo__image menu-photo__image--large" : "menu-photo__image"} sizes={large ? "min(90vw, 38rem)" : "(max-width: 680px) 100vw, 45vw"} />;
+  if (item.imageId) return <img className={large ? "menu-photo__image menu-photo__image--large" : "menu-photo__image"} src={`/media/assets/${encodeURIComponent(item.imageId)}`} alt={item.name} loading="lazy" />;
   return <span className="menu-photo menu-photo--empty" aria-label={copy[locale].menuNoImage}><span aria-hidden="true">✳</span></span>;
 }
 

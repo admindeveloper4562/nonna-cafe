@@ -48,7 +48,6 @@ export function ResponsivePhoto({
         aria-label={decorative ? undefined : alt}
         aria-hidden={decorative || undefined}
       >
-        <span aria-hidden="true">{locale === "th" ? "NONNA · ภาพตัวอย่าง" : "NONNA · Photo preview"}</span>
       </div>
     );
   }
@@ -61,7 +60,6 @@ export function ResponsivePhoto({
   if (!fallback) {
     return (
       <div className={`responsive-photo__fallback ${className}`} role={decorative ? undefined : "img"} aria-label={decorative ? undefined : alt}>
-        <span aria-hidden="true">{locale === "th" ? "NONNA · ภาพตัวอย่าง" : "NONNA · Photo preview"}</span>
       </div>
     );
   }

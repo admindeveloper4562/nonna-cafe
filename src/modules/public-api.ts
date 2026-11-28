@@ -157,14 +157,17 @@ publicApi.get("/menu", async (context) => {
              translation.name, translation.description, translation.allergen_note AS allergenNote,
              revision.price_satang AS priceSatang, revision.currency,
              revision.available, revision.sold_out AS soldOut,
-             CASE WHEN media.asset_id IS NOT NULL AND ? = 1 THEN revision.image_id ELSE NULL END AS imageId,
+             CASE WHEN media.asset_id IS NOT NULL AND ? = 1
+               THEN COALESCE((SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id)
+               ELSE NULL END AS imageId,
              item.is_synthetic AS synthetic, revision.revision
       FROM menu_items item
       JOIN menu_item_revisions revision ON revision.item_id = item.id AND revision.revision = item.published_revision
       JOIN menu_categories c ON c.id = revision.category_id
       JOIN menu_category_revisions category_revision ON category_revision.category_id = c.id AND category_revision.revision = c.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
       JOIN menu_translations translation ON translation.item_id = item.id AND translation.revision = revision.revision AND translation.locale = ?
-      LEFT JOIN media_asset_records media ON media.asset_id = revision.image_id
+      LEFT JOIN media_asset_records media ON media.asset_id = COALESCE(
+        (SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id)
         AND media.rights_state = 'approved' AND media.archived_at IS NULL
         AND ((media.local_development_approved = 1 AND ? = 1) OR media.owner_publication_status = 'approved')
       WHERE item.archived_at IS NULL AND ${filter}
@@ -227,18 +230,26 @@ async function filterPublicBlocks(
   const assetIds = [...new Set(groups.flatMap((blocks) => blocks.flatMap((block) =>
     block.type === "image" ? [block.assetId] : block.type === "gallery" ? block.assetIds : [],
   )))];
+  const replacementIds = new Map<string, string>();
+  if (assetIds.length) {
+    const placeholders = assetIds.map(() => "?").join(",");
+    const replacements = await db.prepare(`SELECT old_media_id AS oldId, new_media_id AS newId
+      FROM media_replacement_projection WHERE old_media_id IN (${placeholders})`).bind(...assetIds).all<{ oldId: string; newId: string }>();
+    replacements.results.forEach(({ oldId, newId }) => replacementIds.set(oldId, newId));
+  }
+  const resolvedAssetIds = [...new Set(assetIds.map((id) => replacementIds.get(id) ?? id))];
   const itemIds = [...new Set(groups.flatMap((blocks) => blocks.flatMap((block) =>
     block.type === "menu-highlights" ? block.itemIds : [],
   )))];
   const mediaIds = new Set<string>();
-  if (assetIds.length) {
-    const placeholders = assetIds.map(() => "?").join(",");
+  if (resolvedAssetIds.length) {
+    const placeholders = resolvedAssetIds.map(() => "?").join(",");
     const rows = await db.prepare(`
       SELECT asset_id FROM media_asset_records
       WHERE asset_id IN (${placeholders}) AND rights_state = 'approved'
         AND archived_at IS NULL
         AND ((local_development_approved = 1 AND ? = 1) OR owner_publication_status = 'approved')
-    `).bind(...assetIds, Number(includeSynthetic)).all<{ asset_id: string }>();
+    `).bind(...resolvedAssetIds, Number(includeSynthetic)).all<{ asset_id: string }>();
     rows.results.forEach((row) => mediaIds.add(row.asset_id));
   }
   const menuIds = new Set<string>();
@@ -255,9 +266,10 @@ async function filterPublicBlocks(
     const visible: PublicPage["blocks"] = [];
     for (const block of blocks) {
       if (block.type === "image") {
-        if (mediaIds.has(block.assetId)) visible.push(block);
+        const assetId = replacementIds.get(block.assetId) ?? block.assetId;
+        if (mediaIds.has(assetId)) visible.push({ ...block, assetId });
       } else if (block.type === "gallery") {
-        const allowed = block.assetIds.filter((id) => mediaIds.has(id));
+        const allowed = block.assetIds.map((id) => replacementIds.get(id) ?? id).filter((id) => mediaIds.has(id));
         if (allowed.length) visible.push({ ...block, assetIds: allowed });
       } else if (block.type === "menu-highlights") {
         const allowed = block.itemIds.filter((id) => menuIds.has(id));

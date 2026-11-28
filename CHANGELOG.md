@@ -1,8 +1,8 @@
 # Changelog
 
-Document version: 0.2.2
+Document version: 0.2.3
 
-Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. The 0.2.0–0.5.0 entries below describe unreleased local-development milestone targets.
+Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a release is explicitly qualified. The 0.2.0–0.6.0 entries below describe local-development milestone targets.
 
 ## Unreleased development milestones
 
@@ -31,8 +31,15 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 until a r
 - Added bilingual category authoring and descriptions with guarded drafts, review, approval, published ordering, history and dependency-safe archival. Focused Playwright coverage verifies draft isolation and published menu projections.
 - Stale media edits now leave translations, focal points and audit state unchanged when the revision guard rejects the request.
 - Added local-only synthetic sessions, CSRF protection, expiry, revocation and server-side role checks. Production authentication and privileged MFA are not enabled.
-- Browser media upload/replacement review remains open. Reservation, marketing, analytics, settings and other future modules are clearly marked unavailable.
-- Created the local Phase 3 code checkpoint `dfabac2c409a643533ba18a3c960abf2c9ca0231`; the application remains 0.1.0 and unreleased.
+- Added authenticated browser media intake with progress, retry, cancellation, MIME/dimension/checksum validation, bilingual alt text and rights metadata. Private originals stay inaccessible; reviewed replacements update published references through a guarded projection.
+- Qualified local milestone 0.5.0: baseline, lint, typecheck, 13 unit tests, 14 Playwright tests, desktop/mobile axe, local migration check and production build passed. E2E uses disposable D1/R2 state and does not reuse the personal development database.
+- Local build: public entry 431.04 kB / 129.95 kB gzip, admin 222.00 kB / 46.90 kB gzip, public API 102.19 kB / 28.76 kB gzip, Worker 554.96 kB / 109.02 kB gzip.
+- The application remains version 0.1.0 and unreleased. Owner publication acceptance, production identity/MFA, GitHub-hosted CI, physical iPad acceptance and deployment remain separate gates.
+
+### Target 0.6.0 — restaurant operations platform
+
+- In progress: reservation requests and status lookup, capacity-safe staff operations, administration workflows, synthetic notification delivery, customer feedback, restaurant settings and user management.
+- Real reservation intake, restaurant policies, customer communications and production identity remain disabled pending approved configuration and infrastructure gates.
 
 ## 0.1.0 — 2026-11-27 — local checkpoint
 

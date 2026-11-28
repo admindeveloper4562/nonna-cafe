@@ -51,9 +51,9 @@ export const PublicMenuResponseSchema = z.object({
 export const ContentBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("heading"), level: z.union([z.literal(2), z.literal(3)]), text: z.string().max(500) }),
   z.object({ type: z.literal("paragraph"), text: z.string().max(5000) }),
-  z.object({ type: z.literal("image"), assetId: z.string().regex(/^(?:FB|IG)-\d+$/), alt: z.string().max(500) }),
+  z.object({ type: z.literal("image"), assetId: z.string().min(1).max(100), alt: z.string().max(500) }),
   z.object({ type: z.literal("menu-highlights"), itemIds: z.array(z.string()).max(12) }),
-  z.object({ type: z.literal("gallery"), assetIds: z.array(z.string().regex(/^(?:FB|IG)-\d+$/)).max(30) }),
+  z.object({ type: z.literal("gallery"), assetIds: z.array(z.string().min(1).max(100)).max(30) }),
   z.object({
     type: z.literal("cta"),
     label: z.string().min(1).max(100),

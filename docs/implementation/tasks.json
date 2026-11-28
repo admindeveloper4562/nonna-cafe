@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.2.2",
+  "registryVersion": "0.2.3",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.5.0",
+  "targetMilestone": "0.6.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-11-28",
   "workPackages": [
@@ -37,7 +37,8 @@
         "SEO-001",
         "API-001",
         "MENU-001",
-        "WEB-005"
+        "WEB-005",
+        "WEB-006"
       ],
       "residualScope": [
         "Restaurant-owner approval of menu, claims, prices, availability and business facts"
@@ -47,7 +48,7 @@
       "id": "WP-03",
       "name": "CMS and media",
       "scope": "CMS and rights-managed media",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "MEDIA-001",
         "MEDIA-002",
@@ -62,8 +63,7 @@
         "MENU-003"
       ],
       "residualScope": [
-        "Browser media upload, progress/retry and safe replacement review (MEDIA-006)",
-        "Restaurant-owner media publication acceptance"
+        "Restaurant-owner media publication acceptance remains pending"
       ]
     },
     {
@@ -72,11 +72,20 @@
       "scope": "Reservations, staff roles and feedback; requires owner policy and identity decisions",
       "status": "in_progress",
       "tasks": [
-        "AUTH-001"
+        "AUTH-001",
+        "RES-001",
+        "RES-002",
+        "RES-003",
+        "STAFF-001",
+        "ADMIN-RES-001",
+        "NOTIFY-001",
+        "FEEDBACK-001",
+        "FEEDBACK-002",
+        "SETTINGS-001",
+        "AUTH-002"
       ],
       "residualScope": [
-        "Production identity provider and privileged MFA approval",
-        "Reservation and customer-feedback policies and workflows"
+        "Production identity/MFA and owner-approved reservation policy remain external gates"
       ]
     },
     {
@@ -96,7 +105,9 @@
       "status": "in_progress",
       "tasks": [
         "QA-001",
-        "QA-002"
+        "QA-002",
+        "QA-003",
+        "QA-004"
       ],
       "residualScope": [
         "GitHub-hosted workflow execution",
@@ -719,7 +730,7 @@
       "id": "MEDIA-006",
       "workPackage": "WP-03",
       "title": "Add browser upload and reviewed media replacement for Files and Photos",
-      "status": "not_started",
+      "status": "complete",
       "dependsOn": [
         "MEDIA-005"
       ],
@@ -729,10 +740,16 @@
         "NONNA-SPEC-11 iPad content workflow"
       ],
       "acceptance": [
-        "Authenticated local upload displays progress and supports safe retry without duplicate objects",
-        "Replacement candidates remain private until review and can be previewed, approved or rejected without changing the public image prematurely"
+        "Authenticated browser upload from Files and Photos reports progress and supports safe retry, cancellation and duplicate detection",
+        "Server validates actual supported image bytes, dimensions, declared size and checksum; private originals remain unavailable publicly",
+        "Pending assets remain private until authorized review; reviewed replacements update published placements without losing the prior asset"
       ],
-      "evidence": []
+      "evidence": [
+        "Isolated Playwright upload scenario passed: marketing role denial for review, SVG rejection, oversized request rejection, duplicate detection and retry after an interrupted derivative transfer.",
+        "Cancellation completed through the authorized API; partial asset was absent from the normal media selection and public derivative route returned 404.",
+        "Manager review published a synthetic replacement for local development; public menu and a published CMS page resolved to the replacement while the original remained private.",
+        "npm run check passed on 2026-11-28 with 14 serial Playwright tests; synthetic image bytes were used and no private archive was needed."
+      ]
     },
     {
       "id": "WEB-005",
@@ -785,7 +802,8 @@
         "npm run db:migrate:local reported no pending migrations after local migrations 0001-0004 and synthetic fixtures were applied",
         "Desktop/mobile axe checks passed; reduced-motion, keyboard lightbox, mobile navigation, no-JavaScript and admin publishing workflows passed",
         "Homepage viewport and full-page captures plus clean admin overview/menu/media captures were visually inspected under .local/evidence/phase3-2026-11-27/",
-        "Final public entry 431.14 kB / 129.93 kB gzip; admin 200.22 kB / 42.45 kB gzip; public API 99.51 kB / 28.24 kB gzip; Worker 500.11 kB / 99.40 kB gzip"
+        "Final public entry 431.14 kB / 129.93 kB gzip; admin 200.22 kB / 42.45 kB gzip; public API 99.51 kB / 28.24 kB gzip; Worker 500.11 kB / 99.40 kB gzip",
+        "The E2E runner now recreates isolated D1/R2 state for each run and leaves the regular port-5173 development database untouched."
       ]
     },
     {
@@ -835,9 +853,275 @@
         "Focused Playwright admin workflow passed: role denial, bilingual category drafts, public draft isolation, review/approval/publication, published ordering, stale revision conflict, revision history, and active-item archive protection.",
         "Existing menu, CMS and media administration workflow also passed in the same browser scenario."
       ]
+    },
+    {
+      "id": "QA-003",
+      "workPackage": "WP-06",
+      "title": "Qualify local administration milestone 0.5.0",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002",
+        "MENU-003",
+        "MEDIA-006"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 test and release evidence",
+        "NONNA-SPEC-11 WP-03 and WP-06"
+      ],
+      "acceptance": [
+        "Verify menu/category, CMS and reviewed media replacement workflows with synthetic D1/R2 state",
+        "Record exact local qualification results and keep physical-device, owner and production gates separate"
+      ],
+      "evidence": [
+        "npm run check passed 2026-11-28: 12 baseline documents, 13 unit tests, 14 Playwright tests, axe, lint, TypeScript and production build.",
+        "npm run db:migrate:local reported no pending migrations through 0008; no remote resources were touched."
+      ]
+    },
+    {
+      "id": "RES-001",
+      "workPackage": "WP-04",
+      "title": "Add reservation persistence and synthetic operating configuration",
+      "status": "not_started",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 reservation entities",
+        "NONNA-SPEC-05 reservation state rules",
+        "NONNA-SPEC-08 privacy and race safety"
+      ],
+      "acceptance": [
+        "Add only missing canonical entities through additive local D1 migrations with UTC timestamps, foreign keys and indexes",
+        "Seed explicitly synthetic local policy, seating zones and service windows without representing them as restaurant facts"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "RES-002",
+      "workPackage": "WP-04",
+      "title": "Implement idempotent reservation request and opaque status APIs",
+      "status": "not_started",
+      "dependsOn": [
+        "RES-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 reservation request contract",
+        "NONNA-SPEC-05 reservation creation and status lookup",
+        "NONNA-SPEC-08 status-token privacy"
+      ],
+      "acceptance": [
+        "POST creates pending only and exact idempotency replay returns the same receipt while conflicting payloads return 409",
+        "GET uses an expiring high-entropy token digest and returns a minimal no-store projection without customer contact or internal IDs"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "WEB-006",
+      "workPackage": "WP-02",
+      "title": "Build the localized reservation request and status experience",
+      "status": "not_started",
+      "dependsOn": [
+        "RES-002",
+        "I18N-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 PRD-04",
+        "NONNA-SPEC-06 localized accessible forms",
+        "NONNA-SPEC-11 iPad workflow"
+      ],
+      "acceptance": [
+        "Thai and English request, receipt and status routes distinguish pending from confirmed and retain accessible loading/error states",
+        "Synthetic business hours and policy are identified as development fixtures; real-world submission remains disabled"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "RES-003",
+      "workPackage": "WP-04",
+      "title": "Implement guarded reservation transitions and capacity allocation",
+      "status": "not_started",
+      "dependsOn": [
+        "RES-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 staff confirmation and capacity",
+        "NONNA-SPEC-05 reservation state machine",
+        "NONNA-SPEC-08 race safety"
+      ],
+      "acceptance": [
+        "Server validates the canonical state machine and expected revision, with an actor/reason event for each transition",
+        "Capacity is guarded at the D1 mutation boundary and concurrent confirmations cannot double-allocate"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "STAFF-001",
+      "workPackage": "WP-04",
+      "title": "Build the iPad-first staff reservation application",
+      "status": "not_started",
+      "dependsOn": [
+        "RES-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 staff operations",
+        "NONNA-SPEC-06 touch and accessibility",
+        "NONNA-SPEC-11 iPad workflows"
+      ],
+      "acceptance": [
+        "Authorized staff can view/filter the queue, open details, allocate, confirm, record arrival and manage no-shows",
+        "Every mutation is enforced server-side and pages work in portrait and landscape without hover controls"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "ADMIN-RES-001",
+      "workPackage": "WP-04",
+      "title": "Add reservation management and capacity configuration to admin",
+      "status": "not_started",
+      "dependsOn": [
+        "RES-003",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 reservation operations",
+        "NONNA-SPEC-08 role authorization",
+        "NONNA-SPEC-11 tablet operation"
+      ],
+      "acceptance": [
+        "Show actual local reservations, pending queue, history and zone filters with guarded actions",
+        "Synthetic capacity and policies are clearly separated from owner-approved settings"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "NOTIFY-001",
+      "workPackage": "WP-04",
+      "title": "Add the durable notification outbox and synthetic adapter",
+      "status": "not_started",
+      "dependsOn": [
+        "RES-001",
+        "RES-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 notifications",
+        "NONNA-SPEC-05 outbox schema",
+        "NONNA-SPEC-08 privacy-safe logging"
+      ],
+      "acceptance": [
+        "Delivery state, idempotency, bounded retries and failure recovery remain independent of reservation state",
+        "Local adapter records synthetic delivery only and never sends email or LINE messages"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "FEEDBACK-001",
+      "workPackage": "WP-04",
+      "title": "Implement private public feedback submission",
+      "status": "not_started",
+      "dependsOn": [
+        "DATA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 customer feedback",
+        "NONNA-SPEC-05 feedback persistence",
+        "NONNA-SPEC-08 privacy and abuse controls"
+      ],
+      "acceptance": [
+        "Accept neutral rating dimensions and optional comments with size, rate and spam controls",
+        "Unmoderated comments remain private and no unnecessary contact information is collected"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "FEEDBACK-002",
+      "workPackage": "WP-04",
+      "title": "Add role-aware feedback moderation and safe reporting",
+      "status": "not_started",
+      "dependsOn": [
+        "FEEDBACK-001",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 feedback administration",
+        "NONNA-SPEC-08 RBAC and export safety"
+      ],
+      "acceptance": [
+        "Authorized users can filter/moderate feedback and view persisted rating aggregates",
+        "CSV export neutralizes spreadsheet formulas and marketing access excludes unnecessary contact data"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "SETTINGS-001",
+      "workPackage": "WP-04",
+      "title": "Implement revisioned restaurant settings with safe public projection",
+      "status": "not_started",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 settings revisions",
+        "NONNA-SPEC-05 settings state rules",
+        "NONNA-SPEC-08 publication safeguards"
+      ],
+      "acceptance": [
+        "Support draft/review/publication and revision conflict checks for business settings",
+        "Unknown business facts remain unset and sensitive operational settings never enter public projections"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "AUTH-002",
+      "workPackage": "WP-04",
+      "title": "Add authorized user management and session revocation",
+      "status": "not_started",
+      "dependsOn": [
+        "AUTH-001",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 role and session controls",
+        "NONNA-SPEC-11 iPad administration"
+      ],
+      "acceptance": [
+        "Authorized owner/manager can list users, change roles/state and revoke sessions with audit records",
+        "Development accounts remain isolated and production provider/MFA stays disabled pending approval"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "QA-004",
+      "workPackage": "WP-06",
+      "title": "Qualify the synthetic 0.6.0 restaurant operations workflow",
+      "status": "not_started",
+      "dependsOn": [
+        "RES-002",
+        "WEB-006",
+        "RES-003",
+        "STAFF-001",
+        "ADMIN-RES-001",
+        "NOTIFY-001",
+        "FEEDBACK-002",
+        "SETTINGS-001",
+        "AUTH-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 integration/security scenarios",
+        "NONNA-SPEC-11 WP-06 and iPad handover"
+      ],
+      "acceptance": [
+        "Demonstrate request → pending → staff allocation/confirmation → arrival → feedback with durable state and safe recovery",
+        "Record browser checks, bundle sizes, migration state, owner gates and separate physical-device/production status"
+      ],
+      "evidence": []
     }
   ],
-  "candidateStatus": "application 0.1.0 remains unreleased; local 0.2.0, 0.3.0 and 0.4.0 milestones qualified; 0.5.0 remains in progress with MEDIA-006 browser upload/replacement open; no staging or production gates claimed",
+  "candidateStatus": "Application 0.1.0 remains unreleased; local development milestones 0.2.0–0.5.0 qualified; 0.6.0 operations workflows in progress; staging, owner publication and production gates remain separate.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -857,13 +1141,32 @@
     {
       "version": "0.5.0",
       "scope": "Local authentication, CMS, administration and media workflows",
-      "status": "in-progress; MEDIA-006 remains open",
-      "evidence": "MENU-003 local evidence recorded in docs/implementation/EVIDENCE.md; MEDIA-006 incomplete"
+      "status": "qualified-local",
+      "evidence": "QA-003; docs/implementation/EVIDENCE.md#phase-4-local-0.5.0-qualification"
+    },
+    {
+      "version": "0.6.0",
+      "scope": "Reservation, staff operations, notification, customer feedback, settings and user management",
+      "status": "in-progress",
+      "openTasks": [
+        "RES-001",
+        "RES-002",
+        "WEB-006",
+        "RES-003",
+        "STAFF-001",
+        "ADMIN-RES-001",
+        "NOTIFY-001",
+        "FEEDBACK-001",
+        "FEEDBACK-002",
+        "SETTINGS-001",
+        "AUTH-002",
+        "QA-004"
+      ]
     }
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "dfabac2c409a643533ba18a3c960abf2c9ca0231",
+    "commit": "2023296876a1cde54fdc4d17a6641c6e47f581dd",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
@@ -896,9 +1199,9 @@
     },
     {
       "id": "BLK-005",
-      "state": "engineering",
+      "state": "closed",
       "task": "MEDIA-006",
-      "summary": "Browser upload, progress/retry and media replacement review are not implemented."
+      "summary": "MEDIA-006 browser upload, retry/cancel, review and guarded replacement passed local qualification on 2026-11-28."
     },
     {
       "id": "BLK-006",
@@ -920,7 +1223,7 @@
     }
   ],
   "evidence": {
-    "date": "2026-11-27",
+    "date": "2026-11-28",
     "command": "npm run check",
     "result": "passed",
     "baseline": {
@@ -928,14 +1231,16 @@
       "modified": false
     },
     "unitTests": {
-      "files": 4,
-      "passed": 11,
+      "files": 5,
+      "passed": 13,
       "failed": 0
     },
     "browserTests": {
-      "passed": 13,
+      "passed": 14,
       "failed": 0,
-      "browser": "headless Chromium"
+      "browser": "headless Chromium",
+      "workers": 1,
+      "data": "fresh isolated local D1/R2 fixtures"
     },
     "accessibility": {
       "axeDesktop": "passed",
@@ -946,7 +1251,11 @@
         "0001",
         "0002",
         "0003",
-        "0004"
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008"
       ],
       "scope": "local D1 only",
       "pendingAfterCheck": 0
@@ -955,33 +1264,35 @@
       "selectedAssets": 60,
       "verifiedArchiveChecksums": 374,
       "responsiveDerivatives": 291,
-      "importedToLocalR2": 291
+      "importedToLocalR2": 291,
+      "browserUpload": "synthetic retry/cancel/review/replacement workflow passed in isolated E2E R2"
     },
     "productionBuild": {
       "publicEntry": {
-        "minifiedKB": 431.14,
-        "gzipKB": 129.93
+        "minifiedKB": 431.04,
+        "gzipKB": 129.95
       },
       "adminChunk": {
-        "minifiedKB": 200.22,
-        "gzipKB": 42.45
+        "minifiedKB": 222.0,
+        "gzipKB": 46.9
       },
       "publicApiChunk": {
-        "minifiedKB": 99.51,
-        "gzipKB": 28.24
+        "minifiedKB": 102.19,
+        "gzipKB": 28.76
       },
       "worker": {
-        "minifiedKB": 500.11,
-        "gzipKB": 99.4
+        "minifiedKB": 554.96,
+        "gzipKB": 109.02
       },
       "chunkWarning": false
     },
-    "screenshots": ".local/evidence/phase3-2026-11-27/ (five requested homepage viewports, full-page, and admin overview/menu/media)",
+    "screenshots": ".local/evidence/phase3-2026-11-27/ (prior visual qualification; this media milestone adds no new homepage screenshots)",
     "externalVerification": {
       "githubActions": "not run",
       "staging": "not run",
       "physicalIPad": "not run",
-      "production": "not authorized"
+      "production": "not authorized",
+      "ownerPublication": "pending"
     }
   }
 }

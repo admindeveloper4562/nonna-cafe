@@ -2,19 +2,20 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  fullyParallel: true,
+  fullyParallel: false,
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL: "http://127.0.0.1:5174",
     browserName: "chromium",
     headless: true,
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run db:migrate:local && npm run db:fixtures:local && npm run dev -- --host 127.0.0.1",
-    url: "http://127.0.0.1:5173",
-    reuseExistingServer: !process.env.CI,
+    command: "node scripts/e2e-server.mjs",
+    url: "http://127.0.0.1:5174",
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

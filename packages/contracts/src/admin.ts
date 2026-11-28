@@ -35,7 +35,7 @@ export const MenuItemDraftInputSchema = z.object({
   price: z.string().regex(/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/),
   available: z.boolean(),
   soldOut: z.boolean(),
-  imageId: z.string().regex(/^(?:FB|IG)-\d+$/).nullable(),
+  imageId: z.string().min(1).max(100).nullable(),
   translations: z.array(MenuTranslationInputSchema).length(2),
 }).superRefine((item, context) => {
   if (new Set(item.translations.map(({ locale }) => locale)).size !== 2) {
@@ -132,11 +132,11 @@ export const AdminOverviewSchema = z.object({
 });
 
 export const AdminMediaAssetSchema = z.object({
-  id: z.string().regex(/^(?:FB|IG)-\d+$/),
+  id: z.string().min(1).max(100),
   category: z.string(),
   tags: z.array(z.string()),
   sourcePlatform: z.string(),
-  sourceUrl: z.string().url(),
+  sourceUrl: z.string().url().nullable(),
   checksum: z.string().regex(/^[a-f0-9]{64}$/),
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),
@@ -154,6 +154,12 @@ export const AdminMediaAssetSchema = z.object({
   derivativeBytes: z.number().int().nonnegative(),
   revision: z.number().int().positive(),
   archived: z.boolean(),
+  rightsHolder: z.string().nullable(),
+  sourceFilename: z.string().nullable(),
+  localDevelopmentApproved: z.boolean(),
+  publicDerivativeUrl: z.string().startsWith("/media/").nullable(),
+  replacementOfId: z.string().nullable(),
+  replacedById: z.string().nullable(),
   focalPoint: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }),
   placementReferences: z.array(z.object({ type: z.enum(["hero", "gallery", "menu", "experience", "other"]), pageSlug: z.string().nullable(), locale: z.string().nullable() })),
 });
@@ -163,9 +169,40 @@ export const AdminMediaEditInputSchema = z.object({
   locale: z.enum(["th-TH", "en"]), alt: z.string().trim().min(1).max(500),
   focalX: z.number().min(0).max(1).multipleOf(0.1), focalY: z.number().min(0).max(1).multipleOf(0.1),
   expectedRevision: z.number().int().positive(),
+  rightsHolder: z.string().trim().max(200).nullable().optional(),
+  sourceUrl: z.string().url().nullable().optional(),
+  rightsRestrictions: z.string().trim().max(1000).nullable().optional(),
 });
 export const AdminMediaRevisionInputSchema = z.object({ expectedRevision: z.number().int().positive() });
 export const AdminMediaMutationSchema = z.object({ id: z.string(), revision: z.number().int().positive(), archived: z.boolean() });
+const SupportedUploadImageSchema = z.enum(["image/jpeg", "image/png", "image/webp"]);
+const UploadFileSchema = z.object({
+  mime: SupportedUploadImageSchema,
+  bytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  width: z.number().int().positive().max(2048),
+  height: z.number().int().positive().max(2048),
+});
+export const AdminMediaUploadInputSchema = z.object({
+  filename: z.string().trim().min(1).max(255),
+  source: UploadFileSchema.extend({ width: z.number().int().positive().max(20000), height: z.number().int().positive().max(20000) }),
+  derivative: UploadFileSchema,
+  sourceUrl: z.string().url().nullable(),
+  rightsHolder: z.string().trim().max(200).nullable(),
+  rightsRestrictions: z.string().trim().max(1000).nullable(),
+  replacementOf: z.object({ id: z.string().min(1).max(100), expectedRevision: z.number().int().positive() }).nullable(),
+  altTh: z.string().trim().min(1).max(500),
+  altEn: z.string().trim().min(1).max(500),
+}).superRefine((input, context) => {
+  if (input.source.bytes > 10 * 1024 * 1024) context.addIssue({ code: "custom", path: ["source", "bytes"], message: "The source image exceeds 10 MB." });
+  if (input.derivative.bytes > 3 * 1024 * 1024) context.addIssue({ code: "custom", path: ["derivative", "bytes"], message: "The derivative exceeds 3 MB." });
+  if (input.source.width * input.source.height > 40_000_000) context.addIssue({ code: "custom", path: ["source"], message: "The source image exceeds 40 megapixels." });
+});
+export const AdminMediaUploadCreatedSchema = z.object({ uploadId: z.string(), assetId: z.string(), uploadToken: z.string().min(64), expiresAt: z.string().datetime() });
+export const AdminMediaUploadFinalizeSchema = z.object({ assetId: z.string(), revision: z.number().int().positive(), state: z.literal("review") });
+export const AdminMediaUploadCancelSchema = z.object({ assetId: z.string(), state: z.literal("cancelled") });
+export const AdminMediaReviewInputSchema = z.object({ expectedRevision: z.number().int().positive(), decision: z.enum(["approve-local", "reject"]) });
+export const AdminMediaReviewResultSchema = z.object({ id: z.string(), revision: z.number().int().positive(), rightsState: z.enum(["approved", "rejected"]), localDevelopmentApproved: z.boolean() });
 
 const AdminPageInputSchema = z.object({
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),

@@ -1,8 +1,8 @@
 {
-  "manifestVersion": "0.2.2",
+  "manifestVersion": "0.2.3",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
-  "targetMilestone": "0.5.0",
+  "targetMilestone": "0.6.0",
   "specificationBaseline": {
     "version": "0.1.0",
     "commit": "a51150f149b158ae857364906bae95f30040082e",
@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "dfabac2c409a643533ba18a3c960abf2c9ca0231",
-    "checkpointState": "committed local feature checkpoint"
+    "checkpointCommit": "2023296876a1cde54fdc4d17a6641c6e47f581dd",
+    "checkpointState": "Phase 4 started from this committed local checkpoint; 0.5.0 qualification evidence recorded in this candidate."
   },
   "qualification": {
     "baselineIntegrity": "passed; 12 frozen documents verified without modifying docs/baseline/0.1.0/",
@@ -21,19 +21,20 @@
     "manifestProjection": "passed; deterministic public projection covers 60 assets and is checked in npm run check",
     "lint": "passed",
     "typecheck": "passed; Wrangler Worker types and tsc --noEmit",
-    "unitTests": "passed; 11 tests across 4 files",
-    "browserTests": "passed; 13 Playwright tests",
-    "accessibility": "axe passed at desktop and mobile widths; keyboard, reduced motion, mobile navigation and no-JavaScript checks passed",
-    "localMigrations": "migrations 0001-0004 applied; npm run db:migrate:local reported no pending migrations; fixtures are synthetic and local",
+    "unitTests": "passed; 13 tests across 5 files",
+    "browserTests": "passed; 14 serial Playwright tests against freshly initialized isolated D1/R2 fixtures",
+    "accessibility": "axe passed at desktop and mobile; no-JavaScript, reduced-motion, keyboard and responsive workflows passed",
+    "localMigrations": "migrations 0001-0008 applied locally; npm run db:migrate:local reported no pending migrations; E2E recreates disposable local D1/R2 state",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
-    "productionBuild": "passed without a chunk-size warning; public entry 431.14 kB / 129.93 kB gzip; admin chunk 200.22 kB / 42.45 kB gzip; on-demand public API chunk 99.51 kB / 28.24 kB gzip; Worker 500.11 kB / 99.40 kB gzip",
+    "productionBuild": "passed; public entry 431.04 kB / 129.95 kB gzip; admin 222.00 kB / 46.90 kB gzip; on-demand public API 102.19 kB / 28.76 kB gzip; Worker 554.96 kB / 109.02 kB gzip",
     "visualReview": "five requested homepage viewport simulations and admin overview/menu/media captures visually reviewed under .local/evidence/phase3-2026-11-27/",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "not run",
     "githubHostedCI": "not verified; workflow has not run on GitHub",
     "physicalIPadAcceptance": "not run; browser viewport simulations only",
     "productionDeployment": "not authorized",
-    "menuCategories": "focused local Playwright workflow passed; category create/edit, Thai/English descriptions, draft isolation, review/approval/publication, published ordering, history, stale revision rejection and dependency-safe archive verified; 0.5.0 remains incomplete on MEDIA-006"
+    "menuCategories": "MENU-003 and end-to-end admin workflow passed in the 0.5.0 npm run check suite; drafts remain private and category ordering/revisions/archive constraints were verified",
+    "mediaUpload": "MEDIA-006 passed: bounded browser upload, image byte/dimension/checksum verification, progress, retry/cancel, duplicate detection, private originals, review and guarded replacement; no archive required by E2E"
   },
   "localMilestones": [
     {
@@ -53,9 +54,25 @@
     },
     {
       "version": "0.5.0",
+      "status": "qualified-local",
+      "evidence": "docs/implementation/EVIDENCE.md#phase-4-local-0.5.0-qualification"
+    },
+    {
+      "version": "0.6.0",
       "status": "in-progress",
       "openTasks": [
-        "MEDIA-006"
+        "RES-001",
+        "RES-002",
+        "WEB-006",
+        "RES-003",
+        "STAFF-001",
+        "ADMIN-RES-001",
+        "NOTIFY-001",
+        "FEEDBACK-001",
+        "FEEDBACK-002",
+        "SETTINGS-001",
+        "AUTH-002",
+        "QA-004"
       ]
     }
   ],

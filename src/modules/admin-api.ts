@@ -7,6 +7,12 @@ import {
   AdminMediaMutationSchema,
   AdminMediaResponseSchema,
   AdminMediaRevisionInputSchema,
+  AdminMediaUploadInputSchema,
+  AdminMediaUploadCreatedSchema,
+  AdminMediaUploadFinalizeSchema,
+  AdminMediaUploadCancelSchema,
+  AdminMediaReviewInputSchema,
+  AdminMediaReviewResultSchema,
   AdminOverviewSchema,
   AdminPageDraftInputSchema,
   AdminPageEditInputSchema,
@@ -33,6 +39,7 @@ import {
   validCsrf,
 } from "./auth";
 import type { ContentBlock } from "../../packages/contracts/src";
+import { inspectImage, type SupportedImageMime } from "../media/inspect-image";
 
 export const adminApi = new Hono<RequestEnvironment>();
 type PageRow = {
@@ -41,7 +48,7 @@ type PageRow = {
   title: string; seoJson: string; contentJson: string; synthetic: number; publishedRevision: number | null;
 };
 type MediaRow = {
-  id: string; sourcePlatform: string; sourceUrl: string; checksum: string;
+  id: string; sourcePlatform: string; sourceUrl: string | null; checksum: string;
   width: number | null; height: number | null; category: string; tagsJson: string;
   rightsState: "unknown" | "review" | "approved" | "restricted" | "rejected";
   rightsRestrictions: string | null; publicationDateStatus: string | null;
@@ -49,6 +56,8 @@ type MediaRow = {
   publicationStatus: string; alt: string | null; altEn: string | null;
   derivativeCount: number; derivativeBytes: number; revision: number; archivedAt: string | null;
   focalX: number; focalY: number;
+  rightsHolder: string | null; sourceFilename: string | null; localDevelopmentApproved: number;
+  replacementOfId: string | null; replacedById: string | null;
 };
 
 adminApi.get("/pages", async (context) => {
@@ -509,6 +518,328 @@ adminApi.post("/menu/categories/:id/archive", async (context) => {
   } catch { return unavailable(context); }
 });
 
+adminApi.post("/media/uploads", async (context) => {
+  const access = await authorize(context, "media.upload", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  const bucket = context.env.MEDIA;
+  if (!db || !bucket) return unavailable(context);
+  const body = await context.req.json().catch(() => null) as Record<string, unknown> | null;
+  const source = body?.source as Record<string, unknown> | undefined;
+  const derivative = body?.derivative as Record<string, unknown> | undefined;
+  if (typeof source?.bytes === "number" && source.bytes > 10 * 1024 * 1024 || typeof derivative?.bytes === "number" && derivative.bytes > 3 * 1024 * 1024) {
+    return apiFailure(context, "UPLOAD_TOO_LARGE", "The image exceeds the upload size limit.", 413);
+  }
+  const supported = ["image/jpeg", "image/png", "image/webp"];
+  if (typeof source?.mime === "string" && !supported.includes(source.mime) || typeof derivative?.mime === "string" && !supported.includes(derivative.mime)) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Upload a JPEG, PNG or WebP image.", 415);
+  }
+  const parsed = AdminMediaUploadInputSchema.safeParse(body);
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const input = parsed.data;
+  if ([...input.filename].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) {
+    return apiFailure(context, "INVALID_REQUEST", "The filename contains unsupported characters.", 422);
+  }
+  try {
+    if (input.replacementOf) {
+      const target = await db.prepare(`SELECT asset_id FROM media_asset_records
+        WHERE asset_id = ? AND metadata_revision = ? AND archived_at IS NULL AND rights_state = 'approved'
+          AND ((local_development_approved = 1 AND ? = 1) OR owner_publication_status = 'approved')
+          AND NOT EXISTS (SELECT 1 FROM media_replacements WHERE old_media_id = asset_id)`)
+        .bind(input.replacementOf.id, input.replacementOf.expectedRevision, Number(context.env.APP_ENV === "development"))
+        .first<{ asset_id: string }>();
+      if (!target) return apiFailure(context, "CONFLICT", "The replacement target changed, is not approved, or already has a replacement.", 409);
+    }
+    const duplicate = await db.prepare(`SELECT asset.asset_id FROM media_asset_records asset
+      WHERE asset.source_platform = 'browser-upload' AND asset.source_sha256 = ?
+        AND NOT EXISTS (SELECT 1 FROM media_uploads upload WHERE upload.asset_id = asset.asset_id AND upload.cancelled_at IS NOT NULL)
+      LIMIT 1`)
+      .bind(input.source.sha256).first<{ asset_id: string }>();
+    if (duplicate) return apiFailure(context, "DUPLICATE_MEDIA", "This source image has already been uploaded. Review the existing Media Studio record.", 409);
+    const uploadId = crypto.randomUUID();
+    const assetId = `UPLOAD-${uploadId}`;
+    const token = randomSecret();
+    const tokenHash = await sha256(token);
+    const now = new Date();
+    const createdAt = now.toISOString();
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+    const originalKey = `private/originals/${uploadId}/${crypto.randomUUID()}`;
+    const extension = input.derivative.mime === "image/jpeg" ? "jpg" : input.derivative.mime.slice("image/".length);
+    const derivativeKey = `private/derivatives/${uploadId}/${crypto.randomUUID()}.${extension}`;
+    await db.batch([
+      db.prepare(`INSERT INTO media_asset_records
+        (asset_id, source_sha256, source_platform, source_post_url, commercial_status, venue_review, people_review,
+         watermark_review, owner_publication_status, created_at, original_key, mime, rights_holder, rights_state,
+         local_development_approved, category, tags_json, individual_restrictions, publication_date_status,
+         metadata_revision, source_filename)
+        VALUES (?, ?, 'browser-upload', ?, 'uploader-asserted-unverified', 'not-reviewed', 'not-reviewed',
+         'not-reviewed', 'pending', ?, ?, ?, ?, 'review', 0, 'user-uploads', '[]', ?, 'not-supplied', 1, ?)`)
+        .bind(assetId, input.source.sha256, input.sourceUrl ?? "", createdAt, originalKey, input.source.mime,
+          input.rightsHolder, input.rightsRestrictions, input.filename),
+      db.prepare(`INSERT INTO media_uploads
+        (upload_id, asset_id, created_by, upload_token_hash, filename, original_key, original_mime, original_bytes,
+         original_sha256, original_width, original_height, derivative_key, derivative_mime, derivative_bytes,
+         derivative_sha256, derivative_width, derivative_height, expires_at, created_at, replacement_of, replacement_expected_revision)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(uploadId, assetId, access.user.id, tokenHash, input.filename, originalKey, input.source.mime,
+          input.source.bytes, input.source.sha256, input.source.width, input.source.height, derivativeKey,
+          input.derivative.mime, input.derivative.bytes, input.derivative.sha256, input.derivative.width,
+          input.derivative.height, expiresAt, createdAt, input.replacementOf?.id ?? null, input.replacementOf?.expectedRevision ?? null),
+      db.prepare(`INSERT INTO media_translations (media_id, locale, alt) VALUES (?, 'th-TH', ?), (?, 'en', ?)`)
+        .bind(assetId, input.altTh, assetId, input.altEn),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        VALUES (?, ?, 'media.upload.initiated', 'media_asset', ?, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), access.user.id, assetId, context.get("requestId"), createdAt, JSON.stringify({ uploadId })),
+    ]);
+    context.header("Cache-Control", "private, no-store");
+    return context.json(AdminMediaUploadCreatedSchema.parse({ uploadId, assetId, uploadToken: token, expiresAt }), 201);
+  } catch { return unavailable(context); }
+});
+
+adminApi.put("/media/uploads/:uploadId/:part", async (context) => {
+  const access = await authorize(context, "media.upload", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  const bucket = context.env.MEDIA;
+  if (!db || !bucket) return unavailable(context);
+  const part = context.req.param("part");
+  if (part !== "original" && part !== "derivative") return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const uploadId = context.req.param("uploadId");
+  const token = context.req.header("x-upload-token") ?? "";
+  const tokenHash = await sha256(token);
+  const upload = await db.prepare(`SELECT asset_id AS assetId, created_by AS createdBy, upload_token_hash AS tokenHash,
+      expires_at AS expiresAt, original_key AS originalKey, original_mime AS originalMime,
+      original_bytes AS originalBytes, original_sha256 AS originalSha256,
+      derivative_key AS derivativeKey, derivative_mime AS derivativeMime,
+      derivative_bytes AS derivativeBytes, derivative_sha256 AS derivativeSha256,
+      derivative_width AS derivativeWidth, derivative_height AS derivativeHeight,
+      original_uploaded_at AS originalUploadedAt, derivative_uploaded_at AS derivativeUploadedAt,
+      finalized_at AS finalizedAt, cancelled_at AS cancelledAt
+    FROM media_uploads WHERE upload_id = ? LIMIT 1`).bind(uploadId).first<{
+      assetId: string; createdBy: string; tokenHash: string; expiresAt: string; originalKey: string; originalMime: SupportedImageMime;
+      originalBytes: number; originalSha256: string; derivativeKey: string; derivativeMime: SupportedImageMime;
+      derivativeBytes: number; derivativeSha256: string; derivativeWidth: number; derivativeHeight: number;
+      originalUploadedAt: string | null; derivativeUploadedAt: string | null; finalizedAt: string | null; cancelledAt: string | null;
+    }>();
+  if (!upload || upload.createdBy !== access.user.id || !token || tokenHash !== upload.tokenHash) return apiFailure(context, "FORBIDDEN", "The upload target is invalid.", 403);
+  if (upload.cancelledAt || upload.finalizedAt || upload.expiresAt <= new Date().toISOString()) return apiFailure(context, "UPLOAD_EXPIRED", "This upload target has expired. Start a new upload.", 410);
+  const expected = part === "original"
+    ? { key: upload.originalKey, mime: upload.originalMime, bytes: upload.originalBytes, checksum: upload.originalSha256 }
+    : { key: upload.derivativeKey, mime: upload.derivativeMime, bytes: upload.derivativeBytes, checksum: upload.derivativeSha256 };
+  const bytes = await readBoundedBody(context.req.raw.body, expected.bytes);
+  if (!bytes) return apiFailure(context, "INVALID_UPLOAD", "The uploaded file size does not match the declared image.", 422);
+  if (context.req.header("content-type")?.split(";")[0]?.trim() !== expected.mime) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "The uploaded image format does not match its declaration.", 415);
+  const info = await inspectImage(bytes, expected.mime);
+  if (!info || await sha256(bytes) !== expected.checksum) return apiFailure(context, "INVALID_UPLOAD", "The image could not be verified. Choose a valid JPEG, PNG or WebP file.", 422);
+  if (part === "derivative" && (info.width !== upload.derivativeWidth || info.height !== upload.derivativeHeight || info.width > 2048 || info.height > 2048)) {
+    return apiFailure(context, "INVALID_UPLOAD", "The generated image dimensions do not match the upload record.", 422);
+  }
+  if (part === "original" && (info.width * info.height > 40_000_000)) return apiFailure(context, "INVALID_UPLOAD", "The source image exceeds 40 megapixels.", 422);
+  try {
+    await bucket.put(expected.key, bytes, {
+      httpMetadata: { contentType: expected.mime, cacheControl: "private, no-store" },
+      customMetadata: { sha256: expected.checksum, uploadId },
+    });
+    const now = new Date().toISOString();
+    const column = part === "original" ? "original_uploaded_at" : "derivative_uploaded_at";
+    const dimensionsUpdate = part === "original" ? ", original_width = ?, original_height = ?" : "";
+    const result = await db.prepare(`UPDATE media_uploads SET ${column} = COALESCE(${column}, ?) ${dimensionsUpdate}
+      WHERE upload_id = ? AND created_by = ? AND upload_token_hash = ? AND cancelled_at IS NULL AND finalized_at IS NULL AND expires_at > ?`)
+      .bind(...(part === "original" ? [now, info.width, info.height] : [now]), uploadId, access.user.id, tokenHash, now).run();
+    if ((result.meta.changes ?? 0) !== 1) {
+      const current = await db.prepare(`SELECT ${column} AS uploadedAt, cancelled_at AS cancelledAt, expires_at AS expiresAt FROM media_uploads WHERE upload_id = ?`)
+        .bind(uploadId).first<{ uploadedAt: string | null; cancelledAt: string | null; expiresAt: string }>();
+      if (current?.uploadedAt && !current.cancelledAt) return context.body(null, 204);
+      if (current?.cancelledAt || !current || current.expiresAt <= now) await bucket.delete(expected.key);
+      return apiFailure(context, "UPLOAD_EXPIRED", "This upload target is no longer available.", 410);
+    }
+    context.header("Cache-Control", "private, no-store");
+    return context.body(null, 204);
+  } catch { return unavailable(context); }
+});
+
+adminApi.post("/media/uploads/:uploadId/finalize", async (context) => {
+  const access = await authorize(context, "media.upload", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const uploadId = context.req.param("uploadId");
+  const tokenHash = await sha256(context.req.header("x-upload-token") ?? "");
+  const upload = await db.prepare(`SELECT asset_id AS assetId, created_by AS createdBy, upload_token_hash AS tokenHash,
+      expires_at AS expiresAt, derivative_key AS derivativeKey, derivative_mime AS derivativeMime,
+      derivative_width AS derivativeWidth, derivative_height AS derivativeHeight, derivative_bytes AS derivativeBytes,
+      derivative_sha256 AS derivativeSha256, original_width AS originalWidth, original_height AS originalHeight,
+      original_uploaded_at AS originalUploadedAt, derivative_uploaded_at AS derivativeUploadedAt,
+      finalized_at AS finalizedAt, cancelled_at AS cancelledAt
+    FROM media_uploads WHERE upload_id = ? LIMIT 1`).bind(uploadId).first<{
+      assetId: string; createdBy: string; tokenHash: string; expiresAt: string; derivativeKey: string;
+      derivativeMime: SupportedImageMime; derivativeWidth: number; derivativeHeight: number; derivativeBytes: number;
+      derivativeSha256: string; originalWidth: number | null; originalHeight: number | null;
+      originalUploadedAt: string | null; derivativeUploadedAt: string | null; finalizedAt: string | null; cancelledAt: string | null;
+    }>();
+  if (!upload || upload.createdBy !== access.user.id || !tokenHash || tokenHash !== upload.tokenHash) return apiFailure(context, "FORBIDDEN", "The upload target is invalid.", 403);
+  if (upload.finalizedAt) return apiFailure(context, "CONFLICT", "This upload has already been finalized.", 409);
+  if (upload.cancelledAt || upload.expiresAt <= new Date().toISOString()) return apiFailure(context, "UPLOAD_EXPIRED", "This upload target has expired. Start a new upload.", 410);
+  if (!upload.originalUploadedAt || !upload.derivativeUploadedAt || !upload.originalWidth || !upload.originalHeight) {
+    return apiFailure(context, "CONFLICT", "Transfer both the private original and its responsive derivative before review.", 409);
+  }
+  const now = new Date().toISOString();
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE media_asset_records SET source_width = ?, source_height = ?, metadata_revision = 2
+        WHERE asset_id = ? AND metadata_revision = 1 AND archived_at IS NULL
+          AND EXISTS (SELECT 1 FROM media_uploads WHERE upload_id = ? AND finalized_at IS NULL AND cancelled_at IS NULL AND expires_at > ?)`)
+        .bind(upload.originalWidth, upload.originalHeight, upload.assetId, uploadId, now),
+      db.prepare(`INSERT INTO media_derivatives (id, media_id, variant, object_key, mime, width, height, bytes, checksum, created_at)
+        SELECT ?, asset_id, 'desktop', derivative_key, derivative_mime, derivative_width, derivative_height, derivative_bytes, derivative_sha256, ?
+        FROM media_uploads WHERE upload_id = ? AND finalized_at IS NULL AND cancelled_at IS NULL AND original_uploaded_at IS NOT NULL
+          AND derivative_uploaded_at IS NOT NULL AND expires_at > ?
+          AND EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = media_uploads.asset_id AND metadata_revision = 2 AND archived_at IS NULL)`)
+        .bind(crypto.randomUUID(), now, uploadId, now),
+      db.prepare(`UPDATE media_uploads SET finalized_at = ? WHERE upload_id = ? AND finalized_at IS NULL AND cancelled_at IS NULL
+        AND original_uploaded_at IS NOT NULL AND derivative_uploaded_at IS NOT NULL AND expires_at > ?
+        AND EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = media_uploads.asset_id AND metadata_revision = 2 AND archived_at IS NULL)`)
+        .bind(now, uploadId, now),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'media.upload.finalized', 'media_asset', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM media_uploads WHERE upload_id = ? AND finalized_at = ?)`)
+        .bind(crypto.randomUUID(), access.user.id, upload.assetId, context.get("requestId"), now, JSON.stringify({ uploadId }), uploadId, now),
+    ]);
+    if ((result[0]?.meta.changes ?? 0) !== 1) return apiFailure(context, "CONFLICT", "The upload changed before it could be finalized.", 409);
+    context.header("Cache-Control", "private, no-store");
+    return context.json(AdminMediaUploadFinalizeSchema.parse({ assetId: upload.assetId, revision: 2, state: "review" }), 201);
+  } catch { return unavailable(context); }
+});
+
+adminApi.post("/media/uploads/:uploadId/cancel", async (context) => {
+  const access = await authorize(context, "media.upload", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  const bucket = context.env.MEDIA;
+  if (!db || !bucket) return unavailable(context);
+  const uploadId = context.req.param("uploadId");
+  const tokenHash = await sha256(context.req.header("x-upload-token") ?? "");
+  const now = new Date().toISOString();
+  const upload = await db.prepare(`SELECT asset_id AS assetId, created_by AS createdBy, upload_token_hash AS tokenHash,
+      original_key AS originalKey, derivative_key AS derivativeKey, finalized_at AS finalizedAt, cancelled_at AS cancelledAt
+    FROM media_uploads WHERE upload_id = ? LIMIT 1`).bind(uploadId).first<{
+      assetId: string; createdBy: string; tokenHash: string; originalKey: string; derivativeKey: string; finalizedAt: string | null; cancelledAt: string | null;
+    }>();
+  if (!upload || upload.createdBy !== access.user.id || !tokenHash || tokenHash !== upload.tokenHash) return apiFailure(context, "FORBIDDEN", "The upload target is invalid.", 403);
+  if (upload.finalizedAt) return apiFailure(context, "CONFLICT", "A reviewed upload cannot be cancelled. Archive it through Media Studio.", 409);
+  if (!upload.cancelledAt) {
+    const result = await db.batch([
+      db.prepare("UPDATE media_uploads SET cancelled_at = ? WHERE upload_id = ? AND finalized_at IS NULL AND cancelled_at IS NULL").bind(now, uploadId),
+      db.prepare(`UPDATE media_asset_records SET archived_at = ?, metadata_revision = metadata_revision + 1
+        WHERE asset_id = ? AND archived_at IS NULL AND rights_state = 'review'
+          AND EXISTS (SELECT 1 FROM media_uploads WHERE upload_id = ? AND cancelled_at = ? AND finalized_at IS NULL)`)
+        .bind(now, upload.assetId, uploadId, now),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'media.upload.cancelled', 'media_asset', ?, ?, ?, '{}'
+        WHERE EXISTS (SELECT 1 FROM media_uploads WHERE upload_id = ? AND cancelled_at = ? AND finalized_at IS NULL)`)
+        .bind(crypto.randomUUID(), access.user.id, upload.assetId, context.get("requestId"), now, uploadId, now),
+    ]);
+    if ((result[0]?.meta.changes ?? 0) !== 1) {
+      const latest = await db.prepare("SELECT finalized_at AS finalizedAt, cancelled_at AS cancelledAt FROM media_uploads WHERE upload_id = ?")
+        .bind(uploadId).first<{ finalizedAt: string | null; cancelledAt: string | null }>();
+      if (latest?.finalizedAt || !latest) return apiFailure(context, "CONFLICT", "The upload was finalized before it could be cancelled.", 409);
+    }
+  }
+  const latest = await db.prepare("SELECT finalized_at AS finalizedAt, cancelled_at AS cancelledAt FROM media_uploads WHERE upload_id = ?")
+    .bind(uploadId).first<{ finalizedAt: string | null; cancelledAt: string | null }>();
+  if (latest?.finalizedAt || !latest?.cancelledAt) return apiFailure(context, "CONFLICT", "The upload is no longer cancellable.", 409);
+  await Promise.all([bucket.delete(upload.originalKey), bucket.delete(upload.derivativeKey)]);
+  context.header("Cache-Control", "private, no-store");
+  return context.json(AdminMediaUploadCancelSchema.parse({ assetId: upload.assetId, state: "cancelled" }));
+});
+
+adminApi.get("/media/:id/preview", async (context) => {
+  const access = await authorize(context, "media:read");
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  const bucket = context.env.MEDIA;
+  if (!db || !bucket) return unavailable(context);
+  try {
+    const derivative = await db.prepare(`SELECT derivative.object_key AS objectKey, derivative.mime AS mime
+      FROM media_derivatives derivative JOIN media_asset_records asset ON asset.asset_id = derivative.media_id
+      WHERE derivative.media_id = ? AND asset.archived_at IS NULL
+      ORDER BY CASE derivative.variant WHEN 'desktop' THEN 0 WHEN 'thumbnail' THEN 1 ELSE 2 END, derivative.width DESC LIMIT 1`)
+      .bind(context.req.param("id")).first<{ objectKey: string; mime: SupportedImageMime }>();
+    if (!derivative || !["image/jpeg", "image/png", "image/webp"].includes(derivative.mime)) return apiFailure(context, "NOT_FOUND", "The requested media was not found.", 404);
+    const object = await bucket.get(derivative.objectKey);
+    if (!object) return apiFailure(context, "NOT_FOUND", "The requested media was not found.", 404);
+    const headers = new Headers();
+    object.writeHttpMetadata(headers);
+    headers.set("Content-Type", derivative.mime);
+    headers.set("Content-Disposition", "inline");
+    headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Content-Type-Options", "nosniff");
+    return new Response(object.body, { headers });
+  } catch { return unavailable(context); }
+});
+
+adminApi.post("/media/:id/review", async (context) => {
+  const access = await authorize(context, "media:review", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const parsed = AdminMediaReviewInputSchema.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const id = context.req.param("id");
+  const { decision, expectedRevision } = parsed.data;
+  const revision = expectedRevision + 1;
+  const approved = decision === "approve-local";
+  const localDevelopmentApproved = approved && context.env.APP_ENV === "development";
+  const now = new Date().toISOString();
+  try {
+    const upload = await db.prepare(`SELECT replacement_of AS replacementOf, replacement_expected_revision AS expectedRevision
+      FROM media_uploads WHERE asset_id = ? AND finalized_at IS NOT NULL AND cancelled_at IS NULL LIMIT 1`)
+      .bind(id).first<{ replacementOf: string | null; expectedRevision: number | null }>();
+    if (!upload) return apiFailure(context, "CONFLICT", "The uploaded image is not ready for review.", 409);
+    const statements = [
+      db.prepare(`UPDATE media_asset_records SET rights_state = ?, approval_actor = ?, local_development_approved = ?, metadata_revision = ?
+        WHERE asset_id = ? AND metadata_revision = ? AND archived_at IS NULL AND source_platform = 'browser-upload' AND rights_state = 'review'
+          AND EXISTS (SELECT 1 FROM media_derivatives WHERE media_id = ?)
+          AND EXISTS (SELECT 1 FROM media_translations WHERE media_id = ? AND locale = 'th-TH' AND length(trim(alt)) > 0)
+          AND EXISTS (SELECT 1 FROM media_translations WHERE media_id = ? AND locale = 'en' AND length(trim(alt)) > 0)
+          AND (? = 0 OR EXISTS (SELECT 1 FROM media_asset_records old
+            WHERE old.asset_id = (SELECT replacement_of FROM media_uploads WHERE asset_id = ?)
+              AND old.metadata_revision = (SELECT replacement_expected_revision FROM media_uploads WHERE asset_id = ?)
+              AND old.archived_at IS NULL AND old.rights_state = 'approved'
+              AND ((old.local_development_approved = 1 AND ? = 1) OR old.owner_publication_status = 'approved')
+              AND NOT EXISTS (SELECT 1 FROM media_replacements WHERE old_media_id = old.asset_id)))`)
+        .bind(approved ? "approved" : "rejected", approved ? access.user.id : null, Number(localDevelopmentApproved), revision,
+          id, expectedRevision, id, id, id, Number(approved && Boolean(upload.replacementOf)), id, id, Number(context.env.APP_ENV === "development")),
+    ];
+    // The upload row fixes the intended replacement revision so review cannot silently remap changed content.
+    const replacementStatements = approved && upload.replacementOf && upload.expectedRevision ? [
+      db.prepare(`INSERT INTO media_replacements (old_media_id, new_media_id, created_by, created_at)
+        SELECT replacement_of, asset_id, ?, ? FROM media_uploads WHERE asset_id = ? AND replacement_of IS NOT NULL
+          AND replacement_expected_revision = ? AND EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = ? AND metadata_revision = ? AND rights_state = 'approved' AND local_development_approved = ?)`)
+        .bind(access.user.id, now, id, upload.expectedRevision, id, revision, Number(localDevelopmentApproved)),
+      db.prepare(`UPDATE media_asset_records SET archived_at = ?, metadata_revision = metadata_revision + 1
+        WHERE asset_id = ? AND metadata_revision = ? AND archived_at IS NULL
+          AND EXISTS (SELECT 1 FROM media_replacements WHERE old_media_id = ? AND new_media_id = ?)`)
+        .bind(now, upload.replacementOf, upload.expectedRevision, upload.replacementOf, id),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'media.replacement.applied', 'media_asset', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = ? AND archived_at = ?)`)
+        .bind(crypto.randomUUID(), access.user.id, upload.replacementOf, context.get("requestId"), now, JSON.stringify({ replacementId: id }), upload.replacementOf, now),
+    ] : [];
+    const auditStatement = db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'media_asset', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = ? AND metadata_revision = ?)`)
+        .bind(crypto.randomUUID(), access.user.id, approved ? "media.review.approved-local" : "media.review.rejected", id,
+          context.get("requestId"), now, JSON.stringify({ revision, replacementOf: upload.replacementOf }), id, revision);
+    const result = await db.batch([...statements, ...replacementStatements, auditStatement]);
+    if ((result[0]?.meta.changes ?? 0) !== 1) return apiFailure(context, "CONFLICT", "The media changed, lacks bilingual descriptions, or its replacement target changed.", 409);
+    if (replacementStatements.length && ((result[1]?.meta.changes ?? 0) !== 1 || (result[2]?.meta.changes ?? 0) !== 1)) {
+      return apiFailure(context, "CONFLICT", "The replacement could not be applied without changing an existing placement.", 409);
+    }
+    context.header("Cache-Control", "private, no-store");
+    return context.json(AdminMediaReviewResultSchema.parse({ id, revision, rightsState: approved ? "approved" : "rejected", localDevelopmentApproved }));
+  } catch { return unavailable(context); }
+});
+
 adminApi.get("/media", async (context) => {
   const access = await authorize(context, "media:read");
   if (access instanceof Response) return access;
@@ -527,6 +858,14 @@ adminApi.get("/media", async (context) => {
                asset.commercial_status AS commercialStatus, asset.venue_review AS venueReview,
                asset.people_review AS peopleReview, asset.watermark_review AS watermarkReview,
                asset.owner_publication_status AS publicationStatus,
+               asset.rights_holder AS rightsHolder, asset.source_filename AS sourceFilename,
+               asset.local_development_approved AS localDevelopmentApproved,
+               CASE WHEN asset.archived_at IS NULL AND asset.rights_state = 'approved' AND
+                 ((? = 1 AND asset.local_development_approved = 1) OR asset.owner_publication_status = 'approved')
+                 THEN (SELECT '/media/' || derivative.object_key FROM media_derivatives derivative
+                   WHERE derivative.media_id = asset.asset_id ORDER BY derivative.width DESC LIMIT 1) END AS publicDerivativeUrl,
+               (SELECT replacement_of FROM media_uploads WHERE asset_id = asset.asset_id LIMIT 1) AS replacementOfId,
+               (SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = asset.asset_id LIMIT 1) AS replacedById,
                (SELECT alt FROM media_translations WHERE media_id = asset.asset_id AND locale = 'th-TH' LIMIT 1) AS alt,
                (SELECT alt FROM media_translations WHERE media_id = asset.asset_id AND locale = 'en' LIMIT 1) AS altEn,
                (SELECT COUNT(*) FROM media_derivatives WHERE media_id = asset.asset_id) AS derivativeCount,
@@ -535,35 +874,52 @@ adminApi.get("/media", async (context) => {
                COALESCE((SELECT focal_x FROM placements WHERE media_id = asset.asset_id AND page_revision_id IS NULL AND placement_type = 'other' LIMIT 1), 0.5) AS focalX,
                COALESCE((SELECT focal_y FROM placements WHERE media_id = asset.asset_id AND page_revision_id IS NULL AND placement_type = 'other' LIMIT 1), 0.5) AS focalY
         FROM media_asset_records asset
-        WHERE (asset.local_development_approved = 1 OR asset.owner_publication_status = 'approved')
+        WHERE ((asset.local_development_approved = 1 OR asset.owner_publication_status = 'approved')
+            OR (asset.source_platform = 'browser-upload' AND NOT EXISTS
+              (SELECT 1 FROM media_uploads upload WHERE upload.asset_id = asset.asset_id AND upload.cancelled_at IS NOT NULL)))
           AND ((? = 1 AND asset.archived_at IS NOT NULL) OR (? = 0 AND asset.archived_at IS NULL))
         ORDER BY asset.asset_id
-      `).bind(Number(archived), Number(archived)).all<MediaRow>(),
+      `).bind(Number(context.env.APP_ENV === "development"), Number(archived), Number(archived)).all<MediaRow & { publicDerivativeUrl: string | null }>(),
       db.prepare(`
-        SELECT placement.media_id AS assetId, placement.placement_type AS type,
+        SELECT COALESCE((SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = placement.media_id), placement.media_id) AS assetId,
+               placement.placement_type AS type,
                page.slug AS pageSlug, revision.locale AS locale
         FROM placements placement
         JOIN content_page_revisions revision ON revision.id = placement.page_revision_id
         JOIN pages page ON page.id = revision.page_id
-        WHERE EXISTS (SELECT 1 FROM media_asset_records asset WHERE asset.asset_id = placement.media_id
+        WHERE EXISTS (SELECT 1 FROM media_asset_records asset WHERE asset.asset_id = COALESCE(
+            (SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = placement.media_id), placement.media_id)
           AND (asset.local_development_approved = 1 OR asset.owner_publication_status = 'approved')
           AND ((? = 1 AND asset.archived_at IS NOT NULL) OR (? = 0 AND asset.archived_at IS NULL)))
-        ORDER BY page.slug, placement.placement_type
-      `).bind(Number(archived), Number(archived)).all<{ assetId: string; type: "hero" | "gallery" | "menu" | "experience" | "other"; pageSlug: string; locale: string }>(),
+        UNION ALL
+        SELECT COALESCE((SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id) AS assetId,
+               'menu' AS type, item.slug AS pageSlug, NULL AS locale
+        FROM menu_items item
+        JOIN menu_item_revisions revision ON revision.item_id = item.id AND revision.revision = item.published_revision
+        WHERE revision.image_id IS NOT NULL AND item.archived_at IS NULL
+          AND EXISTS (SELECT 1 FROM media_asset_records asset WHERE asset.asset_id = COALESCE(
+            (SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id)
+            AND (asset.local_development_approved = 1 OR asset.owner_publication_status = 'approved')
+            AND ((? = 1 AND asset.archived_at IS NOT NULL) OR (? = 0 AND asset.archived_at IS NULL)))
+        ORDER BY pageSlug, type
+      `).bind(Number(archived), Number(archived), Number(archived), Number(archived)).all<{ assetId: string; type: "hero" | "gallery" | "menu" | "experience" | "other"; pageSlug: string; locale: string | null }>(),
     ]);
-    const placements = new Map<string, Array<{ type: "hero" | "gallery" | "menu" | "experience" | "other"; pageSlug: string; locale: string }>>();
+    const placements = new Map<string, Array<{ type: "hero" | "gallery" | "menu" | "experience" | "other"; pageSlug: string; locale: string | null }>>();
     for (const row of placementRows.results) placements.set(row.assetId, [...(placements.get(row.assetId) ?? []), row]);
     context.header("Cache-Control", "no-store");
     return context.json(AdminMediaResponseSchema.parse({ assets: result.results.map((asset) => ({
       id: asset.id, category: asset.category, tags: JSON.parse(asset.tagsJson),
-      sourcePlatform: asset.sourcePlatform, sourceUrl: asset.sourceUrl, checksum: asset.checksum,
+      sourcePlatform: asset.sourcePlatform, sourceUrl: asset.sourceUrl || null, checksum: asset.checksum,
       width: asset.width, height: asset.height, rightsState: asset.rightsState,
       rightsRestrictions: asset.rightsRestrictions, publicationDateStatus: asset.publicationDateStatus,
       commercialStatus: asset.commercialStatus, venueReview: asset.venueReview,
       peopleReview: asset.peopleReview, watermarkReview: asset.watermarkReview,
       publicationStatus: asset.publicationStatus, alt: asset.alt, altEn: asset.altEn,
       derivativeCount: asset.derivativeCount, derivativeBytes: asset.derivativeBytes,
-      revision: asset.revision, archived: Boolean(asset.archivedAt),
+      revision: asset.revision, archived: Boolean(asset.archivedAt), rightsHolder: asset.rightsHolder,
+      sourceFilename: asset.sourceFilename, localDevelopmentApproved: Boolean(asset.localDevelopmentApproved),
+      publicDerivativeUrl: asset.publicDerivativeUrl,
+      replacementOfId: asset.replacementOfId, replacedById: asset.replacedById,
       focalPoint: { x: asset.focalX, y: asset.focalY }, placementReferences: placements.get(asset.id) ?? [],
     })) }));
   } catch {
@@ -582,10 +938,18 @@ adminApi.patch("/media/:id", async (context) => {
   const input = parsed.data;
   const now = new Date().toISOString();
   const revision = input.expectedRevision + 1;
+  const rightsHolderProvided = input.rightsHolder !== undefined;
+  const sourceUrlProvided = input.sourceUrl !== undefined;
+  const restrictionsProvided = input.rightsRestrictions !== undefined;
   try {
     const result = await db.batch([
-      db.prepare("UPDATE media_asset_records SET metadata_revision = ? WHERE asset_id = ? AND metadata_revision = ? AND archived_at IS NULL")
-        .bind(revision, id, input.expectedRevision),
+      db.prepare(`UPDATE media_asset_records SET metadata_revision = ?,
+          rights_holder = CASE WHEN ? = 1 THEN ? ELSE rights_holder END,
+          source_post_url = CASE WHEN ? = 1 THEN ? ELSE source_post_url END,
+          individual_restrictions = CASE WHEN ? = 1 THEN ? ELSE individual_restrictions END
+        WHERE asset_id = ? AND metadata_revision = ? AND archived_at IS NULL`)
+        .bind(revision, Number(rightsHolderProvided), input.rightsHolder ?? null, Number(sourceUrlProvided), input.sourceUrl ?? "",
+          Number(restrictionsProvided), input.rightsRestrictions ?? null, id, input.expectedRevision),
       db.prepare(`INSERT INTO media_translations (media_id, locale, alt)
         SELECT ?, ?, ? WHERE changes() = 1 AND EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = ? AND metadata_revision = ? AND archived_at IS NULL)
         ON CONFLICT(media_id, locale) DO UPDATE SET alt = excluded.alt`)
@@ -615,6 +979,17 @@ for (const [action, archived] of [["archive", true], ["restore", false]] as cons
     const parsed = AdminMediaRevisionInputSchema.safeParse(await context.req.json().catch(() => null));
     if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
     const id = context.req.param("id");
+    if (archived) {
+      const references = await db.prepare(`SELECT
+          (SELECT COUNT(*) FROM placements WHERE media_id = ? AND page_revision_id IS NOT NULL) +
+          (SELECT COUNT(*) FROM menu_items WHERE image_id = ? AND archived_at IS NULL) AS count`)
+        .bind(id, id).first<{ count: number }>();
+      if ((references?.count ?? 0) > 0) return apiFailure(context, "CONFLICT", "This image is still used by published content. Replace or remove each placement before archiving it.", 409);
+    } else {
+      const replacement = await db.prepare("SELECT 1 AS found FROM media_replacements WHERE old_media_id = ? LIMIT 1")
+        .bind(context.req.param("id")).first();
+      if (replacement) return apiFailure(context, "CONFLICT", "This image has an approved replacement. Restore the replacement asset instead.", 409);
+    }
     const revision = parsed.data.expectedRevision + 1;
     const now = new Date().toISOString();
     const stateGuard = archived ? "archived_at IS NULL" : "archived_at IS NOT NULL";
@@ -945,4 +1320,36 @@ function validationFailure(context: RequestContext, issues: [string, string][]) 
 function unavailable(context: RequestContext) {
   console.error(JSON.stringify({ level: "error", code: "ADMIN_DATA_UNAVAILABLE", requestId: context.get("requestId") }));
   return apiFailure(context, "SERVICE_UNAVAILABLE", "The local management data is temporarily unavailable.", 503);
+}
+
+function randomSecret() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256(value: string | Uint8Array) {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  const digest = await crypto.subtle.digest("SHA-256", bytes.slice().buffer as ArrayBuffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function readBoundedBody(stream: ReadableStream<Uint8Array> | null, expectedBytes: number) {
+  if (!stream || expectedBytes <= 0) return null;
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > expectedBytes) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } catch { return null; }
+  if (length !== expectedBytes) return null;
+  const result = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+  return result;
 }

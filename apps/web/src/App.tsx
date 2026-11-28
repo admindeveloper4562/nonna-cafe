@@ -454,11 +454,11 @@ function PublishedBlock({ block, menu, locale, onPhotoOpen }: { block: ContentBl
   if (block.type === "paragraph") return <p>{block.text}</p>;
   if (block.type === "image") {
     const asset = assetById.get(block.assetId);
-    return asset ? <figure className="cms-public-photo"><button type="button" aria-label={`${copy[locale].openPhoto}: ${block.alt}`} onClick={() => onPhotoOpen(asset.id)}><ResponsivePhoto asset={asset} locale={locale} alt={block.alt} sizes="(max-width: 760px) 90vw, 70vw" /></button><figcaption>{block.alt}</figcaption></figure> : null;
+    return <figure className="cms-public-photo">{asset ? <button type="button" aria-label={`${copy[locale].openPhoto}: ${block.alt}`} onClick={() => onPhotoOpen(asset.id)}><ResponsivePhoto asset={asset} locale={locale} alt={block.alt} sizes="(max-width: 760px) 90vw, 70vw" /></button> : <img src={`/media/assets/${encodeURIComponent(block.assetId)}`} alt={block.alt} loading="lazy" />}<figcaption>{block.alt}</figcaption></figure>;
   }
   if (block.type === "gallery") return <div className="cms-public-gallery">{block.assetIds.map((id) => {
     const asset = assetById.get(id);
-    return asset ? <button key={id} type="button" aria-label={`${copy[locale].openPhoto}: ${asset.alt[locale]}`} onClick={() => onPhotoOpen(id)}><ResponsivePhoto asset={asset} locale={locale} sizes="(max-width: 700px) 90vw, 32vw" /></button> : null;
+    return asset ? <button key={id} type="button" aria-label={`${copy[locale].openPhoto}: ${asset.alt[locale]}`} onClick={() => onPhotoOpen(id)}><ResponsivePhoto asset={asset} locale={locale} sizes="(max-width: 700px) 90vw, 32vw" /></button> : <img key={id} src={`/media/assets/${encodeURIComponent(id)}`} alt="" loading="lazy" />;
   })}</div>;
   if (block.type === "menu-highlights") return <div className="cms-menu-highlights">
     {(menu?.items ?? []).filter((item) => block.itemIds.includes(item.id)).map((item) => <article key={item.id}><h3>{item.name}</h3><p>{item.description}</p><strong>{new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-GB", { style: "currency", currency: "THB", maximumFractionDigits: 2 }).format(item.priceSatang / 100)}</strong></article>)}

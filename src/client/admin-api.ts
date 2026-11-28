@@ -2,6 +2,12 @@ import { z } from "zod";
 import {
   AdminMediaResponseSchema,
   AdminMediaMutationSchema,
+  AdminMediaUploadInputSchema,
+  AdminMediaUploadCreatedSchema,
+  AdminMediaUploadFinalizeSchema,
+  AdminMediaUploadCancelSchema,
+  AdminMediaReviewInputSchema,
+  AdminMediaReviewResultSchema,
   AdminMenuResponseSchema,
   AdminMenuCategoryRevisionsSchema,
   AdminMenuRevisionsSchema,
@@ -85,6 +91,56 @@ export function setAdminMediaArchived(id: string, archived: boolean, expectedRev
   return request(`/api/v1/admin/media/${encodeURIComponent(id)}/${archived ? "archive" : "restore"}`, AdminMediaMutationSchema, { method: "POST", body: { expectedRevision }, csrfToken });
 }
 
+export function createAdminMediaUpload(body: unknown, csrfToken: string) {
+  return request("/api/v1/admin/media/uploads", AdminMediaUploadCreatedSchema, { method: "POST", body: AdminMediaUploadInputSchema.parse(body), csrfToken });
+}
+
+export function transferAdminMediaUpload(uploadId: string, part: "original" | "derivative", file: Blob, token: string, csrfToken: string, onProgress: (loaded: number, total: number) => void, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", `/api/v1/admin/media/uploads/${encodeURIComponent(uploadId)}/${part}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Content-Type", file.type);
+    xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+    xhr.setRequestHeader("X-Upload-Token", token);
+    xhr.upload.onprogress = (event) => onProgress(event.loaded, event.total || file.size);
+    xhr.onload = () => {
+      if (xhr.status === 204) resolve();
+      else {
+        let body: unknown = null;
+        try { body = JSON.parse(xhr.responseText || "null"); } catch { /* The server returned an empty or non-JSON error. */ }
+        const parsed = z.object({ code: z.string(), message: z.string() }).safeParse(body);
+        reject(new PublicApiError(xhr.status, parsed.success ? parsed.data.message : "The media transfer failed.", parsed.success ? parsed.data.code : undefined));
+      }
+    };
+    xhr.onerror = () => reject(new PublicApiError(0, "The connection interrupted the media transfer."));
+    xhr.onabort = () => reject(new DOMException("The media transfer was cancelled.", "AbortError"));
+    if (signal.aborted) { xhr.abort(); return; }
+    signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    xhr.send(file);
+  });
+}
+
+export function finalizeAdminMediaUpload(uploadId: string, token: string, csrfToken: string) {
+  return request(`/api/v1/admin/media/uploads/${encodeURIComponent(uploadId)}/finalize`, AdminMediaUploadFinalizeSchema, {
+    method: "POST", csrfToken, body: {},
+  }, token);
+}
+
+export function cancelAdminMediaUpload(uploadId: string, token: string, csrfToken: string) {
+  return request(`/api/v1/admin/media/uploads/${encodeURIComponent(uploadId)}/cancel`, AdminMediaUploadCancelSchema, {
+    method: "POST", csrfToken, body: {},
+  }, token);
+}
+
+export function reviewAdminMedia(id: string, body: unknown, csrfToken: string) {
+  return request(`/api/v1/admin/media/${encodeURIComponent(id)}/review`, AdminMediaReviewResultSchema, { method: "POST", body: AdminMediaReviewInputSchema.parse(body), csrfToken });
+}
+
+export function adminMediaPreviewUrl(id: string) {
+  return `/api/v1/admin/media/${encodeURIComponent(id)}/preview`;
+}
+
 export function getAdminPages(): Promise<AdminPagesResponse> {
   return request("/api/v1/admin/pages", AdminPagesResponseSchema);
 }
@@ -129,10 +185,11 @@ export function rollbackAdminMenuItem(id: string, expectedRevision: number, targ
   return request(`/api/v1/admin/menu/items/${encodeURIComponent(id)}/rollback`, rollbackSchema, { method: "POST", body: { expectedRevision, targetRevision }, csrfToken });
 }
 
-async function request<T>(path: string, schema: z.ZodType<T>, options: { method?: string; body?: unknown; csrfToken?: string } = {}): Promise<T> {
+async function request<T>(path: string, schema: z.ZodType<T>, options: { method?: string; body?: unknown; csrfToken?: string } = {}, uploadToken?: string): Promise<T> {
   const headers = new Headers({ Accept: "application/json" });
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (options.csrfToken) headers.set("X-CSRF-Token", options.csrfToken);
+  if (uploadToken) headers.set("X-Upload-Token", uploadToken);
   const response = await fetch(path, {
     method: options.method ?? "GET",
     credentials: "same-origin",
