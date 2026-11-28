@@ -1,0 +1,39 @@
+/* Generated using AppDeploy UI skill */
+.daily-metrics { display: grid; gap: 1rem; margin: 1.25rem 0 2rem; }
+.daily-metrics__heading, .daily-metrics__section-title { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.daily-metrics__heading h2, .daily-metrics__section-title h3 { margin: .1rem 0; color: #263b2a; }
+.daily-metrics__heading p, .daily-metrics__section-title p { margin: .35rem 0 0; color: #687163; font-size: .78rem; line-height: 1.5; }
+.daily-metrics__heading { padding: 1rem; border: 1px solid rgb(38 59 42 / 15%); background: #fffdf8; }
+.daily-metrics__template { color: #263b2a; font-size: .8rem; text-underline-offset: .2em; }
+.daily-metrics__form, .daily-metrics__import, .daily-metrics__records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; padding: 1rem; border: 1px solid rgb(38 59 42 / 15%); background: #fffdf8; }
+.daily-metrics__section-title, .daily-metrics__wide, .daily-metrics__actions, .daily-metrics__hint, .daily-metrics__preview, .daily-metrics__range, .daily-metrics__empty, .daily-metrics__record-list, .daily-metrics__import > label { grid-column: 1 / -1; }
+.daily-metrics__section-title > span, .daily-metrics__record small { color: #687163; font-size: .72rem; }
+.daily-metrics__form label, .daily-metrics__import label, .daily-metrics__range label { display: grid; align-content: start; gap: .35rem; color: #45523e; font-size: .74rem; font-weight: 650; }
+.daily-metrics__form input, .daily-metrics__form select, .daily-metrics__import input, .daily-metrics__range input { width: 100%; min-height: 2.8rem; padding: .55rem .65rem; border: 1px solid rgb(38 59 42 / 25%); border-radius: .2rem; color: #263b2a; background: white; font: inherit; }
+.daily-metrics__form input:focus-visible, .daily-metrics__form select:focus-visible, .daily-metrics__import input:focus-visible, .daily-metrics__range input:focus-visible { outline: 3px solid #d8ac66; outline-offset: 2px; }
+.daily-metrics__actions, .daily-metrics__range, .daily-metrics__record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.daily-metrics__hint { margin: 0; color: #687163; font-size: .75rem; }
+.daily-metrics__import { grid-template-columns: 1fr; }
+.daily-metrics__import details { color: #596451; font-size: .75rem; }
+.daily-metrics__import details code { display: block; overflow-wrap: anywhere; margin-top: .5rem; padding: .5rem; background: #f4eddf; }
+.daily-metrics__preview { display: grid; gap: .35rem; padding: .8rem; border-left: 3px solid #82934e; background: rgb(130 147 78 / 10%); color: #34432f; }
+.daily-metrics__preview.is-invalid { border-color: #9b5b38; background: rgb(155 91 56 / 10%); }
+.daily-metrics__preview p, .daily-metrics__preview small { margin: 0; font-size: .74rem; }
+.daily-metrics__range { align-items: end; }
+.daily-metrics__range label { min-width: min(100%, 12rem); }
+.daily-metrics__record-list { display: grid; gap: .65rem; }
+.daily-metrics__record { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem; border: 1px solid rgb(38 59 42 / 12%); background: #fcfaf3; }
+.daily-metrics__record > div:first-child { display: grid; gap: .25rem; }
+.daily-metrics__record p { margin: 0; color: #45523e; font-size: .76rem; }
+.daily-metrics__record small { line-height: 1.5; overflow-wrap: anywhere; }
+.daily-metrics__history-toggle { width: fit-content; min-height: 2.5rem; padding: .4rem .6rem; border: 1px solid rgb(38 59 42 / 24%); color: #263b2a; background: #fffdf8; }
+.daily-metrics__history { display: grid; gap: .5rem; margin: .35rem 0 0; padding-left: 1.3rem; }
+.daily-metrics__history li { display: grid; gap: .2rem; padding: .5rem; background: #f4eddf; font-size: .73rem; }
+.daily-metrics__record-actions { justify-content: end; }
+.daily-metrics__badge { width: fit-content; padding: .18rem .45rem; border-radius: 999px; font-size: .68rem; font-weight: 700; }
+.daily-metrics__badge.is-approved { color: #263b2a; background: rgb(130 147 78 / 24%); }
+.daily-metrics__badge.is-pending { color: #694321; background: rgb(216 172 102 / 30%); }
+.daily-metrics__empty, .daily-metrics__notice { padding: .75rem; color: #45523e; background: #f4eddf; }
+.daily-metrics :focus-visible { outline: 3px solid #d8ac66; outline-offset: 2px; }
+@media (max-width: 900px) { .daily-metrics__form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .daily-metrics__heading, .daily-metrics__section-title, .daily-metrics__record { align-items: stretch; flex-direction: column; } .daily-metrics__form { grid-template-columns: 1fr; } .daily-metrics__record-actions > button { flex: 1 1 100%; min-height: 2.8rem; } .daily-metrics__actions > button, .daily-metrics__range > button { min-height: 2.8rem; } }

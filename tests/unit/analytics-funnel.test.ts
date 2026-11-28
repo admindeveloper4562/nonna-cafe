@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AnalyticsFunnelReportSchema } from "../../packages/contracts/src";
 import worker from "../../src/worker";
 
-type Sources = { events?: Record<string, number>[]; reservations?: Record<string, number>[]; redemptions?: Record<string, number>[] };
+type Sources = { events?: Record<string, number>[]; reservations?: Record<string, number>[]; redemptions?: Record<string, number>[]; metrics?: Record<string, number | string | null>[] };
 
 function environment(role: string, sources: Sources = {}) {
   const aggregates: Array<{ sql: string; values: unknown[] }> = [];
@@ -14,10 +14,11 @@ function environment(role: string, sources: Sources = {}) {
             sessionId: "session", csrfToken: "csrf", id: "user", email: "synthetic@example.test", displayName: "Synthetic", role,
           } : null,
           all: async () => {
-            if (sql.includes("FROM role_permissions")) return { results: role === "staff" ? [{ capability: "reservations:read" }] : [{ capability: "analytics:read" }] };
+            if (sql.includes("FROM role_permissions")) return { results: role === "staff" ? [{ capability: "reservations:read" }] : role === "owner" || role === "manager" ? [{ capability: "analytics:read" }, { capability: "metrics:read" }] : [{ capability: "analytics:read" }] };
             aggregates.push({ sql, values });
             return { results: sql.includes("FROM analytics_events") ? sources.events ?? []
-              : sql.includes("FROM reservation_requests") ? sources.reservations ?? [] : sources.redemptions ?? [] };
+              : sql.includes("FROM reservation_requests") ? sources.reservations ?? []
+                : sql.includes("FROM daily_metrics") ? sources.metrics ?? [] : sources.redemptions ?? [] };
           },
         };
       } };
@@ -51,7 +52,8 @@ describe("admin conversion funnel", () => {
       redemptions: 1,
     });
     expect(body.actual).toMatchObject({ hasRecords: false, reservationCohort: { requests: 0, confirmationRate: null, arrivalRate: null } });
-    expect(body.financials).toEqual({ status: "unavailable", reason: "daily_financial_records_not_available", transactionCount: null, revenueSatang: null });
+    expect(body.financials.actual.status).toBe("restricted");
+    expect(body.financials.synthetic.status).toBe("restricted");
     expect(aggregates[0]?.values).toEqual(["2026-11-25T17:00:00.000Z", "2026-11-27T17:00:00.000Z"]);
     expect(aggregates[1]?.values).toEqual(["2026-11-27T17:00:00.000Z", "2026-11-27T17:00:00.000Z", "2026-11-27T17:00:00.000Z", "2026-11-25T17:00:00.000Z", "2026-11-27T17:00:00.000Z"]);
   });
@@ -76,5 +78,16 @@ describe("admin conversion funnel", () => {
     });
     const body = AnalyticsFunnelReportSchema.parse(await response.json());
     expect(body.synthetic.reservationCohort).toMatchObject({ confirmationRate: null, arrivalRate: null });
+  });
+
+  it("reports only owner-approved verified actuals and keeps nulls distinct from zero", async () => {
+    const { response, aggregates } = await report("manager", "from=2026-11-26&to=2026-11-26", {
+      metrics: [{ valueBasis: "actual", recordDays: 1, revenueDays: 1, revenueSatang: 0, transactionDays: 1, transactionCount: 0, guestDays: 0, guestCount: null, marketingCostDays: 1, adCostSatang: 1200 }],
+    });
+    const body = AnalyticsFunnelReportSchema.parse(await response.json());
+    expect(body.financials.actual).toMatchObject({ status: "partial", periodDays: 1, revenueSatang: 0, transactionCount: 0, guestCount: null, adCostSatang: 1200, guestDays: 0 });
+    const query = aggregates.find((item) => item.sql.includes("FROM daily_metrics"))?.sql;
+    expect(query).toContain("revision.revision = metric.approved_revision");
+    expect(query).toContain("revision.verification_state = 'verified'");
   });
 });

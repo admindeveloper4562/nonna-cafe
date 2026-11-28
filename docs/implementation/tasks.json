@@ -1449,7 +1449,7 @@
       "id": "BI-003",
       "workPackage": "WP-05",
       "title": "Daily financial records and CSV import",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "DATA-001",
         "AUTH-001"

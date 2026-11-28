@@ -15,6 +15,20 @@ export const AnalyticsFunnelQuerySchema = z.object({ from: businessDay, to: busi
 
 const count = z.number().int().nonnegative();
 const ratio = z.number().min(0).max(1).nullable();
+const financialMetric = z.number().int().safe().nonnegative().nullable();
+const FinancialDatasetSchema = z.object({
+  status: z.enum(["complete", "partial", "unavailable", "restricted"]),
+  periodDays: count,
+  recordDays: count,
+  revenueDays: count,
+  transactionDays: count,
+  guestDays: count,
+  marketingCostDays: count,
+  revenueSatang: financialMetric,
+  transactionCount: financialMetric,
+  guestCount: financialMetric,
+  adCostSatang: financialMetric,
+});
 
 const FunnelDatasetSchema = z.object({
   hasRecords: z.boolean(),
@@ -43,10 +57,7 @@ export const AnalyticsFunnelReportSchema = z.object({
   period: z.object({ from: businessDay, to: businessDay, timeZone: z.literal("Asia/Bangkok"), untilExclusiveUtc: z.string().datetime() }),
   actual: FunnelDatasetSchema,
   synthetic: FunnelDatasetSchema,
-  financials: z.object({
-    status: z.literal("unavailable"), reason: z.literal("daily_financial_records_not_available"),
-    transactionCount: z.null(), revenueSatang: z.null(),
-  }),
+  financials: z.object({ actual: FinancialDatasetSchema, synthetic: FinancialDatasetSchema }),
 });
 
 export type AnalyticsFunnelReport = z.infer<typeof AnalyticsFunnelReportSchema>;

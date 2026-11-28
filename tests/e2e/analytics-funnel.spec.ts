@@ -24,7 +24,7 @@ test("analytics keeps engagement, reservation cohort and redemptions separate on
   await expect(confirmed.locator("strong")).toHaveText("2");
   await expect(arrivals.locator("strong")).toHaveText("1");
   await expect(redemptions.locator("strong")).toHaveText("1");
-  await expect(page.getByText(/รายได้ยังไม่มีข้อมูล/)).toBeVisible();
+  await expect(page.getByText(/ไม่มีสิทธิ์ดูข้อมูลการเงิน/)).toBeVisible();
   await expect(page.getByText(/ไม่ใช่จำนวนคนหรือ sessions/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: ".local/evidence/phase5/analytics-funnel-ipad-portrait.png", fullPage: true });

@@ -6,6 +6,9 @@ import { apiFailure, getActor, hasCapability, type RequestEnvironment } from "./
 type Group = { synthetic: number; sourceRecords?: number; pageViews?: number; menuViews?: number; menuItemInteractions?: number;
   galleryInteractions?: number; reservationStarts?: number; campaignLinkOpens?: number; qrCodeOpens?: number;
   requests?: number; requestedGuests?: number; confirmedRequests?: number; arrivedParties?: number; arrivedPartySize?: number; redemptions?: number };
+type FinancialGroup = { valueBasis: "actual" | "synthetic"; recordDays: number; revenueDays: number; revenueSatang: number | null;
+  transactionDays: number; transactionCount: number | null; guestDays: number; guestCount: number | null;
+  marketingCostDays: number; adCostSatang: number | null };
 
 export const analyticsReportsApi = new Hono<RequestEnvironment>();
 
@@ -22,7 +25,7 @@ analyticsReportsApi.get("/admin/analytics/funnel", async (context) => {
   const { from, to } = parsed.data;
   const window = analyticsPeriod(from, to);
   try {
-    const [eventRows, reservationRows, redemptionRows] = await Promise.all([
+    const [eventRows, reservationRows, redemptionRows, financialRows] = await Promise.all([
       db.prepare(`SELECT is_synthetic AS synthetic, COUNT(*) AS sourceRecords,
         SUM(CASE WHEN event_name = 'page_view' THEN 1 ELSE 0 END) AS pageViews,
         SUM(CASE WHEN event_name = 'menu_view' THEN 1 ELSE 0 END) AS menuViews,
@@ -49,12 +52,27 @@ analyticsReportsApi.get("/admin/analytics/funnel", async (context) => {
         JOIN campaigns campaign ON campaign.id = voucher.campaign_id
         WHERE redemption.redeemed_at >= ? AND redemption.redeemed_at < ? GROUP BY campaign.is_synthetic`)
         .bind(window.startUtc, window.endUtc).all<Group>(),
+      hasCapability(actor, "metrics:read") ? db.prepare(`SELECT revision.value_basis AS valueBasis, COUNT(*) AS recordDays,
+        COUNT(revision.revenue_satang) AS revenueDays, SUM(revision.revenue_satang) AS revenueSatang,
+        COUNT(revision.transactions) AS transactionDays, SUM(revision.transactions) AS transactionCount,
+        COUNT(revision.guests) AS guestDays, SUM(revision.guests) AS guestCount,
+        COUNT(revision.ad_cost_satang) AS marketingCostDays, SUM(revision.ad_cost_satang) AS adCostSatang
+        FROM daily_metrics metric JOIN daily_metric_revisions revision
+          ON revision.daily_metric_id = metric.id AND revision.revision = metric.approved_revision
+        WHERE metric.business_date >= ? AND metric.business_date <= ? AND revision.approval_state = 'approved'
+          AND (revision.value_basis = 'synthetic' OR (revision.value_basis = 'actual' AND revision.verification_state = 'verified'))
+        GROUP BY revision.value_basis`)
+        .bind(from, to).all<FinancialGroup>() : Promise.resolve({ results: [] as FinancialGroup[] }),
     ]);
+    const periodDays = Math.floor((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86400000) + 1;
     const response = AnalyticsFunnelReportSchema.parse({
       period: { from, to, timeZone: "Asia/Bangkok", untilExclusiveUtc: window.untilExclusiveUtc },
       actual: dataset(0, eventRows.results, reservationRows.results, redemptionRows.results),
       synthetic: dataset(1, eventRows.results, reservationRows.results, redemptionRows.results),
-      financials: { status: "unavailable", reason: "daily_financial_records_not_available", transactionCount: null, revenueSatang: null },
+      financials: {
+        actual: hasCapability(actor, "metrics:read") ? financialDataset("actual", financialRows.results, periodDays) : restrictedFinancialDataset(periodDays),
+        synthetic: hasCapability(actor, "metrics:read") ? financialDataset("synthetic", financialRows.results, periodDays) : restrictedFinancialDataset(periodDays),
+      },
     });
     return context.json(response);
   } catch {
@@ -86,5 +104,29 @@ function dataset(synthetic: number, events: Group[], reservations: Group[], rede
   };
 }
 
-function numeric(value: number | undefined) { return value == null ? 0 : Number(value); }
+function numeric(value: number | null | undefined) { return value == null ? 0 : Number(value); }
 function ratio(numerator: number, denominator: number) { return denominator === 0 ? null : numerator / denominator; }
+
+function restrictedFinancialDataset(periodDays: number) {
+  return { status: "restricted" as const, periodDays, recordDays: 0, revenueDays: 0, transactionDays: 0, guestDays: 0,
+    marketingCostDays: 0, revenueSatang: null, transactionCount: null, guestCount: null, adCostSatang: null };
+}
+
+function financialDataset(valueBasis: FinancialGroup["valueBasis"], rows: FinancialGroup[], periodDays: number) {
+  const row = rows.find((item) => item.valueBasis === valueBasis);
+  const recordDays = numeric(row?.recordDays);
+  const revenueDays = numeric(row?.revenueDays);
+  const transactionDays = numeric(row?.transactionDays);
+  const guestDays = numeric(row?.guestDays);
+  const marketingCostDays = numeric(row?.marketingCostDays);
+  const complete = recordDays === periodDays && revenueDays === periodDays && transactionDays === periodDays
+    && guestDays === periodDays && marketingCostDays === periodDays;
+  return {
+    status: recordDays === 0 ? "unavailable" as const : complete ? "complete" as const : "partial" as const,
+    periodDays, recordDays, revenueDays, transactionDays, guestDays, marketingCostDays,
+    revenueSatang: revenueDays ? numeric(row?.revenueSatang) : null,
+    transactionCount: transactionDays ? numeric(row?.transactionCount) : null,
+    guestCount: guestDays ? numeric(row?.guestCount) : null,
+    adCostSatang: marketingCostDays ? numeric(row?.adCostSatang) : null,
+  };
+}

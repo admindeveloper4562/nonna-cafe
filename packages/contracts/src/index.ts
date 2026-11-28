@@ -5,6 +5,21 @@ export type { AnalyticsEventInput } from "./analytics";
 export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema } from "./analytics-reports";
 export type { AnalyticsFunnelReport } from "./analytics-reports";
 export {
+  DailyMetricValuesSchema,
+  DailyMetricWriteSchema,
+  DailyMetricApprovalInputSchema,
+  DailyMetricCsvRowSchema,
+  DailyMetricRangeSchema,
+  DailyMetricRecordSchema,
+  DailyMetricRevisionSchema,
+  DailyMetricRevisionListSchema,
+  DailyMetricListSchema,
+  DailyMetricMutationSchema,
+  DailyMetricPreviewSchema,
+  DailyMetricImportResultSchema,
+} from "./daily-metrics";
+export type { DailyMetricValues, DailyMetricWrite, DailyMetricRecord, DailyMetricRevision, DailyMetricCsvRow } from "./daily-metrics";
+export {
   AdminMenuItemSchema,
   AdminMenuCategorySchema,
   AdminMenuCategoryRevisionsSchema,

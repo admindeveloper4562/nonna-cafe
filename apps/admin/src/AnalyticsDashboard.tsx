@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import type { AnalyticsFunnelReport } from "../../../packages/contracts/src";
+import type { AdminSession, AnalyticsFunnelReport } from "../../../packages/contracts/src";
 import { getAnalyticsFunnel } from "../../../src/client/analytics-reports-api";
 import { PublicApiError } from "../../../src/client/public-api";
+import { DailyMetricsManagement } from "./DailyMetricsManagement";
 import "./analytics-dashboard.css";
 
 type Scope = "synthetic" | "actual";
 
-export function AnalyticsDashboard() {
+export function AnalyticsDashboard({ session }: { session: AdminSession }) {
   const initial = initialPeriod();
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
@@ -29,6 +30,7 @@ export function AnalyticsDashboard() {
   }, [applied]);
 
   const data = report?.[scope];
+  const financial = report?.financials[scope];
   return (
     <section className="admin-view analytics-dashboard" aria-busy={loading}>
       <header className="admin-page-heading">
@@ -84,16 +86,34 @@ export function AnalyticsDashboard() {
           <section className="analytics-block analytics-outcomes" aria-labelledby="analytics-outcomes-title">
             <div><p className="admin-kicker">03 · VERIFIED OPERATIONS</p><h2 id="analytics-outcomes-title">การใช้คูปองและข้อมูลการเงิน</h2></div>
             <Metric label="การแลกใช้คูปอง" value={data.redemptions} note="ระเบียนแลกใช้ที่บันทึกโดยพนักงานในช่วงนี้ · ยังไม่ผูกเป็นรายได้" />
-            <div className="analytics-unavailable"><strong>ธุรกรรมและรายได้ยังไม่มีข้อมูล</strong><p>ยังไม่มีระเบียนการเงินรายวันที่อนุมัติให้ใช้คำนวณ (BI-003) จึงแสดงเป็นข้อมูลที่ยังไม่มี ไม่ใช่ศูนย์</p></div>
+            {financial?.status === "restricted" ? <div className="analytics-unavailable"><strong>ไม่มีสิทธิ์ดูข้อมูลการเงิน</strong><p>ข้อมูลรายได้และค่าใช้จ่ายสงวนไว้สำหรับบัญชีผู้จัดการและเจ้าของร้าน</p></div> : financial?.status === "unavailable" ?
+              <div className="analytics-unavailable"><strong>ยังไม่มีข้อมูลการเงินที่อนุมัติ</strong><p>ข้อมูลที่ไม่มีต้องคงเป็นค่าว่าง ไม่ใช่ศูนย์</p></div> : financial && <div className="analytics-financials">
+                <p className="analytics-note">{financial.status === "complete" ? "มีข้อมูลที่อนุมัติครบทุกวันในช่วงนี้" : `ยอดเป็นผลรวมเฉพาะวันที่มีข้อมูล: ${financial.recordDays}/${financial.periodDays} วัน · actual ต้องตรวจสอบและอนุมัติก่อน`}</p>
+                <div className="analytics-metrics analytics-metrics--four">
+                  <FinancialMetric label="รายได้รวม" value={financial.revenueSatang} note={`${financial.revenueDays}/${financial.periodDays} วันที่มีข้อมูล`} />
+                  <FinancialCountMetric label="ธุรกรรม" value={financial.transactionCount} note={`${financial.transactionDays}/${financial.periodDays} วันที่มีข้อมูล`} />
+                  <FinancialCountMetric label="ลูกค้า" value={financial.guestCount} note={`${financial.guestDays}/${financial.periodDays} วันที่มีข้อมูล`} />
+                  <FinancialMetric label="ค่าใช้จ่ายการตลาด" value={financial.adCostSatang} note={`${financial.marketingCostDays}/${financial.periodDays} วันที่มีข้อมูล`} />
+                </div>
+              </div>}
           </section>
         </>
       )}
+      <DailyMetricsManagement session={session} />
     </section>
   );
 }
 
 function Metric({ label, value, note }: { label: string; value: number; note: string }) {
   return <article className="analytics-metric"><span>{label}</span><strong>{value.toLocaleString("th-TH")}</strong><small>{note}</small></article>;
+}
+
+function FinancialMetric({ label, value, note }: { label: string; value: number | null; note: string }) {
+  return <article className="analytics-metric"><span>{label}</span><strong>{value === null ? "ไม่ทราบ" : new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(value / 100)}</strong><small>{note}</small></article>;
+}
+
+function FinancialCountMetric({ label, value, note }: { label: string; value: number | null; note: string }) {
+  return <article className="analytics-metric"><span>{label}</span><strong>{value === null ? "ไม่ทราบ" : value.toLocaleString("th-TH")}</strong><small>{note}</small></article>;
 }
 
 function formatRate(value: number | null) {

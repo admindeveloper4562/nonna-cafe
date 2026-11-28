@@ -149,7 +149,7 @@ export function AdminApp() {
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
           {section === "Content Calendar" && (can(session, "campaigns:read") ? <ContentCalendar session={session} /> : <RestrictedSection name="Content Calendar" />)}
           {section === "Content Studio" && (can(session, "campaigns:read") ? <ContentCalendar session={session} mode="studio" /> : <RestrictedSection name="Content Studio" />)}
-          {section === "Analytics" && (can(session, "analytics:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดข้อมูลวิเคราะห์…</main>}><AnalyticsDashboard /></Suspense> : <RestrictedSection name="Analytics" />)}
+          {section === "Analytics" && (can(session, "analytics:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดข้อมูลวิเคราะห์…</main>}><AnalyticsDashboard session={session} /></Suspense> : <RestrictedSection name="Analytics" />)}
           {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
           {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}

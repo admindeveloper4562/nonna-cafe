@@ -19,6 +19,8 @@
 .analytics-metric > strong { color: #263b2a; font-family: "Cormorant Garamond", Georgia, serif; font-size: 2rem; font-weight: 600; line-height: 1; }
 .analytics-metric > small { color: #687163; font-size: .68rem; line-height: 1.45; }
 .analytics-outcomes { display: grid; grid-template-columns: minmax(12rem, .7fr) minmax(11rem, .65fr) minmax(18rem, 1.65fr); align-items: center; gap: .8rem; }
+.analytics-financials { grid-column: 1 / -1; min-width: 0; }
+.analytics-financials .analytics-note { margin: 0 0 .7rem; }
 .analytics-unavailable { padding: .9rem; border-left: 3px solid #d8ac66; color: #544b3b; background: rgb(216 172 102 / 13%); }
 .analytics-unavailable p { margin: .3rem 0 0; font-size: .72rem; line-height: 1.5; }
 .analytics-dashboard :focus-visible { outline: 3px solid #d8ac66; outline-offset: 3px; }
