@@ -155,6 +155,13 @@ employeesAdminApi.patch("/admin/employees/:id", async (context) => {
     .bind(crypto.randomUUID(), actor.user.id, classificationChanged ? "employee.classification.changed" : "employee.updated",
       id, context.get("requestId"), now, JSON.stringify({ revision: parsed.data.expectedRevision + 1, classification: parsed.data.classification }),
       id, parsed.data.expectedRevision + 1, nextEmployeeId));
+  const employmentAccessRevoked = ["resigned", "suspended"].includes(parsed.data.employmentStatus)
+    || parsed.data.classification !== current.classification;
+  if (employmentAccessRevoked) {
+    statements.push(context.env.DB!.prepare(`UPDATE sessions SET revoked_at = ? WHERE revoked_at IS NULL AND user_id =
+      (SELECT user_id FROM employee_records WHERE id = ? AND revision = ? AND employee_id = ?)`)
+      .bind(now, id, parsed.data.expectedRevision + 1, nextEmployeeId));
+  }
   let result;
   try { result = await context.env.DB!.batch(statements); }
   catch { return apiFailure(context, "CONFLICT", "An employee already uses that email or the employee revision changed.", 409); }

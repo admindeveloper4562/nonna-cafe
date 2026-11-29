@@ -20,6 +20,7 @@ function environment(role: string, sources: Sources = {}) {
               : sql.includes("FROM reservation_requests") ? sources.reservations ?? []
                 : sql.includes("FROM daily_metrics") ? sources.metrics ?? [] : sources.redemptions ?? [] };
           },
+          run: async () => ({ meta: { changes: 1 } }),
         };
       } };
     },

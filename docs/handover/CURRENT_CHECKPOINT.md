@@ -1,34 +1,33 @@
 # Current checkpoint
 
-Document version: 0.1.0
-Updated: 2026-11-29
+Updated: 2026-11-30
 
-## Synchronization in progress
+## Repository and integration
 
-- Repository: `admindeveloper4562/nonna-cafe` (public); authenticated GitHub identity verified as `admindeveloper4562`.
-- Integration branch: `feature/RMS-local-cloud-integration`.
-- Fetched `develop` base: `4df8f93bcb091b990b8d466ea84380cb3b55031f`.
-- Preserved local RMS source: `feature/SPEC-001-v0.2.0-sync` at `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`.
-- PRs #1–#3 are merged. PR #3's terminal-status retention correction is inherited from `develop`; it is not replayed.
-- The local merge commit is `86ab2943094c3bbc28ef2748836178c4e62b76d8` (tree `fe0823aea888b26841e9c3b81c81336d974c71b9`), with parents `4df8f93bcb091b990b8d466ea84380cb3b55031f` and `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`.
-- Local `npm run check`, `npm run verify:baseline` and `npm run ops:recovery:verify` passed on this source commit. No synchronization PR or hosted check for this candidate exists yet.
+- Repository: `admindeveloper4562/nonna-cafe`; active cloud integration branch: `feature/CLOUD-001-postmerge-followup` (PR #4 update).
+- Latest develop: `daa16f8f99abd68d42791b0ea27f4adb8ad97d82` (merged PR #5). Published PR #4 head: `e8bf91126e96e72fd4521ff8eac3362ac23df08a`, following focused auth test commit `393a7f1f45d2f3608760c74e9621e5b0d8a6470d` and integration merge commit `75b7d28e4666a2351360127f49b69de07571a0a8`; the current evidence updates are published; exact-head CI remains pending.
+- PR #2 and PR #3 are merged. PR #5 integrates the sanitized v0.2.0 specification and local RMS slices, including migrations 0024–0034.
+- PR #4 is open, draft and mergeable; its previous head passed quality run 46278903436 and baseline run 46278903466. The published head awaits exact-head CI.
+- The exact employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` are exact ancestors of local merge commit `75b7d28e4666a2351360127f49b69de07571a0a8`; test commit `393a7f1f45d2f3608760c74e9621e5b0d8a6470d` adds boundary coverage, and `51c15984410c7b419085a7a7c84503600a2f1cda` makes the WebKit apt helper's host cleanup hooks reproducibly inert. These commits are published through existing PR #4 at head `e8bf91126e96e72fd4521ff8eac3362ac23df08a`. The local Codex CLI is retired; Codex Cloud is the active development environment. No force-push or history rewrite has been used.
 
-## Included implementation
+## Cloud acceptance and staging
 
-The integration candidate adds sanitized specification v0.2.0, local RMS implementation slices, migrations 0024–0034, synthetic employee/menu-routing/RMS fixtures, and semantic reconciliation of the cloud and local task registries. Existing cloud setup, handover scripts, staging-preview configuration and PR #2/#3 evidence remain inherited from `develop`.
+- This task observed restricted outbound policy enforced: allowed `registry.npmjs.org` returned HTTP 200; the proxy denied an unlisted `example.org` CONNECT with HTTP 403. No credentials were sent. GitHub API identity and Cloudflare account-scoped D1/Worker inventory reads, Wrangler D1 migration listing and R2 inventory succeeded without printing credentials. `/user/tokens/verify` separately returned 401.
+- CLOUD-001 remains open pending publisher/editor confirmation of owner-private visibility and published setup/start values. Setup commands are documented in `docs/handover/CODEX_CLOUD.md`.
+- The staging GitHub job 46276632626 stopped at its credential guard with both values empty. Logs confirm the CI caller omitted named forwarding and the reusable workflow lacked required secret declarations. The published PR #4 head declares and forwards only the two Cloudflare values and emits presence-only status; exact-head hosted verification has not run. Fresh read-only checks confirm the staging D1 exists with the configured ID and 34 migrations pending, all three staging R2 buckets exist, no `nonna` Worker script exists, and no Preview URL exists. No remote writes or production changes occurred.
+- The reproducible WebKit dependency workaround is `scripts/cloud-webkit-bundle-deps.sh`. It downloads and extracts Debian packages to ignored task-local cache without system installation. Re-run in this task passed one WebKit cross-browser test.
 
-The registry is version 0.2.28 with 97 unique task IDs: 70 complete, 14 in progress and 13 not started. Local milestones 0.2.0–0.8.0 remain qualified. Milestones 0.9.0 and 0.10.0–0.14.0 are not qualified by this synchronization. Application version remains 0.1.0, unreleased.
+## Preserved qualification evidence
 
-## Qualification and gates
+The prior clean-checkout evidence remains: 56 unit tests, 35 Playwright tests (Chromium, Firefox and WebKit), 23 migrations, four R2 objects restored byte-for-byte, lint, TypeScript and application build. This full suite was not repeated in this task. Current task checks: four auth unit tests passed; targeted ESLint and TypeScript passed; both specification verifiers and release-manifest validation passed; `bash scripts/cloud-preflight.sh` passed; `npm run dev -- --host 127.0.0.1 --port 5179 --strictPort` returned HTTP 200; replayed WebKit smoke passed (1 test, 33.2 seconds). The focused auth tests are in commit `393a7f1f45d2f3608760c74e9621e5b0d8a6470d`; apt-hook fix is in `51c15984410c7b419085a7a7c84503600a2f1cda`. This is separate from the latest integrated hosted checkpoint, which previously passed 60 unit and 43 Playwright tests with a 34-migration synthetic recovery drill and eight hashed backup files; see the exact source IDs in the Phase 8 evidence section.
 
-The combined `npm run check` passed: both specification baselines, release/media manifests, lint, Worker types, TypeScript, 60 unit tests and 43 Playwright tests, followed by the production build. The initial run exposed shared synthetic account state leakage; `users.spec.ts` now restores fixture roles/status, and the suite passed on this commit.
+## RMS implementation
 
-The isolated synthetic recovery verification passed with 34 migrations, 8 hashed backup files, D1 integrity checks and 4 local synthetic R2 objects. A disposable SQLite compatibility upgrade from 0023 through 0034 passed with clean foreign-key checks; it is not D1-specific upgrade evidence. The E2E harness applies migrations 0001–0034. No remote database has been migrated by this integration task.
+- Existing develop implementation includes employee roster/classification, S/R/C/M/O identifiers and retained history, revisioned settings, and RMS modules through fulfillment. Migrations 0024–0034 are the current source checkpoint.
+- This task adds a 12-hour absolute session age, 30-minute idle expiry, and revocation of linked sessions on employee classification change or suspension/resignation.
+- No migration was added. RMS-01/EMP-002 remains partial: protected PIN enrollment, failed-attempt lockout, three-session cap, access recovery and complete lifecycle acceptance remain.
+- RMS-02 reuses `settings_revisions`; full operational categories and persisted readiness/masked provider status remain incomplete.
 
-The repository's `develop` push workflow can apply migrations to the isolated staging D1 and deploy a health-only Worker Preview after PR merge. This is separate from production. PR checks and any staging-preview execution must be recorded independently; staging application/security, owner acceptance, physical iPad and production release gates remain open.
+## Next task
 
-## Next operation
-
-Finish the publication-safety review, push this branch, open/update its PR into `develop`, and merge only after applicable checks pass. A merge to `develop` invokes the existing protected staging workflow, which applies staging migrations and deploys a health-only Preview; record its result separately from CI. After merge, record the exact remote `develop` SHA and actual hosted run results here. No production deployment is authorized.
-
-See [the local/cloud synchronization protocol](LOCAL_CLOUD_SYNC.md), [task registry](../implementation/tasks.json), [migration inventory](../implementation/MIGRATIONS.md), [verification evidence](../implementation/EVIDENCE.md) and [blockers](../implementation/BLOCKERS.md).
+Complete and verify PR #4 exact-head checks, mark it ready and merge under existing authorization. Verify the post-merge staging job receives credentials and deploys only the isolated health-only Preview. Then implement protected synthetic employee PIN enrollment and recovery with the approved setup window, confirmation, failed-attempt cooldown and three-session limit; add focused tests. Continue CFG-001/CFG-002 after this dependency-ready auth slice. Keep production deployment prohibited absent explicit owner approval.

@@ -67,4 +67,4 @@ Provider-native encrypted backups, scheduled retention, separate backup credenti
 
 ## Cloud migration inventory
 
-The local candidate applies migrations `0001`–`0023` and seven synthetic fixture files. The staging Preview workflow derives a staging-only D1 migration config from the validated Preview binding. It applies the checked-in schema sequence without fixtures. Use the [Cloudflare handover](../handover/PROVIDER_SETUP.md) for staging evidence and keep production migration and recovery authorization separate.
+The local candidate applies the checked-in migration sequence and seven synthetic fixture files. The develop branch contains migrations 0001–0034, including RMS additions 0024–0034. Read-only staging inventory reports all 34 pending; no remote staging migration has been applied by the failed deployment jobs. The staging Preview workflow derives a staging-only D1 migration config from the validated Preview binding. It applies the checked-in schema sequence without fixtures. Use the [Cloudflare handover](../handover/PROVIDER_SETUP.md) for staging evidence and keep production migration and recovery authorization separate.

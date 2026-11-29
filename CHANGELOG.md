@@ -1,14 +1,32 @@
 # Changelog
 
-Document version: 0.2.28
+Document version: 0.2.31
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Cloud-only continuation and staging workflow correction
+
+- Published the exact EMP-002 session-boundary commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` in the existing PR #4 history; no source reimplementation or force-push was used.
+- Adopted Codex Cloud as the sole active development environment; the prior local/cloud sync protocol now records cloud-only ownership while retaining historical evidence.
+- Corrected the staging reusable-workflow contract to explicitly declare and forward only `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; added presence-only diagnostics. The fix awaits exact-head CI and post-merge deployment verification.
+- Previous staging run 46276632626 failed its credential guard with both values empty and made no remote writes. No staging deployment success is claimed.
+
+### Phase 8 post-merge cloud and RMS continuation
+
+- PR #5 merged the RMS source into `develop` at `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`; hosted quality and frozen-specification verification passed on the merge commit.
+- The restricted environment status is current and enforced; allowlisted npm access, blocked unlisted egress and scoped GitHub/Cloudflare reads were verified without printing credential values.
+- The staging gate passed, but deployment stopped before migrations or Worker creation because GitHub Actions received empty Cloudflare values. Fresh read-only staging inventory confirms all 34 migrations pending, all three staging R2 buckets present, and no `nonna` Worker script or Preview URL. The configured D1 ID matches the existing staging database.
+- Reusable Cloud setup was exercised with a passing preflight and a local `npm run dev` HTTP 200. Owner-private publication and exact editor setup/start values remain publisher-side checks.
+- Added focused tests for the preserved 12-hour/30-minute employee-session boundaries and activity refresh; 4 auth unit tests passed with targeted lint and TypeScript checks.
+- Replayed the WebKit dependency workaround after isolating task-local apt state and disabling host cleanup hooks; one focused WebKit cross-browser test passed.
+- CLOUD-001 remains open: exact-head CI, protected staging Preview evidence, and publisher-side confirmation of owner-private visibility and published setup/start values are pending.
+- Continued milestone 0.10.0 work from the actual merged source. No production resource or provider service was modified.
 
 ### Phase 8 local/cloud RMS synchronization
 
 - Reconciled the local RMS source with fetched `develop`, preserving merged cloud and privacy changes and all migrations through 0034.
 - Merged 97 task records by ID and recorded actual RMS implementation slices separately from remaining acceptance criteria.
-- Fixed E2E fixture leakage by restoring synthetic user roles after user-management tests. The combined local composite passed at `86ab2943094c3bbc28ef2748836178c4e62b76d8` (60 unit tests, 43 browser tests and build); hosted integration checks remain pending.
+- Fixed E2E fixture leakage by restoring synthetic user roles after user-management tests. The combined local composite passed at `86ab2943094c3bbc28ef2748836178c4e62b76d8` (60 unit tests, 43 browser tests and build); PR #5 merged after hosted quality/baseline success.
 
 ### Cloud acceptance follow-up
 
@@ -21,7 +39,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 - Added the sanitized, checksummed v0.2.0 specification rendition and version-aware verification while preserving the immutable v0.1.0 files and verifier.
 - Preserved local RMS implementation across migrations 0024–0034 and employee, settings, layout, dining, QR ordering, kitchen, beverages and food fulfillment modules. These are implementation slices; milestones 0.10.0–0.14.0 remain unqualified.
 - PR #3's terminal-status retention correction is inherited from `develop`; its migration, tests and privacy decisions remain in the integrated cloud history.
-- The local implementation is checkpointed at `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`; integration based on the current `develop` checkpoint is still under qualification. Application 0.1.0 remains unreleased.
+- The local implementation is checkpointed at `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`; PR #5 later merged it to `develop` with hosted quality/baseline checks passing. Application 0.1.0 remains unreleased.
 
 ### Phase 7 — privacy engineering and cloud handover, 0.9.0 still not qualified
 

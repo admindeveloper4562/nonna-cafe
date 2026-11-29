@@ -1,9 +1,9 @@
 # D1 migration inventory
 
 Document version: 0.1.0
-Updated: 2026-11-29
+Updated: 2026-11-30
 
-The repository contains 34 additive SQL migrations numbered consecutively from 0001 through 0034. Migrations 0001–0023 are the existing public platform, marketing, reservation and privacy history. Migrations 0024–0034 are local RMS additions; no remote database was changed. The E2E harness applies the full ordered set to an isolated synthetic D1 database. Upgrade-from-0023 qualification is tracked separately and must not be inferred from fresh initialization.
+The repository contains 34 additive SQL migrations numbered consecutively from 0001 through 0034. Migrations 0001–0023 are the existing public platform, marketing, reservation and privacy history. Migrations 0024–0034 are merged RMS additions in `develop`. The E2E harness applies the full ordered set to an isolated synthetic D1 database. Read-only staging inventory reports 0001–0034 pending; no remote database migration has been applied. Upgrade-from-0023 SQLite compatibility evidence is not D1-specific qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -30,17 +30,17 @@ The repository contains 34 additive SQL migrations numbered consecutively from 0
 | 0021 | `0021_campaign_attribution.sql` | Existing pre-RMS schema; preserved from prior checkpoint; Existing migration; preserved unchanged |
 | 0022 | `0022_reservation_source_notice.sql` | Existing pre-RMS schema; preserved from prior checkpoint; Existing migration; preserved unchanged |
 | 0023 | `0023_privacy_controls.sql` | Existing pre-RMS schema; preserved from prior checkpoint; Existing migration; preserved unchanged |
-| 0024 | `0024_employee_roster.sql` | Employee ID sequences, roster and display-ID history; RMS extension; isolated local qualification only |
-| 0025 | `0025_settings_capability.sql` | Settings capabilities; RMS extension; isolated local qualification only |
-| 0026 | `0026_dining_tables.sql` | Dining tables and compatibility; RMS extension; isolated local qualification only |
-| 0027 | `0027_table_operations.sql` | Guarded table operations; RMS extension; isolated local qualification only |
-| 0028 | `0028_dining_sessions.sql` | Dining sessions and table allocations; RMS extension; isolated local qualification only |
-| 0029 | `0029_dining_session_moves.sql` | Compare-and-swap session moves; RMS extension; isolated local qualification only |
-| 0030 | `0030_guest_device_sessions.sql` | Guest device sessions; RMS extension; isolated local qualification only |
-| 0031 | `0031_dining_session_close.sql` | Dining-session close and cleaning transitions; RMS extension; isolated local qualification only |
-| 0032 | `0032_shared_orders.sql` | Shared orders and item snapshots; RMS extension; isolated local qualification only |
-| 0033 | `0033_order_preparation_events.sql` | Audited order-preparation events; RMS extension; isolated local qualification only |
-| 0034 | `0034_food_fulfillment.sql` | Food fulfillment and fulfillment events; RMS extension; isolated local qualification only |
+| 0024 | `0024_employee_roster.sql` | Employee ID sequences, roster and display-ID history; RMS extension; merged in develop, isolated local qualification only |
+| 0025 | `0025_settings_capability.sql` | Settings capabilities; RMS extension; merged in develop, isolated local qualification only |
+| 0026 | `0026_dining_tables.sql` | Dining tables and compatibility; RMS extension; merged in develop, isolated local qualification only |
+| 0027 | `0027_table_operations.sql` | Guarded table operations; RMS extension; merged in develop, isolated local qualification only |
+| 0028 | `0028_dining_sessions.sql` | Dining sessions and table allocations; RMS extension; merged in develop, isolated local qualification only |
+| 0029 | `0029_dining_session_moves.sql` | Compare-and-swap session moves; RMS extension; merged in develop, isolated local qualification only |
+| 0030 | `0030_guest_device_sessions.sql` | Guest device sessions; RMS extension; merged in develop, isolated local qualification only |
+| 0031 | `0031_dining_session_close.sql` | Dining-session close and cleaning transitions; RMS extension; merged in develop, isolated local qualification only |
+| 0032 | `0032_shared_orders.sql` | Shared orders and item snapshots; RMS extension; merged in develop, isolated local qualification only |
+| 0033 | `0033_order_preparation_events.sql` | Audited order-preparation events; RMS extension; merged in develop, isolated local qualification only |
+| 0034 | `0034_food_fulfillment.sql` | Food fulfillment and fulfillment events; RMS extension; merged in develop, isolated local qualification only |
 
 ## Fixture order
 

@@ -32,6 +32,7 @@ function setup(role: string, rows: Rows = {}) {
             if (sql.includes("FROM daily_metrics")) return { results: rows.financials ?? [] };
             return { results: [] };
           },
+          run: async () => ({ meta: { changes: 1 } }),
         };
       } };
     },

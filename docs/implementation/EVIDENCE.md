@@ -1,7 +1,7 @@
 # Verification evidence
 
-Document version: 0.2.27
-Updated: 2026-11-29
+Document version: 0.2.30
+Updated: 2026-11-30
 
 ## Phase 5 local 0.7.0 and BI-005–007 verification
 
@@ -227,3 +227,32 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - Migration inventory is 0001–0034. A disposable SQLite compatibility upgrade from 0023 to 0034 and foreign-key check passed; this is not a substitute for a D1-specific upgrade test. No remote database was migrated.
 - The integrated code includes the RMS slices itemized in `tasks.json`: employee roster/ID history, configuration permissions, zones/tables, dining sessions and movement, permanent QR session resolution, shared order creation, kitchen/beverage queues, fulfillment and cleaning guards. Tasks with remaining acceptance criteria stay in progress; 0.10.0–0.14.0 are not qualified.
 - Publication review found 104 changed text paths and no binary payloads or credential-like values; frozen `docs/baseline/0.1.0/` is unchanged. The public GitHub branch/PR and hosted checks for this candidate remain pending. A later merge to `develop` triggers the protected staging-only D1 migration and health Preview workflow; production is not authorized.
+
+
+## Cloud-only synchronization and staging secret handoff — 2026-11-30
+
+- `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. PRs #1, #2, #3 and #5 are merged. Existing PR #4 is open, draft and mergeable at prior head `bf72aa185da61ab3d3c869f2f674f5a2322f049d`; its prior engineering run 46278903436 and frozen-baseline run 46278903466 passed. The combined candidate merge commit is `75b7d28e4666a2351360127f49b69de07571a0a8`; its current published PR #4 head is `e8bf91126e96e72fd4521ff8eac3362ac23df08a`, awaiting exact-head CI.
+- Preserved employee-session commits: `52e97496367bc24e3669a057c79ec5c14db5d758` enforces a 12-hour maximum and 30-minute idle expiry; `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` adds linked-session revocation on classification changes and suspension/resignation, plus task/evidence updates. These exact commits are ancestors of merge commit `75b7d28e4666a2351360127f49b69de07571a0a8` and will be published through PR #4; they were not reimplemented.
+- Job logs for staging run 46276632626 show `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` empty at the guard; no Wrangler migration or preview command ran, and smoke was skipped. Source diagnosis: `.github/workflows/ci.yml` called the reusable workflow without named secrets, and `.github/workflows/staging-preview.yml` did not declare its required `workflow_call.secrets`.
+- The candidate maps only those two named secrets in the caller, declares them required in the reusable workflow, retains the deploy job's `staging` environment and develop-only condition, and prints only `present`/`missing` before any remote write. This follows GitHub's [reusable workflow secrets guidance](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow). Exact-head CI and the post-merge staging deployment are required proof; the correction is not yet marked verified.
+- Codex Cloud is the sole active implementation environment. The local Codex CLI is retired; previous local history, testing and recovery artifacts remain accurately labeled historical evidence. No staging/production resources have been modified by this candidate.
+
+## Fresh NONNA-Development acceptance and staging inventory — 2026-11-30
+
+- Managed environment status is current at revision 1 and reports `restricted`/`enforced` egress. The credential-free allowed registry request returned HTTP 200. The outbound proxy denied the harmless unlisted `example.org` CONNECT with HTTP 403; curl reported 000 because the TLS tunnel was rejected. No credentials were sent with either request.
+- GitHub API authentication succeeded (`/user` returned the authenticated identity). Cloudflare account-scoped D1 and Worker inventory reads returned HTTP 200; Wrangler remote D1 migration listing and R2 bucket inventory also succeeded without displaying credentials. `/user/tokens/verify` returned HTTP 401, while the intended scoped reads succeeded.
+- The configured staging D1 exists and matches its configured identifier. Wrangler reports migrations 0001–0034 pending. All three configured staging R2 buckets exist. No `nonna` Worker script or Preview URL exists. No Cloudflare write or production action occurred.
+- Setup/start procedures are recorded in `docs/handover/CODEX_CLOUD.md`; setup-related shell scripts pass syntax checks, `bash scripts/cloud-preflight.sh` passed, and `npm run dev -- --host 127.0.0.1 --port 5179 --strictPort` returned HTTP 200. Wrangler 4.168.0 supports the configured `preview` command and options. Exact publisher-side setup/start editor values and owner-private visibility remain unavailable to runtime inspection.
+- Added focused synthetic session tests for the 12-hour absolute limit, 30-minute idle limit and activity refresh. `npx vitest run tests/unit/auth.test.ts --reporter=dot` passed (4 tests); targeted ESLint and `npm run typecheck` passed. Specification verification, frozen baseline and release-manifest validation passed. The full suite was not repeated.
+- Replayed `scripts/cloud-webkit-bundle-deps.sh` after isolating apt post-update hooks under task-local configuration; the focused WebKit smoke passed (1 test, 33.2 seconds). The helper did not install system packages; only a read-permission warning for the host apt retry config remained.
+- The current PR #4 implementation/test history includes `393a7f1f45d2f3608760c74e9621e5b0d8a6470d` and the WebKit helper fix `51c15984410c7b419085a7a7c84503600a2f1cda`, following merge commit `75b7d28e4666a2351360127f49b69de07571a0a8`; exact employee-session commits are ancestors. The candidate is published at `e8bf91126e96e72fd4521ff8eac3362ac23df08a`; exact-head CI is pending. The PR's prior head passed checks 46278903436 and 46278903466.
+
+
+## Current candidate and fresh task verification — 2026-11-30
+
+- Candidate branch `feature/CLOUD-001-postmerge-followup` is published at commit `e8bf91126e96e72fd4521ff8eac3362ac23df08a`, with exact employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` preserved as ancestors. Latest integrated develop remains `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`.
+- The current task verified `restricted`/`enforced` egress: allowed `registry.npmjs.org` returned 200 and harmless unlisted `example.org` was denied by proxy HTTP 403 without credentials. GitHub identity and scoped Cloudflare resource operations succeeded without outputting credential values.
+- Staging D1 ID matches configuration; all 34 migrations are pending; all three staging R2 buckets exist. There is no Worker named `nonna` or Preview URL. No staging writes or production changes occurred.
+- `bash scripts/cloud-preflight.sh` passed; the documented Vite development command returned HTTP 200. Four auth tests, targeted ESLint, TypeScript, specification verification, frozen-baseline verification and release-manifest validation passed. `scripts/cloud-webkit-bundle-deps.sh` replayed with task-local apt configuration and the focused WebKit cross-browser test passed (1 test).
+- The previous clean-checkout result of 56 unit/35 Playwright tests, 23 migrations, and four byte-restored R2 objects remains preserved. Separate latest integrated hosted evidence at exact earlier source checkpoint `86ab2943094c3bbc28ef2748836178c4e62b76d8` records 60 unit/43 Playwright tests and 34-migration synthetic recovery with eight hashed backup files and four R2 objects. No full suite was repeated for this focused task.
+- PR #4 exact-head hosted checks and post-merge staging deployment remain pending.
