@@ -6,7 +6,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 
 ### Cloud-only continuation and staging workflow correction
 
-- Preserved the exact EMP-002 session-boundary and documentation commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` for publication in the existing PR #4 history.
+- Published the exact EMP-002 session-boundary commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` in the existing PR #4 history; no source reimplementation or force-push was used.
 - Adopted Codex Cloud as the sole active development environment; the prior local/cloud sync protocol now records cloud-only ownership while retaining historical evidence.
 - Corrected the staging reusable-workflow contract to explicitly declare and forward only `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; added presence-only diagnostics. The fix awaits exact-head CI and post-merge deployment verification.
 - Previous staging run 46276632626 failed its credential guard with both values empty and made no remote writes. No staging deployment success is claimed.
