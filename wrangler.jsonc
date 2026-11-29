@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nonna-cafe",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-11-27",
+  "upload_source_maps": true,
+  "vars": {
+    "APP_ENV": "development",
+    "ANALYTICS_ENABLED": "true",
+    "ANALYTICS_RATE_LIMIT": "60",
+    "ANALYTICS_RETENTION_DAYS": "90",
+    "DEV_AUTH_ENABLED": "true",
+    "RESERVATIONS_ENABLED": "true",
+    "RESERVATION_TOKEN_SECRET": "nonna-local-synthetic-reservation-token-key-v1",
+    "PUBLIC_ORIGIN": "",
+    "MEDIA_PUBLISHING_ENABLED": "true"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nonna-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "nonna-media-local"
+    }
+  ],
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/healthz", "/media/*", "/r/*"]
+  },
+  "env": {
+    "staging": {
+      "name": "nonna-cafe-staging",
+      "vars": {
+        "APP_ENV": "staging",
+        "ANALYTICS_ENABLED": "false",
+        "ANALYTICS_RATE_LIMIT": "60",
+        "ANALYTICS_RETENTION_DAYS": "90",
+        "DEV_AUTH_ENABLED": "false",
+        "RESERVATIONS_ENABLED": "false",
+        "PUBLIC_ORIGIN": "",
+        "MEDIA_PUBLISHING_ENABLED": "false"
+      }
+    },
+    "production": {
+      "name": "nonna-cafe-production",
+      "vars": {
+        "APP_ENV": "production",
+        "ANALYTICS_ENABLED": "false",
+        "ANALYTICS_RATE_LIMIT": "60",
+        "ANALYTICS_RETENTION_DAYS": "90",
+        "DEV_AUTH_ENABLED": "false",
+        "RESERVATIONS_ENABLED": "false",
+        "PUBLIC_ORIGIN": "",
+        "MEDIA_PUBLISHING_ENABLED": "false"
+      }
+    }
+  }
+}

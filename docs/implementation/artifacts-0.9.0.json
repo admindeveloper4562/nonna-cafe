@@ -1,0 +1,338 @@
+{
+  "documentVersion": "0.1.1",
+  "applicationVersion": "0.1.0",
+  "candidateMilestone": "0.9.0",
+  "candidateStatus": "local candidate prepared; not qualified",
+  "source": {
+    "branch": "feature/INIT-001-engineering-foundation",
+    "commit": "22164048dc1868a73a89736faabee25de9fa6f2a"
+  },
+  "specificationBaseline": {
+    "version": "0.1.0",
+    "commit": "a51150f149b158ae857364906bae95f30040082e",
+    "sha256ManifestSha256": "dce16a90eb4de86f07f4107500ce534043a9e1ea7f0c6ce5460721dcdd97ac89"
+  },
+  "build": {
+    "command": "npm run build",
+    "checkedBy": "npm run check",
+    "exitCode": 0,
+    "publicEntry": {
+      "minifiedKB": 340.27,
+      "gzipKB": 97.75
+    },
+    "admin": {
+      "minifiedKB": 323.95,
+      "gzipKB": 66.48
+    },
+    "staff": {
+      "minifiedKB": 16.94,
+      "gzipKB": 4.63
+    },
+    "analyticsLazy": {
+      "minifiedKB": 470.89,
+      "gzipKB": 129.21
+    },
+    "worker": {
+      "minifiedKB": 908.81,
+      "gzipKB": 170.81
+    },
+    "artifactCount": 41,
+    "artifacts": [
+      {
+        "path": "dist/client/_headers",
+        "bytes": 397,
+        "sha256": "e0f02e376fdd01a277598162964fa9e2eabcfd0858ca19fdf040b75ff39c0683"
+      },
+      {
+        "path": "dist/client/.assetsignore",
+        "bytes": 24,
+        "sha256": "4f83140d5f4293ab55bd1207327e995c83258f1e7d3145b1b5d7a3d17fdfe0a7"
+      },
+      {
+        "path": "dist/client/assets/AdminApp-Bpsg4wx7.js",
+        "bytes": 323959,
+        "sha256": "8da83c326ca5d9ee249a046c21fbb4627df54b23a68a567b3e0a4197ba247280"
+      },
+      {
+        "path": "dist/client/assets/AdminApp-BVKyYbGO.css",
+        "bytes": 52633,
+        "sha256": "3d8b3f7f0fbc941a2debcd42306d512b4f688418e072c74169bd891bdb3a6f12"
+      },
+      {
+        "path": "dist/client/assets/analytics-Cm1uzzwa.js",
+        "bytes": 51,
+        "sha256": "4ff506f350b850e0c3b11ae21fa42a138e9189ccbe0f7abfad5a6326a3e39ba2"
+      },
+      {
+        "path": "dist/client/assets/AnalyticsDashboard-CUWde1rF.js",
+        "bytes": 470898,
+        "sha256": "3a977f70045dc11477841d86f228b37920b253810fda37590f1efd21db49fc09"
+      },
+      {
+        "path": "dist/client/assets/AnalyticsDashboard-Dme5l3B1.css",
+        "bytes": 12298,
+        "sha256": "b2df4390eb8404595857bafdee883ff2512b81636770d376609dc2b8a7c2511c"
+      },
+      {
+        "path": "dist/client/assets/AnalyticsPageView-C7qmcX6s.js",
+        "bytes": 391,
+        "sha256": "a8e1c1eab78be9ee11be2d686be7c3fd6ea331740e22d246327c7fa6e0e4c19e"
+      },
+      {
+        "path": "dist/client/assets/browser-TBMyXl8s.js",
+        "bytes": 23456,
+        "sha256": "de1aca3019a95a3872d444de9e5349b03d0a9b0773c53b94660b44e0fdaf910b"
+      },
+      {
+        "path": "dist/client/assets/CampaignLinks-Ba_i4JRR.css",
+        "bytes": 2910,
+        "sha256": "f6d976e1af868b73c8cbb9906c5b2364a59c08b136f7a30b228d5a1d2a00be55"
+      },
+      {
+        "path": "dist/client/assets/CampaignLinks-CP9SY9Ni.js",
+        "bytes": 10087,
+        "sha256": "d992adb1e1d5d37398309db1ada41cca5db3756c000b817aac7abe4eadc119aa"
+      },
+      {
+        "path": "dist/client/assets/FeedbackPage-CvVPzt-b.js",
+        "bytes": 6530,
+        "sha256": "8c2a363cc9dba8388167872421255a5c25392e9136c5b10cbb37d14fbce2b13b"
+      },
+      {
+        "path": "dist/client/assets/index-HtoRCctC.css",
+        "bytes": 69998,
+        "sha256": "ee17aa4cff3797260ce51f9ee059c1b75b6579a4cd7b8104c3ac40006287cfb2"
+      },
+      {
+        "path": "dist/client/assets/index-sqGLWzJq.js",
+        "bytes": 340278,
+        "sha256": "1fa19e4a22a716e3114603eee4ae42a7b620e8a1a7962dafa29aad8d62458135"
+      },
+      {
+        "path": "dist/client/assets/MenuPage-4K2mqlJJ.js",
+        "bytes": 5958,
+        "sha256": "b12d66a33c480e35090ad272d54020ddfdb90486260bc37bbceca5760d31e76c"
+      },
+      {
+        "path": "dist/client/assets/MenuPage-DsMZAg6n.css",
+        "bytes": 6765,
+        "sha256": "df88b7c24dbd1dcb59167f4bdbda4e10fecd711b999e3b934a709a6bfab94361"
+      },
+      {
+        "path": "dist/client/assets/PrivacyManagement-BpiVs6eI.js",
+        "bytes": 18084,
+        "sha256": "66630ebc548a64b42d4b588dca2a187100e95ee2dbd8928c76693f6d5a2cf343"
+      },
+      {
+        "path": "dist/client/assets/PrivacyManagement-C2KS_g2Z.css",
+        "bytes": 1822,
+        "sha256": "1ac114f50264dd6fb4dab432f48faec8509e0274abc68ea529664ef868a54a58"
+      },
+      {
+        "path": "dist/client/assets/PromotionsPage-BGu0Cffr.css",
+        "bytes": 1273,
+        "sha256": "65989ad86903ee8634eb9a7e94e3183605aaaa3d894342f29994a0f03f6b042d"
+      },
+      {
+        "path": "dist/client/assets/PromotionsPage-CnXLlxZ1.js",
+        "bytes": 3727,
+        "sha256": "17872124c746d2da82c26153e5fe5efb278be825823e0de4dc86debe9066ace5"
+      },
+      {
+        "path": "dist/client/assets/public-api-DuANAOJy.js",
+        "bytes": 1076,
+        "sha256": "e42c93fb0529483cb02fc5f3f18fb2f25f8047cd1502300ee90aeb36c6040c4b"
+      },
+      {
+        "path": "dist/client/assets/PublicEditorialViews-BeXHpACB.js",
+        "bytes": 3103,
+        "sha256": "186b4d20e17eb9e6f51d86877213775b5a55a92c66394c9976cfc8df19063f62"
+      },
+      {
+        "path": "dist/client/assets/ReservationPage-CxEa-IfQ.js",
+        "bytes": 16753,
+        "sha256": "4145dc8e7f93a24c7ded38f9ab24bdaf92521fd19d8d911cd0a5eff65df598c2"
+      },
+      {
+        "path": "dist/client/assets/src-or2YEsvH.js",
+        "bytes": 131617,
+        "sha256": "a395ea5ee5ec44d0ecc6cff6c4719b22b7362a12f1adacf2e5a103e260fb142b"
+      },
+      {
+        "path": "dist/client/assets/StaffApp-RB9hnS7I.js",
+        "bytes": 16945,
+        "sha256": "e277cb16b5f923146c2d0831e26c9161fe761d5d0441923d13c8e35b0bea4f1a"
+      },
+      {
+        "path": "dist/client/assets/StaffApp-yPCSWw5V.css",
+        "bytes": 8425,
+        "sha256": "c5eac8f364917d670d597a4d66c760749ce2f16d8a9cf24a2b735492d6450e0f"
+      },
+      {
+        "path": "dist/client/assets/StatusPage-DxoSN175.js",
+        "bytes": 4423,
+        "sha256": "2c6bb851c1c06cc8e342eb617592eb3c9aaa9aa433ba90609228c5de9cb7d016"
+      },
+      {
+        "path": "dist/client/assets/SystemHealth-CYI6YhRu.js",
+        "bytes": 4337,
+        "sha256": "e7f2f97434c7554ad3df80e547881ef3f96942e7c15e634717d5e7c525896c3f"
+      },
+      {
+        "path": "dist/client/assets/vouchers-api-1rzH6Alr.js",
+        "bytes": 8873,
+        "sha256": "38a998da1c92d0c1fe83403a5ed741cc7e164f7ac9681c102fc2c4e9cb7173f6"
+      },
+      {
+        "path": "dist/client/fallback.css",
+        "bytes": 531,
+        "sha256": "64da69351fe21b55e5417b68c0c37e16a9d66a1f2c3f849f35a25bbaa96b6c32"
+      },
+      {
+        "path": "dist/client/fonts/cormorant-garamond-latin.woff2",
+        "bytes": 37640,
+        "sha256": "d80df8ff5aecd299a61549f9e29ab1ed0b9b05f4ea71d50fe978e07d5240b235"
+      },
+      {
+        "path": "dist/client/fonts/ibm-plex-sans-thai-400.woff2",
+        "bytes": 11804,
+        "sha256": "2d66381c26d32bf2a95bfe559d1a5ed5475fcdac3fa128e45a33301010d42056"
+      },
+      {
+        "path": "dist/client/fonts/ibm-plex-sans-thai-500.woff2",
+        "bytes": 11716,
+        "sha256": "7e01c133031aba4ca902d81930096f0224d83f808014c1232016b49e0a7ecff6"
+      },
+      {
+        "path": "dist/client/fonts/ibm-plex-sans-thai-600.woff2",
+        "bytes": 11804,
+        "sha256": "ea935955dc3bccb684f8fb772dbd429250dd0d3dfee9483995a3ee3456471df8"
+      },
+      {
+        "path": "dist/client/fonts/inter-latin.woff2",
+        "bytes": 48256,
+        "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+      },
+      {
+        "path": "dist/client/fonts/noto-serif-thai-latin.woff2",
+        "bytes": 36164,
+        "sha256": "2d9bafd2b21e96ef27c165012ed36a050dd7f32738fcb32066c5ed528e32fe14"
+      },
+      {
+        "path": "dist/client/fonts/noto-serif-thai-thai.woff2",
+        "bytes": 32728,
+        "sha256": "9f3427e0d6a6ed4d5d1aa4cec9d0633771f46648bcfd39f9f0f4889a446141bb"
+      },
+      {
+        "path": "dist/client/index.html",
+        "bytes": 2505,
+        "sha256": "66effd4040e99752fc08cbd35f4c1e2b2510213d54e6caa347a5d79652e0eb26"
+      },
+      {
+        "path": "dist/worker/index.js",
+        "bytes": 908812,
+        "sha256": "bbe77f96efa7daac69c586dbd5d56d48160d68434c0bfa27836b1f0bee7ca2ae"
+      },
+      {
+        "path": "dist/worker/index.js.map",
+        "bytes": 1440506,
+        "sha256": "de70f52a5dc8692d17eb03b53a8318f0b7dabdbd92673c4532abd164829158b4"
+      },
+      {
+        "path": "dist/worker/wrangler.json",
+        "bytes": 1901,
+        "sha256": "1152edf3f394f3a1ac8c798e91702f63e55b23db487a9fbd566d52beab4b0d97"
+      }
+    ],
+    "privacyManagementLazy": {
+      "minifiedKB": 18.08,
+      "gzipKB": 4.6
+    }
+  },
+  "dependencies": {
+    "node": "24.22.3",
+    "npm": "11.19.1",
+    "lockfile": "package-lock.json",
+    "lockfileSha256": "72346b619da33f049f8dc25ea3e4dda8b8307bfb5e985318020715d9b4fea618",
+    "auditCommand": "npm audit --audit-level=high",
+    "auditExitCode": 0,
+    "reportedVulnerabilities": 0,
+    "licenseInventory": {
+      "lockfileEntries": 519,
+      "installedEntries": 428,
+      "installedMissingLicenseMetadata": 0,
+      "optionalOrOtherPlatformEntriesWithoutLocalPackageJson": 91,
+      "productionDependencyEntries": 90,
+      "reviewedLicenseFamiliesInProductionTree": [],
+      "noticesForReview": [
+        "MPL-2.0",
+        "LGPL-3.0-or-later",
+        "CC-BY-4.0",
+        "BlueOak-1.0.0"
+      ],
+      "legalCompatibilityReview": "engineering distribution review recorded; legal compatibility not established"
+    }
+  },
+  "qualification": {
+    "compositeCommand": "npm run check",
+    "exitCode": null,
+    "baselineDocuments": 12,
+    "unitTests": {
+      "result": "pending final composite; prior 56 passed at 451b801451600a45a5da4337a0f7ed7703ae17ae",
+      "files": 20,
+      "passed": null,
+      "failed": null
+    },
+    "browserTests": {
+      "result": "pending final composite; prior 35 passed at 451b801451600a45a5da4337a0f7ed7703ae17ae and focused audit-redaction workflow passed at 22164048dc1868a73a89736faabee25de9fa6f2a",
+      "passed": null,
+      "failed": null
+    },
+    "migrations": {
+      "count": 23,
+      "files": [
+        "0001_content_media.sql",
+        "0002_persistent_platform.sql",
+        "0003_media_catalog_metadata.sql",
+        "0004_media_studio_workflow.sql",
+        "0005_menu_categories.sql",
+        "0006_media_browser_uploads.sql",
+        "0007_media_replacements.sql",
+        "0008_media_replacement_projection.sql",
+        "0009_reservations.sql",
+        "0010_feedback_notifications.sql",
+        "0011_user_revisions.sql",
+        "0012_reservation_schedule_revisions.sql",
+        "0013_campaigns.sql",
+        "0014_content_calendar.sql",
+        "0015_content_studio_fields.sql",
+        "0016_campaign_offers_vouchers.sql",
+        "0017_campaign_tracking_links.sql",
+        "0018_analytics_events.sql",
+        "0019_daily_metrics.sql",
+        "0020_daily_metric_bounds.sql",
+        "0021_campaign_attribution.sql",
+        "0022_reservation_source_notice.sql",
+        "0023_privacy_controls.sql"
+      ],
+      "scope": "isolated local synthetic D1 only"
+    },
+    "recovery": "23-migration isolated synthetic D1/R2 restore passed; local only; see EVIDENCE.md",
+    "physicalIPad": "not tested",
+    "hostedCI": "pending this candidate",
+    "staging": "not run; resources not authorized",
+    "ownerAcceptance": "pending"
+  },
+  "featureFlags": {
+    "realReservations": false,
+    "realNotifications": false,
+    "externalPublication": false,
+    "productionAnalytics": false,
+    "productionIdentity": false
+  },
+  "limitations": [
+    "Production privacy retention and data-subject request activation await owner/legal policy approval.",
+    "NONNA-SPEC-08 §08.28 independent candidate-bound staging security review is open.",
+    "Hosted CI for the privacy candidate, actual Codex Cloud, physical iPad, owner UAT and production are not qualified."
+  ]
+}

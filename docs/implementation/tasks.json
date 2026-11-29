@@ -1,0 +1,2435 @@
+{
+  "registryVersion": "0.2.25",
+  "applicationVersion": "0.1.0",
+  "targetMilestone": "0.9.0",
+  "specificationBaseline": "0.1.0",
+  "updated": "2026-11-29",
+  "workPackages": [
+    {
+      "id": "WP-01",
+      "name": "Foundations",
+      "scope": "Governance, architecture, CI and environment separation",
+      "status": "complete",
+      "tasks": [
+        "FOUNDATION-001",
+        "FOUNDATION-002",
+        "FOUNDATION-003",
+        "FOUNDATION-004",
+        "FOUNDATION-005",
+        "FOUNDATION-006"
+      ],
+      "residualScope": []
+    },
+    {
+      "id": "WP-02",
+      "name": "Public experience",
+      "scope": "Public UI, design system, multilingual content and menu",
+      "status": "complete",
+      "tasks": [
+        "DESIGN-001",
+        "DESIGN-002",
+        "DESIGN-003",
+        "WEB-001",
+        "WEB-002",
+        "WEB-003",
+        "WEB-004",
+        "I18N-001",
+        "SEO-001",
+        "API-001",
+        "MENU-001",
+        "WEB-005",
+        "WEB-006"
+      ],
+      "residualScope": [
+        "Restaurant-owner approval of menu, claims, prices, availability and business facts"
+      ]
+    },
+    {
+      "id": "WP-03",
+      "name": "CMS and media",
+      "scope": "CMS and rights-managed media",
+      "status": "complete",
+      "tasks": [
+        "MEDIA-001",
+        "MEDIA-002",
+        "MEDIA-003",
+        "DATA-001",
+        "ADMIN-001",
+        "CMS-001",
+        "MENU-002",
+        "MEDIA-004",
+        "MEDIA-005",
+        "MEDIA-006",
+        "MENU-003"
+      ],
+      "residualScope": [
+        "Restaurant-owner media publication acceptance remains pending"
+      ]
+    },
+    {
+      "id": "WP-04",
+      "name": "Reservations and feedback",
+      "scope": "Reservations, staff roles and feedback; requires owner policy and identity decisions",
+      "status": "in_progress",
+      "tasks": [
+        "AUTH-001",
+        "RES-001",
+        "RES-002",
+        "RES-003",
+        "STAFF-001",
+        "ADMIN-RES-001",
+        "NOTIFY-001",
+        "FEEDBACK-001",
+        "FEEDBACK-002",
+        "SETTINGS-001",
+        "AUTH-002",
+        "PRIV-001"
+      ],
+      "residualScope": [
+        "Approved reservation retention and customer data-subject request workflow remains open under PRIV-001."
+      ]
+    },
+    {
+      "id": "WP-05",
+      "name": "Campaigns and reporting",
+      "scope": "Campaigns, content planning/production, promotions, attribution, analytics, business intelligence and reporting",
+      "status": "complete",
+      "tasks": [
+        "MKT-001",
+        "MKT-002",
+        "MKT-003",
+        "MKT-004",
+        "MKT-005",
+        "MKT-006",
+        "MKT-007",
+        "BI-001",
+        "BI-002",
+        "BI-003",
+        "BI-004",
+        "BI-005",
+        "BI-006",
+        "BI-007"
+      ],
+      "residualScope": [
+        "Owner approval, actual business data and external campaign publication remain separate gates"
+      ]
+    },
+    {
+      "id": "WP-06",
+      "name": "Hardening and operations",
+      "scope": "Hardening, QA, public bundle qualification, backup/restore, deployment and physical iPad runbook",
+      "status": "in_progress",
+      "tasks": [
+        "QA-001",
+        "QA-002",
+        "QA-003",
+        "QA-004",
+        "PERF-001",
+        "PERF-002",
+        "OPS-001",
+        "CLOUD-001",
+        "SEC-001",
+        "OPS-002",
+        "TRACE-001",
+        "QA-005",
+        "REL-001",
+        "REL-002"
+      ],
+      "residualScope": [
+        "QA-005 remains open: privacy and staging security gates prevent 0.9.0 qualification.",
+        "Hosted CI, cloud checkout, physical iPad, owner acceptance and provider-native recovery remain external."
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "FOUNDATION-001",
+      "workPackage": "WP-01",
+      "title": "Checkpoint the verified INIT-001 foundation",
+      "status": "complete",
+      "dependsOn": [],
+      "requirements": [
+        "NONNA-SPEC-01",
+        "NONNA-SPEC-11 WP-01"
+      ],
+      "acceptance": [
+        "Create a local checkpoint without private or machine-specific files",
+        "Record the exact commit and preserve the frozen baseline"
+      ],
+      "evidence": [
+        "af6418877e20d7a9313609ba1b05ba094bb02275"
+      ]
+    },
+    {
+      "id": "FOUNDATION-002",
+      "workPackage": "WP-01",
+      "title": "Persistent records and Codex Cloud handover",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §1",
+        "NONNA-SPEC-11 D1, WP-01"
+      ],
+      "acceptance": [
+        "Maintain versioned status, changelog, registry, decisions, blockers and evidence",
+        "Document portable cloud setup and open owner gates"
+      ],
+      "evidence": [
+        "AGENTS.md",
+        "TASKS.md",
+        "STATUS.md",
+        "docs/implementation/tasks.json",
+        "docs/implementation/CODEX_CLOUD.md"
+      ]
+    },
+    {
+      "id": "FOUNDATION-003",
+      "workPackage": "WP-01",
+      "title": "Verify npm install-script policy and lockfile reproducibility",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §1"
+      ],
+      "acceptance": [
+        "Strict allowlist contains only reviewed scripts",
+        "Clean install is reproducible from the committed lockfile"
+      ],
+      "evidence": [
+        "npm install-scripts ls: no unreviewed scripts",
+        "npm ci passed during INIT-001; Phase 2 did not change the lockfile"
+      ]
+    },
+    {
+      "id": "FOUNDATION-004",
+      "workPackage": "WP-01",
+      "title": "Add real quality scripts and CI",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002",
+        "FOUNDATION-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §1",
+        "NONNA-SPEC-11 WP-01, WP-06"
+      ],
+      "acceptance": [
+        "All requested npm operations perform real checks",
+        "CI preserves baseline verification and runs install, lint, typecheck, tests and build"
+      ],
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "scripts/codex-cloud-setup.sh",
+        "npm run lint",
+        "npm run typecheck",
+        "npm test: 9 passed",
+        "npm run test:e2e: 8 passed",
+        "npm run build"
+      ]
+    },
+    {
+      "id": "FOUNDATION-005",
+      "workPackage": "WP-01",
+      "title": "Align typed Worker, API contracts and local bindings",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 §3",
+        "NONNA-SPEC-05 API conventions, §05.29",
+        "NONNA-SPEC-08"
+      ],
+      "acceptance": [
+        "/healthz and versioned API errors follow the frozen contract",
+        "Typed bindings, request IDs, local D1/R2, additive migration and synthetic fixtures work locally"
+      ],
+      "evidence": [
+        "src/worker.ts",
+        "packages/contracts/src/",
+        "wrangler.jsonc",
+        "migrations/0001_content_media.sql",
+        "migrations/fixtures/0001-synthetic.sql",
+        "local D1 migrations and synthetic fixtures passed"
+      ]
+    },
+    {
+      "id": "MEDIA-001",
+      "workPackage": "WP-03",
+      "title": "Record sponsor authorization and verify the private archive",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 Acquisition, Processing",
+        "NONNA-SPEC-08 Media security"
+      ],
+      "acceptance": [
+        "Record commercial-use confirmation separately from the immutable manifest",
+        "Verify archive checksums, provenance and per-image restrictions"
+      ],
+      "evidence": [
+        "docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md",
+        "374 archive checksum entries verified"
+      ]
+    },
+    {
+      "id": "MEDIA-002",
+      "workPackage": "WP-03",
+      "title": "Create typed media manifest and deterministic local import",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 Processing, Targets",
+        "NONNA-SPEC-08 Media security"
+      ],
+      "acceptance": [
+        "Import only selected optimized derivatives after validation",
+        "Support private local source, local R2 emulation and synthetic tests"
+      ],
+      "evidence": [
+        "src/media/manifest.json",
+        "scripts/import-media.py",
+        "79 responsive derivatives for 14 photos validated and imported to local R2"
+      ]
+    },
+    {
+      "id": "MEDIA-003",
+      "workPackage": "WP-03",
+      "title": "Serve responsive, rights-aware photos",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-002",
+        "DESIGN-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 §2–4",
+        "NONNA-SPEC-08"
+      ],
+      "acceptance": [
+        "Support AVIF/WebP srcset, focal point, dimensions, localized alt and fallback",
+        "Public routes cannot retrieve originals or unlisted keys"
+      ],
+      "evidence": [
+        "src/media/provider.ts",
+        "src/worker.ts allowlists derivative keys",
+        "NONNA_REQUIRE_LOCAL_MEDIA=true npm run test:e2e verified FB-000012 loads"
+      ]
+    },
+    {
+      "id": "DESIGN-001",
+      "workPackage": "WP-02",
+      "title": "Implement licensed typography and semantic tokens",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Tokens, typography"
+      ],
+      "acceptance": [
+        "Self-host Noto Serif Thai, IBM Plex Sans Thai, Cormorant Garamond and Inter",
+        "Record licenses and verify actual browser font loading"
+      ],
+      "evidence": [
+        "apps/web/src/fonts.css",
+        "docs/implementation/fonts/FONT-LICENSES.md",
+        "Chromium verified all four font families load"
+      ]
+    },
+    {
+      "id": "DESIGN-002",
+      "workPackage": "WP-02",
+      "title": "Build reusable editorial, photo and navigation components",
+      "status": "complete",
+      "dependsOn": [
+        "DESIGN-001",
+        "MEDIA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Creative direction, Public pages"
+      ],
+      "acceptance": [
+        "Reuse accessible links, buttons, responsive photos, headings, cards and dialog",
+        "Use semantic spacing, color and focus tokens"
+      ],
+      "evidence": [
+        "packages/ui/src/",
+        "packages/design-tokens/src/tokens.css",
+        "axe desktop and mobile checks reported no violations"
+      ]
+    },
+    {
+      "id": "DESIGN-003",
+      "workPackage": "WP-02",
+      "title": "Add restrained motion and reduced-motion support",
+      "status": "complete",
+      "dependsOn": [
+        "DESIGN-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Motion specification"
+      ],
+      "acceptance": [
+        "Use non-blocking image/text reveals and gallery transitions",
+        "Content remains visible without JavaScript and when reduced motion is requested"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx uses Motion lazy features",
+        "reduced-motion and no-JavaScript browser checks passed"
+      ]
+    },
+    {
+      "id": "WEB-001",
+      "workPackage": "WP-02",
+      "title": "Build the cinematic Thai-first homepage",
+      "status": "complete",
+      "dependsOn": [
+        "DESIGN-002",
+        "DESIGN-003",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages, Home"
+      ],
+      "acceptance": [
+        "Use FB-000012 hero and actual selected photos",
+        "Keep unknown menu, hours, venue and booking facts clearly pending"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx homepage uses FB-000012",
+        "five viewport and full-page captures visually reviewed"
+      ]
+    },
+    {
+      "id": "WEB-002",
+      "workPackage": "WP-02",
+      "title": "Implement Story and Experiences pages",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages"
+      ],
+      "acceptance": [
+        "Pages use selected venue photos and editorial layout",
+        "Copy distinguishes visible content from unverified venue claims"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx story and experiences routes use selected photos"
+      ]
+    },
+    {
+      "id": "WEB-003",
+      "workPackage": "WP-02",
+      "title": "Implement curated gallery and accessible lightbox",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-001",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages",
+        "NONNA-SPEC-07 iPad media"
+      ],
+      "acceptance": [
+        "Open, close and navigate a small selected gallery by keyboard",
+        "Preserve responsive crops and meaningful localized alt text"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx gallery lightbox keyboard test passed"
+      ]
+    },
+    {
+      "id": "WEB-004",
+      "workPackage": "WP-02",
+      "title": "Prepare remaining public routes with truthful states",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public pages"
+      ],
+      "acceptance": [
+        "Route map covers all specified pages",
+        "Unimplemented operational pages disclose development status and offer no fake controls"
+      ],
+      "evidence": [
+        "apps/web/src/StatusPage.tsx truthful development states",
+        "reservation route browser check confirmed no fake form"
+      ]
+    },
+    {
+      "id": "I18N-001",
+      "workPackage": "WP-02",
+      "title": "Implement Thai and English locale routing",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-004"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Localization"
+      ],
+      "acceptance": [
+        "Thai is / and English is /en with working selector and localized document metadata",
+        "German and Simplified Chinese remain unpublished"
+      ],
+      "evidence": [
+        "packages/i18n/src/catalogs.ts",
+        "Thai / and English /en/ routes and refresh tested",
+        "catalog key parity unit test passed"
+      ]
+    },
+    {
+      "id": "SEO-001",
+      "workPackage": "WP-02",
+      "title": "Add locale metadata and noindex safeguards",
+      "status": "complete",
+      "dependsOn": [
+        "I18N-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Runtime behaviour",
+        "NONNA-SPEC-06 Localization"
+      ],
+      "acceptance": [
+        "Set localized titles, descriptions, canonical and hreflang links",
+        "Development and unapproved staging remain noindex"
+      ],
+      "evidence": [
+        "localized title, canonical, hreflang and noindex browser assertions passed"
+      ]
+    },
+    {
+      "id": "QA-001",
+      "workPackage": "WP-06",
+      "title": "Qualify the milestone and inspect five viewport compositions",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-004",
+        "FOUNDATION-005",
+        "MEDIA-003",
+        "WEB-004",
+        "I18N-001",
+        "SEO-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 QA and release",
+        "NONNA-SPEC-11 WP-06"
+      ],
+      "acceptance": [
+        "Pass baseline, typecheck, lint, unit, e2e and production build checks",
+        "Inspect screenshots at all five requested viewport sizes and refine the design"
+      ],
+      "evidence": [
+        "npm run verify:baseline verified 12 documents",
+        "NONNA_REQUIRE_LOCAL_MEDIA=true npm run check passed on the final worktree",
+        "five required viewport captures reviewed"
+      ]
+    },
+    {
+      "id": "DATA-001",
+      "workPackage": "WP-03",
+      "title": "Add canonical local D1 content, menu, access and media persistence",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Data model",
+        "NONNA-SPEC-05 Database requirements",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Additive migrations preserve the initial schema and define constrained content, menu, media, user, session, permission, audit and settings revision entities",
+        "Local migrations and synthetic fixtures can be applied repeatedly with foreign keys and revision checks intact"
+      ],
+      "evidence": [
+        "migrations/0002_persistent_platform.sql",
+        "migrations/0003_media_catalog_metadata.sql",
+        "migrations/0004_media_studio_workflow.sql",
+        "migrations/fixtures/0001-synthetic.sql through migrations/fixtures/0003-selected-media.sql",
+        "npm run db:migrate:local and npm run db:fixtures:local passed locally"
+      ]
+    },
+    {
+      "id": "API-001",
+      "workPackage": "WP-02",
+      "title": "Implement localized published-content APIs and typed clients",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-05 API conventions",
+        "NONNA-SPEC-05 public content contracts",
+        "NONNA-SPEC-11 WP-02"
+      ],
+      "acceptance": [
+        "GET /healthz, public page, menu and experiences routes use shared Zod contracts, request IDs and structured errors",
+        "Public projections exclude drafts, archived or unapproved media, internal data and unsupported locales"
+      ],
+      "evidence": [
+        "src/modules/public-api.ts",
+        "src/client/public-api.ts",
+        "tests/e2e/site.spec.ts public API and draft-isolation checks"
+      ]
+    },
+    {
+      "id": "MENU-001",
+      "workPackage": "WP-02",
+      "title": "Build the Thai and English customer digital menu",
+      "status": "complete",
+      "dependsOn": [
+        "API-001",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-06 Public menu",
+        "NONNA-SPEC-07 responsive photography",
+        "NONNA-SPEC-11 WP-02"
+      ],
+      "acceptance": [
+        "Search, category filtering, THB satang prices, availability, item details and truthful synthetic-data states work by keyboard and touch",
+        "Thai and English direct routes and refresh render localized API data"
+      ],
+      "evidence": [
+        "apps/web/src/MenuPage.tsx",
+        "tests/e2e/site.spec.ts menu search, filtering, dialog, locale and empty-state checks"
+      ]
+    },
+    {
+      "id": "AUTH-001",
+      "workPackage": "WP-04",
+      "title": "Establish isolated development sessions and server-side RBAC",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 Authentication and authorization",
+        "NONNA-SPEC-11 WP-04"
+      ],
+      "acceptance": [
+        "Synthetic sessions are local-only, expiring, revocable, HttpOnly and CSRF-protected",
+        "Server checks Owner, Manager, Marketing and Staff capabilities; unauthenticated, expired and insufficient-role requests are denied"
+      ],
+      "evidence": [
+        "src/modules/auth.ts",
+        "tests/unit/auth.test.ts expired-session rejection",
+        "tests/e2e/admin-workflow.spec.ts marketing 403 and revoked-session 401 checks",
+        "Production identity provider and privileged MFA remain disabled pending security approval"
+      ]
+    },
+    {
+      "id": "ADMIN-001",
+      "workPackage": "WP-03",
+      "title": "Implement a responsive administration overview and permission-aware navigation",
+      "status": "complete",
+      "dependsOn": [
+        "AUTH-001",
+        "DATA-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 Role capabilities",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Overview numbers come from local D1; functional areas are distinguished from unavailable development sections",
+        "Sidebar and forms support touch, keyboard and narrow viewports"
+      ],
+      "evidence": [
+        "apps/admin/src/AdminApp.tsx",
+        "tests/e2e/admin-workflow.spec.ts dashboard, responsive navigation and axe checks"
+      ]
+    },
+    {
+      "id": "CMS-001",
+      "workPackage": "WP-03",
+      "title": "Implement structured page authoring and guarded publication",
+      "status": "complete",
+      "dependsOn": [
+        "ADMIN-001",
+        "API-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Content revisions",
+        "NONNA-SPEC-05 Publication API",
+        "NONNA-SPEC-08 authorization",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Structured blocks are validated and rendered as text; drafts remain invisible until approved and published",
+        "Revision conflicts are rejected, revisions can be inspected and eligible content can be rolled back"
+      ],
+      "evidence": [
+        "src/modules/admin-api.ts page workflow",
+        "apps/admin/src/AdminApp.tsx Pages CMS",
+        "tests/e2e/admin-workflow.spec.ts CMS draft, publish, route refresh, conflict and rollback checks"
+      ]
+    },
+    {
+      "id": "MENU-002",
+      "workPackage": "WP-03",
+      "title": "Complete the persistent bilingual menu editing and publication workflow",
+      "status": "complete",
+      "dependsOn": [
+        "ADMIN-001",
+        "MENU-001",
+        "DATA-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Menu entities",
+        "NONNA-SPEC-05 public menu",
+        "NONNA-SPEC-08 role permissions",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Authorized Owner creates a synthetic item with an approved-for-development image, saves a draft and verifies it is hidden publicly",
+        "Review, approval, publication, satang price changes, availability, archival and rollback update the public projection safely"
+      ],
+      "evidence": [
+        "src/modules/admin-api.ts menu state transitions",
+        "tests/e2e/admin-workflow.spec.ts full local persistence and public menu workflow"
+      ]
+    },
+    {
+      "id": "MEDIA-004",
+      "workPackage": "WP-03",
+      "title": "Import the complete selected responsive-photo catalog to local R2",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-002",
+        "DATA-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 acquisition and responsive derivatives",
+        "NONNA-SPEC-08 media security"
+      ],
+      "acceptance": [
+        "Validate all archive checksums and metadata before import",
+        "Register 60 selected photos and all display derivatives without storing originals in Git or exposing the archive"
+      ],
+      "evidence": [
+        "npm run media:import -- --validate-only: 374 checksums and 291 responsive derivatives verified for 60 assets",
+        "npm run media:import: 291/291 local R2 derivatives present; 212 new keys added beyond the prior 79",
+        "migrations/fixtures/0003-selected-media.sql catalogs 60 assets and 291 derivative records"
+      ]
+    },
+    {
+      "id": "MEDIA-005",
+      "workPackage": "WP-03",
+      "title": "Implement searchable rights-aware media metadata and archive controls",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-004",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 media metadata and attribution",
+        "NONNA-SPEC-08 private originals and media permissions"
+      ],
+      "acceptance": [
+        "Search and category filtering show provenance, rights restrictions, review states, dimensions, size, localized alt text, focal point and placements",
+        "Metadata uses optimistic revisions; archive and restore preserve objects and remove archived derivatives from public access"
+      ],
+      "evidence": [
+        "apps/admin/src/AdminApp.tsx Media Studio",
+        "src/modules/admin-api.ts media metadata and archive endpoints",
+        "tests/e2e/admin-workflow.spec.ts media edit, stale conflict, derivative gate, private-original 404, archive and restore"
+      ]
+    },
+    {
+      "id": "MEDIA-006",
+      "workPackage": "WP-03",
+      "title": "Add browser upload and reviewed media replacement for Files and Photos",
+      "status": "complete",
+      "dependsOn": [
+        "MEDIA-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-07 media import and replacement",
+        "NONNA-SPEC-08 access-controlled media handling",
+        "NONNA-SPEC-11 iPad content workflow"
+      ],
+      "acceptance": [
+        "Authenticated browser upload from Files and Photos reports progress and supports safe retry, cancellation and duplicate detection",
+        "Server validates actual supported image bytes, dimensions, declared size and checksum; private originals remain unavailable publicly",
+        "Pending assets remain private until authorized review; reviewed replacements update published placements without losing the prior asset"
+      ],
+      "evidence": [
+        "Isolated Playwright upload scenario passed: marketing role denial for review, SVG rejection, oversized request rejection, duplicate detection and retry after an interrupted derivative transfer.",
+        "Cancellation completed through the authorized API; partial asset was absent from the normal media selection and public derivative route returned 404.",
+        "Manager review published a synthetic replacement for local development; public menu and a published CMS page resolved to the replacement while the original remained private.",
+        "npm run check passed on 2026-11-28 with 14 serial Playwright tests; synthetic image bytes were used and no private archive was needed."
+      ]
+    },
+    {
+      "id": "WEB-005",
+      "workPackage": "WP-02",
+      "title": "Render localized CMS pages and experiences on public routes",
+      "status": "complete",
+      "dependsOn": [
+        "API-001",
+        "I18N-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-05 public page and experiences contracts",
+        "NONNA-SPEC-06 locale routing and content blocks"
+      ],
+      "acceptance": [
+        "Published CMS slugs render through the typed client on direct navigation and refresh",
+        "Published experiences use locale-aware content and safe structured blocks; missing and failed content have distinct states"
+      ],
+      "evidence": [
+        "apps/web/src/App.tsx PublishedPageRoute and PublishedExperiences",
+        "tests/e2e/admin-workflow.spec.ts published CMS direct-route and refresh assertions",
+        "tests/e2e/site.spec.ts published experiences UI assertion"
+      ]
+    },
+    {
+      "id": "QA-002",
+      "workPackage": "WP-06",
+      "title": "Qualify the integrated local platform and prepare handover evidence",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "API-001",
+        "MENU-001",
+        "AUTH-001",
+        "CMS-001",
+        "MENU-002",
+        "MEDIA-005",
+        "WEB-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 testing and release gates",
+        "NONNA-SPEC-11 WP-06"
+      ],
+      "acceptance": [
+        "Run baseline, lint, typecheck, unit, browser, migration and production-build checks on the integrated worktree",
+        "Inspect homepage and admin screenshots; record actual build sizes, local routes and unsupported owner/infrastructure gates"
+      ],
+      "evidence": [
+        "npm run check passed 2026-11-27: baseline 12 documents, deterministic media manifest, lint, typecheck, 11 unit tests across 4 files, 13 Playwright tests and production build",
+        "npm run db:migrate:local reported no pending migrations after local migrations 0001-0004 and synthetic fixtures were applied",
+        "Desktop/mobile axe checks passed; reduced-motion, keyboard lightbox, mobile navigation, no-JavaScript and admin publishing workflows passed",
+        "Homepage viewport and full-page captures plus clean admin overview/menu/media captures were visually inspected under .local/evidence/phase3-2026-11-27/",
+        "Final public entry 431.14 kB / 129.93 kB gzip; admin 200.22 kB / 42.45 kB gzip; public API 99.51 kB / 28.24 kB gzip; Worker 500.11 kB / 99.40 kB gzip",
+        "The E2E runner now recreates isolated D1/R2 state for each run and leaves the regular port-5173 development database untouched."
+      ]
+    },
+    {
+      "id": "FOUNDATION-006",
+      "workPackage": "WP-01",
+      "title": "Commit a clean local feature checkpoint and prepare cloud handover",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-01 version and change control",
+        "NONNA-SPEC-11 WP-01 and WP-06"
+      ],
+      "acceptance": [
+        "Commit only reviewed application, migration, test and versioned project records",
+        "Exclude Serena metadata, local databases, generated output, secrets and private photo bytes; do not push or merge"
+      ],
+      "evidence": [
+        "Local feature checkpoint committed as dfabac2c409a643533ba18a3c960abf2c9ca0231 on feature/INIT-001-engineering-foundation",
+        "Staged review excluded .serena metadata, Python cache, local database, screenshots, secrets and private photographic bytes",
+        "No push, merge or deployment was performed"
+      ]
+    },
+    {
+      "id": "MENU-003",
+      "workPackage": "WP-03",
+      "title": "Complete menu category authoring and ordering workflow",
+      "status": "complete",
+      "dependsOn": [
+        "MENU-002",
+        "DATA-001",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 Menu category state and localization",
+        "NONNA-SPEC-05 menu administration contracts",
+        "NONNA-SPEC-08 role authorization",
+        "NONNA-SPEC-11 WP-03"
+      ],
+      "acceptance": [
+        "Authorized users can create, edit, reorder, publish and archive Thai/English categories with optimistic revision checks",
+        "Public category order and menu item projections change only after the category publication is eligible"
+      ],
+      "evidence": [
+        "Migrations 0005_menu_categories.sql applied locally and seeded category revisions are repeatable through migrations/fixtures/0002-synthetic-menu.sql.",
+        "Focused Playwright admin workflow passed: role denial, bilingual category drafts, public draft isolation, review/approval/publication, published ordering, stale revision conflict, revision history, and active-item archive protection.",
+        "Existing menu, CMS and media administration workflow also passed in the same browser scenario."
+      ]
+    },
+    {
+      "id": "QA-003",
+      "workPackage": "WP-06",
+      "title": "Qualify local administration milestone 0.5.0",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002",
+        "MENU-003",
+        "MEDIA-006"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 test and release evidence",
+        "NONNA-SPEC-11 WP-03 and WP-06"
+      ],
+      "acceptance": [
+        "Verify menu/category, CMS and reviewed media replacement workflows with synthetic D1/R2 state",
+        "Record exact local qualification results and keep physical-device, owner and production gates separate"
+      ],
+      "evidence": [
+        "npm run check passed 2026-11-28: 12 baseline documents, 13 unit tests, 14 Playwright tests, axe, lint, TypeScript and production build.",
+        "npm run db:migrate:local reported no pending migrations through 0008; no remote resources were touched."
+      ]
+    },
+    {
+      "id": "RES-001",
+      "workPackage": "WP-04",
+      "title": "Add reservation persistence and synthetic operating configuration",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 reservation entities",
+        "NONNA-SPEC-05 reservation state rules",
+        "NONNA-SPEC-08 privacy and race safety"
+      ],
+      "acceptance": [
+        "Add only missing canonical entities through additive local D1 migrations with UTC timestamps, foreign keys and indexes",
+        "Seed explicitly synthetic local policy, seating zones and service windows without representing them as restaurant facts"
+      ],
+      "evidence": [
+        "migrations/0009_reservations.sql",
+        "migrations/0012_reservation_schedule_revisions.sql",
+        "migrations/fixtures/0004-synthetic-reservations.sql",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "RES-002",
+      "workPackage": "WP-04",
+      "title": "Implement idempotent reservation request and opaque status APIs",
+      "status": "complete",
+      "dependsOn": [
+        "RES-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 reservation request contract",
+        "NONNA-SPEC-05 reservation creation and status lookup",
+        "NONNA-SPEC-08 status-token privacy"
+      ],
+      "acceptance": [
+        "POST creates pending only and exact idempotency replay returns the same receipt while conflicting payloads return 409",
+        "GET uses an expiring high-entropy token digest and returns a minimal no-store projection without customer contact or internal IDs"
+      ],
+      "evidence": [
+        "src/modules/reservations.ts",
+        "tests/e2e/reservations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "WEB-006",
+      "workPackage": "WP-02",
+      "title": "Build the localized reservation request and status experience",
+      "status": "complete",
+      "dependsOn": [
+        "RES-002",
+        "I18N-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 PRD-04",
+        "NONNA-SPEC-06 localized accessible forms",
+        "NONNA-SPEC-11 iPad workflow"
+      ],
+      "acceptance": [
+        "Thai and English request, receipt and status routes distinguish pending from confirmed and retain accessible loading/error states",
+        "Synthetic business hours and policy are identified as development fixtures; real-world submission remains disabled"
+      ],
+      "evidence": [
+        "apps/web/src/ReservationPage.tsx",
+        "tests/e2e/site.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "RES-003",
+      "workPackage": "WP-04",
+      "title": "Implement guarded reservation transitions and capacity allocation",
+      "status": "complete",
+      "dependsOn": [
+        "RES-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 staff confirmation and capacity",
+        "NONNA-SPEC-05 reservation state machine",
+        "NONNA-SPEC-08 race safety"
+      ],
+      "acceptance": [
+        "Server validates the canonical state machine and expected revision, with an actor/reason event for each transition",
+        "Capacity is guarded at the D1 mutation boundary and concurrent confirmations cannot double-allocate"
+      ],
+      "evidence": [
+        "src/modules/reservations.ts",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "STAFF-001",
+      "workPackage": "WP-04",
+      "title": "Build the iPad-first staff reservation application",
+      "status": "complete",
+      "dependsOn": [
+        "RES-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 staff operations",
+        "NONNA-SPEC-06 touch and accessibility",
+        "NONNA-SPEC-11 iPad workflows"
+      ],
+      "acceptance": [
+        "Authorized staff can view/filter the queue, open details, allocate, confirm, record arrival and manage no-shows",
+        "Every mutation is enforced server-side and pages work in portrait and landscape without hover controls"
+      ],
+      "evidence": [
+        "apps/staff/src/StaffApp.tsx",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "ADMIN-RES-001",
+      "workPackage": "WP-04",
+      "title": "Add reservation management and capacity configuration to admin",
+      "status": "complete",
+      "dependsOn": [
+        "RES-003",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 reservation operations",
+        "NONNA-SPEC-08 role authorization",
+        "NONNA-SPEC-11 tablet operation"
+      ],
+      "acceptance": [
+        "Show actual local reservations, pending queue, history and zone filters with guarded actions",
+        "Synthetic capacity and policies are clearly separated from owner-approved settings"
+      ],
+      "evidence": [
+        "apps/admin/src/ReservationManagement.tsx",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "NOTIFY-001",
+      "workPackage": "WP-04",
+      "title": "Add the durable notification outbox and synthetic adapter",
+      "status": "complete",
+      "dependsOn": [
+        "RES-001",
+        "RES-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 notifications",
+        "NONNA-SPEC-05 outbox schema",
+        "NONNA-SPEC-08 privacy-safe logging"
+      ],
+      "acceptance": [
+        "Delivery state, idempotency, bounded retries and failure recovery remain independent of reservation state",
+        "Local adapter records synthetic delivery only and never sends email or LINE messages"
+      ],
+      "evidence": [
+        "src/modules/feedback-notifications.ts",
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "FEEDBACK-001",
+      "workPackage": "WP-04",
+      "title": "Implement private public feedback submission",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "FOUNDATION-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 customer feedback",
+        "NONNA-SPEC-05 feedback persistence",
+        "NONNA-SPEC-08 privacy and abuse controls"
+      ],
+      "acceptance": [
+        "Accept neutral rating dimensions and optional comments with size, rate and spam controls",
+        "Unmoderated comments remain private and no unnecessary contact information is collected"
+      ],
+      "evidence": [
+        "src/modules/feedback-notifications.ts",
+        "tests/e2e/feedback.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "FEEDBACK-002",
+      "workPackage": "WP-04",
+      "title": "Add role-aware feedback moderation and safe reporting",
+      "status": "complete",
+      "dependsOn": [
+        "FEEDBACK-001",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-03 feedback administration",
+        "NONNA-SPEC-08 RBAC and export safety"
+      ],
+      "acceptance": [
+        "Authorized users can filter/moderate feedback and view persisted rating aggregates",
+        "CSV export neutralizes spreadsheet formulas and marketing access excludes unnecessary contact data"
+      ],
+      "evidence": [
+        "apps/admin/src/FeedbackManagement.tsx",
+        "tests/e2e/feedback.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "SETTINGS-001",
+      "workPackage": "WP-04",
+      "title": "Implement revisioned restaurant settings with safe public projection",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 settings revisions",
+        "NONNA-SPEC-05 settings state rules",
+        "NONNA-SPEC-08 publication safeguards"
+      ],
+      "acceptance": [
+        "Support draft/review/publication and revision conflict checks for business settings",
+        "Unknown business facts remain unset and sensitive operational settings never enter public projections"
+      ],
+      "evidence": [
+        "src/modules/business-settings.ts",
+        "apps/admin/src/RestaurantSettingsManagement.tsx",
+        "tests/e2e/settings.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "AUTH-002",
+      "workPackage": "WP-04",
+      "title": "Add authorized user management and session revocation",
+      "status": "complete",
+      "dependsOn": [
+        "AUTH-001",
+        "ADMIN-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 role and session controls",
+        "NONNA-SPEC-11 iPad administration"
+      ],
+      "acceptance": [
+        "Authorized owner/manager can list users, change roles/state and revoke sessions with audit records",
+        "Development accounts remain isolated and production provider/MFA stays disabled pending approval"
+      ],
+      "evidence": [
+        "src/modules/users-admin.ts",
+        "apps/admin/src/UserManagement.tsx",
+        "tests/e2e/users.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "QA-004",
+      "workPackage": "WP-06",
+      "title": "Qualify the synthetic 0.6.0 restaurant operations workflow",
+      "status": "complete",
+      "dependsOn": [
+        "RES-002",
+        "WEB-006",
+        "RES-003",
+        "STAFF-001",
+        "ADMIN-RES-001",
+        "NOTIFY-001",
+        "FEEDBACK-002",
+        "SETTINGS-001",
+        "AUTH-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-09 integration/security scenarios",
+        "NONNA-SPEC-11 WP-06 and iPad handover"
+      ],
+      "acceptance": [
+        "Demonstrate request → pending → staff allocation/confirmation → arrival → feedback with durable state and safe recovery",
+        "Record browser checks, bundle sizes, migration state, owner gates and separate physical-device/production status"
+      ],
+      "evidence": [
+        "tests/e2e/reservation-operations.spec.ts",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
+        "npm run check (2026-11-28; 15 unit and 20 browser tests)"
+      ]
+    },
+    {
+      "id": "PERF-001",
+      "workPackage": "WP-06",
+      "title": "Return the public entry to the recorded bundle budget",
+      "status": "complete",
+      "dependsOn": [
+        "WEB-006",
+        "FEEDBACK-001",
+        "QA-004"
+      ],
+      "requirements": [
+        "Phase 4 §23 public bundle budget",
+        "NONNA-SPEC-09 performance and release qualification"
+      ],
+      "acceptance": [
+        "Production public entry is at or below 431.14 kB minified and 129.93 kB gzip.",
+        "Preserve reservation and feedback routes and keep administration and staff code out of ordinary public-page loads."
+      ],
+      "evidence": [
+        "npm run check passed on the committed candidate 2026-11-28: 15 unit tests across 6 files, 20 Playwright tests, lint, TypeScript, baseline and public-media-manifest verification.",
+        "Final npm run build: public entry 426.10 kB / 128.17 kB gzip; admin 273.15 / 55.96 kB; staff 13.33 / 3.69 kB; shared client 110.49 / 30.64 kB; Worker 663.47 / 126.98 kB.",
+        "Story, Experiences and Gallery are on-demand; admin/staff and reservation/feedback modules remain split. Navigation and reduced-motion checks passed.",
+        "docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+      ]
+    },
+    {
+      "id": "PERF-002",
+      "workPackage": "WP-06",
+      "title": "Preserve the Phase 5 public-entry bundle target",
+      "status": "complete",
+      "dependsOn": [
+        "BI-001",
+        "BI-005",
+        "BI-006",
+        "BI-007"
+      ],
+      "requirements": [
+        "Phase 5 §29"
+      ],
+      "acceptance": [
+        "The public entry is at or below 426.10 kB minified and 128.17 kB gzip, while public behavior remains functional and admin/staff/chart code stays out of ordinary visitor loads."
+      ],
+      "evidence": [
+        "Production build at b11b9b1f28df5b27457f17ec02be501a3d7d582e measured 427.31 kB / 128.50 kB gzip; 1.21 kB / 0.33 kB above the Phase 5 target, while below PERF-001’s 431.14 / 129.93 kB ceiling.",
+        "Code checkpoint 622b4e8633afd8d9132643445c068365b091863d; production public entry measured 340.24 kB minified / 97.73 kB gzip, below target. Full qualification: 52 unit tests, 29 Playwright tests, lint, typecheck, build and 12-document frozen baseline verification passed; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification."
+      ],
+      "scopeAuthority": "Phase 5 performance directive; reconciles its stricter target with PERF-001"
+    },
+    {
+      "id": "MKT-001",
+      "workPackage": "WP-05",
+      "title": "Marketing overview",
+      "status": "complete",
+      "dependsOn": [
+        "MKT-002",
+        "MKT-003",
+        "MKT-005",
+        "BI-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.01, 10.22–10.25",
+        "Phase 5 §§6, 30"
+      ],
+      "acceptance": [
+        "Dashboard values come from bounded persisted records; synthetic data is visibly labelled and unknown business values remain unavailable."
+      ],
+      "evidence": [
+        "Code checkpoint 5e74655f35ab43fdb79a3498afaee6617a8494bc; typed overview aggregates persisted campaign, scheduled content, server redirect and voucher records over validated Bangkok date windows capped at 93 days.",
+        "5 focused unit tests and 1 Playwright workflow passed, including local D1 campaign/calendar increments, invalid range responses, anonymous/staff denial, axe with no violations and 820×1180 no-overflow viewport.",
+        "npm run lint, npm run typecheck and npm run build passed. Synthetic records are separated; unflagged records are not presented as verified. Campaign-attributed revenue remains null pending BI-004."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-002",
+      "workPackage": "WP-05",
+      "title": "Campaign persistence, authoring and approval",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001",
+        "MEDIA-003"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §02.20",
+        "NONNA-SPEC-04 T13",
+        "NONNA-SPEC-05 §05.15",
+        "NONNA-SPEC-10 §§10.17–10.23"
+      ],
+      "acceptance": [
+        "Unique slug, Thai and English content, UTC date interval, channels, nullable integer-satang budget, owner, revisions and audit persist locally.",
+        "Only authorized roles approve and activate; stale revisions, duplicate slugs and invalid transitions fail without partial change.",
+        "Local campaign activation never publishes externally or spends money."
+      ],
+      "evidence": [
+        "migrations/0013_campaigns.sql applied locally; campaign and bilingual translation tables, channel validation, revisions and manager approval permissions verified.",
+        "GET /api/v1/admin/campaigns, GET /api/v1/admin/marketing/overview, POST /api/v1/admin/campaigns, PUT /api/v1/admin/campaigns/:id, guarded approve/activate/end transitions and revision history implemented in src/modules/marketing-campaigns.ts.",
+        "tests/e2e/marketing-campaigns.spec.ts passed: draft persistence, concurrent stale edit (one 200/one 409), marketing approval denial, manager approval, stale transition conflict, activation and persisted overview.",
+        "tests/unit/campaign-contract.test.ts and campaign-fields.test.ts: 5 passed; npm run lint, npm run typecheck and npm run verify:baseline passed."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-003",
+      "workPackage": "WP-05",
+      "title": "Content calendar and editorial settings",
+      "status": "complete",
+      "dependsOn": [
+        "MKT-002",
+        "CMS-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.04–10.16",
+        "NONNA-SPEC-11 §11.11"
+      ],
+      "acceptance": [
+        "Month, week and list views use Asia/Bangkok time, bounded records and touch-accessible non-drag scheduling controls.",
+        "Thai-first drafts, channel/campaign filters, assigned owner and approval/history are persisted; external auto-publication stays disabled."
+      ],
+      "evidence": [
+        "migrations/0014_content_calendar.sql applied to local D1; bounded 62-day range, channel/campaign indexes, revision snapshots and approval/publication timestamps verified.",
+        "GET /api/v1/admin/calendar/options and /calendar, POST /calendar, guarded PATCH /calendar/:id/schedule, submit/approve/manual-publication record and revision-history routes implemented in src/modules/marketing-calendar.ts.",
+        "tests/e2e/marketing-calendar.spec.ts passed: authenticated access, month/week/list controls, channel filter, Thai-first draft, Bangkok-to-UTC persistence, stale schedule rejection, marketing submit, manager approval and revision history at 820×1180 and 1366×1024 viewport simulations.",
+        "tests/unit/marketing-calendar.test.ts and campaign contract/field tests: 8 passed; npm run lint, npm run typecheck and npm run verify:baseline passed."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-004",
+      "workPackage": "WP-05",
+      "title": "Content production studio",
+      "status": "complete",
+      "dependsOn": [
+        "MKT-003",
+        "MEDIA-004",
+        "MEDIA-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.03–10.16",
+        "NONNA-SPEC-08 §§08.17, 08.22"
+      ],
+      "acceptance": [
+        "Thai/English captions, hooks, CTA, hashtags, series, campaign and approved media are revisioned and role-reviewed.",
+        "Platform previews, copy, download and package export preserve image rights and publication status; no external AI or publisher is activated."
+      ],
+      "evidence": [
+        "MKT-004 verified at a649a738af4de6d930cd1927a90dc10b5281551c: migration 0015, 3 focused unit tests, the end-to-end draft/edit/media-fallback/preview/copy/export/review/approval/revision workflow, lint, TypeScript, baseline integrity and production build passed. iPad viewport screenshots were visually reviewed at .local/evidence/phase5/content-studio-ipad-landscape.png and content-studio-ipad-portrait.png. Local R2 media routes for FB-000012 and FB-000020 returned image/webp bytes; isolated cloud-style E2E correctly showed an unavailable-media fallback without requiring private media. No external publisher or AI provider is enabled."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-005",
+      "workPackage": "WP-05",
+      "title": "Promotions and vouchers",
+      "status": "complete",
+      "dependsOn": [
+        "MKT-002",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §§02.10, 02.21",
+        "NONNA-SPEC-05 §05.16",
+        "NONNA-SPEC-08 §08.15"
+      ],
+      "acceptance": [
+        "Promotion terms, validity and limits remain draft until authorized approval; money uses integer satang.",
+        "Voucher codes are securely represented, single-use/capped redemption is guarded and duplicate or concurrent attempts fail safely.",
+        "Synthetic offers cannot become real public discounts without owner approval."
+      ],
+      "evidence": [
+        "Code checkpoint bfe45e66ec3973da69b3daf28a37e6bd087728fb; additive migration 0016 applied to local D1 only.",
+        "tests/unit/voucher-contract.test.ts: 2 passed; tests/e2e/marketing-vouchers.spec.ts: 1 passed, including approval/issuance, role denial, duplicate redemption and campaign limits."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-006",
+      "workPackage": "WP-05",
+      "title": "Campaign links and QR codes",
+      "status": "complete",
+      "dependsOn": [
+        "MKT-002",
+        "CMS-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 T13",
+        "NONNA-SPEC-09 §09.16",
+        "NONNA-SPEC-10 §10.22"
+      ],
+      "acceptance": [
+        "Allowlisted destinations produce stable UTM URLs and locally generated, downloadable QR codes.",
+        "Open redirects and personal data in URLs are rejected; link visits are not represented as verified visits."
+      ],
+      "evidence": [
+        "Code checkpoint e81efc686beda85dba3ebeec1bfd99a0fbc177be; additive migration 0017 applied to local D1 only.",
+        "tests/unit/campaign-links.test.ts: 2 passed; tests/e2e/campaign-links.spec.ts: 1 passed, including redirect safety, QR PNG decoding/download, state/revision controls and iPad viewport simulations.",
+        "npm run lint, npm run typecheck, npm run verify:baseline and production build passed; all 12 frozen baseline documents verified.",
+        "Local screenshots: .local/evidence/phase5/campaign-links-ipad-landscape.png and campaign-links-ipad-portrait.png; viewport simulation only, not physical iPad acceptance."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-007",
+      "workPackage": "WP-05",
+      "title": "Staff voucher redemption",
+      "status": "complete",
+      "dependsOn": [
+        "MKT-005",
+        "STAFF-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-05 §05.16",
+        "NONNA-SPEC-09 §09.17",
+        "NONNA-SPEC-08 §08.15"
+      ],
+      "acceptance": [
+        "Touch-first staff verification enforces server capability, approval, expiry, limits and idempotency.",
+        "Concurrent redemption leaves at most one eligible redemption and appends auditable records."
+      ],
+      "evidence": [
+        "Code checkpoint bfe45e66ec3973da69b3daf28a37e6bd087728fb; tests/unit/voucher-contract.test.ts: 2 passed and tests/e2e/marketing-vouchers.spec.ts: 1 passed.",
+        "Staff redemption required server authorization and rejected duplicate/replay and campaign-limit violations using synthetic local records."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-001",
+      "workPackage": "WP-05",
+      "title": "Privacy-conscious first-party analytics",
+      "status": "complete",
+      "dependsOn": [
+        "MKT-006",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §02.22",
+        "NONNA-SPEC-04 T15",
+        "NONNA-SPEC-05 §05.17",
+        "NONNA-SPEC-08 §08.22"
+      ],
+      "acceptance": [
+        "Allowlisted bounded events are validated, server-timestamped, deduplicated and rate-limited without raw contacts, fingerprinting or full PII-bearing URLs.",
+        "Tracking can be disabled; authoritative reservation, arrival and redemption events originate only from server mutations."
+      ],
+      "evidence": [
+        "Code checkpoint bab6dc446c1f1d46167ca57c8865a6b717c1cc28; additive migration 0018 applied to local D1 only.",
+        "tests/unit/analytics-ingestion.test.ts: 4 passed; tests/e2e/analytics-ingestion.spec.ts: 1 passed, covering bounded events, privacy signals, strict PII rejection, idempotency, conflict and 60/minute rate limit.",
+        "tests/e2e/campaign-links.spec.ts: 1 passed with server-recorded social-link and QR redirect types; local D1 query verified server_redirect provenance and synthetic separation.",
+        "npm run lint, npm run typecheck, npm run verify:baseline and production build passed; all 12 immutable baseline documents verified.",
+        "Production and staging ANALYTICS_ENABLED are false; local development is synthetic. Global minute limiting is a local privacy-preserving cap, not production edge-abuse qualification."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-002",
+      "workPackage": "WP-05",
+      "title": "Defined customer conversion funnel",
+      "status": "complete",
+      "dependsOn": [
+        "BI-001",
+        "RES-003",
+        "MKT-007"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.22, 10.25",
+        "NONNA-SPEC-11 §11.13"
+      ],
+      "acceptance": [
+        "Reports separate visits, engagement, requests, confirmations, arrivals, redemptions and transactions; unmatched stages remain unlinked aggregates.",
+        "Denominators, date windows, zero and missing data states are explicit."
+      ],
+      "evidence": [
+        "Code checkpoint 771a5ffef7190fa2c417a366395b6a958a3978f0; GET /api/v1/admin/analytics/funnel uses server-side analytics:read authorization and a bounded 93-day Bangkok date window.",
+        "tests/unit/analytics-funnel.test.ts: 3 passed; tests/e2e/analytics-funnel.spec.ts: 1 passed against disposable local D1 synthetic fixtures. The fixture returned 5 page views, 3 requests, 2 confirmed requests, 1 arrival party and 1 redemption; confirmation and arrival rates used the same request cohort.",
+        "Actual-marked and synthetic records are separated; staff receives 403, unauthenticated requests 401, invalid/oversized windows 400. Page views are not unique sessions, tracking opens are not verified visits, party_size is not actual arrived guest count, and transaction/revenue values remain null until BI-003.",
+        "Lint, typecheck, baseline integrity and production build passed. Browser viewport simulation passed at 820×1180; screenshot .local/evidence/phase5/analytics-funnel-ipad-portrait.png is local-only. Physical iPad acceptance was not performed."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-003",
+      "workPackage": "WP-05",
+      "title": "Daily financial records and CSV import",
+      "status": "complete",
+      "dependsOn": [
+        "DATA-001",
+        "AUTH-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 §02.23",
+        "NONNA-SPEC-04 T16",
+        "NONNA-SPEC-10 §§10.24–10.25"
+      ],
+      "acceptance": [
+        "Role-authorized manual entry/import records ICT business date, provenance, completeness, approval and revision; missing stays null.",
+        "CSV preview validates schema, duplicates, integer-satang amounts and formula-safe errors before guarded commit.",
+        "Actual, imported, estimated, projected and synthetic values remain distinct."
+      ],
+      "evidence": [
+        "Code checkpoint 45aba207f706c5c7b973d252083a98636805de61; additive migrations 0019_daily_metrics.sql and 0020_daily_metric_bounds.sql applied to local D1 only.",
+        "Role-protected daily metric read, revision, owner approval, CSV preview and guarded commit APIs; unknown values stay null and money is integer satang.",
+        "Focused verification: 7 unit tests and 3 Playwright workflows passed; lint, typecheck, baseline verification and production build passed. No actual business financial records, staging, physical iPad or 0.8.0 qualification."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-004",
+      "workPackage": "WP-05",
+      "title": "Campaign attribution and reconciliation",
+      "status": "complete",
+      "dependsOn": [
+        "BI-001",
+        "BI-002",
+        "BI-003",
+        "MKT-006",
+        "MKT-007"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.22–10.25",
+        "NONNA-SPEC-05 §05.19"
+      ],
+      "acceptance": [
+        "Document attribution windows, source precedence and conflicts; associate eligible evidence once.",
+        "Attributed revenue is distinct from total revenue, estimated incrementality and causal contribution."
+      ],
+      "evidence": [
+        "Code checkpoint dec59f86ede890f0c55b58d5a8943984883b1fce adds local migrations 0021–0022, fixed-choice self-reported reservation source, eligible same-request campaign-link association, and the role-protected bounded attribution report.",
+        "Decision DEC-003-attribution-evidence-v0.1.0.md defines Bangkok report windows, direct-link matching limits, source precedence/conflict handling, deduplication and financial boundaries.",
+        "Focused checks: 2 attribution contract unit tests passed; campaign-links plus reservations Playwright run passed 3 tests; analytics-funnel Playwright run passed 1 test with role denial, keyboard-scrollable iPad table and axe showing no violations.",
+        "Migrations 0021–0022 applied to local D1 only. No real customer source or restaurant financial data was entered; campaign-attributed revenue remains null. No full Phase 5 or 0.8.0 qualification is claimed."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-005",
+      "workPackage": "WP-05",
+      "title": "Business intelligence dashboard",
+      "status": "complete",
+      "dependsOn": [
+        "BI-002",
+        "BI-003",
+        "BI-004"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.24–10.27",
+        "NONNA-SPEC-04 T17",
+        "NONNA-SPEC-08 §08.22"
+      ],
+      "acceptance": [
+        "Bounded aggregate queries drive accessible KPI, trend, comparison, funnel, campaign and feedback views with source/definition/data-completeness labels.",
+        "Missing data and unlinked totals are explicit; charts include table alternatives and remain outside public bundles."
+      ],
+      "evidence": [
+        "Code checkpoint b11b9b1f28df5b27457f17ec02be501a3d7d582e adds GET /api/v1/admin/analytics/trends with a validated 93-day Asia/Bangkok window, role checks and daily event, reservation, reviewed-feedback and authorized financial trends.",
+        "The admin analytics view has equal-length prior-period comparisons, responsive charts and table alternatives. Recharts is isolated in the lazy AnalyticsDashboard chunk; finance remains hidden without metrics:read.",
+        "tests/unit/analytics-trends.test.ts: 2 passed. tests/e2e/analytics-funnel.spec.ts: 2 passed, including iPad viewport and axe checks for the dashboard. The full 29-test browser suite passed."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-006",
+      "workPackage": "WP-05",
+      "title": "Financial calculation and scenario planning",
+      "status": "complete",
+      "dependsOn": [
+        "BI-003",
+        "BI-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-10 §§10.25–10.27",
+        "NONNA-SPEC-04 T17"
+      ],
+      "acceptance": [
+        "Validated calculations use integer-satang inputs and safe precision; zero denominators return unavailable.",
+        "Conservative/base/optimistic assumptions are kept separate from actual records and labelled as projections, never profit guarantees."
+      ],
+      "evidence": [
+        "Code checkpoint b11b9b1f28df5b27457f17ec02be501a3d7d582e adds integer-satang, basis-point and safe-integer scenario calculations with explicit unavailable states for missing/invalid/overflow inputs.",
+        "The manager scenario planner keeps conservative/base/optimistic assumptions separate from stored actuals and labels outputs as projections. tests/unit/scenario-calculations.test.ts: 4 passed; the manager iPad-landscape browser workflow passed with axe clean. Assumptions are currently session-only and are not persisted."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "BI-007",
+      "workPackage": "WP-05",
+      "title": "Reports, exports and period comparison",
+      "status": "complete",
+      "dependsOn": [
+        "BI-002",
+        "BI-003",
+        "BI-004",
+        "BI-005",
+        "BI-006"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 T17",
+        "NONNA-SPEC-05 §05.19",
+        "NONNA-SPEC-09 §09.17",
+        "NONNA-SPEC-11 §11.13"
+      ],
+      "acceptance": [
+        "Bounded daily, weekly, monthly, campaign, reservation, feedback and completeness reports reflect selected stored data.",
+        "Role-scoped CSV/print exports neutralize formula cells, exclude unnecessary contact data and preserve metric provenance."
+      ],
+      "evidence": [
+        "Code checkpoint b11b9b1f28df5b27457f17ec02be501a3d7d582e adds GET /api/v1/admin/reports for bounded daily, weekly, monthly, campaign, reservation, feedback, financial and completeness reports with role-gated aggregates and metric provenance.",
+        "CSV output neutralizes formula-leading strings, excludes contact details and comments, and retains source/definitions. JSON is no-store; the admin UI supports preview, CSV download and print/PDF.",
+        "tests/unit/admin-reports.test.ts: 4 passed for daily provenance/completeness, marketing financial denial, Bangkok weekly/monthly aggregation, CSV safety and range/auth validation. The Playwright report workflow passed daily CSV/print and campaign-report SQL checks."
+      ],
+      "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "OPS-001",
+      "workPackage": "WP-06",
+      "title": "Local backup and restore preparation",
+      "status": "complete",
+      "dependsOn": [
+        "FOUNDATION-005",
+        "QA-004"
+      ],
+      "requirements": [
+        "NONNA-SPEC-04 T24",
+        "NONNA-SPEC-09 QA-13",
+        "Phase 5 §28"
+      ],
+      "acceptance": [
+        "Provide a versioned recovery runbook for inventory, checksum verification, isolated restore, migration recovery, feature disable, candidate rollback and incident response.",
+        "Verify a synthetic local D1/R2 snapshot restores into a separate local persistence directory with integrity, relationship, object and checksum assertions.",
+        "Keep production backup encryption, retention, RPO/RTO and provider restore gates explicitly unqualified."
+      ],
+      "evidence": [
+        "Local verification at code checkpoint 97501296bb72abd0e454dbf92c5a4f4b7c904e26: npm run ops:recovery:verify passed against the serial E2E synthetic .local/e2e-state. It verified 22 migrations, 10 critical table counts, 2 R2 object byte restores and SHA-256 for 6 snapshot files. Local evidence manifest SHA-256 89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc; see .local/evidence/phase5/local-recovery-drill.json and docs/operations/RECOVERY.md.",
+        "No .wrangler state, private image bytes, remote resource, real customer data or production backup was accessed; provider encryption and production RPO/RTO remain unverified."
+      ],
+      "scopeAuthority": "NONNA-SPEC-04 T24 and NONNA-SPEC-09 QA-13; local implementation scope from Phase 5 §28"
+    },
+    {
+      "id": "CLOUD-001",
+      "workPackage": "WP-06",
+      "title": "GitHub synchronization preparation and cloud readiness",
+      "status": "in_progress",
+      "dependsOn": [
+        "FOUNDATION-003",
+        "FOUNDATION-005",
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-11 §11.13",
+        "Phase 5 §27"
+      ],
+      "acceptance": [
+        "Verify repository visibility, authentication, target branches, workflows and clean-clone setup without printing credentials.",
+        "Review the complete intended history for secrets, customer/private media, database files and machine-specific disclosures; document any bounded path-only history references.",
+        "With explicit sponsor authorization, push the reviewed feature branch and open or reuse the draft PR into develop; never rewrite history, force-push or merge into main.",
+        "Verify hosted Actions against the exact source SHA and keep actual Codex Cloud execution separately evidenced."
+      ],
+      "evidence": [
+        "Read-only GitHub API check on 2026-11-29 verified identity admindeveloper4562, public visibility, admin/write permission, branches main/develop/feature/INIT-001-engineering-foundation, and existing draft PR #1 into develop. Both main and develop point to canonical baseline a51150f149b158ae857364906bae95f30040082e.",
+        "At the initial Phase 7 authorization checkpoint, remote head was bbb3355cf965259dc6bd845e57f9f5736aeab645 and local privacy source 22164048dc1868a73a89736faabee25de9fa6f2a had not yet been synchronized. This was completed non-force; see the 2026-11-29 exact-head evidence below.",
+        "The previous public-history scan found no credentials, customer records, local database files or private photo/archive bytes. Older path-only workstation/cache references disclose local account/path structure; the feature branch already contains this history and it is not rewritten.",
+        "Earlier hosted engineering attempts failed because Wrangler could not write generated types under absent ignored .local/.; package.json now creates the directory before worker:types. Corrected exact-head push and PR runs 46226487287 and 46226492065 passed, along with frozen-baseline runs 46226487307 and 46226492107 at c5e206be1f0146ff7c1b2237baf425c9c6483338.",
+        "The private Git bundle is retained with mode 0600 and verified SHA-256 bee8c634633caa6913769b116ebcaa79d2b89f6d6e4ddce7c348c995d8ce125f. Hosted CI is now verified; actual Codex Cloud acceptance remains unverified.",
+        "GitHub app identity and admin/write access were verified. The source trees for local commits 451b801451600a45a5da4337a0f7ed7703ae17ae and 22164048dc1868a73a89736faabee25de9fa6f2a were mirrored to the public feature branch as remote commits 59610b45299cfc3aefebfd79e554a9d465f5f5df and 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f; each remote tree hash matches its local counterpart. Guarded non-force update expected old remote head bbb3355cf965259dc6bd845e57f9f5736aeab645. Hosted baseline run 46225148276 and engineering run 46225148243 passed on the source head. Codex Cloud browser acceptance remains unperformed.",
+        "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance."
+      ],
+      "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
+    },
+    {
+      "id": "SEC-001",
+      "workPackage": "WP-06",
+      "title": "Close local candidate security hardening findings",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 §08.11",
+        "NONNA-SPEC-08 §08.28",
+        "Phase 6 §14"
+      ],
+      "acceptance": [
+        "Bound JSON request bodies while streaming and retain endpoint-specific security headers.",
+        "Verify HTTPS HSTS and reservation no-referrer behavior; run focused regressions."
+      ],
+      "evidence": [
+        "Static partial scan 08b13aef-2ab0-4446-ab8f-49e85b0fd5af, snapshot fecaff9a099e169c659b821ffc1e29c95fdca663cd1f62af507276452b54e9ff: two low findings, no high/critical. Both remediated; request-body and Worker unit tests plus oversized media E2E passed. Final composite passed on b32e5a02e42e41d7b63da9b0751cdd22f4acbff1. Scan itself was not rerun after fixes."
+      ]
+    },
+    {
+      "id": "OPS-002",
+      "workPackage": "WP-06",
+      "title": "Provide truthful owner-only local System Health view",
+      "status": "complete",
+      "dependsOn": [
+        "AUTH-001",
+        "DATA-001"
+      ],
+      "requirements": [
+        "Phase 6 §23"
+      ],
+      "acceptance": [
+        "Expose bounded local D1 migration, R2 binding, feature flag and notification queue data to authorized owners only.",
+        "Show external monitoring and provider backups as unavailable when not configured; do not fabricate uptime."
+      ],
+      "evidence": [
+        "GET /api/v1/admin/system-health is owner-capability guarded, no-store and schema validated; E2E verified 401/403, actual local fields and portrait/landscape viewport behavior. Lazy view chunk 4.33 kB / 1.60 kB gzip."
+      ]
+    },
+    {
+      "id": "TRACE-001",
+      "workPackage": "WP-06",
+      "title": "Audit frozen P0 coverage across all six work packages",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-11 WP-01–WP-06",
+        "NONNA-SPEC-08 §08.11, §08.23, §08.24, §08.28",
+        "NONNA-SPEC-09 §09.20, §09.21, §09.27–§09.29"
+      ],
+      "acceptance": [
+        "Classify each scoped requirement with code, test/evidence, gap, dependency and resolution.",
+        "Separate local evidence from owner, hosted, staging, physical-device and production gates."
+      ],
+      "evidence": [
+        "docs/implementation/TRACEABILITY.md records six work packages, Phase 6 gates, missing PRIV-001 task and candidate limitations."
+      ]
+    },
+    {
+      "id": "PRIV-001",
+      "workPackage": "WP-04",
+      "title": "Implement approved reservation retention and data-subject request workflow",
+      "status": "in_progress",
+      "dependsOn": [
+        "RES-001",
+        "AUTH-001",
+        "OPS-001"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 §08.23",
+        "NONNA-SPEC-08 §08.24",
+        "NONNA-SPEC-08 §08.25"
+      ],
+      "acceptance": [
+        "Provide policy-independent synthetic workflows for verified data access/correction/deletion or anonymization, token revocation, legal holds, retention exceptions, audit redaction and backup reconciliation.",
+        "Keep production operations fail-closed until non-synthetic owner/legal-approved policy values and activation signal exist; do not auto-delete real data.",
+        "Verify authorization, idempotency, legal-hold denial, status-token revocation, retention eligibility and restoration behavior using synthetic local records."
+      ],
+      "evidence": [
+        "Migration 0023 adds retention policies, privacy data inventory, verified privacy requests, legal holds, retention exceptions, tombstones and status-token revocation records. Owner-only admin UI and typed APIs support synthetic request review and guarded outcomes.",
+        "tests/unit/privacy.test.ts passed 2 tests for policy activation gating and request contracts. tests/e2e/privacy.spec.ts passed at 22164048dc1868a73a89736faabee25de9fa6f2a for role denial, access, correction, deletion/idempotency, token revocation, retention exceptions, legal holds, audit redaction and token/deletion restore reconciliation at an 820×1180 viewport.",
+        "The full local npm run check passed at source checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a with 56 unit and 35 Playwright tests. The later versioned-record commit changed documentation only; hosted npm run check passed on the tree-matched remote head c5e206be1f0146ff7c1b2237baf425c9c6483338.",
+        "Local/staging examples are synthetic. Production requires a non-synthetic approved retention policy and PRIVACY_POLICY_APPROVED=true. No production signal is configured; no real customer record was processed and no automatic purge runs.",
+        "docs/implementation/PRIVACY_POLICY_DECISIONS.md records outstanding owner/legal decisions. PRIV-001 remains in progress until policy authority, periods, notices, legal holds, exception boundaries and backup-marker lifetime are approved.",
+        "The final local composite at 22164048dc1868a73a89736faabee25de9fa6f2a passed 56 unit and 35 Playwright tests, including privacy correction, access, deletion, idempotency, token revocation, legal-hold, retention exception and restore reconciliation. Synthetic-only; approved retention, notice, requester authority and legal policy remain unavailable.",
+        "2026-11-29: synthetic privacy implementation and acceptance coverage are complete locally; production activation remains fail-closed because owner/legal retention, notices, requester authority, holds, exceptions and backup-marker policy are unapproved."
+      ],
+      "scopeAuthority": "Frozen security/privacy specification; owner/legal policy values are an external prerequisite."
+    },
+    {
+      "id": "QA-005",
+      "workPackage": "WP-06",
+      "title": "Qualify the 0.9.0 local release candidate",
+      "status": "in_progress",
+      "dependsOn": [
+        "SEC-001",
+        "TRACE-001",
+        "PRIV-001",
+        "OPS-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-08 §08.28",
+        "NONNA-SPEC-09 WP-06"
+      ],
+      "acceptance": [
+        "Run the final composite against the exact code candidate and bind evidence to its SHA.",
+        "Close all P0 requirement gaps and record unresolved external gates without calling them passed."
+      ],
+      "evidence": [
+        "Full npm run check passed at 451b801451600a45a5da4337a0f7ed7703ae17ae: 12 frozen documents, manifest validation, media manifest, lint, Worker type generation, TypeScript, 56 unit tests and 35 Playwright tests (33 Chromium, 1 Firefox, 1 WebKit), and production build.",
+        "Follow-up commit 22164048dc1868a73a89736faabee25de9fa6f2a adds a privacy audit-redaction assertion; its focused privacy browser check passed. The full local composite passed at that exact code checkpoint; the later documentation-only tree passed hosted npm run check at c5e206be1f0146ff7c1b2237baf425c9c6483338.",
+        "Isolated local recovery passed at the privacy source checkpoint with 23 migrations, D1 integrity/foreign keys, 6 backup files hashed and 2 synthetic R2 objects restored/byte-verified. npm audit --audit-level=high reported zero vulnerabilities.",
+        "0.9.0 remains unqualified: managed security scan produced no coverage, owner/legal policy and independent staging security remain open, and actual Codex Cloud, staging, physical iPad and owner acceptance remain unverified.",
+        "Final local npm run check passed at code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a: 12 baseline documents, release/media manifests, lint, Worker type generation, TypeScript, 56 unit tests across 20 files, 35 Playwright tests (33 Chromium/1 Firefox/1 WebKit), and production build. Hosted push and PR engineering/baseline runs 46226487287, 46226487307, 46226492065 and 46226492107 passed at exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338. Still not qualified: managed scan canceled without coverage; owner/legal policy, independent staging security and actual Codex Cloud are open.",
+        "2026-11-29: hosted engineering and frozen-baseline workflows passed at exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487287, 46226487307, 46226492065 and 46226492107. 0.9.0 remains unqualified because managed security scan had no coverage, independent staging security and owner/legal policy are outstanding, Codex Cloud and physical iPad acceptance are unverified."
+      ]
+    },
+    {
+      "id": "REL-001",
+      "workPackage": "WP-06",
+      "title": "Review publication history and verify private Git bundle",
+      "status": "complete",
+      "dependsOn": [
+        "QA-002"
+      ],
+      "requirements": [
+        "NONNA-SPEC-01",
+        "Phase 6 §6"
+      ],
+      "acceptance": [
+        "Review the full baseline-to-candidate publication range for secrets, personal/customer data, private media, databases and machine-specific files.",
+        "Create and verify a private local bundle without rewriting history; record checksum without committing the bundle."
+      ],
+      "evidence": [
+        "Full history from canonical baseline through candidate was reviewed by static scan and source-list checks; no secret values, customer records, DB files or private photographic bytes were identified. Path-only history remains under BLK-010.",
+        "Private Git bundle is created and verified after the local documentation checkpoint; it is retained only under ignored .local/private-handover/ and is not committed or pushed. Its SHA-256 is reported in the session handover."
+      ]
+    },
+    {
+      "id": "REL-002",
+      "workPackage": "WP-06",
+      "title": "Prepare exact-SHA 0.9.0 candidate manifest",
+      "status": "complete",
+      "dependsOn": [
+        "QA-005"
+      ],
+      "requirements": [
+        "NONNA-SPEC-01",
+        "NONNA-SPEC-09 §09.29"
+      ],
+      "acceptance": [
+        "Record exact candidate source, frozen baseline, build artifact hashes, lockfile identity, migration inventory, requirements and gates.",
+        "Keep application 0.1.0 unreleased and local candidate status distinct from production release."
+      ],
+      "evidence": [
+        "release-manifest.json validates at 0.2.21, target 0.9.0, with exact code checkpoint b32e5a02e42e41d7b63da9b0751cdd22f4acbff1; application remains 0.1.0 unreleased.",
+        "docs/implementation/artifacts-0.9.0.json records 39 build artifact checksums and lockfile/migration inventory; documents-0.9.0.json records SHA-256 values for the maintained candidate docs and frozen baseline checksum manifest."
+      ]
+    }
+  ],
+  "candidateStatus": "Application 0.1.0 remains unreleased. Local milestones 0.2.0–0.8.0 remain qualified. Code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a passed the full local npm run check (56 unit tests, 35 Playwright tests, all baseline/manifest/lint/type/build stages). Versioned handover tree at local commit a356263eac6c771e898c3b5a8377d8b52d392f70 was synchronized as remote feature head c5e206be1f0146ff7c1b2237baf425c9c6483338 with an identical tree; hosted push and PR Actions passed. The 0.9.0 candidate remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance.",
+  "milestones": [
+    {
+      "version": "0.2.0",
+      "scope": "Engineering foundation and cinematic public site",
+      "status": "qualified-local"
+    },
+    {
+      "version": "0.3.0",
+      "scope": "Localized customer digital menu and public menu API",
+      "status": "qualified-local"
+    },
+    {
+      "version": "0.4.0",
+      "scope": "Persistent local D1 content, menu, media and access model",
+      "status": "qualified-local"
+    },
+    {
+      "version": "0.5.0",
+      "scope": "Local authentication, CMS, administration and media workflows",
+      "status": "qualified-local",
+      "evidence": "QA-003; docs/implementation/EVIDENCE.md#phase-4-local-0.5.0-qualification"
+    },
+    {
+      "version": "0.6.0",
+      "scope": "Reservation, staff operations, notification, customer feedback, settings and user management",
+      "status": "qualified-local",
+      "evidence": "QA-004 and PERF-001 passed; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+    },
+    {
+      "version": "0.7.0",
+      "scope": "Marketing studio, campaigns, calendar, content, promotions, vouchers, tracking and staff redemption",
+      "status": "qualified-local",
+      "openTasks": [],
+      "evidence": "docs/implementation/EVIDENCE.md#phase5-local-0.7.0"
+    },
+    {
+      "version": "0.8.0",
+      "scope": "First-party analytics, financial records, attribution, business intelligence and reports",
+      "status": "qualified-local",
+      "openTasks": [],
+      "evidence": "BI-001–007 and PERF-002 passed local verification; public entry is 340.24 kB / 97.73 kB gzip; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification. Application 0.1.0 remains unreleased."
+    },
+    {
+      "version": "0.9.0",
+      "scope": "Release engineering, security hardening, cross-browser QA, traceability and cloud handover",
+      "status": "candidate-not-qualified",
+      "openTasks": [
+        "PRIV-001",
+        "QA-005",
+        "CLOUD-001"
+      ],
+      "evidence": "docs/implementation/EVIDENCE.md#phase-7-privacy-engineering-checkpoint; final composite and external gates remain pending"
+    }
+  ],
+  "checkpoint": {
+    "branch": "feature/INIT-001-engineering-foundation",
+    "commit": "22164048dc1868a73a89736faabee25de9fa6f2a",
+    "applicationVersion": "0.1.0",
+    "localOnly": false,
+    "pushed": true,
+    "merged": false,
+    "remoteHead": "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f",
+    "remoteCommitIds": [
+      "59610b45299cfc3aefebfd79e554a9d465f5f5df",
+      "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f"
+    ],
+    "pullRequest": 1
+  },
+  "blockers": [
+    {
+      "id": "BLK-001",
+      "state": "owner-gate",
+      "task": null,
+      "summary": "Restaurant-owner publication acceptance and asset-level media review remain pending."
+    },
+    {
+      "id": "BLK-002",
+      "state": "owner-gate",
+      "task": null,
+      "summary": "Approved menu, prices, address, hours, contact details and reservation policy remain pending."
+    },
+    {
+      "id": "BLK-003",
+      "state": "infrastructure-gate",
+      "task": null,
+      "summary": "Production domain, account access and approved resources are not configured."
+    },
+    {
+      "id": "BLK-004",
+      "state": "future-gate",
+      "task": "QA-002",
+      "summary": "Physical iPad acceptance and provider-native backup/recovery qualification remain open; local synthetic Miniflare restore evidence does not establish production backup encryption, retention, RPO or RTO."
+    },
+    {
+      "id": "BLK-005",
+      "state": "closed",
+      "task": "MEDIA-006",
+      "summary": "MEDIA-006 browser upload, retry/cancel, review and guarded replacement passed local qualification on 2026-11-28."
+    },
+    {
+      "id": "BLK-006",
+      "state": "owner-gate",
+      "task": "AUTH-001",
+      "summary": "Production identity provider, privileged MFA and recovery policy are not approved."
+    },
+    {
+      "id": "BLK-007",
+      "state": "external-verification",
+      "task": "QA-002",
+      "summary": "Hosted CI passed frozen-baseline workflows on the initial sync; engineering workflows exposed a clean-runner .local parent-directory defect. Local fix is committed; corrected candidate hosted runs are pending."
+    },
+    {
+      "id": "BLK-008",
+      "state": "closed",
+      "task": "MENU-003",
+      "summary": "MENU-003 category authoring, revision workflow and safe archive passed focused local browser verification on 2026-11-28."
+    },
+    {
+      "id": "BLK-009",
+      "state": "closed",
+      "task": "QA-002",
+      "summary": "Closed 2026-11-29: explicit Phase 7 sync authorization verified, public repository write access confirmed, develop created at canonical baseline and draft PR #1 targets develop."
+    },
+    {
+      "id": "BLK-010",
+      "state": "closed",
+      "task": "QA-002",
+      "summary": "Reviewed and accepted 2026-11-29 under the explicit public-repository synchronization authorization: history contains path-only account/cache/archive directory references, but no credential values, customer records, local databases or private photo/archive bytes. Preserve history and do not add new absolute paths."
+    },
+    {
+      "id": "BLK-012",
+      "state": "closed",
+      "task": "PERF-002",
+      "summary": "Closed 2026-11-28: PERF-002 measured public entry at 340.24 kB / 97.73 kB gzip, below the 426.10 / 128.17 kB target; public behavior and accessibility tests passed."
+    },
+    {
+      "id": "BLK-013",
+      "state": "p0-owner-legal-policy",
+      "task": "PRIV-001",
+      "summary": "Synthetic policy-independent rights, retention, revocation, hold and restore workflows are implemented and locally tested; production policy values and authority remain pending and block activation/0.9.0."
+    },
+    {
+      "id": "BLK-014",
+      "state": "external-verification",
+      "task": "QA-005",
+      "summary": "Frozen §08.28 requires exact-candidate staging security verification and independent review; no staging runtime or independent reviewer evidence exists."
+    }
+  ],
+  "evidence": {
+    "date": "2026-11-28",
+    "command": "npm run check",
+    "result": "passed",
+    "baseline": {
+      "frozenDocuments": 12,
+      "modified": false
+    },
+    "publicMediaManifest": {
+      "selectedAssets": 60,
+      "checked": true
+    },
+    "unitTests": {
+      "files": 6,
+      "passed": 15,
+      "failed": 0
+    },
+    "browserTests": {
+      "passed": 20,
+      "failed": 0,
+      "browser": "headless Chromium",
+      "workers": 1,
+      "data": "fresh isolated local D1/R2 fixtures"
+    },
+    "accessibility": {
+      "axeDesktop": "passed",
+      "axeMobile": "passed",
+      "reducedMotion": "passed",
+      "noJavaScript": "passed",
+      "staffViewportSimulation": [
+        "820x1180 portrait",
+        "1366x1024 landscape"
+      ],
+      "physicalIPad": "not run"
+    },
+    "migrations": {
+      "files": [
+        "0001",
+        "0002",
+        "0003",
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008",
+        "0009",
+        "0010",
+        "0011",
+        "0012"
+      ],
+      "scope": "local D1 only",
+      "pendingAfterCheck": 0
+    },
+    "reservationWorkflow": {
+      "requestToArrivalToFeedback": "passed",
+      "duplicateReplay": "passed",
+      "unauthorizedMutation": "denied",
+      "capacityRace": "guarded",
+      "staleRevision": "rejected",
+      "tokenProjection": "opaque, expiring and contact-free",
+      "expiredAndUnknownToken": "same 404, verified with deterministic expired-token fixture"
+    },
+    "notifications": {
+      "adapter": "synthetic local only",
+      "retryRecovery": "passed",
+      "reservationStateIndependent": true,
+      "realEmailOrLineSent": false
+    },
+    "feedback": {
+      "submission": "private",
+      "moderation": "role-checked",
+      "aggregate": "persisted values",
+      "export": "formula-safe"
+    },
+    "settingsAndIdentity": {
+      "settings": "versioned with truthful unset values",
+      "userManagement": "synthetic accounts and server-side role checks",
+      "productionIdentity": "disabled pending provider/MFA approval"
+    },
+    "media": {
+      "selectedAssets": 60,
+      "verifiedArchiveChecksums": 374,
+      "responsiveDerivatives": 291,
+      "importedToLocalR2": 291,
+      "browserUpload": "previously qualified under MEDIA-006; not needed for Phase 4 E2E"
+    },
+    "productionBuild": {
+      "publicEntry": {
+        "minifiedKB": 426.1,
+        "gzipKB": 128.17
+      },
+      "adminChunk": {
+        "minifiedKB": 273.15,
+        "gzipKB": 55.96
+      },
+      "staffChunk": {
+        "minifiedKB": 13.33,
+        "gzipKB": 3.69
+      },
+      "sharedClientChunk": {
+        "minifiedKB": 110.49,
+        "gzipKB": 30.64
+      },
+      "worker": {
+        "minifiedKB": 663.47,
+        "gzipKB": 126.98
+      },
+      "publicDeltaFrom05": {
+        "minifiedKB": -4.94,
+        "gzipKB": -1.78
+      },
+      "chunkWarning": false
+    },
+    "screenshots": ".local/evidence/phase3-2026-11-27/ (prior visual review); Phase 4 iPad-sized checks are viewport simulations in tests/e2e/reservation-operations.spec.ts",
+    "externalVerification": {
+      "githubActions": "not run",
+      "remoteBranches": "origin/main only; no origin/develop",
+      "githubCliAuth": "gh auth status exits successfully but repository API request returns HTTP 401; authenticated GitHub operations are unavailable",
+      "featurePush": "not authorized or performed",
+      "staging": "not run",
+      "physicalIPad": "not run",
+      "production": "not authorized",
+      "ownerPublication": "pending",
+      "historyScan": "Candidate history ahead of origin/main scanned; no credential signatures, personal commit email, private photo/archive/database bytes or prohibited binary assets; path-only references remain under BLK-010."
+    },
+    "performanceGate": {
+      "status": "passed",
+      "task": "PERF-001",
+      "target": {
+        "minifiedKB": 431.14,
+        "gzipKB": 129.93
+      },
+      "measured": {
+        "minifiedKB": 426.1,
+        "gzipKB": 128.17
+      },
+      "margin": {
+        "minifiedKB": 5.04,
+        "gzipKB": 1.76
+      }
+    },
+    "publicBundleBudget": {
+      "status": "passed",
+      "target": {
+        "minifiedKB": 431.14,
+        "gzipKB": 129.93
+      },
+      "measured": {
+        "minifiedKB": 426.1,
+        "gzipKB": 128.17
+      },
+      "margin": {
+        "minifiedKB": 5.04,
+        "gzipKB": 1.76
+      }
+    },
+    "phase5Analytics": {
+      "date": "2026-11-28",
+      "codeCheckpoint": "622b4e8633afd8d9132643445c068365b091863d",
+      "baselineIntegrity": "passed; 12 frozen documents verified and unchanged",
+      "publicMediaManifest": "passed; 60 selected assets checked",
+      "lint": "passed",
+      "typecheck": "passed; Wrangler Worker types and tsc --noEmit",
+      "unitTests": {
+        "files": 18,
+        "passed": 52,
+        "failed": 0
+      },
+      "browserTests": {
+        "passed": 29,
+        "failed": 0,
+        "workers": 1,
+        "duration": "2.0m",
+        "data": "disposable local synthetic D1/R2; no private archive required"
+      },
+      "localMilestone07": "qualified-local; MKT-001–007 full browser workflows and verification suite passed",
+      "localMilestone08": "qualified-local; BI-001–007 and PERF-002 passed; application remains 0.1.0 unreleased",
+      "analyticsDashboard": {
+        "route": "/api/v1/admin/analytics/trends",
+        "unitTests": 2,
+        "accessibleAlternatives": "charts include tables; manager viewport/axe workflow passed"
+      },
+      "scenarioPlanning": {
+        "unitTests": 4,
+        "browser": "manager conservative/base/optimistic projections passed at 1366x1024; assumptions remain session-only"
+      },
+      "reports": {
+        "route": "/api/v1/admin/reports",
+        "reportTypes": [
+          "daily",
+          "weekly",
+          "monthly",
+          "campaign",
+          "reservation",
+          "feedback",
+          "financial",
+          "completeness"
+        ],
+        "unitTests": 4,
+        "browser": "daily preview, CSV download, print mode and campaign SQL passed"
+      },
+      "build": {
+        "publicEntry": {
+          "minifiedKB": 340.24,
+          "gzipKB": 97.73
+        },
+        "analyticsDashboardLazyChunk": {
+          "minifiedKB": 470.89,
+          "gzipKB": 129.21
+        },
+        "adminChunk": {
+          "minifiedKB": 322.58,
+          "gzipKB": 66.12
+        },
+        "staffChunk": {
+          "minifiedKB": 16.94,
+          "gzipKB": 4.63
+        },
+        "worker": {
+          "minifiedKB": 836.11,
+          "gzipKB": 157.46
+        },
+        "sharedClientChunk": {
+          "minifiedKB": 127.02,
+          "gzipKB": 34.68,
+          "loading": "deferred with public route modules"
+        }
+      },
+      "phase5PublicEntryTarget": {
+        "status": "passed",
+        "target": {
+          "minifiedKB": 426.1,
+          "gzipKB": 128.17
+        },
+        "measured": {
+          "minifiedKB": 340.24,
+          "gzipKB": 97.73
+        },
+        "margin": {
+          "minifiedKB": 85.86,
+          "gzipKB": 30.44
+        },
+        "task": "PERF-002"
+      },
+      "productionOrOwnerData": "none; no actual financial records, customer data, provider messages, publication, staging or deployment",
+      "qualificationNote": "Final milestone-boundary verification ran baseline verification, lint, typecheck, all 52 unit tests, all 29 serial Playwright tests and production build separately; all passed. No remote services, real customer records, financial actuals, staging, physical iPad or production deployment were used.",
+      "analyticsClientPrivacy": "Local development remains enabled; production client tracking defaults off and requires VITE_NONNA_ANALYTICS_ENABLED=true. Staging and production Worker flags remain false; no external analytics service was activated."
+    },
+    "currentGithubPreflight": {
+      "date": "2026-11-28",
+      "remote": "credential-free HTTPS origin",
+      "heads": [
+        "main"
+      ],
+      "develop": "absent",
+      "ghAuth": "invalid saved token",
+      "push": "not authorized or performed",
+      "action": "no authentication settings changed"
+    },
+    "localRecovery": {
+      "date": "2026-11-28",
+      "codeCheckpoint": "97501296bb72abd0e454dbf92c5a4f4b7c904e26",
+      "script": "npm run ops:recovery:verify",
+      "result": "passed",
+      "scope": "disposable synthetic Miniflare D1/R2 only",
+      "migrationsApplied": 22,
+      "criticalTableCounts": {
+        "users": 4,
+        "pages": 6,
+        "menu_items": 8,
+        "reservation_requests": 13,
+        "campaigns": 5,
+        "media_asset_records": 63,
+        "analytics_events": 99,
+        "daily_metrics": 3,
+        "customer_feedback": 3,
+        "redemptions": 4
+      },
+      "r2ObjectCount": 2,
+      "snapshotFilesHashed": 6,
+      "manifestSha256": "89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc",
+      "remoteOrActiveResourcesTouched": false,
+      "productionRpoRto": "not measured"
+    },
+    "phase6LocalCandidate": {
+      "date": "2026-11-28",
+      "codeCheckpoint": "b32e5a02e42e41d7b63da9b0751cdd22f4acbff1",
+      "compositeCommand": "npm run check",
+      "result": "passed",
+      "baselineDocuments": 12,
+      "lint": "passed",
+      "typecheck": "passed",
+      "unitTests": {
+        "files": 19,
+        "passed": 54,
+        "failed": 0
+      },
+      "browserTests": {
+        "passed": 34,
+        "failed": 0,
+        "browserCoverage": {
+          "chromium": 32,
+          "firefox": 1,
+          "webkit": 1
+        },
+        "workers": 1,
+        "scope": "full local synthetic suite; Firefox/WebKit critical cross-browser smoke"
+      },
+      "build": {
+        "publicEntry": {
+          "minifiedKB": 340.27,
+          "gzipKB": 97.75
+        },
+        "admin": {
+          "minifiedKB": 323.31,
+          "gzipKB": 66.33
+        },
+        "staff": {
+          "minifiedKB": 16.94,
+          "gzipKB": 4.63
+        },
+        "analyticsLazy": {
+          "minifiedKB": 470.89,
+          "gzipKB": 129.22
+        },
+        "worker": {
+          "minifiedKB": 846.06,
+          "gzipKB": 160.29
+        }
+      },
+      "dependencyAudit": "npm audit --audit-level=high passed; zero reported vulnerabilities",
+      "securityScan": {
+        "id": "08b13aef-2ab0-4446-ab8f-49e85b0fd5af",
+        "snapshotDigest": "codex-security-snapshot/v1:sha256:fecaff9a099e169c659b821ffc1e29c95fdca663cd1f62af507276452b54e9ff",
+        "coverage": "partial static review; pre-remediation snapshot; no independent second reviewer or staging runtime",
+        "findings": "two low severity, no high/critical; targeted fixes verified on candidate"
+      },
+      "migrationInventory": {
+        "applied": 22,
+        "remoteDatabaseTouched": false
+      },
+      "recoveryEvidence": "OPS-001 previous isolated synthetic Miniflare D1/R2 drill reused; no recovery-code changes",
+      "visualEvidence": ".local/evidence/phase6/; refreshed loaded menu desktop/mobile captures after contrast fix; system health and public/admin/staff surface review",
+      "github": {
+        "authenticated": true,
+        "originHeads": [
+          "main"
+        ],
+        "develop": false,
+        "pushAuthorized": false,
+        "pushed": false,
+        "hostedCi": "unverified"
+      },
+      "qualification": "not qualified; PRIV-001 and staged security gate remain open",
+      "buildArtifactManifest": {
+        "path": "docs/implementation/artifacts-0.9.0.json",
+        "sha256": "430a165e78e162c05c798c5a94df3c6e72f6cecd814b79c841666d4dc175e89a",
+        "files": 39,
+        "packageLockSha256": "72346b619da33f049f8dc25ea3e4dda8b8307bfb5e985318020715d9b4fea618"
+      },
+      "browserVersions": {
+        "chromium": "159.0.8154.6",
+        "firefox": "159.0",
+        "webkit": "27.2"
+      },
+      "candidateStatus": "not qualified: PRIV-001 and BLK-014 remain open"
+    }
+  },
+  "targetMilestones": [
+    "0.9.0"
+  ],
+  "phase5ScopeNotes": [
+    {
+      "id": "PSN-001",
+      "authority": "Phase 5 directive",
+      "item": "GitHub synchronization preparation is operational handover work, not a new product requirement; it does not authorize a push or remote branch creation."
+    },
+    {
+      "id": "PSN-002",
+      "authority": "Phase 5 directive",
+      "item": "Admin workspace labels and convenience previews are implementation choices, not approved restaurant claims or campaign commitments."
+    },
+    {
+      "id": "PSN-003",
+      "authority": "Frozen NONNA-SPEC-10",
+      "item": "Content pillars and named series are proposed editorial defaults, not verified business facts; owner approval is required before publication."
+    }
+  ],
+  "phase6ScopeNotes": [
+    {
+      "id": "PSN-004",
+      "authority": "Phase 6 directive",
+      "item": "P0 feature freeze applies during 0.9.0 candidate qualification; items in FUTURE_BACKLOG.md remain deferred and are not treated as frozen approved scope."
+    }
+  ],
+  "phase7Evidence": {
+    "date": "2026-11-29",
+    "sourceCheckpoint": "22164048dc1868a73a89736faabee25de9fa6f2a",
+    "localComposite": {
+      "command": "npm run check",
+      "result": "passed",
+      "baselineDocuments": 12,
+      "unitTests": {
+        "files": 20,
+        "passed": 56,
+        "failed": 0
+      },
+      "playwright": {
+        "passed": 35,
+        "failed": 0,
+        "browsers": {
+          "chromium": 33,
+          "firefox": 1,
+          "webkit": 1
+        }
+      },
+      "build": {
+        "publicEntry": "340.27 kB / 97.75 kB gzip",
+        "admin": "323.95 / 66.48 kB",
+        "staff": "16.94 / 4.63 kB",
+        "analyticsLazy": "470.89 / 129.21 kB",
+        "privacyLazy": "18.08 / 4.60 kB",
+        "worker": "908.81 / 170.81 kB"
+      }
+    },
+    "recovery": "npm run ops:recovery:verify passed: 23 migrations, 6 hashed backup files, 2 synthetic R2 objects",
+    "audit": "npm audit --audit-level=high passed; 0 vulnerabilities",
+    "github": {
+      "visibility": "public",
+      "develop": "a51150f149b158ae857364906bae95f30040082e",
+      "localCodeCheckpoint": "22164048dc1868a73a89736faabee25de9fa6f2a",
+      "remoteHead": "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f",
+      "remoteCommitIds": [
+        "59610b45299cfc3aefebfd79e554a9d465f5f5df",
+        "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f"
+      ],
+      "treeMatchesLocal": true,
+      "pushMethod": "GitHub connector guarded expected-SHA non-force ref update; native Git transport failed because github.com DNS did not resolve",
+      "pullRequest": 1,
+      "draft": true,
+      "hostedBaselineRun": 46225148276,
+      "hostedEngineeringRun": 46225148243,
+      "sourceHeadCI": "passed",
+      "latestHandoverDocsCI": "pending"
+    },
+    "security": {
+      "scanId": "21ae7b74-595f-4608-9b87-22aa6de65e83",
+      "state": "canceled-no-coverage",
+      "reason": "Standard scan remained at discovery 0/8 across 42,942 indexed files; no worklist rows or review receipts were produced",
+      "manualReview": "bounded source review completed for privacy/auth/API, reservations, vouchers, media, redirects, cache, logs and authorization; not independent and not a clean scanner verdict"
+    },
+    "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
+  },
+  "version": "0.2.24"
+}

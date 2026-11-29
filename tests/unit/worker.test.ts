@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import worker from "../../src/worker";
+import { syntheticMediaKey, syntheticR2Bucket } from "../fixtures/media";
+
+const environment = (media: ReturnType<typeof syntheticR2Bucket>, enabled = "true", assetApproved = true) => ({
+  APP_ENV: "development",
+  DEV_AUTH_ENABLED: "true",
+  RESERVATIONS_ENABLED: "true",
+  RESERVATION_TOKEN_SECRET: "nonna-local-synthetic-reservation-token-key-v1",
+  PUBLIC_ORIGIN: "",
+  MEDIA_PUBLISHING_ENABLED: enabled,
+  ASSETS: { fetch: () => new Response() },
+  MEDIA: media,
+  DB: {
+    prepare: () => ({ bind: (key: string) => ({ first: async () => assetApproved ? { objectKey: key } : null }) }),
+  } as unknown as D1Database,
+});
+
+describe("Worker foundation", () => {
+  it("serves the frozen liveness route without caching and returns a request ID", async () => {
+    const response = await worker.request("http://localhost/healthz");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("X-Request-ID")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(response.headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
+    expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(response.headers.get("Strict-Transport-Security")).toBeNull();
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+
+  it("sets HSTS only on HTTPS responses", async () => {
+    const response = await worker.request("https://nonna.example/healthz");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Strict-Transport-Security")).toBe("max-age=31536000");
+  });
+
+  it("preserves the INIT-001 health route for existing local callers", async () => {
+    const response = await worker.request("http://localhost/api/health");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-ID")).toBeTruthy();
+    expect(await response.json()).toEqual({ status: "ok", service: "nonna-cafe" });
+  });
+
+  it("returns a stable, correlated error envelope for unknown API routes", async () => {
+    const response = await worker.request("http://localhost/api/v1/unknown", {
+      headers: { "x-request-id": "codex-test-001" },
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("X-Request-ID")).toBe("codex-test-001");
+    expect(await response.json()).toEqual({
+      code: "NOT_FOUND",
+      message: "The requested resource was not found.",
+      requestId: "codex-test-001",
+    });
+  });
+
+  it("replaces unsafe client request IDs", async () => {
+    const response = await worker.request("http://localhost/api/v1/unknown", {
+      headers: { "x-request-id": "<script>" },
+    });
+
+    expect(response.headers.get("X-Request-ID")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("serves only manifest-listed optimized media from the configured R2 provider", async () => {
+    const bucket = syntheticR2Bucket();
+    const response = await worker.request(`http://localhost/media/${syntheticMediaKey}`, {}, environment(bucket));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/webp");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Cache-Control")).toContain("max-age");
+    expect(await response.text()).toBe("synthetic-media-fixture");
+    expect(bucket.reads).toEqual([syntheticMediaKey]);
+  });
+
+  it("does not query R2 for original or unlisted media keys", async () => {
+    const bucket = syntheticR2Bucket();
+    const response = await worker.request(
+      "http://localhost/media/v0.1.0/NONNA-FB-000012/masters/original.jpg",
+      {},
+      environment(bucket),
+    );
+
+    expect(response.status).toBe(404);
+    expect((await response.json() as { code: string }).code).toBe("NOT_FOUND");
+    expect(bucket.reads).toEqual([]);
+  });
+
+  it("does not serve an approved key when the D1 asset is pending or archived", async () => {
+    const bucket = syntheticR2Bucket();
+    const response = await worker.request(`http://localhost/media/${syntheticMediaKey}`, {}, environment(bucket, "true", false));
+
+    expect(response.status).toBe(404);
+    expect(bucket.reads).toEqual([]);
+  });
+
+  it("keeps media disabled outside authorized environments", async () => {
+    const bucket = syntheticR2Bucket();
+    const response = await worker.request(`http://localhost/media/${syntheticMediaKey}`, {}, environment(bucket, "false"));
+
+    expect(response.status).toBe(404);
+    expect(bucket.reads).toEqual([]);
+  });
+
+  it("keeps synthetic reservation submission unavailable outside local development", async () => {
+    const response = await worker.request("http://localhost/api/v1/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+      body: JSON.stringify({}),
+    }, { ...environment(syntheticR2Bucket()), APP_ENV: "production", RESERVATIONS_ENABLED: "false" });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
+  });
+});

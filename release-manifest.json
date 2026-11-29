@@ -1,0 +1,280 @@
+{
+  "manifestVersion": "0.2.24",
+  "applicationVersion": "0.1.0",
+  "status": "unreleased-candidate",
+  "targetMilestone": "0.9.0",
+  "specificationBaseline": {
+    "version": "0.1.0",
+    "commit": "a51150f149b158ae857364906bae95f30040082e",
+    "path": "docs/baseline/0.1.0/",
+    "immutable": true
+  },
+  "source": {
+    "branch": "feature/INIT-001-engineering-foundation",
+    "checkpointCommit": "22164048dc1868a73a89736faabee25de9fa6f2a",
+    "checkpointState": "Local code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a passed the full composite; the versioned handover tree was synchronized non-force as remote commit c5e206be1f0146ff7c1b2237baf425c9c6483338 and matches local documentation commit a356263eac6c771e898c3b5a8377d8b52d392f70. Push and PR hosted engineering and baseline workflows passed at that head. 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance; application 0.1.0 remains unreleased.",
+    "lastHostedCiCommit": "c5e206be1f0146ff7c1b2237baf425c9c6483338",
+    "lastHostedCiTree": "b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8"
+  },
+  "qualification": {
+    "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
+    "npmInstallPolicy": "passed; existing strict install-script allowlist retained",
+    "reproducibleInstall": "Local installation remains pinned; GitHub Actions npm ci and npm audit passed on exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in engineering runs 46226487287 and 46226492065. Actual Codex Cloud clean checkout not executed.",
+    "manifestProjection": "passed; deterministic public projection covers 60 assets and is checked in npm run check",
+    "lint": "passed in npm run check at exact local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a",
+    "typecheck": "passed in npm run check at exact local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a",
+    "unitTests": {
+      "result": "passed",
+      "files": 20,
+      "passed": 56,
+      "failed": 0,
+      "source": "22164048dc1868a73a89736faabee25de9fa6f2a"
+    },
+    "browserTests": {
+      "result": "passed",
+      "passed": 35,
+      "failed": 0,
+      "chromium": 33,
+      "firefox": 1,
+      "webkit": 1,
+      "source": "22164048dc1868a73a89736faabee25de9fa6f2a",
+      "physicalIPad": false
+    },
+    "accessibility": "homepage axe desktop/mobile, reduced motion, keyboard and no-JavaScript checks passed; interior navigation contrast regression passed at mobile viewport; no route-complete manual WCAG assessment or physical iPad review",
+    "localMigrations": "23 additive migrations applied and integrity-checked in isolated local synthetic D1; no remote database accessed",
+    "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
+    "productionBuild": {
+      "result": "passed at exact code SHA 22164048dc1868a73a89736faabee25de9fa6f2a",
+      "publicEntry": "340.27 kB / 97.75 kB gzip",
+      "admin": "323.95 / 66.48 kB",
+      "staff": "16.94 / 4.63 kB",
+      "analyticsDashboardLazy": "470.89 / 129.21 kB",
+      "privacyManagementLazy": "18.08 / 4.60 kB",
+      "worker": "908.81 / 170.81 kB"
+    },
+    "visualReview": "phase6 viewport and application-surface evidence reviewed under local ignored .local/evidence/phase6/; updated loaded menu screenshot and System Health tablet screenshots; viewport simulation only",
+    "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
+    "stagingQualification": "not run; isolated resources require authorization",
+    "githubHostedCI": "Passed on exact remote feature head c5e206be1f0146ff7c1b2237baf425c9c6483338: push engineering 46226487287, push baseline 46226487307, PR engineering 46226492065, PR baseline 46226492107. Engineering ran npm ci, audit, browser install, npm run check and synthetic recovery; baseline verified frozen checksums. Codex Cloud execution remains unverified.",
+    "physicalIPadAcceptance": "not run; no physical device used",
+    "productionDeployment": "not authorized; not performed",
+    "menuCategories": "MENU-003 and end-to-end admin workflow passed in the 0.5.0 npm run check suite; drafts remain private and category ordering/revisions/archive constraints were verified",
+    "mediaUpload": "MEDIA-006 passed: bounded browser upload, image byte/dimension/checksum verification, progress, retry/cancel, duplicate detection, private originals, review and guarded replacement; no archive required by E2E",
+    "publicBundleDelta": "passed PERF-001; public entry is 5.04 kB minified / 1.76 kB gzip below the 0.6.0 budget",
+    "reservationWorkflow": "passed locally: public request/status, role-checked allocation and transitions, race-safe capacity, arrival, status lookup and feedback workflow; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification; expired and unknown status tokens return the same 404",
+    "notificationOutbox": "synthetic local delivery, bounded retry and failure recovery passed without changing reservation state; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
+    "feedbackAndSettings": "private submission, moderation, aggregates, formula-safe export, versioned settings and truthful unset facts passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
+    "userManagement": "local synthetic account roles and session revocation safeguards passed; production identity/MFA remains disabled; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
+    "githubSync": {
+      "authentication": "GitHub app connection verified as repository owner with admin/write permission on 2026-11-29; local gh CLI token is stale",
+      "remote": "credential-free HTTPS",
+      "heads": [
+        "main",
+        "develop",
+        "feature/INIT-001-engineering-foundation"
+      ],
+      "develop": "exists at frozen baseline a51150f149b158ae857364906bae95f30040082e",
+      "push": "synchronized through a guarded, expected-SHA, non-force GitHub connector update",
+      "pullRequest": "existing open draft PR #1 into develop",
+      "historyReview": "prior full-range review found no secrets, customer records, database files or private image bytes; historical path-only disclosures remain documented in BLK-010",
+      "remoteHead": "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f",
+      "localCodeCheckpoint": "22164048dc1868a73a89736faabee25de9fa6f2a",
+      "remoteCommitIds": [
+        "59610b45299cfc3aefebfd79e554a9d465f5f5df",
+        "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f"
+      ],
+      "remoteTreesMatchLocal": true,
+      "nativeGitTransport": "unavailable: workstation could not resolve github.com",
+      "hostedRuns": [
+        46225148276,
+        46225148243
+      ]
+    },
+    "codexCloud": {
+      "setup": "pinned Node/npm and npm ci setup documented; no machine paths or Cloudflare credentials required",
+      "syntheticBuild": "local fixtures and build do not require private archive or Cloudflare credentials",
+      "cleanCheckout": "procedure documented; actual Codex Cloud execution not run",
+      "hostedCI": "GitHub source-head CI passed in runs 46225148276 and 46225148243"
+    },
+    "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
+    "contentStudio": "MKT-004 passed at a649a738af4de6d930cd1927a90dc10b5281551c: 3 focused unit tests, 1 full calendar/studio Playwright workflow, lint, typecheck, baseline integrity and production build; approved local R2 media routes returned image bytes; isolated E2E fallback works without private media",
+    "phase5": "MKT-001–007, BI-001–007 and PERF-002 passed local verification; milestones 0.7.0 and 0.8.0 qualified locally. OPS-001 passed a synthetic local D1/R2 restore drill. Public entry is 340.24 / 97.73 kB against target 426.10 / 128.17 kB. CLOUD-001, hosted CI and owner/production gates remain open; no push or production release.",
+    "analyticsCollection": "Migration 0018 local only; 4 unit and 1 Playwright analytics-ingestion workflow passed; client payload is allowlisted and PII-free, links/QR classified from server redirects, production and staging disabled; global minute cap is not edge-abuse qualification",
+    "analyticsFunnel": "BI-002 reads financial totals only from approved daily-metric revisions, separates synthetic/actual records, and withholds finance fields from Marketing; page-view rows are not people/sessions, party_size is not actual guest count, and no campaign revenue attribution is claimed.",
+    "dailyMetrics": "BI-003 passed locally at 45aba207f706c5c7b973d252083a98636805de61. Migrations 0019–0020 are local only. Daily reads, revision history, guarded entry, owner approval, CSV preview and atomic commit are capability/CSRF protected; expected-revision and duplicate import conflicts are covered. Seven unit tests and three Playwright workflows passed. No actual restaurant financial data has been entered; no staging, physical iPad or 0.8.0 qualification.",
+    "marketingOverview": "MKT-001 passed at 5e74655f35ab43fdb79a3498afaee6617a8494bc. Role-protected API aggregates campaigns, scheduled content, server-recorded link/QR opens and voucher redemptions over validated Bangkok ranges up to 93 days. Synthetic flags remain separate; unflagged is not treated as verified. Campaign revenue stays null pending verified attribution. Five unit tests and one Playwright workflow passed with axe clean and 820×1180 viewport.",
+    "campaignAttribution": "BI-004 code dec59f86 plus accessibility correction ad1745ab. Migrations 0021–0022 are local only. Active reservation-destination link parameters associate to the same request; self-reported sources stay separate, conflicts are counted, and URL parameters are not proof of a click or visit. Voucher use is a count. Attributed revenue is null without verified transaction linkage; incrementality is not measured and causal contribution is not established. Two unit tests and four focused Playwright tests passed, including axe and 820×1180 viewport coverage.",
+    "analyticsDashboard": "BI-005 passed: bounded 93-day trend API, same-length period comparisons, table alternatives, financial role checks and lazy admin charts; two focused unit tests and dashboard browser/axe checks passed.",
+    "scenarioPlanning": "BI-006 passed: integer-satang and basis-point calculations; four focused unit tests and manager iPad-landscape projection workflow passed. Scenarios are not persisted and are never presented as actuals.",
+    "adminReports": "BI-007 passed: bounded daily/weekly/monthly/campaign/reservation/feedback/financial/completeness exports, role checks, no-store, formula-safe CSV without customer contact/comment data; four focused unit tests and browser CSV/print/campaign report checks passed.",
+    "phase5PublicEntryTarget": "passed; target 426.10 kB / 128.17 kB gzip; measured 340.24 / 97.73; margin 85.86 / 30.44; PERF-002 at 622b4e8633afd8d9132643445c068365b091863d",
+    "localMilestone08": "qualified locally; BI-001–007 and PERF-002 passed; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification; application 0.1.0 remains unreleased",
+    "analyticsClientPrivacy": "Development tracking enabled; production client analytics defaults off and requires explicit VITE_NONNA_ANALYTICS_ENABLED=true; staging and production Worker ANALYTICS_ENABLED remain false.",
+    "localRecovery": "OPS-001 prior synthetic Miniflare D1/R2 restore reused; no recovery code changes in Phase 6. See docs/implementation/EVIDENCE.md#phase-5-local-recovery-verification. Provider encryption/retention/RPO/RTO remain unverified.",
+    "dependencyAudit": {
+      "command": "npm audit --audit-level=high",
+      "result": "passed",
+      "reportedVulnerabilities": 0
+    },
+    "licenseInventory": {
+      "lockfileEntries": 519,
+      "installedEntries": 428,
+      "installedMissingLicenseMetadata": 0,
+      "optionalOrOtherPlatformEntriesWithoutLocalPackageJson": 91,
+      "productionDependencyEntries": 90,
+      "reviewedLicenseFamiliesInProductionTree": [],
+      "legalCompatibilityReview": "not established"
+    },
+    "securityReview": {
+      "scanId": "21ae7b74-595f-4608-9b87-22aa6de65e83",
+      "result": "canceled without coverage",
+      "scope": "Standard scan was bound to candidate code SHA 22164048dc1868a73a89736faabee25de9fa6f2a but remained at discovery 0/8 across 42,942 indexed files and produced no review receipts; zero candidates is not a clean result",
+      "manualReview": "bounded read-only source review of privacy/auth/API, reservations, vouchers, media, redirects, cache, logs and authorization; not independent and not a substitute for staging review"
+    },
+    "phase6Disposition": "Local composite, GitHub synchronization and hosted CI passed. 0.9.0 remains not qualified because owner/legal privacy policy, independent staging security review and actual Codex Cloud acceptance remain open."
+  },
+  "localMilestones": [
+    {
+      "version": "0.2.0",
+      "status": "qualified-local",
+      "evidence": "docs/implementation/EVIDENCE.md#phase-3-local-qualification"
+    },
+    {
+      "version": "0.3.0",
+      "status": "qualified-local",
+      "evidence": "docs/implementation/EVIDENCE.md#phase-3-local-qualification"
+    },
+    {
+      "version": "0.4.0",
+      "status": "qualified-local",
+      "evidence": "docs/implementation/EVIDENCE.md#phase-3-local-qualification"
+    },
+    {
+      "version": "0.5.0",
+      "status": "qualified-local",
+      "evidence": "e67f3e00d0b00eebfa88f4b0aebccc8cc5fb543a; docs/implementation/EVIDENCE.md#phase-4-local-0.5.0-qualification"
+    },
+    {
+      "version": "0.6.0",
+      "status": "qualified-local",
+      "evidence": "QA-004 and PERF-001 passed; docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification"
+    },
+    {
+      "version": "0.7.0",
+      "status": "qualified-local",
+      "evidence": "MKT-001–007 passed; all 29 browser tests and 52 unit tests passed; docs/implementation/EVIDENCE.md#phase5-local-0.7.0"
+    },
+    {
+      "version": "0.8.0",
+      "status": "qualified-local",
+      "evidence": "PERF-002 and BI-001–007 passed; docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification"
+    }
+  ],
+  "ownerAndInfrastructureGates": [
+    "P0 reservation retention, data-subject correction/deletion and legal-hold workflow: owner/legal policy pending (PRIV-001)",
+    "Candidate-bound independent security review in isolated staging (NONNA-SPEC-08 §08.28)",
+    "Restaurant-owner public content, media and operational acceptance",
+    "Physical iPad acceptance",
+    "Clean Codex Cloud checkout execution",
+    "Production identity provider, privileged MFA, domain, infrastructure and costs",
+    "Provider-native encrypted backup/restore and measured production RPO/RTO",
+    "Production deployment and release authorization"
+  ],
+  "plannedMilestones": [
+    "0.9.0"
+  ],
+  "documentManifest": [
+    {
+      "path": "AGENTS.md",
+      "version": "0.1.2"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "version": "0.2.23"
+    },
+    {
+      "path": "docs/baseline/0.1.0/SHA256SUMS",
+      "version": "0.1.0"
+    },
+    {
+      "path": "docs/implementation/artifacts-0.9.0.json",
+      "version": "0.1.1"
+    },
+    {
+      "path": "docs/implementation/BLOCKERS.md",
+      "version": "0.2.14"
+    },
+    {
+      "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
+      "version": "0.1.0"
+    },
+    {
+      "path": "docs/implementation/CODEX_CLOUD.md",
+      "version": "0.2.7"
+    },
+    {
+      "path": "docs/implementation/documents-0.9.0.json",
+      "version": "0.1.3"
+    },
+    {
+      "path": "docs/implementation/EVIDENCE.md",
+      "version": "0.2.25"
+    },
+    {
+      "path": "docs/implementation/FUTURE_BACKLOG.md",
+      "version": "0.1.0"
+    },
+    {
+      "path": "docs/implementation/IPAD_ACCEPTANCE.md",
+      "version": "0.1.2"
+    },
+    {
+      "path": "docs/implementation/LICENSE_REVIEW.md",
+      "version": "0.1.0"
+    },
+    {
+      "path": "docs/implementation/OWNER_ACCEPTANCE.md",
+      "version": "0.1.2"
+    },
+    {
+      "path": "docs/implementation/PRIVACY_POLICY_DECISIONS.md",
+      "version": "0.1.0"
+    },
+    {
+      "path": "docs/implementation/STAGING_PROVISIONING.md",
+      "version": "0.1.1"
+    },
+    {
+      "path": "docs/implementation/tasks.json",
+      "version": "0.2.25"
+    },
+    {
+      "path": "docs/implementation/TRACEABILITY.md",
+      "version": "0.1.3"
+    },
+    {
+      "path": "STATUS.md",
+      "version": "0.2.25"
+    },
+    {
+      "path": "TASKS.md",
+      "version": "0.2.25"
+    },
+    {
+      "path": "VERSION",
+      "version": "0.1.0"
+    }
+  ],
+  "artifactManifest": {
+    "path": "docs/implementation/artifacts-0.9.0.json",
+    "sha256": "df7a102fb0367f7fc30b66c937cf6abff7a01d9760a1714429e6577686de3c53",
+    "artifactCount": 41,
+    "packageLockSha256": "72346b619da33f049f8dc25ea3e4dda8b8307bfb5e985318020715d9b4fea618"
+  },
+  "documentationManifest": {
+    "path": "docs/implementation/documents-0.9.0.json",
+    "sha256": "6cd0f692ae0ac0632c9c07f5c4467fe3f030acffb75adbabaa0b0fbfaf5a7d34",
+    "entries": 19,
+    "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests."
+  }
+}

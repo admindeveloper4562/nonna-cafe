@@ -1,0 +1,110 @@
+# Changelog
+
+Document version: 0.2.23
+
+Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Phase 7 — privacy engineering and cloud handover, 0.9.0 still not qualified
+
+- Added additive migration 0023 for privacy policies, data inventory, verified subject requests, legal holds, retention exceptions, hashed deletion/tombstone records and status-token revocations.
+- Added owner-only privacy administration and policy-independent request, correction, deletion/anonymization, audit and backup-restore reconciliation paths. Production operations fail closed until owner/legal policy is approved and configured; no automatic purge or real customer-data processing is enabled.
+- Added synthetic unit and browser coverage for role denial, access/correction, token revocation, deletion idempotency, legal hold, retention eligibility, iPad viewport layout, restore reconciliation and audit redaction.
+- Updated recovery verification to follow the checked-in migration inventory; isolated D1/R2 restore passed with 23 migrations. The complete `npm run check` passed at code checkpoint `22164048dc1868a73a89736faabee25de9fa6f2a`: 12 frozen specifications, manifest checks, lint, Worker types, TypeScript, 56 unit tests and 35 Playwright tests (33 Chromium, one Firefox, one WebKit), and production build. The public entry is 340.27 kB / 97.75 kB gzip; lazy PrivacyManagement is 18.08 / 4.60 kB; Worker is 908.81 / 170.81 kB.
+- The public repository is confirmed public; `develop` is based on the frozen baseline, and draft PR #1 remains open. Workstation DNS prevented native Git transport, so the authorized GitHub connector advanced the feature branch with a non-force expected-SHA update. Both remote source trees match the local code checkpoints; GitHub commit IDs differ. Hosted baseline and engineering CI passed on synchronized source head `2a53625a1fbdfca7f7521bc5b0e07b46addddb6f` (runs `46225148276` and `46225148243`); the documentation follow-up will have its own run. No Cloudflare resources or production services were changed.
+- Owner/legal privacy approval, independent staging security, actual Codex Cloud execution, owner content approval and physical iPad acceptance remain outstanding. A documentation-only follow-up still needs its hosted CI run. Application 0.1.0 remains unreleased.
+
+### Phase 6 — 0.9.0 local candidate, not qualified
+
+- Added bounded streamed JSON parsing, request security headers, owner-only local System Health diagnostics and cross-browser regression coverage.
+- Fixed interior-page navigation contrast on linen backgrounds; verified the mobile toggle and header colors in Playwright.
+- Final local `npm run check` passed on code checkpoint `b32e5a02e42e41d7b63da9b0751cdd22f4acbff1`: 54 unit tests and 34 browser tests passed; build public entry 340.27 kB / 97.75 kB gzip.
+- The candidate remains unqualified while the P0 reservation retention/data-subject workflow, candidate-bound staging security review and external owner/cloud/device gates remain open. No push or deployment occurred.
+
+## Unreleased development milestones
+
+### Target 0.2.0 — engineering foundation and public site
+
+- Foundation, Worker, CI, responsive public site, Thai/English routes and real selected responsive photography were previously completed and locally qualified.
+- Requalified locally: 12 frozen documents, lint, typecheck, 11 unit tests, 13 browser tests and production build passed.
+- Reduced the public entry from 501.77 kB / 156.97 kB gzip to 431.14 kB / 129.93 kB gzip by projecting responsive photo fields and loading API validation code on demand.
+
+### Target 0.3.0 — customer digital menu
+
+- Added bilingual API-backed category browsing, search, THB prices, availability and accessible menu item details.
+- Added persistent menu administration with guarded local publication and rollback.
+- Menu descriptions, ingredients, allergens, prices and availability remain synthetic until restaurant approval.
+
+### Target 0.4.0 — persistent content and public APIs
+
+- Added additive local D1 migrations for content, menu, media derivatives/translations/placements, users, sessions, permissions, audit events and settings revisions.
+- Added typed published-page, menu and experiences APIs with locale validation, request IDs, structured errors and draft/media filtering.
+- Added synthetic local fixtures and repeatable local migration setup.
+
+### Target 0.5.0 — administration platform
+
+- Added a D1-backed overview, local role-aware admin, structured page CMS and bilingual menu editor with revision checks, review, approval, publication and rollback.
+- Added a searchable rights-aware Media Studio with localized alt text, focal points, provenance, restrictions, placement references, optimistic revisions and safe archive/restore.
+- Added bilingual category authoring and descriptions with guarded drafts, review, approval, published ordering, history and dependency-safe archival. Focused Playwright coverage verifies draft isolation and published menu projections.
+- Stale media edits now leave translations, focal points and audit state unchanged when the revision guard rejects the request.
+- Added local-only synthetic sessions, CSRF protection, expiry, revocation and server-side role checks. Production authentication and privileged MFA are not enabled.
+- Added authenticated browser media intake with progress, retry, cancellation, MIME/dimension/checksum validation, bilingual alt text and rights metadata. Private originals stay inaccessible; reviewed replacements update published references through a guarded projection.
+- Qualified local milestone 0.5.0: baseline, lint, typecheck, 13 unit tests, 14 Playwright tests, desktop/mobile axe, local migration check and production build passed. E2E uses disposable D1/R2 state and does not reuse the personal development database.
+- Local build: public entry 431.04 kB / 129.95 kB gzip, admin 222.00 kB / 46.90 kB gzip, public API 102.19 kB / 28.76 kB gzip, Worker 554.96 kB / 109.02 kB gzip.
+- The application remains version 0.1.0 and unreleased. Owner publication acceptance, production identity/MFA, GitHub-hosted CI, physical iPad acceptance and deployment remain separate gates.
+
+### Target 0.6.0 — restaurant operations platform
+
+- Implemented and functionally verified locally on 2026-11-28: persistent reservation requests/status, guarded state transitions and capacity allocation, staff and admin operations, synthetic notification outbox/retry, private customer feedback and moderation, revisioned restaurant settings, and local user/session management.
+- The integrated synthetic flow covers request → pending → allocation/confirmation → arrival → feedback, plus duplicate, authorization, capacity and failed-notification recovery. Local D1 migrations 0001–0012, 15 unit tests, 20 browser tests and production build passed.
+- Closed `PERF-001`: Story, Experiences and Gallery now load on demand; the reduced-motion-aware CSS page entrance replaces the small route-motion wrapper. The final public entry is 426.10 kB / 128.17 kB gzip, within budget. Full local check passed with 15 unit and 20 browser tests; milestone 0.6.0 is qualified locally.
+- Real reservation intake, restaurant policies, customer communications and production identity remain disabled pending approved configuration and infrastructure gates. Application version remains 0.1.0 unreleased.
+
+### Target 0.7.0 — marketing studio and campaign operations
+
+- Added additive local campaign schema and bilingual campaign authoring, revision history, capability-protected approval/activation, guarded edits and persisted campaign overview. Focused API/UI browser and contract tests passed locally; external publishing and spending remain disabled.
+- Added a persistent content calendar with month/week/list views, Bangkok-local planning, bounded channel/campaign/status filtering, assigned owners, reviewed-media selection, guarded rescheduling, approval and revision history. Focused local browser checks passed at iPad portrait and landscape viewport simulations.
+- Added the Content Studio on additive local migration 0015: revisioned bilingual hooks, captions, calls to action, hashtags, series and rights-checked media references; platform previews, copy, package export, approved-media download and approval history. A missing derivative in a private-media-free environment shows a clear fallback instead of a broken image.
+- MKT-004 passed 3 focused unit tests, the end-to-end calendar/studio workflow, lint, typecheck, baseline verification and production build. Local R2 routes for FB-000012 and FB-000020 returned image bytes; no private media is required by E2E.
+- Promotions and vouchers now use local additive schema, reviewed synthetic promotion state, guarded issuance and touch-first staff redemption. MKT-005 and MKT-007 passed focused contract and browser workflows, including duplicate/replay and campaign-limit rejection.
+- Campaign tracking links now generate constrained internal destinations and local downloadable QR codes. Pausing or ending a promotion routes visitors to an expired-status page; link/QR and viewport workflows passed on local D1. No click is presented as a verified visit.
+- Added a date-bounded conversion funnel over stored engagement, reservation transitions and voucher redemptions. It reports page-view rows rather than people/sessions, keeps unmatched stages separate, and only exposes financial values from approved daily metric records.
+- BI-002 passed 3 focused unit tests and 1 disposable-D1 Playwright workflow, with role denial and iPad portrait viewport coverage. Public entry remains 427.30 kB / 128.50 kB gzip; the admin analytics route is split into a 9.57 kB / 3.12 kB gzip chunk.
+- Local milestone 0.7.0 is qualified: 52 unit tests and all 29 serial browser workflows passed with the complete marketing and campaign operations surface. Owner-approved publishing and external platform activation remain disabled.
+- External publication, campaign spending and real financial promotions remain disabled pending owner authorization.
+
+### Target 0.8.0 — analytics and business intelligence
+
+- BI-001 now stores bounded first-party engagement events in local D1 with deduplication, configurable 90-day retention, privacy-signal opt-out and global rate limiting. Tracking links distinguish link opens from QR opens; neither is represented as a verified restaurant visit.
+- At the BI-001 checkpoint, public event intake rejected extra/PII fields and authoritative business-event names; reservation, arrival, redemption and feedback measures were derived from validated source records. Later analytics and reporting work is recorded below.
+- BI-002 defines the conversion report’s date window and same-reservation confirmation/arrival denominators. Link opens remain unverified traffic; reservations remain separate from page events. BI-003 adds revisioned daily business metrics, provenance/completeness states, owner approval, bounded CSV preview/commit and role-restricted aggregates on local D1 migrations 0019–0020. No actual restaurant figures were entered; attribution and financial reporting remain open.
+- BI-004 adds local migrations 0021–0022, optional fixed-choice reservation source capture, same-request campaign-link matching, and a bounded role-protected attribution report. Link/QR opens, reservations and voucher redemption remain separate evidence; campaign revenue stays unavailable, incrementality is not measured, and causal contribution is not established.
+- BI-005 adds bounded daily analytics trends, equal-period comparisons, chart/table alternatives and role-gated financial trends. Recharts remains in the lazy administration analytics chunk.
+- BI-006 adds a Thai-first conservative/base/optimistic scenario planner with integer-satang calculations and explicit projection/unavailable states. Assumptions remain in-session and are not stored as actual metrics.
+- BI-007 adds role-scoped daily, weekly, monthly, campaign, reservation, feedback, financial and completeness reports, with safe CSV and print/PDF workflows. Exports contain no unnecessary contact details or feedback comments.
+- At the BI-005–007 checkpoint, the 427.31 kB / 128.50 kB gzip public entry exceeded the Phase 5 target. PERF-002 was then completed and milestone 0.8.0 qualified locally as recorded below.
+- Synthetic, actual, estimated and projected records must remain distinct.
+- MKT-001 adds a Bangkok-date-bounded marketing overview for persisted campaigns, calendar content, tracking/QR redirect opens and redemptions. It separates synthetic flags, labels opens and redemptions without overstating visits or sales, and keeps campaign revenue unavailable pending verified attribution. Local viewport and accessibility checks passed.
+
+## 0.1.0 — 2026-11-27 — local checkpoint
+
+- Added the initial React, Vite, TypeScript, Tailwind, Hono Worker, token, UI and Thai-first homepage scaffold.
+- Pinned the runtime and dependency lockfile, with a strict npm install-script allowlist.
+- Preserved the immutable 0.1.0 specification set and added baseline integrity verification.
+- Recorded initial engineering checkpoint `af6418877e20d7a9313609ba1b05ba094bb02275`.
+
+This is a local engineering checkpoint, not a public or production release.
+
+### Phase 7 hosted CI verification — 2026-11-29
+
+- Synchronized the versioned handover tree to public feature head `c5e206be1f0146ff7c1b2237baf425c9c6483338`; push and PR engineering/baseline workflows passed. The candidate remains unreleased and unqualified pending policy, independent staging security and actual Codex Cloud acceptance.
+
+### Local milestone 0.8.0 qualification — 2026-11-28
+
+- PERF-002 passed at code checkpoint `622b4e8633afd8d9132643445c068365b091863d`: public entry 340.24 kB minified / 97.73 kB gzip, below the 426.10 / 128.17 kB Phase 5 target. The homepage reveal now uses equivalent reduced-motion-aware CSS instead of loading Motion in the public bootstrap.
+- Production client analytics defaults off; local development remains enabled and production builds require `VITE_NONNA_ANALYTICS_ENABLED=true`. Staging and production Worker bindings remain disabled.
+- Qualification: 52 unit tests, 29 Playwright tests, lint, TypeScript, production build and verification of all 12 frozen baseline documents passed. This does not qualify the unreleased application for staging or production.
+
+### Local recovery preparation — 2026-11-28
+
+- OPS-001 added a repeatable synthetic local D1/R2 backup and isolated restore drill at `97501296bb72abd0e454dbf92c5a4f4b7c904e26`. It verified 22 migrations, critical table counts, two R2 object byte restores and six SHA-256 snapshot file checks; the local evidence manifest SHA-256 is `89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc`.
+- `docs/operations/RECOVERY.md` records inventory, restore, migration recovery, feature-disable, rollback and incident steps. Provider-native encrypted backup, retention and production RPO/RTO remain unverified.

@@ -1,11 +1,36 @@
 # PROJECT NONNA
 
-Digital transformation and growth initiative for นอนนา คาเฟ่ ขอนแก่น.
+Document version: 0.1.1
 
-**Specification baseline: v0.1.0 — frozen by project instruction.**
+Application candidate: 0.1.0 (local checkpoint; unreleased)
 
-[Read the full specification library](docs/baseline/0.1.0/INDEX.md) · [Manifest](docs/baseline/0.1.0/manifest.json) · [Checksums](docs/baseline/0.1.0/SHA256SUMS)
+Target milestone: 0.2.0
 
-Eleven full specification documents plus project charter. Thai-first website, English second, future German and Simplified Chinese; quality gates, iPad operation, and BK-inspired engineering. No application code, production release, commercial media permissions or restaurant-owner approval are established by this commit.
+Premium contemporary Isan countryside hospitality website and future operating tools for NONNA. The immutable 0.1.0 specification set is preserved under `docs/baseline/0.1.0/`.
 
-Never edit the original baseline; use separate versioned change proposals. Every code and document release uses MAJOR.MINOR.PATCH. Verify with `python3 scripts/verify-baseline.py`.
+## Local development
+
+Requirements: Node.js 24.22.3 and npm 11.19.1.
+
+```sh
+npm ci
+npm run dev
+```
+
+The development website uses an English route at `/en/` and Thai at `/`. The Worker exposes `/healthz`, shared versioned API contracts and an allowlisted local media route. Selected private photography is imported to local R2 only by the validated `npm run media:import` command. Without the archive, the application remains buildable and its browser tests use manifest URLs without requiring private media.
+
+## Checks
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run test:e2e
+npm run build
+npm run verify:baseline
+npm run check
+```
+
+After importing the private archive locally, `NONNA_REQUIRE_LOCAL_MEDIA=true npm run test:e2e` also verifies that the real hero derivative loads. `npm run visual:capture` saves five viewport screenshots and one full-page capture under `.local/evidence/visual-review`; set `NONNA_SCREENSHOT_DIR` to choose another local output directory. This capture command requires local media and Playwright Chromium.
+
+Read `AGENTS.md`, `TASKS.md`, `STATUS.md` and `docs/implementation/CODEX_CLOUD.md` before continuing work. Do not edit the frozen baseline, commit private photography or archives, deploy, or mutate remote Cloudflare resources. Commercial use of the selected images is sponsor-authorized, but restaurant-owner publication acceptance and factual business details remain pending.

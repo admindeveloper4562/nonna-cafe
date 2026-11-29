@@ -1,0 +1,30 @@
+import { AdminRestaurantSettingsSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminRestaurantSettings, type RestaurantSettings } from "../../packages/contracts/src";
+import { ApiErrorSchema } from "../../packages/contracts/src";
+
+export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSettings> {
+  return request("/api/v1/admin/restaurant-settings", AdminRestaurantSettingsSchema);
+}
+
+export async function saveRestaurantSettingsDraft(expectedRevision: number, settings: RestaurantSettings, csrf: string) {
+  const payload = RestaurantSettingsDraftInputSchema.parse({ expectedRevision, settings });
+  return request("/api/v1/admin/restaurant-settings/drafts", undefined, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
+}
+
+export async function transitionRestaurantSettings(revision: number, action: "approve" | "publish", expectedRevision: number, csrf: string) {
+  const payload = RestaurantSettingsWorkflowInputSchema.parse({ expectedRevision });
+  return request(`/api/v1/admin/restaurant-settings/${revision}/${action}`, undefined, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
+}
+
+async function request<S extends { parse: (value: unknown) => unknown } | undefined>(path: string, schema: S, init: RequestInit = {}) {
+  const response = await fetch(path, { ...init, credentials: "same-origin", referrerPolicy: "no-referrer", headers: { Accept: "application/json", ...init.headers } });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = ApiErrorSchema.safeParse(body);
+    throw new Error(error.success ? error.data.message : "The settings request could not be completed.");
+  }
+  return (schema ? schema.parse(body) : body) as S extends { parse: (value: unknown) => infer R } ? R : unknown;
+}

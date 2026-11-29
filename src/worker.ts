@@ -1,0 +1,124 @@
+import { Hono, type Context } from "hono";
+import { ApiErrorSchema, HealthResponseSchema } from "../packages/contracts/src";
+import { mediaKeys } from "./media/manifest";
+import { R2MediaProvider } from "./media/provider";
+import { publicApi } from "./modules/public-api";
+import { adminApi } from "./modules/admin-api";
+import { authApi } from "./modules/auth";
+import { reservationApi } from "./modules/reservations";
+import { feedbackNotificationApi } from "./modules/feedback-notifications";
+import { businessSettingsApi } from "./modules/business-settings";
+import { usersAdminApi } from "./modules/users-admin";
+import { marketingCampaignsApi } from "./modules/marketing-campaigns";
+import { marketingCalendarApi } from "./modules/marketing-calendar";
+import { marketingVouchersApi } from "./modules/marketing-vouchers";
+import { campaignLinksApi, campaignLinkRedirectApi } from "./modules/campaign-links";
+import { analyticsApi } from "./modules/analytics";
+import { analyticsReportsApi } from "./modules/analytics-reports";
+import { adminReportsApi } from "./modules/admin-reports";
+import { dailyMetricsApi } from "./modules/daily-metrics";
+import { systemHealthApi } from "./modules/system-health";
+import { privacyApi } from "./modules/privacy";
+
+type WorkerVariables = { requestId: string };
+const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
+const requestIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
+
+app.use("*", async (context, next) => {
+  const supplied = context.req.header("x-request-id")?.trim();
+  context.set("requestId", supplied && requestIdPattern.test(supplied) ? supplied : crypto.randomUUID());
+  context.header("X-Content-Type-Options", "nosniff");
+  context.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  context.header("X-Frame-Options", "DENY");
+  context.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  context.header("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'");
+  if (new URL(context.req.url).protocol === "https:") context.header("Strict-Transport-Security", "max-age=31536000");
+  await next();
+  context.header("X-Request-ID", context.get("requestId"));
+});
+
+app.get("/healthz", (context) => {
+  context.header("Cache-Control", "no-store");
+  return context.json(HealthResponseSchema.parse({ status: "ok" }));
+});
+
+// Compatibility route for the INIT-001 health contract.
+app.get("/api/health", (context) => {
+  context.header("Cache-Control", "no-store");
+  return context.json({ status: "ok", service: "nonna-cafe" });
+});
+
+app.get("/media/assets/:id", async (context) => {
+  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+    return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  }
+  const approved = await context.env.DB.prepare(`SELECT derivative.object_key AS objectKey FROM media_derivatives derivative
+    JOIN media_asset_records asset ON asset.asset_id = derivative.media_id
+    WHERE asset.asset_id = COALESCE((SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = ?), ?)
+      AND asset.archived_at IS NULL AND asset.rights_state = 'approved'
+      AND ((? = 1 AND asset.local_development_approved = 1) OR asset.owner_publication_status = 'approved')
+    ORDER BY CASE derivative.variant WHEN 'desktop' THEN 0 WHEN 'thumbnail' THEN 1 ELSE 2 END, derivative.width DESC LIMIT 1`)
+    .bind(context.req.param("id"), context.req.param("id"), Number(context.env.APP_ENV === "development")).first<{ objectKey: string }>();
+  if (!approved) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  const response = await new R2MediaProvider(context.env.MEDIA, new Set([approved.objectKey])).get(approved.objectKey);
+  return response ?? errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+});
+
+app.route("/api/v1/public", publicApi);
+app.route("/api/v1/auth", authApi);
+app.route("/api/v1/admin", adminApi);
+app.route("/api/v1/admin", marketingCampaignsApi);
+app.route("/api/v1/admin", marketingCalendarApi);
+app.route("/api/v1/admin", campaignLinksApi);
+app.route("/api/v1", marketingVouchersApi);
+app.route("/api/v1", analyticsApi);
+app.route("/api/v1", analyticsReportsApi);
+app.route("/api/v1", adminReportsApi);
+app.route("/api/v1", dailyMetricsApi);
+app.route("/r", campaignLinkRedirectApi);
+app.route("/api/v1", reservationApi);
+app.route("/api/v1", feedbackNotificationApi);
+app.route("/api/v1", businessSettingsApi);
+app.route("/api/v1", usersAdminApi);
+app.route("/api/v1", systemHealthApi);
+app.route("/api/v1", privacyApi);
+
+app.get("/media/*", async (context) => {
+  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+    return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  }
+
+  const key = context.req.path.slice("/media/".length);
+  const isUploadedDerivative = /^private\/derivatives\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/.test(key);
+  if (!mediaKeys.has(key) && !isUploadedDerivative) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  const approved = await context.env.DB.prepare(`
+    SELECT derivative.object_key AS objectKey FROM media_derivatives derivative
+    JOIN media_asset_records asset ON asset.asset_id = derivative.media_id
+    WHERE derivative.object_key = ? AND asset.archived_at IS NULL AND asset.rights_state = 'approved'
+      AND ((? = 1 AND asset.local_development_approved = 1) OR asset.owner_publication_status = 'approved')
+    LIMIT 1
+  `).bind(key, Number(context.env.APP_ENV === "development")).first<{ objectKey: string }>();
+  if (!approved) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  const response = await new R2MediaProvider(context.env.MEDIA, new Set([approved.objectKey])).get(key);
+  if (!response) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+  return response;
+});
+
+app.notFound((context) => errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404));
+
+app.onError((_error, context) => {
+  console.error(JSON.stringify({ level: "error", code: "INTERNAL_ERROR", requestId: context.get("requestId") }));
+  return errorResponse(context, "INTERNAL_ERROR", "An unexpected error occurred.", 500);
+});
+
+function errorResponse(
+  context: Context<{ Bindings: Env; Variables: WorkerVariables }>,
+  code: string,
+  message: string,
+  status: 404 | 500,
+) {
+  const payload = ApiErrorSchema.parse({ code, message, requestId: context.get("requestId") });
+  return context.json(payload, status, { "Cache-Control": "no-store" });
+}
+
+export default app;

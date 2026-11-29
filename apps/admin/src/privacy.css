@@ -1,0 +1,21 @@
+.privacy-view { display: grid; gap: 1rem; }
+.privacy-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.privacy-summary .admin-panel { display: grid; align-content: start; gap: .4rem; min-height: 7rem; }
+.privacy-summary strong { font-size: 1rem; }
+.privacy-panel { display: grid; gap: 1rem; align-items: start; }
+.privacy-panel h2, .privacy-detail h3 { margin: 0; font-family: "Noto Serif Thai", Georgia, serif; }
+.privacy-panel p { margin: .35rem 0 0; color: #5a6258; }
+.privacy-policy-list, .privacy-request-list { display: grid; gap: .6rem; }
+.privacy-policy-list article, .privacy-request-list article { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; border: 1px solid rgb(38 59 42 / 14%); padding: .8rem; background: #fffdf8; }
+.privacy-policy-list article span, .privacy-request-list article span, .privacy-request-list article small { color: #596158; }
+.privacy-request-list article > div:first-child { display: grid; gap: .22rem; min-width: min(100%, 18rem); }
+.privacy-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.privacy-wide { grid-column: 1 / -1; }
+.privacy-detail { display: grid; gap: .6rem; padding: 1rem; background: #f4eddf; }
+.privacy-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.privacy-detail pre { max-width: 100%; overflow: auto; padding: .85rem; background: #fffdf8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.privacy-panel label { display: grid; gap: .35rem; }
+.privacy-panel input, .privacy-panel select, .privacy-panel textarea { width: 100%; min-height: 2.8rem; border: 1px solid rgb(38 59 42 / 28%); padding: .6rem .7rem; color: #263b2a; background: #fffdf8; font: inherit; }
+.privacy-panel textarea { min-height: 5rem; resize: vertical; }
+.privacy-panel input:focus-visible, .privacy-panel select:focus-visible, .privacy-panel textarea:focus-visible { outline: 3px solid #d8ac66; outline-offset: 2px; }
+@media (max-width: 900px) { .privacy-summary { grid-template-columns: 1fr; } }

@@ -1,0 +1,792 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import {
+  ReservationReceiptSchema,
+  ReservationRequestInputSchema,
+  ReservationStatusSchema,
+  ReservationStaffRecordSchema,
+  ReservationMutationSchema,
+  ReservationStaffListSchema,
+  ReservationTransitionInputSchema,
+  ReservationConfigurationSchema,
+  ReservationPolicySchema,
+  ReservationPolicyEditInputSchema,
+  ReservationSettingsWorkflowInputSchema,
+  ReservationZoneEditInputSchema,
+  ReservationServiceWindowCreateInputSchema,
+  ReservationServiceWindowEditInputSchema,
+  ReservationBlackoutCreateInputSchema,
+  ReservationBlackoutEditInputSchema,
+  ReservationZoneSchema,
+  ReservationServiceWindowSchema,
+  type ReservationStatus,
+} from "../../packages/contracts/src";
+import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+
+export const reservationApi = new Hono<RequestEnvironment>();
+
+const localPolicySchema = ReservationPolicySchema;
+
+const maximumBodyBytes = 8192;
+const idempotencyKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+reservationApi.post("/reservations", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const { db, secret } = environment;
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the reservation request as JSON.", 415);
+  }
+  if (context.req.header("origin") && context.req.header("origin") !== new URL(context.req.url).origin) {
+    return apiFailure(context, "CSRF_REJECTED", "The request origin could not be verified.", 403);
+  }
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(idempotencyKey)) {
+    return apiFailure(context, "INVALID_REQUEST", "A valid request key is required to safely retry this request.", 400);
+  }
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The reservation request is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The reservation request is not valid JSON.", 400);
+  const parsed = ReservationRequestInputSchema.safeParse(body.value);
+  if (!parsed.success) {
+    const fieldErrors = Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "request", [issue.message]]));
+    return apiFailure(context, "INVALID_REQUEST", "Check the reservation details and try again.", 422, fieldErrors);
+  }
+  const input = parsed.data;
+  const policy = await localPolicy(db);
+  if (!policy || !policy.enabled) return apiFailure(context, "SERVICE_UNAVAILABLE", "Local reservation requests are currently disabled.", 503);
+  if (input.consentNoticeVersion !== policy.noticeVersion) {
+    return apiFailure(context, "INVALID_REQUEST", "The privacy notice has changed. Review it before continuing.", 422, { consentNoticeVersion: ["Review the current notice."] });
+  }
+  const timingError = validateTiming(input.businessDate, input.requestedTimeLocal, policy, new Date());
+  if (timingError) return apiFailure(context, "INVALID_REQUEST", timingError, 422, { businessDate: [timingError] });
+  if (input.partySize < policy.minPartySize || input.partySize > policy.maxPartySize) {
+    return apiFailure(context, "INVALID_REQUEST", "The party size is outside the configured development range.", 422, { partySize: ["Choose a supported party size."] });
+  }
+  if (input.contactType === "email" && !z.string().email().safeParse(input.contactValue).success) {
+    return apiFailure(context, "INVALID_REQUEST", "Enter a valid email address.", 422, { contactValue: ["Enter a valid email address."] });
+  }
+  if (input.contactType === "phone" && !/^\+?[0-9 ()-]{7,24}$/.test(input.contactValue)) {
+    return apiFailure(context, "INVALID_REQUEST", "Enter a valid phone number.", 422, { contactValue: ["Enter a valid phone number."] });
+  }
+  if (input.seatingPreference) {
+    const zone = await db.prepare("SELECT id FROM zones WHERE id = ? AND active = 1 AND is_synthetic = 1 LIMIT 1").bind(input.seatingPreference).first();
+    if (!zone) return apiFailure(context, "INVALID_REQUEST", "Choose an available seating preference.", 422, { seatingPreference: ["Choose an available option."] });
+  }
+  const weekday = new Date(`${input.businessDate}T12:00:00+07:00`).getUTCDay();
+  const window = await db.prepare(`
+    SELECT service_window.duration_minutes AS durationMinutes, service_window.ends_at_local AS endsAtLocal
+    FROM reservation_service_windows service_window
+    WHERE service_window.weekday = ? AND service_window.active = 1 AND service_window.is_synthetic = 1
+      AND service_window.starts_at_local <= ? AND service_window.ends_at_local > ?
+      AND (service_window.zone_id IS NULL OR service_window.zone_id = ? OR ? IS NULL)
+      AND (service_window.zone_id IS NULL OR EXISTS (SELECT 1 FROM zones active_zone
+        WHERE active_zone.id = service_window.zone_id AND active_zone.active = 1 AND active_zone.is_synthetic = 1))
+      AND NOT EXISTS (SELECT 1 FROM reservation_blackouts blackout
+        WHERE blackout.business_date = ? AND blackout.active = 1
+          AND (blackout.zone_id IS NULL
+            OR (? IS NOT NULL AND blackout.zone_id = ?)
+            OR (? IS NULL AND service_window.zone_id IS NOT NULL AND blackout.zone_id = service_window.zone_id)))
+    ORDER BY CASE WHEN service_window.zone_id = ? THEN 0 ELSE 1 END LIMIT 1
+  `).bind(weekday, input.requestedTimeLocal, input.requestedTimeLocal, input.seatingPreference, input.seatingPreference,
+    input.businessDate, input.seatingPreference, input.seatingPreference, input.seatingPreference, input.seatingPreference)
+    .first<{ durationMinutes: number; endsAtLocal: string }>();
+  if (!window || addLocalMinutes(input.requestedTimeLocal, window.durationMinutes) > window.endsAtLocal) {
+    return apiFailure(context, "INVALID_REQUEST", "The requested time is outside the configured synthetic service window.", 422, { requestedTimeLocal: ["Choose a time within the displayed development window."] });
+  }
+
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const startAt = new Date(`${input.businessDate}T${input.requestedTimeLocal}:00+07:00`);
+  const expiresAt = new Date(now.getTime() + policy.statusTokenTtlHours * 60 * 60 * 1000).toISOString();
+  const idemExpiresAt = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString();
+  const keyHash = await sha256(idempotencyKey);
+  const payloadHash = await sha256(JSON.stringify(input));
+  const prior = await db.prepare(`
+    SELECT idem.payload_hash AS payloadHash, idem.expires_at AS expiresAt,
+           request.public_reference AS reference, request.status AS status, request.created_at AS createdAt,
+           request.status_token_expires_at AS statusTokenExpiresAt
+    FROM reservation_idempotency idem
+    JOIN reservation_requests request ON request.id = idem.reservation_id
+    WHERE idem.idempotency_key_hash = ? LIMIT 1
+  `).bind(keyHash).first<{ payloadHash: string; expiresAt: string; reference: string; status: string; createdAt: string; statusTokenExpiresAt: string }>();
+  if (prior) {
+    if (prior.payloadHash !== payloadHash) return apiFailure(context, "CONFLICT", "This request key was already used for different reservation details.", 409);
+    if (prior.expiresAt <= createdAt) return apiFailure(context, "CONFLICT", "This retry key has expired. Start a new request.", 409);
+    context.header("Cache-Control", "no-store");
+    context.header("Referrer-Policy", "no-referrer");
+    return context.json(ReservationReceiptSchema.parse({
+      reference: prior.reference,
+      status: "pending",
+      statusToken: await tokenFor(secret, idempotencyKey),
+      statusTokenExpiresAt: prior.statusTokenExpiresAt,
+      createdAt: prior.createdAt,
+      synthetic: true,
+    }));
+  }
+
+  const limited = await consumeRateLimit(db, "create", context.req.header("cf-connecting-ip") ?? "local-development", createdAt, 8, 10);
+  if (!limited) return apiFailure(context, "RATE_LIMITED", "Too many reservation attempts. Wait a little before trying again.", 429);
+  const id = crypto.randomUUID();
+  const reference = `NNA-${crypto.randomUUID().toUpperCase()}`;
+  const token = await tokenFor(secret, idempotencyKey);
+  const statusTokenHash = await sha256(token);
+  const contactValue = input.contactType === "email" ? input.contactValue.toLowerCase() : input.contactValue.replace(/[ ()-]/g, "");
+  const campaignLink = input.campaignContentId ? await db.prepare(`SELECT link.id FROM campaign_links link
+    JOIN campaigns campaign ON campaign.id = link.campaign_id
+    WHERE link.content_id = ? AND link.state = 'active' AND campaign.status = 'active'
+      AND link.destination_path = ?
+      AND campaign.start_at <= ? AND campaign.end_at > ?
+      AND (campaign.is_synthetic = 1 OR campaign.owner_publication_approved = 1)
+    LIMIT 1`).bind(input.campaignContentId, input.locale === "en" ? "/en/reservations" : "/reservations", createdAt, createdAt).first<{ id: string }>() : null;
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO reservation_requests
+        (id, public_reference, locale, business_date, requested_time_local, starts_at_utc, party_size, seating_preference,
+         guest_name, contact_type, contact_value, special_request, consent_notice_version, status, revision,
+         status_token_hash, status_token_expires_at, is_synthetic, created_at, updated_at, campaign_link_id, self_reported_source)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?, 1, ?, ?, ?, ?)`)
+        .bind(id, reference, input.locale, input.businessDate, input.requestedTimeLocal, startAt.toISOString(), input.partySize,
+          input.seatingPreference, input.guestName, input.contactType, contactValue, input.specialRequest, policy.noticeVersion,
+          statusTokenHash, expiresAt, createdAt, createdAt, campaignLink?.id ?? null, input.selfReportedSource ?? null),
+      db.prepare(`INSERT INTO reservation_events
+        (id, reservation_id, event_key, prior_state, next_state, actor_id, reason_code, request_id, occurred_at, revision)
+        VALUES (?, ?, ?, NULL, 'pending', NULL, 'public_request', ?, ?, 1)`)
+        .bind(crypto.randomUUID(), id, `reservation-created:${keyHash}`, context.get("requestId"), createdAt),
+      db.prepare(`INSERT INTO reservation_idempotency
+        (idempotency_key_hash, payload_hash, reservation_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`)
+        .bind(keyHash, payloadHash, id, createdAt, idemExpiresAt),
+      db.prepare(`INSERT INTO notification_outbox
+        (id, reservation_id, event_type, channel, state, idempotency_key, attempts, created_at, updated_at)
+        VALUES (?, ?, 'reservation.request.received', 'synthetic', 'pending', ?, 0, ?, ?)`)
+        .bind(crypto.randomUUID(), id, `reservation-requested:${id}`, createdAt, createdAt),
+    ]);
+  } catch {
+    const replay = await db.prepare(`
+      SELECT idem.payload_hash AS payloadHash, idem.expires_at AS expiresAt,
+             request.public_reference AS reference, request.status AS status, request.created_at AS createdAt,
+             request.status_token_expires_at AS statusTokenExpiresAt
+      FROM reservation_idempotency idem JOIN reservation_requests request ON request.id = idem.reservation_id
+      WHERE idem.idempotency_key_hash = ? LIMIT 1
+    `).bind(keyHash).first<{ payloadHash: string; expiresAt: string; reference: string; status: string; createdAt: string; statusTokenExpiresAt: string }>();
+    if (!replay || replay.payloadHash !== payloadHash || replay.expiresAt <= createdAt) {
+      return apiFailure(context, "SERVICE_UNAVAILABLE", "The reservation could not be saved. Your details were not confirmed.", 503);
+    }
+    context.header("Cache-Control", "no-store");
+    context.header("Referrer-Policy", "no-referrer");
+    return context.json(ReservationReceiptSchema.parse({ reference: replay.reference, status: "pending",
+      statusToken: token, statusTokenExpiresAt: replay.statusTokenExpiresAt, createdAt: replay.createdAt, synthetic: true }));
+  }
+
+  context.header("Cache-Control", "no-store");
+  context.header("Referrer-Policy", "no-referrer");
+  return context.json(ReservationReceiptSchema.parse({ reference, status: "pending", statusToken: token,
+    statusTokenExpiresAt: expiresAt, createdAt, synthetic: true }), 201);
+});
+
+reservationApi.get("/reservations/:token", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const token = context.req.param("token");
+  if (!/^[a-f0-9]{64}$/i.test(token)) return reservationNotFound(context);
+  const now = new Date().toISOString();
+  const limited = await consumeRateLimit(environment.db, "status", context.req.header("cf-connecting-ip") ?? "local-development", now, 30, 10);
+  if (!limited) return apiFailure(context, "RATE_LIMITED", "Too many status checks. Wait a little before trying again.", 429);
+  const row = await environment.db.prepare(`
+    SELECT public_reference AS reference, locale, business_date AS businessDate,
+           requested_time_local AS requestedTimeLocal, party_size AS partySize,
+           status, updated_at AS updatedAt, is_synthetic AS synthetic
+    FROM reservation_requests
+    WHERE status_token_hash = ? AND status_token_expires_at > ? AND status_token_revoked_at IS NULL AND is_synthetic = 1 LIMIT 1
+  `).bind(await sha256(token), now).first<Record<string, unknown>>();
+  if (!row) return reservationNotFound(context);
+  context.header("Cache-Control", "no-store");
+  context.header("Referrer-Policy", "no-referrer");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  return context.json(ReservationStatusSchema.parse({ ...row, synthetic: Boolean(row.synthetic) }));
+});
+
+reservationApi.get("/staff/reservations", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to view reservations.", 401);
+  if (!hasCapability(actor, "reservations:read")) return apiFailure(context, "FORBIDDEN", "This account cannot view reservations.", 403);
+  const dateValue = context.req.query("date") ?? bangkokToday();
+  if (!isDate(dateValue)) return apiFailure(context, "INVALID_REQUEST", "The requested date is invalid.", 400, { date: ["Use a real YYYY-MM-DD date."] });
+  const statusValue = context.req.query("status");
+  const status = statusValue && ["pending", "confirmed", "declined", "cancelled", "expired", "arrived", "no_show"].includes(statusValue) ? statusValue : null;
+  if (statusValue && !status) return apiFailure(context, "INVALID_REQUEST", "The requested status is invalid.", 400);
+  const zoneId = context.req.query("zoneId") ?? null;
+  const result = await environment.db.prepare(`
+    SELECT request.id, request.public_reference AS reference, request.locale,
+      request.business_date AS businessDate, request.requested_time_local AS requestedTimeLocal,
+      request.party_size AS partySize, request.status, request.updated_at AS updatedAt,
+      request.is_synthetic AS synthetic, request.revision,
+      allocation.zone_id AS zoneId, zone.name_th AS zoneNameTh, zone.name_en AS zoneNameEn,
+      request.created_at AS createdAt
+    FROM reservation_requests request
+    LEFT JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
+    LEFT JOIN zones zone ON zone.id = allocation.zone_id
+    WHERE request.is_synthetic = 1 AND request.business_date = ?
+      AND (? IS NULL OR request.status = ?) AND (? IS NULL OR allocation.zone_id = ?)
+    ORDER BY CASE request.status WHEN 'pending' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END,
+      request.requested_time_local, request.created_at LIMIT 200
+  `).bind(dateValue, status, status, zoneId, zoneId).all();
+  context.header("Cache-Control", "no-store");
+  return context.json(ReservationStaffListSchema.parse({ businessDate: dateValue, items: result.results.map((row) => ({
+    ...row,
+    synthetic: Boolean(row.synthetic),
+    zoneId: row.zoneId ?? null,
+    zoneNameTh: row.zoneNameTh ?? null,
+    zoneNameEn: row.zoneNameEn ?? null,
+  })) }));
+});
+
+reservationApi.get("/staff/reservations/:id", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to view reservation details.", 401);
+  if (!hasCapability(actor, "reservations:read")) return apiFailure(context, "FORBIDDEN", "This account cannot view reservation details.", 403);
+  const id = context.req.param("id");
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  const row = await environment.db.prepare(`
+    SELECT request.id, request.public_reference AS reference, request.locale,
+      request.business_date AS businessDate, request.requested_time_local AS requestedTimeLocal,
+      request.party_size AS partySize, request.status, request.updated_at AS updatedAt,
+      request.is_synthetic AS synthetic, request.revision, request.guest_name AS guestName,
+      request.contact_type AS contactType, request.contact_value AS contactValue,
+      request.special_request AS specialRequest, request.created_at AS createdAt,
+      allocation.zone_id AS zoneId, zone.name_th AS zoneNameTh, zone.name_en AS zoneNameEn
+    FROM reservation_requests request
+    LEFT JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
+    LEFT JOIN zones zone ON zone.id = allocation.zone_id
+    WHERE request.id = ? AND request.is_synthetic = 1 LIMIT 1
+  `).bind(id).first<Record<string, unknown>>();
+  if (!row) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  context.header("Cache-Control", "no-store");
+  return context.json(ReservationStaffRecordSchema.parse({
+    ...row,
+    synthetic: Boolean(row.synthetic),
+    zoneId: row.zoneId ?? null,
+    zoneNameTh: row.zoneNameTh ?? null,
+    zoneNameEn: row.zoneNameEn ?? null,
+    specialRequest: row.specialRequest ?? null,
+  }));
+});
+
+reservationApi.get("/staff/reservation-config", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to view reservation settings.", 401);
+  if (!hasCapability(actor, "reservations:read")) return apiFailure(context, "FORBIDDEN", "This account cannot view reservation settings.", 403);
+  const [policyRow, latestRow, zones, windows, blackouts] = await Promise.all([
+    environment.db.prepare("SELECT revision, value_json AS valueJson FROM settings_revisions WHERE setting_key = 'reservation_policy' AND state = 'published' ORDER BY revision DESC LIMIT 1").first<{ revision: number; valueJson: string }>(),
+    environment.db.prepare("SELECT revision, state, value_json AS valueJson FROM settings_revisions WHERE setting_key = 'reservation_policy' ORDER BY revision DESC LIMIT 1").first<{ revision: number; state: "draft" | "approved" | "published"; valueJson: string }>(),
+    environment.db.prepare("SELECT id, name_th AS nameTh, name_en AS nameEn, capacity, active, revision, is_synthetic AS synthetic FROM zones WHERE is_synthetic = 1 ORDER BY id").all<Record<string, unknown>>(),
+    environment.db.prepare("SELECT id, zone_id AS zoneId, weekday, starts_at_local AS startsAtLocal, ends_at_local AS endsAtLocal, duration_minutes AS durationMinutes, active, revision, is_synthetic AS synthetic FROM reservation_service_windows WHERE is_synthetic = 1 ORDER BY weekday, starts_at_local").all<Record<string, unknown>>(),
+    environment.db.prepare("SELECT id, business_date AS businessDate, zone_id AS zoneId, reason_code AS reasonCode, active, revision, is_synthetic AS synthetic FROM reservation_blackouts WHERE is_synthetic = 1 ORDER BY business_date LIMIT 200").all<Record<string, unknown>>(),
+  ]);
+  if (!policyRow || !latestRow) return apiFailure(context, "SERVICE_UNAVAILABLE", "Synthetic reservation settings are unavailable.", 503);
+  let policy: unknown;
+  let latestPolicy: unknown;
+  try { policy = JSON.parse(policyRow.valueJson); latestPolicy = JSON.parse(latestRow.valueJson); }
+  catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Synthetic reservation settings are unavailable.", 503); }
+  context.header("Cache-Control", "no-store");
+  return context.json(ReservationConfigurationSchema.parse({
+    policy,
+    currentPolicyRevision: policyRow.revision,
+    latestPolicyRevision: latestRow.revision,
+    latestPolicy,
+    latestPolicyState: latestRow.state,
+    zones: zones.results.map((row) => ({ ...row, active: Boolean(row.active), synthetic: Boolean(row.synthetic) })),
+    serviceWindows: windows.results.map((row) => ({ ...row, active: Boolean(row.active), synthetic: Boolean(row.synthetic), zoneId: row.zoneId ?? null })),
+    blackouts: blackouts.results.map((row) => ({ ...row, active: Boolean(row.active), synthetic: Boolean(row.synthetic), zoneId: row.zoneId ?? null })),
+  }));
+});
+
+reservationApi.patch("/admin/reservation-config/zones/:id", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to update seating settings.", 401);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only an owner or manager can update synthetic seating settings.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const id = context.req.param("id");
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the seating settings as JSON.", 415);
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The seating settings are too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The seating settings are not valid JSON.", 400);
+  const parsed = ReservationZoneEditInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the seating settings.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "settings", [issue.message]])));
+  const input = parsed.data;
+  const now = new Date().toISOString();
+  try {
+    const result = await environment.db.batch([
+      environment.db.prepare(`UPDATE zones SET name_th = ?, name_en = ?, capacity = ?, active = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND revision = ? AND is_synthetic = 1`).bind(input.nameTh, input.nameEn, input.capacity, Number(input.active), now, id, input.expectedRevision),
+      environment.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'reservation.zone.updated', 'zone', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM zones WHERE id = ? AND revision = ? AND updated_at = ?)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now, JSON.stringify({ capacity: input.capacity, active: input.active }), id, input.expectedRevision + 1, now),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The seating zone changed or its capacity is in use.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "The seating zone changed or its capacity is in use.", 409);
+  }
+  const row = await environment.db.prepare("SELECT id, name_th AS nameTh, name_en AS nameEn, capacity, active, revision, is_synthetic AS synthetic FROM zones WHERE id = ? AND is_synthetic = 1").bind(id).first<Record<string, unknown>>();
+  if (!row) return apiFailure(context, "NOT_FOUND", "The seating zone was not found.", 404);
+  context.header("Cache-Control", "no-store");
+  return context.json(ReservationZoneSchema.parse({ ...row, active: Boolean(row.active), synthetic: Boolean(row.synthetic) }));
+});
+
+reservationApi.post("/admin/reservation-config/windows", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to add a service window.", 401);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only an owner or manager can add synthetic service windows.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The service window is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The service window is not valid JSON.", 400);
+  const parsed = ReservationServiceWindowCreateInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the service window times and duration.", 422);
+  const input = parsed.data;
+  if (input.zoneId && !await environment.db.prepare("SELECT id FROM zones WHERE id = ? AND is_synthetic = 1 AND active = 1").bind(input.zoneId).first()) {
+    return apiFailure(context, "INVALID_REQUEST", "Choose an active synthetic zone.", 422);
+  }
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    await environment.db.batch([
+      environment.db.prepare(`INSERT INTO reservation_service_windows
+        (id, zone_id, weekday, starts_at_local, ends_at_local, duration_minutes, active, is_synthetic, revision, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?)`)
+        .bind(id, input.zoneId, input.weekday, input.startsAtLocal, input.endsAtLocal, input.durationMinutes, Number(input.active), now),
+      environment.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'reservation.window.created', 'reservation_service_window', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM reservation_service_windows WHERE id = ? AND revision = 1)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ weekday: input.weekday, startsAtLocal: input.startsAtLocal, endsAtLocal: input.endsAtLocal }), id),
+    ]);
+  } catch { return apiFailure(context, "CONFLICT", "A matching service window already exists.", 409); }
+  const row = await environment.db.prepare(`SELECT id, zone_id AS zoneId, weekday, starts_at_local AS startsAtLocal,
+    ends_at_local AS endsAtLocal, duration_minutes AS durationMinutes, active, revision, is_synthetic AS synthetic
+    FROM reservation_service_windows WHERE id = ?`).bind(id).first<Record<string, unknown>>();
+  if (!row) return apiFailure(context, "SERVICE_UNAVAILABLE", "The service window could not be loaded after saving.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(ReservationServiceWindowSchema.parse({ ...row, active: Boolean(row.active), synthetic: Boolean(row.synthetic), zoneId: row.zoneId ?? null }), 201);
+});
+
+reservationApi.patch("/admin/reservation-config/windows/:id", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to update service windows.", 401);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only an owner or manager can update synthetic service windows.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The service window is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The service window is not valid JSON.", 400);
+  const parsed = ReservationServiceWindowEditInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the service window times and duration.", 422);
+  const input = parsed.data;
+  if (input.zoneId && !await environment.db.prepare("SELECT id FROM zones WHERE id = ? AND is_synthetic = 1 AND active = 1").bind(input.zoneId).first()) {
+    return apiFailure(context, "INVALID_REQUEST", "Choose an active synthetic zone.", 422);
+  }
+  const id = context.req.param("id");
+  const now = new Date().toISOString();
+  try {
+    const result = await environment.db.batch([
+      environment.db.prepare(`UPDATE reservation_service_windows SET zone_id = ?, weekday = ?, starts_at_local = ?, ends_at_local = ?,
+        duration_minutes = ?, active = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND revision = ? AND is_synthetic = 1`)
+        .bind(input.zoneId, input.weekday, input.startsAtLocal, input.endsAtLocal, input.durationMinutes, Number(input.active), now, id, input.expectedRevision),
+      environment.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'reservation.window.updated', 'reservation_service_window', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM reservation_service_windows WHERE id = ? AND revision = ? AND updated_at = ?)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ weekday: input.weekday, active: input.active, revision: input.expectedRevision + 1 }), id, input.expectedRevision + 1, now),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The service window changed or overlaps confirmed seating.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "The service window changed, conflicts with confirmed seating, or duplicates another window.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision: input.expectedRevision + 1 });
+});
+
+reservationApi.post("/admin/reservation-config/blackouts", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to add a service closure.", 401);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only an owner or manager can add synthetic service closures.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The service closure is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The service closure is not valid JSON.", 400);
+  const parsed = ReservationBlackoutCreateInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the closure date, zone, and reason.", 422);
+  if (parsed.data.zoneId && !await environment.db.prepare("SELECT id FROM zones WHERE id = ? AND is_synthetic = 1").bind(parsed.data.zoneId).first()) return apiFailure(context, "INVALID_REQUEST", "Choose a synthetic zone.", 422);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const result = await environment.db.batch([
+      environment.db.prepare(`INSERT INTO reservation_blackouts (id, business_date, zone_id, reason_code, active, is_synthetic, revision, updated_at)
+        VALUES (?, ?, ?, ?, 1, 1, 1, ?)`)
+        .bind(id, parsed.data.businessDate, parsed.data.zoneId, parsed.data.reasonCode, now),
+      environment.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'reservation.blackout.created', 'reservation_blackout', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM reservation_blackouts WHERE id = ? AND revision = 1)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now, JSON.stringify({ businessDate: parsed.data.businessDate, zoneId: parsed.data.zoneId }), id),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "A closure already exists for this date and zone.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "A closure already exists or confirmed seating conflicts with it.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision: 1, active: true }, 201);
+});
+
+reservationApi.patch("/admin/reservation-config/blackouts/:id", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to change a service closure.", 401);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only an owner or manager can change synthetic service closures.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The service closure is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The service closure is not valid JSON.", 400);
+  const parsed = ReservationBlackoutEditInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the service closure revision.", 422);
+  const id = context.req.param("id");
+  const now = new Date().toISOString();
+  try {
+    const result = await environment.db.batch([
+      environment.db.prepare(`UPDATE reservation_blackouts SET active = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND revision = ? AND is_synthetic = 1`).bind(Number(parsed.data.active), now, id, parsed.data.expectedRevision),
+      environment.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'reservation.blackout.updated', 'reservation_blackout', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM reservation_blackouts WHERE id = ? AND revision = ? AND updated_at = ?)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ active: parsed.data.active, revision: parsed.data.expectedRevision + 1 }), id, parsed.data.expectedRevision + 1, now),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The service closure changed or confirmed seating conflicts with it.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "The service closure changed or confirmed seating conflicts with it.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision: parsed.data.expectedRevision + 1, active: parsed.data.active });
+});
+
+reservationApi.post("/admin/reservation-policy", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to draft reservation settings.", 401);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only an owner or manager can draft reservation settings.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the policy as JSON.", 415);
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The reservation policy is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The reservation policy is not valid JSON.", 400);
+  const parsed = ReservationPolicyEditInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the reservation policy.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "policy", [issue.message]])));
+  const { expectedRevision, ...policy } = parsed.data;
+  const latest = await environment.db.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'reservation_policy'").first<{ revision: number | null }>();
+  if (!latest?.revision || latest.revision !== expectedRevision) return apiFailure(context, "CONFLICT", "Reservation settings changed. Reload them before saving.", 409);
+  const revision = latest.revision + 1;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const valueJson = JSON.stringify(policy);
+  try {
+    const result = await environment.db.batch([
+      environment.db.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+        VALUES (?, 'reservation_policy', ?, ?, 'draft', ?, ?)`)
+        .bind(id, revision, valueJson, actor.user.id, now),
+      environment.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'reservation.policy.drafted', 'setting', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM settings_revisions WHERE id = ? AND state = 'draft')`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now, JSON.stringify({ revision }), id),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Reservation settings changed. Reload them before saving.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "Reservation settings changed. Reload them before saving.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision, state: "draft" }, 201);
+});
+
+reservationApi.post("/admin/reservation-policy/:revision/:action", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to review reservation settings.", 401);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only an owner or manager can review reservation settings.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const revision = Number(context.req.param("revision"));
+  const action = context.req.param("action");
+  if (!Number.isSafeInteger(revision) || revision < 1 || !["approve", "publish"].includes(action)) return apiFailure(context, "INVALID_REQUEST", "The policy action is invalid.", 400);
+  if (action === "publish" && actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can publish reservation settings.", 403);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the policy action as JSON.", 415);
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The policy action is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The policy action is not valid JSON.", 400);
+  const parsed = ReservationSettingsWorkflowInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the policy revision.", 422);
+  const input = parsed.data;
+  const priorState = action === "approve" ? "draft" : "approved";
+  const nextState = action === "approve" ? "approved" : "published";
+  const now = new Date().toISOString();
+  const statements = [environment.db.prepare(`UPDATE settings_revisions SET state = ?, published_at = ?
+      WHERE setting_key = 'reservation_policy' AND revision = ? AND state = ? AND revision = ?`)
+      .bind(nextState, action === "publish" ? now : null, revision, priorState, input.expectedRevision)];
+  if (action === "publish") statements.push(environment.db.prepare(`UPDATE settings_revisions SET state = 'archived'
+      WHERE setting_key = 'reservation_policy' AND state = 'published' AND revision <> ? AND EXISTS
+        (SELECT 1 FROM settings_revisions WHERE setting_key = 'reservation_policy' AND revision = ? AND state = 'published')`)
+    .bind(revision, revision));
+  statements.push(environment.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, ?, 'setting', ?, ?, ?, ? WHERE EXISTS
+        (SELECT 1 FROM settings_revisions WHERE setting_key = 'reservation_policy' AND revision = ? AND state = ?)`)
+    .bind(crypto.randomUUID(), actor.user.id, `reservation.policy.${nextState}`, String(revision), context.get("requestId"), now,
+      JSON.stringify({ revision }), revision, nextState));
+  try {
+    const result = await environment.db.batch(statements);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The policy revision changed or cannot make that transition.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "The policy revision changed or cannot make that transition.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json({ revision, state: nextState });
+});
+
+reservationApi.patch("/staff/reservations/:id/status", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to manage reservations.", 401);
+  if (!hasCapability(actor, "reservations:write")) return apiFailure(context, "FORBIDDEN", "This account cannot update reservations.", 403);
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const id = context.req.param("id");
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the status change as JSON.", 415);
+  }
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The status change is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The status change is not valid JSON.", 400);
+  const parsed = ReservationTransitionInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the requested status change.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "request", [issue.message]])));
+  const input = parsed.data;
+  if (input.action === "expire" && actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "Only an owner or manager can expire a request.", 403);
+  }
+  const nextState = ({ confirm: "confirmed", decline: "declined", cancel: "cancelled", expire: "expired", arrived: "arrived", no_show: "no_show" } as const)[input.action];
+  const current = await environment.db.prepare(`SELECT status, revision, business_date AS businessDate,
+      requested_time_local AS requestedTimeLocal, starts_at_utc AS startsAtUtc,
+      party_size AS partySize, created_at AS createdAt
+    FROM reservation_requests WHERE id = ? AND is_synthetic = 1 LIMIT 1`)
+    .bind(id).first<{ status: ReservationStatus["status"]; revision: number; businessDate: string; requestedTimeLocal: string; startsAtUtc: string; partySize: number; createdAt: string }>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  if (current.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "The reservation changed. Reload it before continuing.", 409);
+  const transitions: Record<string, readonly string[]> = {
+    pending: ["confirmed", "declined", "cancelled", "expired"],
+    confirmed: ["arrived", "cancelled", "no_show"],
+  };
+  if (!transitions[current.status]?.includes(nextState)) return apiFailure(context, "INVALID_TRANSITION", "That reservation status change is not allowed.", 422);
+  const now = new Date().toISOString();
+  if (input.action === "expire" && current.startsAtUtc > now) return apiFailure(context, "CONFLICT", "A future request cannot be expired.", 409);
+  let endAtUtc = current.startsAtUtc;
+  if (input.action === "confirm" && input.zoneId) {
+    const activeZone = await environment.db.prepare("SELECT id FROM zones WHERE id = ? AND active = 1 AND is_synthetic = 1 LIMIT 1").bind(input.zoneId).first<{ id: string }>();
+    if (!activeZone) return apiFailure(context, "INVALID_REQUEST", "Choose an active synthetic seating zone.", 422, { zoneId: ["Choose an active zone."] });
+    const weekday = new Date(`${current.businessDate}T12:00:00+07:00`).getUTCDay();
+    const zone = await environment.db.prepare(`SELECT duration_minutes AS durationMinutes, ends_at_local AS endsAtLocal
+      FROM reservation_service_windows WHERE weekday = ? AND active = 1 AND is_synthetic = 1
+        AND starts_at_local <= ? AND ends_at_local > ? AND (zone_id IS NULL OR zone_id = ?)
+      ORDER BY CASE WHEN zone_id = ? THEN 0 ELSE 1 END LIMIT 1`)
+      .bind(weekday, current.requestedTimeLocal, current.requestedTimeLocal, input.zoneId, input.zoneId)
+      .first<{ durationMinutes: number; endsAtLocal: string }>();
+    if (!zone || addLocalMinutes(current.requestedTimeLocal, zone.durationMinutes) > zone.endsAtLocal) {
+      return apiFailure(context, "CONFLICT", "No configured synthetic service window supports this request.", 409);
+    }
+    const blackout = await environment.db.prepare(`SELECT 1 AS unavailable FROM reservation_blackouts
+      WHERE business_date = ? AND active = 1 AND is_synthetic = 1 AND (zone_id IS NULL OR zone_id = ?) LIMIT 1`)
+      .bind(current.businessDate, input.zoneId).first();
+    if (blackout) return apiFailure(context, "CONFLICT", "The selected synthetic seating zone is unavailable for that date.", 409);
+    const start = Date.parse(current.startsAtUtc);
+    if (!Number.isFinite(start) || start <= Date.parse(now)) return apiFailure(context, "CONFLICT", "A past reservation cannot be confirmed.", 409);
+    endAtUtc = new Date(start + zone.durationMinutes * 60000).toISOString();
+  }
+
+  const nextRevision = current.revision + 1;
+  const eventKey = `staff:${id}:${nextRevision}`;
+  const statements = [
+    environment.db.prepare(`UPDATE reservation_requests SET status = ?, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND status = ? AND revision = ? AND is_synthetic = 1`)
+      .bind(nextState, now, id, current.status, input.expectedRevision),
+    environment.db.prepare(`INSERT INTO reservation_events
+      (id, reservation_id, event_key, prior_state, next_state, actor_id, reason_code, request_id, occurred_at, revision)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS
+        (SELECT 1 FROM reservation_requests WHERE id = ? AND status = ? AND revision = ?)`)
+      .bind(crypto.randomUUID(), id, eventKey, current.status, nextState, actor.user.id, input.reasonCode,
+        context.get("requestId"), now, nextRevision, id, nextState, nextRevision),
+  ];
+  if (input.action === "confirm" && input.zoneId) {
+    statements.push(environment.db.prepare(`INSERT INTO reservation_allocations
+      (id, reservation_id, zone_id, guest_count, starts_at_utc, ends_at_utc, allocated_by, allocated_at)
+      SELECT ?, id, ?, party_size, starts_at_utc, ?, ?, ? FROM reservation_requests
+      WHERE id = ? AND status = 'confirmed' AND revision = ?`)
+      .bind(crypto.randomUUID(), input.zoneId, endAtUtc, actor.user.id, now, id, nextRevision));
+  }
+  if (["cancel", "decline", "expire", "no_show"].includes(input.action)) {
+    statements.push(environment.db.prepare(`UPDATE reservation_allocations SET released_at = ?, release_reason = ?
+      WHERE reservation_id = ? AND released_at IS NULL AND EXISTS
+        (SELECT 1 FROM reservation_requests WHERE id = ? AND status = ? AND revision = ?)`)
+      .bind(now, input.reasonCode, id, id, nextState, nextRevision));
+  }
+  statements.push(environment.db.prepare(`INSERT INTO notification_outbox
+    (id, reservation_id, event_type, channel, state, idempotency_key, attempts, created_at, updated_at)
+    SELECT ?, id, ?, 'synthetic', 'pending', ?, 0, ?, ? FROM reservation_requests
+    WHERE id = ? AND status = ? AND revision = ?`)
+    .bind(crypto.randomUUID(), `reservation.${nextState}`, `reservation-change:${id}:${nextRevision}`, now, now, id, nextState, nextRevision));
+  statements.push(environment.db.prepare(`INSERT INTO audit_events
+    (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    SELECT ?, ?, ?, 'reservation', ?, ?, ?, ? WHERE EXISTS
+      (SELECT 1 FROM reservation_requests WHERE id = ? AND status = ? AND revision = ?)`)
+    .bind(crypto.randomUUID(), actor.user.id, `reservation.${nextState}`, id, context.get("requestId"), now,
+      JSON.stringify({ reasonCode: input.reasonCode, revision: nextRevision }), id, nextState, nextRevision));
+  try {
+    const result = await environment.db.batch(statements);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The reservation changed. Reload it before continuing.", 409);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const latest = await environment.db.prepare("SELECT revision FROM reservation_requests WHERE id = ? AND is_synthetic = 1").bind(id).first<{ revision: number }>();
+    if (!latest) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+    if (latest.revision !== input.expectedRevision || /capacity|zone_unavailable|service_window|blackout/i.test(message)) {
+      return apiFailure(context, "CONFLICT", "The reservation or seating capacity changed. Reload the queue and try again.", 409);
+    }
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The reservation status could not be saved.", 503);
+  }
+  const saved = await environment.db.prepare(`SELECT request.id, request.status, request.revision, request.updated_at AS updatedAt,
+      allocation.zone_id AS zoneId FROM reservation_requests request
+      LEFT JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
+      WHERE request.id = ? LIMIT 1`).bind(id).first<Record<string, unknown>>();
+  context.header("Cache-Control", "no-store");
+  return context.json(ReservationMutationSchema.parse({ ...saved, zoneId: saved?.zoneId ?? null }), 200);
+});
+
+function reservationEnvironment(context: RequestContext) {
+  const hostname = new URL(context.req.url).hostname.toLowerCase();
+  if (context.env.APP_ENV !== "development" || context.env.RESERVATIONS_ENABLED !== "true" ||
+      !["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname)) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  if (!context.env.DB || !context.env.RESERVATION_TOKEN_SECRET || context.env.RESERVATION_TOKEN_SECRET.length < 32) {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Local reservation services are unavailable.", 503);
+  }
+  return { db: context.env.DB, secret: context.env.RESERVATION_TOKEN_SECRET };
+}
+
+async function localPolicy(db: D1Database) {
+  const row = await db.prepare(`SELECT value_json AS valueJson FROM settings_revisions
+    WHERE setting_key = 'reservation_policy' AND state = 'published'
+    ORDER BY revision DESC LIMIT 1`).first<{ valueJson: string }>();
+  if (!row) return null;
+  try {
+    const parsed = localPolicySchema.safeParse(JSON.parse(row.valueJson));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function validateTiming(date: string, time: string, policy: z.infer<typeof localPolicySchema>, now: Date) {
+  const start = new Date(`${date}T${time}:00+07:00`);
+  const minStart = new Date(now.getTime() + policy.minLeadMinutes * 60000);
+  const maxDate = new Date(now.getTime() + policy.maxAdvanceDays * 86400000);
+  if (start < minStart || start > maxDate) return "Choose a date within the configured development booking range.";
+  return null;
+}
+
+function addLocalMinutes(time: string, duration: number) {
+  const [hours, minutes] = time.split(":").map(Number);
+  const total = hours * 60 + minutes + duration;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function bangkokToday() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
+}
+
+function isDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00+07:00`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+async function consumeRateLimit(db: D1Database, scope: "create" | "status", source: string, now: string, limit: number, windowMinutes: number) {
+  const identifierHash = await sha256(`${scope}:${source}`);
+  const cutoff = new Date(Date.parse(now) - windowMinutes * 60000).toISOString();
+  const result = await db.prepare(`
+    INSERT INTO reservation_rate_limits (scope, identifier_hash, window_started_at, attempts)
+    VALUES (?, ?, ?, 1)
+    ON CONFLICT(scope, identifier_hash) DO UPDATE SET
+      attempts = CASE WHEN reservation_rate_limits.window_started_at <= ? THEN 1 ELSE reservation_rate_limits.attempts + 1 END,
+      window_started_at = CASE WHEN reservation_rate_limits.window_started_at <= ? THEN excluded.window_started_at ELSE reservation_rate_limits.window_started_at END
+    RETURNING attempts
+  `).bind(scope, identifierHash, now, cutoff, cutoff).first<{ attempts: number }>();
+  return Boolean(result && result.attempts <= limit);
+}
+
+async function tokenFor(secret: string, idempotencyKey: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`nonna:reservation-status:v1:${idempotencyKey}`)));
+  return Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256(value: string) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function readLimitedJson(request: Request): Promise<{ kind: "too-large" } | { kind: "invalid" } | { kind: "json"; value: unknown }> {
+  const length = Number(request.headers.get("content-length"));
+  if (Number.isFinite(length) && length > maximumBodyBytes) return { kind: "too-large" };
+  if (!request.body) return { kind: "invalid" };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maximumBodyBytes) {
+        await reader.cancel();
+        return { kind: "too-large" };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    return { kind: "json", value: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
+  } catch {
+    return { kind: "invalid" };
+  }
+}
+
+function reservationNotFound(context: RequestContext) {
+  context.header("Cache-Control", "no-store");
+  context.header("Referrer-Policy", "no-referrer");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  return apiFailure(context, "NOT_FOUND", "The reservation status could not be found.", 404);
+}

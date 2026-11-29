@@ -1,0 +1,104 @@
+{
+  "documentVersion": "0.1.3",
+  "applicationVersion": "0.1.0",
+  "targetMilestone": "0.9.0",
+  "sourceCodeCommit": "22164048dc1868a73a89736faabee25de9fa6f2a",
+  "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests.",
+  "documents": [
+    {
+      "path": "AGENTS.md",
+      "version": "0.1.2",
+      "sha256": "05c927f4e31cf0d5e5909c2757a1a3253e4ffe400ae0a7b1ef5f05e6a031ec31"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "version": "0.2.23",
+      "sha256": "2344ddd2ae18e6825f0c3e10d398b3df62b1245118ff8514cdb2beb9f31a1c52"
+    },
+    {
+      "path": "docs/baseline/0.1.0/SHA256SUMS",
+      "version": "0.1.0",
+      "sha256": "dce16a90eb4de86f07f4107500ce534043a9e1ea7f0c6ce5460721dcdd97ac89"
+    },
+    {
+      "path": "docs/implementation/artifacts-0.9.0.json",
+      "version": "0.1.1",
+      "sha256": "df7a102fb0367f7fc30b66c937cf6abff7a01d9760a1714429e6577686de3c53"
+    },
+    {
+      "path": "docs/implementation/BLOCKERS.md",
+      "version": "0.2.14",
+      "sha256": "204cef4b2207e604b4065ef09d755774c0942155bfc99e06444427b2f66f026a"
+    },
+    {
+      "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
+      "version": "0.1.0",
+      "sha256": "e279bf032ec9abd1bf3b47df6ebb50c1b89db7a33186735393b17ec728cc423f"
+    },
+    {
+      "path": "docs/implementation/CODEX_CLOUD.md",
+      "version": "0.2.7",
+      "sha256": "10756a55ee136ec4b44b5058330b134ab18a795954aa6213576697ab13d7fe1e"
+    },
+    {
+      "path": "docs/implementation/EVIDENCE.md",
+      "version": "0.2.25",
+      "sha256": "bf8979a9506dbd8ed0b78085bd7bcbfa10cce58d95fb3def4e60b6f8f63f47e3"
+    },
+    {
+      "path": "docs/implementation/FUTURE_BACKLOG.md",
+      "version": "0.1.0",
+      "sha256": "d306e1fe48f59987dc1f0ca5cce444e59c35e28209a9d5808ae0e3aa0d02fbf0"
+    },
+    {
+      "path": "docs/implementation/IPAD_ACCEPTANCE.md",
+      "version": "0.1.2",
+      "sha256": "27e35623f5fa0f6ccc0bf246ca3efe418edf45223425f69ebb7ccb478f6cd70b"
+    },
+    {
+      "path": "docs/implementation/LICENSE_REVIEW.md",
+      "version": "0.1.0",
+      "sha256": "493ea477e0e4fa5249267492c7810ad15badfd16b2256e7ab19e650d30fbd550"
+    },
+    {
+      "path": "docs/implementation/OWNER_ACCEPTANCE.md",
+      "version": "0.1.2",
+      "sha256": "c164a2f1e5e741c50d210970776444a0e37ad2ae28e937a199a0f31beade3038"
+    },
+    {
+      "path": "docs/implementation/PRIVACY_POLICY_DECISIONS.md",
+      "version": "0.1.0",
+      "sha256": "f4473ccf2e9abe1310ac50708cfabdfde084aa2d589507e123d155edeb08cd12"
+    },
+    {
+      "path": "docs/implementation/STAGING_PROVISIONING.md",
+      "version": "0.1.1",
+      "sha256": "b4094872010327b000d362dab555ca69a086a591b5a40eba5306cb74a62e8ed9"
+    },
+    {
+      "path": "docs/implementation/tasks.json",
+      "version": "0.2.25",
+      "sha256": "4df1c07dfbf2b3b85eba038603a1c2eb0b90116afd719a6b76b39f8bb7866a43"
+    },
+    {
+      "path": "docs/implementation/TRACEABILITY.md",
+      "version": "0.1.3",
+      "sha256": "f9eee159c87f757966ab2aed4b26b510f43668a638f9decc11dd97ba879f7b21"
+    },
+    {
+      "path": "STATUS.md",
+      "version": "0.2.25",
+      "sha256": "1f43e59c7c3446b909498f99e6c9190a27866a228fb9a9de1ef6b676c6babf2a"
+    },
+    {
+      "path": "TASKS.md",
+      "version": "0.2.25",
+      "sha256": "1cd1d8cd4b4623e5a019922b55d86fd30af5941b4247f5be9c6bedbe8b52fca0"
+    },
+    {
+      "path": "VERSION",
+      "version": "0.1.0",
+      "sha256": "e9dd8507f4bf0c6f42458e41aea833ad0bd3f6127272335eee9bf4d58541ed67"
+    }
+  ]
+}

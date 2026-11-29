@@ -1,0 +1,2728 @@
+{
+  "assets": [
+    {
+      "id": "FB-000012",
+      "alt": {
+        "th": "ภาพมุมสูงของกลุ่มอาคารและพื้นที่สีเขียวริมทุ่งนา",
+        "en": "Aerial view of buildings and green fields."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000012/desktop/01-NONNA-FB-000012-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000012/avif/01-NONNA-FB-000012-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000020",
+      "alt": {
+        "th": "อาคารไม้สว่างท่ามกลางสวนในยามค่ำคืน",
+        "en": "A warmly lit timber building surrounded by a garden at night."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.52,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000020/mobile/02-NONNA-FB-000020-480w.webp",
+          "width": 480,
+          "height": 853
+        },
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000020/mobile/02-NONNA-FB-000020-768w.webp",
+          "width": 768,
+          "height": 1365
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000020/desktop/02-NONNA-FB-000020-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000020/avif/02-NONNA-FB-000020-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000015",
+      "alt": {
+        "th": "แนวทางเดินและแปลงสีเขียวที่เห็นจากมุมสูง",
+        "en": "Paths and green plots viewed from above."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000015/desktop/03-NONNA-FB-000015-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000015/avif/03-NONNA-FB-000015-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000022",
+      "alt": {
+        "th": "ด้านหน้าอาคารไม้สว่างใต้ท้องฟ้าสีน้ำเงินยามเย็น",
+        "en": "A lit timber frontage beneath a deep blue evening sky."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000022/mobile/04-NONNA-FB-000022-480w.webp",
+          "width": 480,
+          "height": 853
+        },
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000022/mobile/04-NONNA-FB-000022-766w.webp",
+          "width": 766,
+          "height": 1362
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000022/desktop/04-NONNA-FB-000022-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000022/avif/04-NONNA-FB-000022-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000024",
+      "alt": {
+        "th": "แนวทางเดินคดเคี้ยวผ่านทุ่งสีเขียว มองจากมุมสูง",
+        "en": "Winding paths through green fields seen from above."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000024/desktop/05-NONNA-FB-000024-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000024/avif/05-NONNA-FB-000024-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000025",
+      "alt": {
+        "th": "อาคารไม้ยามพลบค่ำและผู้มาเยือนบริเวณทางเข้า",
+        "en": "Timber building at dusk with visitors near the entrance."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000025/mobile/06-NONNA-FB-000025-480w.webp",
+          "width": 480,
+          "height": 853
+        },
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000025/mobile/06-NONNA-FB-000025-768w.webp",
+          "width": 768,
+          "height": 1365
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000025/desktop/06-NONNA-FB-000025-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000025/avif/06-NONNA-FB-000025-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000071",
+      "alt": {
+        "th": "ของประดับไฟเหนือทุ่งนาในช่วงพลบค่ำ",
+        "en": "Decorative lights above a field at dusk."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000071/desktop/07-NONNA-FB-000071-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000071/avif/07-NONNA-FB-000071-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000014",
+      "alt": {
+        "th": "ศาลาเปิดไฟข้างผืนนาและแหล่งน้ำ",
+        "en": "A lit pavilion beside water and green fields."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.76,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000014/mobile/08-NONNA-FB-000014-480w.webp",
+          "width": 480,
+          "height": 853
+        },
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000014/mobile/08-NONNA-FB-000014-666w.webp",
+          "width": 666,
+          "height": 1184
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000014/desktop/08-NONNA-FB-000014-1776w.webp",
+          "width": 1776,
+          "height": 999
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000014/avif/08-NONNA-FB-000014-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000036",
+      "alt": {
+        "th": "ระเบียงที่นั่งริมทุ่งสีเขียว",
+        "en": "Terrace seating beside green fields."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.501
+        },
+        "mobile": {
+          "x": 0.26,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000036/mobile/09-NONNA-FB-000036-480w.webp",
+          "width": 480,
+          "height": 853
+        },
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-FB-000036/mobile/09-NONNA-FB-000036-562w.webp",
+          "width": 562,
+          "height": 999
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000036/desktop/09-NONNA-FB-000036-1500w.webp",
+          "width": 1500,
+          "height": 844
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000036/avif/09-NONNA-FB-000036-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "IG-000083",
+      "alt": {
+        "th": "แสงอาทิตย์ต่ำส่องผ่านสวนและทุ่งนา",
+        "en": "Low sunlight across a garden and fields."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": {
+          "x": 0.64,
+          "y": 0.5
+        }
+      },
+      "derivatives": [
+        {
+          "variant": "mobile",
+          "key": "v0.1.0/NONNA-IG-000083/mobile/10-NONNA-IG-000083-456w.webp",
+          "width": 456,
+          "height": 811
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000083/desktop/10-NONNA-IG-000083-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000083/desktop/10-NONNA-IG-000083-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000083/desktop/10-NONNA-IG-000083-1080w.webp",
+          "width": 1080,
+          "height": 608
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000083/avif/10-NONNA-IG-000083-1080w.avif",
+          "width": 1080,
+          "height": 608
+        }
+      ]
+    },
+    {
+      "id": "FB-000001",
+      "alt": {
+        "th": "อาคารไม้ด้านหลังแปลงดอกไม้",
+        "en": "Timber facade beyond flowers"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000001/desktop/01-NONNA-FB-000001-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000001/desktop/01-NONNA-FB-000001-768w.webp",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000001/desktop/01-NONNA-FB-000001-1280w.webp",
+          "width": 1280,
+          "height": 1280
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000001/desktop/01-NONNA-FB-000001-1365w.webp",
+          "width": 1365,
+          "height": 1365
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000001/avif/01-NONNA-FB-000001-1280w.avif",
+          "width": 1280,
+          "height": 1280
+        }
+      ]
+    },
+    {
+      "id": "FB-000009",
+      "alt": {
+        "th": "อาคารกระจกและทางเดินภายนอก",
+        "en": "Glass building and outdoor path"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000009/desktop/02-NONNA-FB-000009-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000009/desktop/02-NONNA-FB-000009-768w.webp",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000009/desktop/02-NONNA-FB-000009-960w.webp",
+          "width": 960,
+          "height": 960
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000009/avif/02-NONNA-FB-000009-960w.avif",
+          "width": 960,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "id": "FB-000019",
+      "alt": {
+        "th": "ภาพมุมสูงทุ่งนาเขียวสด",
+        "en": "Aerial view of bright green fields"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000019/desktop/03-NONNA-FB-000019-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000019/desktop/03-NONNA-FB-000019-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000019/desktop/03-NONNA-FB-000019-960w.webp",
+          "width": 960,
+          "height": 540
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000019/avif/03-NONNA-FB-000019-960w.avif",
+          "width": 960,
+          "height": 540
+        }
+      ]
+    },
+    {
+      "id": "FB-000026",
+      "alt": {
+        "th": "ภาพมุมสูงบริเวณร้านและลานจอดรถ",
+        "en": "Aerial view of grounds and car park"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000026/desktop/04-NONNA-FB-000026-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000026/desktop/04-NONNA-FB-000026-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000026/desktop/04-NONNA-FB-000026-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000026/desktop/04-NONNA-FB-000026-1920w.webp",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000026/avif/04-NONNA-FB-000026-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000054",
+      "alt": {
+        "th": "พื้นที่รับประทานอาหารกระจกท่ามกลางต้นไม้",
+        "en": "Glass dining space framed by greenery"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000054/desktop/05-NONNA-FB-000054-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000054/desktop/05-NONNA-FB-000054-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000054/desktop/05-NONNA-FB-000054-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000054/desktop/05-NONNA-FB-000054-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000054/avif/05-NONNA-FB-000054-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000056",
+      "alt": {
+        "th": "ที่นั่งในร้านและชั้นวางของ",
+        "en": "Cafe seating and shelving"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000056/desktop/06-NONNA-FB-000056-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000056/desktop/06-NONNA-FB-000056-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000056/desktop/06-NONNA-FB-000056-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000056/desktop/06-NONNA-FB-000056-1500w.webp",
+          "width": 1500,
+          "height": 844
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000056/avif/06-NONNA-FB-000056-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000059",
+      "alt": {
+        "th": "เก้าอี้สีขาวมองออกไปเห็นทุ่งนา",
+        "en": "White chairs overlooking an open field"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000059/desktop/07-NONNA-FB-000059-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000059/desktop/07-NONNA-FB-000059-768w.webp",
+          "width": 768,
+          "height": 510
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000059/desktop/07-NONNA-FB-000059-960w.webp",
+          "width": 960,
+          "height": 638
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000059/avif/07-NONNA-FB-000059-960w.avif",
+          "width": 960,
+          "height": 638
+        }
+      ]
+    },
+    {
+      "id": "FB-000062",
+      "alt": {
+        "th": "ทางเดินยกระดับผ่านทุ่งนา",
+        "en": "Raised walkway crossing a rice field"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000062/desktop/08-NONNA-FB-000062-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000062/desktop/08-NONNA-FB-000062-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000062/desktop/08-NONNA-FB-000062-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000062/desktop/08-NONNA-FB-000062-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000062/avif/08-NONNA-FB-000062-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000063",
+      "alt": {
+        "th": "ศาลาสีขาวเปิดไฟในเวลากลางคืน",
+        "en": "White pavilion illuminated at night"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000063/desktop/09-NONNA-FB-000063-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000063/desktop/09-NONNA-FB-000063-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000063/desktop/09-NONNA-FB-000063-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000063/desktop/09-NONNA-FB-000063-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000063/avif/09-NONNA-FB-000063-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000064",
+      "alt": {
+        "th": "โต๊ะและเก้าอี้สีขาวริมทุ่งนา",
+        "en": "White table and chairs beside rice fields"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000064/desktop/10-NONNA-FB-000064-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000064/desktop/10-NONNA-FB-000064-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000064/desktop/10-NONNA-FB-000064-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000064/desktop/10-NONNA-FB-000064-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000064/avif/10-NONNA-FB-000064-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000073",
+      "alt": {
+        "th": "โต๊ะรับประทานอาหารยาวริมหน้าต่าง",
+        "en": "Long dining table by windows"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000073/desktop/11-NONNA-FB-000073-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000073/desktop/11-NONNA-FB-000073-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000073/desktop/11-NONNA-FB-000073-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000073/desktop/11-NONNA-FB-000073-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000073/avif/11-NONNA-FB-000073-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000023",
+      "alt": {
+        "th": "ภาพมุมสูงทางเดินในทุ่งนา",
+        "en": "High view of field paths"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000023/desktop/12-NONNA-FB-000023-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000023/desktop/12-NONNA-FB-000023-768w.webp",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000023/desktop/12-NONNA-FB-000023-1280w.webp",
+          "width": 1280,
+          "height": 1280
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000023/desktop/12-NONNA-FB-000023-1860w.webp",
+          "width": 1860,
+          "height": 1860
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000023/avif/12-NONNA-FB-000023-1280w.avif",
+          "width": 1280,
+          "height": 1280
+        }
+      ]
+    },
+    {
+      "id": "FB-000043",
+      "alt": {
+        "th": "ดอกไม้และสวนสีเขียว",
+        "en": "Flowers and green garden"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000043/desktop/13-NONNA-FB-000043-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000043/desktop/13-NONNA-FB-000043-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000043/desktop/13-NONNA-FB-000043-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000043/desktop/13-NONNA-FB-000043-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000043/avif/13-NONNA-FB-000043-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "IG-000005",
+      "alt": {
+        "th": "ทางเดินในสวนร่มรื่นและป้าย",
+        "en": "Shaded garden path and sign"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000005/desktop/14-NONNA-IG-000005-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000005/desktop/14-NONNA-IG-000005-768w.webp",
+          "width": 768,
+          "height": 767
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000005/desktop/14-NONNA-IG-000005-1080w.webp",
+          "width": 1080,
+          "height": 1079
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000005/avif/14-NONNA-IG-000005-1080w.avif",
+          "width": 1080,
+          "height": 1079
+        }
+      ]
+    },
+    {
+      "id": "IG-000007",
+      "alt": {
+        "th": "ที่นั่งริมกระจกมองเห็นทุ่งนา",
+        "en": "Window-side seating looking out on fields"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000007/desktop/15-NONNA-IG-000007-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000007/desktop/15-NONNA-IG-000007-768w.webp",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000007/desktop/15-NONNA-IG-000007-1280w.webp",
+          "width": 1280,
+          "height": 1280
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000007/desktop/15-NONNA-IG-000007-1440w.webp",
+          "width": 1440,
+          "height": 1440
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000007/avif/15-NONNA-IG-000007-1280w.avif",
+          "width": 1280,
+          "height": 1280
+        }
+      ]
+    },
+    {
+      "id": "IG-000011",
+      "alt": {
+        "th": "ทางเดินในสวนข้างอาคาร",
+        "en": "Garden path beside a building"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000011/desktop/16-NONNA-IG-000011-480w.webp",
+          "width": 480,
+          "height": 361
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000011/desktop/16-NONNA-IG-000011-768w.webp",
+          "width": 768,
+          "height": 577
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000011/desktop/16-NONNA-IG-000011-1080w.webp",
+          "width": 1080,
+          "height": 812
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000011/avif/16-NONNA-IG-000011-1080w.avif",
+          "width": 1080,
+          "height": 812
+        }
+      ]
+    },
+    {
+      "id": "IG-000012",
+      "alt": {
+        "th": "อาคารกระจกและที่นั่งกลางแจ้ง",
+        "en": "Glass facade with outdoor seating"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000012/desktop/17-NONNA-IG-000012-480w.webp",
+          "width": 480,
+          "height": 361
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000012/desktop/17-NONNA-IG-000012-768w.webp",
+          "width": 768,
+          "height": 577
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000012/desktop/17-NONNA-IG-000012-1080w.webp",
+          "width": 1080,
+          "height": 812
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000012/avif/17-NONNA-IG-000012-1080w.avif",
+          "width": 1080,
+          "height": 812
+        }
+      ]
+    },
+    {
+      "id": "IG-000013",
+      "alt": {
+        "th": "พื้นที่รับประทานอาหารมีหลังคาและแสงธรรมชาติ",
+        "en": "Bright covered dining room"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000013/desktop/18-NONNA-IG-000013-480w.webp",
+          "width": 480,
+          "height": 361
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000013/desktop/18-NONNA-IG-000013-768w.webp",
+          "width": 768,
+          "height": 577
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000013/desktop/18-NONNA-IG-000013-1080w.webp",
+          "width": 1080,
+          "height": 812
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000013/avif/18-NONNA-IG-000013-1080w.avif",
+          "width": 1080,
+          "height": 812
+        }
+      ]
+    },
+    {
+      "id": "IG-000064",
+      "alt": {
+        "th": "ผนังอาคารไม้และทางเข้าสวน",
+        "en": "Timber cafe wall and garden entry"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000064/desktop/19-NONNA-IG-000064-480w.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000064/desktop/19-NONNA-IG-000064-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000064/desktop/19-NONNA-IG-000064-1080w.webp",
+          "width": 1080,
+          "height": 719
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000064/avif/19-NONNA-IG-000064-1080w.avif",
+          "width": 1080,
+          "height": 719
+        }
+      ]
+    },
+    {
+      "id": "IG-000084",
+      "alt": {
+        "th": "ศาลาเปิดโล่งกลางทุ่งนา",
+        "en": "Open pavilion in rice fields"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000084/desktop/20-NONNA-IG-000084-480w.webp",
+          "width": 480,
+          "height": 361
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000084/desktop/20-NONNA-IG-000084-720w.webp",
+          "width": 720,
+          "height": 541
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000084/avif/20-NONNA-IG-000084-720w.avif",
+          "width": 720,
+          "height": 541
+        }
+      ]
+    },
+    {
+      "id": "FB-000011",
+      "alt": {
+        "th": "อาหารหลายจานจัดวางบนโต๊ะ มองจากด้านบน",
+        "en": "Several dishes arranged on a table, viewed from above."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-480w.webp",
+          "width": 480,
+          "height": 360
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-768w.webp",
+          "width": 768,
+          "height": 576
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-1280w.webp",
+          "width": 1280,
+          "height": 960
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000011/desktop/01-NONNA-FB-000011-1478w.webp",
+          "width": 1478,
+          "height": 1108
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000011/avif/01-NONNA-FB-000011-1280w.avif",
+          "width": 1280,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "id": "FB-000029",
+      "alt": {
+        "th": "อาหารหลายจานพร้อมน้ำจิ้ม",
+        "en": "Several platters with dipping sauces"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000029/desktop/02-NONNA-FB-000029-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000029/desktop/02-NONNA-FB-000029-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000029/desktop/02-NONNA-FB-000029-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000029/desktop/02-NONNA-FB-000029-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000029/avif/02-NONNA-FB-000029-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000030",
+      "alt": {
+        "th": "อาหารทะเลในชามน้ำซุป",
+        "en": "Bowls of seafood soup"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000030/desktop/03-NONNA-FB-000030-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000030/desktop/03-NONNA-FB-000030-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000030/desktop/03-NONNA-FB-000030-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000030/desktop/03-NONNA-FB-000030-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000030/avif/03-NONNA-FB-000030-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000032",
+      "alt": {
+        "th": "อาหารยำสีสันสดใสบนจานสีขาว",
+        "en": "Colorful salads on white plates"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000032/desktop/04-NONNA-FB-000032-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000032/desktop/04-NONNA-FB-000032-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000032/desktop/04-NONNA-FB-000032-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000032/desktop/04-NONNA-FB-000032-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000032/avif/04-NONNA-FB-000032-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000033",
+      "alt": {
+        "th": "อาหารทอดจัดจานพร้อมผัก",
+        "en": "Platters of fried food with greens"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000033/desktop/05-NONNA-FB-000033-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000033/desktop/05-NONNA-FB-000033-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000033/desktop/05-NONNA-FB-000033-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000033/desktop/05-NONNA-FB-000033-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000033/avif/05-NONNA-FB-000033-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000034",
+      "alt": {
+        "th": "ชามน้ำซุปสีแดงโรยสมุนไพร",
+        "en": "Bowls of red soup with herbs"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000034/desktop/06-NONNA-FB-000034-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000034/desktop/06-NONNA-FB-000034-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000034/desktop/06-NONNA-FB-000034-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000034/desktop/06-NONNA-FB-000034-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000034/avif/06-NONNA-FB-000034-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000035",
+      "alt": {
+        "th": "เนื้อย่างหั่นชิ้นพร้อมผักและถ้วยน้ำจิ้ม",
+        "en": "Sliced grilled meat with vegetables and dipping sauces."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-1280w.webp",
+          "width": 1280,
+          "height": 852
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000035/desktop/07-NONNA-FB-000035-1569w.webp",
+          "width": 1569,
+          "height": 1044
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000035/avif/07-NONNA-FB-000035-1280w.avif",
+          "width": 1280,
+          "height": 852
+        }
+      ]
+    },
+    {
+      "id": "FB-000037",
+      "alt": {
+        "th": "อาหารทอดบนจานพร้อมน้ำจิ้มหลายชนิด",
+        "en": "Plate of fried pieces and sauces"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000037/desktop/08-NONNA-FB-000037-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000037/desktop/08-NONNA-FB-000037-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000037/desktop/08-NONNA-FB-000037-1280w.webp",
+          "width": 1280,
+          "height": 852
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000037/desktop/08-NONNA-FB-000037-1569w.webp",
+          "width": 1569,
+          "height": 1044
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000037/avif/08-NONNA-FB-000037-1280w.avif",
+          "width": 1280,
+          "height": 852
+        }
+      ]
+    },
+    {
+      "id": "FB-000038",
+      "alt": {
+        "th": "เนื้อหั่นชิ้นและผักหลากสี",
+        "en": "Sliced meat and colorful vegetables"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000038/desktop/09-NONNA-FB-000038-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000038/desktop/09-NONNA-FB-000038-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000038/desktop/09-NONNA-FB-000038-1280w.webp",
+          "width": 1280,
+          "height": 852
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000038/desktop/09-NONNA-FB-000038-1569w.webp",
+          "width": 1569,
+          "height": 1044
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000038/avif/09-NONNA-FB-000038-1280w.avif",
+          "width": 1280,
+          "height": 852
+        }
+      ]
+    },
+    {
+      "id": "FB-000039",
+      "alt": {
+        "th": "อาหารจัดจานพร้อมสมุนไพรและน้ำจิ้ม",
+        "en": "Platter with herbs and sauces"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000039/desktop/10-NONNA-FB-000039-480w.webp",
+          "width": 480,
+          "height": 637
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000039/desktop/10-NONNA-FB-000039-768w.webp",
+          "width": 768,
+          "height": 1020
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000039/desktop/10-NONNA-FB-000039-1110w.webp",
+          "width": 1110,
+          "height": 1474
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000039/avif/10-NONNA-FB-000039-1110w.avif",
+          "width": 1110,
+          "height": 1474
+        }
+      ]
+    },
+    {
+      "id": "FB-000041",
+      "alt": {
+        "th": "เค้กตกแต่งด้วยสตรอว์เบอร์รี",
+        "en": "A cake decorated with strawberries."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000041/desktop/11-NONNA-FB-000041-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000041/avif/11-NONNA-FB-000041-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000046",
+      "alt": {
+        "th": "เนื้อย่างพร้อมเครื่องเคียง",
+        "en": "Grilled meat plate with sides"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000046/desktop/12-NONNA-FB-000046-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000046/desktop/12-NONNA-FB-000046-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000046/desktop/12-NONNA-FB-000046-1280w.webp",
+          "width": 1280,
+          "height": 852
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000046/desktop/12-NONNA-FB-000046-1569w.webp",
+          "width": 1569,
+          "height": 1044
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000046/avif/12-NONNA-FB-000046-1280w.avif",
+          "width": 1280,
+          "height": 852
+        }
+      ]
+    },
+    {
+      "id": "FB-000052",
+      "alt": {
+        "th": "อาหารทะเลและผลไม้จัดจาน",
+        "en": "Platters with sliced seafood and fruit"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000052/desktop/13-NONNA-FB-000052-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000052/desktop/13-NONNA-FB-000052-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000052/desktop/13-NONNA-FB-000052-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000052/desktop/13-NONNA-FB-000052-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000052/avif/13-NONNA-FB-000052-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000053",
+      "alt": {
+        "th": "ชามสลัดหลายใบจัดเรียงกัน",
+        "en": "Salad bowls arranged together"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000053/desktop/14-NONNA-FB-000053-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000053/desktop/14-NONNA-FB-000053-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000053/desktop/14-NONNA-FB-000053-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000053/desktop/14-NONNA-FB-000053-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000053/avif/14-NONNA-FB-000053-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000055",
+      "alt": {
+        "th": "อาหารสีชมพูอมส้มจัดจานพร้อมผัก",
+        "en": "Pink-orange slices with greens"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000055/desktop/15-NONNA-FB-000055-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000055/desktop/15-NONNA-FB-000055-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000055/desktop/15-NONNA-FB-000055-1280w.webp",
+          "width": 1280,
+          "height": 852
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000055/desktop/15-NONNA-FB-000055-1569w.webp",
+          "width": 1569,
+          "height": 1044
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000055/avif/15-NONNA-FB-000055-1280w.avif",
+          "width": 1280,
+          "height": 852
+        }
+      ]
+    },
+    {
+      "id": "FB-000057",
+      "alt": {
+        "th": "หม้อไฟอาหารทะเลและผัก",
+        "en": "Hot pot with seafood and vegetables"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000057/desktop/16-NONNA-FB-000057-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000057/desktop/16-NONNA-FB-000057-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000057/desktop/16-NONNA-FB-000057-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000057/desktop/16-NONNA-FB-000057-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000057/avif/16-NONNA-FB-000057-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000058",
+      "alt": {
+        "th": "สลัดผักและอาหารสีชมพูอมส้ม",
+        "en": "Salad with vegetables and pink-orange pieces"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000058/desktop/17-NONNA-FB-000058-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000058/desktop/17-NONNA-FB-000058-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000058/desktop/17-NONNA-FB-000058-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000058/desktop/17-NONNA-FB-000058-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000058/avif/17-NONNA-FB-000058-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000072",
+      "alt": {
+        "th": "เนื้อย่างพร้อมมันฝรั่งทอดและผัก",
+        "en": "Grilled meat with fries and vegetables"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000072/desktop/18-NONNA-FB-000072-480w.webp",
+          "width": 480,
+          "height": 319
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000072/desktop/18-NONNA-FB-000072-768w.webp",
+          "width": 768,
+          "height": 511
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000072/desktop/18-NONNA-FB-000072-1280w.webp",
+          "width": 1280,
+          "height": 851
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000072/desktop/18-NONNA-FB-000072-1920w.webp",
+          "width": 1920,
+          "height": 1277
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000072/avif/18-NONNA-FB-000072-1280w.avif",
+          "width": 1280,
+          "height": 851
+        }
+      ]
+    },
+    {
+      "id": "FB-000075",
+      "alt": {
+        "th": "อาหารทอดกรอบพร้อมถ้วยน้ำจิ้ม",
+        "en": "Crispy fried dish and dipping bowls"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000075/desktop/19-NONNA-FB-000075-480w.webp",
+          "width": 480,
+          "height": 270
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000075/desktop/19-NONNA-FB-000075-768w.webp",
+          "width": 768,
+          "height": 432
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000075/desktop/19-NONNA-FB-000075-1280w.webp",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000075/desktop/19-NONNA-FB-000075-1705w.webp",
+          "width": 1705,
+          "height": 959
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000075/avif/19-NONNA-FB-000075-1280w.avif",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "FB-000076",
+      "alt": {
+        "th": "กาแฟเย็นแยกชั้นในบรรยากาศกลางแจ้ง",
+        "en": "Layered iced coffee outdoors"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000076/desktop/20-NONNA-FB-000076-480w.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000076/desktop/20-NONNA-FB-000076-768w.webp",
+          "width": 768,
+          "height": 1152
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-FB-000076/desktop/20-NONNA-FB-000076-960w.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-FB-000076/avif/20-NONNA-FB-000076-960w.avif",
+          "width": 960,
+          "height": 1440
+        }
+      ]
+    },
+    {
+      "id": "IG-000002",
+      "alt": {
+        "th": "เมนูปลาตกแต่งด้วยเครื่องโรยสีสันสดใส",
+        "en": "Fish dish with colorful toppings"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000002/desktop/21-NONNA-IG-000002-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000002/desktop/21-NONNA-IG-000002-768w.webp",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000002/desktop/21-NONNA-IG-000002-1280w.webp",
+          "width": 1280,
+          "height": 1280
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000002/desktop/21-NONNA-IG-000002-1440w.webp",
+          "width": 1440,
+          "height": 1440
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000002/avif/21-NONNA-IG-000002-1280w.avif",
+          "width": 1280,
+          "height": 1280
+        }
+      ]
+    },
+    {
+      "id": "IG-000004",
+      "alt": {
+        "th": "อาหารยำจัดเสิร์ฟในชาม",
+        "en": "Bowl of spicy-looking salad"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000004/desktop/22-NONNA-IG-000004-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000004/desktop/22-NONNA-IG-000004-768w.webp",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000004/desktop/22-NONNA-IG-000004-1280w.webp",
+          "width": 1280,
+          "height": 1280
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000004/desktop/22-NONNA-IG-000004-1440w.webp",
+          "width": 1440,
+          "height": 1440
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000004/avif/22-NONNA-IG-000004-1280w.avif",
+          "width": 1280,
+          "height": 1280
+        }
+      ]
+    },
+    {
+      "id": "IG-000019",
+      "alt": {
+        "th": "ภาพมุมบนอาหารหลากหลายจาน",
+        "en": "Overhead spread of assorted dishes"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000019/desktop/23-NONNA-IG-000019-480w.webp",
+          "width": 480,
+          "height": 287
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000019/desktop/23-NONNA-IG-000019-768w.webp",
+          "width": 768,
+          "height": 459
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000019/desktop/23-NONNA-IG-000019-1080w.webp",
+          "width": 1080,
+          "height": 645
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000019/avif/23-NONNA-IG-000019-1080w.avif",
+          "width": 1080,
+          "height": 645
+        }
+      ]
+    },
+    {
+      "id": "IG-000020",
+      "alt": {
+        "th": "โต๊ะเครื่องดื่มและขนมหวาน",
+        "en": "Table of beverages and desserts"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000020/desktop/24-NONNA-IG-000020-480w.webp",
+          "width": 480,
+          "height": 287
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000020/desktop/24-NONNA-IG-000020-768w.webp",
+          "width": 768,
+          "height": 459
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000020/desktop/24-NONNA-IG-000020-1080w.webp",
+          "width": 1080,
+          "height": 646
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000020/avif/24-NONNA-IG-000020-1080w.avif",
+          "width": 1080,
+          "height": 646
+        }
+      ]
+    },
+    {
+      "id": "IG-000025",
+      "alt": {
+        "th": "เครื่องดื่มสีสันสองแก้วบนระเบียง",
+        "en": "Two colorful drinks on a terrace."
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000025/desktop/25-NONNA-IG-000025-480w.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000025/desktop/25-NONNA-IG-000025-768w.webp",
+          "width": 768,
+          "height": 960
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000025/desktop/25-NONNA-IG-000025-1080w.webp",
+          "width": 1080,
+          "height": 1350
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000025/avif/25-NONNA-IG-000025-1080w.avif",
+          "width": 1080,
+          "height": 1350
+        }
+      ]
+    },
+    {
+      "id": "IG-000039",
+      "alt": {
+        "th": "เครื่องดื่มเย็นสีเขียวในแก้วมีตราร้าน",
+        "en": "Green iced drink in a branded cup"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000039/desktop/26-NONNA-IG-000039-480w.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000039/desktop/26-NONNA-IG-000039-768w.webp",
+          "width": 768,
+          "height": 960
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000039/desktop/26-NONNA-IG-000039-1080w.webp",
+          "width": 1080,
+          "height": 1350
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000039/avif/26-NONNA-IG-000039-1080w.avif",
+          "width": 1080,
+          "height": 1350
+        }
+      ]
+    },
+    {
+      "id": "IG-000040",
+      "alt": {
+        "th": "เครื่องดื่มสีเขียวและเค้กช็อกโกแลตหนึ่งชิ้น",
+        "en": "Green drink and chocolate cake slice"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000040/desktop/27-NONNA-IG-000040-480w.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000040/desktop/27-NONNA-IG-000040-768w.webp",
+          "width": 768,
+          "height": 960
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000040/desktop/27-NONNA-IG-000040-1080w.webp",
+          "width": 1080,
+          "height": 1350
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000040/avif/27-NONNA-IG-000040-1080w.avif",
+          "width": 1080,
+          "height": 1350
+        }
+      ]
+    },
+    {
+      "id": "IG-000049",
+      "alt": {
+        "th": "อาหารทะเลรวมจัดจาน",
+        "en": "Mixed seafood platter"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000049/desktop/28-NONNA-IG-000049-480w.webp",
+          "width": 480,
+          "height": 364
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000049/desktop/28-NONNA-IG-000049-768w.webp",
+          "width": 768,
+          "height": 582
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000049/desktop/28-NONNA-IG-000049-1080w.webp",
+          "width": 1080,
+          "height": 818
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000049/avif/28-NONNA-IG-000049-1080w.avif",
+          "width": 1080,
+          "height": 818
+        }
+      ]
+    },
+    {
+      "id": "IG-000055",
+      "alt": {
+        "th": "กาแฟและเค้กช็อกโกแลต",
+        "en": "Coffee and chocolate cake"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000055/desktop/29-NONNA-IG-000055-480w.webp",
+          "width": 480,
+          "height": 361
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000055/desktop/29-NONNA-IG-000055-768w.webp",
+          "width": 768,
+          "height": 577
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000055/desktop/29-NONNA-IG-000055-1080w.webp",
+          "width": 1080,
+          "height": 812
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000055/avif/29-NONNA-IG-000055-1080w.avif",
+          "width": 1080,
+          "height": 812
+        }
+      ]
+    },
+    {
+      "id": "IG-000063",
+      "alt": {
+        "th": "ลาเต้อาร์ตในถ้วยสีแดง",
+        "en": "Latte art in a red cup"
+      },
+      "focalPoint": {
+        "desktop": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mobile": null
+      },
+      "derivatives": [
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000063/desktop/30-NONNA-IG-000063-480w.webp",
+          "width": 480,
+          "height": 480
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000063/desktop/30-NONNA-IG-000063-768w.webp",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000063/desktop/30-NONNA-IG-000063-1280w.webp",
+          "width": 1280,
+          "height": 1280
+        },
+        {
+          "variant": "desktop",
+          "key": "v0.1.0/NONNA-IG-000063/desktop/30-NONNA-IG-000063-1440w.webp",
+          "width": 1440,
+          "height": 1440
+        },
+        {
+          "variant": "avif",
+          "key": "v0.1.0/NONNA-IG-000063/avif/30-NONNA-IG-000063-1280w.avif",
+          "width": 1280,
+          "height": 1280
+        }
+      ]
+    }
+  ]
+}

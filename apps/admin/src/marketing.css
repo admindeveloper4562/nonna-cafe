@@ -1,0 +1,66 @@
+/* Generated using AppDeploy UI skill */
+.marketing-workspace { max-width: 82rem; }
+.marketing-tabs { display: flex; gap: .45rem; margin: -1rem 0 1.5rem; border-bottom: 1px solid rgb(38 59 42 / 16%); overflow-x: auto; }
+.marketing-tabs button { min-height: 2.9rem; padding: .55rem .95rem; border: 0; border-bottom: 2px solid transparent; color: #596252; background: transparent; cursor: pointer; white-space: nowrap; }
+.marketing-tabs button[aria-pressed="true"] { border-bottom-color: #9b5b38; color: #263b2a; font-weight: 700; }
+.marketing-synthetic-note, .marketing-empty { padding: .9rem 1rem; border-left: 3px solid #d8ac66; color: #5e543f; background: #fbf5e9; font-size: .8rem; }
+.marketing-overview-period { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin: 1rem 0; padding: .8rem; border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
+.marketing-overview-period label { display: grid; min-width: 9rem; gap: .25rem; color: #596252; font-size: .73rem; }
+.marketing-overview-period input { min-height: 2.75rem; padding: .45rem .55rem; border: 1px solid rgb(38 59 42 / 26%); color: #263b2a; background: #fff; font: inherit; }
+.marketing-overview-period span { flex: 1 1 12rem; padding: .65rem .25rem; color: #78664a; font-size: .7rem; }
+.marketing-overview-period .marketing-primary { min-height: 2.75rem; }
+.marketing-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin: 1rem 0; }
+.marketing-overview-grid .marketing-count-card { min-width: 0; }
+.marketing-overview-grid .marketing-count-card small { line-height: 1.5; overflow-wrap: anywhere; }
+.marketing-outcome-card { display: grid; min-height: 8rem; align-content: space-between; gap: .45rem; padding: 1rem; border: 1px solid rgb(155 91 56 / 28%); background: #fbf5e9; }
+.marketing-outcome-card span { color: #714c3d; font-size: .78rem; }
+.marketing-outcome-card strong { color: #714c3d; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.45rem; font-weight: 500; }
+.marketing-outcome-card small, .marketing-measurement-note { color: #5e543f; font-size: .7rem; line-height: 1.55; }
+.marketing-measurement-note { margin: 0 0 1rem; }
+.marketing-count-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; margin: 1rem 0 1.3rem; }
+.marketing-count-card { display: grid; min-height: 8rem; align-content: space-between; gap: .4rem; padding: 1rem; border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
+.marketing-count-card span { color: #596252; font-size: .78rem; }
+.marketing-count-card strong { color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: 2.1rem; font-weight: 500; line-height: 1.1; }
+.marketing-count-card small { color: #78664a; font-size: .68rem; }
+.marketing-primary, .marketing-actions button { min-height: 2.75rem; padding: .62rem .9rem; border: 1px solid #263b2a; color: #f4eddf; background: #263b2a; cursor: pointer; }
+.marketing-primary:disabled, .marketing-actions button:disabled { opacity: .55; cursor: progress; }
+.marketing-campaign-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(19rem, .85fr); align-items: start; gap: 1rem; }
+.marketing-campaign-list, .marketing-form { min-width: 0; padding: clamp(.8rem, 2vw, 1.2rem); border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
+.marketing-form { display: grid; gap: .8rem; }
+.marketing-form label { display: grid; min-width: 0; gap: .28rem; color: #374435; font-size: .75rem; }
+.marketing-form input:not([type="checkbox"]) { width: 100%; min-height: 2.75rem; padding: .55rem .65rem; border: 1px solid rgb(38 59 42 / 26%); border-radius: 0; color: #263b2a; background: #fff; font: inherit; }
+.marketing-form textarea { width: 100%; min-height: 5rem; padding: .55rem .65rem; border: 1px solid rgb(38 59 42 / 26%); color: #263b2a; background: #fff; font: inherit; }
+.marketing-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.marketing-subheading { display: flex; min-height: 3.6rem; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .75rem; }
+.marketing-subheading h2 { margin: .15rem 0 0; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.35rem; font-weight: 500; }
+.marketing-subheading > span { color: #596252; font-size: .75rem; }
+.marketing-campaign-card { display: grid; gap: .55rem; margin-top: .65rem; padding: .9rem; border: 1px solid rgb(38 59 42 / 12%); background: #fcfaf3; }
+.marketing-campaign-card__top { display: flex; align-items: start; justify-content: space-between; gap: .7rem; }
+.marketing-campaign-card__top h3 { margin: .2rem 0; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.08rem; font-weight: 500; }
+.marketing-campaign-card__top > div > p:last-child, .marketing-campaign-card__meta, .marketing-channel-list { margin: 0; color: #596252; font-size: .72rem; }
+.marketing-status { flex: 0 0 auto; padding: .25rem .5rem; color: #5b503a; background: rgb(216 172 102 / 22%); font-size: .65rem; }
+.marketing-status--active { color: #344526; background: rgb(130 147 78 / 20%); }
+.marketing-status--ended { color: #714c3d; background: rgb(155 91 56 / 14%); }
+.marketing-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.marketing-actions button { min-height: 2.45rem; padding: .45rem .65rem; font-size: .72rem; }
+.marketing-actions button:last-child { border-color: rgb(38 59 42 / 30%); color: #263b2a; background: transparent; }
+.marketing-history { display: grid; gap: .35rem; margin: .1rem 0; padding-left: 1.2rem; color: #596252; font-size: .7rem; }
+.marketing-channel-fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .6rem; margin: 0; padding: .65rem; border: 1px solid rgb(38 59 42 / 18%); }
+.marketing-channel-fieldset legend { padding: 0 .25rem; color: #374435; font-size: .73rem; }
+.marketing-channel-fieldset label { display: flex; align-items: center; gap: .4rem; min-height: 2.35rem; }
+.marketing-channel-fieldset input { width: 1.1rem; height: 1.1rem; accent-color: #263b2a; }
+.marketing-form :focus-visible, .marketing-tabs :focus-visible, .marketing-actions :focus-visible, .marketing-overview-period :focus-visible, .marketing-primary:focus-visible { outline: 3px solid #d8ac66; outline-offset: 3px; }
+.voucher-management { display: grid; gap: .55rem; padding: .8rem; border: 1px solid rgb(38 59 42 / 16%); background: #f4eddf; }
+.voucher-management h4 { margin: 0; color: #263b2a; }
+.voucher-management form, .voucher-management li, .voucher-once { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.voucher-management label { display: grid; flex: 1 1 9rem; gap: .25rem; color: #596252; font-size: .7rem; }
+.voucher-management input { min-width: 0; min-height: 2.7rem; padding: .45rem; border: 1px solid rgb(38 59 42 / 24%); background: white; }
+.voucher-management button { min-height: 2.7rem; padding: .5rem .65rem; border: 1px solid #263b2a; color: #263b2a; background: transparent; cursor: pointer; }
+.voucher-management ul { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.voucher-management li { justify-content: space-between; padding-top: .45rem; border-top: 1px solid rgb(38 59 42 / 12%); }
+.voucher-management li span { display: grid; flex: 1 1 10rem; gap: .15rem; color: #263b2a; }
+.voucher-management li small, .voucher-error { color: #714c3d; }
+.voucher-once { align-items: center; padding: .7rem; background: #fffdf8; }
+.voucher-once code { flex: 1 1 12rem; overflow-wrap: anywhere; color: #263b2a; font-weight: 700; }
+@media (max-width: 900px) { .marketing-campaign-layout { grid-template-columns: 1fr; } .marketing-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .marketing-count-grid, .marketing-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .marketing-form-grid { grid-template-columns: 1fr; } .marketing-subheading h2 { font-size: 1.15rem; } .marketing-overview-period > * { flex: 1 1 100%; } }

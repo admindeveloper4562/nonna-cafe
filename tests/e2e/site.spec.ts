@@ -1,0 +1,177 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("Thai homepage uses the selected-photo composition and localized metadata", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+
+  await expect(page).toHaveTitle(/ความสุขกลางทุ่งนา/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "th-TH");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("ความสุขกลาง");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+  await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute("href", /\/en\/$/);
+  const heroPhoto = page.locator('picture[data-asset-id="FB-000012"] img');
+  const heroFallback = page.locator(".hero .responsive-photo__fallback");
+  await expect.poll(async () => await heroPhoto.isVisible() || await heroFallback.isVisible()).toBe(true);
+  if (process.env.NONNA_REQUIRE_LOCAL_MEDIA === "true") {
+    await expect(heroPhoto).toBeVisible();
+    await expect.poll(() => heroPhoto.evaluate((image: HTMLImageElement) => new URL(image.currentSrc).pathname))
+      .toMatch(/\/media\/v0\.1\.0\/NONNA-FB-000012\//);
+    await expect.poll(() => heroPhoto.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  }
+});
+
+test("English route refreshes with English content and metadata", async ({ page }) => {
+  await page.goto("/en/");
+
+  await expect(page).toHaveTitle(/A little joy, among the fields/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("A little joy");
+  await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Experiences" })).toBeVisible();
+  const loadedFamilies = await page.evaluate(async () => {
+    const expected = [
+      ["Noto Serif Thai", "ความสุข"],
+      ["IBM Plex Sans Thai", "แนวคิด"],
+      ["Cormorant Garamond", "NONNA"],
+      ["Inter", "NONNA"],
+    ] as const;
+    return Promise.all(expected.map(async ([family, sample]) => {
+      const faces = await document.fonts.load(`400 16px "${family}"`, sample);
+      return [family, faces.length > 0] as const;
+    }));
+  });
+  expect(Object.fromEntries(loadedFamilies)).toEqual({
+    "Noto Serif Thai": true,
+    "IBM Plex Sans Thai": true,
+    "Cormorant Garamond": true,
+    Inter: true,
+  });
+});
+
+test("reservation page clearly separates the synthetic request flow from the real restaurant", async ({ page }) => {
+  await page.goto("/en/reservations");
+  await expect(page.getByRole("heading", { level: 1, name: "Reservations" })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText(/synthetic development data/);
+  await expect(page.locator(".reservation-form").first()).toBeVisible();
+  await expect(page.getByLabel("Contact name")).toBeVisible();
+});
+
+test("public menu API returns localized published entries and never returns drafts", async ({ request }) => {
+  const thai = await request.get("/api/v1/public/menu?locale=th-TH");
+  expect(thai.status()).toBe(200);
+  const menu = await thai.json();
+  expect(menu.locale).toBe("th-TH");
+  expect(menu.categories).toHaveLength(7);
+  expect(menu.items.some((item: { slug: string }) => item.slug === "sample-dessert")).toBe(true);
+  expect(menu.items.every((item: { synthetic: boolean; priceSatang: number }) => item.synthetic && Number.isInteger(item.priceSatang))).toBe(true);
+  expect(menu.items.some((item: { imageId: string | null }) => item.imageId === "FB-000035")).toBe(true);
+  expect(JSON.stringify(menu)).not.toContain("originalFilename");
+  expect(thai.headers()["cache-control"]).toBe("no-store");
+
+  const english = await request.get("/api/v1/public/menu?locale=en&q=coffee&category=coffee");
+  expect(english.status()).toBe(200);
+  const filtered = await english.json();
+  expect(filtered.categories.find((item: { slug: string }) => item.slug === "coffee").name).toBe("Coffee");
+  expect(filtered.items.map((item: { name: string }) => item.name)).toEqual(["Sample coffee"]);
+
+  const unknownCategory = await request.get("/api/v1/public/menu?category=unknown");
+  expect(unknownCategory.status()).toBe(404);
+  expect((await unknownCategory.json()).requestId).toBeTruthy();
+  expect((await request.get("/api/v1/public/menu?locale=de-DE")).status()).toBe(400);
+  expect((await request.get("/api/v1/public/menu?limit=0")).status()).toBe(400);
+});
+
+test("public page and experiences APIs expose only published localized projections", async ({ request }) => {
+  const page = await request.get("/api/v1/public/pages/our-story?locale=en");
+  expect(page.status()).toBe(200);
+  expect(await page.json()).toMatchObject({ slug: "our-story", title: "Sample story", synthetic: true });
+  expect((await request.get("/api/v1/public/pages/fixture-only?locale=th-TH")).status()).toBe(404);
+  const experiences = await request.get("/api/v1/public/experiences?locale=en");
+  expect(experiences.status()).toBe(200);
+  expect(await experiences.json()).toMatchObject({ locale: "en", items: [{ slug: "sample-evening", synthetic: true }] });
+});
+
+test("admin APIs deny requests without a development session", async ({ request }) => {
+  const response = await request.get("/api/v1/admin/menu");
+  expect(response.status()).toBe(401);
+  expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED", requestId: expect.any(String) });
+});
+
+test("digital menu searches, filters categories and opens an accessible item dialog", async ({ page }) => {
+  await page.goto("/en/menu");
+  await expect(page).toHaveTitle(/Digital menu/);
+  await expect(page.getByRole("heading", { level: 1, name: "A taste of NONNA" })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText(/development examples/);
+  await expect(page.getByRole("button", { name: /Sample coffee/ })).toBeVisible();
+  await page.getByRole("button", { name: "Coffee", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Sample coffee/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Sample dessert/ })).toHaveCount(0);
+  await page.getByLabel("Search menu").fill("no matching menu item");
+  await expect(page.getByRole("heading", { level: 2, name: "No items found" })).toBeVisible();
+  await page.getByLabel("Search menu").fill("");
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: /Sample dessert/ }).click();
+  const detail = page.getByRole("dialog");
+  await expect(detail.getByRole("heading", { name: "Sample dessert" })).toBeVisible();
+  await expect(detail.getByText(/Ingredients and allergen information await confirmation/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(detail).not.toBeVisible();
+});
+
+test("interior page navigation keeps readable contrast on linen backgrounds", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/menu");
+
+  await expect(page.locator(".site-header")).toHaveCSS("color", "rgb(38, 59, 42)");
+  await expect(page.locator(".menu-toggle")).toHaveCSS("color", "rgb(38, 59, 42)");
+});
+
+test("mobile navigation opens, changes route and closes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "เปิดเมนูหลัก" }).click();
+
+  const navigation = page.getByRole("dialog", { name: "เมนูหลัก" });
+  await expect(navigation).toBeVisible();
+  await navigation.getByRole("link", { name: /ประสบการณ์/ }).click();
+  await expect(page).toHaveURL(/\/experiences$/);
+  await expect(page.getByRole("heading", { name: "ประสบการณ์ตัวอย่าง" })).toBeVisible();
+  await expect(navigation).not.toBeVisible();
+});
+
+test("gallery lightbox opens and closes with the keyboard", async ({ page }) => {
+  await page.goto("/en/gallery");
+  await page.getByRole("button", { name: /Open photo/ }).first().click();
+  const lightbox = page.getByRole("dialog");
+  await expect(lightbox).toBeVisible();
+  await expect(lightbox.getByRole("button", { name: "Next photo" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(lightbox).not.toBeVisible();
+});
+
+test("reduced motion leaves the page readable and removes smooth scrolling", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
+  expect(await page.locator("html").evaluate((element) => getComputedStyle(element).scrollBehavior)).toBe("auto");
+});
+
+test("Thai homepage passes axe at desktop and mobile widths", async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(results.violations, JSON.stringify(results.violations.map(({ id, impact, help }) => ({ id, impact, help })), null, 2)).toEqual([]);
+  }
+});
+
+test("no-JavaScript fallback retains essential content", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "ความสุขกลางทุ่งนา" })).toBeVisible();
+  await expect(page.locator("main.static-fallback")).toContainText("ยังไม่เปิดรับจอง");
+  await context.close();
+});

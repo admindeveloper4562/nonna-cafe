@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light;
+  --color-forest: #263b2a;
+  --color-rice: #82934e;
+  --color-linen: #f4eddf;
+  --color-timber: #9b5b38;
+  --color-timber-text: #67432f;
+  --color-sunset: #d8ac66;
+  --font-display: "Noto Serif Thai", "Cormorant Garamond", serif;
+  --font-body: "IBM Plex Sans Thai", Inter, sans-serif;
+  --surface: var(--color-linen);
+  --surface-raised: #fbf8f1;
+  --text: #20251f;
+  --text-muted: #62695f;
+  --line: rgba(38, 59, 42, 0.2);
+  --focus: #9b5b38;
+  --surface-night: #1e3023;
+  --text-on-dark: #f4eddf;
+  --radius-quiet: 0;
+  --content-width: 94rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+  --space-32: 8rem;
+}
