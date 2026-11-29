@@ -14,12 +14,17 @@ command -v dpkg-deb >/dev/null
 apt_root="$repo_root/.local/apt/webkit"
 archive_dir="$apt_root/cache/archives"
 source_file="$apt_root/sources.list"
+apt_config="$apt_root/apt.conf"
 browser_root="${PLAYWRIGHT_BROWSERS_PATH:-$repo_root/.local/cloud/cache/ms-playwright}"
 dependency_root="$repo_root/.local/cloud/cache/webkit-deps"
 
 mkdir -p "$apt_root/state" "$apt_root/lists/partial" "$archive_dir/partial" "$dependency_root"
 cat > "$source_file" <<'EOF'
 deb https://deb.debian.org/debian trixie main
+EOF
+cat > "$apt_config" <<'EOF'
+#clear APT::Update::Post-Invoke;
+#clear APT::Update::Post-Invoke-Success;
 EOF
 
 apt_options=(
@@ -28,6 +33,7 @@ apt_options=(
   -o "Dir::State::lists=$apt_root/lists"
   -o "Dir::Cache=$apt_root/cache"
   -o "Dir::Cache::archives=$archive_dir"
+  -o "Dir::Cache::archives::partial=$archive_dir/partial"
   -o "Dir::Etc::sourcelist=$source_file"
   -o Dir::Etc::sourceparts=-
   -o Dir::Etc::main=/dev/null
@@ -36,8 +42,8 @@ apt_options=(
 )
 
 # Download only. No system packages are installed and no root access is needed.
-apt-get update -qq "${apt_options[@]}"
-apt-get install --download-only --no-install-recommends -y "${apt_options[@]}" \
+apt-get -c "$apt_config" update -qq "${apt_options[@]}"
+apt-get -c "$apt_config" install --download-only --no-install-recommends -y "${apt_options[@]}" \
   libgtk-4-1 libgraphene-1.0-0 libharfbuzz-icu0 libmanette-0.2-0 \
   libhyphen0 libgles2 libwoff1 gstreamer1.0-libav
 
