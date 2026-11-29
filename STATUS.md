@@ -1,19 +1,20 @@
 # Project status
 
-Document version: 0.2.25
+Document version: 0.2.26
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
-Target milestone: 0.9.0 (local candidate; not qualified)
-Specification baseline: 0.1.0 (immutable)
+Target milestone: 0.10.0 (employee/configuration foundation)
+Frozen specification baseline: 0.1.0 (immutable)
+Effective specification: 0.2.0 (sanitized rendition; immutable)
 Updated: 2026-11-29
 
 ## Current state
 
-The Phase 7 privacy code checkpoint is `22164048dc1868a73a89736faabee25de9fa6f2a` on `feature/INIT-001-engineering-foundation`; its complete `npm run check` passed with 56 unit tests and 35 browser tests and all composite stages completing. The versioned handover revision at remote SHA `c5e206be1f0146ff7c1b2237baf425c9c6483338` has tree hash matching local documentation commit `a356263eac6c771e898c3b5a8377d8b52d392f70` and passed its hosted CI runs. `develop` remains at canonical baseline `a51150f149b158ae857364906bae95f30040082e`. Draft PR #1 remains open into `develop`. Push and pull-request Actions passed at the remote head: engineering runs `46226487287` and `46226492065`, baseline runs `46226487307` and `46226492107`. Local milestones 0.2.0–0.8.0 remain qualified. The 0.9.0 candidate is not qualified: owner/legal privacy policy approval, independent staging security and actual Codex Cloud acceptance remain open. Application version 0.1.0 remains unreleased.
+The Phase 7 source checkpoint remains `22164048dc1868a73a89736faabee25de9fa6f2a`. PR #1 is now merged into `develop` at `b7067a03b6e31d7aa54555d2cb60d87b135643ba`; hosted baseline run `46251452109` and engineering run `46251452133` passed on that merge. `main` remains unchanged. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 remains unqualified pending privacy implementation/policy gates, independent staging security and actual Codex Cloud acceptance. Specification v0.2.0 is a curated, publication-safe rendition; its Notion connector provenance remains marked unverified. Application 0.1.0 remains unreleased and the next target is 0.10.0.
 
 The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
-The isolated candidate harness applies migrations 0001–0023. Migration 0023 adds policy-gated privacy requests, retention policies, legal holds, exceptions, tombstones and token revocation records. The owner-only privacy interface supports synthetic access/correction/deletion, review, holds, retention exceptions and restore reconciliation. Production requests fail closed without a non-synthetic approved policy and explicit policy-approval signal. No automatic purge or real customer-data operation is enabled. The public Worker continues to expose only published content and bounded privacy-conscious analytics; no actual restaurant financial or customer-source data has been entered.
+The inherited local candidate harness applies migrations 0001–0023. Migration 0023 adds policy-gated privacy requests, retention policies, legal holds, exceptions, tombstones and token revocation records. Employee and central configuration work is now tracked under WP-07/WP-08; no RMS production authentication or live operations are enabled. The public Worker continues to expose only published content and bounded privacy-conscious analytics; no actual restaurant financial or customer-source data has been entered.
 
 The local `/admin/` application now has working reservation operations, feedback moderation and aggregates, versioned restaurant settings, and synthetic user management alongside the previously qualified menu, CMS and Media Studio workflows. `/staff/` supports the pending queue, search/filter, allocation, confirmation, arrival and no-show operations with server-enforced permissions. Reservation, seating and notification data are synthetic; no email or LINE provider sends messages.
 

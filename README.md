@@ -1,12 +1,13 @@
 # PROJECT NONNA
 
-Document version: 0.1.1
+Document version: 0.1.2
 
 Application candidate: 0.1.0 (local checkpoint; unreleased)
 
-Target milestone: 0.2.0
+Specification baseline: 0.2.0 (sanitized; immutable)
+Target milestone: 0.10.0
 
-Premium contemporary Isan countryside hospitality website and future operating tools for NONNA. The immutable 0.1.0 specification set is preserved under `docs/baseline/0.1.0/`.
+Premium contemporary Isan countryside hospitality website and restaurant management platform for NONNA. Specification `0.1.0` remains immutable under `docs/baseline/0.1.0/`; the sanitized effective specification `0.2.0` is under `docs/baseline/0.2.0/`. The protected business configuration remains in its source of record and is not mirrored into this public repository.
 
 ## Local development
 
@@ -28,9 +29,10 @@ npm test
 npm run test:e2e
 npm run build
 npm run verify:baseline
+npm run verify:specifications
 npm run check
 ```
 
 After importing the private archive locally, `NONNA_REQUIRE_LOCAL_MEDIA=true npm run test:e2e` also verifies that the real hero derivative loads. `npm run visual:capture` saves five viewport screenshots and one full-page capture under `.local/evidence/visual-review`; set `NONNA_SCREENSHOT_DIR` to choose another local output directory. This capture command requires local media and Playwright Chromium.
 
-Read `AGENTS.md`, `TASKS.md`, `STATUS.md` and `docs/implementation/CODEX_CLOUD.md` before continuing work. Do not edit the frozen baseline, commit private photography or archives, deploy, or mutate remote Cloudflare resources. Commercial use of the selected images is sponsor-authorized, but restaurant-owner publication acceptance and factual business details remain pending.
+Read `AGENTS.md`, `TASKS.md`, `STATUS.md`, `docs/implementation/tasks.json` and `docs/implementation/CODEX_CLOUD.md` before continuing work. Use the precedence in `docs/baseline/0.2.0/01-GOVERNANCE.md`. Keep ordinary restaurant configuration in the iPad CMS; leave unknown business values unset. Do not edit either frozen specification directory, commit private photography or archives, deploy production, or mutate remote production resources. Commercial use of selected images is sponsor-authorized, but restaurant-owner publication acceptance and factual business details remain separate gates.

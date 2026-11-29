@@ -4,7 +4,9 @@ VALUES
   ('dev-owner', 'owner@nonna.test', 'Synthetic Owner', 'owner', 'active', 'development', '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z'),
   ('dev-manager', 'manager@nonna.test', 'Synthetic Manager', 'manager', 'active', 'development', '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z'),
   ('dev-marketing', 'marketing@nonna.test', 'Synthetic Marketing', 'marketing', 'active', 'development', '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z'),
-  ('dev-staff', 'staff@nonna.test', 'Synthetic Staff', 'staff', 'active', 'development', '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z');
+  ('dev-staff', 'staff@nonna.test', 'Synthetic Receptionist', 'staff', 'active', 'development', '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z'),
+  ('dev-cook', 'cook@nonna.test', 'Synthetic Cook', 'staff', 'active', 'development', '2026-11-29T00:00:00Z', '2026-11-29T00:00:00Z'),
+  ('dev-carrier', 'carrier@nonna.test', 'Synthetic Food Carrier', 'staff', 'active', 'development', '2026-11-29T00:00:00Z', '2026-11-29T00:00:00Z');
 
 INSERT OR IGNORE INTO pages (id, slug, kind, created_at, updated_at)
 VALUES

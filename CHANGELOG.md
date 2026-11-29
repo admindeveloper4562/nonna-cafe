@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.23
+Document version: 0.2.24
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Specification v0.2.0 and RMS continuation
+
+- Preserved the immutable v0.1.0 baseline and added a checksummed, publication-safe effective v0.2.0 specification rendition with explicit Notion provenance and redaction categories.
+- Added a sanitized 15-category configuration-readiness schema and all-missing synthetic example; no actual business values or credentials are included.
+- Added a version-aware verifier while preserving the original v0.1.0 verifier unchanged.
+- Foundation PR #1 was merged into `develop` at `b7067a03b6e31d7aa54555d2cb60d87b135643ba`; hosted baseline and engineering runs `46251452109` and `46251452133` passed. The RMS implementation is starting at target 0.10.0; application 0.1.0 remains unreleased.
 
 ### Phase 7 — privacy engineering and cloud handover, 0.9.0 still not qualified
 

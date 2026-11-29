@@ -1,8 +1,8 @@
 -- These values are synthetic development fixtures, not restaurant operating facts.
-INSERT OR IGNORE INTO zones (id, name_th, name_en, capacity, active, is_synthetic, created_at, updated_at)
+INSERT OR IGNORE INTO zones (id, prefix, name_th, name_en, capacity, active, is_synthetic, created_at, updated_at)
 VALUES
-  ('zone-test-a', 'โซนทดสอบ A', 'Synthetic zone A', 4, 1, 1, '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z'),
-  ('zone-test-b', 'โซนทดสอบ B', 'Synthetic zone B', 6, 1, 1, '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z');
+  ('zone-test-a', 'ZA', 'โซนทดสอบ A', 'Synthetic zone A', 4, 1, 1, '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z'),
+  ('zone-test-b', 'ZB', 'โซนทดสอบ B', 'Synthetic zone B', 6, 1, 1, '2026-11-28T00:00:00Z', '2026-11-28T00:00:00Z');
 
 INSERT OR IGNORE INTO reservation_service_windows
   (id, zone_id, weekday, starts_at_local, ends_at_local, duration_minutes, active, is_synthetic)

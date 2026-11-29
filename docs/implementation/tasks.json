@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.2.25",
+  "registryVersion": "0.2.27",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.9.0",
+  "targetMilestone": "0.10.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-11-29",
   "workPackages": [
@@ -16,9 +16,12 @@
         "FOUNDATION-003",
         "FOUNDATION-004",
         "FOUNDATION-005",
-        "FOUNDATION-006"
+        "FOUNDATION-006",
+        "SPEC-001"
       ],
-      "residualScope": []
+      "residualScope": [
+        "Source connector labels pages unverified; provenance and omissions retained in the sanitized manifest."
+      ]
     },
     {
       "id": "WP-02",
@@ -139,6 +142,122 @@
         "QA-005 remains open: privacy and staging security gates prevent 0.9.0 qualification.",
         "Hosted CI, cloud checkout, physical iPad, owner acceptance and provider-native recovery remain external."
       ]
+    },
+    {
+      "id": "WP-07",
+      "name": "Employee management and access",
+      "scope": "Employee identity, role-scoped roster, employment history and protected authentication",
+      "tasks": [
+        "EMP-001",
+        "EMP-002",
+        "PRIV-005",
+        "EMP-003"
+      ],
+      "status": "in_progress",
+      "residualScope": []
+    },
+    {
+      "id": "WP-08",
+      "name": "Central iPad configuration",
+      "scope": "Versioned operational settings, readiness and privacy configuration",
+      "tasks": [
+        "CFG-001",
+        "CFG-002",
+        "PRIV-005"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-09",
+      "name": "Restaurant layout and table operations",
+      "scope": "Zones, tables, dining sessions, allocations and reservation/event arrival",
+      "tasks": [
+        "ZONE-001",
+        "TABLE-001",
+        "DINE-001",
+        "EVT-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-10",
+      "name": "Customer ordering",
+      "scope": "Occupied-only QR, shared ordering, modifications and service requests",
+      "tasks": [
+        "QR-001",
+        "ORDER-001",
+        "ORDER-002",
+        "SERV-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-11",
+      "name": "Kitchen and beverages",
+      "scope": "Station-routed food and independent receptionist beverage preparation",
+      "tasks": [
+        "KDS-001",
+        "BEV-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-12",
+      "name": "Reception and fulfillment",
+      "scope": "Carrier fulfillment, customer assistance, departure and cleaning",
+      "tasks": [
+        "FUL-001",
+        "CLEAN-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-13",
+      "name": "Billing and payments",
+      "scope": "Shared bills, splits, partial allocations and manual verified settlement",
+      "tasks": [
+        "BILL-001",
+        "PAY-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-14",
+      "name": "Financial evidence and messaging",
+      "scope": "Private transfer evidence, retention and disabled-by-default provider notifications",
+      "tasks": [
+        "EVID-001",
+        "LINE-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-15",
+      "name": "Service-day management",
+      "scope": "Bangkok-time open/close, cash/transfer and paper recovery reconciliation",
+      "tasks": [
+        "DAY-001",
+        "RECON-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
+    },
+    {
+      "id": "WP-16",
+      "name": "Integrated RMS qualification",
+      "scope": "Persisted synthetic service-day workflows, security, accessibility, recovery and exact-candidate evidence",
+      "tasks": [
+        "RMSQA-001"
+      ],
+      "status": "not_started",
+      "residualScope": []
     }
   ],
   "tasks": [
@@ -1661,7 +1780,8 @@
         "Earlier hosted engineering attempts failed because Wrangler could not write generated types under absent ignored .local/.; package.json now creates the directory before worker:types. Corrected exact-head push and PR runs 46226487287 and 46226492065 passed, along with frozen-baseline runs 46226487307 and 46226492107 at c5e206be1f0146ff7c1b2237baf425c9c6483338.",
         "The private Git bundle is retained with mode 0600 and verified SHA-256 bee8c634633caa6913769b116ebcaa79d2b89f6d6e4ddce7c348c995d8ce125f. Hosted CI is now verified; actual Codex Cloud acceptance remains unverified.",
         "GitHub app identity and admin/write access were verified. The source trees for local commits 451b801451600a45a5da4337a0f7ed7703ae17ae and 22164048dc1868a73a89736faabee25de9fa6f2a were mirrored to the public feature branch as remote commits 59610b45299cfc3aefebfd79e554a9d465f5f5df and 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f; each remote tree hash matches its local counterpart. Guarded non-force update expected old remote head bbb3355cf965259dc6bd845e57f9f5736aeab645. Hosted baseline run 46225148276 and engineering run 46225148243 passed on the source head. Codex Cloud browser acceptance remains unperformed.",
-        "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance."
+        "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance.",
+        "2026-11-29: PR #1 merged to develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; hosted baseline run 46251452109 and engineering run 46251452133 passed. Actual Codex Cloud browser acceptance remains open."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -1738,9 +1858,9 @@
         "OPS-001"
       ],
       "requirements": [
-        "NONNA-SPEC-08 §08.23",
-        "NONNA-SPEC-08 §08.24",
-        "NONNA-SPEC-08 §08.25"
+        "NONNA-SPEC-08 v0.2.0 §08.23",
+        "NONNA-SPEC-08 v0.2.0 §08.24",
+        "NONNA-SPEC-08 v0.2.0 §08.25"
       ],
       "acceptance": [
         "Provide policy-independent synthetic workflows for verified data access/correction/deletion or anonymization, token revocation, legal holds, retention exceptions, audit redaction and backup reconciliation.",
@@ -1754,7 +1874,9 @@
         "Local/staging examples are synthetic. Production requires a non-synthetic approved retention policy and PRIVACY_POLICY_APPROVED=true. No production signal is configured; no real customer record was processed and no automatic purge runs.",
         "docs/implementation/PRIVACY_POLICY_DECISIONS.md records outstanding owner/legal decisions. PRIV-001 remains in progress until policy authority, periods, notices, legal holds, exception boundaries and backup-marker lifetime are approved.",
         "The final local composite at 22164048dc1868a73a89736faabee25de9fa6f2a passed 56 unit and 35 Playwright tests, including privacy correction, access, deletion, idempotency, token revocation, legal-hold, retention exception and restore reconciliation. Synthetic-only; approved retention, notice, requester authority and legal policy remain unavailable.",
-        "2026-11-29: synthetic privacy implementation and acceptance coverage are complete locally; production activation remains fail-closed because owner/legal retention, notices, requester authority, holds, exceptions and backup-marker policy are unapproved."
+        "2026-11-29: synthetic privacy implementation and acceptance coverage are complete locally; production activation remains fail-closed because owner/legal retention, notices, requester authority, holds, exceptions and backup-marker policy are unapproved.",
+        "2026-11-29: effective privacy decisions are present in protected business configuration v0.2.0; repository rendition omits personal policy values. Legal/owner production approval and runtime activation remain separate.",
+        "2026-11-29: protected effective configuration v0.2.0 supplies privacy decisions; public repo stores only sanitized requirements. Continue implementation against configured policy while keeping legal review/production activation separate."
       ],
       "scopeAuthority": "Frozen security/privacy specification; owner/legal policy values are an external prerequisite."
     },
@@ -1771,7 +1893,9 @@
       ],
       "requirements": [
         "NONNA-SPEC-08 §08.28",
-        "NONNA-SPEC-09 WP-06"
+        "NONNA-SPEC-09 WP-06",
+        "NONNA-SPEC-09 v0.2.0",
+        "QA-RMS-01–QA-RMS-18"
       ],
       "acceptance": [
         "Run the final composite against the exact code candidate and bind evidence to its SHA.",
@@ -1783,7 +1907,8 @@
         "Isolated local recovery passed at the privacy source checkpoint with 23 migrations, D1 integrity/foreign keys, 6 backup files hashed and 2 synthetic R2 objects restored/byte-verified. npm audit --audit-level=high reported zero vulnerabilities.",
         "0.9.0 remains unqualified: managed security scan produced no coverage, owner/legal policy and independent staging security remain open, and actual Codex Cloud, staging, physical iPad and owner acceptance remain unverified.",
         "Final local npm run check passed at code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a: 12 baseline documents, release/media manifests, lint, Worker type generation, TypeScript, 56 unit tests across 20 files, 35 Playwright tests (33 Chromium/1 Firefox/1 WebKit), and production build. Hosted push and PR engineering/baseline runs 46226487287, 46226487307, 46226492065 and 46226492107 passed at exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338. Still not qualified: managed scan canceled without coverage; owner/legal policy, independent staging security and actual Codex Cloud are open.",
-        "2026-11-29: hosted engineering and frozen-baseline workflows passed at exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487287, 46226487307, 46226492065 and 46226492107. 0.9.0 remains unqualified because managed security scan had no coverage, independent staging security and owner/legal policy are outstanding, Codex Cloud and physical iPad acceptance are unverified."
+        "2026-11-29: hosted engineering and frozen-baseline workflows passed at exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487287, 46226487307, 46226492065 and 46226492107. 0.9.0 remains unqualified because managed security scan had no coverage, independent staging security and owner/legal policy are outstanding, Codex Cloud and physical iPad acceptance are unverified.",
+        "2026-11-29: 0.9.0 remains unqualified. Foundation PR integration CI passed; RMS v0.2.0 criteria are registered under WP-07–WP-16 and not yet qualified."
       ]
     },
     {
@@ -1827,9 +1952,774 @@
         "release-manifest.json validates at 0.2.21, target 0.9.0, with exact code checkpoint b32e5a02e42e41d7b63da9b0751cdd22f4acbff1; application remains 0.1.0 unreleased.",
         "docs/implementation/artifacts-0.9.0.json records 39 build artifact checksums and lockfile/migration inventory; documents-0.9.0.json records SHA-256 values for the maintained candidate docs and frozen baseline checksum manifest."
       ]
+    },
+    {
+      "id": "SPEC-001",
+      "workPackage": "WP-01",
+      "title": "Synchronize sanitized specification v0.2.0",
+      "status": "complete",
+      "dependsOn": [],
+      "requirements": [
+        "GOV-201–GOV-212",
+        "NONNA-SPEC-01–12 v0.2.0"
+      ],
+      "acceptance": [
+        "Preserve and verify v0.1.0 unchanged.",
+        "Publish sanitized effective v0.2.0 documents, source provenance, omission categories, configuration schema and synthetic example.",
+        "Add version-aware verification without weakening the original verifier."
+      ],
+      "affectedModules": "docs/baseline/0.2.0; scripts/verify-specifications.py; docs/implementation/configuration",
+      "targetMilestone": "0.10.0",
+      "evidence": [
+        "2026-11-29: npm run verify:specifications passed original 12-document v0.1.0 verifier plus all 14 v0.2.0 documents; the private configuration schema and synthetic example checksums also passed."
+      ],
+      "verification": {
+        "implementation": "implemented",
+        "local": "passed",
+        "ci": "not-run",
+        "staging": "not-applicable",
+        "production": "not-applicable"
+      }
+    },
+    {
+      "id": "EMP-001",
+      "workPackage": "WP-07",
+      "title": "Implement employee roster, classification IDs and history",
+      "status": "complete",
+      "dependsOn": [
+        "SPEC-001"
+      ],
+      "requirements": [
+        "RMS-01",
+        "QA-RMS-01"
+      ],
+      "acceptance": [
+        "Create/list/edit employee records under owner/manager capability checks.",
+        "Assign independent S/R/C/M/O display sequences and retain role-change ID history.",
+        "Managers cannot create or edit owner/manager records; employment leave does not implicitly disable account access."
+      ],
+      "affectedModules": "migrations; src/modules; packages/contracts; apps/admin",
+      "targetMilestone": "0.10.0",
+      "evidence": [
+        "2026-11-29: migration 0024 applied in isolated Playwright D1; 4 focused Vitest cases passed; employee iPad-viewport workflow passed for manager/owner scope, server authorization, ID sequence overflow contract, classification history, stale revision conflict and concurrent creation/retry. TypeScript and lint passed. Account enrollment and private profile photos are separate tasks EMP-002/003."
+      ],
+      "verification": {
+        "implementation": "implemented",
+        "local": "passed",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "EMP-002",
+      "workPackage": "WP-07",
+      "title": "Implement protected employee enrollment and PIN lifecycle",
+      "status": "not_started",
+      "dependsOn": [
+        "EMP-001"
+      ],
+      "requirements": [
+        "RMS-01",
+        "QA-RMS-02",
+        "GOV-207",
+        "GOV-208"
+      ],
+      "acceptance": [
+        "Implement the approved local synthetic setup and PIN rules.",
+        "Enforce lockout, concurrent-session and expiry limits; revoke sessions on access change.",
+        "Keep unrestricted production enrollment blocked pending independent review and privileged MFA."
+      ],
+      "affectedModules": "src/modules/auth; apps/admin; packages/contracts; tests",
+      "targetMilestone": "0.10.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "CFG-001",
+      "workPackage": "WP-08",
+      "title": "Implement versioned operational configuration categories",
+      "status": "not_started",
+      "dependsOn": [
+        "SPEC-001"
+      ],
+      "requirements": [
+        "RMS-02",
+        "QA-RMS-03"
+      ],
+      "acceptance": [
+        "Extend the existing settings revision model without exposing provider secrets.",
+        "Persist ordinary operational settings with optimistic revision checks and role permissions.",
+        "Leave unsupplied business facts unset."
+      ],
+      "affectedModules": "migrations; src/modules/business-settings; packages/contracts; apps/admin",
+      "targetMilestone": "0.10.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "CFG-002",
+      "workPackage": "WP-08",
+      "title": "Build configuration readiness and masked provider status",
+      "status": "not_started",
+      "dependsOn": [
+        "CFG-001"
+      ],
+      "requirements": [
+        "RMS-02",
+        "RMS-13",
+        "QA-RMS-03",
+        "QA-RMS-16"
+      ],
+      "acceptance": [
+        "Show missing/configured/invalid/verified/approved states from persisted data.",
+        "Provide iPad portrait/landscape navigation and guided external setup links.",
+        "Never return provider secrets to clients."
+      ],
+      "affectedModules": "apps/admin; src/modules; packages/contracts; tests",
+      "targetMilestone": "0.10.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "ZONE-001",
+      "workPackage": "WP-09",
+      "title": "Implement restaurant zones and table compatibility data",
+      "status": "not_started",
+      "dependsOn": [
+        "CFG-001"
+      ],
+      "requirements": [
+        "RMS-03",
+        "QA-RMS-04"
+      ],
+      "acceptance": [
+        "Persist zones, table capacity, layout, permanent QR locator and compatibility.",
+        "Enforce unique identifiers and guarded configuration revisions.",
+        "Use synthetic fixtures only."
+      ],
+      "affectedModules": "migrations; src/modules; packages/contracts; apps/admin",
+      "targetMilestone": "0.11.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "TABLE-001",
+      "workPackage": "WP-09",
+      "title": "Implement live table state and iPad map",
+      "status": "not_started",
+      "dependsOn": [
+        "ZONE-001"
+      ],
+      "requirements": [
+        "RMS-03",
+        "RMS-13",
+        "QA-RMS-04"
+      ],
+      "acceptance": [
+        "Implement all specified table states with server-side transition guards.",
+        "Manager-only unavailability and receptionist occupancy/departure/cleaning actions.",
+        "No table becomes available until cleaning completes."
+      ],
+      "affectedModules": "src/modules; apps/admin; apps/staff; tests",
+      "targetMilestone": "0.11.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "DINE-001",
+      "workPackage": "WP-09",
+      "title": "Implement dining sessions, allocations, combinations and moves",
+      "status": "not_started",
+      "dependsOn": [
+        "TABLE-001",
+        "EMP-001"
+      ],
+      "requirements": [
+        "RMS-03",
+        "RMS-04",
+        "QA-RMS-04"
+      ],
+      "acceptance": [
+        "Guard concurrent allocation and preserve one session/bill across compatible combined tables.",
+        "Reject active-session merge/split; move the full group without changing session/order identity.",
+        "Persist headcount without requiring customer contact details."
+      ],
+      "affectedModules": "migrations; src/modules; apps/staff; tests",
+      "targetMilestone": "0.11.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "EVT-001",
+      "workPackage": "WP-09",
+      "title": "Integrate reservations and private events with dining sessions",
+      "status": "not_started",
+      "dependsOn": [
+        "DINE-001",
+        "RES-001"
+      ],
+      "requirements": [
+        "RMS-04",
+        "RMS-11",
+        "QA-RMS-12"
+      ],
+      "acceptance": [
+        "Only mark seating occupied after confirmed guest arrival.",
+        "Support synthetic event allocation, preorder and configurable deposit policy without duplicate revenue.",
+        "Keep reservation contact details role restricted."
+      ],
+      "affectedModules": "src/modules/reservations; apps/staff; apps/admin; migrations; tests",
+      "targetMilestone": "0.11.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "QR-001",
+      "workPackage": "WP-10",
+      "title": "Implement permanent QR resolution for occupied sessions",
+      "status": "not_started",
+      "dependsOn": [
+        "DINE-001"
+      ],
+      "requirements": [
+        "RMS-05",
+        "QA-RMS-05"
+      ],
+      "acceptance": [
+        "Resolve a permanent locator only to the active valid occupied session.",
+        "Enforce configured device cap and prevent prior-session bill/order disclosure.",
+        "Reject ordering in every disallowed table/session state."
+      ],
+      "affectedModules": "src/modules; packages/contracts; apps/web; tests",
+      "targetMilestone": "0.12.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "ORDER-001",
+      "workPackage": "WP-10",
+      "title": "Implement shared customer ordering and service requests",
+      "status": "not_started",
+      "dependsOn": [
+        "QR-001",
+        "CFG-001"
+      ],
+      "requirements": [
+        "RMS-06",
+        "QA-RMS-06"
+      ],
+      "acceptance": [
+        "Create food/beverage orders using server-owned menu prices and options.",
+        "Support cart, additional orders, item takeaway, notes and supported service requests.",
+        "Persist idempotently with an immutable price snapshot."
+      ],
+      "affectedModules": "migrations; src/modules; packages/contracts; apps/web; tests",
+      "targetMilestone": "0.12.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "ORDER-002",
+      "workPackage": "WP-10",
+      "title": "Implement guarded order edits, cancellation and summary",
+      "status": "not_started",
+      "dependsOn": [
+        "ORDER-001",
+        "KDS-001"
+      ],
+      "requirements": [
+        "RMS-06",
+        "QA-RMS-06"
+      ],
+      "acceptance": [
+        "Reject customer changes after preparation starts unless approved by manager.",
+        "Serialize order changes against kitchen acceptance and prevent duplicate charge/order.",
+        "Show a shared summary without exposing another session."
+      ],
+      "affectedModules": "src/modules; apps/web; apps/staff; tests",
+      "targetMilestone": "0.12.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "SERV-001",
+      "workPackage": "WP-10",
+      "title": "Implement customer service and bill requests",
+      "status": "not_started",
+      "dependsOn": [
+        "DINE-001"
+      ],
+      "requirements": [
+        "RMS-06",
+        "RMS-13",
+        "QA-RMS-09"
+      ],
+      "acceptance": [
+        "Support assistance, chargeable configured water, ice rules, plates/utensils and takeaway packaging requests.",
+        "Persist request and acknowledgement state; no free drinking water claim or fabricated price."
+      ],
+      "affectedModules": "migrations; src/modules; apps/web; apps/staff; tests",
+      "targetMilestone": "0.12.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "KDS-001",
+      "workPackage": "WP-11",
+      "title": "Implement station-routed kitchen preparation workflow",
+      "status": "not_started",
+      "dependsOn": [
+        "ORDER-001",
+        "CFG-001"
+      ],
+      "requirements": [
+        "RMS-07",
+        "QA-RMS-07"
+      ],
+      "acceptance": [
+        "Route food items to configured stations with accepted/preparing/ready/rejected states.",
+        "Support partial readiness, delay/issue/sold-out management and manager-authorized suspension.",
+        "Do not silently cancel accepted orders."
+      ],
+      "affectedModules": "migrations; src/modules; apps/staff; tests",
+      "targetMilestone": "0.13.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "BEV-001",
+      "workPackage": "WP-11",
+      "title": "Implement separate receptionist beverage preparation workflow",
+      "status": "not_started",
+      "dependsOn": [
+        "ORDER-001"
+      ],
+      "requirements": [
+        "RMS-07",
+        "RMS-13",
+        "QA-RMS-08"
+      ],
+      "acceptance": [
+        "Show beverage-only preparation queue and authorized receptionist transitions.",
+        "Keep beverage operations separate from cook, menu-publication and financial privileges."
+      ],
+      "affectedModules": "src/modules; apps/staff; tests",
+      "targetMilestone": "0.13.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "FUL-001",
+      "workPackage": "WP-12",
+      "title": "Implement carrier pickup, delivery and issue reporting",
+      "status": "not_started",
+      "dependsOn": [
+        "KDS-001"
+      ],
+      "requirements": [
+        "RMS-08",
+        "QA-RMS-09"
+      ],
+      "acceptance": [
+        "Expose only ready food, destination, combined-table context and item instructions.",
+        "Record partial pickup/delivery and fulfillment issue; restrict financial and guest contact data."
+      ],
+      "affectedModules": "migrations; src/modules; apps/staff; tests",
+      "targetMilestone": "0.14.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "CLEAN-001",
+      "workPackage": "WP-12",
+      "title": "Implement cleaning tasks and guarded table return",
+      "status": "not_started",
+      "dependsOn": [
+        "FUL-001",
+        "TABLE-001"
+      ],
+      "requirements": [
+        "RMS-08",
+        "QA-RMS-09"
+      ],
+      "acceptance": [
+        "Notify eligible staff after guests leave.",
+        "Record authorized cleaning completion and return table to available only after completion."
+      ],
+      "affectedModules": "migrations; src/modules; apps/staff; tests",
+      "targetMilestone": "0.14.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "BILL-001",
+      "workPackage": "WP-13",
+      "title": "Implement one authoritative bill per dining session",
+      "status": "not_started",
+      "dependsOn": [
+        "ORDER-002",
+        "DINE-001"
+      ],
+      "requirements": [
+        "RMS-09",
+        "QA-RMS-10"
+      ],
+      "acceptance": [
+        "Itemize all session orders using integer satang.",
+        "Support item/equal/custom splits and partial allocations with exact total conservation.",
+        "Record tips separately, including zero; keep unknown VAT unset and no service charge."
+      ],
+      "affectedModules": "migrations; src/modules; packages/contracts; apps/staff; tests",
+      "targetMilestone": "0.15.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "PAY-001",
+      "workPackage": "WP-13",
+      "title": "Implement cash and manual transfer verification",
+      "status": "not_started",
+      "dependsOn": [
+        "BILL-001"
+      ],
+      "requirements": [
+        "RMS-09",
+        "RMS-10",
+        "QA-RMS-10"
+      ],
+      "acceptance": [
+        "Record cash received/change or manager-verified transfer.",
+        "Reject duplicate references/allocations and do not settle from uploaded evidence alone.",
+        "Preserve correction/refund history."
+      ],
+      "affectedModules": "migrations; src/modules; apps/staff; apps/admin; tests",
+      "targetMilestone": "0.15.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "EVID-001",
+      "workPackage": "WP-14",
+      "title": "Implement private payment evidence review and retention",
+      "status": "not_started",
+      "dependsOn": [
+        "PAY-001",
+        "PRIV-005"
+      ],
+      "requirements": [
+        "RMS-10",
+        "QA-RMS-11"
+      ],
+      "acceptance": [
+        "Permit receptionist upload and manager/owner review only.",
+        "Validate slip images, use private immutable object keys and retain review metadata without public URLs.",
+        "Require manual owner retention disposition with legal holds respected."
+      ],
+      "affectedModules": "migrations; src/modules; R2 adapter; apps/staff; apps/admin; tests",
+      "targetMilestone": "0.15.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "LINE-001",
+      "workPackage": "WP-14",
+      "title": "Implement durable disabled-by-default LINE notification adapter",
+      "status": "not_started",
+      "dependsOn": [
+        "EVID-001",
+        "NOTIFY-001"
+      ],
+      "requirements": [
+        "RMS-10",
+        "QA-RMS-11"
+      ],
+      "acceptance": [
+        "Use durable outbox, bounded retries and idempotency for payment evidence/decision events.",
+        "Failure never changes payment truth; provider delivery remains disabled until approved configuration."
+      ],
+      "affectedModules": "src/modules; provider adapter; apps/admin; tests",
+      "targetMilestone": "0.16.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "DAY-001",
+      "workPackage": "WP-15",
+      "title": "Implement Asia/Bangkok service-day open and close",
+      "status": "not_started",
+      "dependsOn": [
+        "PAY-001"
+      ],
+      "requirements": [
+        "RMS-12",
+        "QA-RMS-13"
+      ],
+      "acceptance": [
+        "Keep service day open across midnight until manager closes it.",
+        "Preserve actual UTC event time and attribute late events to the open day.",
+        "Block close while unresolved settlement/reconciliation checks remain."
+      ],
+      "affectedModules": "migrations; src/modules; apps/admin; apps/staff; tests",
+      "targetMilestone": "0.16.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "RECON-001",
+      "workPackage": "WP-15",
+      "title": "Implement cash, transfer and outage recovery reconciliation",
+      "status": "not_started",
+      "dependsOn": [
+        "DAY-001"
+      ],
+      "requirements": [
+        "RMS-12",
+        "QA-RMS-14"
+      ],
+      "acceptance": [
+        "Reconcile actual persisted settlements and check unpaid/conflicted records.",
+        "Record paper recovery provenance, original time, entry time and responsible manager.",
+        "Prevent duplicate recovered revenue or settlement."
+      ],
+      "affectedModules": "migrations; src/modules; apps/admin; tests",
+      "targetMilestone": "0.16.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "PRIV-005",
+      "workPackage": "WP-08",
+      "title": "Extend privacy inventory and retention to RMS records",
+      "status": "not_started",
+      "dependsOn": [
+        "EMP-001",
+        "PAY-001"
+      ],
+      "requirements": [
+        "RMS-01",
+        "RMS-10",
+        "RMS-15",
+        "QA-RMS-15"
+      ],
+      "acceptance": [
+        "Map employee and financial-evidence data to approved purpose/access/retention classes.",
+        "Reuse or safely extend the current privacy request, hold and tombstone model.",
+        "Keep purge and production policy activation disabled until legal/owner approval."
+      ],
+      "affectedModules": "migrations; src/modules/privacy; apps/admin; tests",
+      "targetMilestone": "0.10.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "RMSQA-001",
+      "workPackage": "WP-16",
+      "title": "Run integrated synthetic restaurant-day qualification",
+      "status": "not_started",
+      "dependsOn": [
+        "EMP-002",
+        "CFG-002",
+        "EVT-001",
+        "QR-001",
+        "ORDER-002",
+        "SERV-001",
+        "KDS-001",
+        "BEV-001",
+        "FUL-001",
+        "CLEAN-001",
+        "BILL-001",
+        "PAY-001",
+        "EVID-001",
+        "LINE-001",
+        "RECON-001",
+        "PRIV-005"
+      ],
+      "requirements": [
+        "QA-RMS-01–QA-RMS-18",
+        "RMS-01–RMS-15"
+      ],
+      "acceptance": [
+        "Demonstrate the complete persisted service-day workflow and adverse-path recovery.",
+        "Pass supported cross-browser, accessibility, performance, migration and restore qualification.",
+        "Keep physical iPad, independent security, owner acceptance and production release as separate evidence gates."
+      ],
+      "affectedModules": "all applications; Worker; migrations; tests; CI; recovery",
+      "targetMilestone": "0.18.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
+    },
+    {
+      "id": "EMP-003",
+      "workPackage": "WP-07",
+      "title": "Add private employee profile photography workflow",
+      "status": "not_started",
+      "dependsOn": [
+        "EMP-001",
+        "MEDIA-006",
+        "PRIV-005"
+      ],
+      "requirements": [
+        "RMS-01",
+        "QA-RMS-01",
+        "QA-RMS-15"
+      ],
+      "acceptance": [
+        "Accept optional employee photographs only into a private employee-media namespace.",
+        "Restrict viewing/replacement to authorized owner and manager scope; deny public and marketing media routes.",
+        "Preserve replacement history and apply approved retention/deletion rules."
+      ],
+      "affectedModules": "migrations; src/modules media provider; apps/admin; private R2 adapter; tests",
+      "targetMilestone": "0.10.0",
+      "evidence": [],
+      "verification": {
+        "implementation": "not-verified",
+        "local": "not-run",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      }
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased. Local milestones 0.2.0–0.8.0 remain qualified. Code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a passed the full local npm run check (56 unit tests, 35 Playwright tests, all baseline/manifest/lint/type/build stages). Versioned handover tree at local commit a356263eac6c771e898c3b5a8377d8b52d392f70 was synchronized as remote feature head c5e206be1f0146ff7c1b2237baf425c9c6483338 with an identical tree; hosted push and PR Actions passed. The 0.9.0 candidate remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance.",
+  "candidateStatus": "Foundation PR #1 is merged into develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; baseline run 46251452109 and engineering run 46251452133 passed. Specification v0.2.0 is locally synchronized as a sanitized immutable rendition. Application 0.1.0 remains unreleased; 0.9.0 remains not qualified, and 0.10.0 employee/configuration work is underway.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1878,10 +2768,104 @@
       "status": "candidate-not-qualified",
       "openTasks": [
         "PRIV-001",
+        "PRIV-005",
         "QA-005",
         "CLOUD-001"
       ],
-      "evidence": "docs/implementation/EVIDENCE.md#phase-7-privacy-engineering-checkpoint; final composite and external gates remain pending"
+      "evidence": "PR #1 merged into develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; local 0.9.0 qualification still has privacy, independent staging security and Codex Cloud gates."
+    },
+    {
+      "version": "0.10.0",
+      "scope": "Employee management and central configuration foundation",
+      "status": "not-started",
+      "openTasks": [
+        "SPEC-001",
+        "EMP-001",
+        "EMP-002",
+        "CFG-001",
+        "CFG-002",
+        "PRIV-005"
+      ]
+    },
+    {
+      "version": "0.11.0",
+      "scope": "Zones, tables, dining sessions and event allocation",
+      "status": "not-started",
+      "openTasks": [
+        "ZONE-001",
+        "TABLE-001",
+        "DINE-001",
+        "EVT-001"
+      ]
+    },
+    {
+      "version": "0.12.0",
+      "scope": "Occupied-only guest QR ordering and service requests",
+      "status": "not-started",
+      "openTasks": [
+        "QR-001",
+        "ORDER-001",
+        "ORDER-002",
+        "SERV-001"
+      ]
+    },
+    {
+      "version": "0.13.0",
+      "scope": "Kitchen and beverage preparation",
+      "status": "not-started",
+      "openTasks": [
+        "KDS-001",
+        "BEV-001"
+      ]
+    },
+    {
+      "version": "0.14.0",
+      "scope": "Reception, fulfillment and cleaning",
+      "status": "not-started",
+      "openTasks": [
+        "FUL-001",
+        "CLEAN-001"
+      ]
+    },
+    {
+      "version": "0.15.0",
+      "scope": "Billing, manual settlement and private evidence",
+      "status": "not-started",
+      "openTasks": [
+        "BILL-001",
+        "PAY-001",
+        "EVID-001"
+      ]
+    },
+    {
+      "version": "0.16.0",
+      "scope": "LINE provider adapter and service-day reconciliation",
+      "status": "not-started",
+      "openTasks": [
+        "LINE-001",
+        "DAY-001",
+        "RECON-001"
+      ]
+    },
+    {
+      "version": "0.17.0",
+      "scope": "Integrated restaurant management",
+      "status": "not-started",
+      "openTasks": []
+    },
+    {
+      "version": "0.18.0",
+      "scope": "Full RMS qualification and handover",
+      "status": "not-started",
+      "openTasks": [
+        "RMSQA-001"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "scope": "Stable production release subject to all owner and external gates",
+      "status": "not-started",
+      "openTasks": []
     }
   ],
   "checkpoint": {
@@ -1937,9 +2921,9 @@
     },
     {
       "id": "BLK-007",
-      "state": "external-verification",
-      "task": "QA-002",
-      "summary": "Hosted CI passed frozen-baseline workflows on the initial sync; engineering workflows exposed a clean-runner .local parent-directory defect. Local fix is committed; corrected candidate hosted runs are pending."
+      "state": "closed",
+      "task": "CLOUD-001",
+      "summary": "GitHub Actions on the integrated develop commit passed baseline run 46251452109 and engineering run 46251452133; the new v0.2.0 verifier will run on the next candidate."
     },
     {
       "id": "BLK-008",
@@ -1950,8 +2934,8 @@
     {
       "id": "BLK-009",
       "state": "closed",
-      "task": "QA-002",
-      "summary": "Closed 2026-11-29: explicit Phase 7 sync authorization verified, public repository write access confirmed, develop created at canonical baseline and draft PR #1 targets develop."
+      "task": "CLOUD-001",
+      "summary": "PR #1 was reviewed, marked ready and merged into develop by merge commit b7067a03b6e31d7aa54555d2cb60d87b135643ba. Main remains unchanged."
     },
     {
       "id": "BLK-010",
@@ -1969,13 +2953,19 @@
       "id": "BLK-013",
       "state": "p0-owner-legal-policy",
       "task": "PRIV-001",
-      "summary": "Synthetic policy-independent rights, retention, revocation, hold and restore workflows are implemented and locally tested; production policy values and authority remain pending and block activation/0.9.0."
+      "summary": "The protected effective configuration v0.2.0 now contains the sponsor privacy decisions. Implement/configure those values in CMS, then obtain appropriate owner/legal production approval; no automatic deletion or production policy activation is enabled."
     },
     {
       "id": "BLK-014",
       "state": "external-verification",
       "task": "QA-005",
       "summary": "Frozen §08.28 requires exact-candidate staging security verification and independent review; no staging runtime or independent reviewer evidence exists."
+    },
+    {
+      "id": "BLK-015",
+      "state": "production-security-gate",
+      "task": "EMP-002",
+      "summary": "The sponsor-selected universal initial setup PIN and permanent occupied-only QR have known residual risks; implementation is synthetic/protected and production exposure requires independent security qualification, privileged MFA and risk acceptance."
     }
   ],
   "evidence": {
@@ -2344,10 +3334,49 @@
         "webkit": "27.2"
       },
       "candidateStatus": "not qualified: PRIV-001 and BLK-014 remain open"
+    },
+    "phase8SpecificationSync": {
+      "date": "2026-11-29",
+      "source": "Notion v0.2.0 hub plus specification pages NONNA-SPEC-01–12 and protected configuration source",
+      "connectorVerification": "unverified; no truncation or unknown-block indicators returned for the 12 specification pages",
+      "rendition": "sanitized effective public copy; full configuration and 843-record register excluded",
+      "baselineFiles": 15,
+      "configurationSchema": "docs/implementation/configuration/v0.2.0.schema.json",
+      "verification": "passed: npm run verify:specifications (12 frozen v0.1.0 documents plus 14 v0.2.0 files)"
+    },
+    "phase8EmployeeRoster": {
+      "migration": "0024_employee_roster.sql",
+      "localVerification": "passed in isolated Playwright D1 at 820x1180 viewport",
+      "unitTests": 4,
+      "browserTests": 1,
+      "coverage": [
+        "manager-scoped CRUD",
+        "owner-only manager/owner classification",
+        "sequential role prefixes",
+        "ID history on reclassification",
+        "stale revisions",
+        "concurrent sequence retry",
+        "employment status independent of login status"
+      ],
+      "knownGaps": [
+        "employee authentication/enrollment/PIN",
+        "private employee profile photos",
+        "full RMS operations"
+      ]
     }
   },
   "targetMilestones": [
-    "0.9.0"
+    "0.9.0",
+    "0.10.0",
+    "0.11.0",
+    "0.12.0",
+    "0.13.0",
+    "0.14.0",
+    "0.15.0",
+    "0.16.0",
+    "0.17.0",
+    "0.18.0",
+    "1.0.0"
   ],
   "phase5ScopeNotes": [
     {
@@ -2431,5 +3460,6 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.24"
+  "version": "0.2.27",
+  "effectiveSpecificationVersion": "0.2.0"
 }

@@ -1,0 +1,87 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function login(page: Page, userId: string) {
+  return page.evaluate(async (id) => {
+    const response = await fetch("/api/v1/auth/dev/session", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: id }),
+    });
+    return { status: response.status, body: await response.json() as { csrfToken?: string } };
+  }, userId);
+}
+
+test("food carrier records issues and partial pickup/delivery with employee-scoped access", async ({ page }) => {
+  await page.goto("/menu");
+  const manager = await login(page, "dev-manager");
+  expect(manager.status).toBe(201);
+  const prefix = `F${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const setup = await page.evaluate(async ({ csrf, prefix }) => {
+    const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
+    const zoneResponse = await fetch("/api/v1/admin/zones", { method: "POST", headers, body: JSON.stringify({ prefix, nameTh: "โซนส่งอาหารจำลอง", nameEn: "Synthetic fulfillment zone", capacity: 4 }) });
+    const zone = await zoneResponse.json() as { id?: string };
+    if (!zoneResponse.ok || !zone.id) return { status: zoneResponse.status, locator: "", displayId: "" };
+    const tableResponse = await fetch(`/api/v1/admin/zones/${zone.id}/tables`, { method: "POST", headers, body: JSON.stringify({ tableNumber: 1, capacity: 4, layoutX: 50, layoutY: 50 }) });
+    if (!tableResponse.ok) return { status: tableResponse.status, locator: "", displayId: "" };
+    const layout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ tables: Array<{ id: string; qrLocator: string; displayId: string }> }> };
+    const table = layout.zones.flatMap((item) => item.tables).find((item) => item.displayId === `${prefix}-1`);
+    if (!table) return { status: 500, locator: "", displayId: "" };
+    const session = await fetch("/api/v1/staff/dining-sessions", { method: "POST", headers, body: JSON.stringify({ partySize: 2, tableIds: [table.id] }) });
+    return { status: session.status, locator: table.qrLocator, displayId: table.displayId };
+  }, { csrf: manager.body.csrfToken!, prefix });
+  expect(setup.status).toBe(201);
+  const origin = new URL(page.url()).origin;
+  expect((await page.request.post(`${origin}/api/v1/public/tables/${setup.locator}/resolve`, { headers: { Origin: origin } })).status()).toBe(200);
+  const order = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/public/orders", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 2 }] }),
+    });
+    return response.status;
+  });
+  expect(order).toBe(201);
+
+  expect((await login(page, "dev-cook")).status).toBe(201);
+  await page.goto("/staff/");
+  await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
+  const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
+  await expect(food).toBeVisible();
+  await food.getByRole("button", { name: "รับรายการ" }).click();
+  await food.getByRole("button", { name: "เริ่มเตรียม" }).click();
+  await food.getByRole("button", { name: "อาหารพร้อม" }).click();
+
+  expect((await login(page, "dev-staff")).status).toBe(201);
+  const denied = await page.evaluate(async () => { const response = await fetch("/api/v1/staff/fulfillment/orders"); return { status: response.status, body: await response.text() }; });
+  expect(denied.status, denied.body).toBe(403);
+  expect(await page.evaluate(async () => (await fetch("/api/v1/staff/kitchen/orders")).status)).toBe(403);
+
+  const carrier = await login(page, "dev-carrier");
+  expect(carrier.status).toBe(201);
+  await page.goto("/staff/");
+  await page.getByRole("button", { name: "คิวนำส่งอาหาร" }).click();
+  const delivery = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
+  await expect(delivery).toBeVisible();
+  await expect(delivery).toContainText("0/2");
+  await expect(delivery.getByText(/@/)).toHaveCount(0);
+  await delivery.getByRole("button", { name: "บันทึกปัญหา" }).click();
+  await expect(delivery).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("บันทึกรายงานปัญหาแล้ว");
+
+  const stale = await page.evaluate(async ({ item, csrf }) => {
+    const response = await fetch(`/api/v1/staff/fulfillment/items/${item}/action`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ expectedRevision: 0, action: "pickup", quantity: 1 }),
+    });
+    return response.status;
+  }, { item: await delivery.getAttribute("data-item-id"), csrf: carrier.body.csrfToken! });
+  expect(stale).toBe(409);
+
+  const quantity = delivery.getByRole("spinbutton", { name: "จำนวน ตัวอย่างจานอาหารไทย" });
+  await quantity.fill("1");
+  await delivery.getByRole("button", { name: "รับจากครัว" }).click();
+  await expect(delivery).toContainText("รับจากครัว 1/2");
+  await delivery.getByRole("button", { name: "ยืนยันส่งถึงโต๊ะ" }).click();
+  await expect(delivery).toContainText("ส่งแล้ว 1/2");
+  await quantity.fill("1");
+  await delivery.getByRole("button", { name: "รับจากครัว" }).click();
+  await delivery.getByRole("button", { name: "ยืนยันส่งถึงโต๊ะ" }).click();
+  await expect(delivery).toHaveCount(0);
+});

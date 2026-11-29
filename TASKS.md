@@ -1,10 +1,11 @@
 # Project task register
 
-Document version: 0.2.25
+Document version: 0.2.26
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
-Specification baseline: 0.1.0 (immutable)
+Frozen specification baseline: 0.1.0 (immutable)
+Effective specification: 0.2.0 (sanitized and immutable)
 
 `docs/implementation/tasks.json` is the machine-readable source of task state, dependencies, requirement traceability, acceptance criteria, and verification evidence. This file summarizes it for contributors. Update both in the same change.
 
@@ -18,10 +19,20 @@ Specification baseline: 0.1.0 (immutable)
 | WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002; local workflows verified, `PRIV-001` remains open |
 | WP-05 | Campaigns, content planning/production, promotions, attribution, analytics, BI and reporting | Complete; 0.7.0–0.8.0 qualified locally; owner/data gates remain separate |
 | WP-06 | Hardening, QA, cloud handover, backup/restore, deployment and iPad runbook | PERF-002, OPS-001, SEC-001 and OPS-002 have local evidence; candidate qualification, actual Codex Cloud acceptance, staging security, provider backup and physical iPad acceptance remain open |
+| WP-07 | Employee management and access | EMP-001–002; roster and immutable display-ID history underway |
+| WP-08 | Central iPad configuration | CFG-001–002, PRIV-005; operational CMS and readiness foundation |
+| WP-09 | Restaurant layout and table operations | ZONE-001, TABLE-001, DINE-001, EVT-001 |
+| WP-10 | Customer ordering | QR-001, ORDER-001–002, SERV-001 |
+| WP-11 | Kitchen and beverages | KDS-001, BEV-001 |
+| WP-12 | Reception and fulfillment | FUL-001, CLEAN-001 |
+| WP-13 | Billing and payments | BILL-001, PAY-001 |
+| WP-14 | Financial evidence and messaging | EVID-001, LINE-001 |
+| WP-15 | Service-day management | DAY-001, RECON-001 |
+| WP-16 | Integrated RMS qualification | RMSQA-001; QA-RMS-01–18 |
 
 ## Active execution order
 
-The registry contains 70 task IDs: 67 complete and 3 in progress (`CLOUD-001`, `PRIV-001`, `QA-005`). Milestones 0.2.0–0.8.0 remain qualified locally. Privacy source checkpoint `22164048dc1868a73a89736faabee25de9fa6f2a` passed `npm run check`: 56 unit tests, 35 Playwright tests, baseline and manifest checks, lint, Worker types, TypeScript and production build. A synchronized GitHub handover revision at `c5e206be1f0146ff7c1b2237baf425c9c6483338` is tree-matched with local docs commit `a356263eac6c771e898c3b5a8377d8b52d392f70`; hosted engineering and baseline CI passed on both push and PR events in runs `46226487287`, `46226487307`, `46226492065` and `46226492107`. Candidate 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance. Application version 0.1.0 remains unreleased.
+The registry contains 95 task IDs: 68 complete, 4 in progress and 23 not started. The 25 v0.2.0 additions do not change previous milestone evidence. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 remains unqualified. Foundation PR #1 has been reviewed and merged to `develop` at `b7067a03b6e31d7aa54555d2cb60d87b135643ba`; baseline run `46251452109` and engineering run `46251452133` passed. The updated source spec verifier and RMS candidate are separate work. Application version 0.1.0 remains unreleased; target milestone is 0.10.0.
 
 ## Current evidence and owner gates
 
@@ -35,9 +46,9 @@ The registry contains 70 task IDs: 67 complete and 3 in progress (`CLOUD-001`, `
 - MKT-005/007 were completed at `bfe45e66ec3973da69b3daf28a37e6bd087728fb`; synthetic offer issuance, staff authorization, replay rejection and campaign limits passed focused tests. MKT-006 tracking links and QR codes were completed at `e81efc686beda85dba3ebeec1bfd99a0fbc177be`; unsafe destinations, roles, stale revisions, generated QR decoding and paused-offer routing passed.
 - BI-001 privacy-conscious analytics completed at `bab6dc446c1f1d46167ca57c8865a6b717c1cc28`: allowlisted engagement events, path-only routes, bounded client timestamps, UUID deduplication, global minute throttling, daily 90-day pruning and server-classified campaign/QR opens. Operational reservations, arrivals and redemptions remain sourced from their validated domain records, never client event names.
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
-- The connected GitHub app verified repository-owner identity and admin/write permission. Native Git transport failed at DNS resolution; the authorized connector advanced the existing feature branch with guarded non-force updates. Remote trees match local checkpoints, and draft PR #1 remains open into `develop`. Exact-head hosted checks passed; see `docs/implementation/EVIDENCE.md`. Historical path-only workstation/cache references contain no credentials or private bytes; they remain disclosed as a possible account/path identifier in BLK-010.
+- The connected GitHub app verified repository-owner identity and admin/write permission. The authorized foundation PR #1 merged into `develop` with a merge commit; `main` was not changed. New RMS work remains on its own feature branch. Historical path-only references remain documented in BLK-010; no new workstation paths belong in tracked files.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: sponsor runs the documented Codex Cloud browser acceptance and approves owner/legal privacy policy decisions. Independent staging security, provider backup, owner acceptance and physical iPad checks remain separate external gates.
+- Next dependency-ready implementation: complete EMP-001 employee roster and display-ID history, then extend CFG-001/002. Codex Cloud execution, independent staging security, owner policy review, provider backup, owner UAT and physical iPad checks remain separate gates.
 
 ## Phase 6 release qualification
 

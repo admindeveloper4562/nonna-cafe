@@ -1,5 +1,41 @@
 export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
+export {
+  AdminEmployeeHistorySchema,
+  AdminEmployeeMutationSchema,
+  AdminEmployeeSchema,
+  AdminEmployeesSchema,
+  EmployeeClassificationSchema,
+  EmployeeCreateInputSchema,
+  EmployeeEditInputSchema,
+  EmployeeEmploymentStatusSchema,
+} from "./employees";
+export type { AdminEmployee, EmployeeClassification, EmployeeCreateInput, EmployeeEditInput } from "./employees";
+export {
+  AdminZoneLayoutSchema,
+  DiningTableSchema,
+  DiningTableStatusSchema,
+  DiningTableCreateInputSchema,
+  DiningTableEditInputSchema,
+  DiningZoneSchema,
+  TableCompatibilitySchema,
+  TableStatusOperationInputSchema,
+  StaffTableOperationsSchema,
+  WalkInDiningSessionInputSchema,
+  StaffDiningSessionsSchema,
+  DiningSessionCreateResultSchema,
+  DiningSessionMoveInputSchema,
+  DiningSessionMoveResultSchema,
+  DiningSessionCloseInputSchema,
+  DiningSessionCloseResultSchema,
+  TableCompatibilityCreateInputSchema,
+  TableCompatibilityEditInputSchema,
+  ZoneCreateInputSchema,
+  ZoneEditInputSchema,
+} from "./zone-layout";
+export type { AdminZoneLayout, DiningTable, StaffTableOperations, StaffDiningSessions, DiningSessionCreateResult } from "./zone-layout";
+export { GuestTableResolutionSchema } from "./guest-ordering";
+export type { GuestTableResolution } from "./guest-ordering";
 export { AdminSystemHealthSchema } from "./system-health";
 export type { AdminSystemHealth } from "./system-health";
 export {
@@ -87,6 +123,12 @@ export {
   ContentBlockSchema,
 } from "./public";
 export type { ApiLocale, ContentBlock, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
+export { GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema } from "./orders";
+export type { GuestCurrentOrders, GuestOrderInput, GuestOrderReceipt } from "./orders";
+export { KitchenQueueSchema, KitchenTransitionInputSchema, KitchenTransitionResultSchema } from "./kitchen";
+export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput } from "./kitchen";
+export { FulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
+export type { FulfillmentQueue, FulfillmentQueueItem, FulfillmentActionInput } from "./fulfillment";
 export { MediaAssetSchema, MediaManifestSchema } from "./media";
 export type { MediaAsset, MediaDerivative, MediaManifest, ResponsiveMediaAsset } from "./media";
 export {
@@ -129,10 +171,12 @@ export {
   RestaurantSettingsSchema,
   RestaurantSettingsDraftInputSchema,
   RestaurantSettingsWorkflowInputSchema,
+  AdminSettingsPatchInputSchema,
+  AdminSettingsPatchResultSchema,
   AdminRestaurantSettingsSchema,
   PublicRestaurantSettingsSchema,
 } from "./settings";
-export type { RestaurantSettings, AdminRestaurantSettings, PublicRestaurantSettings } from "./settings";
+export type { RestaurantSettings, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

@@ -1,8 +1,19 @@
-import { AdminRestaurantSettingsSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminRestaurantSettings, type RestaurantSettings } from "../../packages/contracts/src";
+import { AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminRestaurantSettings, type RestaurantSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSettings> {
   return request("/api/v1/admin/restaurant-settings", AdminRestaurantSettingsSchema);
+}
+
+export async function getAdminSettings(): Promise<AdminRestaurantSettings> {
+  return request("/api/v1/admin/settings", AdminRestaurantSettingsSchema);
+}
+
+export async function patchAdminSettings(expectedRevision: number, settings: Partial<RestaurantSettings>, csrf: string) {
+  const payload = AdminSettingsPatchInputSchema.parse({ expectedRevision, ...settings });
+  return request("/api/v1/admin/settings", AdminSettingsPatchResultSchema, {
+    method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
 }
 
 export async function saveRestaurantSettingsDraft(expectedRevision: number, settings: RestaurantSettings, csrf: string) {
