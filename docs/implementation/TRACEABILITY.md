@@ -37,3 +37,8 @@ This audit covers the six delivery work packages and Phase 7 P0 privacy/cloud ga
 ## Verification evidence
 
 Final local verification is recorded in `EVIDENCE.md`. The prior security scan was static and partial and bound to the pre-remediation snapshot; candidate-bound security review and isolated staging evidence remain separate gates.
+
+
+## v0.2.0 RMS scope
+
+The [RMS engineering summary](../specification/0.2.0/README.md) maps RMS-01–15 to the approved milestone sequence. The machine-readable registry tracks the first implementation slice as RMS-01. Update requirement-to-migration/API, role, UI and test evidence as each slice is implemented. The separate v0.1.0 hash baseline remains the source for inherited traceability.

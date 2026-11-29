@@ -1,0 +1,68 @@
+name: NONNA staging Preview
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: nonna-staging-preview
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a pull request merged into develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            | jq -e '[.[] | select(.base.ref == "develop" and .merge_commit_sha == env.GITHUB_SHA and .merged_at != null)] | length > 0'
+  deploy-preview:
+    needs: qualify
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@11.19.1
+      - run: npm ci
+      - name: Validate staging bindings
+        run: node scripts/staging-preview-config.mjs ".nonna-staging-d1.generated.json"
+      - name: Apply staging migrations and deploy the smoke Preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Missing staging CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing staging CLOUDFLARE_ACCOUNT_ID}"
+          ./node_modules/.bin/wrangler d1 migrations apply nonna-db-staging --remote --force \
+            --config ".nonna-staging-d1.generated.json"
+          ./node_modules/.bin/wrangler preview --name staging --worker-name nonna \
+            --ignore-base-config --config wrangler.staging-preview.json --json \
+            > "${RUNNER_TEMP}/nonna-staging-preview.json"
+      - name: Smoke-test the immutable deployment URL and record evidence
+        run: |
+          result="${RUNNER_TEMP}/nonna-staging-preview.json"
+          url="$(jq -er '.deployment.urls[0] | select(type == "string" and test("^https://[a-z0-9.-]+[.]workers[.]dev/?$"))' "$result")"
+          url="${url%/}"
+          curl --fail --silent --show-error --max-time 20 --retry 4 "$url/healthz" | jq -e '.status == "ok"'
+          for path in / /admin/ /staff/ /api/v1/auth /api/v1/admin; do
+            status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$url$path")"
+            test "$status" = 404
+          done
+          {
+            echo "### NONNA staging smoke verified"
+            printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
+            jq -r '"Preview: " + (.preview.urls[0] // "unavailable") + "\n\nDeployment: " + .deployment.id' "$result"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.25",
+  "registryVersion": "0.2.26",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.9.0",
   "specificationBaseline": "0.1.0",
@@ -139,6 +139,16 @@
         "QA-005 remains open: privacy and staging security gates prevent 0.9.0 qualification.",
         "Hosted CI, cloud checkout, physical iPad, owner acceptance and provider-native recovery remain external."
       ]
+    },
+    {
+      "id": "WP-07",
+      "name": "Restaurant management foundation",
+      "scope": "Approved v0.2.0 employee identity and role capabilities",
+      "status": "planned",
+      "tasks": [
+        "RMS-01"
+      ],
+      "residualScope": []
     }
   ],
   "tasks": [
@@ -1661,7 +1671,8 @@
         "Earlier hosted engineering attempts failed because Wrangler could not write generated types under absent ignored .local/.; package.json now creates the directory before worker:types. Corrected exact-head push and PR runs 46226487287 and 46226492065 passed, along with frozen-baseline runs 46226487307 and 46226492107 at c5e206be1f0146ff7c1b2237baf425c9c6483338.",
         "The private Git bundle is retained with mode 0600 and verified SHA-256 bee8c634633caa6913769b116ebcaa79d2b89f6d6e4ddce7c348c995d8ce125f. Hosted CI is now verified; actual Codex Cloud acceptance remains unverified.",
         "GitHub app identity and admin/write access were verified. The source trees for local commits 451b801451600a45a5da4337a0f7ed7703ae17ae and 22164048dc1868a73a89736faabee25de9fa6f2a were mirrored to the public feature branch as remote commits 59610b45299cfc3aefebfd79e554a9d465f5f5df and 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f; each remote tree hash matches its local counterpart. Guarded non-force update expected old remote head bbb3355cf965259dc6bd845e57f9f5736aeab645. Hosted baseline run 46225148276 and engineering run 46225148243 passed on the source head. Codex Cloud browser acceptance remains unperformed.",
-        "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance."
+        "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance.",
+        "GitHub develop b7067a03b6e31d7aa54555d2cb60d87b135643ba is merged PR #1. Hosted engineering 46251452133 and frozen-baseline 46251452109 passed there. See CODEX_CLOUD_ACCEPTANCE.md for current runtime evidence and remaining publication checks."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -1828,6 +1839,28 @@
         "release-manifest.json validates at 0.2.21, target 0.9.0, with exact code checkpoint b32e5a02e42e41d7b63da9b0751cdd22f4acbff1; application remains 0.1.0 unreleased.",
         "docs/implementation/artifacts-0.9.0.json records 39 build artifact checksums and lockfile/migration inventory; documents-0.9.0.json records SHA-256 values for the maintained candidate docs and frozen baseline checksum manifest."
       ]
+    },
+    {
+      "id": "RMS-01",
+      "workPackage": "WP-07",
+      "title": "Employee identity and role-capability foundation",
+      "status": "planned",
+      "dependsOn": [
+        "CLOUD-001",
+        "AUTH-002"
+      ],
+      "requirements": [
+        "v0.2.0 PRD RMS-01 and RMS-13",
+        "v0.2.0 Technical §Employee",
+        "v0.2.0 Delivery milestone 0.10.0"
+      ],
+      "acceptance": [
+        "Keep stable employee identities and atomic independent S/R/C/M/O allocation. Preserve historical IDs and never reuse activated IDs.",
+        "Enforce owner-scoped role capability changes, lifecycle and revocation server-side, using auditable synthetic cases.",
+        "Preserve the approved enrollment interaction and expiry. Keep production gated on residual-risk review and privileged MFA."
+      ],
+      "evidence": [],
+      "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications."
     }
   ],
   "candidateStatus": "Application 0.1.0 remains unreleased. Local milestones 0.2.0–0.8.0 remain qualified. Code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a passed the full local npm run check (56 unit tests, 35 Playwright tests, all baseline/manifest/lint/type/build stages). Versioned handover tree at local commit a356263eac6c771e898c3b5a8377d8b52d392f70 was synchronized as remote feature head c5e206be1f0146ff7c1b2237baf425c9c6483338 with an identical tree; hosted push and PR Actions passed. The 0.9.0 candidate remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance.",

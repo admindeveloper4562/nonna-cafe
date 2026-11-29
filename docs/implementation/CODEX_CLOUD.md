@@ -1,5 +1,8 @@
 # Codex Cloud handover
 
+For current setup, credential and acceptance procedures, use the [Codex Cloud handover](../handover/CODEX_CLOUD.md). The following notes record the earlier engineering checkpoint.
+
+
 Document version: 0.2.7
 Updated: 2026-11-29
 
