@@ -8,6 +8,7 @@ import {
   PublicPageSchema,
   type PublicPage,
 } from "../../packages/contracts/src";
+import { resolveGuestTable } from "./guest-ordering";
 
 type PublicApiEnv = { Bindings: Env; Variables: { requestId: string } };
 type MenuRow = {
@@ -19,6 +20,7 @@ type MenuRow = {
   allergenNote: string | null;
   priceSatang: number;
   currency: "THB";
+  orderable: number;
   available: number;
   soldOut: number;
   imageId: string | null;
@@ -36,6 +38,7 @@ type PageRow = {
 };
 
 export const publicApi = new Hono<PublicApiEnv>();
+publicApi.post("/tables/:locator/resolve", resolveGuestTable);
 
 publicApi.get("/pages/:slug", async (context) => {
   const slug = context.req.param("slug");
@@ -157,6 +160,7 @@ publicApi.get("/menu", async (context) => {
              translation.name, translation.description, translation.allergen_note AS allergenNote,
              revision.price_satang AS priceSatang, revision.currency,
              revision.available, revision.sold_out AS soldOut,
+             CASE WHEN revision.preparation_station IN ('food', 'beverage') THEN 1 ELSE 0 END AS orderable,
              CASE WHEN media.asset_id IS NOT NULL AND ? = 1
                THEN COALESCE((SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id)
                ELSE NULL END AS imageId,
@@ -182,6 +186,7 @@ publicApi.get("/menu", async (context) => {
         ...item,
         available: Boolean(item.available),
         soldOut: Boolean(item.soldOut),
+        orderable: Boolean(item.orderable),
         synthetic: Boolean(item.synthetic),
       })),
       pagination: {

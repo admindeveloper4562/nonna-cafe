@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nonna.invalid/schemas/business-configuration/0.2.0",
+  "title": "NONNA Effective Configuration Readiness (sanitized)",
+  "description": "Publication-safe structure only. Authoritative business values remain in protected configuration; this schema contains no restaurant values or credentials.",
+  "type": "object",
+  "required": ["schemaVersion", "environment", "categories"],
+  "properties": {
+    "schemaVersion": { "const": "0.2.0" },
+    "environment": { "enum": ["synthetic", "staging", "production"] },
+    "categories": {
+      "type": "object",
+      "required": [
+        "governance", "business-identity", "privacy-lifecycle", "brand-media-website",
+        "identity-security-access", "employees-permissions", "reservations-events",
+        "zones-tables-dining", "qr-orders-service", "preparation-delivery-cleaning",
+        "billing-settlement-evidence", "dashboards-ipad-cms", "marketing-bi",
+        "infrastructure-integrations", "backup-continuity-handover"
+      ],
+      "properties": {
+        "governance": { "$ref": "#/$defs/readiness" },
+        "business-identity": { "$ref": "#/$defs/readiness" },
+        "privacy-lifecycle": { "$ref": "#/$defs/readiness" },
+        "brand-media-website": { "$ref": "#/$defs/readiness" },
+        "identity-security-access": { "$ref": "#/$defs/readiness" },
+        "employees-permissions": { "$ref": "#/$defs/readiness" },
+        "reservations-events": { "$ref": "#/$defs/readiness" },
+        "zones-tables-dining": { "$ref": "#/$defs/readiness" },
+        "qr-orders-service": { "$ref": "#/$defs/readiness" },
+        "preparation-delivery-cleaning": { "$ref": "#/$defs/readiness" },
+        "billing-settlement-evidence": { "$ref": "#/$defs/readiness" },
+        "dashboards-ipad-cms": { "$ref": "#/$defs/readiness" },
+        "marketing-bi": { "$ref": "#/$defs/readiness" },
+        "infrastructure-integrations": { "$ref": "#/$defs/readiness" },
+        "backup-continuity-handover": { "$ref": "#/$defs/readiness" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "readiness": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["missing", "configured", "invalid", "verified", "approved"] },
+        "revision": { "type": ["integer", "null"], "minimum": 1 },
+        "lastVerifiedAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

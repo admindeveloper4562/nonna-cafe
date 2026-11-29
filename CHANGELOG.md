@@ -1,14 +1,27 @@
 # Changelog
 
-Document version: 0.2.24
+Document version: 0.2.28
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Phase 8 local/cloud RMS synchronization
+
+- Reconciled the local RMS source with fetched `develop`, preserving merged cloud and privacy changes and all migrations through 0034.
+- Merged 97 task records by ID and recorded actual RMS implementation slices separately from remaining acceptance criteria.
+- Fixed E2E fixture leakage by restoring synthetic user roles after user-management tests. Combined qualification and hosted integration remain pending until the final commit and PR checks.
 
 ### Cloud acceptance follow-up
 
 - Verified the GitHub merge of PR #1 and exact-SHA hosted checks. Added portable cloud setup, cached maintenance, synthetic seed and verification commands.
 - Made the synthetic reservation service window fixture safe to reapply without tripping the overlap guard on its existing IDs.
 - Prepared a health-only Worker Preview with staging-only bindings and a post-CI GitHub staging workflow. Recorded managed credential evidence, v0.2.0 RMS scope and iPad handover.
+
+### Specification v0.2.0 synchronization and RMS source checkpoint
+
+- Added the sanitized, checksummed v0.2.0 specification rendition and version-aware verification while preserving the immutable v0.1.0 files and verifier.
+- Preserved local RMS implementation across migrations 0024–0034 and employee, settings, layout, dining, QR ordering, kitchen, beverages and food fulfillment modules. These are implementation slices; milestones 0.10.0–0.14.0 remain unqualified.
+- PR #3's terminal-status retention correction is inherited from `develop`; its migration, tests and privacy decisions remain in the integrated cloud history.
+- The local implementation is checkpointed at `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`; integration based on the current `develop` checkpoint is still under qualification. Application 0.1.0 remains unreleased.
 
 ### Phase 7 — privacy engineering and cloud handover, 0.9.0 still not qualified
 

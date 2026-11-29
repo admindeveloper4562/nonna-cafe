@@ -3,6 +3,9 @@ import type { AdminSession, DevelopmentAccount, ReservationStaffRecord, Reservat
 import { createDevelopmentSession, endAdminSession, getAdminSession, getDevelopmentAccounts } from "../../../src/client/admin-api";
 import { getStaffReservation, getStaffReservations, updateStaffReservation } from "../../../src/client/staff-reservation-api";
 import { VoucherRedemption } from "./VoucherRedemption";
+import { KitchenDisplay } from "./KitchenDisplay";
+import { TableCleaning } from "./TableCleaning";
+import { FoodFulfillment } from "./FoodFulfillment";
 import "./staff.css";
 
 type QueueState = "today" | "upcoming" | "pending";
@@ -13,7 +16,7 @@ export function StaffApp() {
   const [selectedAccount, setSelectedAccount] = useState("dev-staff");
   const [date, setDate] = useState(bangkokDate(0));
   const [queueState, setQueueState] = useState<QueueState>("today");
-  const [activeWorkspace, setActiveWorkspace] = useState<"reservations" | "vouchers">("reservations");
+  const [activeWorkspace, setActiveWorkspace] = useState<"reservations" | "vouchers" | "tables" | "kitchen" | "beverages" | "fulfillment">("reservations");
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<ReservationStaffSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -89,7 +92,7 @@ export function StaffApp() {
 
   async function signOut() {
     if (session) await endAdminSession(session.csrfToken).catch(() => undefined);
-    setSession(null); setDetail(null); setItems([]);
+    setSession(null); setDetail(null); setItems([]); setActiveWorkspace("reservations");
     setAccounts(await getDevelopmentAccounts().catch(() => []));
   }
 
@@ -144,9 +147,9 @@ export function StaffApp() {
       <a className="staff-skip" href="#staff-main">ข้ามไปยังรายการ</a>
       <header className="staff-topbar">
         <a href="/staff/" className="staff-brand"><span className="staff-brand__seal">น</span><span><b>NONNA</b><small>พื้นที่ปฏิบัติงาน</small></span></a>
-        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span>{session.capabilities.includes("vouchers:redeem") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "vouchers"} onClick={() => setActiveWorkspace(activeWorkspace === "vouchers" ? "reservations" : "vouchers")}>ตรวจสอบวอเชอร์</button>}<button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
+        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span>{session.capabilities.includes("vouchers:redeem") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "vouchers"} onClick={() => setActiveWorkspace(activeWorkspace === "vouchers" ? "reservations" : "vouchers")}>ตรวจสอบวอเชอร์</button>}{(session.capabilities.includes("tables:clean") || session.capabilities.includes("*")) && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "tables"} onClick={() => setActiveWorkspace(activeWorkspace === "tables" ? "reservations" : "tables")}>โต๊ะและการทำความสะอาด</button>}{session.capabilities.includes("kitchen:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "kitchen"} onClick={() => setActiveWorkspace(activeWorkspace === "kitchen" ? "reservations" : "kitchen")}>คิวครัวอาหาร</button>}{session.capabilities.includes("beverage:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "beverages"} onClick={() => setActiveWorkspace(activeWorkspace === "beverages" ? "reservations" : "beverages")}>คิวเครื่องดื่ม</button>}{session.capabilities.includes("fulfillment:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "fulfillment"} onClick={() => setActiveWorkspace(activeWorkspace === "fulfillment" ? "reservations" : "fulfillment")}>คิวนำส่งอาหาร</button>}<button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
       </header>
-      {activeWorkspace === "vouchers" ? <VoucherRedemption session={session} /> : <>
+      {activeWorkspace === "kitchen" ? <KitchenDisplay session={session} /> : activeWorkspace === "beverages" ? <KitchenDisplay session={session} station="beverage" /> : activeWorkspace === "fulfillment" ? <FoodFulfillment session={session} /> : activeWorkspace === "vouchers" ? <VoucherRedemption session={session} /> : activeWorkspace === "tables" ? <TableCleaning session={session} /> : <>
       <div id="staff-main" className="staff-layout">
         <section className="staff-queue" aria-labelledby="staff-title">
           <div className="staff-heading">

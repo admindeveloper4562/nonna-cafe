@@ -1,0 +1,74 @@
+{
+  "specificationVersion": "0.2.0",
+  "documentVersion": "0.2.0",
+  "status": "immutable-publication-safe-rendition",
+  "effectiveDate": "2026-11-29",
+  "predecessor": {
+    "version": "0.1.0",
+    "path": "../0.1.0/",
+    "immutable": true,
+    "canonicalCommit": "a51150f149b158ae857364906bae95f30040082e"
+  },
+  "sourceOfRecord": {
+    "system": "Notion",
+    "release": "PROJECT NONNA v0.2.0",
+    "retrievedAt": "2026-11-29",
+    "connectorVerification": "unverified",
+    "truncationIndicators": "No truncated or unknown-block indicator was returned for the 12 specification pages; this is not independent proof of source completeness.",
+    "pages": [
+      { "id": "hub", "title": "PROJECT NONNA — Digital Transformation & Restaurant Management v0.2.0", "url": "https://app.notion.com/p/4276d0ef3a0281678c8ffc48b5575ccb" },
+      { "id": "NONNA-SPEC-01", "title": "Governance", "url": "https://app.notion.com/p/4276d0ef3a02813e90cfe5fa865daba6" },
+      { "id": "NONNA-SPEC-02", "title": "Product Requirements", "url": "https://app.notion.com/p/4276d0ef3a028121adaff4939d9c89bc" },
+      { "id": "NONNA-SPEC-03", "title": "Architecture", "url": "https://app.notion.com/p/4276d0ef3a02815ea395d70b55730524" },
+      { "id": "NONNA-SPEC-04", "title": "Technical Specification", "url": "https://app.notion.com/p/4276d0ef3a02815b8372d73917c4e19a" },
+      { "id": "NONNA-SPEC-05", "title": "API, Data Model and State Machines", "url": "https://app.notion.com/p/4276d0ef3a0281c1b50fd195083d15df" },
+      { "id": "NONNA-SPEC-06", "title": "Master Design, Motion and Localization", "url": "https://app.notion.com/p/4276d0ef3a02812d851fd0632d204535" },
+      { "id": "NONNA-SPEC-07", "title": "Media and AI Enhancement", "url": "https://app.notion.com/p/4276d0ef3a028187b3b7eb51fb2854ee" },
+      { "id": "NONNA-SPEC-08", "title": "Security and Privacy", "url": "https://app.notion.com/p/4276d0ef3a028152aff9de7ec6a2c9e0" },
+      { "id": "NONNA-SPEC-09", "title": "QA, Release, Backup and iPad", "url": "https://app.notion.com/p/4276d0ef3a028104bbece0b6acae9afa" },
+      { "id": "NONNA-SPEC-10", "title": "Marketing and Business Intelligence", "url": "https://app.notion.com/p/4276d0ef3a028139896fd7d1233693c6" },
+      { "id": "NONNA-SPEC-11", "title": "Delivery Plan and Agent Contract", "url": "https://app.notion.com/p/4276d0ef3a0281a28c2ac6c849c8604d" },
+      { "id": "NONNA-SPEC-12", "title": "Media Acquisition and Visual Research", "url": "https://app.notion.com/p/4276d0ef3a0281f6a5b6c5f5a46db2e1" },
+      { "id": "BUSINESS-CONFIG-0.2.0", "title": "NONNA Business Configuration and Consolidated Q&A v0.2.0", "url": "https://app.notion.com/p/4276d0ef3a0281fc992dd432f613fb15", "publication": "protected-source-only" }
+    ]
+  },
+  "publicationPolicy": {
+    "rendition": "Curated effective requirements; not a verbatim mirror.",
+    "omittedCategories": [
+      "Complete 843-record questionnaire and historical Q&A register",
+      "Restaurant identity, contact and location values not intended for public source",
+      "Employee records and personal identifiers",
+      "Actual financial values, budgets and sensitive operational settings",
+      "Credentials, provider secrets and security access details",
+      "Private originals, archives, local paths and image-level restricted observations"
+    ],
+    "provenance": "Omission categories are recorded without copying the omitted values or private content."
+  },
+  "files": [
+    "00-PROJECT_CHARTER.md",
+    "01-GOVERNANCE.md",
+    "02-PRD.md",
+    "03-ARCHITECTURE.md",
+    "04-TECHNICAL.md",
+    "05-API_DATA.md",
+    "06-DESIGN_MOTION_LOCALIZATION.md",
+    "07-MEDIA.md",
+    "08-SECURITY_PRIVACY.md",
+    "09-QA_RELEASE_RECOVERY_IPAD.md",
+    "10-MARKETING_BI.md",
+    "11-DELIVERY_AGENT_ACCEPTANCE.md",
+    "12-MEDIA_RESEARCH.md",
+    "INDEX.md"
+  ],
+  "configurationArtifacts": [
+    {
+      "path": "../../implementation/configuration/v0.2.0.schema.json",
+      "sha256": "71274fc6c4a2f922033a760f42935b0c9e3660450eabf26bf7f3bd2ae3b7c8a1"
+    },
+    {
+      "path": "../../implementation/configuration/v0.2.0.synthetic-example.json",
+      "sha256": "81bbff39c95fe285ba2ddd214c0181152071a70652224a346c0ee3c56890b7de"
+    }
+  ],
+  "hashes": "SHA256SUMS"
+}

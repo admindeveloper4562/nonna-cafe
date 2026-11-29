@@ -9,6 +9,8 @@ import { reservationApi } from "./modules/reservations";
 import { feedbackNotificationApi } from "./modules/feedback-notifications";
 import { businessSettingsApi } from "./modules/business-settings";
 import { usersAdminApi } from "./modules/users-admin";
+import { employeesAdminApi } from "./modules/employees-admin";
+import { zoneLayoutApi } from "./modules/zone-layout";
 import { marketingCampaignsApi } from "./modules/marketing-campaigns";
 import { marketingCalendarApi } from "./modules/marketing-calendar";
 import { marketingVouchersApi } from "./modules/marketing-vouchers";
@@ -19,6 +21,9 @@ import { adminReportsApi } from "./modules/admin-reports";
 import { dailyMetricsApi } from "./modules/daily-metrics";
 import { systemHealthApi } from "./modules/system-health";
 import { privacyApi } from "./modules/privacy";
+import { guestOrdersApi } from "./modules/orders";
+import { kitchenApi } from "./modules/kitchen-api";
+import { fulfillmentApi } from "./modules/fulfillment-api";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -80,8 +85,13 @@ app.route("/api/v1", reservationApi);
 app.route("/api/v1", feedbackNotificationApi);
 app.route("/api/v1", businessSettingsApi);
 app.route("/api/v1", usersAdminApi);
+app.route("/api/v1", employeesAdminApi);
+app.route("/api/v1", zoneLayoutApi);
 app.route("/api/v1", systemHealthApi);
 app.route("/api/v1", privacyApi);
+app.route("/api/v1", guestOrdersApi);
+app.route("/api/v1", kitchenApi);
+app.route("/api/v1", fulfillmentApi);
 
 app.get("/media/*", async (context) => {
   if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {

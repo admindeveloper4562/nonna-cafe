@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.25
+Document version: 0.2.27
 Updated: 2026-11-29
 
 ## Phase 5 local 0.7.0 and BI-005–007 verification
@@ -218,4 +218,11 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - Repository visibility is public, repository access is owner/admin/write, `develop` remains at frozen baseline `a51150f149b158ae857364906bae95f30040082e`, and the existing draft PR #1 targets `develop`. The remote feature head is `c5e206be1f0146ff7c1b2237baf425c9c6483338`; its tree hash `b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8` exactly matches local docs commit `a356263eac6c771e898c3b5a8377d8b52d392f70`. The source code checkpoint remains `22164048dc1868a73a89736faabee25de9fa6f2a`.
 - On that exact remote SHA, push engineering run [46226487287](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226487287), push baseline run [46226487307](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226487307), PR engineering run [46226492065](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226492065), and PR baseline run [46226492107](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226492107) all completed successfully. Engineering checked `npm ci`, `npm audit --audit-level=high`, browser installation, `npm run check` and synthetic recovery. The baseline job verified frozen checksums and PR immutability.
 - The public source review for this unchanged tree found no secrets, customer records, local databases, private media bytes or media archive; path-only historical references remain disclosed in BLK-010. The existing private Git bundle remains locally retained and verified. GitHub synchronization is complete; actual Codex Cloud browser acceptance remains unverified. No Cloudflare resources were created.
+
+## Phase 8 local/cloud RMS synchronization — qualification pending
+
+- Local RMS source checkpoint `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330` is preserved on `feature/SPEC-001-v0.2.0-sync`. Integration is based on fetched `develop` `4df8f93bcb091b990b8d466ea84380cb3b55031f`; PR #3 is merged and inherited. The integration PR has not yet been published.
+- Migrations 0024–0034 are present and ordered after the existing 0001–0023. The combined E2E harness applied the full migration set to isolated synthetic D1. A separate disposable SQLite compatibility check upgraded schema 0023 through 0034 and passed foreign-key checks; this does not replace D1-specific upgrade qualification.
+- `npm run verify:specifications`, release-manifest validation, media manifest validation, lint, Worker type generation, TypeScript and 60 unit tests passed in the initial combined run. The browser suite reported 42/43 passed; `zones.spec.ts` failed because `users.spec.ts` left the synthetic marketing account disabled. The user fixture now restores synthetic roles/status after the user-management test; the focused `users.spec.ts` plus `zones.spec.ts` rerun passed 2/2.
+- The final composite check, production build and hosted CI for the integrated branch remain pending. No production database, Cloudflare resource, private media or real customer/employee data was changed or published.
 - PR #1 remains a draft at [the existing review](https://github.com/admindeveloper4562/nonna-cafe/pull/1). Candidate 0.9.0 remains unqualified pending owner/legal policy, independent staging security and actual Codex Cloud acceptance.

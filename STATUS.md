@@ -1,19 +1,21 @@
 # Project status
 
-Document version: 0.2.26
+Document version: 0.2.28
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
-Target milestone: 0.9.0 (local candidate; not qualified)
-Specification baseline: 0.1.0 (immutable)
+Target milestone: 0.10.0 (implementation in progress; not qualified)
+Specification baseline: 0.1.0 (immutable); effective sanitized specification: 0.2.0
 Updated: 2026-11-29
 
 ## Current state
 
-GitHub `develop` is at `b7067a03b6e31d7aa54555d2cb60d87b135643ba`, the merge of PR #1. Hosted engineering and frozen-baseline runs 46251452133 and 46251452109 passed there. A separate feature branch prepares portable cloud setup and an isolated health-only staging Preview for the single Worker `nonna`. Both D1 databases and all six R2 buckets were verified by authenticated Cloudflare account reads. Local milestones 0.2.0–0.8.0 remain qualified. The 0.9.0 candidate remains unqualified pending owner/legal privacy policy, application staging security and cloud signoff.
+Fetched GitHub `develop` is `4df8f93bcb091b990b8d466ea84380cb3b55031f`, including merged PR #2 cloud acceptance and PR #3 terminal-status privacy correction. The earlier PR #1 hosted engineering and frozen-baseline runs 46251452133 and 46251452109 passed on their exact merge SHA. The current local integration branch is based on this `develop` checkpoint; its synchronization PR and hosted checks are pending. The cloud handover and isolated health-only staging Preview configuration are inherited. Local milestones 0.2.0–0.8.0 remain qualified. The 0.9.0 candidate remains unqualified; milestones 0.10.0–0.14.0 are in progress but not qualified.
+
+The local RMS source checkpoint `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330` contains migrations 0024–0034 and implementation slices for employee roster/ID history, revisioned settings, zones/tables, dining sessions, permanent occupied-session QR ordering, shared orders, kitchen/beverage routing, fulfillment and cleaning guards. These slices are being integrated and requalified; no 0.10.0–0.14.0 milestone is claimed. PR #3 is merged upstream and is inherited rather than replayed.
 
 The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
-The isolated candidate harness applies migrations 0001–0023. Migration 0023 adds policy-gated privacy requests, retention policies, legal holds, exceptions, tombstones and token revocation records. The owner-only privacy interface supports synthetic access/correction/deletion, review, holds, retention exceptions and restore reconciliation. Production requests fail closed without a non-synthetic approved policy and explicit policy-approval signal. No automatic purge or real customer-data operation is enabled. The public Worker continues to expose only published content and bounded privacy-conscious analytics; no actual restaurant financial or customer-source data has been entered.
+The isolated E2E harness applies migrations 0001–0034. Migration 0023 adds policy-gated privacy requests, retention policies, legal holds, exceptions, tombstones and token revocation records. Migrations 0024–0034 add local RMS employee, settings-capability, layout, dining-session, guest-device, ordering, preparation and fulfillment slices. The owner-only privacy interface supports synthetic access/correction/deletion, review, holds, retention exceptions and restore reconciliation. Production requests fail closed without a non-synthetic approved policy and explicit policy-approval signal. No automatic purge or real customer-data operation is enabled. The public Worker continues to expose only published content and bounded privacy-conscious analytics; no actual restaurant financial or customer-source data has been entered.
 
 The local `/admin/` application now has working reservation operations, feedback moderation and aggregates, versioned restaurant settings, and synthetic user management alongside the previously qualified menu, CMS and Media Studio workflows. `/staff/` supports the pending queue, search/filter, allocation, confirmation, arrival and no-show operations with server-enforced permissions. Reservation, seating and notification data are synthetic; no email or LINE provider sends messages.
 
@@ -31,7 +33,7 @@ Milestone qualification describes local engineering evidence only. Owner publica
 
 ## Active blockers and owner gates
 
-See [BLOCKERS.md](docs/implementation/BLOCKERS.md). The privacy controls are implemented and locally tested, but production retention and data-subject handling remain gated on owner/legal policy. Actual Codex Cloud execution, independent staging security, owner publication acceptance, production identity/MFA, provider backup/restore, physical iPad acceptance, domain/infrastructure approval and production authorization remain open. Hosted CI passed at the merge of PR #1 into `develop`. Historical commits contain path-only workstation/cache references, recorded under BLK-010.
+See [BLOCKERS.md](docs/implementation/BLOCKERS.md). The privacy controls are implemented and locally tested, but production retention and data-subject handling remain gated on owner/legal policy. Actual Codex Cloud execution, independent staging security, owner publication acceptance, production identity/MFA, provider backup/restore, physical iPad acceptance, domain/infrastructure approval and production authorization remain open. Hosted CI passed on earlier exact checkpoints; hosted CI for the RMS synchronization branch is pending. Historical commits contain path-only workstation/cache references, recorded under BLK-010.
 
 ## Verification and handover
 
@@ -41,4 +43,4 @@ The 0.8.0 public-entry baseline was 340.24 / 97.73 kB; the 0.9.0 candidate is 34
 
 Local routes are available through `npm run dev` at `http://127.0.0.1:5173/`, `/admin/`, `/staff/`, `/reservations`, `/en/reservations` and `/feedback`. Phase 6 viewport and surface screenshots are local-only under `.local/evidence/phase6/`; viewport simulations are not physical-device acceptance.
 
-The [cloud acceptance record](docs/implementation/CODEX_CLOUD_ACCEPTANCE.md) records live Codex Cloud execution and remaining publication checks. The [current handover](docs/handover/CURRENT_CHECKPOINT.md) records GitHub synchronization, infrastructure and the next RMS task. The [approved RMS scope summary](docs/specification/0.2.0/README.md) supplements the frozen baseline.
+The [cloud acceptance record](docs/implementation/CODEX_CLOUD_ACCEPTANCE.md) records live Codex Cloud execution and remaining publication checks. The [current handover](docs/handover/CURRENT_CHECKPOINT.md) and [local/cloud protocol](docs/handover/LOCAL_CLOUD_SYNC.md) record synchronization and task ownership. The [sanitized effective specification](docs/baseline/0.2.0/INDEX.md) supplements the immutable v0.1.0 baseline.

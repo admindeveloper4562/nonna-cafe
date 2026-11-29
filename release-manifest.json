@@ -1,8 +1,8 @@
 {
-  "manifestVersion": "0.2.24",
+  "manifestVersion": "0.2.25",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
-  "targetMilestone": "0.9.0",
+  "targetMilestone": "0.10.0",
   "specificationBaseline": {
     "version": "0.1.0",
     "commit": "a51150f149b158ae857364906bae95f30040082e",
@@ -10,11 +10,12 @@
     "immutable": true
   },
   "source": {
-    "branch": "feature/INIT-001-engineering-foundation",
-    "checkpointCommit": "22164048dc1868a73a89736faabee25de9fa6f2a",
-    "checkpointState": "Local code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a passed the full composite; the versioned handover tree was synchronized non-force as remote commit c5e206be1f0146ff7c1b2237baf425c9c6483338 and matches local documentation commit a356263eac6c771e898c3b5a8377d8b52d392f70. Push and PR hosted engineering and baseline workflows passed at that head. 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance; application 0.1.0 remains unreleased.",
+    "branch": "feature/RMS-local-cloud-integration",
+    "checkpointCommit": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
+    "checkpointState": "RMS source checkpoint preserved and merged locally with fetched develop; combined check and publication review are pending. Local milestones 0.10.0\u20130.14.0 are not qualified. Application 0.1.0 remains unreleased.",
     "lastHostedCiCommit": "c5e206be1f0146ff7c1b2237baf425c9c6483338",
-    "lastHostedCiTree": "b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8"
+    "lastHostedCiTree": "b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8",
+    "integrationBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f"
   },
   "qualification": {
     "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
@@ -98,17 +99,17 @@
     },
     "localMilestone06": "qualified locally; QA-004 workflow and PERF-001 passed; see docs/implementation/EVIDENCE.md#phase-4-local-0.6.0-verification",
     "contentStudio": "MKT-004 passed at a649a738af4de6d930cd1927a90dc10b5281551c: 3 focused unit tests, 1 full calendar/studio Playwright workflow, lint, typecheck, baseline integrity and production build; approved local R2 media routes returned image bytes; isolated E2E fallback works without private media",
-    "phase5": "MKT-001–007, BI-001–007 and PERF-002 passed local verification; milestones 0.7.0 and 0.8.0 qualified locally. OPS-001 passed a synthetic local D1/R2 restore drill. Public entry is 340.24 / 97.73 kB against target 426.10 / 128.17 kB. CLOUD-001, hosted CI and owner/production gates remain open; no push or production release.",
+    "phase5": "MKT-001\u2013007, BI-001\u2013007 and PERF-002 passed local verification; milestones 0.7.0 and 0.8.0 qualified locally. OPS-001 passed a synthetic local D1/R2 restore drill. Public entry is 340.24 / 97.73 kB against target 426.10 / 128.17 kB. CLOUD-001, hosted CI and owner/production gates remain open; no push or production release.",
     "analyticsCollection": "Migration 0018 local only; 4 unit and 1 Playwright analytics-ingestion workflow passed; client payload is allowlisted and PII-free, links/QR classified from server redirects, production and staging disabled; global minute cap is not edge-abuse qualification",
     "analyticsFunnel": "BI-002 reads financial totals only from approved daily-metric revisions, separates synthetic/actual records, and withholds finance fields from Marketing; page-view rows are not people/sessions, party_size is not actual guest count, and no campaign revenue attribution is claimed.",
-    "dailyMetrics": "BI-003 passed locally at 45aba207f706c5c7b973d252083a98636805de61. Migrations 0019–0020 are local only. Daily reads, revision history, guarded entry, owner approval, CSV preview and atomic commit are capability/CSRF protected; expected-revision and duplicate import conflicts are covered. Seven unit tests and three Playwright workflows passed. No actual restaurant financial data has been entered; no staging, physical iPad or 0.8.0 qualification.",
-    "marketingOverview": "MKT-001 passed at 5e74655f35ab43fdb79a3498afaee6617a8494bc. Role-protected API aggregates campaigns, scheduled content, server-recorded link/QR opens and voucher redemptions over validated Bangkok ranges up to 93 days. Synthetic flags remain separate; unflagged is not treated as verified. Campaign revenue stays null pending verified attribution. Five unit tests and one Playwright workflow passed with axe clean and 820×1180 viewport.",
-    "campaignAttribution": "BI-004 code dec59f86 plus accessibility correction ad1745ab. Migrations 0021–0022 are local only. Active reservation-destination link parameters associate to the same request; self-reported sources stay separate, conflicts are counted, and URL parameters are not proof of a click or visit. Voucher use is a count. Attributed revenue is null without verified transaction linkage; incrementality is not measured and causal contribution is not established. Two unit tests and four focused Playwright tests passed, including axe and 820×1180 viewport coverage.",
+    "dailyMetrics": "BI-003 passed locally at 45aba207f706c5c7b973d252083a98636805de61. Migrations 0019\u20130020 are local only. Daily reads, revision history, guarded entry, owner approval, CSV preview and atomic commit are capability/CSRF protected; expected-revision and duplicate import conflicts are covered. Seven unit tests and three Playwright workflows passed. No actual restaurant financial data has been entered; no staging, physical iPad or 0.8.0 qualification.",
+    "marketingOverview": "MKT-001 passed at 5e74655f35ab43fdb79a3498afaee6617a8494bc. Role-protected API aggregates campaigns, scheduled content, server-recorded link/QR opens and voucher redemptions over validated Bangkok ranges up to 93 days. Synthetic flags remain separate; unflagged is not treated as verified. Campaign revenue stays null pending verified attribution. Five unit tests and one Playwright workflow passed with axe clean and 820\u00d71180 viewport.",
+    "campaignAttribution": "BI-004 code dec59f86 plus accessibility correction ad1745ab. Migrations 0021\u20130022 are local only. Active reservation-destination link parameters associate to the same request; self-reported sources stay separate, conflicts are counted, and URL parameters are not proof of a click or visit. Voucher use is a count. Attributed revenue is null without verified transaction linkage; incrementality is not measured and causal contribution is not established. Two unit tests and four focused Playwright tests passed, including axe and 820\u00d71180 viewport coverage.",
     "analyticsDashboard": "BI-005 passed: bounded 93-day trend API, same-length period comparisons, table alternatives, financial role checks and lazy admin charts; two focused unit tests and dashboard browser/axe checks passed.",
     "scenarioPlanning": "BI-006 passed: integer-satang and basis-point calculations; four focused unit tests and manager iPad-landscape projection workflow passed. Scenarios are not persisted and are never presented as actuals.",
     "adminReports": "BI-007 passed: bounded daily/weekly/monthly/campaign/reservation/feedback/financial/completeness exports, role checks, no-store, formula-safe CSV without customer contact/comment data; four focused unit tests and browser CSV/print/campaign report checks passed.",
     "phase5PublicEntryTarget": "passed; target 426.10 kB / 128.17 kB gzip; measured 340.24 / 97.73; margin 85.86 / 30.44; PERF-002 at 622b4e8633afd8d9132643445c068365b091863d",
-    "localMilestone08": "qualified locally; BI-001–007 and PERF-002 passed; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification; application 0.1.0 remains unreleased",
+    "localMilestone08": "qualified locally; BI-001\u2013007 and PERF-002 passed; see docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification; application 0.1.0 remains unreleased",
     "analyticsClientPrivacy": "Development tracking enabled; production client analytics defaults off and requires explicit VITE_NONNA_ANALYTICS_ENABLED=true; staging and production Worker ANALYTICS_ENABLED remain false.",
     "localRecovery": "OPS-001 prior synthetic Miniflare D1/R2 restore reused; no recovery code changes in Phase 6. See docs/implementation/EVIDENCE.md#phase-5-local-recovery-verification. Provider encryption/retention/RPO/RTO remain unverified.",
     "dependencyAudit": {
@@ -131,7 +132,16 @@
       "scope": "Standard scan was bound to candidate code SHA 22164048dc1868a73a89736faabee25de9fa6f2a but remained at discovery 0/8 across 42,942 indexed files and produced no review receipts; zero candidates is not a clean result",
       "manualReview": "bounded read-only source review of privacy/auth/API, reservations, vouchers, media, redirects, cache, logs and authorization; not independent and not a substitute for staging review"
     },
-    "phase6Disposition": "Local composite, GitHub synchronization and hosted CI passed. 0.9.0 remains not qualified because owner/legal privacy policy, independent staging security review and actual Codex Cloud acceptance remain open."
+    "phase6Disposition": "Local composite, GitHub synchronization and hosted CI passed. 0.9.0 remains not qualified because owner/legal privacy policy, independent staging security review and actual Codex Cloud acceptance remain open.",
+    "phase8Integration": {
+      "result": "in progress",
+      "developBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
+      "rmsSource": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
+      "pullRequest": "not yet created",
+      "combinedComposite": "pending",
+      "localMigrations": "E2E fixtures target 0001\u20130034; SQLite compatibility upgrade 0023\u20130034 passed; D1 upgrade acceptance pending",
+      "hostedCi": "pending"
+    }
   },
   "localMilestones": [
     {
@@ -162,17 +172,17 @@
     {
       "version": "0.7.0",
       "status": "qualified-local",
-      "evidence": "MKT-001–007 passed; all 29 browser tests and 52 unit tests passed; docs/implementation/EVIDENCE.md#phase5-local-0.7.0"
+      "evidence": "MKT-001\u2013007 passed; all 29 browser tests and 52 unit tests passed; docs/implementation/EVIDENCE.md#phase5-local-0.7.0"
     },
     {
       "version": "0.8.0",
       "status": "qualified-local",
-      "evidence": "PERF-002 and BI-001–007 passed; docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification"
+      "evidence": "PERF-002 and BI-001\u2013007 passed; docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification"
     }
   ],
   "ownerAndInfrastructureGates": [
     "P0 reservation retention, data-subject correction/deletion and legal-hold workflow: owner/legal policy pending (PRIV-001)",
-    "Candidate-bound independent security review in isolated staging (NONNA-SPEC-08 §08.28)",
+    "Candidate-bound independent security review in isolated staging (NONNA-SPEC-08 \u00a708.28)",
     "Restaurant-owner public content, media and operational acceptance",
     "Physical iPad acceptance",
     "Clean Codex Cloud checkout execution",
@@ -276,5 +286,11 @@
     "sha256": "6cd0f692ae0ac0632c9c07f5c4467fe3f030acffb75adbabaa0b0fbfaf5a7d34",
     "entries": 19,
     "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests."
+  },
+  "effectiveSpecificationBaseline": {
+    "version": "0.2.0",
+    "path": "docs/baseline/0.2.0/",
+    "immutable": true,
+    "publication": "sanitized public rendition; private configuration remains in protected source"
   }
 }

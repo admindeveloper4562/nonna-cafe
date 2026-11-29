@@ -31,6 +31,7 @@ export const RestaurantSettingsSchema = z.object({
   }),
   socialLinks: z.object({ facebook: secureUrl, instagram: secureUrl, tiktok: secureUrl, line: secureUrl }).strict(),
   enabledLanguages: z.array(z.enum(["th", "en"])).min(1).max(2).refine((values) => new Set(values).size === values.length && values.includes("th")),
+  orderingDeviceLimit: z.number().int().min(1).max(100).default(20),
   reservationRequestsEnabled: z.boolean(),
   emailNotificationsEnabled: z.boolean(),
   lineNotificationsEnabled: z.boolean(),
@@ -43,16 +44,47 @@ export const RestaurantSettingsDraftInputSchema = z.object({
   settings: RestaurantSettingsSchema,
 }).strict();
 
+export const AdminSettingsPatchInputSchema = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+  displayNameTh: RestaurantSettingsSchema.shape.displayNameTh.optional(),
+  displayNameEn: RestaurantSettingsSchema.shape.displayNameEn.optional(),
+  phone: RestaurantSettingsSchema.shape.phone.optional(),
+  email: RestaurantSettingsSchema.shape.email.optional(),
+  addressTh: RestaurantSettingsSchema.shape.addressTh.optional(),
+  addressEn: RestaurantSettingsSchema.shape.addressEn.optional(),
+  directionsUrl: RestaurantSettingsSchema.shape.directionsUrl.optional(),
+  openingHours: RestaurantSettingsSchema.shape.openingHours.optional(),
+  socialLinks: RestaurantSettingsSchema.shape.socialLinks.optional(),
+  enabledLanguages: RestaurantSettingsSchema.shape.enabledLanguages.optional(),
+  orderingDeviceLimit: RestaurantSettingsSchema.shape.orderingDeviceLimit.optional(),
+  reservationRequestsEnabled: RestaurantSettingsSchema.shape.reservationRequestsEnabled.optional(),
+  emailNotificationsEnabled: RestaurantSettingsSchema.shape.emailNotificationsEnabled.optional(),
+  lineNotificationsEnabled: RestaurantSettingsSchema.shape.lineNotificationsEnabled.optional(),
+  privacyContact: RestaurantSettingsSchema.shape.privacyContact.optional(),
+  privacyNoticeUrl: RestaurantSettingsSchema.shape.privacyNoticeUrl.optional(),
+}).strict().superRefine((value, context) => {
+  if (Object.keys(value).length === 1) context.addIssue({ code: "custom", message: "Provide at least one setting to update." });
+});
+
 export const RestaurantSettingsWorkflowInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
 
 export const AdminRestaurantSettingsSchema = z.object({
   current: z.object({ revision: z.number().int().positive(), settings: RestaurantSettingsSchema }).nullable(),
   latest: z.object({ revision: z.number().int().positive(), state: z.enum(["draft", "approved", "published", "archived"]), settings: RestaurantSettingsSchema }).nullable(),
   latestRevision: z.number().int().nonnegative(),
+  redacted: z.boolean().optional(),
+});
+
+export const AdminSettingsPatchResultSchema = z.object({
+  revision: z.number().int().positive(),
+  state: z.literal("draft"),
+  effectiveRevision: z.number().int().positive().nullable(),
+  effectiveFlags: z.object({ reservationRequestsEnabled: z.boolean() }).strict(),
 });
 
 export const PublicRestaurantSettingsSchema = z.object({ revision: z.number().int().positive(), locale: z.enum(["th", "en"]), displayName: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), address: z.string().nullable(), directionsUrl: secureUrl, openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks, synthetic: z.literal(true) });
 
 export type RestaurantSettings = z.infer<typeof RestaurantSettingsSchema>;
 export type AdminRestaurantSettings = z.infer<typeof AdminRestaurantSettingsSchema>;
+export type AdminSettingsPatchInput = z.infer<typeof AdminSettingsPatchInputSchema>;
 export type PublicRestaurantSettings = z.infer<typeof PublicRestaurantSettingsSchema>;
