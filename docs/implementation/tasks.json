@@ -2959,16 +2959,16 @@
   ],
   "checkpoint": {
     "branch": "feature/RMS-EMP-002-CFG-foundation",
-    "commit": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
-    "tree": "d13aaf8f6c461b0eb5fe61761fe54b1f1291c0b7",
+    "commit": "52e97496367bc24e3669a057c79ec5c14db5d758",
+    "tree": "ca42a3ca650ddee545a1b3482f443afccc256876",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
     "merged": false,
     "remoteBase": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
     "pullRequest": null,
-    "workingTreeDirty": true,
-    "workingTreeNote": "Uncommitted EMP-002 session-policy code, cloud WebKit helper, and task/status/handover evidence."
+    "workingTreeDirty": false,
+    "workingTreeNote": "EMP-002 session-policy implementation commit; blocker-register metadata follows in the current branch."
   },
   "blockers": [
     {
