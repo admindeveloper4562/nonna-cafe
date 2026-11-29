@@ -1,10 +1,11 @@
 # Repository agent contract
 
-Document version: 0.1.2
+Document version: 0.1.3
 
 ## Authority and scope
 
 - Treat **docs/baseline/0.1.0/** as immutable. Verify it with **npm run verify:baseline**; put approved changes in separately versioned records.
+- Use the [v0.2.0 RMS engineering summary](docs/specification/0.2.0/README.md) and its approved Notion sources for expanded RMS scope.
 - Read the relevant frozen specifications, **TASKS.md**, and `docs/implementation/tasks.json` before implementation. Record work under a task ID and keep the registry current.
 - Thai is the source locale. Keep other locales unpublished until reviewed.
 - Restaurant identity, official logo, menu, prices, opening hours, address, contact channels, booking policy, venue accuracy, and operational claims require owner-supplied evidence and approval. The sponsor confirmed commercial use of the selected 60 photographs; see versioned decision `docs/implementation/decisions/DEC-001-commercial-media-authorization-v0.1.0.md`. Retain provenance and image-level restrictions, and do not infer owner publication acceptance.
@@ -22,6 +23,7 @@ Document version: 0.1.2
 
 ## Local workflow
 
+- Use the [Codex Cloud handover](docs/handover/CODEX_CLOUD.md) for portable setup and acceptance.
 - Use Node 24 and npm 11.19.1 as pinned in **.nvmrc** and **package.json**.
 - **npm ci** performs the reproducible install. **npm run dev** starts the local Vite and Worker environment.
 - **npm run lint**, **npm run typecheck**, **npm test**, **npm run test:e2e**, **npm run build**, and **npm run verify:baseline** are the supported qualification checks.

@@ -1,6 +1,6 @@
 # Blocker register
 
-Document version: 0.2.14
+Document version: 0.2.15
 Updated: 2026-11-29
 
 | ID | State | Dependency | Effect | Owner action to close |
@@ -20,4 +20,7 @@ Updated: 2026-11-29
 | BLK-013 | Open — P0 policy gate | Owner/legal privacy policy for retention and data-subject requests | Policy-independent request, correction, deletion/anonymization, legal-hold, exception, token-revocation and restore-reconciliation mechanisms now pass synthetic local tests; policy periods, authority and notice remain unset | Owner/legal reviewer approves the data map, retention periods, requester authority, holds, exceptions, backup marker lifetime and notices; then validate policy activation with approved records |
 | BLK-014 | External qualification | Authorized isolated staging resources and independent security review | §08.28 requires candidate-bound security verification in staging; static review was partial and no independent reviewer or staged runtime was available | After staging authorization, run the candidate-bound security catalog, resolve high-risk findings and record exact SHA/reviewer; keep 0.9.0 unqualified until then |
 
-No external blocker prevents independent local work. Owner/legal policy approval and independent staging security prevent 0.9.0 qualification. Hosted CI is verified for the exact synchronized head; actual Codex Cloud, owner, infrastructure and physical-device gates remain open until supported by their own evidence.
+| BLK-015 | Open | Published Codex configuration verification | This saved-configuration runtime reported unrestricted egress. The selected environment's editor and publishing state were unavailable to the runtime tooling. | In Codex Cloud Settings, verify the owner-private published NONNA-Development version, its setup/start commands and restricted outbound policy, then launch a fresh verification task. |
+| BLK-016 | Open | Reviewed staging workflow merge | Cloudflare resources are readable and the smoke Worker passed local verification. The single Worker and its Preview await the trusted post-merge staging job. | Review and merge the staging feature PR into `develop`. Confirm both staging environment secret names in GitHub Settings and verify the Actions deployment evidence. |
+
+Independent staging security and owner/legal privacy approval still gate 0.9.0 qualification. Physical iPad acceptance and production authorization remain separate release gates.

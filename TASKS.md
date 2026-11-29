@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.25
+Document version: 0.2.26
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -21,7 +21,7 @@ Specification baseline: 0.1.0 (immutable)
 
 ## Active execution order
 
-The registry contains 70 task IDs: 67 complete and 3 in progress (`CLOUD-001`, `PRIV-001`, `QA-005`). Milestones 0.2.0–0.8.0 remain qualified locally. Privacy source checkpoint `22164048dc1868a73a89736faabee25de9fa6f2a` passed `npm run check`: 56 unit tests, 35 Playwright tests, baseline and manifest checks, lint, Worker types, TypeScript and production build. A synchronized GitHub handover revision at `c5e206be1f0146ff7c1b2237baf425c9c6483338` is tree-matched with local docs commit `a356263eac6c771e898c3b5a8377d8b52d392f70`; hosted engineering and baseline CI passed on both push and PR events in runs `46226487287`, `46226487307`, `46226492065` and `46226492107`. Candidate 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance. Application version 0.1.0 remains unreleased.
+The registry contains 71 task IDs. CLOUD-001, PRIV-001 and QA-005 remain in progress. RMS-01 is queued for milestone 0.10.0 after the clean cloud baseline. Hosted engineering and frozen-baseline runs 46251452133 and 46251452109 passed on the current `develop` checkpoint `b7067a03b6e31d7aa54555d2cb60d87b135643ba`. See the [current checkpoint](docs/handover/CURRENT_CHECKPOINT.md).
 
 ## Current evidence and owner gates
 
@@ -35,12 +35,12 @@ The registry contains 70 task IDs: 67 complete and 3 in progress (`CLOUD-001`, `
 - MKT-005/007 were completed at `bfe45e66ec3973da69b3daf28a37e6bd087728fb`; synthetic offer issuance, staff authorization, replay rejection and campaign limits passed focused tests. MKT-006 tracking links and QR codes were completed at `e81efc686beda85dba3ebeec1bfd99a0fbc177be`; unsafe destinations, roles, stale revisions, generated QR decoding and paused-offer routing passed.
 - BI-001 privacy-conscious analytics completed at `bab6dc446c1f1d46167ca57c8865a6b717c1cc28`: allowlisted engagement events, path-only routes, bounded client timestamps, UUID deduplication, global minute throttling, daily 90-day pruning and server-classified campaign/QR opens. Operational reservations, arrivals and redemptions remain sourced from their validated domain records, never client event names.
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
-- The connected GitHub app verified repository-owner identity and admin/write permission. Native Git transport failed at DNS resolution; the authorized connector advanced the existing feature branch with guarded non-force updates. Remote trees match local checkpoints, and draft PR #1 remains open into `develop`. Exact-head hosted checks passed; see `docs/implementation/EVIDENCE.md`. Historical path-only workstation/cache references contain no credentials or private bytes; they remain disclosed as a possible account/path identifier in BLK-010.
-- For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: sponsor runs the documented Codex Cloud browser acceptance and approves owner/legal privacy policy decisions. Independent staging security, provider backup, owner acceptance and physical iPad checks remain separate external gates.
+- GitHub merged PR #1 into `develop`. Earlier synchronization and history evidence remains in the machine-readable registry and BLK-010.
+- Next cloud work is to review the staging Preview PR, confirm the published environment settings and observe the post-merge staging run. PRIV-001 depends on owner/legal approval, and QA-005 still requires privacy and independent staging security qualification.
+- The next RMS engineering task is RMS-01. Start with stable employee identity, atomic per-prefix allocation, retained activated IDs and owner-scoped role capabilities. See the [v0.2.0 engineering summary](docs/specification/0.2.0/README.md).
 
 ## Phase 6 release qualification
 
-- P0 feature freeze is active. No P1 feature work is registered in this phase; see `docs/implementation/FUTURE_BACKLOG.md` for deferred items.
+- P0 qualification remains active for the 0.9.0 candidate. For earlier deferred items, see `docs/implementation/FUTURE_BACKLOG.md` for deferred items.
 - `SEC-001`, `OPS-002`, `TRACE-001`, `REL-001` and `REL-002` are tracked separately. `QA-005` remains in progress because the frozen privacy and staging security gates are not satisfied.
 - Requirement-by-requirement findings: `docs/implementation/TRACEABILITY.md`. Physical iPad procedure: `docs/implementation/IPAD_ACCEPTANCE.md`. Owner decisions: `docs/implementation/OWNER_ACCEPTANCE.md`.

@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.23
+Document version: 0.2.24
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Cloud acceptance follow-up
+
+- Verified the GitHub merge of PR #1 and exact-SHA hosted checks. Added portable cloud setup, cached maintenance, synthetic seed and verification commands.
+- Made the synthetic reservation service window fixture safe to reapply without tripping the overlap guard on its existing IDs.
+- Prepared a health-only Worker Preview with staging-only bindings and a post-CI GitHub staging workflow. Recorded managed credential evidence, v0.2.0 RMS scope and iPad handover.
 
 ### Phase 7 — privacy engineering and cloud handover, 0.9.0 still not qualified
 

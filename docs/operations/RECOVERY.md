@@ -63,3 +63,8 @@ For a code regression, identify the last accepted application artifact by exact 
 ## Remaining gates
 
 Provider-native encrypted backups, scheduled retention, separate backup credentials, hosted restore tests, alerting, production RPO/RTO, physical iPad recovery acceptance, owner approval and production deployment remain open. Local restore evidence must not be used to claim those gates are complete.
+
+
+## Cloud migration inventory
+
+The local candidate applies migrations `0001`–`0023` and seven synthetic fixture files. The staging Preview workflow derives a staging-only D1 migration config from the validated Preview binding. It applies the checked-in schema sequence without fixtures. Use the [Cloudflare handover](../handover/PROVIDER_SETUP.md) for staging evidence and keep production migration and recovery authorization separate.

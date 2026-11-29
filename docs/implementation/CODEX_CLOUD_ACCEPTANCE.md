@@ -1,39 +1,20 @@
-# Codex Cloud sponsor acceptance
+# Codex Cloud acceptance
 
-Document version: 0.1.0
+Document version: 0.2.0
 Updated: 2026-11-29
-State: not run in Codex Cloud
+CLOUD-001: in progress
 
-This browser-only check is for the sponsor after PR #1 is accessible and the Codex Cloud project environment is available. A local clone or GitHub Actions run is not Codex Cloud evidence.
+| Evidence area | Result |
+| --- | --- |
+| Repository | A fresh single-branch clone of GitHub `develop` matched `b7067a03b6e31d7aa54555d2cb60d87b135643ba`. PR #1 was merged. |
+| Cloud runtime | The active saved-configuration task ran Node 24.22.3, npm 11.19.1, Python 3.12.14, Wrangler 4.168.0 and Workerd 2026-11-23 in Asia/Bangkok. Task-local XDG cache, config and Wrangler logging paths were writable. |
+| Cloud test run | The fresh checkout passed locked install, the 12 frozen baseline files, both manifest checks, lint, Worker types, TypeScript, 56 unit tests, all 35 Playwright tests and the application build. Playwright exercised the public, admin and staff routes and synthetic privacy flow through the local Worker. |
+| Browser host | Chromium 159, Firefox 159 and WebKit 27.2 downloaded. After the initial WebKit dependency failure, Debian packages were extracted into the task workspace and the missing libraries added to the WebKit bundle cache. The runtime user lacked root access. Playwright's host-library precheck uses the system linker cache, so the repaired run bypassed that precheck only. WebKit actually launched, rendered and passed its test. Use an image with the system packages installed for repeatable acceptance. |
+| Cloud synthetic recovery | The same checkout verified D1 integrity, 23 applied migrations and byte-for-byte restoration of four local R2 objects. The setup branch also completed two consecutive synthetic seed runs. |
+| Local staging smoke | The proposed Preview worker returned HTTP 200 for `GET /healthz` after local migrations with synthetic bindings. It returned HTTP 404 for public, staff, admin, authentication and non-GET probe requests. |
+| Hosted CI | Engineering 46251452133 and frozen-baseline 46251452109 passed on the merged `develop` SHA above. The staging workflow is proposed on the feature branch and can run only on an eligible `develop` push. |
+| Cloudflare | Account-scoped requests authenticated and confirmed the intended D1 and R2 resources. Wrangler D1 listing also succeeded with the domain-scoped managed secret. Worker `nonna` and its staged Preview await deployment from the reviewed workflow. |
+| Publication | Runtime tooling confirmed an active saved configuration. It reported unrestricted egress and did not show the saved display name, visibility, setup/start text or publishing controls. |
+| Physical iPad | Awaiting hands-on qualification. Browser-engine coverage and viewport simulation establish only cloud browser evidence. |
 
-## Environment setup
-
-Select the `admindeveloper4562/nonna-cafe` repository and the reviewed feature branch. Configure the environment install script as:
-
-```sh
-bash scripts/codex-cloud-setup.sh
-npx playwright install --with-deps chromium firefox webkit
-```
-
-Configure the start skill as:
-
-```sh
-npm run db:migrate:local
-npm run db:fixtures:local
-npm run check
-npm run dev
-```
-
-The pinned Node runtime comes from `.nvmrc`; the script checks Node and npm versions and does not use the workstation's NVM installation. The environment needs package-manager network access for npm and the Playwright browser downloads. Do not add Cloudflare credentials, private-media archive access or production secrets. Publish the environment only for the sponsor's use; share it only after reviewing any environment-owned credentials and connections.
-
-## Acceptance steps
-
-- [ ] Create and publish the environment from the browser; record the environment name and date.
-- [ ] Start a new task from the feature branch and confirm `git status`, branch and SHA.
-- [ ] Confirm runtime versions, `npm ci`, local migration, synthetic fixture setup, `npm run check` and `npm run dev` all complete.
-- [ ] Open the local public site, `/admin/`, and `/staff/`; confirm synthetic data is shown and no production secrets are requested.
-- [ ] Run the privacy owner workflow with synthetic records, including restore reconciliation; confirm no private archive is needed.
-- [ ] Make a small isolated change, inspect the diff, and verify the task can prepare a branch/PR without merging or deployment.
-- [ ] Record actual logs/results and the exact commit SHA. Mark individual unsupported browser tests as unverified instead of skipping them silently.
-
-The documented environment setup, local clean-clone result and GitHub-hosted CI do not substitute for this actual Codex Cloud run.
+See the [current checkpoint](../handover/CURRENT_CHECKPOINT.md) and [browser-only handover](../handover/IPAD_OPERATIONS.md). Confirm the intended published configuration and allowlisted outbound policy before closing CLOUD-001. Keep staging deployment, full application security, privacy policy, physical iPad and production approval evidence separate.
