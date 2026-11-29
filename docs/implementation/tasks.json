@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.28",
+  "registryVersion": "0.2.29",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.10.0",
   "specificationBaseline": "0.1.0",
@@ -1796,7 +1796,8 @@
         "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance.",
         "GitHub develop b7067a03b6e31d7aa54555d2cb60d87b135643ba is merged PR #1. Hosted engineering 46251452133 and frozen-baseline 46251452109 passed there. See CODEX_CLOUD_ACCEPTANCE.md for current runtime evidence and remaining publication checks.",
         "2026-11-29: PR #1 merged to develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; hosted baseline run 46251452109 and engineering run 46251452133 passed. Actual Codex Cloud browser acceptance remains open.",
-        "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate."
+        "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate.",
+        "2026-11-29: fresh NONNA-Development task verified enforced restricted egress: registry.npmjs.org returned HTTP 200 and harmless unlisted example.org was denied HTTP 403; no credentials were sent. GitHub identity and scoped Cloudflare reads returned 200 without printing secrets. Start/setup instructions and reproducible WebKit dependency bundle are documented. CLOUD-001 remains open pending publisher editor confirmation of owner-private visibility and published start/setup values."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -1993,7 +1994,8 @@
         "Preserve the approved enrollment interaction and expiry. Keep production gated on residual-risk review and privileged MFA."
       ],
       "evidence": [
-        "2026-11-29: integrated local candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the composite; implementation remains partial pending enrollment/auth lifecycle requirements."
+        "2026-11-29: integrated local candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the composite; implementation remains partial pending enrollment/auth lifecycle requirements.",
+        "2026-11-29: EMP-002 session boundary and access-revocation slice started on develop daa16f8f99abd68d42791b0ea27f4adb8ad97d82; auth unit test, TypeScript and lint passed. Enrollment, PIN lifecycle and full acceptance remain open."
       ],
       "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications.",
       "verification": {
@@ -2067,7 +2069,7 @@
       "id": "EMP-002",
       "workPackage": "WP-07",
       "title": "Implement protected employee enrollment and PIN lifecycle",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "EMP-001"
       ],
@@ -2084,10 +2086,12 @@
       ],
       "affectedModules": "src/modules/auth; apps/admin; packages/contracts; tests",
       "targetMilestone": "0.10.0",
-      "evidence": [],
+      "evidence": [
+        "2026-11-29: initial local slice enforces a 12-hour absolute session limit, 30-minute idle limit, and revokes linked sessions on employee classification change or suspension/resignation. Focused auth unit test, TypeScript and lint passed. PIN enrollment, failed-attempt lockout, three-session cap and recovery remain open."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
+        "implementation": "partial",
+        "local": "partial",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
@@ -2804,7 +2808,7 @@
       }
     }
   ],
-  "candidateStatus": "Combined local/cloud integration passed npm run check, standalone frozen-baseline verification and isolated synthetic recovery at 86ab2943094c3bbc28ef2748836178c4e62b76d8. The candidate is not yet published or hosted-CI verified. RMS milestones 0.10.0–0.14.0 remain in progress and unqualified; application 0.1.0 remains unreleased.",
+  "candidateStatus": "PR #5 is merged into develop at daa16f8f99abd68d42791b0ea27f4adb8ad97d82. Current local branch starts from this SHA and contains partial EMP-002 session controls. Focused auth unit, TypeScript, lint and WebKit smoke passed; no migration was added. CLOUD-001 remains open for publisher-side setup/visibility confirmation. Staging stopped before writes at the Cloudflare secret guard; no Worker or Preview URL exists. RMS milestone 0.10.0 and application 0.1.0 remain unqualified/unreleased.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2954,15 +2958,17 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/RMS-local-cloud-integration",
-    "commit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
-    "tree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
+    "branch": "feature/RMS-EMP-002-CFG-foundation",
+    "commit": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
+    "tree": "d13aaf8f6c461b0eb5fe61761fe54b1f1291c0b7",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
     "merged": false,
-    "remoteBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
-    "pullRequest": null
+    "remoteBase": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
+    "pullRequest": null,
+    "workingTreeDirty": true,
+    "workingTreeNote": "Uncommitted EMP-002 session-policy code, cloud WebKit helper, and task/status/handover evidence."
   },
   "blockers": [
     {
@@ -3542,21 +3548,21 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.28",
+  "version": "0.2.29",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-11-29",
-    "baseDevelopSha": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
+    "baseDevelopSha": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
     "localSourceCheckpoint": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
     "mergePolicy": "task records unioned by ID; task evidence, requirements, acceptance criteria, work packages, milestones and blockers retained from both histories",
     "pr3": "merged at the time of fetch and inherited; no replay",
-    "integrationBranch": "feature/RMS-local-cloud-integration",
+    "integrationBranch": "feature/RMS-EMP-002-CFG-foundation",
     "taskCountAfterSemanticUnion": 97,
-    "latestQualification": "Local integration 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), npm run verify:baseline and npm run ops:recovery:verify (34 migrations, 8 hashed backup files, 4 local synthetic R2 objects). Hosted CI and PR are pending.",
+    "latestQualification": "Fresh task: auth unit test passed, TypeScript and lint passed, WebKit smoke passed (1); specifications and baseline verification passed. Previous clean-checkout evidence remains separately recorded. Staging stopped before writes at secret guard.",
     "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
     "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
-    "published": false,
-    "pullRequest": null
+    "published": true,
+    "pullRequest": "PR #5 merged"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3602,5 +3608,10 @@
     },
     "hostedCi": "pending",
     "staging": "not run"
+  },
+  "statusSummary": {
+    "complete": 70,
+    "inProgress": 15,
+    "notStarted": 12
   }
 }

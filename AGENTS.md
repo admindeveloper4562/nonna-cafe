@@ -32,3 +32,7 @@ Document version: 0.1.5
 - **npm run verify:specifications** verifies the immutable v0.1.0 baseline using the original verifier and the v0.2.0 sanitized baseline using its manifest.
 - Use available RTK command wrappers when present; repository records, not machine-specific caches or context tooling, are the persistent project memory.
 - Do not treat a successful local build as owner acceptance, a production release, or proof that external facts and rights are approved.
+
+## Current task handoff — 2026-11-29
+
+The current cloud task starts from `develop` SHA `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. PR #2/#3 are integrated; PR #5 introduced RMS migrations 0024–0034. CLOUD-001 remains open pending publisher-side confirmation of owner-private visibility and published setup/start values, although this task observed restricted egress and verified the documented allowed/unlisted destination behavior. For Debian 13 x86_64 images without system package installation, use `scripts/cloud-webkit-bundle-deps.sh` and the focused WebKit smoke instructions in `docs/handover/CODEX_CLOUD.md`. Staging workflow credentials were unavailable at the secret guard, so no migration or deployment occurred; do not create duplicate resources. Current RMS work is partial EMP-002 session boundaries and revocation. Continue PIN enrollment/rate limits/three-session cap, then CFG-001/CFG-002. See `docs/handover/CURRENT_CHECKPOINT.md` for exact status and next step.

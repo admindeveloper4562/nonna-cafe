@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.28
+Document version: 0.2.29
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
 Target milestone: 0.10.0 (implementation in progress; not qualified)
@@ -9,9 +9,9 @@ Updated: 2026-11-29
 
 ## Current state
 
-Fetched GitHub `develop` is `4df8f93bcb091b990b8d466ea84380cb3b55031f`, including merged PR #2 cloud acceptance and PR #3 terminal-status privacy correction. The earlier PR #1 hosted engineering and frozen-baseline runs 46251452133 and 46251452109 passed on their exact merge SHA. The current local integration branch is based on this `develop` checkpoint; its synchronization PR and hosted checks are pending. The cloud handover and isolated health-only staging Preview configuration are inherited. Local milestones 0.2.0–0.8.0 remain qualified. The 0.9.0 candidate remains unqualified; milestones 0.10.0–0.14.0 are in progress but not qualified.
+Fetched GitHub `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`, including merged PRs #2, #3 and RMS PR #5. PR #2 and #3 are integrated. PR #5 adds the sanitized v0.2.0 baseline and migrations 0024–0034. The current local feature branch starts at this exact develop SHA and contains a partial RMS-01 session-security slice. CLOUD-001 remains open pending owner-private publisher/editor confirmation. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified.
 
-The local RMS source checkpoint `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330` contains migrations 0024–0034 and implementation slices for employee roster/ID history, revisioned settings, zones/tables, dining sessions, permanent occupied-session QR ordering, shared orders, kitchen/beverage routing, fulfillment and cleaning guards. These slices are being integrated and requalified; no 0.10.0–0.14.0 milestone is claimed. PR #3 is merged upstream and is inherited rather than replayed.
+The published RMS implementation is integrated in develop through PR #5. Current work adds a 12-hour maximum session age, 30-minute inactivity expiry, and session revocation on employee classification or access-status changes. PIN setup, lockout, three-session cap, and complete operational CMS/readiness remain open.
 
 The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
@@ -46,8 +46,14 @@ Local routes are available through `npm run dev` at `http://127.0.0.1:5173/`, `/
 The [cloud acceptance record](docs/implementation/CODEX_CLOUD_ACCEPTANCE.md) records live Codex Cloud execution and remaining publication checks. The [current handover](docs/handover/CURRENT_CHECKPOINT.md) and [local/cloud protocol](docs/handover/LOCAL_CLOUD_SYNC.md) record synchronization and task ownership. The [sanitized effective specification](docs/baseline/0.2.0/INDEX.md) supplements the immutable v0.1.0 baseline.
 
 
-## Phase 8 integration candidate — local verification passed
+## RMS integration evidence
 
-Local integration checkpoint `86ab2943094c3bbc28ef2748836178c4e62b76d8` combines fetched `develop` `4df8f93bcb091b990b8d466ea84380cb3b55031f` with RMS source `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`. The full `npm run check` passed (60 unit tests, 43 browser tests and build); standalone frozen-baseline verification and isolated recovery verification also passed. The recovery drill applied 34 migrations to synthetic local D1 and verified synthetic R2. Exact details are in [EVIDENCE.md](docs/implementation/EVIDENCE.md#phase-8-localcloud-rms-synchronization--locally-verified-publication-pending).
+The earlier integration candidate `86ab2943094c3bbc28ef2748836178c4e62b76d8` combined the then-current `develop` with RMS source and passed a local composite of 60 unit tests, 43 browser tests and build. It was published through PR #5 and merged into develop as `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. Hosted PR/merge quality and baseline checks passed; staging deployment stopped before writes at the Cloudflare secret guard. No production resource was changed. Full milestone 0.10.0 RMS qualification remains open.
 
-The candidate is still local: synchronization PR and hosted checks have not run. The registry contains 97 unique tasks: 70 complete, 14 in progress, 13 not started. RMS milestone work remains incomplete and unqualified. Application 0.1.0 remains unreleased. No remote D1/R2, staging deployment or production resource was changed by this local qualification.
+
+## Current task evidence — 2026-11-29
+
+- Cloud environment egress restriction was observed active: `registry.npmjs.org` returned HTTP 200; harmless unlisted `example.org` was blocked with HTTP 403. No credentials were sent. GitHub identity and scoped Cloudflare reads succeeded without displaying credentials. CLOUD-001 remains open pending verification in the publisher UI of owner-private visibility and the published setup/start values.
+- PR #2 and #3 are merged; PR #5 is merged as `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. The staging workflow could not read its Cloudflare token/account ID and stopped at the secret guard before writes. No staging Worker or Preview URL exists; the staging database has 34 pending migrations. No production resources were changed.
+- This task ran one focused auth unit test, TypeScript generation/check, lint, specification verification (12 frozen v0.1.0 and 14 sanitized v0.2.0 documents), and standalone frozen-baseline verification. The preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-restored R2 objects, lint, TypeScript and application build; this entire suite was not repeated. A reproducible WebKit dependency bundle was exercised with the WebKit cross-browser test passing.
+- RMS-01/EMP-002 has partial local changes. RMS-02 reuses the existing revisioned settings model but still lacks the complete operational category/readiness workflow. Next task: implement protected employee PIN enrollment, rate limits and the three-session policy, then add focused tests; continue CFG-001/CFG-002 afterward.
