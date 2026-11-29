@@ -440,6 +440,54 @@
 .admin-user-list select { width: 100%; min-height: 2.65rem; padding: .5rem .6rem; border: 1px solid rgb(38 59 42 / 24%); border-radius: 0; color: #263b2a; background: #fffdf8; font: inherit; }
 .admin-user-list .admin-form-actions { align-items: stretch; }
 
+.admin-employee-management { display: grid; gap: 1rem; }
+.admin-employee-management .admin-panel { padding: 1rem; border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
+.admin-employee-form { display: grid; gap: .8rem; }
+.admin-employee-form h2 { margin: 0; font: 500 1.25rem/1.2 "Cormorant Garamond", serif; }
+.admin-employee-notes { display: grid; gap: .35rem; margin: .75rem 0; }
+.admin-employee-notes textarea { min-height: 5rem; padding: .65rem; border: 1px solid rgb(38 59 42 / 24%); background: #fffdf8; color: #263b2a; font: inherit; }
+.admin-employee-list { display: grid; gap: .65rem; }
+.admin-employee-card { border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
+.admin-employee-card > summary { min-height: 3.5rem; padding: .7rem 1rem; cursor: pointer; list-style-position: inside; }
+.admin-employee-card > summary span { display: inline-grid; gap: .2rem; margin-left: .35rem; vertical-align: middle; }
+.admin-employee-card > summary small { color: #596451; }
+.admin-employee-edit { padding: 0 1rem 1rem; }
+.admin-employee-edit .admin-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-employee-history { margin: .8rem 0 0; padding-left: 1.4rem; }
+.admin-employee-history li { padding: .2rem 0; }
+
+.admin-zone-management { display: grid; gap: 1rem; }
+.admin-zone-create, .admin-zone-edit, .admin-zone-table-create, .admin-zone-table-list form, .admin-compatibility form { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); align-items: end; gap: .7rem; padding: 1rem; border: 1px solid rgb(38 59 42 / 14%); background: #fffdf8; }
+.admin-zone-create h2, .admin-zone-table-create h3, .admin-compatibility h2 { grid-column: 1 / -1; margin: 0; color: #263b2a; font: 500 1.2rem/1.25 "Noto Serif Thai", Georgia, serif; }
+.admin-zone-management label { display: grid; min-width: 0; gap: .3rem; color: #596451; font-size: .72rem; font-weight: 600; }
+.admin-zone-management input { min-height: 2.7rem; width: 100%; padding: .5rem .6rem; border: 1px solid rgb(38 59 42 / 24%); color: #263b2a; background: #fff; font: inherit; }
+.admin-zone-management button { min-height: 2.8rem; padding: .55rem .85rem; border: 1px solid #263b2a; color: #fff; background: #263b2a; font: inherit; font-size: .76rem; font-weight: 700; }
+.admin-zone-management button:disabled { cursor: wait; opacity: .55; }
+.admin-zone-list { display: grid; gap: 1rem; }
+.admin-zone-card { display: grid; gap: .8rem; padding: 1rem; border: 1px solid rgb(38 59 42 / 16%); background: #f4eddf; }
+.admin-zone-card > header { display: flex; justify-content: space-between; gap: .8rem; }
+.admin-zone-card h2 { margin: .1rem 0; font: 500 1.4rem/1.2 "Noto Serif Thai", Georgia, serif; }
+.admin-zone-card > header p:last-child, .admin-compatibility > p { margin: .2rem 0; color: #596451; font-size: .76rem; }
+.admin-zone-checkbox { display: flex !important; align-items: center; gap: .45rem !important; }
+.admin-zone-checkbox input { width: 1.2rem; min-height: 1.2rem; accent-color: #52602e; }
+.admin-floor-map { position: relative; min-height: 18rem; overflow: hidden; border: 1px solid rgb(38 59 42 / 18%); background: repeating-linear-gradient(0deg, transparent 0 39px, rgb(38 59 42 / 5%) 40px), repeating-linear-gradient(90deg, transparent 0 39px, rgb(38 59 42 / 5%) 40px), #fffdf8; }
+.admin-floor-table { position: absolute; display: grid; min-width: 4.8rem; min-height: 3.2rem; place-content: center; padding: .25rem; transform: translate(-50%, -50%); border: 2px solid #82934e; border-radius: 1rem; color: #263b2a; background: #edf1df; text-align: center; font-size: .7rem; font-weight: 700; }
+.admin-floor-table small { color: #596451; font-size: .6rem; font-weight: 500; }
+.admin-zone-table-list { display: grid; gap: .5rem; }
+.admin-zone-table-list form { grid-template-columns: minmax(6rem, 1.2fr) repeat(3, minmax(4.5rem, .65fr)) auto; padding: .7rem; }
+.admin-zone-table-list span { align-self: center; color: #596451; font-size: .7rem; }
+.admin-compatibility { display: grid; gap: .6rem; padding: 1rem; border: 1px solid rgb(38 59 42 / 14%); background: #fffdf8; }
+.admin-compatibility ul { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.admin-compatibility li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid rgb(38 59 42 / 9%); font-size: .75rem; }
+
+@media (max-width: 700px) {
+  .admin-employee-edit .admin-form-grid { grid-template-columns: 1fr; }
+  .admin-employee-management .admin-section-title { align-items: stretch; flex-direction: column; }
+  .admin-zone-table-list form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-zone-card > header { align-items: flex-start; }
+  .admin-floor-map { min-height: 14rem; }
+}
+
 @media (max-width: 820px) {
   .admin-feedback-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-user-list > article { grid-template-columns: repeat(2, minmax(0, 1fr)); }

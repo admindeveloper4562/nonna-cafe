@@ -1,0 +1,93 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function login(page: Page, userId: string) {
+  return page.evaluate(async (id) => {
+    const response = await fetch("/api/v1/auth/dev/session", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: id }),
+    });
+    return { status: response.status, body: await response.json() as { csrfToken?: string } };
+  }, userId);
+}
+
+test("manager manages scoped roster while owner controls privileged classifications and ID history", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/admin/");
+  const manager = await login(page, "dev-manager");
+  expect(manager.status).toBe(201);
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Employees" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "พนักงาน" })).toBeVisible();
+  const createForm = page.locator("form.admin-employee-form");
+  await createForm.getByLabel("ชื่อ-นามสกุล").fill("Synthetic Receptionist");
+  await createForm.getByLabel("อีเมล").fill("synthetic.receptionist@nonna.test");
+  await createForm.getByLabel("ตำแหน่ง").fill("Reception");
+  await createForm.getByRole("button", { name: "เพิ่มในทะเบียน" }).click();
+  await expect(page.getByRole("status")).toContainText("R002");
+
+  const managerRequests = await page.evaluate(async ({ csrf }) => {
+    const response = await fetch("/api/v1/admin/employees", { headers: { Accept: "application/json" } });
+    const list = await response.json() as { employees: Array<{ id: string; employeeId: string; revision: number; classification: string }> };
+    const forbidden = await fetch("/api/v1/admin/employees", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ classification: "M", fullName: "Not Allowed", nickname: null, email: "manager.create@nonna.test", phone: null, position: "Manager", employmentStartedOn: null, internalNotes: null, employmentStatus: "active" }),
+    });
+    return { status: response.status, employees: list.employees, forbidden: forbidden.status };
+  }, { csrf: manager.body.csrfToken! });
+  expect(managerRequests).toMatchObject({ status: 200, forbidden: 403 });
+  const receptionist = managerRequests.employees.find((employee) => employee.employeeId === "R002")!;
+  expect(managerRequests.employees.map((employee) => employee.employeeId)).toContain("S001");
+  const concurrent = await page.evaluate(async ({ csrf }) => {
+    const inputs = ["one", "two"].map((suffix) => ({
+      classification: "R", fullName: `Synthetic Roster ${suffix}`, nickname: null,
+      email: `synthetic.roster.${suffix}@nonna.test`, phone: null, position: "Reception",
+      employmentStartedOn: null, internalNotes: null, employmentStatus: "active",
+    }));
+    const send = async (input: typeof inputs[number]) => {
+      const response = await fetch("/api/v1/admin/employees", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(input),
+      });
+      return { status: response.status, input, body: await response.json() as { employeeId?: string } };
+    };
+    const initial = await Promise.all(inputs.map(send));
+    const retried = await Promise.all(initial.filter((result) => result.status === 409).map(({ input }) => send(input)));
+    return [...initial.filter((result) => result.status === 201), ...retried].map((result) => ({ status: result.status, employeeId: result.body.employeeId }));
+  }, { csrf: manager.body.csrfToken! });
+  expect(concurrent).toHaveLength(2);
+  expect(concurrent.every((result) => result.status === 201)).toBe(true);
+  expect(new Set(concurrent.map((result) => result.employeeId)).size).toBe(2);
+
+  const owner = await login(page, "dev-owner");
+  expect(owner.status).toBe(201);
+  const ownerRequests = await page.evaluate(async ({ csrf, id, revision }) => {
+    const change = await fetch(`/api/v1/admin/employees/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ classification: "C", fullName: "Synthetic Receptionist", nickname: null, email: "synthetic.receptionist@nonna.test", phone: null, position: "Reception", employmentStartedOn: null, internalNotes: null, employmentStatus: "vacation_leave", expectedRevision: revision }),
+    });
+    const stale = await fetch(`/api/v1/admin/employees/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ classification: "C", fullName: "Synthetic Receptionist", nickname: null, email: "synthetic.receptionist@nonna.test", phone: null, position: "Reception", employmentStartedOn: null, internalNotes: null, employmentStatus: "vacation_leave", expectedRevision: revision }),
+    });
+    const history = await fetch(`/api/v1/admin/employees/${id}/history`).then((response) => response.json()) as { history: Array<{ displayId: string; retiredAt: string | null }> };
+    const list = await fetch("/api/v1/admin/employees").then((response) => response.json()) as { employees: Array<{ id: string; employeeId: string; classification: string; employmentStatus: string; accessStatus: string; revision: number }> };
+    const managerRecord = await fetch("/api/v1/admin/employees", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ classification: "M", fullName: "Synthetic Manager Record", nickname: null, email: "synthetic.manager.record@nonna.test", phone: null, position: "Manager", employmentStartedOn: null, internalNotes: null, employmentStatus: "active" }),
+    });
+    return { change: change.status, changed: await change.json(), stale: stale.status, history: history.history, employee: list.employees.find((row) => row.id === id), managerRecord: await managerRecord.json() as { id: string; employeeId: string } };
+  }, { csrf: owner.body.csrfToken!, id: receptionist.id, revision: receptionist.revision });
+  expect(ownerRequests.change).toBe(200);
+  expect(ownerRequests.changed).toMatchObject({ employeeId: "C002", revision: 2 });
+  expect(ownerRequests.stale).toBe(409);
+  expect(ownerRequests.history).toHaveLength(2);
+  expect(ownerRequests.history.find((entry) => entry.displayId === "R002")?.retiredAt).toBeTruthy();
+  expect(ownerRequests.employee).toMatchObject({ employeeId: "C002", classification: "C", employmentStatus: "vacation_leave", accessStatus: "not_provisioned" });
+
+  const nextManager = await login(page, "dev-manager");
+  expect(nextManager.status).toBe(201);
+  const outsideScope = await page.evaluate(async ({ id }) => {
+    const response = await fetch(`/api/v1/admin/employees/${id}/history`);
+    return response.status;
+  }, { id: ownerRequests.managerRecord.id });
+  expect(outsideScope).toBe(404);
+});

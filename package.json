@@ -14,17 +14,18 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "verify:baseline": "python3 scripts/verify-baseline.py",
+    "verify:specifications": "python3 scripts/verify-specifications.py",
     "validate:release-manifest": "node scripts/validate-release-manifest.mjs",
     "ops:recovery:verify": "python3 scripts/verify-local-recovery.py",
     "setup:cloud": "bash scripts/codex-cloud-setup.sh",
     "visual:capture": "node scripts/capture-visual-review.mjs",
     "worker:types": "node -e \"require('node:fs').mkdirSync('.local',{recursive:true})\" && wrangler types .local/worker-configuration.d.ts",
     "db:migrate:local": "wrangler d1 migrations apply nonna-local --local",
-    "db:fixtures:local": "wrangler d1 execute nonna-local --local --file=migrations/fixtures/0001-synthetic.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0002-synthetic-menu.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0003-selected-media.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0004-synthetic-reservations.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0005-synthetic-analytics-funnel.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0006-synthetic-privacy.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0007-synthetic-expired-privacy.sql",
+    "db:fixtures:local": "wrangler d1 execute nonna-local --local --file=migrations/fixtures/0001-synthetic.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0002-synthetic-menu.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0003-selected-media.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0004-synthetic-reservations.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0005-synthetic-analytics-funnel.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0006-synthetic-privacy.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0007-synthetic-expired-privacy.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0008-synthetic-employees.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0009-synthetic-menu-routing.sql && wrangler d1 execute nonna-local --local --file=migrations/fixtures/0010-synthetic-rms-operators.sql",
     "media:manifest": "node scripts/generate-public-media-manifest.mjs",
     "media:manifest:check": "node scripts/generate-public-media-manifest.mjs --check",
     "media:import": "npm run media:manifest && python3 scripts/import-media.py",
-    "check": "npm run verify:baseline && npm run validate:release-manifest && npm run media:manifest:check && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
+    "check": "npm run verify:specifications && npm run validate:release-manifest && npm run media:manifest:check && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
   },
   "repository": {
     "type": "git",

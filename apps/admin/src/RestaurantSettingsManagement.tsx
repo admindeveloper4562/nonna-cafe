@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { AdminRestaurantSettings, AdminSession, RestaurantSettings } from "../../../packages/contracts/src";
-import { getAdminRestaurantSettings, saveRestaurantSettingsDraft, transitionRestaurantSettings } from "../../../src/client/business-settings-api";
+import { getAdminSettings, patchAdminSettings, transitionRestaurantSettings } from "../../../src/client/business-settings-api";
 
 const weekdays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
 export function RestaurantSettingsManagement({ session }: { session: AdminSession }) {
+  const owner = session.user.role === "owner";
   const [data, setData] = useState<AdminRestaurantSettings | null>(null);
   const [form, setForm] = useState<RestaurantSettings>(emptySettings());
   const [loading, setLoading] = useState(true);
@@ -15,13 +16,13 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   async function reload() {
     setLoading(true); setError("");
     try {
-      const result = await getAdminRestaurantSettings();
+      const result = await getAdminSettings();
       setData(result);
       setForm(result.latest?.settings ?? result.current?.settings ?? emptySettings());
     } catch { setError("โหลดการตั้งค่าไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
     finally { setLoading(false); }
   }
-  useEffect(() => { let active = true; void getAdminRestaurantSettings().then((result) => {
+  useEffect(() => { let active = true; void getAdminSettings().then((result) => {
     if (active) { setData(result); setForm(result.latest?.settings ?? result.current?.settings ?? emptySettings()); setLoading(false); }
   }).catch(() => { if (active) { setError("โหลดการตั้งค่าไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); setLoading(false); } });
   return () => { active = false; }; }, []);
@@ -34,13 +35,20 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
     if (!data) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await saveRestaurantSettingsDraft(data.latestRevision, form, session.csrfToken);
-      await reload(); setNotice(`บันทึก revision ${String((result as { revision?: number }).revision ?? "ใหม่")} เป็นร่างแล้ว`);
+      const patch = owner ? form : {
+        displayNameTh: form.displayNameTh, displayNameEn: form.displayNameEn, phone: form.phone,
+        email: form.email, addressTh: form.addressTh, addressEn: form.addressEn,
+        directionsUrl: form.directionsUrl, openingHours: form.openingHours,
+        enabledLanguages: form.enabledLanguages, orderingDeviceLimit: form.orderingDeviceLimit,
+        reservationRequestsEnabled: form.reservationRequestsEnabled,
+      };
+      const result = await patchAdminSettings(data.latestRevision, patch, session.csrfToken);
+      await reload(); setNotice(`บันทึก revision ${String(result.revision)} เป็นร่างแล้ว`);
     } catch { setError("บันทึกไม่ได้ ตรวจเวลาเปิดปิด ลิงก์ HTTPS และ revision ล่าสุด"); }
     finally { setBusy(false); }
   }
   async function transition(action: "approve" | "publish") {
-    if (!data?.latest) return;
+    if (!owner || !data?.latest) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await transitionRestaurantSettings(data.latest.revision, action, data.latest.revision, session.csrfToken);
@@ -50,10 +58,10 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   }
 
   return <section className="admin-view admin-business-settings">
-    <header className="admin-page-heading"><p className="admin-kicker">ตั้งค่าธุรกิจ · เจ้าของเท่านั้น</p><h1>ข้อมูลร้านและนโยบาย</h1><p>เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ใช้กับสภาพแวดล้อมพัฒนาในเครื่องเท่านั้น</p></header>
+    <header className="admin-page-heading"><p className="admin-kicker">ตั้งค่าธุรกิจ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p><h1>ข้อมูลร้านและนโยบาย</h1><p>{owner ? "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ใช้กับสภาพแวดล้อมพัฒนาในเครื่องเท่านั้น" : "ผู้จัดการแก้ไขข้อมูลติดต่อ เวลาเปิดบริการ และภาษาที่ใช้ได้ การเปลี่ยนแปลงจะรอเจ้าของตรวจทานก่อนเผยแพร่"}</p></header>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !data ? <p className="admin-inline-loading" role="status">กำลังโหลด revision…</p> : <>
-      <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">ข้อมูลสังเคราะห์ · local only</span></div>
+      <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">ข้อมูลสังเคราะห์ · local only</span>{data.redacted && <span>ซ่อนข้อมูลระดับเจ้าของ</span>}</div>
       <form className="admin-settings-form" onSubmit={(event) => void save(event)}>
         <fieldset><legend>ชื่อและการติดต่อ</legend><div className="admin-form-grid">
           <TextField label="ชื่อภาษาไทย" value={form.displayNameTh} onChange={(value) => setField("displayNameTh", value)} />
@@ -63,27 +71,28 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
           <TextField label="ที่อยู่ภาษาไทย" value={form.addressTh} onChange={(value) => setField("addressTh", value)} />
           <TextField label="ที่อยู่ภาษาอังกฤษ" value={form.addressEn} onChange={(value) => setField("addressEn", value)} />
           <TextField label="ลิงก์แผนที่ / เส้นทาง (HTTPS)" value={form.directionsUrl} onChange={(value) => setField("directionsUrl", value)} />
-          <TextField label="ผู้ติดต่อด้านความเป็นส่วนตัว" value={form.privacyContact} onChange={(value) => setField("privacyContact", value)} />
-          <TextField label="ลิงก์ประกาศความเป็นส่วนตัว (HTTPS)" value={form.privacyNoticeUrl} onChange={(value) => setField("privacyNoticeUrl", value)} />
+          {owner && <TextField label="ผู้ติดต่อด้านความเป็นส่วนตัว" value={form.privacyContact} onChange={(value) => setField("privacyContact", value)} />}
+          {owner && <TextField label="ลิงก์ประกาศความเป็นส่วนตัว (HTTPS)" value={form.privacyNoticeUrl} onChange={(value) => setField("privacyNoticeUrl", value)} />}
         </div></fieldset>
         <fieldset><legend>เวลาเปิดบริการ · ยังไม่ถือเป็นข้อมูลจริงจนกว่าจะตรวจทาน</legend><div className="admin-settings-hours">{form.openingHours.map((day) => <div key={day.weekday}>
           <strong>{weekdays[day.weekday]}</strong><select aria-label={`สถานะ ${weekdays[day.weekday]}`} value={day.status} onChange={(event) => setField("openingHours", form.openingHours.map((item) => item.weekday !== day.weekday ? item : { weekday: item.weekday, status: event.target.value as typeof item.status, opensAt: null, closesAt: null }))}>
             <option value="unknown">ยังไม่ทราบ</option><option value="closed">ปิด</option><option value="open">เปิด</option>
           </select>{day.status === "open" && <><input aria-label={`เวลาเปิด ${weekdays[day.weekday]}`} type="time" value={day.opensAt ?? ""} onChange={(event) => setField("openingHours", form.openingHours.map((item) => item.weekday === day.weekday ? { ...item, opensAt: event.target.value || null } : item))} /><input aria-label={`เวลาปิด ${weekdays[day.weekday]}`} type="time" value={day.closesAt ?? ""} onChange={(event) => setField("openingHours", form.openingHours.map((item) => item.weekday === day.weekday ? { ...item, closesAt: event.target.value || null } : item))} /></>}
         </div>)}</div></fieldset>
-        <fieldset><legend>ช่องทางสังคม · HTTPS</legend><div className="admin-form-grid">
+        {owner && <fieldset><legend>ช่องทางสังคม · HTTPS</legend><div className="admin-form-grid">
           {(["facebook", "instagram", "tiktok", "line"] as const).map((key) => <TextField key={key} label={key} value={form.socialLinks[key]} onChange={(value) => setField("socialLinks", { ...form.socialLinks, [key]: value })} />)}
-        </div></fieldset>
+        </div></fieldset>}
+        <fieldset><legend>การสั่งอาหารผ่าน QR · synthetic local</legend><label>จำนวนอุปกรณ์ต่อเซสชัน<input aria-label="จำนวนอุปกรณ์ต่อเซสชัน" type="number" min="1" max="100" value={form.orderingDeviceLimit} onChange={(event) => setField("orderingDeviceLimit", Number(event.target.value))} /></label><p className="admin-form-warning">ค่าเริ่มต้น 20 เครื่อง ใช้กับการทดสอบในเครื่องเท่านั้น การสแกน QR ที่คัดลอกยังเป็นความเสี่ยงที่ต้องตรวจสอบก่อนใช้จริง</p></fieldset>
         <fieldset><legend>ภาษาและการเปิดใช้</legend><div className="admin-checkbox-row">
           <label><input type="checkbox" checked disabled />ภาษาไทย</label>
           <label><input type="checkbox" checked={form.enabledLanguages.includes("en")} onChange={(event) => setField("enabledLanguages", event.target.checked ? ["th", "en"] : ["th"])} />ภาษาอังกฤษ</label>
           <label><input type="checkbox" checked={form.reservationRequestsEnabled} onChange={(event) => setField("reservationRequestsEnabled", event.target.checked)} />รับคำขอสำรองที่นั่งใน local</label>
-          <label><input type="checkbox" checked={form.emailNotificationsEnabled} onChange={(event) => setField("emailNotificationsEnabled", event.target.checked)} />อีเมล</label>
-          <label><input type="checkbox" checked={form.lineNotificationsEnabled} onChange={(event) => setField("lineNotificationsEnabled", event.target.checked)} />LINE</label>
+          {owner && <label><input type="checkbox" checked={form.emailNotificationsEnabled} onChange={(event) => setField("emailNotificationsEnabled", event.target.checked)} />อีเมล</label>}
+          {owner && <label><input type="checkbox" checked={form.lineNotificationsEnabled} onChange={(event) => setField("lineNotificationsEnabled", event.target.checked)} />LINE</label>}
         </div><p className="admin-form-warning">อีเมลและ LINE ยังไม่มีผู้ให้บริการที่อนุมัติ จึงเผยแพร่การเปิดใช้ไม่ได้ · ภาษาเยอรมันและจีนยังไม่เปิด</p></fieldset>
         <div className="admin-form-actions"><button className="admin-primary-button" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่าง revision ใหม่"}</button>
-          {data.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
-          {data.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
+          {owner && data.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
+          {owner && data.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
         </div>
       </form>
     </>}
@@ -99,7 +108,7 @@ function emptySettings(): RestaurantSettings {
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
     directionsUrl: null, openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown" as const, opensAt: null, closesAt: null })),
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"],
-    reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
+    orderingDeviceLimit: 20, reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
     privacyContact: null, privacyNoticeUrl: null,
   };
 }

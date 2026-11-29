@@ -28,6 +28,7 @@ export const PublicMenuItemSchema = z.object({
   allergenNote: z.string().nullable(),
   priceSatang: z.number().int().nonnegative(),
   currency: z.literal("THB"),
+  orderable: z.boolean(),
   available: z.boolean(),
   soldOut: z.boolean(),
   imageId: z.string().nullable(),

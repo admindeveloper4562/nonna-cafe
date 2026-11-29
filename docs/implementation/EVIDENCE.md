@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.25
+Document version: 0.2.27
 Updated: 2026-11-29
 
 ## Phase 5 local 0.7.0 and BI-005–007 verification
@@ -218,4 +218,12 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - Repository visibility is public, repository access is owner/admin/write, `develop` remains at frozen baseline `a51150f149b158ae857364906bae95f30040082e`, and the existing draft PR #1 targets `develop`. The remote feature head is `c5e206be1f0146ff7c1b2237baf425c9c6483338`; its tree hash `b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8` exactly matches local docs commit `a356263eac6c771e898c3b5a8377d8b52d392f70`. The source code checkpoint remains `22164048dc1868a73a89736faabee25de9fa6f2a`.
 - On that exact remote SHA, push engineering run [46226487287](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226487287), push baseline run [46226487307](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226487307), PR engineering run [46226492065](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226492065), and PR baseline run [46226492107](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226492107) all completed successfully. Engineering checked `npm ci`, `npm audit --audit-level=high`, browser installation, `npm run check` and synthetic recovery. The baseline job verified frozen checksums and PR immutability.
 - The public source review for this unchanged tree found no secrets, customer records, local databases, private media bytes or media archive; path-only historical references remain disclosed in BLK-010. The existing private Git bundle remains locally retained and verified. GitHub synchronization is complete; actual Codex Cloud browser acceptance remains unverified. No Cloudflare resources were created.
-- PR #1 remains a draft at [the existing review](https://github.com/admindeveloper4562/nonna-cafe/pull/1). Candidate 0.9.0 remains unqualified pending owner/legal policy, independent staging security and actual Codex Cloud acceptance.
+
+## Phase 8 local/cloud RMS synchronization — locally verified, publication pending
+
+- Integration commit `86ab2943094c3bbc28ef2748836178c4e62b76d8`, tree `fe0823aea888b26841e9c3b81c81336d974c71b9`, has parents `4df8f93bcb091b990b8d466ea84380cb3b55031f` (`develop`) and `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330` (preserved RMS source). PRs #1–#3 are merged; the PR #3 terminal-status retention correction is inherited.
+- `npm run check` exited 0 on this exact commit. It verified the 12-document frozen v0.1.0 baseline and 14-document sanitized v0.2.0 baseline, release/media manifests, lint, Worker type generation, TypeScript, 60 Vitest cases across 22 files, 43/43 Playwright tests, and the production build. The first combined browser run caught synthetic account state leakage; `tests/e2e/users.spec.ts` now restores fixture roles/status and the full rerun passed.
+- `npm run verify:baseline` exited 0 independently. `npm run ops:recovery:verify` exited 0 using local synthetic Miniflare D1/R2 only: 34 migrations, 8 hashed backup files, 4 synthetic R2 objects and D1 integrity checks passed. Evidence SHA-256: `fd2a5ffee346655457e7cff5a516df05657b5515fe80739d9bb2d9706cfd6a00`; evidence remains in ignored `.local/` data.
+- Migration inventory is 0001–0034. A disposable SQLite compatibility upgrade from 0023 to 0034 and foreign-key check passed; this is not a substitute for a D1-specific upgrade test. No remote database was migrated.
+- The integrated code includes the RMS slices itemized in `tasks.json`: employee roster/ID history, configuration permissions, zones/tables, dining sessions and movement, permanent QR session resolution, shared order creation, kitchen/beverage queues, fulfillment and cleaning guards. Tasks with remaining acceptance criteria stay in progress; 0.10.0–0.14.0 are not qualified.
+- Publication review found 104 changed text paths and no binary payloads or credential-like values; frozen `docs/baseline/0.1.0/` is unchanged. The public GitHub branch/PR and hosted checks for this candidate remain pending. A later merge to `develop` triggers the protected staging-only D1 migration and health Preview workflow; production is not authorized.
