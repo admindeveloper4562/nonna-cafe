@@ -1,7 +1,7 @@
 # D1 migration inventory
 
 Document version: 0.1.0
-Updated: 2026-11-29
+Updated: 2026-11-30
 
 The repository contains 34 additive SQL migrations numbered consecutively from 0001 through 0034. Migrations 0001–0023 are the existing public platform, marketing, reservation and privacy history. Migrations 0024–0034 are merged RMS additions in `develop`. The E2E harness applies the full ordered set to an isolated synthetic D1 database. Read-only staging inventory reports 0001–0034 pending; no remote database migration has been applied. Upgrade-from-0023 SQLite compatibility evidence is not D1-specific qualification.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.30
+Document version: 0.2.31
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
@@ -15,7 +15,11 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 
 - PR #5 merged the RMS source into `develop` at `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`; hosted quality and frozen-specification verification passed on the merge commit.
 - The restricted environment status is current and enforced; allowlisted npm access, blocked unlisted egress and scoped GitHub/Cloudflare reads were verified without printing credential values.
-- The staging gate passed, but deployment stopped before migrations or Worker creation because GitHub Actions received empty Cloudflare values. Read-only staging inventory still reports migrations 0001–0034 pending; no NONNA Worker or Preview exists.
+- The staging gate passed, but deployment stopped before migrations or Worker creation because GitHub Actions received empty Cloudflare values. Fresh read-only staging inventory confirms all 34 migrations pending, all three staging R2 buckets present, and no `nonna` Worker script or Preview URL. The configured D1 ID matches the existing staging database.
+- Reusable Cloud setup was exercised with a passing preflight and a local `npm run dev` HTTP 200. Owner-private publication and exact editor setup/start values remain publisher-side checks.
+- Added focused tests for the preserved 12-hour/30-minute employee-session boundaries and activity refresh; 4 auth unit tests passed with targeted lint and TypeScript checks.
+- Replayed the WebKit dependency workaround after isolating task-local apt state and disabling host cleanup hooks; one focused WebKit cross-browser test passed.
+- CLOUD-001 remains open: exact-head CI, protected staging Preview evidence, and publisher-side confirmation of owner-private visibility and published setup/start values are pending.
 - Continued milestone 0.10.0 work from the actual merged source. No production resource or provider service was modified.
 
 ### Phase 8 local/cloud RMS synchronization

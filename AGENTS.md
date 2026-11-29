@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.6
+Document version: 0.1.7
 
 ## Authority and scope
 
@@ -42,4 +42,4 @@ Document version: 0.1.6
 
 ## Current task handoff — 2026-11-30
 
-Latest integrated `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. Preserve unpublished employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` in the existing PR #4 branch. The PR's previous head passed engineering and frozen-baseline checks. This task adds explicit named staging secret forwarding to its reusable workflow call; keep `environment: staging`, the branch gate, presence-only diagnostics and pre-write credential guard. Do not call staging fixed until the post-merge deployment verifies the credentials and Preview smoke. See `docs/handover/CURRENT_CHECKPOINT.md`.
+Latest integrated `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. The cloud-only candidate is `feature/CLOUD-001-postmerge-followup` at local checkpoint `51c15984410c7b419085a7a7c84503600a2f1cda`; it preserves employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` as ancestors in existing PR #4. The candidate explicitly forwards only the two staging Cloudflare secrets to its reusable workflow, retains `environment: staging` and the develop gate, and prints presence-only diagnostics. Exact-head hosted checks and post-merge staging verification remain pending. The current task also verified enforced restricted egress and staging resources through read-only authenticated calls. See `docs/handover/CURRENT_CHECKPOINT.md` and `docs/implementation/CODEX_CLOUD_ACCEPTANCE.md`.

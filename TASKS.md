@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.30
+Document version: 0.2.31
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,7 +32,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-The registry is version 0.2.30 with 97 unique task IDs. PR #2, #3 and #5 are merged; current `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. The current cloud integration branch is `feature/CLOUD-001-postmerge-followup`, based on that SHA and updating existing PR #4. EMP-002 has partial session-age/activity and access-revocation implementation; PIN enrollment and full auth acceptance remain open. RMS-02 continues from the existing versioned settings model; complete categories and readiness remain open. CLOUD-001 remains open pending owner-private publisher/editor evidence and a successful post-merge staging run. The two existing EMP-002 commits are preserved as ancestors; PR #4 prior-head checks passed, and the corrected workflow candidate awaits exact-head CI. Milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
+The registry is version 0.2.31 with 97 unique task IDs: 70 complete, 15 in progress and 12 not started. PR #1–#3 and #5 are merged into `develop` at `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`; PR #4 remains open pending publication of local checkpoint `51c15984410c7b419085a7a7c84503600a2f1cda`. Its history preserves the exact EMP-002 commits and includes explicit staging secret forwarding, focused session-boundary tests, and the WebKit apt-hook workaround. EMP-002 remains partial; protected PIN enrollment, lockout, session cap and recovery are next. CFG-001/002 continue from the existing revisioned settings model; complete configuration categories and readiness remain open. CLOUD-001 is not closed: exact-head CI, post-merge staging deployment, and owner-side private-environment publication/editor confirmation remain. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
 
 ## Current evidence and owner gates
 
@@ -48,7 +48,7 @@ The registry is version 0.2.30 with 97 unique task IDs. PR #2, #3 and #5 are mer
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
 - The connected GitHub app verified repository-owner identity and admin/write permission. The authorized foundation PR #1 merged into `develop` with a merge commit; `main` was not changed. New RMS work remains on its own feature branch. Historical path-only references remain documented in BLK-010; no new workstation paths belong in tracked files.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- After completing CLOUD-001 deployment proof, resume protected synthetic employee PIN enrollment/recovery with failed-attempt lockout and a three-session cap, followed by CFG-001/CFG-002 configuration categories and readiness. CLOUD-001 remains open pending publisher-side visibility and start/setup confirmation. PR #2/#3/#5 integration is complete; staging Preview remains blocked pending verification of explicit named secrets forwarding in the corrected reusable workflow. `docs/implementation/tasks.json` and `docs/handover/CURRENT_CHECKPOINT.md` hold current task evidence; `docs/implementation/MIGRATIONS.md` lists migrations 0001–0034.
+- After PR #4 exact-head CI and its staging Preview attempt, continue EMP-002 protected synthetic PIN enrollment/recovery with failed-attempt cooldown and a three-session cap, then CFG-001/CFG-002 configuration categories and readiness. Do not wait on the owner-side environment publication gate to continue dependency-ready application work. PR #1–#3/#5 integration is complete; PR #4 is the sole open integration item. `docs/implementation/tasks.json` and `docs/handover/CURRENT_CHECKPOINT.md` hold current task evidence; migrations 0001–0034 are present and no new migration has been added.
 
 ## Phase 6 release qualification
 
@@ -57,14 +57,21 @@ The registry is version 0.2.30 with 97 unique task IDs. PR #2, #3 and #5 are mer
 - Requirement-by-requirement findings: `docs/implementation/TRACEABILITY.md`. Physical iPad procedure: `docs/implementation/IPAD_ACCEPTANCE.md`. Owner decisions: `docs/implementation/OWNER_ACCEPTANCE.md`.
 
 
-## Latest task checkpoint — 2026-11-29
+## Previous task checkpoint — 2026-11-29
 
 - Restricted outbound policy was observed enforced: the allowed npm registry succeeded and harmless unlisted `example.org` was blocked (HTTP 403). No credentials were sent. GitHub identity and scoped Cloudflare reads succeeded without printing secret values.
 - PR #2 and #3 are merged. PR #5 merge SHA is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. Staging failed before writes at the Cloudflare secret guard; 34 migrations remain pending, no staging Worker/Preview URL exists, and production was untouched.
 - Previous qualification evidence preserved: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations and four byte-restored R2 objects, lint, TypeScript and application build. This task ran focused auth unit test, TypeScript, lint, and WebKit smoke only.
-- Exact next task: protected synthetic employee PIN enrollment/recovery and its rate-limit/three-session behavior; then continue CFG-001/CFG-002. See `docs/handover/CURRENT_CHECKPOINT.md`.
+- The exact next application task remains EMP-002 protected synthetic employee PIN enrollment/recovery and its cooldown/three-session behavior; then continue CFG-001/CFG-002. See `docs/handover/CURRENT_CHECKPOINT.md`.
 
 
 ## Cloud-only authority
 
 Codex Cloud is the sole active engineering environment. The former local/cloud synchronization file is now a cloud-only protocol with historical local provenance retained. PR #4 integrates the existing WebKit/cloud handover work and the preserved employee-session commits; the next execution gate is exact-head CI and then a protected `develop` staging run.
+
+## Current task checkpoint — 2026-11-30
+
+- The newly launched task reports egress `restricted`/`enforced`: allowed npm registry returned HTTP 200 and unlisted `example.org` CONNECT was denied with HTTP 403 without credentials. GitHub identity and Cloudflare account-scoped D1/Worker/R2 reads succeeded.
+- `bash scripts/cloud-preflight.sh` passed. `npm run dev -- --host 127.0.0.1 --port 5179 --strictPort` started successfully and returned HTTP 200. Four focused auth unit tests, targeted ESLint, TypeScript, specification and baseline verification, release-manifest validation, and the replayed focused WebKit smoke (1 passed) passed. The full historical qualification suite was not repeated.
+- Read-only staging inventory confirms the configured D1, 34 pending migrations, and all three staging R2 buckets. No `nonna` Worker script or Preview URL exists; no production or staging writes occurred.
+- P0: publish and integrate the existing PR #4 candidate, verify exact-head CI, then prove the staging secret handoff and health-only Preview. Exact next development task after that gate: EMP-002 protected synthetic PIN enrollment, expiry, cooldown, session cap, recovery and audit coverage.

@@ -1799,7 +1799,8 @@
         "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate.",
         "2026-11-29: fresh NONNA-Development task verified enforced restricted egress: registry.npmjs.org returned HTTP 200 and harmless unlisted example.org was denied HTTP 403; no credentials were sent. GitHub identity and scoped Cloudflare reads returned 200 without printing secrets. Start/setup instructions and reproducible WebKit dependency bundle are documented. CLOUD-001 remains open pending publisher editor confirmation of owner-private visibility and published start/setup values.",
         "2026-11-30: staging deploy job 141390660542 in run 46276632626 failed at the presence guard; both required values were empty and no migration/deploy ran. Source diagnosis: caller ci.yml omitted named secrets forwarding and callee staging-preview.yml lacked workflow_call.secrets declarations. Current PR #4 candidate explicitly maps/declares only the two Cloudflare values, retains environment: staging and the develop gate, and emits only present/missing. Exact-head CI and post-merge staging deployment are pending; no success is claimed.",
-        "2026-11-30: Codex Cloud is the sole active implementation authority. Existing PR #4 prior head bf72aa185da61ab3d3c869f2f674f5a2322f049d passed quality run 46278903436 and baseline run 46278903466. The current working merge preserves employee commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 as ancestors; exact current candidate checks remain pending."
+        "2026-11-30: Codex Cloud is the sole active implementation authority. Existing PR #4 prior head bf72aa185da61ab3d3c869f2f674f5a2322f049d passed quality run 46278903436 and baseline run 46278903466. The current working merge preserves employee commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 as ancestors; exact current candidate checks remain pending.",
+        "2026-11-30: current task refreshed restricted/enforced network verification, GitHub identity and scoped Cloudflare reads without credential output. Staging D1/R2 inventory and 34 pending migrations confirmed; no nonna Worker/Preview exists. Cloud preflight and documented dev start passed; focused WebKit smoke passed after apt-hook isolation. Candidate tip 51c15984410c7b419085a7a7c84503600a2f1cda is ready for exact-head CI; not deployed."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -2091,7 +2092,8 @@
       "targetMilestone": "0.10.0",
       "evidence": [
         "2026-11-29: initial local slice enforces a 12-hour absolute session limit, 30-minute idle limit, and revokes linked sessions on employee classification change or suspension/resignation. Focused auth unit test, TypeScript and lint passed. PIN enrollment, failed-attempt lockout, three-session cap and recovery remain open.",
-        "2026-11-30: preserved implementation commit 52e97496367bc24e3669a057c79ec5c14db5d758 enforces 12-hour absolute expiry and 30-minute inactivity; 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 adds employee-linked session revocation for classification changes and suspension/resignation. Focused auth unit, TypeScript and lint passed. Commits remain unpublished until current PR #4 update; PIN enrollment, lockout, three-session cap and recovery remain open."
+        "2026-11-30: preserved implementation commit 52e97496367bc24e3669a057c79ec5c14db5d758 enforces 12-hour absolute expiry and 30-minute inactivity; 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 adds employee-linked session revocation for classification changes and suspension/resignation. Focused auth unit, TypeScript and lint passed. Commits remain unpublished until current PR #4 update; PIN enrollment, lockout, three-session cap and recovery remain open.",
+        "2026-11-30: commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 remain exact ancestors of merge commit 75b7d28e4666a2351360127f49b69de07571a0a8. Test commit 393a7f1f45d2f3608760c74e9621e5b0d8a6470d adds synthetic coverage for 12-hour absolute expiry, 30-minute idle expiry and activity refresh; 4 auth tests, targeted ESLint and TypeScript passed. PIN lifecycle acceptance remains open."
       ],
       "verification": {
         "implementation": "partial",
@@ -2812,7 +2814,7 @@
       }
     }
   ],
-  "candidateStatus": "PR #5 is integrated into develop at daa16f8f99abd68d42791b0ea27f4adb8ad97d82. Existing PR #4 remains open and is being updated with the preserved exact EMP-002 commits, refreshed cloud-only documentation and a staging reusable-workflow secret-forwarding fix. Prior PR #4 checks passed, but the current candidate has not run CI. Staging run 46276632626 failed before writes because both secret values were empty; no Worker/Preview exists and all 34 migrations remain pending. Production remains untouched.",
+  "candidateStatus": "Local candidate checkpoint 51c15984410c7b419085a7a7c84503600a2f1cda follows focused auth test commit 393a7f1f45d2f3608760c74e9621e5b0d8a6470d and merge commit 75b7d28e4666a2351360127f49b69de07571a0a8. Exact employee-session commits remain ancestors. Candidate includes named staging secret forwarding, presence-only diagnostics, and the reproducible WebKit apt-hook workaround. Exact-head CI and post-merge deployment are pending. Read-only checks confirm the staging D1/R2 resources and 34 pending migrations, with no nonna Worker or Preview URL. Production remains unchanged.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2963,8 +2965,8 @@
   ],
   "checkpoint": {
     "branch": "feature/CLOUD-001-postmerge-followup",
-    "commit": "bf72aa185da61ab3d3c869f2f674f5a2322f049d",
-    "tree": "bf72aa185da61ab3d3c869f2f674f5a2322f049d",
+    "commit": "51c15984410c7b419085a7a7c84503600a2f1cda",
+    "tree": "3fede5f6f28edd3b09b9a4d2c161b350a3b430c3",
     "applicationVersion": "0.1.0",
     "localOnly": true,
     "pushed": false,
@@ -2972,7 +2974,7 @@
     "remoteBase": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
     "pullRequest": 4,
     "workingTreeDirty": true,
-    "workingTreeNote": "Merge in progress; exact auth commits preserved as the second parent, with workflow correction and cloud-only docs in the candidate tree."
+    "workingTreeNote": "Implementation/test checkpoint is 51c1598; evidence documentation is being reconciled before publishing through existing PR #4."
   },
   "blockers": [
     {
@@ -3057,7 +3059,25 @@
       "id": "BLK-015",
       "state": "production-security-gate",
       "task": "EMP-002",
-      "summary": "The sponsor-selected universal initial setup PIN and permanent occupied-only QR have known residual risks; implementation is synthetic/protected and production exposure requires independent security qualification, privileged MFA and risk acceptance."
+      "summary": "Production employee authentication remains protected by independent security qualification, privileged MFA and owner risk-acceptance gates."
+    },
+    {
+      "id": "BLK-016",
+      "state": "owner-confirmation",
+      "task": "CLOUD-001",
+      "summary": "Managed status and fresh task tests verify current enforced restricted egress and reusable repository procedures; publisher-side owner-private visibility and exact setup/start editor values remain unavailable."
+    },
+    {
+      "id": "BLK-017",
+      "state": "hosted-verification",
+      "task": "CLOUD-001",
+      "summary": "Staging reusable-workflow secret forwarding correction is in local PR #4 candidate; exact-head CI and post-merge GitHub Environment credential guard remain unverified. Staging D1 and R2 exist, 34 migrations are pending, and no nonna Worker or Preview exists."
+    },
+    {
+      "id": "BLK-018",
+      "state": "in-progress",
+      "task": "EMP-002/CFG-001/CFG-002",
+      "summary": "Session-age/activity and access-change revocation are implemented; protected PIN enrollment, cooldown, three-session limit, complete CMS configuration categories and persisted readiness remain incomplete."
     }
   ],
   "evidence": {
@@ -3552,7 +3572,7 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.30",
+  "version": "0.2.31",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-11-30",
@@ -3562,7 +3582,7 @@
     "pr3": "merged at the time of fetch and inherited; no replay",
     "integrationBranch": "feature/CLOUD-001-postmerge-followup",
     "taskCountAfterSemanticUnion": 97,
-    "latestQualification": "Prior PR #4 head passed quality run 46278903436 and baseline run 46278903466. Current combined candidate carries the preserved EMP-002 commits and staging reusable workflow secret fix; new exact-head CI has not run.",
+    "latestQualification": "PR #4 prior head passed quality run 46278903436 and baseline run 46278903466. Candidate merge 75b7d28 plus test commit 393a7f1 preserves the auth history; focused auth tests (4), targeted ESLint, TypeScript, specification/baseline verification, release-manifest validation and cloud preflight passed. Exact-head hosted CI remains pending.",
     "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
     "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
     "published": false,
@@ -3629,20 +3649,23 @@
       "affectedModules": [
         ".github/workflows/ci.yml",
         ".github/workflows/staging-preview.yml",
+        "tests/unit/auth.test.ts",
         "docs/handover/LOCAL_CLOUD_SYNC.md",
         "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
-        "docs/implementation/BLOCKERS.md"
+        "docs/implementation/BLOCKERS.md",
+        "scripts/cloud-webkit-bundle-deps.sh"
       ],
       "reservedMigrations": [],
-      "latestCommit": "pending merge commit",
-      "evidence": "PR #4 prior head passed CI; current candidate explicitly forwards required staging secrets with presence-only diagnostics; post-merge deployment not yet verified.",
+      "latestCommit": "51c15984410c7b419085a7a7c84503600a2f1cda",
+      "evidence": "Current task verified enforced restricted egress, GitHub identity, and Cloudflare account-scoped D1/Worker/R2 operations without printing credentials. Staging D1 ID matches config, 34 migrations are pending, all three staging buckets exist, and no nonna Worker/Preview exists. Cloud preflight passed and npm run dev returned HTTP 200. Four focused auth tests, targeted ESLint, TypeScript, specification and baseline verification, release-manifest validation, and one focused WebKit smoke passed. Candidate is 51c1598 with named secret forwarding and presence-only diagnostics; exact-head CI and deployment remain pending.",
       "remainingAcceptance": [
-        "Publish exact preserved commits and current changes in PR #4",
+        "Publish the exact preserved commits and candidate on existing PR #4 without force-push",
         "Pass exact-head engineering and baseline CI",
         "Merge under existing authorization",
-        "Verify staging values present in guarded deployment without outputting them",
-        "Apply reviewed staging migrations and deploy isolated health-only Preview",
-        "Verify actual URL health 200, application routes 404 and staging bindings"
+        "Verify the GitHub staging values are present in the guarded deployment without outputting them",
+        "Apply the reviewed staging migrations and deploy the isolated health-only Preview",
+        "Verify actual Preview URL, health 200, application routes 404 and staging bindings",
+        "Obtain publisher-side confirmation of owner-private visibility and exact published setup/start instructions"
       ]
     },
     {
@@ -3654,11 +3677,12 @@
       "assignedCloudAgent": "Codex Cloud primary",
       "affectedModules": [
         "src/modules/auth.ts",
-        "src/modules/employees-admin.ts"
+        "src/modules/employees-admin.ts",
+        "tests/unit/auth.test.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "45086d6e656d1cf2f12c74c6036bcd3a5feb9f20",
-      "evidence": "Existing commits 52e9749 and 45086d6 preserved in current merge graph; focused auth unit, TypeScript and lint passed on 52e implementation.",
+      "latestCommit": "393a7f1f45d2f3608760c74e9621e5b0d8a6470d",
+      "evidence": "Existing commits 52e9749 and 45086d6 are exact ancestors of integration commit 75b7d28. Commit 393a7f1 adds synthetic coverage for 12-hour absolute expiry, 30-minute idle expiry and activity refresh; 4 auth unit tests, targeted ESLint and TypeScript passed. PIN enrollment, cooldown, session cap and recovery remain open.",
       "remainingAcceptance": [
         "Protected synthetic PIN enrollment and expiry",
         "PIN confirmation and validation",
