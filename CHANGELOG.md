@@ -1,8 +1,16 @@
 # Changelog
 
-Document version: 0.2.31
+Document version: 0.2.32
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### EMP-002 protected synthetic PIN lifecycle and current cloud checkpoint
+
+- Added additive migration 0035 and local-only employee PIN setup/sign-in, one-day enrollment expiry, confirmation, PBKDF2 PIN storage, five-attempt cooldown, three-session cap, reset/revocation, manager scope, and expired never-activated ID reuse with audit events. Production and staging authentication routes remain unavailable.
+- Published source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4` on `feature/EMP-002-enrollment-lifecycle`, based on develop `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PR #6 and hosted checks are the next publication gates.
+- Focused verification passed: one employee-auth unit test, four Chromium E2E tests (including the existing employee roster regression), targeted ESLint, and TypeScript. The historical full suite was not repeated.
+- PR #1–#5 are merged. The staging-secret correction and isolated health-only Preview were verified on develop; Preview health returned 200, application routes returned 404, and 34 migrations were applied. Migration 0035 is not yet applied remotely.
+- Current outbound policy is restricted/enforced: registry.npmjs.org returned 200, unlisted example.org was blocked with proxy 403, GitHub identity and scoped Cloudflare access verified without printing credentials. CLOUD-001 remains open only for publisher-side confirmation of owner-private visibility and exact setup/start editor values.
 
 ### Cloud-only continuation and staging workflow correction
 

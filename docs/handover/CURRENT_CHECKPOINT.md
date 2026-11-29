@@ -4,30 +4,30 @@ Updated: 2026-11-30
 
 ## Repository and integration
 
-- Repository: `admindeveloper4562/nonna-cafe`; active cloud integration branch: `feature/CLOUD-001-postmerge-followup` (PR #4 update).
-- Latest develop: `daa16f8f99abd68d42791b0ea27f4adb8ad97d82` (merged PR #5). Published PR #4 head: `e8bf91126e96e72fd4521ff8eac3362ac23df08a`, following focused auth test commit `393a7f1f45d2f3608760c74e9621e5b0d8a6470d` and integration merge commit `75b7d28e4666a2351360127f49b69de07571a0a8`; the current evidence updates are published; exact-head CI remains pending.
-- PR #2 and PR #3 are merged. PR #5 integrates the sanitized v0.2.0 specification and local RMS slices, including migrations 0024–0034.
-- PR #4 is open, draft and mergeable; its previous head passed quality run 46278903436 and baseline run 46278903466. The published head awaits exact-head CI.
-- The exact employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` are exact ancestors of local merge commit `75b7d28e4666a2351360127f49b69de07571a0a8`; test commit `393a7f1f45d2f3608760c74e9621e5b0d8a6470d` adds boundary coverage, and `51c15984410c7b419085a7a7c84503600a2f1cda` makes the WebKit apt helper's host cleanup hooks reproducibly inert. These commits are published through existing PR #4 at head `e8bf91126e96e72fd4521ff8eac3362ac23df08a`. The local Codex CLI is retired; Codex Cloud is the active development environment. No force-push or history rewrite has been used.
+- Repository: `admindeveloper4562/nonna-cafe`; Codex Cloud is the sole active implementation environment. The local Codex CLI is retired.
+- Latest integrated `develop`: `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PRs #1–#5 are merged and no open PR existed before this candidate.
+- Current branch: `feature/EMP-002-enrollment-lifecycle`, based on `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`. Source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4` is published. PR #6 and hosted exact-head verification are pending. No force-push or production change occurred.
+- Current task registry version: 0.2.31; 97 unique IDs, 70 complete, 15 in progress, 12 not started.
+
+## EMP-002 implementation and verification
+
+- Additive migration 0035 adds local synthetic PIN credential state and a database-enforced three-session limit. Employee setup expires after one day; the employee selects and confirms a six-digit PIN; PBKDF2-SHA256 hashes PINs; five failed attempts trigger a five-minute cooldown.
+- Owner/scoped-manager PIN reset reopens setup, clears lockout, revokes sessions and emits audit events. Employment suspension/resignation and classification changes revoke linked sessions. Expired never-activated, unlinked IDs can be released with an audit event and reused; activated IDs remain protected.
+- Sign-in/setup routes are disabled outside local synthetic development. No real email or LINE messages are sent. Production identity/MFA and residual-risk gates remain.
+- Actual local checks: `npm run typecheck` passed; targeted ESLint passed; one `tests/unit/employee-auth.test.ts` passed; four Chromium E2E tests passed (employee roster regression and three new auth/lifecycle/UI tests). The run used installed system Chromium with an ignored runner config because the Playwright-managed binary is absent. Migration 0035 passed local D1 execution. Full historical suites were not repeated.
 
 ## Cloud acceptance and staging
 
-- This task observed restricted outbound policy enforced: allowed `registry.npmjs.org` returned HTTP 200; the proxy denied an unlisted `example.org` CONNECT with HTTP 403. No credentials were sent. GitHub API identity and Cloudflare account-scoped D1/Worker inventory reads, Wrangler D1 migration listing and R2 inventory succeeded without printing credentials. `/user/tokens/verify` separately returned 401.
-- CLOUD-001 remains open pending publisher/editor confirmation of owner-private visibility and published setup/start values. Setup commands are documented in `docs/handover/CODEX_CLOUD.md`.
-- The staging GitHub job 46276632626 stopped at its credential guard with both values empty. Logs confirm the CI caller omitted named forwarding and the reusable workflow lacked required secret declarations. The published PR #4 head declares and forwards only the two Cloudflare values and emits presence-only status; exact-head hosted verification has not run. Fresh read-only checks confirm the staging D1 exists with the configured ID and 34 migrations pending, all three staging R2 buckets exist, no `nonna` Worker script exists, and no Preview URL exists. No remote writes or production changes occurred.
-- The reproducible WebKit dependency workaround is `scripts/cloud-webkit-bundle-deps.sh`. It downloads and extracts Debian packages to ignored task-local cache without system installation. Re-run in this task passed one WebKit cross-browser test.
+- Current environment status: connected and current, outbound policy `restricted`/`enforced`. `registry.npmjs.org` returned HTTP 200; unlisted `example.org` was denied at proxy CONNECT with HTTP 403. No credentials were sent. GitHub identity `admindeveloper4562` and scoped Cloudflare D1 access (8 databases visible) passed without printing credential values.
+- `bash scripts/cloud-preflight.sh` passed; documented Vite start command returned local HTTP 200. Setup/start instructions and reproducible WebKit library workaround remain recorded. Historical WebKit smoke passed.
+- PRs #1–#5 and develop CI are complete. Engineering run `46312995663` and frozen-spec run `46312995621` passed on develop. The staging job verified bindings, applied migrations 0001–0034 and deployed one health-only Preview.
+- Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`; immutable deployment: `https://02a6e009-nonna.admin-developer4562.workers.dev`. Health returned 200; application routes returned 404. Candidate migration 0035 awaits PR #6 merge/deploy. No production resource was modified.
+- CLOUD-001 remains open only for publisher-side owner-private visibility and exact setup/start editor confirmation. Runtime status cannot expose those fields. Independent application-side staging security and privileged production MFA remain gated.
 
 ## Preserved qualification evidence
 
-The prior clean-checkout evidence remains: 56 unit tests, 35 Playwright tests (Chromium, Firefox and WebKit), 23 migrations, four R2 objects restored byte-for-byte, lint, TypeScript and application build. This full suite was not repeated in this task. Current task checks: four auth unit tests passed; targeted ESLint and TypeScript passed; both specification verifiers and release-manifest validation passed; `bash scripts/cloud-preflight.sh` passed; `npm run dev -- --host 127.0.0.1 --port 5179 --strictPort` returned HTTP 200; replayed WebKit smoke passed (1 test, 33.2 seconds). The focused auth tests are in commit `393a7f1f45d2f3608760c74e9621e5b0d8a6470d`; apt-hook fix is in `51c15984410c7b419085a7a7c84503600a2f1cda`. This is separate from the latest integrated hosted checkpoint, which previously passed 60 unit and 43 Playwright tests with a 34-migration synthetic recovery drill and eight hashed backup files; see the exact source IDs in the Phase 8 evidence section.
+The historical clean-checkout result remains 56 unit tests; 35 Playwright tests across Chromium, Firefox and WebKit; 23 migrations; four byte-for-byte restored R2 objects; successful lint, TypeScript and application build. The integrated hosted checkpoint also passed 60 unit and 43 Playwright tests with synthetic recovery. These suites were not repeated for the EMP-002 slice.
 
-## RMS implementation
+## Exact next development task
 
-- Existing develop implementation includes employee roster/classification, S/R/C/M/O identifiers and retained history, revisioned settings, and RMS modules through fulfillment. Migrations 0024–0034 are the current source checkpoint.
-- This task adds a 12-hour absolute session age, 30-minute idle expiry, and revocation of linked sessions on employee classification change or suspension/resignation.
-- No migration was added. RMS-01/EMP-002 remains partial: protected PIN enrollment, failed-attempt lockout, three-session cap, access recovery and complete lifecycle acceptance remain.
-- RMS-02 reuses `settings_revisions`; full operational categories and persisted readiness/masked provider status remain incomplete.
-
-## Next task
-
-Complete and verify PR #4 exact-head checks, mark it ready and merge under existing authorization. Verify the post-merge staging job receives credentials and deploys only the isolated health-only Preview. Then implement protected synthetic employee PIN enrollment and recovery with the approved setup window, confirmation, failed-attempt cooldown and three-session limit; add focused tests. Continue CFG-001/CFG-002 after this dependency-ready auth slice. Keep production deployment prohibited absent explicit owner approval.
+After PR #6 exact-head hosted checks pass and staging confirms migration 0035, implement the next dependency-ready CFG-001 business-settings category using the existing `settings_revisions` model. Leave unknown restaurant facts unset, keep provider credentials only in managed secret stores, enforce role/revision rules, and add focused tests. Continue into CFG-002 persisted readiness after that API/schema foundation. Do not wait for publisher-side CLOUD-001 confirmation; do not deploy production.
