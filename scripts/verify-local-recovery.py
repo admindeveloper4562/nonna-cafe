@@ -121,8 +121,9 @@ def main() -> None:
     with closing(connect_readonly(source_d1)) as db:
         migrations = db.execute("SELECT COUNT(*) FROM d1_migrations").fetchone()[0]
         non_synthetic_users = db.execute("SELECT COUNT(*) FROM users WHERE email NOT LIKE '%@nonna.test'").fetchone()[0]
-    if migrations != 22 or non_synthetic_users:
-        raise SystemExit("Source is not the expected synthetic local fixture database (migration/user guard failed).")
+    expected_migrations = len(tuple((ROOT / "migrations").glob("*.sql")))
+    if migrations != expected_migrations or non_synthetic_users:
+        raise SystemExit("Source is not the current synthetic local fixture database (migration/user guard failed).")
 
     with closing(connect_readonly(source_r2)) as db:
         objects = db.execute("SELECT key, size FROM _mf_objects ORDER BY key").fetchall()

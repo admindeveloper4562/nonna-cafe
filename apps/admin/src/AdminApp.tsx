@@ -49,9 +49,10 @@ import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
 const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard").then((module) => ({ default: module.AnalyticsDashboard })));
 const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({ default: module.SystemHealth })));
+const PrivacyManagementView = lazy(() => import("./PrivacyManagement").then((module) => ({ default: module.PrivacyManagement })));
 import "./admin.css";
 
-type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Settings" | "System Health";
+type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
 const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
   { name: "Overview", icon: LayoutDashboard, ready: true },
   { name: "Website", icon: Leaf, ready: false },
@@ -66,6 +67,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Customer Feedback", icon: MessageSquare, ready: true },
   { name: "Translations", icon: Languages, ready: false },
   { name: "Users and Permissions", icon: Users, ready: true },
+  { name: "Privacy & Data", icon: ShieldCheck, ready: true },
   { name: "Settings", icon: Settings, ready: true },
   { name: "System Health", icon: Activity, ready: true },
 ];
@@ -130,7 +132,7 @@ export function AdminApp() {
         <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
           <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
           <nav aria-label="เมนูจัดการ">
-            {menuSections.map(({ name, icon: Icon, ready }) => (
+            {menuSections.filter((item) => item.name !== "Privacy & Data" || session.user.role === "owner").map(({ name, icon: Icon, ready }) => (
               <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
                 onClick={() => { setSection(name); setSidebarOpen(false); }}>
                 <Icon aria-hidden="true" size={18} />
@@ -155,6 +157,7 @@ export function AdminApp() {
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
           {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
+          {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
           {section === "System Health" && (can(session, "system:health:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView /></Suspense> : <RestrictedSection name="System Health" />)}
           {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}

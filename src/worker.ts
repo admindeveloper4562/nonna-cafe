@@ -18,6 +18,7 @@ import { analyticsReportsApi } from "./modules/analytics-reports";
 import { adminReportsApi } from "./modules/admin-reports";
 import { dailyMetricsApi } from "./modules/daily-metrics";
 import { systemHealthApi } from "./modules/system-health";
+import { privacyApi } from "./modules/privacy";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -80,6 +81,7 @@ app.route("/api/v1", feedbackNotificationApi);
 app.route("/api/v1", businessSettingsApi);
 app.route("/api/v1", usersAdminApi);
 app.route("/api/v1", systemHealthApi);
+app.route("/api/v1", privacyApi);
 
 app.get("/media/*", async (context) => {
   if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {

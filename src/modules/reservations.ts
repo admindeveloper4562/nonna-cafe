@@ -197,7 +197,7 @@ reservationApi.get("/reservations/:token", async (context) => {
            requested_time_local AS requestedTimeLocal, party_size AS partySize,
            status, updated_at AS updatedAt, is_synthetic AS synthetic
     FROM reservation_requests
-    WHERE status_token_hash = ? AND status_token_expires_at > ? AND is_synthetic = 1 LIMIT 1
+    WHERE status_token_hash = ? AND status_token_expires_at > ? AND status_token_revoked_at IS NULL AND is_synthetic = 1 LIMIT 1
   `).bind(await sha256(token), now).first<Record<string, unknown>>();
   if (!row) return reservationNotFound(context);
   context.header("Cache-Control", "no-store");
