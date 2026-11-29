@@ -1765,7 +1765,8 @@
         "Local/staging examples are synthetic. Production requires a non-synthetic approved retention policy and PRIVACY_POLICY_APPROVED=true. No production signal is configured; no real customer record was processed and no automatic purge runs.",
         "docs/implementation/PRIVACY_POLICY_DECISIONS.md records outstanding owner/legal decisions. PRIV-001 remains in progress until policy authority, periods, notices, legal holds, exception boundaries and backup-marker lifetime are approved.",
         "The final local composite at 22164048dc1868a73a89736faabee25de9fa6f2a passed 56 unit and 35 Playwright tests, including privacy correction, access, deletion, idempotency, token revocation, legal-hold, retention exception and restore reconciliation. Synthetic-only; approved retention, notice, requester authority and legal policy remain unavailable.",
-        "2026-11-29: synthetic privacy implementation and acceptance coverage are complete locally; production activation remains fail-closed because owner/legal retention, notices, requester authority, holds, exceptions and backup-marker policy are unapproved."
+        "2026-11-29: synthetic privacy implementation and acceptance coverage are complete locally; production activation remains fail-closed because owner/legal retention, notices, requester authority, holds, exceptions and backup-marker policy are unapproved.",
+        "Approved v0.2.0 Notion security specification supplies retention decisions. The reservation eligibility adjustment uses current terminal transition time and a conservative legacy fallback. Production remains gated on effective policy configuration and notice, legal/operational review and provider qualification. See PRIVACY_POLICY_DECISIONS.md."
       ],
       "scopeAuthority": "Frozen security/privacy specification; owner/legal policy values are an external prerequisite."
     },
