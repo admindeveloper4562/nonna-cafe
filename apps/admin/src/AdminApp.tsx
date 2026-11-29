@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, CalendarDays, ChartNoAxesCombined, ChevronLeft, CircleHelp, FileText,
   Images, Languages, LayoutDashboard, Leaf, LogOut, Megaphone, Menu as MenuIcon,
-  MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, X,
+  Map as MapIcon, MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, X,
 } from "lucide-react";
 import type { AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, ContentBlock, DevelopmentAccount } from "../../../packages/contracts/src";
 import { ResponsivePhoto } from "../../../packages/ui/src";
@@ -45,6 +45,8 @@ import { ReservationManagement } from "./ReservationManagement";
 import { FeedbackManagement } from "./FeedbackManagement";
 import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
+import { EmployeeManagement } from "./EmployeeManagement";
+import { ZoneManagement } from "./ZoneManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
 const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard").then((module) => ({ default: module.AnalyticsDashboard })));
@@ -52,7 +54,7 @@ const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({
 const PrivacyManagementView = lazy(() => import("./PrivacyManagement").then((module) => ({ default: module.PrivacyManagement })));
 import "./admin.css";
 
-type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
+type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
 const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
   { name: "Overview", icon: LayoutDashboard, ready: true },
   { name: "Website", icon: Leaf, ready: false },
@@ -60,6 +62,8 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Digital Menu", icon: UtensilsCrossed, ready: true },
   { name: "Media Studio", icon: Images, ready: true },
   { name: "Reservations", icon: CalendarDays, ready: true },
+  { name: "Employees", icon: Users, ready: true },
+  { name: "Zones and Tables", icon: MapIcon, ready: true },
   { name: "Marketing", icon: Megaphone, ready: true },
   { name: "Content Calendar", icon: CalendarDays, ready: true },
   { name: "Content Studio", icon: FileText, ready: true },
@@ -132,7 +136,7 @@ export function AdminApp() {
         <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
           <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
           <nav aria-label="เมนูจัดการ">
-            {menuSections.filter((item) => item.name !== "Privacy & Data" || session.user.role === "owner").map(({ name, icon: Icon, ready }) => (
+            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
               <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
                 onClick={() => { setSection(name); setSidebarOpen(false); }}>
                 <Icon aria-hidden="true" size={18} />
@@ -154,8 +158,10 @@ export function AdminApp() {
           {section === "Content Studio" && (can(session, "campaigns:read") ? <ContentCalendar session={session} mode="studio" /> : <RestrictedSection name="Content Studio" />)}
           {section === "Analytics" && (can(session, "analytics:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดข้อมูลวิเคราะห์…</main>}><AnalyticsDashboard session={session} /></Suspense> : <RestrictedSection name="Analytics" />)}
           {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
+          {section === "Employees" && (can(session, "employees:read") ? <EmployeeManagement session={session} /> : <RestrictedSection name="Employees" />)}
+          {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
-          {section === "Settings" && (session.user.role === "owner" ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
+          {section === "Settings" && (can(session, "settings:read") ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
@@ -428,6 +434,7 @@ function MenuManagement({ session }: { session: AdminSession }) {
     slug: selected.slug,
     categoryId: selected.categoryId,
     price: (selected.priceSatang / 100).toFixed(2),
+    preparationStation: selected.preparationStation,
     available: selected.available,
     soldOut: selected.soldOut,
     imageId: selected.imageId ?? "",
@@ -533,6 +540,7 @@ function MenuManagement({ session }: { session: AdminSession }) {
               <label><span>Slug สำหรับระบบ</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} /></label>
               <label><span>หมวดหมู่</span><select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}><option value="">เลือกหมวดหมู่</option>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
               <label><span>ราคา THB · ไม่เกิน 2 ตำแหน่ง</span><div className="admin-price-input"><span>฿</span><input required inputMode="decimal" pattern="(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} /></div></label>
+              <label><span>จุดเตรียม · ต้องกำหนดก่อนเปิดสั่งผ่าน QR</span><select value={draft.preparationStation ?? ""} onChange={(event) => setDraft({ ...draft, preparationStation: event.target.value === "" ? null : event.target.value as "food" | "beverage" })}><option value="">ยังไม่กำหนด</option><option value="food">ครัวอาหาร</option><option value="beverage">จุดเตรียมเครื่องดื่ม</option></select></label>
               <label><span>ภาพที่อนุมัติสำหรับพัฒนา</span><select value={draft.imageId} onChange={(event) => setDraft({ ...draft, imageId: event.target.value })}><option value="">ไม่เลือกภาพ</option>{(media?.assets ?? []).map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.alt ?? "ภาพไม่มีคำบรรยาย"}</option>)}</select></label>
             </div>
             <div className="admin-checkbox-row">
@@ -939,6 +947,7 @@ function blankDraft(categoryId = "") {
     slug: "",
     categoryId,
     price: "",
+    preparationStation: null as "food" | "beverage" | null,
     available: true,
     soldOut: false,
     imageId: "",

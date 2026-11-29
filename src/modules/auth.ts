@@ -112,9 +112,9 @@ export async function getActor(context: RequestContext): Promise<Actor | null> {
     LIMIT 1
   `).bind(tokenHash, new Date().toISOString()).first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"] }>();
   if (!row) return null;
-  const permissions = await context.env.DB.prepare("SELECT capability FROM role_permissions WHERE role = ? ORDER BY capability").bind(row.role).all<{ capability: string }>();
+  const capabilities = await sessionCapabilities(context.env.DB, row);
   const { id, email, displayName, role, sessionId, csrfToken } = row;
-  return { sessionId, csrfToken, user: { id, email, displayName, role }, capabilities: permissions.results.map(({ capability }) => capability) };
+  return { sessionId, csrfToken, user: { id, email, displayName, role }, capabilities };
 }
 
 export function hasCapability(actor: Actor, capability: string) {
@@ -152,8 +152,22 @@ function serviceUnavailable(context: RequestContext) {
 }
 
 async function sessionProfile(db: D1Database, account: Actor["user"], csrfToken: string) {
+  const capabilities = await sessionCapabilities(db, account);
+  return AdminSessionSchema.parse({ user: account, csrfToken, capabilities });
+}
+
+async function sessionCapabilities(db: D1Database, account: Actor["user"]) {
   const result = await db.prepare("SELECT capability FROM role_permissions WHERE role = ? ORDER BY capability").bind(account.role).all<{ capability: string }>();
-  return AdminSessionSchema.parse({ user: account, csrfToken, capabilities: result.results.map(({ capability }) => capability) });
+  if (account.role !== "staff") return result.results.map(({ capability }) => capability);
+  const employee = await db.prepare(`SELECT classification FROM employee_records
+    WHERE user_id = ? AND employment_status NOT IN ('resigned', 'suspended') LIMIT 1`)
+    .bind(account.id).first<{ classification: "S" | "R" | "C" }>();
+  const operationalCapabilities = {
+    C: ["kitchen:read", "kitchen:write"],
+    R: ["beverage:read", "beverage:write", "tables:clean"],
+    S: ["fulfillment:read", "fulfillment:write", "tables:clean"],
+  } as const;
+  return [...new Set([...result.results.map(({ capability }) => capability), ...(employee ? operationalCapabilities[employee.classification] : [])])];
 }
 
 function randomToken() {

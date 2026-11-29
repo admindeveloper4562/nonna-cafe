@@ -1,13 +1,15 @@
 import { Hono } from "hono";
 import {
   AdminRestaurantSettingsSchema,
+  AdminSettingsPatchInputSchema,
+  AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
   RestaurantSettingsDraftInputSchema,
   RestaurantSettingsSchema,
   RestaurantSettingsWorkflowInputSchema,
   type RestaurantSettings,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 
 export const businessSettingsApi = new Hono<RequestEnvironment>();
 
@@ -36,8 +38,58 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
   }));
 });
 
-businessSettingsApi.get("/admin/restaurant-settings", async (context) => {
-  const actor = await owner(context);
+businessSettingsApi.get("/admin/restaurant-settings", async (context) => adminSettings(context, true));
+
+businessSettingsApi.get("/admin/settings", async (context) => adminSettings(context));
+
+businessSettingsApi.patch("/admin/settings", async (context) => {
+  const actor = await settingsActor(context, "settings:write", true);
+  if (actor instanceof Response) return actor;
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the settings update.", body.kind === "large" ? 413 : 400);
+  const parsed = AdminSettingsPatchInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the settings fields.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "settings", [issue.message]])));
+  const updates = Object.fromEntries(Object.entries(parsed.data).filter(([key]) => key !== "expectedRevision"));
+  const managerFields = new Set(["displayNameTh", "displayNameEn", "phone", "email", "addressTh", "addressEn", "directionsUrl", "openingHours", "enabledLanguages", "orderingDeviceLimit", "reservationRequestsEnabled"]);
+  if (actor.user.role !== "owner" && Object.keys(updates).some((key) => !managerFields.has(key))) {
+    return apiFailure(context, "FORBIDDEN", "This setting requires owner authorization.", 403);
+  }
+  const [latest, published] = await Promise.all([
+    context.env.DB!.prepare("SELECT revision, value_json AS valueJson FROM settings_revisions WHERE setting_key = 'restaurant_profile' ORDER BY revision DESC LIMIT 1").first<{ revision: number; valueJson: string }>(),
+    context.env.DB!.prepare("SELECT revision, value_json AS valueJson FROM settings_revisions WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1").first<{ revision: number; valueJson: string }>(),
+  ]);
+  const currentRevision = latest?.revision ?? 0;
+  if (currentRevision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409);
+  const base = latest ? parseSettings(latest.valueJson) : emptySettings();
+  const validated = base && RestaurantSettingsSchema.safeParse({ ...base, ...updates });
+  if (!validated?.success) return apiFailure(context, "INVALID_REQUEST", "The settings update is invalid.", 422);
+  const currentSettings = published ? parseSettings(published.valueJson) : null;
+  if (published && !currentSettings) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published settings are unavailable.", 503);
+  const revision = currentRevision + 1;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const result = await context.env.DB!.batch([
+      context.env.DB!.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+        SELECT ?, 'restaurant_profile', ?, ?, 'draft', ?, ? WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'restaurant_profile'), 0) = ?`)
+        .bind(id, revision, JSON.stringify(validated.data), actor.user.id, now, parsed.data.expectedRevision),
+      context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'settings.configuration.drafted', 'setting', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM settings_revisions WHERE id = ? AND state = 'draft')`)
+        .bind(crypto.randomUUID(), actor.user.id, String(revision), context.get("requestId"), now, JSON.stringify({ revision, changedFields: Object.keys(updates).sort() }), id),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json(AdminSettingsPatchResultSchema.parse({
+    revision, state: "draft", effectiveRevision: published?.revision ?? null,
+    effectiveFlags: { reservationRequestsEnabled: context.env.APP_ENV === "development" && context.env.RESERVATIONS_ENABLED === "true" && currentSettings?.reservationRequestsEnabled === true },
+  }));
+});
+
+async function adminSettings(context: RequestContext, ownerOnly = false) {
+  const actor = ownerOnly ? await owner(context) : await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
   const [current, latest] = await Promise.all([
     context.env.DB!.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions
@@ -50,12 +102,14 @@ businessSettingsApi.get("/admin/restaurant-settings", async (context) => {
   if ((current && !currentSettings) || (latest && !latestSettings)) return apiFailure(context, "SERVICE_UNAVAILABLE", "Restaurant settings are unavailable.", 503);
   const max = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'").first<{ revision: number | null }>();
   context.header("Cache-Control", "no-store");
+  const redact = actor.user.role !== "owner";
   return context.json(AdminRestaurantSettingsSchema.parse({
-    current: currentSettings && current ? { revision: current.revision, settings: currentSettings } : null,
-    latest: latestSettings && latest ? { revision: latest.revision, state: latest.state, settings: latestSettings } : null,
+    current: currentSettings && current ? { revision: current.revision, settings: redactSettings(currentSettings, redact) } : null,
+    latest: latestSettings && latest ? { revision: latest.revision, state: latest.state, settings: redactSettings(latestSettings, redact) } : null,
     latestRevision: max?.revision ?? 0,
+    ...(redact ? { redacted: true } : {}),
   }));
-});
+}
 
 businessSettingsApi.post("/admin/restaurant-settings/drafts", async (context) => {
   const actor = await owner(context, true);
@@ -127,6 +181,36 @@ async function owner(context: RequestContext, mutation = false) {
   if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner role can manage restaurant settings.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return actor;
+}
+
+async function settingsActor(context: RequestContext, capability: "settings:read" | "settings:write", mutation = false) {
+  if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local administration workspace.", 401);
+  if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot manage these settings.", 403);
+  if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  return actor;
+}
+
+function emptySettings(): RestaurantSettings {
+  return RestaurantSettingsSchema.parse({
+    displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
+    directionsUrl: null, openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
+    socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"], orderingDeviceLimit: 20,
+    reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
+    privacyContact: null, privacyNoticeUrl: null,
+  });
+}
+
+function redactSettings(settings: RestaurantSettings, redact: boolean): RestaurantSettings {
+  return redact ? {
+    ...settings,
+    socialLinks: { facebook: null, instagram: null, tiktok: null, line: null },
+    emailNotificationsEnabled: false,
+    lineNotificationsEnabled: false,
+    privacyContact: null,
+    privacyNoticeUrl: null,
+  } : settings;
 }
 
 function parseSettings(json: string): RestaurantSettings | null {

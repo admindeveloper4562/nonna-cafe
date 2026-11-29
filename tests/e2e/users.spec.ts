@@ -17,6 +17,39 @@ async function edit(page: Page, id: string, revision: number, role: string, stat
   }, { id, revision, role, status, csrf });
 }
 
+test.afterEach(async ({ page }) => {
+  const ownerId = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/auth/dev/accounts");
+    if (!response.ok) return null;
+    const body = await response.json() as { accounts: Array<{ id: string; role: string }> };
+    return body.accounts.find((account) => account.role === "owner")?.id ?? null;
+  });
+  if (!ownerId) return;
+
+  const owner = await login(page, ownerId);
+  if (owner.status !== 201 || !owner.body.csrfToken) throw new Error("Could not restore the synthetic owner fixture.");
+  let csrf = owner.body.csrfToken;
+  let users = await page.evaluate(async () => await (await fetch("/api/v1/admin/users")).json() as { users: Array<{ id: string; role: string; status: string; revision: number }> });
+  const desiredOwner = users.users.find((user) => user.id === "dev-owner");
+  if (desiredOwner && desiredOwner.role !== "owner") {
+    const promoted = await edit(page, desiredOwner.id, desiredOwner.revision, "owner", "active", csrf);
+    if (promoted.status !== 200) throw new Error("Could not restore the synthetic owner role.");
+    const restoredOwner = await login(page, "dev-owner");
+    if (restoredOwner.status !== 201 || !restoredOwner.body.csrfToken) throw new Error("Could not refresh the synthetic owner session.");
+    csrf = restoredOwner.body.csrfToken;
+    users = await page.evaluate(async () => await (await fetch("/api/v1/admin/users")).json() as { users: Array<{ id: string; role: string; status: string; revision: number }> });
+  }
+
+  const roles = { "dev-manager": "manager", "dev-marketing": "marketing", "dev-staff": "staff" } as const;
+  for (const [id, role] of Object.entries(roles)) {
+    const user = users.users.find((item) => item.id === id);
+    if (user && (user.role !== role || user.status !== "active")) {
+      const restored = await edit(page, id, user.revision, role, "active", csrf);
+      if (restored.status !== 200) throw new Error(`Could not restore the synthetic ${id} fixture.`);
+    }
+  }
+});
+
 test("owner controls only synthetic accounts, with last-owner and session safeguards", async ({ page }) => {
   await page.goto("/en/reservations");
   expect((await login(page, "dev-manager")).status).toBe(201);

@@ -55,6 +55,7 @@ const MenuPage = lazy(() => import("./MenuPage").then((module) => ({ default: mo
 const ReservationPage = lazy(() => import("./ReservationPage").then((module) => ({ default: module.ReservationPage })));
 const FeedbackPage = lazy(() => import("./FeedbackPage").then((module) => ({ default: module.FeedbackPage })));
 const PromotionsPage = lazy(() => import("./PromotionsPage").then((module) => ({ default: module.PromotionsPage })));
+const OrderPage = lazy(() => import("./OrderPage").then((module) => ({ default: module.OrderPage })));
 const StoryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.StoryView })));
 const ExperiencesView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.ExperiencesView })));
 const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.GalleryView })));
@@ -75,6 +76,7 @@ function SiteExperience() {
   const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const isStaffRoute = location.pathname === "/staff" || location.pathname.startsWith("/staff/");
   const routePath = normalizePath(locale === "en" ? location.pathname.slice(3) || "/" : location.pathname);
+  const guestOrderLocator = /^\/order\/([a-f0-9]{48})$/.exec(routePath)?.[1] ?? null;
   const page = useMemo(() => pageForPath(routePath), [routePath]);
   const text = copy[locale];
   const selected = selectedId ? assetById.get(selectedId) : undefined;
@@ -87,6 +89,11 @@ function SiteExperience() {
       setMeta("robots", "noindex, nofollow");
       return;
     }
+    if (guestOrderLocator) {
+      document.title = locale === "th" ? "สั่งอาหารที่โต๊ะ · NONNA" : "Order at your table · NONNA";
+      setMeta("robots", "noindex, nofollow");
+      return;
+    }
     const metadata = metadataFor(page, locale);
     document.title = metadata.title;
     setMeta("description", metadata.description);
@@ -96,7 +103,7 @@ function SiteExperience() {
     setLink("alternate", "en", `${window.location.origin}${localizedPath("en", canonicalPath)}`);
     setLink("alternate", "x-default", `${window.location.origin}/`);
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-  }, [isAdminRoute, isStaffRoute, locale, page, reduceMotion, routePath]);
+  }, [isAdminRoute, isStaffRoute, locale, page, reduceMotion, routePath, guestOrderLocator]);
 
   useEffect(() => {
     if (selected && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -118,6 +125,7 @@ function SiteExperience() {
     return <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดพื้นที่จัดการ…</main>}><AdminApp /></Suspense>;
   }
   if (isStaffRoute) return <Suspense fallback={<main className="staff-loading" role="status">กำลังเปิดพื้นที่ทีมงาน…</main>}><StaffApp /></Suspense>;
+  if (guestOrderLocator) return <Suspense fallback={<main className="guest-order" role="status">{locale === "th" ? "กำลังตรวจสอบเซสชันโต๊ะ…" : "Checking this table session…"}<h1>{locale === "th" ? "ยินดีต้อนรับ" : "Welcome"}</h1></main>}><OrderPage locator={guestOrderLocator} locale={locale} /></Suspense>;
 
   return (
     <div className={`site site--${locale}`}>

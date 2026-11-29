@@ -1,21 +1,34 @@
 # Changelog
 
-Document version: 0.2.25
+Document version: 0.2.29
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### Cloud acceptance and synchronization follow-up
+### Phase 8 post-merge cloud and RMS continuation
 
-- Verified allowed npm registry access (HTTP 200), denied harmless unlisted egress (HTTP 403), GitHub identity and Cloudflare account-scoped resource reads without printing secrets.
-- PR #2 and PR #3 merged into develop with preserved Git history. PR #3 quality/baseline CI and PR #2 post-merge quality/recovery/baseline CI passed.
-- The staging deploy workflow failed closed before migrations because the GitHub staging Environment returned empty Cloudflare credential values; no Preview URL or remote mutation resulted.
-- The local RMS integration branch described by the synchronization directive was not yet visible among fetched refs/PRs. Avoid duplicate schema/code and reconcile only after retrieving the actual branch.
+- PR #5 merged the RMS source into `develop` at `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`; hosted quality and frozen-specification verification passed on the merge commit.
+- The restricted environment status is current and enforced; allowlisted npm access, blocked unlisted egress and scoped GitHub/Cloudflare reads were verified without printing credential values.
+- The staging gate passed, but deployment stopped before migrations or Worker creation because GitHub Actions received empty Cloudflare values. Read-only staging inventory still reports migrations 0001–0034 pending; no NONNA Worker or Preview exists.
+- Continued milestone 0.10.0 work from the actual merged source. No production resource or provider service was modified.
+
+### Phase 8 local/cloud RMS synchronization
+
+- Reconciled the local RMS source with fetched `develop`, preserving merged cloud and privacy changes and all migrations through 0034.
+- Merged 97 task records by ID and recorded actual RMS implementation slices separately from remaining acceptance criteria.
+- Fixed E2E fixture leakage by restoring synthetic user roles after user-management tests. The combined local composite passed at `86ab2943094c3bbc28ef2748836178c4e62b76d8` (60 unit tests, 43 browser tests and build); PR #5 merged after hosted quality/baseline success.
 
 ### Cloud acceptance follow-up
 
 - Verified the GitHub merge of PR #1 and exact-SHA hosted checks. Added portable cloud setup, cached maintenance, synthetic seed and verification commands.
 - Made the synthetic reservation service window fixture safe to reapply without tripping the overlap guard on its existing IDs.
 - Prepared a health-only Worker Preview with staging-only bindings and a post-CI GitHub staging workflow. Recorded managed credential evidence, v0.2.0 RMS scope and iPad handover.
+
+### Specification v0.2.0 synchronization and RMS source checkpoint
+
+- Added the sanitized, checksummed v0.2.0 specification rendition and version-aware verification while preserving the immutable v0.1.0 files and verifier.
+- Preserved local RMS implementation across migrations 0024–0034 and employee, settings, layout, dining, QR ordering, kitchen, beverages and food fulfillment modules. These are implementation slices; milestones 0.10.0–0.14.0 remain unqualified.
+- PR #3's terminal-status retention correction is inherited from `develop`; its migration, tests and privacy decisions remain in the integrated cloud history.
+- The local implementation is checkpointed at `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`; PR #5 later merged it to `develop` with hosted quality/baseline checks passing. Application 0.1.0 remains unreleased.
 
 ### Phase 7 — privacy engineering and cloud handover, 0.9.0 still not qualified
 

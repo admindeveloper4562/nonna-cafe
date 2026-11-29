@@ -76,6 +76,33 @@
 .staff-voucher input { min-height: 3.25rem; border: 1px solid rgb(38 59 42 / 30%); padding: .65rem; color: #263b2a; font: inherit; font-size: 1.1rem; letter-spacing: .08em; text-transform: uppercase; }
 .staff-voucher-result { display: grid; gap: .7rem; margin-top: .8rem; border-left: 3px solid #82934e; padding: 1rem; background: #f4eddf; }
 .staff-voucher-result p { margin: 0; color: #475341; line-height: 1.6; }
+.staff-table-operations { width: min(100% - 2rem, 92rem); margin: clamp(1rem, 3vw, 2.5rem) auto; }
+.staff-table-operations > p { color: #5d6756; font-size: .85rem; }
+.staff-table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .8rem; }
+.staff-table-card { display: grid; min-height: 11rem; align-content: space-between; gap: 1rem; border: 1px solid rgb(38 59 42 / 14%); padding: 1rem; background: #fffdf8; }
+.staff-table-card__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.staff-table-card__heading h2 { margin: .15rem 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.6rem; }
+.staff-table-card__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.staff-table-seating, .staff-active-sessions { margin-block: 1.1rem; border: 1px solid rgb(38 59 42 / 14%); padding: clamp(.85rem, 2vw, 1.25rem); background: #fffdf8; }
+.staff-table-seating h2, .staff-active-sessions h2 { margin: .1rem 0 .4rem; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.25rem; }
+.staff-table-seating > p, .staff-active-sessions > p { color: #5d6756; font-size: .78rem; }
+.staff-table-seating form { display: grid; gap: .8rem; }
+.staff-table-seating form > label { display: grid; max-width: 18rem; gap: .3rem; font-size: .8rem; }
+.staff-table-seating input[type="number"] { min-height: 3rem; border: 1px solid rgb(38 59 42 / 24%); padding: .55rem .7rem; background: #fffdf8; }
+.staff-table-seating fieldset { display: flex; flex-wrap: wrap; gap: .5rem; border: 1px solid rgb(38 59 42 / 16%); padding: .75rem; }
+.staff-table-seating fieldset label { display: inline-flex; min-height: 3.1rem; align-items: center; gap: .55rem; border: 1px solid rgb(38 59 42 / 12%); padding: .55rem .75rem; background: #f4f1e9; }
+.staff-table-seating input[type="checkbox"] { width: 1.2rem; height: 1.2rem; accent-color: #263b2a; }
+.staff-table-seating form > button { justify-self: start; }
+.staff-active-sessions .staff-table-card h3 { margin: .15rem 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.5rem; }
+.staff-active-sessions .staff-table-card > p { margin: 0; color: #536048; font-size: .82rem; }
+.staff-session-move { display: grid; gap: .55rem; }
+.staff-session-move fieldset { display: flex; flex-wrap: wrap; gap: .4rem; border: 1px solid rgb(38 59 42 / 16%); padding: .65rem; }
+.staff-session-move fieldset label { display: inline-flex; min-height: 2.8rem; align-items: center; gap: .45rem; border: 1px solid rgb(38 59 42 / 12%); padding: .45rem .65rem; background: #f4f1e9; font-size: .76rem; }
+.staff-session-move input[type="checkbox"] { width: 1.2rem; height: 1.2rem; accent-color: #263b2a; }
+.staff-session-move > button { justify-self: start; }
+.staff-state--available { color: #355039; background: rgb(130 147 78 / 18%); }
+.staff-state--needs_cleaning, .staff-state--cleaning { color: #704c22; background: rgb(216 172 102 / 24%); }
+.staff-state--unavailable { color: #765145; background: rgb(155 91 56 / 12%); }
 @media (max-width: 900px) {
   .staff-layout { grid-template-columns: 1fr; }
   .staff-detail { position: static; min-height: auto; }
@@ -93,3 +120,23 @@
   .staff-list-row .staff-state { grid-column: 2; }
   .staff-detail dl div { grid-template-columns: minmax(5rem, .45fr) minmax(0, 1fr); }
 }
+.staff-kitchen { width: min(100%, 86rem); margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem); }
+.staff-kitchen__note { margin: 0 0 1.25rem; padding: .8rem 1rem; border-left: 3px solid var(--color-sunset); background: rgb(216 172 102 / 14%); }
+.staff-kitchen__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
+.staff-kitchen__card { display: grid; gap: .7rem; align-content: start; padding: 1rem; border: 1px solid rgb(38 59 42 / 16%); border-radius: .8rem; background: var(--color-linen); box-shadow: 0 .25rem 1rem rgb(38 59 42 / 5%); }
+.staff-kitchen__card header { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.staff-kitchen__card h2 { margin: .2rem 0 0; font-size: 1.25rem; line-height: 1.3; }
+.staff-kitchen__card .staff-eyebrow { margin: 0; color: var(--color-timber); font-size: .75rem; font-weight: 700; }
+.staff-kitchen__status { flex: 0 0 auto; padding: .4rem .65rem; border-radius: 999px; color: var(--color-forest); background: #e5ead7; font-size: .76rem; font-weight: 700; }
+.staff-kitchen__status--submitted { color: #723b28; background: #f5e2d7; }
+.staff-kitchen__status--preparing { color: #5f481e; background: #f2e6c5; }
+.staff-kitchen__status--ready { color: #1c573c; background: #d9eddf; }
+.staff-kitchen__quantity { margin: 0; font-size: 1.1rem; font-weight: 750; }
+.staff-kitchen__instructions { margin: 0; padding: .65rem; border-radius: .45rem; background: white; line-height: 1.5; overflow-wrap: anywhere; }
+.staff-kitchen__time { margin: 0; color: #586552; font-size: .82rem; }
+.staff-kitchen__reason { display: grid; gap: .35rem; font-size: .84rem; font-weight: 650; }
+.staff-kitchen__reason textarea { min-height: 3.5rem; padding: .6rem; border: 1px solid rgb(38 59 42 / 30%); border-radius: .45rem; font: inherit; }
+.staff-kitchen__actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .25rem; }
+.staff-fulfillment-quantity, .staff-fulfillment-issue { display: grid; width: min(100%, 18rem); gap: .35rem; font-size: .82rem; }
+.staff-fulfillment-quantity input, .staff-fulfillment-issue select { min-height: 2.9rem; border: 1px solid rgb(38 59 42 / 26%); padding: .55rem .7rem; background: #fffdf8; font: inherit; }
+@media (max-width: 620px) { .staff-kitchen { padding: 1rem; } .staff-kitchen__card { padding: .85rem; } .staff-kitchen__actions .staff-button { flex: 1 1 8rem; min-height: 2.9rem; } }

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.2.0",
+  "environment": "synthetic",
+  "categories": {
+    "governance": { "status": "missing" },
+    "business-identity": { "status": "missing" },
+    "privacy-lifecycle": { "status": "missing" },
+    "brand-media-website": { "status": "missing" },
+    "identity-security-access": { "status": "missing" },
+    "employees-permissions": { "status": "missing" },
+    "reservations-events": { "status": "missing" },
+    "zones-tables-dining": { "status": "missing" },
+    "qr-orders-service": { "status": "missing" },
+    "preparation-delivery-cleaning": { "status": "missing" },
+    "billing-settlement-evidence": { "status": "missing" },
+    "dashboards-ipad-cms": { "status": "missing" },
+    "marketing-bi": { "status": "missing" },
+    "infrastructure-integrations": { "status": "missing" },
+    "backup-continuity-handover": { "status": "missing" }
+  }
+}

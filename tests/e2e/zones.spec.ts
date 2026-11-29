@@ -1,0 +1,78 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function login(page: Page, userId: string) {
+  return page.evaluate(async (id) => {
+    const response = await fetch("/api/v1/auth/dev/session", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: id }),
+    });
+    return { status: response.status, body: await response.json() as { csrfToken?: string } };
+  }, userId);
+}
+
+test("manager configures a synthetic zone, tables and compatible pair with guarded revisions", async ({ page }) => {
+  const prefix = `T${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/admin/");
+  await login(page, "dev-manager");
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Zones and Tables" }).click();
+  await page.getByRole("heading", { level: 1, name: "โซนและผังโต๊ะ" }).waitFor();
+
+  const createZone = page.locator(".admin-zone-create");
+  await createZone.getByLabel("รหัสโซน").fill(prefix);
+  await createZone.getByLabel("ชื่อภาษาไทย").fill("โซนสวนสังเคราะห์");
+  await createZone.getByLabel("ชื่อภาษาอังกฤษ").fill("Synthetic Garden");
+  await createZone.getByLabel("ขีดจำกัดความจุสำหรับการจอง").fill("8");
+  await createZone.getByRole("button", { name: "เพิ่มโซนตัวอย่าง" }).click();
+  const zoneCard = page.locator(".admin-zone-card").filter({ hasText: "Synthetic Garden" });
+  await expect(zoneCard).toBeVisible();
+
+  const addTables = zoneCard.locator(".admin-zone-table-create");
+  for (const [number, x, y] of [[1, 25, 35], [2, 75, 35]] as const) {
+    await addTables.getByLabel("หมายเลขโต๊ะ").fill(String(number));
+    await addTables.getByLabel("ความจุ").fill("2");
+    await addTables.getByLabel("ตำแหน่ง X (%)").fill(String(x));
+    await addTables.getByLabel("ตำแหน่ง Y (%)").fill(String(y));
+    await addTables.getByRole("button", { name: "เพิ่มโต๊ะ" }).click();
+    const layoutResponse = await page.evaluate(async () => {
+      const response = await fetch("/api/v1/admin/zones");
+      return { status: response.status, body: await response.text() };
+    });
+    expect(layoutResponse.status, layoutResponse.body).toBe(200);
+    await expect(zoneCard.getByText(`${prefix}-${number}`, { exact: true })).toBeVisible();
+  }
+
+  const layout = await page.evaluate(async () => await (await fetch("/api/v1/admin/zones")).json()) as {
+    zones: Array<{ id: string; prefix: string; tables: Array<{ id: string; displayId: string; qrLocator: string; revision: number }> }>;
+  };
+  const zone = layout.zones.find((item) => item.prefix === prefix)!;
+  const [first, second] = zone.tables;
+  expect(first.qrLocator).toMatch(/^[a-f0-9]{48}$/);
+  expect(second.qrLocator).not.toBe(first.qrLocator);
+  const compatibilityForm = page.locator(".admin-compatibility form");
+  await compatibilityForm.getByLabel("โต๊ะ", { exact: true }).fill(first.id);
+  await compatibilityForm.getByLabel("โต๊ะที่ต่อกัน").fill(second.id);
+  await compatibilityForm.getByRole("button", { name: "เพิ่มคู่โต๊ะ" }).click();
+  await expect(page.getByText(`${prefix}-1 ↔ ${prefix}-2 · active`)).toBeVisible();
+
+  const manager = await login(page, "dev-manager");
+  const results = await page.evaluate(async ({ csrf, tableId, otherTableId }) => {
+    const duplicate = await fetch("/api/v1/admin/table-compatibility", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ tableId, compatibleTableId: otherTableId }),
+    });
+    const edit = (expectedRevision: number, capacity: number) => fetch(`/api/v1/admin/tables/${tableId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ expectedRevision, capacity, layoutX: 25, layoutY: 35 }),
+    });
+    const firstEdit = await edit(1, 3);
+    const staleEdit = await edit(1, 4);
+    return { duplicate: duplicate.status, firstEdit: firstEdit.status, staleEdit: staleEdit.status };
+  }, { csrf: manager.body.csrfToken!, tableId: first.id, otherTableId: second.id });
+  expect(results).toEqual({ duplicate: 409, firstEdit: 200, staleEdit: 409 });
+
+  const marketing = await login(page, "dev-marketing");
+  expect(marketing.status).toBe(201);
+  expect(await page.evaluate(async () => (await fetch("/api/v1/admin/zones")).status)).toBe(403);
+});
