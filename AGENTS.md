@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.7
+Document version: 0.1.8
 
 ## Authority and scope
 
@@ -40,6 +40,10 @@ Document version: 0.1.7
 - Use available RTK command wrappers when present; repository records, not machine-specific caches or context tooling, are the persistent project memory.
 - Do not treat a successful local build as owner acceptance, a production release, or proof that external facts and rights are approved.
 
-## Current task handoff — 2026-11-30
+## Current cloud task handoff — 2026-11-30
 
-Latest integrated `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. The cloud-only candidate is `feature/CLOUD-001-postmerge-followup` at published PR #4 head `e8bf91126e96e72fd4521ff8eac3362ac23df08a`; it preserves employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` as ancestors in existing PR #4. The candidate explicitly forwards only the two staging Cloudflare secrets to its reusable workflow, retains `environment: staging` and the develop gate, and prints presence-only diagnostics. Exact-head hosted checks and post-merge staging verification remain pending. The current task also verified enforced restricted egress and staging resources through read-only authenticated calls. See `docs/handover/CURRENT_CHECKPOINT.md` and `docs/implementation/CODEX_CLOUD_ACCEPTANCE.md`.
+Latest integrated `develop` is `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PRs #1–#5 are merged. PR #4 preserved employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20`, corrected named staging-secret forwarding and merged. Its post-merge engineering and frozen-baseline workflows passed; staging job `46312995663` passed binding checks, applied 34 migrations and deployed the single health-only `nonna` Preview. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`; the immutable deployment smoke passed health 200 and application-route 404 checks. Production was untouched.
+
+The active branch is `feature/EMP-002-enrollment-lifecycle`, based on `develop` `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`. It adds migration 0035 and the local synthetic employee PIN lifecycle. Focused TypeScript, lint, unit and Chromium E2E checks pass. Continue through the reviewed PR and staging migration 0035, then begin CFG-001/CFG-002 without waiting for the remaining publisher-side CLOUD-001 confirmation.
+
+CLOUD-001 remains in progress only for owner-private visibility and exact published setup/start editor values that the runtime status API cannot expose. The latest task confirmed restricted/enforced egress, allowed-registry HTTP 200, unlisted-host proxy HTTP 403, GitHub identity and scoped Cloudflare authentication without printing credentials. See `docs/handover/CURRENT_CHECKPOINT.md` and `docs/implementation/CODEX_CLOUD_ACCEPTANCE.md`.

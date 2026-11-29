@@ -46,6 +46,7 @@ import { FeedbackManagement } from "./FeedbackManagement";
 import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
 import { EmployeeManagement } from "./EmployeeManagement";
+import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
 import { ZoneManagement } from "./ZoneManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
@@ -112,7 +113,7 @@ export function AdminApp() {
   }
 
   if (loading) return <main className="admin-loading" role="status">กำลังตรวจสอบบัญชีพัฒนา…</main>;
-  if (!session) return <DevSignIn accounts={accounts} error={error} busy={signingIn} onSignIn={signIn} />;
+  if (!session) return <DevSignIn accounts={accounts} error={error} busy={signingIn} onSignIn={signIn} onAuthenticated={setSession} />;
 
   return (
     <div className="admin-app">
@@ -173,7 +174,7 @@ export function AdminApp() {
   );
 }
 
-function DevSignIn({ accounts, error, busy, onSignIn }: { accounts: DevelopmentAccount[]; error: string; busy: boolean; onSignIn: (id: string) => void }) {
+function DevSignIn({ accounts, error, busy, onSignIn, onAuthenticated }: { accounts: DevelopmentAccount[]; error: string; busy: boolean; onSignIn: (id: string) => void; onAuthenticated: (session: AdminSession) => void }) {
   return (
     <main className="admin-signin">
       <section className="admin-signin__card" aria-labelledby="admin-signin-title">
@@ -181,6 +182,7 @@ function DevSignIn({ accounts, error, busy, onSignIn }: { accounts: DevelopmentA
         <p className="admin-kicker">NONNA · DEVELOPMENT WORKSPACE</p>
         <h1 id="admin-signin-title">พื้นที่จัดการร้าน</h1>
         <p className="admin-signin__intro">บัญชีสังเคราะห์นี้ใช้ทดสอบสิทธิ์และข้อมูลในฐานข้อมูล D1 เฉพาะเครื่องพัฒนา ไม่มีบัญชีจริงหรือข้อมูลลูกค้า</p>
+        <EmployeePinSignIn onAuthenticated={onAuthenticated} />
         {error && <p className="admin-alert" role="alert">{error}</p>}
         {accounts.length > 0 ? (
           <div className="admin-signin__accounts" aria-label="เลือกบัญชีสังเคราะห์">

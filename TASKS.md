@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.31
+Document version: 0.2.32
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,7 +32,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-The registry is version 0.2.31 with 97 unique task IDs: 70 complete, 15 in progress and 12 not started. PR #1–#3 and #5 are merged into `develop` at `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`; PR #4 remains open at published head `e8bf91126e96e72fd4521ff8eac3362ac23df08a`. Its history preserves the exact EMP-002 commits and includes explicit staging secret forwarding, focused session-boundary tests, and the WebKit apt-hook workaround. EMP-002 remains partial; protected PIN enrollment, lockout, session cap and recovery are next. CFG-001/002 continue from the existing revisioned settings model; complete configuration categories and readiness remain open. CLOUD-001 is not closed: exact-head CI, post-merge staging deployment, and owner-side private-environment publication/editor confirmation remain. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
+The registry is version 0.2.31 with 97 unique task IDs: 70 complete, 15 in progress and 12 not started. PRs #1–#5 are merged into `develop` at `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PR #6 publishes the current EMP-002 candidate. Source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4` adds migration 0035, protected synthetic PIN enrollment and lifecycle, and focused tests. PR #6 exact-head hosted CI and staging application of migration 0035 are pending. CFG-001/002 continue the existing revisioned settings architecture; full configuration categories and persisted readiness remain open. CLOUD-001 technical network/authentication/staging acceptance is verified; only publisher-side private-environment visibility and exact setup/start editor confirmation remain. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
 
 ## Current evidence and owner gates
 
@@ -48,11 +48,11 @@ The registry is version 0.2.31 with 97 unique task IDs: 70 complete, 15 in progr
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
 - The connected GitHub app verified repository-owner identity and admin/write permission. The authorized foundation PR #1 merged into `develop` with a merge commit; `main` was not changed. New RMS work remains on its own feature branch. Historical path-only references remain documented in BLK-010; no new workstation paths belong in tracked files.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- After PR #4 exact-head CI and its staging Preview attempt, continue EMP-002 protected synthetic PIN enrollment/recovery with failed-attempt cooldown and a three-session cap, then CFG-001/CFG-002 configuration categories and readiness. Do not wait on the owner-side environment publication gate to continue dependency-ready application work. PR #1–#3/#5 integration is complete; PR #4 is the sole open integration item. `docs/implementation/tasks.json` and `docs/handover/CURRENT_CHECKPOINT.md` hold current task evidence; migrations 0001–0034 are present and no new migration has been added.
+- EMP-002 local synthetic PIN enrollment, expiry, confirmation, cooldown, session cap, manager reset, session revocation, audit and expired never-activated ID reuse are implemented on PR #6. Focused local checks passed; exact-head hosted CI and staging migration 0035 verification remain. Then continue CFG-001 configuration categories and CFG-002 persisted readiness without waiting on the owner-side CLOUD-001 publication gate. PRs #1–#5 are merged; PR #6 is the current integration candidate. The task registry and current checkpoint hold evidence; develop has 34 migrations, the EMP-002 candidate has 35, staging remains at 34 until deployment.
 
 ## Phase 6 release qualification
 
-- P0 feature freeze is active. No P1 feature work is registered in this phase; see `docs/implementation/FUTURE_BACKLOG.md` for deferred items.
+- The P0 feature freeze applies to the 0.9.0 release candidate and does not suspend the separately authorized 0.10.0 RMS implementation track. Continue EMP-002, CFG-001 and CFG-002 under the current milestone; see `docs/implementation/FUTURE_BACKLOG.md` for deferred release scope.
 - `SEC-001`, `OPS-002`, `TRACE-001`, `REL-001` and `REL-002` are tracked separately. `QA-005` remains in progress because the frozen privacy and staging security gates are not satisfied.
 - Requirement-by-requirement findings: `docs/implementation/TRACEABILITY.md`. Physical iPad procedure: `docs/implementation/IPAD_ACCEPTANCE.md`. Owner decisions: `docs/implementation/OWNER_ACCEPTANCE.md`.
 
@@ -62,16 +62,19 @@ The registry is version 0.2.31 with 97 unique task IDs: 70 complete, 15 in progr
 - Restricted outbound policy was observed enforced: the allowed npm registry succeeded and harmless unlisted `example.org` was blocked (HTTP 403). No credentials were sent. GitHub identity and scoped Cloudflare reads succeeded without printing secret values.
 - PR #2 and #3 are merged. PR #5 merge SHA is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. Staging failed before writes at the Cloudflare secret guard; 34 migrations remain pending, no staging Worker/Preview URL exists, and production was untouched.
 - Previous qualification evidence preserved: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations and four byte-restored R2 objects, lint, TypeScript and application build. This task ran focused auth unit test, TypeScript, lint, and WebKit smoke only.
-- The exact next application task remains EMP-002 protected synthetic employee PIN enrollment/recovery and its cooldown/three-session behavior; then continue CFG-001/CFG-002. See `docs/handover/CURRENT_CHECKPOINT.md`.
+- EMP-002 is published for review on PR #6. After hosted CI and guarded staging migration 0035 verification, the exact next development task is CFG-001: add the next dependency-ready business-settings category using the existing revisioned settings model, leave unknown restaurant facts unset, and add focused tests; proceed into CFG-002 readiness after that foundation. See `docs/handover/CURRENT_CHECKPOINT.md`.
 
 
 ## Cloud-only authority
 
-Codex Cloud is the sole active engineering environment. The former local/cloud synchronization file is now a cloud-only protocol with historical local provenance retained. PR #4 integrates the existing WebKit/cloud handover work and the preserved employee-session commits; the next execution gate is exact-head CI and then a protected `develop` staging run.
+Codex Cloud is the sole active engineering environment; local Codex CLI is retired as an active agent. The historically named synchronization file now specifies cloud-only task ownership. PRs #1–#5 are merged, and PR #6 carries EMP-002 migration 0035 and focused verification. The next integration gate is exact-head hosted CI followed by the existing protected staging deploy; then continue CFG-001.
 
 ## Current task checkpoint — 2026-11-30
 
-- The newly launched task reports egress `restricted`/`enforced`: allowed npm registry returned HTTP 200 and unlisted `example.org` CONNECT was denied with HTTP 403 without credentials. GitHub identity and Cloudflare account-scoped D1/Worker/R2 reads succeeded.
-- `bash scripts/cloud-preflight.sh` passed. `npm run dev -- --host 127.0.0.1 --port 5179 --strictPort` started successfully and returned HTTP 200. Four focused auth unit tests, targeted ESLint, TypeScript, specification and baseline verification, release-manifest validation, and the replayed focused WebKit smoke (1 passed) passed. The full historical qualification suite was not repeated.
-- Read-only staging inventory confirms the configured D1, 34 pending migrations, and all three staging R2 buckets. No `nonna` Worker script or Preview URL exists; no production or staging writes occurred.
-- P0: publish and integrate the existing PR #4 candidate, verify exact-head CI, then prove the staging secret handoff and health-only Preview. Exact next development task after that gate: EMP-002 protected synthetic PIN enrollment, expiry, cooldown, session cap, recovery and audit coverage.
+- Active branch: `feature/EMP-002-enrollment-lifecycle`, based on `develop` `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4` is published. PR #6 is the current candidate.
+- Registry version 0.2.31: 97 unique task IDs, 70 complete, 15 in progress, 12 not started.
+- EMP-002 candidate migration 0035 passed isolated local D1 coverage. One focused unit test, four Chromium E2E tests, targeted ESLint and TypeScript passed. The full historical qualification suite was not repeated.
+- PRs #1–#5 are merged on develop. Engineering run 46312995663 and frozen-spec run 46312995621 passed; staging applied migrations 0001–0034 and deployed one health-only Preview. Health returns 200 and application routes 404. Migration 0035 awaits PR #6 merge.
+- Current network policy is restricted/enforced: allowlisted registry HTTP 200 and harmless unlisted-host proxy denial HTTP 403, without credentials. GitHub identity and scoped Cloudflare D1 authentication passed without credential output. CLOUD-001 remains open only for publisher-side owner-private and exact editor setup/start confirmation.
+- Preserved baseline: 56 unit tests; 35 Playwright tests across Chromium/Firefox/WebKit; 23 migrations; four byte-restored R2 objects; lint, TypeScript and build. Historical WebKit library workaround passed; the full suites were not repeated here.
+- Exact next task: after PR #6 hosted CI and staging migration 0035 succeed, implement the next dependency-ready CFG-001 business-settings category, reuse `settings_revisions`, leave unknown restaurant values unset, and add focused verification. Then proceed to CFG-002 persisted readiness.

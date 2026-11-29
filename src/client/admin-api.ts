@@ -16,6 +16,8 @@ import {
   AdminPagesResponseSchema,
   AdminSessionSchema,
   DevelopmentAccountSchema,
+  EmployeeIdReleaseMutationSchema,
+  EmployeePinSetupMutationSchema,
   type AdminMediaResponse,
   type AdminMenuResponse,
   type AdminMenuRevisions,
@@ -40,6 +42,24 @@ export async function getDevelopmentAccounts(): Promise<DevelopmentAccount[]> {
 
 export function createDevelopmentSession(userId: string): Promise<AdminSession> {
   return request("/api/v1/auth/dev/session", AdminSessionSchema, { method: "POST", body: { userId } });
+}
+
+export function createEmployeePinSession(employeeId: string, pin: string): Promise<AdminSession> {
+  return request("/api/v1/auth/employee/session", AdminSessionSchema, { method: "POST", body: { employeeId, pin } });
+}
+
+export function setupEmployeePin(body: { employeeId: string; initialPin: string; pin: string; pinConfirmation: string }): Promise<AdminSession> {
+  return request("/api/v1/auth/employee/setup", AdminSessionSchema, { method: "POST", body });
+}
+
+export function startEmployeePinSetup(id: string, expectedRevision: number, csrfToken: string) {
+  return request(`/api/v1/admin/employees/${encodeURIComponent(id)}/pin-reset`, EmployeePinSetupMutationSchema,
+    { method: "POST", body: { expectedRevision }, csrfToken });
+}
+
+export function releaseExpiredEmployeeId(id: string, expectedRevision: number, csrfToken: string) {
+  return request(`/api/v1/admin/employees/${encodeURIComponent(id)}/release-expired-id`, EmployeeIdReleaseMutationSchema,
+    { method: "POST", body: { expectedRevision }, csrfToken });
 }
 
 export function getAdminSession(): Promise<AdminSession> {

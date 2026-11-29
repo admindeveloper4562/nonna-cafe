@@ -1,7 +1,18 @@
 # Verification evidence
 
-Document version: 0.2.30
+Document version: 0.2.31
 Updated: 2026-11-30
+
+## 2026-11-30 — current Cloud acceptance and EMP-002
+
+- Current `develop` is `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PRs #1–#5 are merged. PR #4 engineering run `46312995663` and frozen-spec run `46312995621` passed. Its staging job verified existing bindings, applied migrations 0001–0034 and deployed the single health-only Worker `nonna`. Stable Preview `https://staging-nonna.admin-developer4562.workers.dev` returned 200 at `/healthz` and 404 on application routes. Production was untouched.
+- Current environment status is connected/current with egress `restricted`/`enforced`; `CLOUDFLARE_API_TOKEN`, `GH_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` report ready. Credential-free `registry.npmjs.org` returned HTTP 200; unlisted `example.org` was denied at proxy CONNECT with HTTP 403. GitHub identity `admindeveloper4562` and scoped Cloudflare D1 API access succeeded without printing credentials. Owner-private visibility and exact setup/start editor values are not exposed by runtime status.
+- `bash scripts/cloud-preflight.sh` passed and the documented Vite command returned local HTTP 200. `scripts/cloud-webkit-bundle-deps.sh` remains the reproducible workaround for missing WebKit host libraries; its focused WebKit smoke passed earlier in this cloud task.
+- EMP-002 source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4`, based on develop, adds migration 0035, local-only synthetic PIN enrollment/login, one-day setup expiry, six-digit confirmation, PBKDF2 storage, five-failure/five-minute cooldown, max three active sessions, authorized manager/owner reset, session revocation on reset/access change, audit events, and safe reuse of expired never-activated unlinked IDs. Staging migration 0035 is pending PR #6 integration.
+- Verification on the source candidate: one `tests/unit/employee-auth.test.ts` passed; four Chromium E2E tests passed (employee roster regression and three PIN/auth/lifecycle/UI tests); targeted ESLint and `npm run typecheck` passed. Playwright used installed `/usr/bin/chromium` through an ignored temporary config because the managed browser binary was absent. Full historical suites and production build were not rerun.
+- Historical clean-checkout evidence remains: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-restored R2 objects, lint, TypeScript and application build. The integrated hosted checkpoint also passed 60 unit tests, 43 Playwright tests and synthetic recovery; see earlier candidate records for exact IDs.
+- Exact next application task: after PR #6 CI and staging migration 0035 pass, implement one dependency-ready CFG-001 settings category using `settings_revisions`, leave unknown restaurant values unset and add focused tests; then continue CFG-002 persisted readiness.
+
 
 ## Phase 5 local 0.7.0 and BI-005–007 verification
 

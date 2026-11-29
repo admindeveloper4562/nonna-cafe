@@ -6,6 +6,7 @@ import { VoucherRedemption } from "./VoucherRedemption";
 import { KitchenDisplay } from "./KitchenDisplay";
 import { TableCleaning } from "./TableCleaning";
 import { FoodFulfillment } from "./FoodFulfillment";
+import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
 import "./staff.css";
 
 type QueueState = "today" | "upcoming" | "pending";
@@ -124,7 +125,8 @@ export function StaffApp() {
       <section className="staff-signin__card">
         <p className="staff-eyebrow">NONNA · LOCAL OPERATIONS</p>
         <h1>พื้นที่ทีมงาน</h1>
-        <p>เข้าสู่ระบบบัญชีสังเคราะห์ในเครื่องเพื่อทดสอบขั้นตอนปฏิบัติงาน</p>
+        <p>เข้าสู่ระบบด้วยรหัสพนักงานและ PIN หรือเลือกบัญชีสังเคราะห์สำหรับทดสอบในเครื่อง</p>
+        <EmployeePinSignIn onAuthenticated={setSession} />
         <label>บัญชีพัฒนา<select value={selectedAccount} onChange={(event) => setSelectedAccount(event.target.value)}>
           {accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName} · {account.role}</option>)}
         </select></label>
