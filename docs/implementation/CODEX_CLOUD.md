@@ -1,6 +1,6 @@
 # Codex Cloud handover
 
-Document version: 0.2.6
+Document version: 0.2.7
 Updated: 2026-11-29
 
 ## Repository checkpoint
@@ -55,9 +55,9 @@ Record the exact branch SHA, runtime versions, setup logs, browser availability,
 
 ## Hosted CI
 
-The corrected source head `2a53625a1fbdfca7f7521bc5b0e07b46addddb6f` passed frozen specification verification in run [46225148276](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46225148276) and the engineering workflow in run [46225148243](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46225148243). The engineering run passed `npm ci`, dependency audit, browser installation, `npm run check` and the synthetic recovery verifier. The `.local/` parent-directory portability fix is included in the exact source tree that passed. A later documentation-only candidate still needs its own run before the handover records are fully qualified.
+The synchronized remote head `c5e206be1f0146ff7c1b2237baf425c9c6483338` has the same Git tree as local documentation commit `a356263eac6c771e898c3b5a8377d8b52d392f70`. Push and pull-request CI passed on that exact SHA: engineering runs [46226487287](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226487287) and [46226492065](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226492065) completed `npm ci`, audit, browser install, `npm run check` and synthetic recovery; baseline runs [46226487307](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226487307) and [46226492107](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46226492107) passed checksum verification. This verifies hosted repository workflows only; an actual Codex Cloud environment run remains pending sponsor browser acceptance.
 
-CI has read-only repository permissions, runs source checks and the synthetic local recovery drill, and has no deploy step or production secrets. A successful local run or configured workflow is not hosted-run evidence.
+CI has read-only repository permissions, runs source checks and the synthetic local recovery drill, and has no deploy step or production secrets. No remote Cloudflare resource or production system was used.
 
 ## Branch and review workflow
 

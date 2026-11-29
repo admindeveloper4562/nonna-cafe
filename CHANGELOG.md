@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.22
+Document version: 0.2.23
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
@@ -93,6 +93,10 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 - Recorded initial engineering checkpoint `af6418877e20d7a9313609ba1b05ba094bb02275`.
 
 This is a local engineering checkpoint, not a public or production release.
+
+### Phase 7 hosted CI verification — 2026-11-29
+
+- Synchronized the versioned handover tree to public feature head `c5e206be1f0146ff7c1b2237baf425c9c6483338`; push and PR engineering/baseline workflows passed. The candidate remains unreleased and unqualified pending policy, independent staging security and actual Codex Cloud acceptance.
 
 ### Local milestone 0.8.0 qualification — 2026-11-28
 

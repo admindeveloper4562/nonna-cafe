@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.24
+Document version: 0.2.25
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -17,11 +17,11 @@ Specification baseline: 0.1.0 (immutable)
 | WP-03 | Persistent content, CMS, menu administration and rights-managed media | DATA-001, ADMIN-001, CMS-001, MENU-002–003, MEDIA-001–006; local browser upload/replacement is qualified, owner publication remains gated |
 | WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002; local workflows verified, `PRIV-001` remains open |
 | WP-05 | Campaigns, content planning/production, promotions, attribution, analytics, BI and reporting | Complete; 0.7.0–0.8.0 qualified locally; owner/data gates remain separate |
-| WP-06 | Hardening, QA, cloud handover, backup/restore, deployment and iPad runbook | PERF-002, OPS-001, SEC-001 and OPS-002 have local evidence; candidate qualification, clean-cloud and hosted CI, staging security, provider backup, sync authorization and physical iPad acceptance remain open |
+| WP-06 | Hardening, QA, cloud handover, backup/restore, deployment and iPad runbook | PERF-002, OPS-001, SEC-001 and OPS-002 have local evidence; candidate qualification, actual Codex Cloud acceptance, staging security, provider backup and physical iPad acceptance remain open |
 
 ## Active execution order
 
-The registry contains 70 task IDs: 67 complete and 3 in progress (`CLOUD-001`, `PRIV-001`, `QA-005`). Milestones 0.2.0–0.8.0 remain qualified locally. Privacy source checkpoint `22164048dc1868a73a89736faabee25de9fa6f2a` passed `npm run check`: 56 unit tests, 35 Playwright tests, baseline and manifest checks, lint, Worker types, TypeScript and production build. The synchronized GitHub head is `2a53625a1fbdfca7f7521bc5b0e07b46addddb6f`; hosted source-head CI passed in runs `46225148276` and `46225148243`; documentation-head CI remains pending. Candidate 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance. Application version 0.1.0 remains unreleased.
+The registry contains 70 task IDs: 67 complete and 3 in progress (`CLOUD-001`, `PRIV-001`, `QA-005`). Milestones 0.2.0–0.8.0 remain qualified locally. Privacy source checkpoint `22164048dc1868a73a89736faabee25de9fa6f2a` passed `npm run check`: 56 unit tests, 35 Playwright tests, baseline and manifest checks, lint, Worker types, TypeScript and production build. A synchronized GitHub handover revision at `c5e206be1f0146ff7c1b2237baf425c9c6483338` is tree-matched with local docs commit `a356263eac6c771e898c3b5a8377d8b52d392f70`; hosted engineering and baseline CI passed on both push and PR events in runs `46226487287`, `46226487307`, `46226492065` and `46226492107`. Candidate 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance. Application version 0.1.0 remains unreleased.
 
 ## Current evidence and owner gates
 
@@ -35,9 +35,9 @@ The registry contains 70 task IDs: 67 complete and 3 in progress (`CLOUD-001`, `
 - MKT-005/007 were completed at `bfe45e66ec3973da69b3daf28a37e6bd087728fb`; synthetic offer issuance, staff authorization, replay rejection and campaign limits passed focused tests. MKT-006 tracking links and QR codes were completed at `e81efc686beda85dba3ebeec1bfd99a0fbc177be`; unsafe destinations, roles, stale revisions, generated QR decoding and paused-offer routing passed.
 - BI-001 privacy-conscious analytics completed at `bab6dc446c1f1d46167ca57c8865a6b717c1cc28`: allowlisted engagement events, path-only routes, bounded client timestamps, UUID deduplication, global minute throttling, daily 90-day pruning and server-classified campaign/QR opens. Operational reservations, arrivals and redemptions remain sourced from their validated domain records, never client event names.
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
-- The connected GitHub app verified repository-owner identity and admin/write permission. Native Git transport failed at DNS resolution; the authorized connector advanced the existing feature branch with a guarded non-force update. Both remote trees equal their local privacy checkpoints; remote commit IDs differ. Draft PR #1 remains open into `develop`; source-head hosted CI passed in runs `46225148276` and `46225148243`, while the pending documentation follow-up requires its own hosted run. Historical path-only workstation/cache references contain no credentials or private bytes; they remain disclosed as a possible account/path identifier in BLK-010.
+- The connected GitHub app verified repository-owner identity and admin/write permission. Native Git transport failed at DNS resolution; the authorized connector advanced the existing feature branch with guarded non-force updates. Remote trees match local checkpoints, and draft PR #1 remains open into `develop`. Exact-head hosted checks passed; see `docs/implementation/EVIDENCE.md`. Historical path-only workstation/cache references contain no credentials or private bytes; they remain disclosed as a possible account/path identifier in BLK-010.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work: synchronize the reviewed versioned handover records and verify their hosted CI runs. Obtain owner/legal privacy policy to close `PRIV-001`; actual Codex Cloud, independent staging security, provider backup, owner acceptance and physical iPad checks remain separate external gates.
+- Next dependency-ready work: sponsor runs the documented Codex Cloud browser acceptance and approves owner/legal privacy policy decisions. Independent staging security, provider backup, owner acceptance and physical iPad checks remain separate external gates.
 
 ## Phase 6 release qualification
 

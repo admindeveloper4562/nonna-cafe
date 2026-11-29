@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.23",
+  "manifestVersion": "0.2.24",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.9.0",
@@ -12,12 +12,14 @@
   "source": {
     "branch": "feature/INIT-001-engineering-foundation",
     "checkpointCommit": "22164048dc1868a73a89736faabee25de9fa6f2a",
-    "checkpointState": "Phase 7 local code checkpoint passed the full composite and has been synchronized by guarded, non-force GitHub tree-matched commits. 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance; application 0.1.0 remains unreleased."
+    "checkpointState": "Local code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a passed the full composite; the versioned handover tree was synchronized non-force as remote commit c5e206be1f0146ff7c1b2237baf425c9c6483338 and matches local documentation commit a356263eac6c771e898c3b5a8377d8b52d392f70. Push and PR hosted engineering and baseline workflows passed at that head. 0.9.0 remains unqualified pending owner/legal privacy policy, independent staging security and actual Codex Cloud acceptance; application 0.1.0 remains unreleased.",
+    "lastHostedCiCommit": "c5e206be1f0146ff7c1b2237baf425c9c6483338",
+    "lastHostedCiTree": "b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8"
   },
   "qualification": {
-    "baselineIntegrity": "passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline run 46225148276 passed on the tree-equivalent remote source head",
+    "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
     "npmInstallPolicy": "passed; existing strict install-script allowlist retained",
-    "reproducibleInstall": "Local installation remains pinned; GitHub Actions npm ci and npm audit passed on remote source head 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f in run 46225148243. Actual Codex Cloud clean checkout not executed.",
+    "reproducibleInstall": "Local installation remains pinned; GitHub Actions npm ci and npm audit passed on exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in engineering runs 46226487287 and 46226492065. Actual Codex Cloud clean checkout not executed.",
     "manifestProjection": "passed; deterministic public projection covers 60 assets and is checked in npm run check",
     "lint": "passed in npm run check at exact local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a",
     "typecheck": "passed in npm run check at exact local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a",
@@ -53,7 +55,7 @@
     "visualReview": "phase6 viewport and application-surface evidence reviewed under local ignored .local/evidence/phase6/; updated loaded menu screenshot and System Health tablet screenshots; viewport simulation only",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "not run; isolated resources require authorization",
-    "githubHostedCI": "Passed on tree-equivalent remote source head 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f: frozen baseline run 46225148276 and engineering run 46225148243 (npm ci, npm audit, Playwright browser setup, npm run check and synthetic recovery). Handover-doc candidate CI remains pending.",
+    "githubHostedCI": "Passed on exact remote feature head c5e206be1f0146ff7c1b2237baf425c9c6483338: push engineering 46226487287, push baseline 46226487307, PR engineering 46226492065, PR baseline 46226492107. Engineering ran npm ci, audit, browser install, npm run check and synthetic recovery; baseline verified frozen checksums. Codex Cloud execution remains unverified.",
     "physicalIPadAcceptance": "not run; no physical device used",
     "productionDeployment": "not authorized; not performed",
     "menuCategories": "MENU-003 and end-to-end admin workflow passed in the 0.5.0 npm run check suite; drafts remain private and category ordering/revisions/archive constraints were verified",
@@ -129,7 +131,7 @@
       "scope": "Standard scan was bound to candidate code SHA 22164048dc1868a73a89736faabee25de9fa6f2a but remained at discovery 0/8 across 42,942 indexed files and produced no review receipts; zero candidates is not a clean result",
       "manualReview": "bounded read-only source review of privacy/auth/API, reservations, vouchers, media, redirects, cache, logs and authorization; not independent and not a substitute for staging review"
     },
-    "phase6Disposition": "Local composite passed and the source tree is synchronized; 0.9.0 remains not qualified because owner/legal privacy policy, completed independent staging security review, and actual Codex Cloud acceptance remain open."
+    "phase6Disposition": "Local composite, GitHub synchronization and hosted CI passed. 0.9.0 remains not qualified because owner/legal privacy policy, independent staging security review and actual Codex Cloud acceptance remain open."
   },
   "localMilestones": [
     {
@@ -173,7 +175,6 @@
     "Candidate-bound independent security review in isolated staging (NONNA-SPEC-08 §08.28)",
     "Restaurant-owner public content, media and operational acceptance",
     "Physical iPad acceptance",
-    "GitHub target develop branch, sponsor authorization, synchronization and hosted Actions execution",
     "Clean Codex Cloud checkout execution",
     "Production identity provider, privileged MFA, domain, infrastructure and costs",
     "Provider-native encrypted backup/restore and measured production RPO/RTO",
@@ -189,7 +190,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "version": "0.2.22"
+      "version": "0.2.23"
     },
     {
       "path": "docs/baseline/0.1.0/SHA256SUMS",
@@ -201,7 +202,7 @@
     },
     {
       "path": "docs/implementation/BLOCKERS.md",
-      "version": "0.2.13"
+      "version": "0.2.14"
     },
     {
       "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
@@ -209,15 +210,15 @@
     },
     {
       "path": "docs/implementation/CODEX_CLOUD.md",
-      "version": "0.2.6"
+      "version": "0.2.7"
     },
     {
       "path": "docs/implementation/documents-0.9.0.json",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "path": "docs/implementation/EVIDENCE.md",
-      "version": "0.2.24"
+      "version": "0.2.25"
     },
     {
       "path": "docs/implementation/FUTURE_BACKLOG.md",
@@ -245,7 +246,7 @@
     },
     {
       "path": "docs/implementation/tasks.json",
-      "version": "0.2.24"
+      "version": "0.2.25"
     },
     {
       "path": "docs/implementation/TRACEABILITY.md",
@@ -253,11 +254,11 @@
     },
     {
       "path": "STATUS.md",
-      "version": "0.2.24"
+      "version": "0.2.25"
     },
     {
       "path": "TASKS.md",
-      "version": "0.2.24"
+      "version": "0.2.25"
     },
     {
       "path": "VERSION",
@@ -272,7 +273,7 @@
   },
   "documentationManifest": {
     "path": "docs/implementation/documents-0.9.0.json",
-    "sha256": "e0c2923adf78482480b8fa48055d3d4c7320d8133e7ef8d005dfde96c0e20375",
+    "sha256": "6cd0f692ae0ac0632c9c07f5c4467fe3f030acffb75adbabaa0b0fbfaf5a7d34",
     "entries": 19,
     "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests."
   }
