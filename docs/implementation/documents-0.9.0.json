@@ -1,9 +1,9 @@
 {
-  "documentVersion": "0.1.0",
+  "documentVersion": "0.1.2",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.9.0",
-  "sourceCodeCommit": "b32e5a02e42e41d7b63da9b0751cdd22f4acbff1",
-  "scope": "maintained candidate documents and immutable baseline checksum manifest; release-manifest.json and this self-manifest are source-commit/version bound but excluded to avoid circular digests",
+  "sourceCodeCommit": "22164048dc1868a73a89736faabee25de9fa6f2a",
+  "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests.",
   "documents": [
     {
       "path": "AGENTS.md",
@@ -12,8 +12,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "version": "0.2.19",
-      "sha256": "2d46bef0c0857b62df86e5eeb5a4f1cc2c4a649c770e57798830128a0da4009e"
+      "version": "0.2.22",
+      "sha256": "f7546004c77dcc73f6e98c0b47270d1b779f68e9c07ac52422a4c2693574c6aa"
     },
     {
       "path": "docs/baseline/0.1.0/SHA256SUMS",
@@ -22,23 +22,28 @@
     },
     {
       "path": "docs/implementation/artifacts-0.9.0.json",
-      "version": "0.1.0",
-      "sha256": "430a165e78e162c05c798c5a94df3c6e72f6cecd814b79c841666d4dc175e89a"
+      "version": "0.1.1",
+      "sha256": "df7a102fb0367f7fc30b66c937cf6abff7a01d9760a1714429e6577686de3c53"
     },
     {
       "path": "docs/implementation/BLOCKERS.md",
-      "version": "0.2.10",
-      "sha256": "797711968e844ac3a6b666a85b38e0b38ded54850f39398732840f244d170fbe"
+      "version": "0.2.13",
+      "sha256": "d75450484994197dcd13131e9f1eb5f871f924c9453554b573346504ff713de1"
+    },
+    {
+      "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
+      "version": "0.1.0",
+      "sha256": "e279bf032ec9abd1bf3b47df6ebb50c1b89db7a33186735393b17ec728cc423f"
     },
     {
       "path": "docs/implementation/CODEX_CLOUD.md",
-      "version": "0.2.3",
-      "sha256": "0a04ab153f8c05805393c4a36044504049257f4c93082ac1c2311fbf576c454b"
+      "version": "0.2.6",
+      "sha256": "696d89deb531e811ca094e41513671abb84cd9c4a0cf4b9f26052f62be38d52f"
     },
     {
       "path": "docs/implementation/EVIDENCE.md",
-      "version": "0.2.21",
-      "sha256": "0ff46cd0ebdde85878210e36143a1a0d7f24e573bca2866e879d83b5eb68867e"
+      "version": "0.2.24",
+      "sha256": "4fee7b1f26402e3ed3c71b3d4f95a7a7c537cef8e20913036fa1edf2c762acb4"
     },
     {
       "path": "docs/implementation/FUTURE_BACKLOG.md",
@@ -47,33 +52,48 @@
     },
     {
       "path": "docs/implementation/IPAD_ACCEPTANCE.md",
+      "version": "0.1.2",
+      "sha256": "27e35623f5fa0f6ccc0bf246ca3efe418edf45223425f69ebb7ccb478f6cd70b"
+    },
+    {
+      "path": "docs/implementation/LICENSE_REVIEW.md",
       "version": "0.1.0",
-      "sha256": "bc7b7419e4e408bfab20d8137a199d5ff6bf43b41759a13e6cf3433dc9f49b45"
+      "sha256": "493ea477e0e4fa5249267492c7810ad15badfd16b2256e7ab19e650d30fbd550"
     },
     {
       "path": "docs/implementation/OWNER_ACCEPTANCE.md",
+      "version": "0.1.2",
+      "sha256": "c164a2f1e5e741c50d210970776444a0e37ad2ae28e937a199a0f31beade3038"
+    },
+    {
+      "path": "docs/implementation/PRIVACY_POLICY_DECISIONS.md",
       "version": "0.1.0",
-      "sha256": "e7e90259e962101f4f8ff7a023942dc653c4d8c01a302aab47002cb534cebf04"
+      "sha256": "f4473ccf2e9abe1310ac50708cfabdfde084aa2d589507e123d155edeb08cd12"
+    },
+    {
+      "path": "docs/implementation/STAGING_PROVISIONING.md",
+      "version": "0.1.1",
+      "sha256": "b4094872010327b000d362dab555ca69a086a591b5a40eba5306cb74a62e8ed9"
     },
     {
       "path": "docs/implementation/tasks.json",
-      "version": "0.2.21",
-      "sha256": "0e363d2ed3eabd835bc352e67692e45c1548e937dee078918c0cfe3fb932df2c"
+      "version": "0.2.24",
+      "sha256": "1062cf770f52fdc40d7b72aac569d54a6f08bacdd067d713a5f0cd360ada1b5b"
     },
     {
       "path": "docs/implementation/TRACEABILITY.md",
-      "version": "0.1.0",
-      "sha256": "29002cb65604902f0dbbfc790e475fdbce40daccb5abfe91f18830e072b9f97d"
+      "version": "0.1.3",
+      "sha256": "f9eee159c87f757966ab2aed4b26b510f43668a638f9decc11dd97ba879f7b21"
     },
     {
       "path": "STATUS.md",
-      "version": "0.2.21",
-      "sha256": "65a9839e5f08fce371955161211132408db6d9231016103e23d58ed8545b9b8f"
+      "version": "0.2.24",
+      "sha256": "6f622fec2b1933497616c06d0beff15af315886963b733d0700b0e18f1d353bd"
     },
     {
       "path": "TASKS.md",
-      "version": "0.2.21",
-      "sha256": "c82e1bdecf9ac6d98c3ee8a9bd1ba7570e9262ff6d2d9f58a5a494657513d83f"
+      "version": "0.2.24",
+      "sha256": "57bd22c50ac0e40a74a7907eaaa5d6d14f7690316a089e5bd2a95407641531c3"
     },
     {
       "path": "VERSION",

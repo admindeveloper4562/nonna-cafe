@@ -1,9 +1,9 @@
 {
-  "registryVersion": "0.2.21",
+  "registryVersion": "0.2.23",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.9.0",
   "specificationBaseline": "0.1.0",
-  "updated": "2026-11-28",
+  "updated": "2026-11-29",
   "workPackages": [
     {
       "id": "WP-01",
@@ -1649,14 +1649,18 @@
         "Phase 5 §27"
       ],
       "acceptance": [
-        "Verify remote, authentication availability, target branch, workflows and clean-clone synthetic setup without printing secrets.",
-        "Scan intended history for secrets, customer/private media, DB and machine-specific files; document sponsor-executed sync steps.",
-        "Do not push, create remote branches or merge without explicit authorization."
+        "Verify repository visibility, authentication, target branches, workflows and clean-clone setup without printing credentials.",
+        "Review the complete intended history for secrets, customer/private media, database files and machine-specific disclosures; document any bounded path-only history references.",
+        "With explicit sponsor authorization, push the reviewed feature branch and open or reuse the draft PR into develop; never rewrite history, force-push or merge into main.",
+        "Verify hosted Actions against the exact source SHA and keep actual Codex Cloud execution separately evidenced."
       ],
       "evidence": [
-        "Read-only preflight on 2026-11-28: GitHub CLI authentication succeeded without recording token values; origin is credential-free HTTPS and origin/main is the only remote branch; develop is absent. No push, branch creation, PR or merge was performed.",
-        "The full feature history since canonical baseline a51150f149b158ae857364906bae95f30040082e was scanned: no secret values, customer data, database files or private photographic bytes were identified. Path-only workstation/cache references remain under BLK-010.",
-        "Local workflow and clean-checkout instructions are documented in docs/implementation/CODEX_CLOUD.md. A clean cloud checkout and GitHub-hosted Actions have not run; sponsor must approve/create the target and explicitly authorize any push."
+        "Read-only GitHub API check on 2026-11-29 verified identity admindeveloper4562, public visibility, admin/write permission, branches main/develop/feature/INIT-001-engineering-foundation, and existing draft PR #1 into develop. Both main and develop point to canonical baseline a51150f149b158ae857364906bae95f30040082e.",
+        "Feature branch remote checkpoint remains bbb3355cf965259dc6bd845e57f9f5736aeab645; local privacy source checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a is not yet pushed. Phase 7 explicitly authorizes the publication-safe feature sync.",
+        "The previous public-history scan found no credentials, customer records, local database files or private photo/archive bytes. Older path-only workstation/cache references disclose local account/path structure; the feature branch already contains this history and it is not rewritten.",
+        "Hosted workflow runs 46209703843 and 46209721458 passed frozen-baseline verification; engineering runs 46209703893 and 46209721515 failed because Wrangler could not write generated types under missing ignored .local/. package.json now creates that directory before worker:types; corrected hosted candidate run is pending.",
+        "A private Git bundle is retained with mode 0600 and verified SHA-256 bee8c634633caa6913769b116ebcaa79d2b89f6d6e4ddce7c348c995d8ce125f. Codex Cloud and current hosted CI remain unverified.",
+        "GitHub app identity and admin/write access were verified. The source trees for local commits 451b801451600a45a5da4337a0f7ed7703ae17ae and 22164048dc1868a73a89736faabee25de9fa6f2a were mirrored to the public feature branch as remote commits 59610b45299cfc3aefebfd79e554a9d465f5f5df and 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f; each remote tree hash matches its local counterpart. Guarded non-force update expected old remote head bbb3355cf965259dc6bd845e57f9f5736aeab645. Hosted baseline run 46225148276 and engineering run 46225148243 passed on the source head. Codex Cloud browser acceptance remains unperformed."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -1738,12 +1742,17 @@
         "NONNA-SPEC-08 §08.25"
       ],
       "acceptance": [
-        "Use owner/legal-approved retention, correction/deletion, token revocation and legal-hold rules.",
-        "Record a data map and auditable request/offboarding outcomes; reconcile retained backups after restore.",
-        "Test normal, denied, legal-hold and recovery paths without real customer data."
+        "Provide policy-independent synthetic workflows for verified data access/correction/deletion or anonymization, token revocation, legal holds, retention exceptions, audit redaction and backup reconciliation.",
+        "Keep production operations fail-closed until non-synthetic owner/legal-approved policy values and activation signal exist; do not auto-delete real data.",
+        "Verify authorization, idempotency, legal-hold denial, status-token revocation, retention eligibility and restoration behavior using synthetic local records."
       ],
       "evidence": [
-        "Current implementation minimizes reservation projections, hashes expiring status tokens, restricts staff data and supports account/session revocation. Approved retention/legal-hold policy and customer correction/deletion workflow are absent; BLK-013 remains open."
+        "Migration 0023 adds retention policies, privacy data inventory, verified privacy requests, legal holds, retention exceptions, tombstones and status-token revocation records. Owner-only admin UI and typed APIs support synthetic request review and guarded outcomes.",
+        "tests/unit/privacy.test.ts passed 2 tests for policy activation gating and request contracts. tests/e2e/privacy.spec.ts passed at 22164048dc1868a73a89736faabee25de9fa6f2a for role denial, access, correction, deletion/idempotency, token revocation, retention exceptions, legal holds, audit redaction and token/deletion restore reconciliation at an 820×1180 viewport.",
+        "The full npm run check passed at source checkpoint 451b801451600a45a5da4337a0f7ed7703ae17ae with 56 unit and 35 Playwright tests. The focused audit-redaction assertion was added in follow-up commit 22164048dc1868a73a89736faabee25de9fa6f2a; final composite qualification remains scheduled after candidate records are complete.",
+        "Local/staging examples are synthetic. Production requires a non-synthetic approved retention policy and PRIVACY_POLICY_APPROVED=true. No production signal is configured; no real customer record was processed and no automatic purge runs.",
+        "docs/implementation/PRIVACY_POLICY_DECISIONS.md records outstanding owner/legal decisions. PRIV-001 remains in progress until policy authority, periods, notices, legal holds, exception boundaries and backup-marker lifetime are approved.",
+        "The final local composite at 22164048dc1868a73a89736faabee25de9fa6f2a passed 56 unit and 35 Playwright tests, including privacy correction, access, deletion, idempotency, token revocation, legal-hold, retention exception and restore reconciliation. Synthetic-only; approved retention, notice, requester authority and legal policy remain unavailable."
       ],
       "scopeAuthority": "Frozen security/privacy specification; owner/legal policy values are an external prerequisite."
     },
@@ -1767,7 +1776,11 @@
         "Close all P0 requirement gaps and record unresolved external gates without calling them passed."
       ],
       "evidence": [
-        "Local composite passed at b32e5a02e42e41d7b63da9b0751cdd22f4acbff1, but qualification remains blocked by PRIV-001 and BLK-014; hosted CI and staging are not verified."
+        "Full npm run check passed at 451b801451600a45a5da4337a0f7ed7703ae17ae: 12 frozen documents, manifest validation, media manifest, lint, Worker type generation, TypeScript, 56 unit tests and 35 Playwright tests (33 Chromium, 1 Firefox, 1 WebKit), and production build.",
+        "Follow-up commit 22164048dc1868a73a89736faabee25de9fa6f2a adds a privacy audit-redaction assertion; its focused privacy Playwright test passed. The final composite remains to be run at the completed documentation candidate SHA.",
+        "Isolated local recovery passed at the privacy source checkpoint with 23 migrations, D1 integrity/foreign keys, 6 backup files hashed and 2 synthetic R2 objects restored/byte-verified. npm audit --audit-level=high reported zero vulnerabilities.",
+        "0.9.0 remains unqualified: owner/legal policy, candidate-bound security review, hosted CI, actual Codex Cloud, staging, physical iPad and owner acceptance remain open.",
+        "Final local npm run check passed at code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a: 12 baseline documents, release/media manifests, lint, Worker type generation, TypeScript, 56 unit tests across 20 files, 35 Playwright tests (33 Chromium/1 Firefox/1 WebKit), and production build. Hosted source-head Actions runs 46225148276 and 46225148243 passed. Still not qualified: managed scan canceled without coverage; owner/legal policy, independent staging security and actual Codex Cloud are open."
       ]
     },
     {
@@ -1813,7 +1826,7 @@
       ]
     }
   ],
-  "candidateStatus": "Application 0.1.0 remains unreleased. Local milestones 0.2.0–0.8.0 remain qualified. Code checkpoint b32e5a02e42e41d7b63da9b0751cdd22f4acbff1 passed local composite checks. Candidate 0.9.0 is not qualified because P0 PRIV-001 and BLK-014 remain open; CLOUD-001 is in progress. No hosted CI, staging, physical iPad, owner acceptance, production release or remote mutation.",
+  "candidateStatus": "Application 0.1.0 remains unreleased. Local milestones 0.2.0–0.8.0 remain qualified. Code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a passed the full local npm run check (56 unit tests, 35 Playwright tests, all baseline/manifest/lint/type/build stages). Its exact source trees were synchronized to remote feature head 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f; hosted Actions passed on that source head. The 0.9.0 candidate remains unqualified pending owner/legal privacy policy, an independent staging security review and actual Codex Cloud execution.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -1865,16 +1878,22 @@
         "QA-005",
         "CLOUD-001"
       ],
-      "evidence": "docs/implementation/EVIDENCE.md#phase-6-local-candidate"
+      "evidence": "docs/implementation/EVIDENCE.md#phase-7-privacy-engineering-checkpoint; final composite and external gates remain pending"
     }
   ],
   "checkpoint": {
     "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "b32e5a02e42e41d7b63da9b0751cdd22f4acbff1",
+    "commit": "22164048dc1868a73a89736faabee25de9fa6f2a",
     "applicationVersion": "0.1.0",
-    "localOnly": true,
-    "pushed": false,
-    "merged": false
+    "localOnly": false,
+    "pushed": true,
+    "merged": false,
+    "remoteHead": "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f",
+    "remoteCommitIds": [
+      "59610b45299cfc3aefebfd79e554a9d465f5f5df",
+      "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f"
+    ],
+    "pullRequest": 1
   },
   "blockers": [
     {
@@ -1917,7 +1936,7 @@
       "id": "BLK-007",
       "state": "external-verification",
       "task": "QA-002",
-      "summary": "GitHub-hosted Actions execution remains unverified."
+      "summary": "Hosted CI passed frozen-baseline workflows on the initial sync; engineering workflows exposed a clean-runner .local parent-directory defect. Local fix is committed; corrected candidate hosted runs are pending."
     },
     {
       "id": "BLK-008",
@@ -1927,15 +1946,15 @@
     },
     {
       "id": "BLK-009",
-      "state": "external-verification",
+      "state": "closed",
       "task": "QA-002",
-      "summary": "GitHub CLI authentication currently succeeds, but origin exposes only main and no develop; no push is authorized or performed."
+      "summary": "Closed 2026-11-29: explicit Phase 7 sync authorization verified, public repository write access confirmed, develop created at canonical baseline and draft PR #1 targets develop."
     },
     {
       "id": "BLK-010",
-      "state": "external-review",
+      "state": "closed",
       "task": "QA-002",
-      "summary": "Older branch commits contain path-only workstation cache and private archive references; current files are sanitized, and no credential signatures or private media/database bytes were found."
+      "summary": "Reviewed and accepted 2026-11-29 under the explicit public-repository synchronization authorization: history contains path-only account/cache/archive directory references, but no credential values, customer records, local databases or private photo/archive bytes. Preserve history and do not add new absolute paths."
     },
     {
       "id": "BLK-012",
@@ -1947,7 +1966,7 @@
       "id": "BLK-013",
       "state": "p0-owner-legal-policy",
       "task": "PRIV-001",
-      "summary": "Approved reservation retention, correction/deletion authority, legal-hold handling and restore reconciliation are missing; this P0 gap prevents 0.9.0 qualification."
+      "summary": "Synthetic policy-independent rights, retention, revocation, hold and restore workflows are implemented and locally tested; production policy values and authority remain pending and block activation/0.9.0."
     },
     {
       "id": "BLK-014",
@@ -2350,5 +2369,64 @@
       "authority": "Phase 6 directive",
       "item": "P0 feature freeze applies during 0.9.0 candidate qualification; items in FUTURE_BACKLOG.md remain deferred and are not treated as frozen approved scope."
     }
-  ]
+  ],
+  "phase7Evidence": {
+    "date": "2026-11-29",
+    "sourceCheckpoint": "22164048dc1868a73a89736faabee25de9fa6f2a",
+    "localComposite": {
+      "command": "npm run check",
+      "result": "passed",
+      "baselineDocuments": 12,
+      "unitTests": {
+        "files": 20,
+        "passed": 56,
+        "failed": 0
+      },
+      "playwright": {
+        "passed": 35,
+        "failed": 0,
+        "browsers": {
+          "chromium": 33,
+          "firefox": 1,
+          "webkit": 1
+        }
+      },
+      "build": {
+        "publicEntry": "340.27 kB / 97.75 kB gzip",
+        "admin": "323.95 / 66.48 kB",
+        "staff": "16.94 / 4.63 kB",
+        "analyticsLazy": "470.89 / 129.21 kB",
+        "privacyLazy": "18.08 / 4.60 kB",
+        "worker": "908.81 / 170.81 kB"
+      }
+    },
+    "recovery": "npm run ops:recovery:verify passed: 23 migrations, 6 hashed backup files, 2 synthetic R2 objects",
+    "audit": "npm audit --audit-level=high passed; 0 vulnerabilities",
+    "github": {
+      "visibility": "public",
+      "develop": "a51150f149b158ae857364906bae95f30040082e",
+      "localCodeCheckpoint": "22164048dc1868a73a89736faabee25de9fa6f2a",
+      "remoteHead": "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f",
+      "remoteCommitIds": [
+        "59610b45299cfc3aefebfd79e554a9d465f5f5df",
+        "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f"
+      ],
+      "treeMatchesLocal": true,
+      "pushMethod": "GitHub connector guarded expected-SHA non-force ref update; native Git transport failed because github.com DNS did not resolve",
+      "pullRequest": 1,
+      "draft": true,
+      "hostedBaselineRun": 46225148276,
+      "hostedEngineeringRun": 46225148243,
+      "sourceHeadCI": "passed",
+      "latestHandoverDocsCI": "pending"
+    },
+    "security": {
+      "scanId": "21ae7b74-595f-4608-9b87-22aa6de65e83",
+      "state": "canceled-no-coverage",
+      "reason": "Standard scan remained at discovery 0/8 across 42,942 indexed files; no worklist rows or review receipts were produced",
+      "manualReview": "bounded source review completed for privacy/auth/API, reservations, vouchers, media, redirects, cache, logs and authorization; not independent and not a clean scanner verdict"
+    },
+    "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
+  },
+  "version": "0.2.24"
 }

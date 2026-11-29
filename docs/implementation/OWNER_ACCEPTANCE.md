@@ -1,7 +1,7 @@
 # Restaurant owner acceptance checklist
 
-Document version: 0.1.0
-Updated: 2026-11-28
+Document version: 0.1.2
+Updated: 2026-11-29
 Status: pending owner review
 
 This checklist gathers evidence needed to replace development examples with approved restaurant information. Unchecked values remain unpublished or clearly identified as development content.
@@ -23,6 +23,7 @@ This checklist gathers evidence needed to replace development examples with appr
 - [ ] Staff roles, account recovery, authorized access and privileged MFA requirements.
 - [ ] Feedback moderation and follow-up policy.
 - [ ] Privacy controller/contact details, consent requirements and approved tracking boundaries.
+- [ ] Decide the privacy fields in [PRIVACY_POLICY_DECISIONS.md](PRIVACY_POLICY_DECISIONS.md): purposes, retention periods, requester authority/verification, correction/deletion authority, legal holds, exceptions and backup-marker retirement. All are pending; there is no production retention default.
 
 ## Marketing and finance
 
@@ -40,5 +41,15 @@ This checklist gathers evidence needed to replace development examples with appr
 - [ ] Monitoring provider, escalation contacts and alert thresholds.
 - [ ] Physical iPad acceptance completed and recorded separately.
 - [ ] Explicit written staging and production deployment authorization.
+
+## Privacy policy approval record
+
+| Record type / decision area | Approver | Date | Version / scope | Status |
+| --- | --- | --- | --- | --- |
+| Reservations: purpose, retention, access/correction/deletion | — | — | — | Pending owner/legal review |
+| Feedback: purpose, retention, access/correction/deletion | — | — | — | Pending owner/legal review |
+| Staff identity: retention and offboarding | — | — | — | Pending owner/security review |
+| Legal holds, retention exceptions and backup reconciliation | — | — | — | Pending owner/legal review |
+| Production activation and customer notice | — | — | — | Pending; feature remains disabled |
 
 Record each decision with the approving owner, date, scope and document version. A development candidate, sponsor media-use authorization or local test does not replace restaurant-owner publication acceptance.

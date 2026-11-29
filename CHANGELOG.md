@@ -1,8 +1,17 @@
 # Changelog
 
-Document version: 0.2.19
+Document version: 0.2.22
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Phase 7 — privacy engineering and cloud handover, 0.9.0 still not qualified
+
+- Added additive migration 0023 for privacy policies, data inventory, verified subject requests, legal holds, retention exceptions, hashed deletion/tombstone records and status-token revocations.
+- Added owner-only privacy administration and policy-independent request, correction, deletion/anonymization, audit and backup-restore reconciliation paths. Production operations fail closed until owner/legal policy is approved and configured; no automatic purge or real customer-data processing is enabled.
+- Added synthetic unit and browser coverage for role denial, access/correction, token revocation, deletion idempotency, legal hold, retention eligibility, iPad viewport layout, restore reconciliation and audit redaction.
+- Updated recovery verification to follow the checked-in migration inventory; isolated D1/R2 restore passed with 23 migrations. The complete `npm run check` passed at code checkpoint `22164048dc1868a73a89736faabee25de9fa6f2a`: 12 frozen specifications, manifest checks, lint, Worker types, TypeScript, 56 unit tests and 35 Playwright tests (33 Chromium, one Firefox, one WebKit), and production build. The public entry is 340.27 kB / 97.75 kB gzip; lazy PrivacyManagement is 18.08 / 4.60 kB; Worker is 908.81 / 170.81 kB.
+- The public repository is confirmed public; `develop` is based on the frozen baseline, and draft PR #1 remains open. Workstation DNS prevented native Git transport, so the authorized GitHub connector advanced the feature branch with a non-force expected-SHA update. Both remote source trees match the local code checkpoints; GitHub commit IDs differ. Hosted baseline and engineering CI passed on synchronized source head `2a53625a1fbdfca7f7521bc5b0e07b46addddb6f` (runs `46225148276` and `46225148243`); the documentation follow-up will have its own run. No Cloudflare resources or production services were changed.
+- Owner/legal privacy approval, independent staging security, actual Codex Cloud execution, owner content approval and physical iPad acceptance remain outstanding. A documentation-only follow-up still needs its hosted CI run. Application 0.1.0 remains unreleased.
 
 ### Phase 6 — 0.9.0 local candidate, not qualified
 

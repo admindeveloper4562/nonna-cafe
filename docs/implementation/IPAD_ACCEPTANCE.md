@@ -1,7 +1,7 @@
 # Physical iPad acceptance
 
-Document version: 0.1.0
-Updated: 2026-11-28
+Document version: 0.1.2
+Updated: 2026-11-29
 Status: not performed
 
 Playwright tablet viewports are simulations. They do not establish physical iPad or Safari acceptance. An owner or authorized reviewer should complete this checklist on the intended iPad before operational approval.
@@ -35,7 +35,17 @@ Playwright tablet viewports are simulations. They do not establish physical iPad
 - [ ] Update a setting only with its authorized role; verify unknown values remain unset.
 - [ ] Review feedback moderation and export a synthetic report; verify no unnecessary customer contact information is included.
 - [ ] Review authorized user/session controls and confirm unauthorized controls fail server-side.
+- [ ] Open the owner-only Privacy & Data screen; review the synthetic request queue, verify a synthetic identity, approve/deny a request, and inspect a redacted audit outcome.
+- [ ] Add and revoke a synthetic retention exception; confirm eligibility counts update and all controls remain touch-accessible.
 - [ ] Open System Health and distinguish unavailable external monitoring from local binding status.
+
+## Remote browser handover
+
+- [ ] Sign in to the approved GitHub account from Safari and open the NONNA repository without exposing a token in a URL.
+- [ ] Start the published Codex Cloud environment from a new task, inspect the exact branch/SHA, and run the documented local checks.
+- [ ] Open the reviewed pull request and inspect the changed files, CI run details and draft/merge status.
+- [ ] If isolated staging has later been authorized, confirm Cloudflare Access blocks unauthenticated access before testing application login.
+- [ ] Record orientation, Safari/iPadOS, steps, defects and screenshots. Do not use real customer information or unapproved staging/production credentials.
 
 ## Record outcomes
 

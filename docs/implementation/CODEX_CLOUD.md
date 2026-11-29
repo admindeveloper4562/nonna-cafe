@@ -1,67 +1,68 @@
 # Codex Cloud handover
 
-Document version: 0.2.3
-Updated: 2026-11-28
+Document version: 0.2.6
+Updated: 2026-11-29
 
-This repository is designed to build and test without the sponsor's workstation or private media archive. The lockfile, `.npmrc` install-script allowlist, Node/npm pins, baseline verifier, tests, metadata-only selected-media fixtures and static-media fallback are the portable inputs.
+## Repository checkpoint
 
-## Setup
+- Public repository: `admindeveloper4562/nonna-cafe`.
+- `main` and `develop` both point at frozen baseline commit `a51150f149b158ae857364906bae95f30040082e`.
+- `feature/INIT-001-engineering-foundation` is synchronized at remote head `2a53625a1fbdfca7f7521bc5b0e07b46addddb6f`; GitHub-created commit snapshots `59610b45299cfc3aefebfd79e554a9d465f5f5df` and `2a53625a1fbdfca7f7521bc5b0e07b46addddb6f` match local trees `451b801451600a45a5da4337a0f7ed7703ae17ae` and `22164048dc1868a73a89736faabee25de9fa6f2a`. Native Git push could not resolve `github.com`; no force update or history rewrite was used.
+- Draft PR #1 targets `develop`: <https://github.com/admindeveloper4562/nonna-cafe/pull/1>. It remains open and unmerged.
+- The guarded GitHub connector update advanced the feature ref from expected SHA `bbb3355cf965259dc6bd845e57f9f5736aeab645`; the existing open draft PR #1 targets `develop`. The verified Phase 7 bundle is retained with restrictive local permissions. The remote mirrors source trees rather than the local commit object IDs.
+- Historical commits retain workstation/cache path-only references. The source/history scan did not find credentials, customer records, local databases or private media bytes. These strings remain a potential personal/workstation identifier disclosure; no history rewrite is authorized.
 
-Use Node.js 24.22.3 from `.nvmrc` and npm 11.19.1, then run:
+## Codex Cloud environment
+
+Codex Cloud runs in an isolated OpenAI-managed workspace and can be started from web/mobile after the environment is prepared. It does not reuse this workstation's caches, local database, NVM, credentials or private media. The repository provides `.nvmrc`, npm 11.19.1 pin, strict install-script allowlist, deterministic synthetic D1 fixtures, metadata-only media fallback and local R2 test adapters.
+
+In the browser environment setup, select the reviewed feature branch and use the install script:
 
 ```sh
-npm run setup:cloud
-npm run check
+bash scripts/codex-cloud-setup.sh
+npx playwright install --with-deps chromium firefox webkit
 ```
 
-`setup:cloud` validates the runtime and runs `npm ci` from the lockfile. It has no dependency on workstation-specific caches, Cloudflare credentials or private media. The user may set `npm_config_cache` or `PLAYWRIGHT_BROWSERS_PATH` in their own environment to relocate caches.
-
-## Development
-
-- `npm run dev` starts the local Vite and Cloudflare Worker environment.
-- `npm run media:import` requires the private archive and imports validated display derivatives only to local R2 persistence. `npm run visual:capture` also requires those locally imported photos; neither is part of cloud setup.
-- Unit tests use synthetic Worker/R2 fixtures. Browser checks start local D1 migrations and synthetic fixtures and require no private archive or Cloudflare authentication; the real-media browser assertion is opt-in with `NONNA_REQUIRE_LOCAL_MEDIA=true`.
-- Local Wrangler persistence is recreated by `npm run db:migrate:local` and `npm run db:fixtures:local`. These commands use local state only; do not add `--remote` in CI or cloud setup.
-- The public site, customer menu, typed content APIs and admin application build without workstation paths. `npm run media:import` alone depends on the private approved archive and writes local responsive derivatives only.
-- CI pins Node via `.nvmrc` and installs npm 11.19.1 before `npm ci`. The workflow is configured but has not yet been executed on GitHub.
-- No staging/production resource IDs or secrets are committed. Do not run deploy or mutate remote resources as part of setup.
-
-## Current synchronization preflight — 2026-11-28
-
-- The `origin` URL is credential-free HTTPS. `gh auth status` succeeded without displaying or recording a token. `git ls-remote --heads origin` returned `main` only; there is no `develop` branch.
-- The reviewed local code checkpoint is `b32e5a02e42e41d7b63da9b0751cdd22f4acbff1`. No push, remote branch creation, PR, merge or deployment is authorized or performed.
-- The full local history range since the frozen specification commit was reviewed by a static scan and source-list checks. No secret values, customer data, database files or private photographic bytes were identified. Older commits contain path-only workstation/cache references; BLK-010 remains open for sponsor review before publication.
-- Hosted GitHub Actions and a clean-cloud checkout have not been executed. Local setup and the workflow configuration are not proof of hosted behavior.
-
-The sponsor should confirm the PR base, inspect BLK-010 and explicitly authorize synchronization. The remote currently has no `develop`; create/approve that branch through the reviewed GitHub workflow before opening the PR. After authorization, the operator can run:
+Use this start skill:
 
 ```sh
-gh auth status
-git fetch origin --prune
-git ls-remote --heads origin
-git push --dry-run origin feature/INIT-001-engineering-foundation
-git push --set-upstream origin feature/INIT-001-engineering-foundation
-gh pr create --base develop --head feature/INIT-001-engineering-foundation
-```
-
-Do not run the push or PR commands until the target branch, history review and sponsor authorization are resolved. If GitHub authentication expires, use `gh auth login --hostname github.com --web --git-protocol https`; never put a token in a remote URL.
-
-## Clean-checkout verification procedure
-
-This procedure remains unverified in a separate cloud checkout. It does not use the private photography archive or Cloudflare credentials:
-
-```sh
-git clone https://github.com/admindeveloper4562/nonna-cafe.git nonna-cafe-cloud-check
-cd nonna-cafe-cloud-check
-npm run setup:cloud
 npm run db:migrate:local
 npm run db:fixtures:local
 npm run check
-npm run ops:recovery:verify
+npm run dev
 ```
 
-For the feature candidate, use an authorized feature-branch checkout rather than `main`. Record the exact SHA, runtime versions, workflow commands, test totals and any unsupported browser dependencies. Do not describe the procedure as passed until it has actually run in the target cloud environment.
+The install script validates Node.js `24.22.3` and npm `11.19.1`, then runs `npm ci`. It reads `.nvmrc` but does not call or require NVM. In Codex Cloud's setup conversation, request the exact pinned Node runtime if it is not available. Playwright downloads are needed for the repository's browser tests; the command installs Chromium, Firefox and WebKit plus platform packages. Browser/system dependency setup is not yet verified in the target Codex Cloud environment.
 
-## Repository memory
+The environment needs npm registry and browser-download network access. Do not configure Cloudflare credentials, private archive access, production secrets or customer data. A local cloud-style clone is not evidence of Codex Cloud execution. The actual browser sponsor checklist is [CODEX_CLOUD_ACCEPTANCE.md](CODEX_CLOUD_ACCEPTANCE.md).
 
-Read `AGENTS.md`, `TASKS.md`, `STATUS.md` and `docs/implementation/tasks.json` before resuming. Keep the task registry, blocker/evidence registers and versioned decisions current. Treat `docs/baseline/0.1.0/` as immutable and run `npm run verify:baseline`.
+## Clean checkout procedure
+
+Run this in a clean disposable checkout or new Codex Cloud task to verify the synchronized candidate:
+
+```sh
+git clone --branch feature/INIT-001-engineering-foundation --single-branch https://github.com/admindeveloper4562/nonna-cafe.git nonna-cafe-check
+cd nonna-cafe-check
+bash scripts/codex-cloud-setup.sh
+npx playwright install --with-deps chromium firefox webkit
+npm run db:migrate:local
+npm run db:fixtures:local
+npm run check
+npm run dev
+```
+
+Record the exact branch SHA, runtime versions, setup logs, browser availability, check totals, migration status and dev-server readiness. The setup uses only local D1/R2 emulation and synthetic fixtures. It does not import the private photograph archive or deploy remotely.
+
+## Hosted CI
+
+The corrected source head `2a53625a1fbdfca7f7521bc5b0e07b46addddb6f` passed frozen specification verification in run [46225148276](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46225148276) and the engineering workflow in run [46225148243](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46225148243). The engineering run passed `npm ci`, dependency audit, browser installation, `npm run check` and the synthetic recovery verifier. The `.local/` parent-directory portability fix is included in the exact source tree that passed. A later documentation-only candidate still needs its own run before the handover records are fully qualified.
+
+CI has read-only repository permissions, runs source checks and the synthetic local recovery drill, and has no deploy step or production secrets. A successful local run or configured workflow is not hosted-run evidence.
+
+## Branch and review workflow
+
+Use `feature/*` or `fix/*` branches, reviewed pull requests into `develop`, and reserve `main` for explicitly approved releases. PR #1 remains a draft while owner/legal policy, independent staging security and Codex Cloud acceptance remain open. Do not merge it as part of this handover. Never force-push or rewrite branch history.
+
+## Recovery and memory
+
+Start from a new Codex Cloud task with the repository task/state records. Read `AGENTS.md`, `TASKS.md`, `STATUS.md`, `VERSION`, `release-manifest.json` and `docs/implementation/tasks.json`. Keep the baseline at the canonical commit; run `npm run verify:baseline`. Commit any important task result before ending the cloud task because a later task starts from its selected branch state, not another task's uncommitted files.
