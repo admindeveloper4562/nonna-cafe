@@ -32,7 +32,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-The semantically reconciled registry is version 0.2.28 with 97 unique task IDs: 70 complete, 13 in progress, 13 not started and one planned. PR #1, #2 and #3 are merged; current `develop` is `4df8f93bcb091b990b8d466ea84380cb3b55031f`. Local RMS source checkpoint `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330` is preserved on `feature/SPEC-001-v0.2.0-sync` and integrated locally on `feature/RMS-local-cloud-integration`. The integration branch is not yet published. Milestones 0.2.0–0.8.0 remain qualified; 0.9.0 remains unqualified; milestones 0.10.0–0.14.0 are in progress and unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
+The semantically reconciled registry is version 0.2.28 with 97 unique task IDs: 70 complete, 14 in progress and 13 not started. PR #1, #2 and #3 are merged; current `develop` is `4df8f93bcb091b990b8d466ea84380cb3b55031f`. Local RMS source checkpoint `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330` is preserved on `feature/SPEC-001-v0.2.0-sync` and integrated locally on `feature/RMS-local-cloud-integration`. The local integration commit is `86ab2943094c3bbc28ef2748836178c4e62b76d8` and passed local qualification; publication and hosted checks are pending. Milestones 0.2.0–0.8.0 remain qualified; 0.9.0 remains unqualified; milestones 0.10.0–0.14.0 are in progress and unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
 
 ## Current evidence and owner gates
 
@@ -48,7 +48,7 @@ The semantically reconciled registry is version 0.2.28 with 97 unique task IDs: 
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
 - The connected GitHub app verified repository-owner identity and admin/write permission. The authorized foundation PR #1 merged into `develop` with a merge commit; `main` was not changed. New RMS work remains on its own feature branch. Historical path-only references remain documented in BLK-010; no new workstation paths belong in tracked files.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next dependency-ready work is to publish and qualify this synchronization checkpoint. Initial RMS slices and the exact remaining acceptance gaps are itemized in `docs/implementation/tasks.json` and `docs/implementation/traceability-v0.2.0.csv`; `docs/implementation/MIGRATIONS.md` lists all 34 migrations. Codex Cloud acceptance, independent staging security, owner policy review, provider backup, owner UAT and physical iPad checks remain separate gates.
+- Next dependency-ready work is to publish the reviewed integration branch, qualify hosted CI and merge the synchronization checkpoint. Initial RMS slices and the exact remaining acceptance gaps are itemized in `docs/implementation/tasks.json` and `docs/implementation/traceability-v0.2.0.csv`; `docs/implementation/MIGRATIONS.md` lists all 34 migrations. Codex Cloud acceptance, independent staging security, owner policy review, provider backup, owner UAT and physical iPad checks remain separate gates.
 
 ## Phase 6 release qualification
 

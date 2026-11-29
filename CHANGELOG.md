@@ -8,7 +8,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 
 - Reconciled the local RMS source with fetched `develop`, preserving merged cloud and privacy changes and all migrations through 0034.
 - Merged 97 task records by ID and recorded actual RMS implementation slices separately from remaining acceptance criteria.
-- Fixed E2E fixture leakage by restoring synthetic user roles after user-management tests. Combined qualification and hosted integration remain pending until the final commit and PR checks.
+- Fixed E2E fixture leakage by restoring synthetic user roles after user-management tests. The combined local composite passed at `86ab2943094c3bbc28ef2748836178c4e62b76d8` (60 unit tests, 43 browser tests and build); hosted integration checks remain pending.
 
 ### Cloud acceptance follow-up
 

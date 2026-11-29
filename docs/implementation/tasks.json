@@ -1795,7 +1795,8 @@
         "GitHub app identity and admin/write access were verified. The source trees for local commits 451b801451600a45a5da4337a0f7ed7703ae17ae and 22164048dc1868a73a89736faabee25de9fa6f2a were mirrored to the public feature branch as remote commits 59610b45299cfc3aefebfd79e554a9d465f5f5df and 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f; each remote tree hash matches its local counterpart. Guarded non-force update expected old remote head bbb3355cf965259dc6bd845e57f9f5736aeab645. Hosted baseline run 46225148276 and engineering run 46225148243 passed on the source head. Codex Cloud browser acceptance remains unperformed.",
         "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance.",
         "GitHub develop b7067a03b6e31d7aa54555d2cb60d87b135643ba is merged PR #1. Hosted engineering 46251452133 and frozen-baseline 46251452109 passed there. See CODEX_CLOUD_ACCEPTANCE.md for current runtime evidence and remaining publication checks.",
-        "2026-11-29: PR #1 merged to develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; hosted baseline run 46251452109 and engineering run 46251452133 passed. Actual Codex Cloud browser acceptance remains open."
+        "2026-11-29: PR #1 merged to develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; hosted baseline run 46251452109 and engineering run 46251452133 passed. Actual Codex Cloud browser acceptance remains open.",
+        "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -1926,7 +1927,8 @@
         "0.9.0 remains unqualified: managed security scan produced no coverage, owner/legal policy and independent staging security remain open, and actual Codex Cloud, staging, physical iPad and owner acceptance remain unverified.",
         "Final local npm run check passed at code checkpoint 22164048dc1868a73a89736faabee25de9fa6f2a: 12 baseline documents, release/media manifests, lint, Worker type generation, TypeScript, 56 unit tests across 20 files, 35 Playwright tests (33 Chromium/1 Firefox/1 WebKit), and production build. Hosted push and PR engineering/baseline runs 46226487287, 46226487307, 46226492065 and 46226492107 passed at exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338. Still not qualified: managed scan canceled without coverage; owner/legal policy, independent staging security and actual Codex Cloud are open.",
         "2026-11-29: hosted engineering and frozen-baseline workflows passed at exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487287, 46226487307, 46226492065 and 46226492107. 0.9.0 remains unqualified because managed security scan had no coverage, independent staging security and owner/legal policy are outstanding, Codex Cloud and physical iPad acceptance are unverified.",
-        "2026-11-29: 0.9.0 remains unqualified. Foundation PR integration CI passed; RMS v0.2.0 criteria are registered under WP-07–WP-16 and not yet qualified."
+        "2026-11-29: 0.9.0 remains unqualified. Foundation PR integration CI passed; RMS v0.2.0 criteria are registered under WP-07–WP-16 and not yet qualified.",
+        "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate."
       ]
     },
     {
@@ -1975,7 +1977,7 @@
       "id": "RMS-01",
       "workPackage": "WP-07",
       "title": "Employee identity and role-capability foundation",
-      "status": "planned",
+      "status": "in_progress",
       "dependsOn": [
         "CLOUD-001",
         "AUTH-002"
@@ -1990,8 +1992,18 @@
         "Enforce owner-scoped role capability changes, lifecycle and revocation server-side, using auditable synthetic cases.",
         "Preserve the approved enrollment interaction and expiry. Keep production gated on residual-risk review and privileged MFA."
       ],
-      "evidence": [],
-      "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications."
+      "evidence": [
+        "2026-11-29: integrated local candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the composite; implementation remains partial pending enrollment/auth lifecycle requirements."
+      ],
+      "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications.",
+      "verification": {
+        "implementation": "partial",
+        "local": "passed",
+        "ci": "not-run",
+        "staging": "not-run",
+        "production": "not-qualified"
+      },
+      "coverageNote": "Roster identities, atomic role-prefix numbering, ID history and owner/manager scoping are implemented under EMP-001 and verified locally. Protected enrollment/PIN lifecycle, session revocation and residual-risk/MFA gates remain."
     },
     {
       "id": "SPEC-001",
@@ -2792,7 +2804,7 @@
       }
     }
   ],
-  "candidateStatus": "The local RMS source checkpoint is preserved and semantically merged with current develop for integration. Specification v0.2.0 and the original v0.1.0 baseline both verify. Local RMS slices are recorded task by task; milestones 0.10.0–0.14.0 are not qualified. Application 0.1.0 remains unreleased; hosted CI for this integration is pending.",
+  "candidateStatus": "Combined local/cloud integration passed npm run check, standalone frozen-baseline verification and isolated synthetic recovery at 86ab2943094c3bbc28ef2748836178c4e62b76d8. The candidate is not yet published or hosted-CI verified. RMS milestones 0.10.0–0.14.0 remain in progress and unqualified; application 0.1.0 remains unreleased.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2942,18 +2954,15 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "22164048dc1868a73a89736faabee25de9fa6f2a",
+    "branch": "feature/RMS-local-cloud-integration",
+    "commit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
+    "tree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
     "applicationVersion": "0.1.0",
-    "localOnly": false,
-    "pushed": true,
+    "localOnly": true,
+    "pushed": false,
     "merged": false,
-    "remoteHead": "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f",
-    "remoteCommitIds": [
-      "59610b45299cfc3aefebfd79e554a9d465f5f5df",
-      "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f"
-    ],
-    "pullRequest": 1
+    "remoteBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
+    "pullRequest": null
   },
   "blockers": [
     {
@@ -3543,6 +3552,55 @@
     "pr3": "merged at the time of fetch and inherited; no replay",
     "integrationBranch": "feature/RMS-local-cloud-integration",
     "taskCountAfterSemanticUnion": 97,
-    "latestQualification": "one combined run exposed test-order state leakage in users.spec.ts; fixture restoration added and both users/zones specs passed in isolation; final composite still pending"
+    "latestQualification": "Local integration 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), npm run verify:baseline and npm run ops:recovery:verify (34 migrations, 8 hashed backup files, 4 local synthetic R2 objects). Hosted CI and PR are pending.",
+    "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
+    "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
+    "published": false,
+    "pullRequest": null
+  },
+  "phase8Evidence": {
+    "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
+    "tree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
+    "developBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
+    "rmsSource": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
+    "composite": {
+      "command": "npm run check",
+      "exitCode": 0,
+      "frozenDocuments": 12,
+      "effectiveSpecificationDocuments": 14,
+      "unitTests": {
+        "files": 22,
+        "passed": 60,
+        "failed": 0
+      },
+      "playwright": {
+        "passed": 43,
+        "failed": 0
+      },
+      "productionBuild": "passed"
+    },
+    "baseline": {
+      "command": "npm run verify:baseline",
+      "exitCode": 0,
+      "documents": 12
+    },
+    "recovery": {
+      "command": "npm run ops:recovery:verify",
+      "exitCode": 0,
+      "scope": "local synthetic Miniflare D1/R2",
+      "migrationsApplied": 34,
+      "backupFilesHashed": 8,
+      "r2ObjectCount": 4,
+      "evidenceSha256": "fd2a5ffee346655457e7cff5a516df05657b5515fe80739d9bb2d9706cfd6a00"
+    },
+    "migrationUpgrade": "SQLite compatibility check 0023–0034 passed; not D1-specific evidence",
+    "publicationReview": {
+      "changedTextPaths": 104,
+      "binaryPayloads": 0,
+      "credentialLikeFindings": 0,
+      "frozenV010Modified": false
+    },
+    "hostedCi": "pending",
+    "staging": "not run"
   }
 }

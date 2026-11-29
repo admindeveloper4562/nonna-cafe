@@ -44,3 +44,10 @@ The 0.8.0 public-entry baseline was 340.24 / 97.73 kB; the 0.9.0 candidate is 34
 Local routes are available through `npm run dev` at `http://127.0.0.1:5173/`, `/admin/`, `/staff/`, `/reservations`, `/en/reservations` and `/feedback`. Phase 6 viewport and surface screenshots are local-only under `.local/evidence/phase6/`; viewport simulations are not physical-device acceptance.
 
 The [cloud acceptance record](docs/implementation/CODEX_CLOUD_ACCEPTANCE.md) records live Codex Cloud execution and remaining publication checks. The [current handover](docs/handover/CURRENT_CHECKPOINT.md) and [local/cloud protocol](docs/handover/LOCAL_CLOUD_SYNC.md) record synchronization and task ownership. The [sanitized effective specification](docs/baseline/0.2.0/INDEX.md) supplements the immutable v0.1.0 baseline.
+
+
+## Phase 8 integration candidate — local verification passed
+
+Local integration checkpoint `86ab2943094c3bbc28ef2748836178c4e62b76d8` combines fetched `develop` `4df8f93bcb091b990b8d466ea84380cb3b55031f` with RMS source `8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330`. The full `npm run check` passed (60 unit tests, 43 browser tests and build); standalone frozen-baseline verification and isolated recovery verification also passed. The recovery drill applied 34 migrations to synthetic local D1 and verified synthetic R2. Exact details are in [EVIDENCE.md](docs/implementation/EVIDENCE.md#phase-8-localcloud-rms-synchronization--locally-verified-publication-pending).
+
+The candidate is still local: synchronization PR and hosted checks have not run. The registry contains 97 unique tasks: 70 complete, 14 in progress, 13 not started. RMS milestone work remains incomplete and unqualified. Application 0.1.0 remains unreleased. No remote D1/R2, staging deployment or production resource was changed by this local qualification.

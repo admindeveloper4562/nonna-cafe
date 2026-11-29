@@ -11,8 +11,8 @@
   },
   "source": {
     "branch": "feature/RMS-local-cloud-integration",
-    "checkpointCommit": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
-    "checkpointState": "RMS source checkpoint preserved and merged locally with fetched develop; combined check and publication review are pending. Local milestones 0.10.0\u20130.14.0 are not qualified. Application 0.1.0 remains unreleased.",
+    "checkpointCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
+    "checkpointState": "Local merge candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the full composite (60 unit, 43 Playwright, production build), frozen-baseline verification and isolated synthetic recovery across 34 migrations. Hosted synchronization is pending. Application 0.1.0 remains unreleased; RMS milestones are not qualified.",
     "lastHostedCiCommit": "c5e206be1f0146ff7c1b2237baf425c9c6483338",
     "lastHostedCiTree": "b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8",
     "integrationBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f"
@@ -140,7 +140,13 @@
       "pullRequest": "not yet created",
       "combinedComposite": "pending",
       "localMigrations": "E2E fixtures target 0001\u20130034; SQLite compatibility upgrade 0023\u20130034 passed; D1 upgrade acceptance pending",
-      "hostedCi": "pending"
+      "hostedCi": "pending",
+      "sourceSHA": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
+      "tree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
+      "composite": "passed: npm run check; 60 unit tests, 43 Playwright tests and production build",
+      "baseline": "passed: npm run verify:baseline (12 documents)",
+      "recovery": "passed: npm run ops:recovery:verify (34 local synthetic migrations; 8 hashed backups; 4 R2 fixtures)",
+      "publication": "local-only; PR and hosted CI pending"
     }
   },
   "localMilestones": [
