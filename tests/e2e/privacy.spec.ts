@@ -141,6 +141,12 @@ test("owner completes verified access, correction, revocation, deletion, legal h
   expect(deletionReconciled).toMatchObject({ status: 200, body: { complete: true, applied: 1 } });
   expect(localCount(`SELECT COUNT(*) AS count FROM reservation_requests WHERE id='${reservationId}'`)).toBe(0);
   expect((await createRequest(page, csrf, "delete", "reservation", reservationId)).status).toBe(404);
+  const auditRows = localSql("SELECT details_json FROM audit_events WHERE action LIKE 'privacy.%'")
+    .flatMap((result) => result.results ?? []).map((row) => String(row.details_json ?? ""));
+  expect(auditRows.length).toBeGreaterThan(0);
+  expect(auditRows.join(" ")).not.toContain("Synthetic funnel guest A");
+  expect(auditRows.join(" ")).not.toContain("Corrected synthetic guest");
+  expect(auditRows.join(" ")).not.toContain("0000000001");
 
   const hold = await post(page, "/api/v1/admin/privacy/holds", { recordType: "reservation", recordId: "f5000000-0000-4000-8000-000000000012", reasonCode: "legal_review" }, csrf);
   expect(hold.status).toBe(201);
