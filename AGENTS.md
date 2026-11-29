@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.5
+Document version: 0.1.6
 
 ## Authority and scope
 
@@ -22,13 +22,24 @@ Document version: 0.1.5
 - Application versions and specification versions are independent. The package remains at 0.1.0 until the application release process authorizes a version change; specification 0.2.0 does not itself bump the application.
 - Keep local D1 and R2 changes local. Additive migrations and deterministic synthetic fixtures must work without private media or Cloudflare credentials.
 
-## Local workflow
+## Cloud-only engineering authority
+
+- Codex Cloud is the sole active development environment for PROJECT NONNA. Do not require a local Codex CLI agent or access to the owner's computer.
+- GitHub `develop` is canonical; persist completed Cloud work as focused commits on a feature branch and reviewed PR. Never force-push.
+- The local Codex CLI is retired as an active implementation agent. Keep old local test/recovery evidence as historical provenance and label it accurately.
+- Read [the cloud-only engineering protocol](docs/handover/LOCAL_CLOUD_SYNC.md), current checkpoint and task registry at each task start.
+
+## Cloud workflow
 
 - Use the [Codex Cloud handover](docs/handover/CODEX_CLOUD.md) for portable setup and acceptance.
-- Use [LOCAL_CLOUD_SYNC.md](docs/handover/LOCAL_CLOUD_SYNC.md) for branch synchronization, active-task ownership and handoff rules; fetch `develop` and inspect open PRs before claiming work.
+- Use [the cloud-only engineering protocol](docs/handover/LOCAL_CLOUD_SYNC.md) for task ownership and handoff; fetch `develop` and inspect open PRs before claiming work.
 - Use Node 24 and npm 11.19.1 as pinned in **.nvmrc** and **package.json**.
 - **npm ci** performs the reproducible install. **npm run dev** starts the local Vite and Worker environment.
 - **npm run lint**, **npm run typecheck**, **npm test**, **npm run test:e2e**, **npm run build**, and **npm run verify:baseline** are the supported qualification checks.
 - **npm run verify:specifications** verifies the immutable v0.1.0 baseline using the original verifier and the v0.2.0 sanitized baseline using its manifest.
 - Use available RTK command wrappers when present; repository records, not machine-specific caches or context tooling, are the persistent project memory.
 - Do not treat a successful local build as owner acceptance, a production release, or proof that external facts and rights are approved.
+
+## Current task handoff — 2026-11-30
+
+Latest integrated `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. Preserve unpublished employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` in the existing PR #4 branch. The PR's previous head passed engineering and frozen-baseline checks. This task adds explicit named staging secret forwarding to its reusable workflow call; keep `environment: staging`, the branch gate, presence-only diagnostics and pre-write credential guard. Do not call staging fixed until the post-merge deployment verifies the credentials and Preview smoke. See `docs/handover/CURRENT_CHECKPOINT.md`.

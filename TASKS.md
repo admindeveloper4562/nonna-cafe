@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.29
+Document version: 0.2.30
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,7 +32,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-The reconciled registry is version 0.2.29 with 97 unique task IDs: 70 complete, 14 in progress and 13 not started. PRs #1–#3 and RMS integration PR #5 are merged; current `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82` (full SHA in the current checkpoint). The local source composite `86ab2943094c3bbc28ef2748836178c4e62b76d8` passed 60 unit, 43 Playwright, build and local recovery checks; PR #5 exact-head and merge-commit hosted quality/baseline checks passed. The staging deploy was blocked before mutations by empty GitHub Cloudflare values. RMS-01/02 remain partial. Next: implement `EMP-002` synthetic protected employee enrollment/PIN lifecycle, then continue `CFG-001/002` central iPad configuration/readiness. Milestones 0.2.0–0.8.0 remain previously qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased.
+The registry is version 0.2.30 with 97 unique task IDs. PR #2, #3 and #5 are merged; current `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. The current cloud integration branch is `feature/CLOUD-001-postmerge-followup`, based on that SHA and updating existing PR #4. EMP-002 has partial session-age/activity and access-revocation implementation; PIN enrollment and full auth acceptance remain open. RMS-02 continues from the existing versioned settings model; complete categories and readiness remain open. CLOUD-001 remains open pending owner-private publisher/editor evidence and a successful post-merge staging run. The two existing EMP-002 commits are preserved as ancestors; PR #4 prior-head checks passed, and the corrected workflow candidate awaits exact-head CI. Milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
 
 ## Current evidence and owner gates
 
@@ -48,10 +48,23 @@ The reconciled registry is version 0.2.29 with 97 unique task IDs: 70 complete, 
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
 - The connected GitHub app verified repository-owner identity and admin/write permission. The authorized foundation PR #1 merged into `develop` with a merge commit; `main` was not changed. New RMS work remains on its own feature branch. Historical path-only references remain documented in BLK-010; no new workstation paths belong in tracked files.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- Next implementation task is `EMP-002`: protected synthetic enrollment/PIN lifecycle with lockout, session and expiry controls. Continue `CFG-001/002` for the complete central iPad configuration categories and persisted readiness/masked provider status. The source and gaps are itemized in `docs/implementation/tasks.json` and `docs/implementation/traceability-v0.2.0.csv`; `docs/implementation/MIGRATIONS.md` lists all 34 migrations. CLOUD-001 and other external gates remain separate.
+- After completing CLOUD-001 deployment proof, resume protected synthetic employee PIN enrollment/recovery with failed-attempt lockout and a three-session cap, followed by CFG-001/CFG-002 configuration categories and readiness. CLOUD-001 remains open pending publisher-side visibility and start/setup confirmation. PR #2/#3/#5 integration is complete; staging Preview remains blocked pending verification of explicit named secrets forwarding in the corrected reusable workflow. `docs/implementation/tasks.json` and `docs/handover/CURRENT_CHECKPOINT.md` hold current task evidence; `docs/implementation/MIGRATIONS.md` lists migrations 0001–0034.
 
 ## Phase 6 release qualification
 
 - P0 feature freeze is active. No P1 feature work is registered in this phase; see `docs/implementation/FUTURE_BACKLOG.md` for deferred items.
 - `SEC-001`, `OPS-002`, `TRACE-001`, `REL-001` and `REL-002` are tracked separately. `QA-005` remains in progress because the frozen privacy and staging security gates are not satisfied.
 - Requirement-by-requirement findings: `docs/implementation/TRACEABILITY.md`. Physical iPad procedure: `docs/implementation/IPAD_ACCEPTANCE.md`. Owner decisions: `docs/implementation/OWNER_ACCEPTANCE.md`.
+
+
+## Latest task checkpoint — 2026-11-29
+
+- Restricted outbound policy was observed enforced: the allowed npm registry succeeded and harmless unlisted `example.org` was blocked (HTTP 403). No credentials were sent. GitHub identity and scoped Cloudflare reads succeeded without printing secret values.
+- PR #2 and #3 are merged. PR #5 merge SHA is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. Staging failed before writes at the Cloudflare secret guard; 34 migrations remain pending, no staging Worker/Preview URL exists, and production was untouched.
+- Previous qualification evidence preserved: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations and four byte-restored R2 objects, lint, TypeScript and application build. This task ran focused auth unit test, TypeScript, lint, and WebKit smoke only.
+- Exact next task: protected synthetic employee PIN enrollment/recovery and its rate-limit/three-session behavior; then continue CFG-001/CFG-002. See `docs/handover/CURRENT_CHECKPOINT.md`.
+
+
+## Cloud-only authority
+
+Codex Cloud is the sole active engineering environment. The former local/cloud synchronization file is now a cloud-only protocol with historical local provenance retained. PR #4 integrates the existing WebKit/cloud handover work and the preserved employee-session commits; the next execution gate is exact-head CI and then a protected `develop` staging run.

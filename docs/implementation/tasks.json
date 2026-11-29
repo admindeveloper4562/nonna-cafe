@@ -1,9 +1,9 @@
 {
-  "registryVersion": "0.2.29",
+  "registryVersion": "0.2.30",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.10.0",
   "specificationBaseline": "0.1.0",
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "workPackages": [
     {
       "id": "WP-01",
@@ -1797,11 +1797,9 @@
         "GitHub develop b7067a03b6e31d7aa54555d2cb60d87b135643ba is merged PR #1. Hosted engineering 46251452133 and frozen-baseline 46251452109 passed there. See CODEX_CLOUD_ACCEPTANCE.md for current runtime evidence and remaining publication checks.",
         "2026-11-29: PR #1 merged to develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; hosted baseline run 46251452109 and engineering run 46251452133 passed. Actual Codex Cloud browser acceptance remains open.",
         "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate.",
-        "2026-11-29 active NONNA-Development task status reports current observed configuration revision 1 with restricted outbound mode enforced. Allowlisted registry.npmjs.org returned HTTP 200 and harmless unlisted example.org returned proxy HTTP 403; no credentials were sent.",
-        "Task-bound Cloudflare and GitHub credential bindings were ready with allowed API domains; GitHub identity and scoped Cloudflare Worker/D1/R2 reads returned success without printing values. Owner-private editor sharing and exact published setup/start values remain unverified.",
-        "PR #5 merged the RMS integration into develop at daa16f8f99abd68d42791b0ea27f4adb8ad97d82. Exact-head and merge-commit quality/baseline CI passed; merge quality run 46276632626 and baseline run 46276632544 passed.",
-        "Staging qualify passed; deploy-preview failed before migration/deploy on the required Cloudflare-value guard, and smoke was skipped. Read-only staging inventory reports all 34 migrations pending and no Worker/Preview.",
-        "Previous clean-checkout 56 unit/35 Playwright and four-object byte-identical restore evidence is preserved. Full suite was not repeated. `scripts/cloud-webkit-bundle-deps.sh` recreated the task-local Debian package extraction workaround; focused WebKit `tests/e2e/cross-browser.spec.ts` passed (1 test, 32.7 seconds). Full suite was not repeated."
+        "2026-11-29: fresh NONNA-Development task verified enforced restricted egress: registry.npmjs.org returned HTTP 200 and harmless unlisted example.org was denied HTTP 403; no credentials were sent. GitHub identity and scoped Cloudflare reads returned 200 without printing secrets. Start/setup instructions and reproducible WebKit dependency bundle are documented. CLOUD-001 remains open pending publisher editor confirmation of owner-private visibility and published start/setup values.",
+        "2026-11-30: staging deploy job 141390660542 in run 46276632626 failed at the presence guard; both required values were empty and no migration/deploy ran. Source diagnosis: caller ci.yml omitted named secrets forwarding and callee staging-preview.yml lacked workflow_call.secrets declarations. Current PR #4 candidate explicitly maps/declares only the two Cloudflare values, retains environment: staging and the develop gate, and emits only present/missing. Exact-head CI and post-merge staging deployment are pending; no success is claimed.",
+        "2026-11-30: Codex Cloud is the sole active implementation authority. Existing PR #4 prior head bf72aa185da61ab3d3c869f2f674f5a2322f049d passed quality run 46278903436 and baseline run 46278903466. The current working merge preserves employee commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 as ancestors; exact current candidate checks remain pending."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -1998,7 +1996,9 @@
         "Preserve the approved enrollment interaction and expiry. Keep production gated on residual-risk review and privileged MFA."
       ],
       "evidence": [
-        "2026-11-29: integrated local candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the composite; implementation remains partial pending enrollment/auth lifecycle requirements."
+        "2026-11-29: integrated local candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the composite; implementation remains partial pending enrollment/auth lifecycle requirements.",
+        "2026-11-29: EMP-002 session boundary and access-revocation slice started on develop daa16f8f99abd68d42791b0ea27f4adb8ad97d82; auth unit test, TypeScript and lint passed. Enrollment, PIN lifecycle and full acceptance remain open.",
+        "2026-11-30: unpublished EMP-002 implementation commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 are preserved and being published in PR #4. Local auth unit test, TypeScript, lint and WebKit smoke passed on the source commit; PIN enrollment/lockout/session-cap and full RMS qualification remain open."
       ],
       "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications.",
       "verification": {
@@ -2072,7 +2072,7 @@
       "id": "EMP-002",
       "workPackage": "WP-07",
       "title": "Implement protected employee enrollment and PIN lifecycle",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "EMP-001"
       ],
@@ -2089,10 +2089,13 @@
       ],
       "affectedModules": "src/modules/auth; apps/admin; packages/contracts; tests",
       "targetMilestone": "0.10.0",
-      "evidence": [],
+      "evidence": [
+        "2026-11-29: initial local slice enforces a 12-hour absolute session limit, 30-minute idle limit, and revokes linked sessions on employee classification change or suspension/resignation. Focused auth unit test, TypeScript and lint passed. PIN enrollment, failed-attempt lockout, three-session cap and recovery remain open.",
+        "2026-11-30: preserved implementation commit 52e97496367bc24e3669a057c79ec5c14db5d758 enforces 12-hour absolute expiry and 30-minute inactivity; 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 adds employee-linked session revocation for classification changes and suspension/resignation. Focused auth unit, TypeScript and lint passed. Commits remain unpublished until current PR #4 update; PIN enrollment, lockout, three-session cap and recovery remain open."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
+        "implementation": "partial",
+        "local": "partial",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
@@ -2809,7 +2812,7 @@
       }
     }
   ],
-  "candidateStatus": "PR #5 merged RMS implementation into develop at daa16f8f99abd68d42791b0ea27f4adb8ad97d82. Exact PR-head and merge-commit quality/baseline hosted checks passed. Staging qualification passed but deploy stopped before migrations or Worker creation because GitHub staging received empty Cloudflare values. Application 0.1.0 remains unreleased; RMS 0.10.0–0.14.0 remain in progress and unqualified.",
+  "candidateStatus": "PR #5 is integrated into develop at daa16f8f99abd68d42791b0ea27f4adb8ad97d82. Existing PR #4 remains open and is being updated with the preserved exact EMP-002 commits, refreshed cloud-only documentation and a staging reusable-workflow secret-forwarding fix. Prior PR #4 checks passed, but the current candidate has not run CI. Staging run 46276632626 failed before writes because both secret values were empty; no Worker/Preview exists and all 34 migrations remain pending. Production remains untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2959,14 +2962,17 @@
     }
   ],
   "checkpoint": {
-    "branch": "develop",
-    "commit": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
+    "branch": "feature/CLOUD-001-postmerge-followup",
+    "commit": "bf72aa185da61ab3d3c869f2f674f5a2322f049d",
+    "tree": "bf72aa185da61ab3d3c869f2f674f5a2322f049d",
     "applicationVersion": "0.1.0",
-    "localOnly": false,
-    "pushed": true,
-    "merged": true,
-    "remoteHead": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
-    "pullRequest": 5
+    "localOnly": true,
+    "pushed": false,
+    "merged": false,
+    "remoteBase": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
+    "pullRequest": 4,
+    "workingTreeDirty": true,
+    "workingTreeNote": "Merge in progress; exact auth commits preserved as the second parent, with workflow correction and cloud-only docs in the candidate tree."
   },
   "blockers": [
     {
@@ -3052,24 +3058,6 @@
       "state": "production-security-gate",
       "task": "EMP-002",
       "summary": "The sponsor-selected universal initial setup PIN and permanent occupied-only QR have known residual risks; implementation is synthetic/protected and production exposure requires independent security qualification, privileged MFA and risk acceptance."
-    },
-    {
-      "id": "BLK-016",
-      "state": "external-verification",
-      "task": "CLOUD-001",
-      "summary": "GitHub staging deploy-preview received empty Cloudflare token/account values and stopped before migration or Worker creation."
-    },
-    {
-      "id": "BLK-017",
-      "state": "external-verification",
-      "task": "CLOUD-001",
-      "summary": "No staging Worker/Preview exists; read-only Cloudflare inventory shows all 34 migrations pending and smoke verification absent."
-    },
-    {
-      "id": "BLK-018",
-      "state": "external-verification",
-      "task": "CLOUD-001",
-      "summary": "Current managed runtime is restricted/enforced, but owner-private publication sharing and exact setup/start values remain unavailable to task inspection."
     }
   ],
   "evidence": {
@@ -3564,21 +3552,21 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.29",
+  "version": "0.2.30",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
-    "date": "2026-11-29",
-    "baseDevelopSha": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
+    "date": "2026-11-30",
+    "baseDevelopSha": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
     "localSourceCheckpoint": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
     "mergePolicy": "task records unioned by ID; task evidence, requirements, acceptance criteria, work packages, milestones and blockers retained from both histories",
     "pr3": "merged at the time of fetch and inherited; no replay",
-    "integrationBranch": "feature/RMS-local-cloud-integration",
+    "integrationBranch": "feature/CLOUD-001-postmerge-followup",
     "taskCountAfterSemanticUnion": 97,
-    "latestQualification": "Local integration 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), npm run verify:baseline and npm run ops:recovery:verify (34 migrations, 8 hashed backup files, 4 local synthetic R2 objects). Hosted CI and PR are pending.",
+    "latestQualification": "Prior PR #4 head passed quality run 46278903436 and baseline run 46278903466. Current combined candidate carries the preserved EMP-002 commits and staging reusable workflow secret fix; new exact-head CI has not run.",
     "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
     "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
     "published": false,
-    "pullRequest": null
+    "pullRequest": "PR #4 open/draft"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3624,5 +3612,62 @@
     },
     "hostedCi": "pending",
     "staging": "not run"
-  }
+  },
+  "statusSummary": {
+    "complete": 70,
+    "inProgress": 15,
+    "notStarted": 12
+  },
+  "activeTaskClaims": [
+    {
+      "taskId": "CLOUD-001",
+      "status": "in_progress",
+      "environment": "CLOUD",
+      "branch": "feature/CLOUD-001-postmerge-followup",
+      "baseDevelopSha": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
+      "assignedCloudAgent": "Codex Cloud primary",
+      "affectedModules": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/staging-preview.yml",
+        "docs/handover/LOCAL_CLOUD_SYNC.md",
+        "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
+        "docs/implementation/BLOCKERS.md"
+      ],
+      "reservedMigrations": [],
+      "latestCommit": "pending merge commit",
+      "evidence": "PR #4 prior head passed CI; current candidate explicitly forwards required staging secrets with presence-only diagnostics; post-merge deployment not yet verified.",
+      "remainingAcceptance": [
+        "Publish exact preserved commits and current changes in PR #4",
+        "Pass exact-head engineering and baseline CI",
+        "Merge under existing authorization",
+        "Verify staging values present in guarded deployment without outputting them",
+        "Apply reviewed staging migrations and deploy isolated health-only Preview",
+        "Verify actual URL health 200, application routes 404 and staging bindings"
+      ]
+    },
+    {
+      "taskId": "EMP-002",
+      "status": "in_progress",
+      "environment": "CLOUD",
+      "branch": "feature/CLOUD-001-postmerge-followup",
+      "baseDevelopSha": "daa16f8f99abd68d42791b0ea27f4adb8ad97d82",
+      "assignedCloudAgent": "Codex Cloud primary",
+      "affectedModules": [
+        "src/modules/auth.ts",
+        "src/modules/employees-admin.ts"
+      ],
+      "reservedMigrations": [],
+      "latestCommit": "45086d6e656d1cf2f12c74c6036bcd3a5feb9f20",
+      "evidence": "Existing commits 52e9749 and 45086d6 preserved in current merge graph; focused auth unit, TypeScript and lint passed on 52e implementation.",
+      "remainingAcceptance": [
+        "Protected synthetic PIN enrollment and expiry",
+        "PIN confirmation and validation",
+        "Five failures trigger five-minute cooldown",
+        "Maximum three active sessions",
+        "Verified email or authorized manager reset",
+        "Never-activated expiry/ID reuse; activated ID history",
+        "Focused tests and integrated CI"
+      ]
+    }
+  ]
 }

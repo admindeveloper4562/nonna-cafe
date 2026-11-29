@@ -21,7 +21,8 @@ export type Actor = {
 export const authApi = new Hono<RequestEnvironment>();
 const accountInput = z.object({ userId: z.string().min(1).max(80) });
 const cookieName = "nonna_session";
-const sessionSeconds = 8 * 60 * 60;
+const sessionSeconds = 12 * 60 * 60;
+const sessionIdleSeconds = 30 * 60;
 
 authApi.get("/dev/accounts", async (context) => {
   if (!isLocalDevelopment(context)) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
@@ -108,10 +109,16 @@ export async function getActor(context: RequestContext): Promise<Actor | null> {
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?
+      AND s.issued_at > ?
+      AND COALESCE(s.last_seen_at, s.issued_at) > ?
       AND u.status = 'active' AND u.auth_provider = 'development'
     LIMIT 1
-  `).bind(tokenHash, new Date().toISOString()).first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"] }>();
+  `).bind(tokenHash, new Date().toISOString(), new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
+    new Date(Date.now() - sessionIdleSeconds * 1000).toISOString())
+    .first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"] }>();
   if (!row) return null;
+  await context.env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL")
+    .bind(new Date().toISOString(), row.sessionId).run();
   const capabilities = await sessionCapabilities(context.env.DB, row);
   const { id, email, displayName, role, sessionId, csrfToken } = row;
   return { sessionId, csrfToken, user: { id, email, displayName, role }, capabilities };

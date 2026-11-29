@@ -2,6 +2,11 @@ name: NONNA staging Preview
 
 on:
   workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
 
 permissions:
   contents: read
@@ -44,8 +49,23 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          : "${CLOUDFLARE_API_TOKEN:?Missing staging CLOUDFLARE_API_TOKEN}"
-          : "${CLOUDFLARE_ACCOUNT_ID:?Missing staging CLOUDFLARE_ACCOUNT_ID}"
+          missing=0
+          if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+            echo "CLOUDFLARE_API_TOKEN: present"
+          else
+            echo "CLOUDFLARE_API_TOKEN: missing"
+            missing=1
+          fi
+          if [[ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "CLOUDFLARE_ACCOUNT_ID: present"
+          else
+            echo "CLOUDFLARE_ACCOUNT_ID: missing"
+            missing=1
+          fi
+          if (( missing != 0 )); then
+            echo "Staging credential guard failed; no remote writes were attempted." >&2
+            exit 1
+          fi
           ./node_modules/.bin/wrangler d1 migrations apply nonna-db-staging --remote --force \
             --config ".nonna-staging-d1.generated.json"
           ./node_modules/.bin/wrangler preview --name staging --worker-name nonna \

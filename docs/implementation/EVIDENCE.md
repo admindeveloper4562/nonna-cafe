@@ -1,7 +1,7 @@
 # Verification evidence
 
-Document version: 0.2.27
-Updated: 2026-11-29
+Document version: 0.2.30
+Updated: 2026-11-30
 
 ## Phase 5 local 0.7.0 and BI-005–007 verification
 
@@ -227,3 +227,12 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - Migration inventory is 0001–0034. A disposable SQLite compatibility upgrade from 0023 to 0034 and foreign-key check passed; this is not a substitute for a D1-specific upgrade test. No remote database was migrated.
 - The integrated code includes the RMS slices itemized in `tasks.json`: employee roster/ID history, configuration permissions, zones/tables, dining sessions and movement, permanent QR session resolution, shared order creation, kitchen/beverage queues, fulfillment and cleaning guards. Tasks with remaining acceptance criteria stay in progress; 0.10.0–0.14.0 are not qualified.
 - Publication review found 104 changed text paths and no binary payloads or credential-like values; frozen `docs/baseline/0.1.0/` is unchanged. The public GitHub branch/PR and hosted checks for this candidate remain pending. A later merge to `develop` triggers the protected staging-only D1 migration and health Preview workflow; production is not authorized.
+
+
+## Cloud-only synchronization and staging secret handoff — 2026-11-30
+
+- `develop` is `daa16f8f99abd68d42791b0ea27f4adb8ad97d82`. PRs #1, #2, #3 and #5 are merged. Existing PR #4 is open, draft and mergeable at prior head `bf72aa185da61ab3d3c869f2f674f5a2322f049d`; its prior engineering run 46278903436 and frozen-baseline run 46278903466 passed. The new candidate is not yet published or CI-verified.
+- Preserved employee-session commits: `52e97496367bc24e3669a057c79ec5c14db5d758` enforces a 12-hour maximum and 30-minute idle expiry; `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` adds linked-session revocation on classification changes and suspension/resignation, plus task/evidence updates. These exact commits remain ancestors in the current local graph and are being carried into PR #4; they were not reimplemented.
+- Job logs for staging run 46276632626 show `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` empty at the guard; no Wrangler migration or preview command ran, and smoke was skipped. Source diagnosis: `.github/workflows/ci.yml` called the reusable workflow without named secrets, and `.github/workflows/staging-preview.yml` did not declare its required `workflow_call.secrets`.
+- The candidate maps only those two named secrets in the caller, declares them required in the reusable workflow, retains the deploy job's `staging` environment and develop-only condition, and prints only `present`/`missing` before any remote write. This follows GitHub's [reusable workflow secrets guidance](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow). Exact-head CI and the post-merge staging deployment are required proof; the correction is not yet marked verified.
+- Codex Cloud is the sole active implementation environment. The local Codex CLI is retired; previous local history, testing and recovery artifacts remain accurately labeled historical evidence. No staging/production resources have been modified by this candidate.
