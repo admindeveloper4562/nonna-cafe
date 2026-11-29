@@ -64,6 +64,24 @@ test("owner completes verified access, correction, revocation, deletion, legal h
   const initiallyEligible = privacy.retention.eligibleCounts.reservation;
   expect(initiallyEligible).toBeGreaterThan(0);
 
+
+  // The request was created years ago but only recently reached a terminal state.
+  const transitionTime = new Date().toISOString();
+  localSql(`
+    UPDATE reservation_requests SET updated_at = '${transitionTime}' WHERE id = '${expiredReservationId}';
+    INSERT INTO reservation_events
+      (id, reservation_id, event_key, prior_state, next_state, actor_id, reason_code, request_id, occurred_at, revision)
+    VALUES ('synthetic-retention-transition', '${expiredReservationId}', 'synthetic-retention-transition',
+      'pending', 'expired', 'dev-owner', 'synthetic', 'synthetic-retention-transition', '${transitionTime}', 1)
+  `);
+  const afterRecentTransition = await page.evaluate(async () => await (await fetch("/api/v1/admin/privacy")).json() as typeof privacy);
+  expect(afterRecentTransition.retention.eligibleCounts.reservation).toBe(initiallyEligible - 1);
+
+  // A later edit must not restart retention when terminal history exists.
+  localSql("UPDATE reservation_events SET occurred_at = '2020-01-01T00:00:00.000Z' WHERE id = 'synthetic-retention-transition'");
+  const afterOldTransition = await page.evaluate(async () => await (await fetch("/api/v1/admin/privacy")).json() as typeof privacy);
+  expect(afterOldTransition.retention.eligibleCounts.reservation).toBe(initiallyEligible);
+
   const exception = await post(page, "/api/v1/admin/privacy/exceptions", {
     recordType: "reservation", recordId: expiredReservationId, reasonCode: "operational_need", expiresAt: null,
   }, csrf);

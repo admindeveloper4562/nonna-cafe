@@ -817,9 +817,17 @@ async function countRetentionEligible(context: RequestContext, type: RecordType,
   const table = type === "reservation" ? "reservation_requests" : type === "feedback" ? "customer_feedback" : "users";
   const syntheticPredicate = type === "staff" ? (synthetic ? "auth_provider = 'development'" : "auth_provider <> 'development'") : "is_synthetic = ?";
   const terminal = type === "reservation" ? " AND status NOT IN ('pending', 'confirmed')" : type === "staff" ? " AND status = 'disabled'" : "";
+  // Reservation history records when the current state began. Legacy rows
+  // without a transition use their last update as a conservative fallback.
+  const retentionStart = type === "reservation" ? `COALESCE((
+      SELECT event.occurred_at FROM reservation_events event
+      WHERE event.reservation_id = record.id AND event.next_state = record.status
+        AND (event.prior_state IS NULL OR event.prior_state <> event.next_state)
+      ORDER BY event.revision DESC LIMIT 1
+    ), record.updated_at)` : "record.created_at";
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
   const rows = await context.env.DB!.prepare(`SELECT COUNT(*) AS count FROM ${table} record
-    WHERE record.created_at <= ?${terminal} AND ${syntheticPredicate}
+    WHERE ${retentionStart} <= ?${terminal} AND ${syntheticPredicate}
       AND NOT EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = ? AND hold.record_id = record.id
         AND hold.active = 1 AND hold.is_synthetic = ?)
       AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = ?
