@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AdminEmployee, AdminSession, EmployeeClassification } from "../../../packages/contracts/src";
 import { createAdminEmployee, getAdminEmployeeHistory, getAdminEmployees, updateAdminEmployee } from "../../../src/client/employees-api";
+import { releaseExpiredEmployeeId, startEmployeePinSetup } from "../../../src/client/admin-api";
 
-type EmployeeDraft = Omit<AdminEmployee, "id" | "employeeId" | "userId" | "supervisorUserId" | "accessStatus" | "revision">;
+type EmployeeDraft = Omit<AdminEmployee, "id" | "employeeId" | "userId" | "supervisorUserId" | "accessStatus" | "pinSetupStatus" | "pinSetupExpiresAt" | "revision">;
 type EmployeeHistory = Awaited<ReturnType<typeof getAdminEmployeeHistory>>;
 const classificationNames: Record<EmployeeClassification, string> = { S: "ผู้จัดส่งอาหาร", R: "พนักงานต้อนรับ", C: "พ่อครัว", M: "ผู้จัดการ", O: "เจ้าของ" };
 const statusNames: Record<AdminEmployee["employmentStatus"], string> = { active: "ปฏิบัติงาน", sick_leave: "ลาป่วย", vacation_leave: "ลาพัก", resigned: "พ้นสภาพ", suspended: "พักงาน" };
@@ -49,7 +50,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
       const result = await createAdminEmployee(draft, session.csrfToken);
-      await reload(); setDraft(blankDraft); setNotice(`เพิ่มข้อมูลพนักงาน ${result.employeeId} แล้ว · ยังไม่ได้สร้างบัญชีเข้าสู่ระบบ`);
+      await reload(); setDraft(blankDraft); setNotice(`เพิ่มข้อมูลพนักงาน ${result.employeeId} แล้ว · ตั้ง PIN ได้ภายในหนึ่งวัน`);
     } catch { setError("บันทึกข้อมูลไม่ได้ ตรวจสอบอีเมล การจัดประเภท และสิทธิ์ของบัญชี"); }
     finally { setBusy(false); }
   }
@@ -73,9 +74,29 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
     catch { setError("โหลดประวัติรหัสพนักงานไม่ได้"); }
   }
 
+  async function openPinSetup(employee: AdminEmployee) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await startEmployeePinSetup(employee.id, employee.revision, session.csrfToken);
+      await reload();
+      setNotice(`เปิดการตั้งค่า PIN สำหรับ ${result.employeeId} ถึง ${new Date(result.setupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · session เดิมถูกยกเลิก`);
+    } catch { setError("เปิดหรือรีเซ็ตการตั้งค่า PIN ไม่ได้ ตรวจสอบสถานะพนักงานและสิทธิ์ของบัญชี"); }
+    finally { setBusy(false); }
+  }
+
+  async function releaseExpiredId(employee: AdminEmployee) {
+    if (!window.confirm(`ยืนยันคืนรหัส ${employee.employeeId} ที่ไม่เคยเปิดใช้งานให้ระบบจัดสรรใหม่หรือไม่?`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await releaseExpiredEmployeeId(employee.id, employee.revision, session.csrfToken);
+      await reload(); setNotice(`คืนรหัส ${employee.employeeId} ที่หมดอายุแล้ว`);
+    } catch { setError("คืนรหัสไม่ได้ รหัสต้องหมดอายุและบัญชีต้องไม่เคยเปิดใช้งาน"); }
+    finally { setBusy(false); }
+  }
+
   return <section className="admin-view admin-employee-management">
-    <header className="admin-page-heading"><p className="admin-kicker">บุคลากร · local synthetic roster</p><h1>พนักงาน</h1><p>จัดการข้อมูลพนักงานและประวัติรหัสแยกตามประเภท ข้อมูลนี้ยังไม่เปิดการเข้าสู่ระบบหรือ enrollment</p></header>
-    <p className="admin-form-warning">รหัสใหม่จะเพิ่มเลขตามประเภทและไม่ถูกนำกลับมาใช้ บัญชีเข้าสู่ระบบ การตั้ง PIN และรูปถ่ายจะเปิดในงานแยกหลังผ่านการตรวจความปลอดภัย</p>
+    <header className="admin-page-heading"><p className="admin-kicker">บุคลากร · local synthetic roster</p><h1>พนักงาน</h1><p>จัดการข้อมูลพนักงาน สิทธิ์ตามประเภท และวงจรการตั้ง PIN สำหรับข้อมูลสังเคราะห์ในเครื่องพัฒนา</p></header>
+    <p className="admin-form-warning">พนักงานใหม่มีเวลาหนึ่งวันเพื่อตั้ง PIN ด้วยรหัสเริ่มต้น 000000 และยืนยัน PIN ส่วนตัวสองครั้ง เจ้าของหรือผู้จัดการในขอบเขตงานเปิดการตั้งค่าใหม่ได้ การยกเลิกหรือเปลี่ยนสิทธิ์จะเพิกถอน session ทันที ไม่มีการส่งอีเมลจริง</p>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     <form className="admin-panel admin-employee-form" onSubmit={(event) => void create(event)}>
       <h2>เพิ่มพนักงาน</h2>
@@ -99,7 +120,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
         {filtered.map((employee) => {
           const edit = edits[employee.id] ?? toDraft(employee);
           return <details className="admin-employee-card" key={employee.id}>
-            <summary><span><strong>{employee.employeeId} · {employee.fullName}</strong><small>{classificationNames[employee.classification]} · {statusNames[employee.employmentStatus]} · บัญชี {accessName(employee.accessStatus)}</small></span></summary>
+            <summary><span><strong>{employee.employeeId} · {employee.fullName}</strong><small>{classificationNames[employee.classification]} · {statusNames[employee.employmentStatus]} · บัญชี {accessName(employee.accessStatus)} · PIN {pinStatusName(employee.pinSetupStatus)}</small></span></summary>
             <form className="admin-employee-edit" onSubmit={(event) => { event.preventDefault(); void save(employee); }}>
               <div className="admin-form-grid">
                 <label>ประเภท<select value={edit.classification} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, classification: event.target.value as EmployeeClassification } }))}>{prefixes.filter((prefix) => owner || ["S", "R", "C"].includes(prefix)).map((prefix) => <option key={prefix} value={prefix}>{prefix} · {classificationNames[prefix]}</option>)}</select></label>
@@ -113,6 +134,11 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
               </div>
               <label className="admin-employee-notes">บันทึกภายใน<textarea rows={3} maxLength={1000} value={edit.internalNotes ?? ""} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, internalNotes: event.target.value || null } }))} /></label>
               <div className="admin-form-actions"><button className="admin-secondary-button" disabled={busy} type="submit">บันทึกการเปลี่ยนแปลง</button><button className="admin-secondary-button" type="button" onClick={() => void showHistory(employee)}>ประวัติรหัสพนักงาน</button></div>
+              {employee.classification !== "O" && (owner || employee.classification !== "M") && employee.employmentStatus !== "resigned" && employee.employmentStatus !== "suspended" && employee.accessStatus !== "disabled" && <div className="admin-form-actions admin-employee-pin-actions">
+                <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void openPinSetup(employee)}>{employee.pinSetupStatus === "active" ? "รีเซ็ต PIN" : employee.pinSetupStatus === "not_started" ? "เปิดการตั้งค่า PIN" : "เปิดการตั้งค่า PIN ใหม่"}</button>
+                {owner && employee.pinSetupStatus === "expired" && employee.userId === null && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void releaseExpiredId(employee)}>คืนรหัสที่หมดอายุ</button>}
+                {employee.pinSetupExpiresAt && <small>หมดเวลาตั้งค่า {new Date(employee.pinSetupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</small>}
+              </div>}
               {histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}
             </form>
           </details>;
@@ -130,4 +156,8 @@ function toDraft(employee: AdminEmployee): EmployeeDraft {
 
 function accessName(status: AdminEmployee["accessStatus"]) {
   return status === "not_provisioned" ? "ยังไม่สร้างบัญชี" : status;
+}
+
+function pinStatusName(status: AdminEmployee["pinSetupStatus"]) {
+  return ({ not_started: "ยังไม่เปิด", pending: "รอตั้งค่า", expired: "หมดเวลา", active: "เปิดใช้งาน" })[status];
 }

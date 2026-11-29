@@ -2,6 +2,17 @@ import { z } from "zod";
 
 export const EmployeeClassificationSchema = z.enum(["S", "R", "C", "M", "O"]);
 export const EmployeeEmploymentStatusSchema = z.enum(["active", "sick_leave", "vacation_leave", "resigned", "suspended"]);
+export const EmployeeIdSchema = z.string().regex(/^[SRCM]\d{3,}$/);
+export const EmployeePinSchema = z.string().regex(/^\d{6}$/);
+export const EmployeePinSetupInputSchema = z.object({
+  employeeId: EmployeeIdSchema,
+  initialPin: EmployeePinSchema,
+  pin: EmployeePinSchema,
+  pinConfirmation: EmployeePinSchema,
+}).strict();
+export const EmployeePinLoginInputSchema = z.object({ employeeId: EmployeeIdSchema, pin: EmployeePinSchema }).strict();
+export const EmployeePinResetInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
+export const EmployeeIdReleaseInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
 
 const EmployeeFieldsSchema = z.object({
   classification: EmployeeClassificationSchema,
@@ -31,10 +42,14 @@ export const AdminEmployeeSchema = EmployeeFieldsSchema.extend({
   userId: z.string().nullable(),
   supervisorUserId: z.string().nullable(),
   accessStatus: z.enum(["not_provisioned", "invited", "active", "disabled"]),
+  pinSetupStatus: z.enum(["not_started", "pending", "expired", "active"]),
+  pinSetupExpiresAt: z.string().nullable(),
   revision: z.number().int().positive(),
 });
 export const AdminEmployeesSchema = z.object({ employees: z.array(AdminEmployeeSchema), synthetic: z.literal(true) });
-export const AdminEmployeeMutationSchema = z.object({ id: z.string(), employeeId: z.string(), classification: EmployeeClassificationSchema, revision: z.number().int().positive() });
+export const AdminEmployeeMutationSchema = z.object({ id: z.string(), employeeId: z.string(), classification: EmployeeClassificationSchema, revision: z.number().int().positive(), setupExpiresAt: z.string().nullable().optional() });
+export const EmployeePinSetupMutationSchema = z.object({ employeeId: EmployeeIdSchema, setupExpiresAt: z.string(), pinSetupStatus: z.literal("pending"), revision: z.number().int().positive() });
+export const EmployeeIdReleaseMutationSchema = z.object({ employeeId: z.string(), released: z.literal(true) });
 export const AdminEmployeeHistorySchema = z.object({
   employeeId: z.string(),
   history: z.array(z.object({

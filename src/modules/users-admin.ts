@@ -27,6 +27,13 @@ usersAdminApi.patch("/admin/users/:id", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a supported role and account state.", 422);
   const id = context.req.param("id");
   const { expectedRevision, role, status } = parsed.data;
+  const employeeIdentity = await context.env.DB!.prepare(`SELECT employee.classification FROM employee_records employee
+    WHERE employee.user_id = ? LIMIT 1`).bind(id).first<{ classification: string }>();
+  if (employeeIdentity) {
+    const expectedRole = employeeIdentity.classification === "M" ? "manager"
+      : employeeIdentity.classification === "O" ? "owner" : "staff";
+    if (role !== expectedRole) return apiFailure(context, "FORBIDDEN", "Change an employee role through the employee record.", 403);
+  }
   const now = new Date().toISOString();
   let results;
   try {

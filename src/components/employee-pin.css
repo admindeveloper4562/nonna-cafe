@@ -1,0 +1,16 @@
+.employee-pin-card { display: grid; gap: .8rem; margin: 1rem 0; border: 1px solid rgb(38 59 42 / 16%); padding: 1rem; background: #f7f5ed; }
+.employee-pin-card__heading { display: grid; gap: .65rem; }
+.employee-pin-card__heading h2 { margin: .15rem 0 0; color: #263b2a; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.25rem; font-weight: 500; }
+.employee-pin-card__eyebrow { margin: 0; color: #687163; font-size: .62rem; letter-spacing: .08em; }
+.employee-pin-card__tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.employee-pin-card__tabs button { min-height: 2.6rem; border: 1px solid rgb(38 59 42 / 22%); padding: .4rem .7rem; color: #263b2a; background: transparent; font: inherit; font-size: .75rem; cursor: pointer; }
+.employee-pin-card__tabs button[aria-pressed="true"] { border-color: #405b3c; color: #fffdf8; background: #405b3c; }
+.employee-pin-card__note { margin: 0; color: #626c58; font-size: .72rem; line-height: 1.6; }
+.employee-pin-form { display: grid; gap: .6rem; }
+.employee-pin-form label { display: grid; gap: .25rem; color: #40503d; font-size: .74rem; }
+.employee-pin-form input { width: 100%; min-height: 2.75rem; border: 1px solid rgb(38 59 42 / 26%); padding: .55rem .65rem; color: #263b2a; background: #fffdf8; font: inherit; }
+.employee-pin-form input[inputmode="numeric"] { font-variant-numeric: tabular-nums; letter-spacing: .18em; }
+.employee-pin-card__error { margin: 0; border-left: 3px solid #9b5b38; padding: .55rem .7rem; color: #633d29; background: rgb(155 91 56 / 9%); font-size: .74rem; }
+.employee-pin-card__submit { min-height: 2.9rem; border: 1px solid #405b3c; padding: .55rem .8rem; color: #fffdf8; background: #405b3c; font: inherit; font-size: .8rem; cursor: pointer; }
+.employee-pin-card__submit:disabled { cursor: wait; opacity: .65; }
+.employee-pin-card :focus-visible { outline: 3px solid #d8ac66; outline-offset: 3px; }

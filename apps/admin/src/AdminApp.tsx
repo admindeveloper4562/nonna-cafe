@@ -1,979 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Activity, CalendarDays, ChartNoAxesCombined, ChevronLeft, CircleHelp, FileText,
-  Images, Languages, LayoutDashboard, Leaf, LogOut, Megaphone, Menu as MenuIcon,
-  Map as MapIcon, MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, X,
-} from "lucide-react";
-import type { AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, ContentBlock, DevelopmentAccount } from "../../../packages/contracts/src";
-import { ResponsivePhoto } from "../../../packages/ui/src";
-import { mediaManifest } from "../../../src/media/manifest";
-import {
-  createAdminMenuItem,
-  createAdminMenuCategory,
-  createAdminPage,
-  createDevelopmentSession,
-  editAdminMenuItem,
-  editAdminMenuCategory,
-  editAdminPage,
-  endAdminSession,
-  getAdminMedia,
-  getAdminPages,
-  getAdminPageRevisions,
-  setAdminMediaArchived,
-  getAdminMenu,
-  getAdminMenuRevisions,
-  getAdminMenuCategoryRevisions,
-  getAdminOverview,
-  getAdminSession,
-  getDevelopmentAccounts,
-  createAdminMediaUpload,
-  transferAdminMediaUpload,
-  finalizeAdminMediaUpload,
-  cancelAdminMediaUpload,
-  reviewAdminMedia,
-  adminMediaPreviewUrl,
-  rollbackAdminMenuItem,
-  rollbackAdminPage,
-  transitionAdminPage,
-  updateAdminMedia,
-  transitionAdminMenuItem,
-  transitionAdminMenuCategory,
-} from "../../../src/client/admin-api";
-import { prepareBrowserImage, type PreparedBrowserImage } from "../../../src/client/prepare-media-upload";
-import { PublicApiError } from "../../../src/client/public-api";
-import { ReservationManagement } from "./ReservationManagement";
-import { FeedbackManagement } from "./FeedbackManagement";
-import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
-import { UserManagement } from "./UserManagement";
-import { EmployeeManagement } from "./EmployeeManagement";
-import { ZoneManagement } from "./ZoneManagement";
-import { MarketingWorkspace } from "./MarketingWorkspace";
-import { ContentCalendar } from "./ContentCalendar";
-const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard").then((module) => ({ default: module.AnalyticsDashboard })));
-const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({ default: module.SystemHealth })));
-const PrivacyManagementView = lazy(() => import("./PrivacyManagement").then((module) => ({ default: module.PrivacyManagement })));
-import "./admin.css";
-
-type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
-const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
-  { name: "Overview", icon: LayoutDashboard, ready: true },
-  { name: "Website", icon: Leaf, ready: false },
-  { name: "Pages", icon: FileText, ready: true },
-  { name: "Digital Menu", icon: UtensilsCrossed, ready: true },
-  { name: "Media Studio", icon: Images, ready: true },
-  { name: "Reservations", icon: CalendarDays, ready: true },
-  { name: "Employees", icon: Users, ready: true },
-  { name: "Zones and Tables", icon: MapIcon, ready: true },
-  { name: "Marketing", icon: Megaphone, ready: true },
-  { name: "Content Calendar", icon: CalendarDays, ready: true },
-  { name: "Content Studio", icon: FileText, ready: true },
-  { name: "Analytics", icon: ChartNoAxesCombined, ready: true },
-  { name: "Customer Feedback", icon: MessageSquare, ready: true },
-  { name: "Translations", icon: Languages, ready: false },
-  { name: "Users and Permissions", icon: Users, ready: true },
-  { name: "Privacy & Data", icon: ShieldCheck, ready: true },
-  { name: "Settings", icon: Settings, ready: true },
-  { name: "System Health", icon: Activity, ready: true },
-];
-const mediaById = new Map(mediaManifest.assets.map((asset) => [asset.id, asset]));
-
-export function AdminApp() {
-  const [session, setSession] = useState<AdminSession | null>(null);
-  const [accounts, setAccounts] = useState<DevelopmentAccount[]>([]);
-  const [section, setSection] = useState<Section>("Overview");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [signingIn, setSigningIn] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  useEffect(() => {
-    void getAdminSession().then(setSession).catch(async (reason: unknown) => {
-      if (reason instanceof PublicApiError && reason.status === 401) {
-        try { setAccounts(await getDevelopmentAccounts()); }
-        catch { setError("‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏û‡∏±‡∏í‡∏ô‡∏≤‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå‡πÄ‡∏õ‡∏¥‡∏î‡πÑ‡∏î‡πâ‡πÄ‡∏â‡∏û‡∏≤‡∏∞‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á‡∏û‡∏±‡∏í‡∏ô‡∏≤‡πÄ‡∏ó‡πà‡∏≤‡∏ô‡∏±‡πâ‡∏ô"); }
-      } else {
-        setError("‡πÄ‡∏ä‡∏∑‡πà‡∏≠‡∏°‡∏ï‡πà‡∏≠‡∏û‡∏∑‡πâ‡∏ô‡∏ó‡∏µ‡πà‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏•‡∏≠‡∏á‡πÇ‡∏´‡∏•‡∏î‡∏´‡∏ô‡πâ‡∏≤‡πÉ‡∏´‡∏°‡πà‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á");
-      }
-    }).finally(() => setLoading(false));
-  }, []);
-
-  async function signIn(userId: string) {
-    setSigningIn(true);
-    setError("");
-    try { setSession(await createDevelopmentSession(userId)); }
-    catch { setError("‡πÄ‡∏õ‡∏¥‡∏î‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏û‡∏±‡∏í‡∏ô‡∏≤‡∏ô‡∏µ‡πâ‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á"); }
-    finally { setSigningIn(false); }
-  }
-
-  async function signOut() {
-    if (!session) return;
-    try { await endAdminSession(session.csrfToken); }
-    finally { setSession(null); setAccounts(await getDevelopmentAccounts().catch(() => [])); }
-  }
-
-  if (loading) return <main className="admin-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏û‡∏±‡∏í‡∏ô‡∏≤‚Ä¶</main>;
-  if (!session) return <DevSignIn accounts={accounts} error={error} busy={signingIn} onSignIn={signIn} />;
-
-  return (
-    <div className="admin-app">
-      <a className="admin-skip" href="#admin-main">‡∏Ç‡πâ‡∏≤‡∏°‡πÑ‡∏õ‡∏¢‡∏±‡∏á‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤‡∏´‡∏•‡∏±‡∏Å</a>
-      <header className="admin-topbar">
-        <button className="admin-icon-button admin-sidebar-toggle" type="button" aria-label={sidebarOpen ? "‡∏õ‡∏¥‡∏î‡πÄ‡∏°‡∏ô‡∏π‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£" : "‡πÄ‡∏õ‡∏¥‡∏î‡πÄ‡∏°‡∏ô‡∏π‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£"} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}>
-          {sidebarOpen ? <X /> : <MenuIcon />}
-        </button>
-        <a className="admin-brand" href="/admin/">
-          <span className="admin-brand__seal"><Leaf aria-hidden="true" /></span>
-          <span><strong>NONNA</strong><small>‡∏û‡∏∑‡πâ‡∏ô‡∏ó‡∏µ‡πà‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£</small></span>
-        </a>
-        <div className="admin-topbar__right">
-          <span className="admin-local-pill"><i />LOCAL ¬∑ SYNTHETIC DATA</span>
-          <span className="admin-user-chip"><b>{session.user.displayName}</b><small>{roleName[session.user.role]}</small></span>
-          <button className="admin-icon-button" type="button" aria-label="‡∏≠‡∏≠‡∏Å‡∏à‡∏≤‡∏Å‡∏ö‡∏±‡∏ç‡∏ä‡∏µ" onClick={() => void signOut()}><LogOut /></button>
-        </div>
-      </header>
-
-      <div className="admin-layout">
-        <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
-          <p className="admin-sidebar__label">‡∏û‡∏∑‡πâ‡∏ô‡∏ó‡∏µ‡πà‡∏ó‡∏≥‡∏á‡∏≤‡∏ô</p>
-          <nav aria-label="‡πÄ‡∏°‡∏ô‡∏π‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£">
-            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
-              <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
-                onClick={() => { setSection(name); setSidebarOpen(false); }}>
-                <Icon aria-hidden="true" size={18} />
-                <span>{name}</span>
-                {!ready && <small>‡πÄ‡∏£‡πá‡∏ß ‡πÜ ‡∏ô‡∏µ‡πâ</small>}
-              </button>
-            ))}
-          </nav>
-          <div className="admin-sidebar__footer"><ShieldCheck aria-hidden="true" size={16} /><span>‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏ó‡∏î‡∏™‡∏≠‡∏ö‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á</span></div>
-        </aside>
-
-        {sidebarOpen && <button className="admin-sidebar-scrim" type="button" aria-label="‡∏õ‡∏¥‡∏î‡πÄ‡∏°‡∏ô‡∏π" onClick={() => setSidebarOpen(false)} />}
-        <main id="admin-main" className="admin-main">
-          {section === "Overview" && <Overview />}
-          {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
-          {section === "Digital Menu" && <MenuManagement session={session} />}
-          {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
-          {section === "Content Calendar" && (can(session, "campaigns:read") ? <ContentCalendar session={session} /> : <RestrictedSection name="Content Calendar" />)}
-          {section === "Content Studio" && (can(session, "campaigns:read") ? <ContentCalendar session={session} mode="studio" /> : <RestrictedSection name="Content Studio" />)}
-          {section === "Analytics" && (can(session, "analytics:read") ? <Suspense fallback={<main className="admin-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡πÄ‡∏õ‡∏¥‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏ß‡∏¥‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå‚Ä¶</main>}><AnalyticsDashboard session={session} /></Suspense> : <RestrictedSection name="Analytics" />)}
-          {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
-          {section === "Employees" && (can(session, "employees:read") ? <EmployeeManagement session={session} /> : <RestrictedSection name="Employees" />)}
-          {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
-          {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
-          {section === "Settings" && (can(session, "settings:read") ? <RestaurantSettingsManagement session={session} /> : <RestrictedSection name="Settings" />)}
-          {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
-          {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡πÄ‡∏õ‡∏¥‡∏î‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á‡∏°‡∏∑‡∏≠‡∏Ñ‡∏ß‡∏≤‡∏°‡πÄ‡∏õ‡πá‡∏ô‡∏™‡πà‡∏ß‡∏ô‡∏ï‡∏±‡∏ß‚Ä¶</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
-          {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
-          {section === "System Health" && (can(session, "system:health:read") ? <Suspense fallback={<main className="admin-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏£‡∏∞‡∏ö‡∏ö‚Ä¶</main>}><SystemHealthView /></Suspense> : <RestrictedSection name="System Health" />)}
-          {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
-        </main>
-      </div>
-    </div>
-  );
-}
-
-function DevSignIn({ accounts, error, busy, onSignIn }: { accounts: DevelopmentAccount[]; error: string; busy: boolean; onSignIn: (id: string) => void }) {
-  return (
-    <main className="admin-signin">
-      <section className="admin-signin__card" aria-labelledby="admin-signin-title">
-        <span className="admin-brand__seal"><Leaf aria-hidden="true" /></span>
-        <p className="admin-kicker">NONNA ¬∑ DEVELOPMENT WORKSPACE</p>
-        <h1 id="admin-signin-title">‡∏û‡∏∑‡πâ‡∏ô‡∏ó‡∏µ‡πà‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£‡∏£‡πâ‡∏≤‡∏ô</h1>
-        <p className="admin-signin__intro">‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå‡∏ô‡∏µ‡πâ‡πÉ‡∏ä‡πâ‡∏ó‡∏î‡∏™‡∏≠‡∏ö‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÅ‡∏•‡∏∞‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÉ‡∏ô‡∏ê‡∏≤‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏• D1 ‡πÄ‡∏â‡∏û‡∏≤‡∏∞‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á‡∏û‡∏±‡∏í‡∏ô‡∏≤ ‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏à‡∏£‡∏¥‡∏á‡∏´‡∏£‡∏∑‡∏≠‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏•‡∏π‡∏Å‡∏Ñ‡πâ‡∏≤</p>
-        {error && <p className="admin-alert" role="alert">{error}</p>}
-        {accounts.length > 0 ? (
-          <div className="admin-signin__accounts" aria-label="‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå">
-            {accounts.map((account) => (
-              <button key={account.id} type="button" disabled={busy} onClick={() => onSignIn(account.id)}>
-                <span><b>{account.displayName}</b><small>{roleName[account.role]}</small></span>
-                <ChevronLeft aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        ) : <p className="admin-empty-note">‡∏£‡∏∞‡∏ö‡∏ö‡∏¢‡∏∑‡∏ô‡∏¢‡∏±‡∏ô‡∏ï‡∏±‡∏ß‡∏ï‡∏ô‡∏à‡∏£‡∏¥‡∏á‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÄ‡∏õ‡∏¥‡∏î‡πÉ‡∏ä‡πâ‡∏á‡∏≤‡∏ô‡πÉ‡∏ô‡∏™‡∏†‡∏≤‡∏û‡πÅ‡∏ß‡∏î‡∏•‡πâ‡∏≠‡∏°‡∏ô‡∏µ‡πâ</p>}
-        <p className="admin-signin__foot"><CircleHelp aria-hidden="true" size={15} />‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏û‡∏±‡∏í‡∏ô‡∏≤‡πÑ‡∏°‡πà‡∏™‡∏≤‡∏°‡∏≤‡∏£‡∏ñ‡πÉ‡∏ä‡πâ‡∏ö‡∏ô staging ‡∏´‡∏£‡∏∑‡∏≠ production</p>
-      </section>
-    </main>
-  );
-}
-
-function Overview() {
-  const [data, setData] = useState<AdminOverview | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => { void getAdminOverview().then(setData).catch(() => setError(true)); }, []);
-  return (
-    <section className="admin-view">
-      <PageHeading eyebrow="‡∏†‡∏≤‡∏û‡∏£‡∏ß‡∏°‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á" title="‡∏ß‡∏±‡∏ô‡∏ô‡∏µ‡πâ‡πÉ‡∏ô‡∏û‡∏∑‡πâ‡∏ô‡∏ó‡∏µ‡πà‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£" note="‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏≠‡πà‡∏≤‡∏ô‡∏à‡∏≤‡∏Å‡∏ê‡∏≤‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏• D1 ‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á ‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÄ‡∏°‡∏ô‡∏π‡πÄ‡∏õ‡πá‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå" />
-      {error && <p className="admin-alert" role="alert">‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏†‡∏≤‡∏û‡∏£‡∏ß‡∏°‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ <button type="button" onClick={() => window.location.reload()}>‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á</button></p>}
-      {!data && !error && <p className="admin-inline-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏≠‡πà‡∏≤‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏à‡∏≤‡∏Å‡∏ê‡∏≤‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‚Ä¶</p>}
-      {data && <>
-        <div className="admin-metric-grid">
-          <Metric label="‡∏´‡∏ô‡πâ‡∏≤‡∏ó‡∏µ‡πà‡∏°‡∏µ‡πÉ‡∏ô‡∏£‡∏∞‡∏ö‡∏ö" value={data.counts.pages} icon={FileText} />
-          <Metric label="‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÄ‡∏°‡∏ô‡∏π" value={data.counts.menuItems} icon={UtensilsCrossed} />
-          <Metric label="‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á" value={data.counts.publishedMenuItems} icon={Leaf} />
-          <Metric label="‡∏†‡∏≤‡∏û‡πÉ‡∏ô‡∏Ñ‡∏•‡∏±‡∏á" value={data.counts.mediaAssets} icon={Images} />
-        </div>
-        <div className="admin-panel admin-overview-note">
-          <div className="admin-panel__icon"><ShieldCheck aria-hidden="true" /></div>
-          <div><h2>‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏ó‡∏î‡∏™‡∏≠‡∏ö ‡πÑ‡∏°‡πà‡πÉ‡∏ä‡πà‡∏£‡∏≤‡∏¢‡∏á‡∏≤‡∏ô‡∏£‡πâ‡∏≤‡∏ô</h2><p>‡∏°‡∏µ‡∏†‡∏≤‡∏û {data.counts.pendingMediaReview.toLocaleString("th-TH")} ‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡∏¢‡∏±‡∏á‡∏£‡∏≠‡∏Å‡∏≤‡∏£‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÇ‡∏î‡∏¢‡πÄ‡∏à‡πâ‡∏≤‡∏Ç‡∏≠‡∏á‡∏£‡πâ‡∏≤‡∏ô</p></div>
-          <span className="admin-review-badge">‡∏£‡∏≠‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö</span>
-        </div>
-      </>}
-    </section>
-  );
-}
-
-type PageDraft = { slug: string; kind: "page" | "experience"; title: string; description: string; blocks: ContentBlock[] };
-
-function PagesCMS({ session }: { session: AdminSession }) {
-  const [pages, setPages] = useState<AdminPageRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [media, setMedia] = useState<AdminMediaResponse["assets"]>([]);
-  const [menuItems, setMenuItems] = useState<AdminMenuResponse["items"]>([]);
-  const [selectedSlug, setSelectedSlug] = useState("");
-  const [locale, setLocale] = useState<"th-TH" | "en">("th-TH");
-  const [draftEdit, setDraftEdit] = useState<{ key: string; value: PageDraft } | null>(null);
-  const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminPageRevisions>>["revisions"] }>({ key: "", revisions: [] });
-  const [newBlockType, setNewBlockType] = useState<"heading" | "paragraph" | "image" | "gallery" | "menu-highlights" | "cta">("paragraph");
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const selectionMade = useRef(false);
-  const selected = pages.find((page) => page.slug === selectedSlug && page.locale === locale) ?? null;
-  const existing = pages.find((page) => page.slug === selectedSlug) ?? null;
-  const draftKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}:${selected.state}` : `new:${selectedSlug}:${locale}:${existing?.kind ?? "page"}`;
-  const initialDraft = selected
-    ? { slug: selected.slug, kind: selected.kind, title: selected.title, description: selected.description ?? "", blocks: selected.blocks }
-    : blankPageDraft(selectedSlug, existing?.kind ?? "page");
-  const draft = draftEdit?.key === draftKey ? draftEdit.value : initialDraft;
-  const setDraft: React.Dispatch<React.SetStateAction<PageDraft>> = (update) => setDraftEdit((current) => ({
-    key: draftKey,
-    value: typeof update === "function" ? update(current?.key === draftKey ? current.value : draft) : update,
-  }));
-  const historyKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}` : "";
-  const history = historyState.key === historyKey ? historyState.revisions : [];
-  const canWrite = can(session, "content:write");
-
-  async function reload(selectFirst = false) {
-    const [pageResult, mediaResult, menuResult] = await Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]);
-    setPages(pageResult.pages);
-    setMedia(mediaResult.assets.filter(selectableMedia));
-    setMenuItems(menuResult.items);
-    if (selectFirst && !selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
-  }
-
-  useEffect(() => {
-    let active = true;
-    void Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]).then(([pageResult, mediaResult, menuResult]) => {
-      if (!active) return;
-      setPages(pageResult.pages);
-      setMedia(mediaResult.assets.filter(selectableMedia));
-      setMenuItems(menuResult.items);
-      if (!selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
-    }).catch(() => { if (active) setError("‡πÇ‡∏´‡∏•‡∏î‡∏´‡∏ô‡πâ‡∏≤‡πÅ‡∏•‡∏∞‡∏Ñ‡∏•‡∏±‡∏á‡∏™‡∏∑‡πà‡∏≠‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ"); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
-  useEffect(() => {
-    if (!historyKey) return;
-    void getAdminPageRevisions(selectedSlug, locale).then((result) => setHistoryState({ key: historyKey, revisions: result.revisions })).catch(() => setHistoryState({ key: historyKey, revisions: [] }));
-  }, [historyKey, selectedSlug, locale]);
-
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true); setError(""); setNotice("");
-    try {
-      if (selected) {
-        const result = await editAdminPage(selected.slug, { locale, title: draft.title, description: draft.description || null, blocks: draft.blocks, expectedRevision: selected.revision }, session.csrfToken);
-        setNotice(`‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á revision ${result.revision} ‡πÅ‡∏•‡πâ‡∏ß ‡∏´‡∏ô‡πâ‡∏≤‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞‡∏¢‡∏±‡∏á‡πÉ‡∏ä‡πâ revision ‡∏ó‡∏µ‡πà‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÄ‡∏î‡∏¥‡∏°`);
-      } else {
-        const result = await createAdminPage({ ...draft, locale, description: draft.description || null }, session.csrfToken);
-        selectionMade.current = true;
-        setSelectedSlug(result.slug);
-        setNotice("‡∏™‡∏£‡πâ‡∏≤‡∏á‡∏â‡∏ö‡∏±‡∏ö‡∏£‡πà‡∏≤‡∏á‡πÅ‡∏•‡πâ‡∏ß ‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÅ‡∏™‡∏î‡∏á‡∏ï‡πà‡∏≠‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞");
-      }
-      await reload();
-    } catch (reason) {
-      setError(reason instanceof PublicApiError && reason.status === 409 ? "‡∏°‡∏µ‡∏Å‡∏≤‡∏£‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡πÅ‡∏•‡πâ‡∏ß ‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÉ‡∏´‡∏°‡πà‡∏Å‡πà‡∏≠‡∏ô‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö slug, ‡∏£‡∏π‡∏õ‡∏†‡∏≤‡∏û ‡πÅ‡∏•‡∏∞‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤‡∏ö‡∏•‡πá‡∏≠‡∏Å‡πÅ‡∏•‡πâ‡∏ß‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á");
-    } finally { setBusy(false); }
-  }
-
-  async function transition(action: "review" | "approve" | "publish") {
-    if (!selected) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await transitionAdminPage(selected.slug, action, locale, selected.revision, session.csrfToken);
-      await reload();
-      setNotice(`‡∏≠‡∏±‡∏õ‡πÄ‡∏î‡∏ï‡∏™‡∏ñ‡∏≤‡∏ô‡∏∞‡πÄ‡∏õ‡πá‡∏ô ${result.state} ‡πÅ‡∏•‡πâ‡∏ß ¬∑ revision ${result.revision}`);
-    } catch (reason) {
-      setError(reason instanceof PublicApiError && reason.status === 409 ? "revision ‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡πÑ‡∏õ‡πÅ‡∏•‡πâ‡∏ß ‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏Å‡πà‡∏≠‡∏ô‡∏ó‡∏≥‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ï‡πà‡∏≠" : "‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡∏™‡∏ñ‡∏≤‡∏ô‡∏∞‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÅ‡∏•‡πâ‡∏ß‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á");
-    } finally { setBusy(false); }
-  }
-
-  async function rollback(targetRevision: number) {
-    if (!selected) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await rollbackAdminPage(selected.slug, locale, selected.revision, targetRevision, session.csrfToken);
-      await reload();
-      setNotice(`‡∏Å‡∏π‡πâ‡∏Ñ‡∏∑‡∏ô revision ${targetRevision} ‡πÄ‡∏õ‡πá‡∏ô revision ${result.revision} ‡πÅ‡∏•‡πâ‡∏ß`);
-    } catch { setError("‡∏Å‡∏π‡πâ‡∏Ñ‡∏∑‡∏ô‡∏â‡∏ö‡∏±‡∏ö‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏õ‡∏±‡∏à‡∏à‡∏∏‡∏ö‡∏±‡∏ô‡∏¢‡∏±‡∏á‡∏Ñ‡∏á‡∏≠‡∏¢‡∏π‡πà"); }
-    finally { setBusy(false); }
-  }
-
-  function addBlock() {
-    const firstAsset = media[0]?.id ?? "FB-000011";
-    const block: ContentBlock = newBlockType === "heading" ? { type: "heading", level: 2, text: "‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠‡πÉ‡∏´‡∏°‡πà" }
-      : newBlockType === "paragraph" ? { type: "paragraph", text: "‡∏Ç‡πâ‡∏≠‡∏Ñ‡∏ß‡∏≤‡∏°‡πÉ‡∏´‡∏°‡πà" }
-      : newBlockType === "image" ? { type: "image", assetId: firstAsset, alt: "" }
-      : newBlockType === "gallery" ? { type: "gallery", assetIds: media.length ? [firstAsset] : [] }
-      : newBlockType === "menu-highlights" ? { type: "menu-highlights", itemIds: [] }
-      : { type: "cta", label: "‡∏î‡∏π‡πÄ‡∏°‡∏ô‡∏π", href: "/menu" };
-    setDraft((current) => ({ ...current, blocks: [...current.blocks, block] }));
-  }
-
-  return (
-    <section className="admin-view">
-      <PageHeading eyebrow="‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤ ¬∑ ‡∏â‡∏ö‡∏±‡∏ö‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á" title="Pages ¬∑ ‡∏£‡∏∞‡∏ö‡∏ö‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤" note="‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç‡∏ö‡∏•‡πá‡∏≠‡∏Å‡∏Ç‡πâ‡∏≠‡∏Ñ‡∏ß‡∏≤‡∏°‡πÅ‡∏•‡∏∞‡∏™‡∏∑‡πà‡∏≠‡πÅ‡∏¢‡∏Å‡∏ï‡∏≤‡∏°‡∏†‡∏≤‡∏©‡∏≤ ‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á‡∏à‡∏∞‡πÑ‡∏°‡πà‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡∏´‡∏ô‡πâ‡∏≤‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞‡∏à‡∏ô‡∏Å‡∏ß‡πà‡∏≤‡∏à‡∏∞‡∏ú‡πà‡∏≤‡∏ô‡∏ï‡∏£‡∏ß‡∏à‡∏ó‡∏≤‡∏ô‡πÅ‡∏•‡∏∞‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà" />
-      {notice && <p className="admin-success" role="status">{notice}</p>}
-      {error && <p className="admin-alert" role="alert">{error}</p>}
-      <div className="admin-cms-toolbar">
-        <label><span>‡∏´‡∏ô‡πâ‡∏≤‡∏ó‡∏µ‡πà‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç</span><select aria-label="‡∏´‡∏ô‡πâ‡∏≤‡∏ó‡∏µ‡πà‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç" value={selectedSlug} onChange={(event) => setSelectedSlug(event.target.value)}>
-          <option value="">‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏´‡∏ô‡πâ‡∏≤</option>{[...new Set(pages.map((page) => page.slug))].map((slug) => <option key={slug} value={slug}>{slug}</option>)}
-        </select></label>
-        <label><span>‡∏†‡∏≤‡∏©‡∏≤</span><select aria-label="‡∏†‡∏≤‡∏©‡∏≤‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤" value={locale} onChange={(event) => setLocale(event.target.value as "th-TH" | "en")}><option value="th-TH">‡πÑ‡∏ó‡∏¢ ¬∑ th-TH</option><option value="en">English ¬∑ en</option></select></label>
-        {canWrite && <button className="admin-secondary-button" type="button" onClick={() => { selectionMade.current = true; setSelectedSlug(""); setNotice(""); setError(""); }}>Ôºã ‡∏™‡∏£‡πâ‡∏≤‡∏á‡∏´‡∏ô‡πâ‡∏≤</button>}
-      </div>
-      {loading && !pages.length && !error && <p className="admin-inline-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏≠‡πà‡∏≤‡∏ô‡∏´‡∏ô‡πâ‡∏≤‡∏à‡∏≤‡∏Å‡∏ê‡∏≤‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‚Ä¶</p>}
-      {!loading && <div className="admin-cms-layout">
-        <nav className="admin-page-list" aria-label="‡∏´‡∏ô‡πâ‡∏≤‡∏ó‡∏µ‡πà‡∏°‡∏µ‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤">
-          {pages.map((page) => <button key={`${page.slug}-${page.locale}`} type="button" className={page.slug === selectedSlug && page.locale === locale ? "is-current" : ""} onClick={() => { selectionMade.current = true; setSelectedSlug(page.slug); setLocale(page.locale); setError(""); }}>
-            <span><b>{page.title}</b><small>{page.slug} ¬∑ {page.locale === "th-TH" ? "‡πÑ‡∏ó‡∏¢" : "EN"}</small></span><StateBadge state={page.state} />
-          </button>)}
-          {!pages.length && <p className="admin-empty-note">‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏´‡∏ô‡πâ‡∏≤ ¬∑ ‡πÄ‡∏£‡∏¥‡πà‡∏°‡∏î‡πâ‡∏ß‡∏¢‡∏Å‡∏≤‡∏£‡∏™‡∏£‡πâ‡∏≤‡∏á‡∏â‡∏ö‡∏±‡∏ö‡∏£‡πà‡∏≤‡∏á‡πÉ‡∏´‡∏°‡πà</p>}
-        </nav>
-        <div className="admin-cms-editor">
-          <form className="admin-menu-form" onSubmit={(event) => void save(event)}>
-            <div className="admin-form-grid">
-              <label><span>Slug</span><input required disabled={Boolean(selected || existing)} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} /></label>
-              <label><span>‡∏ä‡∏ô‡∏¥‡∏î‡∏´‡∏ô‡πâ‡∏≤</span><select disabled={Boolean(existing)} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as "page" | "experience" })}><option value="page">‡∏´‡∏ô‡πâ‡∏≤‡πÄ‡∏ß‡πá‡∏ö‡πÑ‡∏ã‡∏ï‡πå</option><option value="experience">‡∏õ‡∏£‡∏∞‡∏™‡∏ö‡∏Å‡∏≤‡∏£‡∏ì‡πå</option></select></label>
-              <label className="admin-cms-wide"><span>‡∏´‡∏±‡∏ß‡πÄ‡∏£‡∏∑‡πà‡∏≠‡∏á</span><input required maxLength={160} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
-              <label className="admin-cms-wide"><span>‡∏Ñ‡∏≥‡∏≠‡∏ò‡∏¥‡∏ö‡∏≤‡∏¢‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏Å‡∏≤‡∏£‡∏Ñ‡πâ‡∏ô‡∏´‡∏≤</span><textarea rows={2} maxLength={320} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
-            </div>
-            <div className="admin-block-toolbar"><h2>‡∏ö‡∏•‡πá‡∏≠‡∏Å‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤</h2><div><label><span>‡πÄ‡∏û‡∏¥‡πà‡∏°‡∏ö‡∏•‡πá‡∏≠‡∏Å</span><select aria-label="‡∏ä‡∏ô‡∏¥‡∏î‡∏ö‡∏•‡πá‡∏≠‡∏Å‡πÉ‡∏´‡∏°‡πà" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as typeof newBlockType)}>
-              <option value="heading">‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠</option><option value="paragraph">‡∏¢‡πà‡∏≠‡∏´‡∏ô‡πâ‡∏≤</option><option value="image">‡∏†‡∏≤‡∏û</option><option value="gallery">‡πÅ‡∏Å‡∏•‡πÄ‡∏•‡∏≠‡∏£‡∏µ</option><option value="menu-highlights">‡πÄ‡∏°‡∏ô‡∏π‡πÅ‡∏ô‡∏∞‡∏ô‡∏≥</option><option value="cta">‡∏õ‡∏∏‡πà‡∏°‡πÄ‡∏£‡∏µ‡∏¢‡∏Å‡∏î‡∏π</option>
-            </select></label><button className="admin-secondary-button" type="button" onClick={addBlock}>‡πÄ‡∏û‡∏¥‡πà‡∏°‡∏ö‡∏•‡πá‡∏≠‡∏Å</button></div></div>
-            <div className="admin-cms-blocks">
-              {draft.blocks.map((block, index) => <PageBlockEditor key={`${selectedSlug}-${locale}-${index}`} block={block} media={media} menuItems={menuItems.filter((item) => item.publishedRevision !== null)} onChange={(next) => setDraft((current) => ({ ...current, blocks: current.blocks.map((old, slot) => slot === index ? next : old) }))} onRemove={() => setDraft((current) => ({ ...current, blocks: current.blocks.filter((_, slot) => slot !== index) }))} />)}
-              {!draft.blocks.length && <p className="admin-empty-note">‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏ö‡∏•‡πá‡∏≠‡∏Å ‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏ä‡∏ô‡∏¥‡∏î‡∏ö‡∏•‡πá‡∏≠‡∏Å‡πÄ‡∏û‡∏∑‡πà‡∏≠‡πÄ‡∏û‡∏¥‡πà‡∏°‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤</p>}
-            </div>
-            {selected && <p className="admin-form-warning">‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç‡∏™‡∏£‡πâ‡∏≤‡∏á revision ‡πÉ‡∏´‡∏°‡πà ¬∑ ‡∏õ‡∏±‡∏à‡∏à‡∏∏‡∏ö‡∏±‡∏ô {selected.revision} ¬∑ ‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÅ‡∏•‡πâ‡∏ß {selected.publishedRevision ?? "‡πÑ‡∏°‡πà‡∏°‡∏µ"}</p>}
-            <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‚Ä¶" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á"}</button>
-          </form>
-          {selected && <section className="admin-workflow" aria-label="‡∏Ç‡∏±‡πâ‡∏ô‡∏ï‡∏≠‡∏ô‡∏Å‡∏≤‡∏£‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡∏´‡∏ô‡πâ‡∏≤">
-            <p className="admin-kicker">‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤ ¬∑ {locale}</p>
-            <div className="admin-workflow__actions">
-              {selected.state === "draft" && can(session, "content:review") && <button type="button" onClick={() => void transition("review")} disabled={busy}>‡∏™‡πà‡∏á‡∏ï‡∏£‡∏ß‡∏à‡∏ó‡∏≤‡∏ô</button>}
-              {selected.state === "review" && can(session, "content:review") && <button type="button" onClick={() => void transition("approve")} disabled={busy}>‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥ revision</button>}
-              {selected.state === "approved" && can(session, "content:publish") && <button className="admin-primary-button" type="button" onClick={() => void transition("publish")} disabled={busy}>‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á</button>}
-            </div>
-            {history.filter((revision) => revision.state === "published" && revision.revision !== selected.revision).map((revision) => <button className="admin-history-button" key={revision.revision} type="button" disabled={busy || !can(session, "content:publish")} onClick={() => void rollback(revision.revision)}>‡∏Å‡∏π‡πâ‡∏Ñ‡∏∑‡∏ô revision {revision.revision} ¬∑ {revision.title}</button>)}
-          </section>}
-          <section className="admin-cms-preview" aria-labelledby="admin-cms-preview-title"><p className="admin-kicker">‡∏ï‡∏±‡∏ß‡∏≠‡∏¢‡πà‡∏≤‡∏á‡πÅ‡∏™‡∏î‡∏á‡∏ú‡∏• ¬∑ {locale}</p><h2 id="admin-cms-preview-title">{draft.title || "‡∏´‡∏±‡∏ß‡πÄ‡∏£‡∏∑‡πà‡∏≠‡∏á‡∏ï‡∏±‡∏ß‡∏≠‡∏¢‡πà‡∏≤‡∏á"}</h2><PageBlockPreview blocks={draft.blocks} /></section>
-        </div>
-      </div>}
-    </section>
-  );
-}
-
-function PageBlockEditor({ block, media, menuItems, onChange, onRemove }: {
-  block: ContentBlock; media: AdminMediaResponse["assets"]; menuItems: AdminMenuResponse["items"];
-  onChange: (block: ContentBlock) => void; onRemove: () => void;
-}) {
-  return <fieldset className="admin-cms-block"><legend>{block.type}</legend>
-    {block.type === "heading" && <><label><span>‡∏£‡∏∞‡∏î‡∏±‡∏ö‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠</span><select value={block.level} onChange={(event) => onChange({ ...block, level: Number(event.target.value) as 2 | 3 })}><option value={2}>‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠ 2</option><option value={3}>‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠ 3</option></select></label><label><span>‡∏Ç‡πâ‡∏≠‡∏Ñ‡∏ß‡∏≤‡∏°‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠</span><input maxLength={500} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label></>}
-    {block.type === "paragraph" && <label><span>‡∏Ç‡πâ‡∏≠‡∏Ñ‡∏ß‡∏≤‡∏°‡∏¢‡πà‡∏≠‡∏´‡∏ô‡πâ‡∏≤</span><textarea rows={3} maxLength={5000} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label>}
-    {block.type === "image" && <><label><span>‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏û‡∏±‡∏í‡∏ô‡∏≤</span><select value={block.assetId} onChange={(event) => onChange({ ...block, assetId: event.target.value })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id}</option>)}</select></label><label><span>‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢‡∏†‡∏≤‡∏û</span><input maxLength={500} value={block.alt} onChange={(event) => onChange({ ...block, alt: event.target.value })} /></label></>}
-    {block.type === "gallery" && <label><span>‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏†‡∏≤‡∏û ¬∑ ‡∏Å‡∏î‡∏Ñ‡πâ‡∏≤‡∏á‡πÄ‡∏û‡∏∑‡πà‡∏≠‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏´‡∏•‡∏≤‡∏¢‡∏†‡∏≤‡∏û</span><select multiple value={block.assetIds} onChange={(event) => onChange({ ...block, assetIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id} ¬∑ {asset.alt ?? "‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢"}</option>)}</select></label>}
-    {block.type === "menu-highlights" && <label><span>‡πÄ‡∏°‡∏ô‡∏π‡∏ó‡∏µ‡πà‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÅ‡∏•‡πâ‡∏ß ¬∑ ‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡πÑ‡∏î‡πâ‡∏´‡∏•‡∏≤‡∏¢‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£</span><select multiple value={block.itemIds} onChange={(event) => onChange({ ...block, itemIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{menuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-    {block.type === "cta" && <><label><span>‡∏Ç‡πâ‡∏≠‡∏Ñ‡∏ß‡∏≤‡∏°‡∏õ‡∏∏‡πà‡∏°</span><input maxLength={100} value={block.label} onChange={(event) => onChange({ ...block, label: event.target.value })} /></label><label><span>‡∏õ‡∏•‡∏≤‡∏¢‡∏ó‡∏≤‡∏á ¬∑ ‡πÉ‡∏ä‡πâ URL ‡∏†‡∏≤‡∏¢‡πÉ‡∏ô‡∏´‡∏£‡∏∑‡∏≠ HTTPS</span><input maxLength={2048} value={block.href} onChange={(event) => onChange({ ...block, href: event.target.value })} /></label></>}
-    <button className="admin-text-button" type="button" onClick={onRemove}>‡∏•‡∏ö‡∏ö‡∏•‡πá‡∏≠‡∏Å‡∏ô‡∏µ‡πâ</button>
-  </fieldset>;
-}
-
-function PageBlockPreview({ blocks }: { blocks: ContentBlock[] }) {
-  return <div className="admin-preview-blocks">{blocks.map((block, index) => block.type === "heading"
-    ? block.level === 2 ? <h3 key={index}>{block.text || "‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠"}</h3> : <h4 key={index}>{block.text || "‡∏´‡∏±‡∏ß‡∏Ç‡πâ‡∏≠‡∏¢‡πà‡∏≠‡∏¢"}</h4>
-    : block.type === "paragraph" ? <p key={index}>{block.text || "‡∏Ç‡πâ‡∏≠‡∏Ñ‡∏ß‡∏≤‡∏°‡∏ï‡∏±‡∏ß‡∏≠‡∏¢‡πà‡∏≤‡∏á"}</p>
-      : block.type === "image" ? <p key={index}>‡∏†‡∏≤‡∏û {block.assetId} ¬∑ {block.alt || "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢"}</p>
-        : block.type === "gallery" ? <p key={index}>‡πÅ‡∏Å‡∏•‡πÄ‡∏•‡∏≠‡∏£‡∏µ ¬∑ {block.assetIds.length} ‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡πÄ‡∏•‡∏∑‡∏≠‡∏Å</p>
-          : block.type === "menu-highlights" ? <p key={index}>‡πÄ‡∏°‡∏ô‡∏π‡πÅ‡∏ô‡∏∞‡∏ô‡∏≥ ¬∑ {block.itemIds.length} ‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£</p>
-            : <p key={index}>‡∏õ‡∏∏‡πà‡∏° ‚Äú{block.label}‚Äù ‚Üí {block.href}</p>)}</div>;
-}
-
-function Metric({ label, value, icon: Icon }: { label: string; value: number; icon: typeof Leaf }) {
-  return <article className="admin-metric"><span className="admin-metric__icon"><Icon aria-hidden="true" /></span><small>{label}</small><strong>{value.toLocaleString("th-TH")}</strong><span className="admin-metric__source">‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏• D1 ‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á</span></article>;
-}
-
-function MenuManagement({ session }: { session: AdminSession }) {
-  const [data, setData] = useState<AdminMenuResponse | null>(null);
-  const [media, setMedia] = useState<AdminMediaResponse | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminMenuRevisions>>["revisions"] }>({ key: "", revisions: [] });
-  const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const canWrite = can(session, "menu:write");
-  const selected = data?.items.find((item) => item.id === selectedId) ?? null;
-  const canRead = session.capabilities.includes("menu:read") || session.capabilities.includes("*");
-  const historyKey = canRead && selected ? `${selected.id}:${selected.revision}` : "";
-  const history = historyState.key === historyKey ? historyState.revisions : [];
-  const draftKey = selected ? `${selected.id}:${selected.revision}` : `new:${data?.categories[0]?.id ?? ""}`;
-  const initialDraft = selected ? {
-    slug: selected.slug,
-    categoryId: selected.categoryId,
-    price: (selected.priceSatang / 100).toFixed(2),
-    preparationStation: selected.preparationStation,
-    available: selected.available,
-    soldOut: selected.soldOut,
-    imageId: selected.imageId ?? "",
-    translations: selected.translations.map((translation) => ({ ...translation, allergenNote: translation.allergenNote ?? "" })),
-  } : blankDraft(data?.categories[0]?.id ?? "");
-  const [draftEdit, setDraftEdit] = useState<{ key: string; value: typeof initialDraft } | null>(null);
-  const draft = draftEdit?.key === draftKey ? draftEdit.value : initialDraft;
-  const setDraft: React.Dispatch<React.SetStateAction<typeof initialDraft>> = (update) => setDraftEdit((current) => ({
-    key: draftKey,
-    value: typeof update === "function" ? update(current?.key === draftKey ? current.value : draft) : update,
-  }));
-
-  async function reload() {
-    const [menuResult, mediaResult] = await Promise.all([getAdminMenu(), getAdminMedia()]);
-    setData(menuResult);
-    setMedia({ ...mediaResult, assets: mediaResult.assets.filter(selectableMedia) });
-  }
-
-  useEffect(() => {
-    let active = true;
-    void Promise.all([getAdminMenu(), getAdminMedia()]).then(([menuResult, mediaResult]) => {
-      if (!active) return;
-      setData(menuResult);
-      setMedia({ ...mediaResult, assets: mediaResult.assets.filter(selectableMedia) });
-    }).catch(() => { if (active) setError("‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÄ‡∏°‡∏ô‡∏π‡∏´‡∏£‡∏∑‡∏≠‡∏Ñ‡∏•‡∏±‡∏á‡∏†‡∏≤‡∏û‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ"); });
-    return () => { active = false; };
-  }, []);
-  useEffect(() => {
-    if (!historyKey || !selected) return;
-    void getAdminMenuRevisions(selected.id).then((result) => setHistoryState({ key: historyKey, revisions: result.revisions })).catch(() => setHistoryState({ key: historyKey, revisions: [] }));
-  }, [historyKey, selected]);
-
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true); setError(""); setNotice("");
-    const payload = { ...draft, imageId: draft.imageId || null, translations: draft.translations.map((translation) => ({ ...translation, allergenNote: translation.allergenNote || null })) };
-    try {
-      if (selected) {
-        const result = await editAdminMenuItem(selected.id, { ...payload, expectedRevision: selected.revision }, session.csrfToken);
-        setNotice(`‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á‡πÅ‡∏•‡πâ‡∏ß ¬∑ revision ${result.revision} ‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÅ‡∏™‡∏î‡∏á‡∏ö‡∏ô‡πÄ‡∏°‡∏ô‡∏π‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞`);
-      } else {
-        const result = await createAdminMenuItem(payload, session.csrfToken);
-        setSelectedId(result.id);
-        setNotice("‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á‡πÅ‡∏•‡πâ‡∏ß ‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ô‡∏µ‡πâ‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏õ‡∏£‡∏≤‡∏Å‡∏è‡πÉ‡∏ô‡πÄ‡∏°‡∏ô‡∏π‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞");
-      }
-      await reload();
-    } catch (reason) {
-      setError(reason instanceof PublicApiError && reason.status === 409 ? "‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ô‡∏µ‡πâ‡∏°‡∏µ‡∏Å‡∏≤‡∏£‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç‡∏à‡∏≤‡∏Å‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏≠‡∏∑‡πà‡∏ô ‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏Å‡πà‡∏≠‡∏ô‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏ä‡πà‡∏≠‡∏á‡∏ó‡∏µ‡πà‡∏Å‡∏£‡∏≠‡∏Å‡πÅ‡∏•‡πâ‡∏ß‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á");
-    } finally { setBusy(false); }
-  }
-
-  async function workflow(action: "review" | "approve" | "publish" | "archive", item = selected) {
-    if (!item) return;
-    if (action === "archive" && !window.confirm("‡πÄ‡∏Å‡πá‡∏ö‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ô‡∏µ‡πâ‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á‡∏´‡∏£‡∏∑‡∏≠‡πÑ‡∏°‡πà? ‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏à‡∏∞‡∏´‡∏≤‡∏¢‡∏à‡∏≤‡∏Å‡πÄ‡∏°‡∏ô‡∏π‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞ ‡πÅ‡∏ï‡πà‡∏õ‡∏£‡∏∞‡∏ß‡∏±‡∏ï‡∏¥‡∏à‡∏∞‡∏¢‡∏±‡∏á‡∏≠‡∏¢‡∏π‡πà")) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await transitionAdminMenuItem(item.id, action, item.revision, session.csrfToken);
-      await reload();
-      setNotice(`‡∏≠‡∏±‡∏õ‡πÄ‡∏î‡∏ï‡∏™‡∏ñ‡∏≤‡∏ô‡∏∞‡πÄ‡∏õ‡πá‡∏ô ${result.state} ‡πÅ‡∏•‡πâ‡∏ß ¬∑ revision ${result.revision}`);
-    } catch (reason) {
-      setError(reason instanceof PublicApiError && reason.status === 409 ? "revision ‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡πÑ‡∏õ‡πÅ‡∏•‡πâ‡∏ß ‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏Å‡πà‡∏≠‡∏ô‡∏ó‡∏≥‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ï‡πà‡∏≠" : "‡∏ó‡∏≥‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÑ‡∏°‡πà‡∏™‡∏≥‡πÄ‡∏£‡πá‡∏à ‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÅ‡∏•‡πâ‡∏ß‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á");
-    } finally { setBusy(false); }
-  }
-
-  async function rollback(targetRevision: number) {
-    if (!selected) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await rollbackAdminMenuItem(selected.id, selected.revision, targetRevision, session.csrfToken);
-      await reload();
-      setNotice(`‡∏Å‡∏π‡πâ‡∏Ñ‡∏∑‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏à‡∏≤‡∏Å revision ${targetRevision} ‡πÄ‡∏õ‡πá‡∏ô revision ${result.revision} ‡πÅ‡∏•‡πâ‡∏ß`);
-    } catch { setError("‡∏Å‡∏π‡πâ‡∏Ñ‡∏∑‡∏ô revision ‡πÑ‡∏°‡πà‡∏™‡∏≥‡πÄ‡∏£‡πá‡∏à ‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏õ‡∏±‡∏à‡∏à‡∏∏‡∏ö‡∏±‡∏ô‡∏¢‡∏±‡∏á‡∏Ñ‡∏á‡∏≠‡∏¢‡∏π‡πà"); }
-    finally { setBusy(false); }
-  }
-
-  const filteredItems = useMemo(() => (data?.items ?? []).filter((item) => `${item.name} ${item.slug} ${item.categoryName}`.toLowerCase().includes(query.toLowerCase())), [data, query]);
-
-  return (
-    <section className="admin-view">
-      <PageHeading eyebrow="‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤ ¬∑ ‡∏ï‡∏±‡∏ß‡∏≠‡∏¢‡πà‡∏≤‡∏á‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á" title="‡πÄ‡∏°‡∏ô‡∏π‡∏î‡∏¥‡∏à‡∏¥‡∏ó‡∏±‡∏•" note="‡∏ó‡∏∏‡∏Å‡∏ä‡∏∑‡πà‡∏≠ ‡∏£‡∏≤‡∏Ñ‡∏≤ ‡πÅ‡∏•‡∏∞‡∏£‡∏≤‡∏¢‡∏•‡∏∞‡πÄ‡∏≠‡∏µ‡∏¢‡∏î‡πÉ‡∏ô‡∏ä‡∏∏‡∏î‡∏ï‡∏±‡∏ß‡∏≠‡∏¢‡πà‡∏≤‡∏á‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ‡∏£‡∏±‡∏ö‡∏Å‡∏≤‡∏£‡∏¢‡∏∑‡∏ô‡∏¢‡∏±‡∏ô‡∏à‡∏≤‡∏Å‡∏£‡πâ‡∏≤‡∏ô" />
-      <div className="admin-menu-toolbar">
-        <label className="admin-search"><span>‡∏Ñ‡πâ‡∏ô‡∏´‡∏≤‡πÄ‡∏°‡∏ô‡∏π</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="‡∏ä‡∏∑‡πà‡∏≠‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏´‡∏£‡∏∑‡∏≠‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà" /></label>
-        {canWrite && <button className="admin-primary-button" type="button" onClick={() => { setSelectedId(null); setNotice(""); setError(""); }}>Ôºã ‡πÄ‡∏û‡∏¥‡πà‡∏°‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ï‡∏±‡∏ß‡∏≠‡∏¢‡πà‡∏≤‡∏á</button>}
-      </div>
-      {notice && <p className="admin-success" role="status">{notice}</p>}
-      {error && <p className="admin-alert" role="alert">{error}</p>}
-      {!data && !error && <p className="admin-inline-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡πÇ‡∏´‡∏•‡∏î‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÅ‡∏•‡∏∞ revision‚Ä¶</p>}
-      {data && <div className="admin-menu-workspace">
-        <div className="admin-menu-list" aria-label="‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÄ‡∏°‡∏ô‡∏π">
-          <div className="admin-menu-list__head"><span>‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£</span><span>‡∏™‡∏ñ‡∏≤‡∏ô‡∏∞</span></div>
-          {filteredItems.map((item) => (
-            <button key={item.id} type="button" className={`admin-menu-row${item.id === selectedId ? " is-selected" : ""}`} aria-pressed={item.id === selectedId} onClick={() => { setSelectedId(item.id); setError(""); }}>
-              <span className="admin-menu-row__main"><b>{item.name}</b><small>{item.categoryName} ¬∑ revision {item.revision}</small></span>
-              <StateBadge state={item.state} />
-            </button>
-          ))}
-          {filteredItems.length === 0 && <p className="admin-empty-note">‡πÑ‡∏°‡πà‡∏û‡∏ö‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÉ‡∏ô‡∏ï‡∏±‡∏ß‡∏Å‡∏£‡∏≠‡∏á‡∏ô‡∏µ‡πâ</p>}
-        </div>
-        <div className="admin-editor-panel">
-          <div className="admin-editor-panel__head"><span className="admin-kicker">{selected ? `‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç ¬∑ revision ${selected.revision}` : "‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÉ‡∏´‡∏°‡πà ¬∑ ‡∏£‡πà‡∏≤‡∏á"}</span><span className="admin-synthetic-tag">‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå</span></div>
-          <form className="admin-menu-form" onSubmit={(event) => void save(event)}>
-            <div className="admin-form-grid">
-              <label><span>Slug ‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏£‡∏∞‡∏ö‡∏ö</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} /></label>
-              <label><span>‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà</span><select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}><option value="">‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà</option>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-              <label><span>‡∏£‡∏≤‡∏Ñ‡∏≤ THB ¬∑ ‡πÑ‡∏°‡πà‡πÄ‡∏Å‡∏¥‡∏ô 2 ‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á</span><div className="admin-price-input"><span>‡∏ø</span><input required inputMode="decimal" pattern="(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} /></div></label>
-              <label><span>‡∏à‡∏∏‡∏î‡πÄ‡∏ï‡∏£‡∏µ‡∏¢‡∏° ¬∑ ‡∏ï‡πâ‡∏≠‡∏á‡∏Å‡∏≥‡∏´‡∏ô‡∏î‡∏Å‡πà‡∏≠‡∏ô‡πÄ‡∏õ‡∏¥‡∏î‡∏™‡∏±‡πà‡∏á‡∏ú‡πà‡∏≤‡∏ô QR</span><select value={draft.preparationStation ?? ""} onChange={(event) => setDraft({ ...draft, preparationStation: event.target.value === "" ? null : event.target.value as "food" | "beverage" })}><option value="">‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏Å‡∏≥‡∏´‡∏ô‡∏î</option><option value="food">‡∏Ñ‡∏£‡∏±‡∏ß‡∏≠‡∏≤‡∏´‡∏≤‡∏£</option><option value="beverage">‡∏à‡∏∏‡∏î‡πÄ‡∏ï‡∏£‡∏µ‡∏¢‡∏°‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á‡∏î‡∏∑‡πà‡∏°</option></select></label>
-              <label><span>‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏û‡∏±‡∏í‡∏ô‡∏≤</span><select value={draft.imageId} onChange={(event) => setDraft({ ...draft, imageId: event.target.value })}><option value="">‡πÑ‡∏°‡πà‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏†‡∏≤‡∏û</option>{(media?.assets ?? []).map((asset) => <option key={asset.id} value={asset.id}>{asset.id} ¬∑ {asset.alt ?? "‡∏†‡∏≤‡∏û‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢"}</option>)}</select></label>
-            </div>
-            <div className="admin-checkbox-row">
-              <label><input type="checkbox" checked={draft.available} onChange={(event) => setDraft({ ...draft, available: event.target.checked })} /> ‡∏û‡∏£‡πâ‡∏≠‡∏°‡∏à‡∏≥‡∏´‡∏ô‡πà‡∏≤‡∏¢</label>
-              <label><input type="checkbox" checked={draft.soldOut} onChange={(event) => setDraft({ ...draft, soldOut: event.target.checked })} /> ‡∏´‡∏°‡∏î‡∏ä‡∏±‡πà‡∏ß‡∏Ñ‡∏£‡∏≤‡∏ß</label>
-            </div>
-            {draft.translations.map((translation, index) => (
-              <fieldset className="admin-locale-fieldset" key={translation.locale}>
-                <legend>{translation.locale === "th-TH" ? "‡∏†‡∏≤‡∏©‡∏≤‡πÑ‡∏ó‡∏¢ ¬∑ ‡∏ï‡πâ‡∏ô‡∏â‡∏ö‡∏±‡∏ö" : "English"}</legend>
-                <label><span>‡∏ä‡∏∑‡πà‡∏≠‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£</span><input required maxLength={160} value={translation.name} onChange={(event) => updateTranslation(setDraft, draft, index, "name", event.target.value)} /></label>
-                <label><span>‡∏Ñ‡∏≥‡∏≠‡∏ò‡∏¥‡∏ö‡∏≤‡∏¢ ¬∑ ‡πÉ‡∏ä‡πâ‡πÄ‡∏â‡∏û‡∏≤‡∏∞‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏ó‡∏µ‡πà‡∏¢‡∏∑‡∏ô‡∏¢‡∏±‡∏ô‡πÅ‡∏•‡πâ‡∏ß</span><textarea rows={2} maxLength={600} value={translation.description} onChange={(event) => updateTranslation(setDraft, draft, index, "description", event.target.value)} /></label>
-                <label><span>‡∏™‡∏≤‡∏£‡∏Å‡πà‡∏≠‡∏†‡∏π‡∏°‡∏¥‡πÅ‡∏û‡πâ ¬∑ ‡πÄ‡∏ß‡πâ‡∏ô‡∏ß‡πà‡∏≤‡∏á‡∏´‡∏≤‡∏Å‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏¢‡∏∑‡∏ô‡∏¢‡∏±‡∏ô</span><input maxLength={400} value={translation.allergenNote ?? ""} onChange={(event) => updateTranslation(setDraft, draft, index, "allergenNote", event.target.value)} /></label>
-              </fieldset>
-            ))}
-            {selected && <p className="admin-form-warning">‡∏Å‡∏≤‡∏£‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏à‡∏∞‡∏™‡∏£‡πâ‡∏≤‡∏á revision ‡∏£‡πà‡∏≤‡∏á‡πÉ‡∏´‡∏°‡πà ‡∏™‡πà‡∏ß‡∏ô revision ‡∏ó‡∏µ‡πà‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡∏à‡∏∞‡∏≠‡∏¢‡∏π‡πà‡∏ö‡∏ô‡∏´‡∏ô‡πâ‡∏≤‡πÄ‡∏°‡∏ô‡∏π‡∏à‡∏ô‡∏Å‡∏ß‡πà‡∏≤‡∏à‡∏∞‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡πÅ‡∏•‡∏∞‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà revision ‡πÉ‡∏´‡∏°‡πà‡∏ô‡∏µ‡πâ</p>}
-            <div className="admin-form-actions">
-              <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‚Ä¶" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡πÄ‡∏õ‡πá‡∏ô‡∏£‡πà‡∏≤‡∏á"}</button>
-              {selected && <button className="admin-secondary-button" type="button" onClick={() => void workflow("archive")} disabled={busy || !can(session, "menu:archive")}>‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á</button>}
-            </div>
-          </form>
-          {selected && <WorkflowPanel item={selected} history={history} session={session} busy={busy} onAction={workflow} onRollback={rollback} />}
-        </div>
-      </div>}
-      {data && <MenuCategoryManagement categories={data.categories} session={session} csrfToken={session.csrfToken} onReload={reload} />}
-    </section>
-  );
-}
-
-type MenuCategoryDraft = {
-  slug: string;
-  sortOrder: number;
-  translations: AdminMenuCategory["translations"];
-};
-
-function MenuCategoryManagement({ categories, session, csrfToken, onReload }: {
-  categories: AdminMenuCategory[]; session: AdminSession; csrfToken: string; onReload: () => Promise<void>;
-}) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [draftEdit, setDraftEdit] = useState<{ key: string; value: MenuCategoryDraft } | null>(null);
-  const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminMenuCategoryRevisions>>["revisions"] }>({ key: "", revisions: [] });
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const selected = categories.find((category) => category.id === selectedId) ?? null;
-  const historyKey = selected ? `${selected.id}:${selected.revision}` : "";
-  const history = historyState.key === historyKey ? historyState.revisions : [];
-  const key = selected ? `${selected.id}:${selected.revision}` : creating ? "new" : "none";
-  const fallback: MenuCategoryDraft = selected ? {
-    slug: selected.slug, sortOrder: selected.sortOrder,
-    translations: selected.translations.map((translation) => ({ ...translation })),
-  } : { slug: "", sortOrder: categories.length, translations: [
-    { locale: "th-TH", name: "", description: "" }, { locale: "en", name: "", description: "" },
-  ] };
-  const draft = draftEdit?.key === key ? draftEdit.value : fallback;
-  const canWrite = can(session, "menu:write");
-
-  const selectedRevision = selected?.revision;
-  useEffect(() => {
-    if (!selectedId || selectedRevision === undefined) return;
-    const requestKey = `${selectedId}:${selectedRevision}`;
-    void getAdminMenuCategoryRevisions(selectedId)
-      .then((result) => setHistoryState({ key: requestKey, revisions: result.revisions }))
-      .catch(() => setHistoryState({ key: requestKey, revisions: [] }));
-  }, [selectedId, selectedRevision]);
-
-  function update(next: (current: MenuCategoryDraft) => MenuCategoryDraft) {
-    setDraftEdit((current) => ({ key, value: next(current?.key === key ? current.value : draft) }));
-  }
-
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); setNotice("");
-    try {
-      const result = selected
-        ? await editAdminMenuCategory(selected.id, { ...draft, expectedRevision: selected.revision }, csrfToken)
-        : await createAdminMenuCategory(draft, csrfToken);
-      setSelectedId(result.id); setCreating(false); setDraftEdit(null);
-      await onReload();
-      setNotice(`‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÅ‡∏•‡πâ‡∏ß ¬∑ revision ${result.revision} ‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡∏´‡∏ô‡πâ‡∏≤‡πÄ‡∏°‡∏ô‡∏π‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞`);
-    } catch (reason) {
-      setError(reason instanceof PublicApiError && reason.status === 409 ? "‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡∏ô‡∏µ‡πâ‡∏°‡∏µ‡∏Å‡∏≤‡∏£‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡πÅ‡∏õ‡∏•‡∏á‡∏´‡∏£‡∏∑‡∏≠‡πÉ‡∏ä‡πâ slug ‡πÅ‡∏•‡πâ‡∏ß ‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏Å‡πà‡∏≠‡∏ô‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÅ‡∏•‡πâ‡∏ß‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á");
-    } finally { setBusy(false); }
-  }
-
-  async function transition(action: "review" | "approve" | "publish" | "archive") {
-    if (!selected) return;
-    if (action === "archive" && !window.confirm("‡πÄ‡∏Å‡πá‡∏ö‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡∏ô‡∏µ‡πâ‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á‡∏´‡∏£‡∏∑‡∏≠‡πÑ‡∏°‡πà? ‡∏ï‡πâ‡∏≠‡∏á‡πÄ‡∏Å‡πá‡∏ö‡∏´‡∏£‡∏∑‡∏≠‡∏¢‡πâ‡∏≤‡∏¢‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÄ‡∏°‡∏ô‡∏π‡∏ó‡∏µ‡πà‡∏¢‡∏±‡∏á‡πÉ‡∏ä‡πâ‡∏á‡∏≤‡∏ô‡∏Å‡πà‡∏≠‡∏ô")) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await transitionAdminMenuCategory(selected.id, action, selected.revision, csrfToken);
-      await onReload();
-      if (action === "archive") { setSelectedId(null); setCreating(false); }
-      setNotice(`‡∏≠‡∏±‡∏õ‡πÄ‡∏î‡∏ï‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÄ‡∏õ‡πá‡∏ô ${result.state} ‡πÅ‡∏•‡πâ‡∏ß ¬∑ revision ${result.revision}`);
-    } catch (reason) {
-      setError(reason instanceof PublicApiError ? reason.message : "‡∏ó‡∏≥‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÑ‡∏°‡πà‡∏™‡∏≥‡πÄ‡∏£‡πá‡∏à");
-    } finally { setBusy(false); }
-  }
-
-  return (
-    <section className="admin-category-workspace" aria-labelledby="admin-category-title">
-      <header className="admin-category-heading"><div><p className="admin-kicker">‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà ¬∑ ‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå</p><h2 id="admin-category-title">‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÄ‡∏°‡∏ô‡∏π</h2><p>‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡∏•‡∏≥‡∏î‡∏±‡∏ö‡∏´‡∏£‡∏∑‡∏≠‡πÄ‡∏ô‡∏∑‡πâ‡∏≠‡∏´‡∏≤‡πÑ‡∏î‡πâ‡πÉ‡∏ô‡∏£‡πà‡∏≤‡∏á ‡πÅ‡∏•‡∏∞‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÄ‡∏°‡∏∑‡πà‡∏≠‡∏ú‡πà‡∏≤‡∏ô‡∏Å‡∏≤‡∏£‡∏ï‡∏£‡∏ß‡∏à‡∏ó‡∏≤‡∏ô‡πÅ‡∏•‡πâ‡∏ß</p></div>
-        {canWrite && <button className="admin-secondary-button" type="button" onClick={() => { setSelectedId(null); setCreating(true); setDraftEdit(null); setError(""); }}>Ôºã ‡πÄ‡∏û‡∏¥‡πà‡∏°‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà</button>}
-      </header>
-      {notice && <p className="admin-success" role="status">{notice}</p>}{error && <p className="admin-alert" role="alert">{error}</p>}
-      <div className="admin-category-layout">
-        <nav className="admin-category-list" aria-label="‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÄ‡∏°‡∏ô‡∏π">
-          {categories.map((category) => <button type="button" key={category.id} aria-pressed={selected?.id === category.id} className={selected?.id === category.id ? "is-selected" : ""}
-            onClick={() => { setSelectedId(category.id); setCreating(false); setDraftEdit(null); setError(""); }}>
-            <span><b>{category.name || category.slug}</b><small>{category.slug} ¬∑ ‡∏•‡∏≥‡∏î‡∏±‡∏ö {category.sortOrder}</small></span><StateBadge state={category.state} />
-          </button>)}
-        </nav>
-        {(selected || creating) ? <div className="admin-category-editor">
-          <p className="admin-kicker">{selected ? `revision ${selected.revision}${selected.publishedRevision ? ` ¬∑ ‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÅ‡∏•‡πâ‡∏ß ${selected.publishedRevision}` : " ¬∑ ‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà"}` : "‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÉ‡∏´‡∏°‡πà ¬∑ ‡∏£‡πà‡∏≤‡∏á"}</p>
-          <form className="admin-menu-form" onSubmit={(event) => void save(event)}>
-            <label><span>Slug</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={draft.slug} onChange={(event) => update((value) => ({ ...value, slug: event.target.value }))} /></label>
-            <label><span>‡∏•‡∏≥‡∏î‡∏±‡∏ö‡∏ó‡∏µ‡πà‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà</span><input type="number" min="0" max="10000" step="1" value={draft.sortOrder} onChange={(event) => update((value) => ({ ...value, sortOrder: Number(event.target.value) }))} /></label>
-            <div className="admin-category-order" aria-label="‡∏õ‡∏£‡∏±‡∏ö‡∏•‡∏≥‡∏î‡∏±‡∏ö‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà">
-              <button type="button" aria-label="‡πÄ‡∏•‡∏∑‡πà‡∏≠‡∏ô‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡∏Ç‡∏∂‡πâ‡∏ô" onClick={() => update((value) => ({ ...value, sortOrder: Math.max(0, value.sortOrder - 1) }))}>‚Üë ‡πÄ‡∏•‡∏∑‡πà‡∏≠‡∏ô‡∏Ç‡∏∂‡πâ‡∏ô</button>
-              <button type="button" aria-label="‡πÄ‡∏•‡∏∑‡πà‡∏≠‡∏ô‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡∏•‡∏á" onClick={() => update((value) => ({ ...value, sortOrder: Math.min(10000, value.sortOrder + 1) }))}>‚Üì ‡πÄ‡∏•‡∏∑‡πà‡∏≠‡∏ô‡∏•‡∏á</button>
-            </div>
-            {draft.translations.map((translation, index) => <fieldset className="admin-locale-fieldset" key={translation.locale}>
-              <legend>{translation.locale === "th-TH" ? "‡∏†‡∏≤‡∏©‡∏≤‡πÑ‡∏ó‡∏¢" : "English"}</legend>
-              <label><span>‡∏ä‡∏∑‡πà‡∏≠‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà</span><input required maxLength={160} value={translation.name} onChange={(event) => update((value) => ({ ...value, translations: value.translations.map((item, i) => i === index ? { ...item, name: event.target.value } : item) }))} /></label>
-              <label><span>‡∏Ñ‡∏≥‡∏≠‡∏ò‡∏¥‡∏ö‡∏≤‡∏¢</span><textarea rows={2} maxLength={500} value={translation.description} onChange={(event) => update((value) => ({ ...value, translations: value.translations.map((item, i) => i === index ? { ...item, description: event.target.value } : item) }))} /></label>
-            </fieldset>)}
-            <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‚Ä¶" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏£‡πà‡∏≤‡∏á‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà"}</button>
-          </form>
-          {selected && <section className="admin-workflow" aria-label="‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà">
-            <div className="admin-workflow__actions">
-              {selected.state === "draft" && can(session, "menu:review") && <button type="button" onClick={() => void transition("review")} disabled={busy}>‡∏™‡πà‡∏á‡∏ï‡∏£‡∏ß‡∏à‡∏ó‡∏≤‡∏ô</button>}
-              {selected.state === "review" && can(session, "menu:review") && <button type="button" onClick={() => void transition("approve")} disabled={busy}>‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà</button>}
-              {selected.state === "approved" && can(session, "menu:publish") && <button className="admin-primary-button" type="button" onClick={() => void transition("publish")} disabled={busy}>‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á</button>}
-              {can(session, "menu:archive") && <button className="admin-secondary-button" type="button" onClick={() => void transition("archive")} disabled={busy}>‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á</button>}
-            </div>
-            {history.length > 0 && <div className="admin-history"><strong>‡∏õ‡∏£‡∏∞‡∏ß‡∏±‡∏ï‡∏¥ revision</strong>{history.map((revision) => <span key={revision.revision}>revision {revision.revision} ¬∑ {revision.state} ¬∑ ‡∏•‡∏≥‡∏î‡∏±‡∏ö {revision.sortOrder}</span>)}</div>}
-          </section>}
-        </div> : <p className="admin-empty-note">‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÄ‡∏û‡∏∑‡πà‡∏≠‡πÅ‡∏Å‡πâ‡πÑ‡∏Ç ‡∏´‡∏£‡∏∑‡∏≠‡πÄ‡∏û‡∏¥‡πà‡∏°‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡πÉ‡∏´‡∏°‡πà</p>}
-      </div>
-    </section>
-  );
-}
-
-function WorkflowPanel({ item, history, session, busy, onAction, onRollback }: {
-  item: AdminMenuItem;
-  history: Awaited<ReturnType<typeof getAdminMenuRevisions>>["revisions"];
-  session: AdminSession;
-  busy: boolean;
-  onAction: (action: "review" | "approve" | "publish" | "archive", item?: AdminMenuItem) => void;
-  onRollback: (revision: number) => void;
-}) {
-  return (
-    <section className="admin-workflow" aria-labelledby="admin-workflow-title">
-      <div><p className="admin-kicker">‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÅ‡∏ö‡∏ö‡∏°‡∏µ revision</p><h3 id="admin-workflow-title">‡∏Ç‡∏±‡πâ‡∏ô‡∏ï‡∏≠‡∏ô‡∏ñ‡∏±‡∏î‡πÑ‡∏õ</h3></div>
-      <div className="admin-workflow__actions">
-        {item.state === "draft" && can(session, "menu:review") && <button type="button" onClick={() => onAction("review")} disabled={busy}>‡∏™‡πà‡∏á‡∏ï‡∏£‡∏ß‡∏à‡∏ó‡∏≤‡∏ô</button>}
-        {item.state === "review" && can(session, "menu:review") && <button type="button" onClick={() => onAction("approve")} disabled={busy}>‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥ revision</button>}
-        {item.state === "approved" && can(session, "menu:publish") && <button type="button" className="admin-primary-button" onClick={() => onAction("publish")} disabled={busy}>‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á</button>}
-      </div>
-      {history.length > 1 && <div className="admin-history"><strong>‡∏õ‡∏£‡∏∞‡∏ß‡∏±‡∏ï‡∏¥ revision</strong>{history.filter((revision) => revision.state === "published" && revision.revision !== item.revision).map((revision) => <button key={revision.revision} type="button" onClick={() => onRollback(revision.revision)} disabled={busy || !can(session, "menu:publish")}>‡∏Å‡∏π‡πâ‡∏Ñ‡∏∑‡∏ô revision {revision.revision} ¬∑ ‡∏ø{(revision.priceSatang / 100).toFixed(2)}</button>)}</div>}
-      <ol className="admin-workflow__steps"><li className={item.state === "draft" ? "is-current" : "is-done"}>‡∏£‡πà‡∏≤‡∏á</li><li className={item.state === "review" ? "is-current" : ["approved", "published"].includes(item.state) ? "is-done" : ""}>‡∏ï‡∏£‡∏ß‡∏à‡∏ó‡∏≤‡∏ô</li><li className={item.state === "approved" ? "is-current" : item.state === "published" ? "is-done" : ""}>‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥</li><li className={item.state === "published" ? "is-current" : ""}>‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà</li></ol>
-    </section>
-  );
-}
-
-function MediaStudio({ session }: { session: AdminSession }) {
-  const [response, setResponse] = useState<AdminMediaResponse | null>(null);
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [locale, setLocale] = useState<"th-TH" | "en">("th-TH");
-  const [metadataEdit, setMetadataEdit] = useState<{ key: string; alt: string; focal: { x: number; y: number } } | null>(null);
-  const [rightsEdit, setRightsEdit] = useState<{ key: string; holder: string; sourceUrl: string; restrictions: string } | null>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
-  const [preparedUpload, setPreparedUpload] = useState<PreparedBrowserImage | null>(null);
-  const [uploadTarget, setUploadTarget] = useState<Awaited<ReturnType<typeof createAdminMediaUpload>> | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadBusy, setUploadBusy] = useState(false);
-  const [uploadError, setUploadError] = useState("");
-  const [altTh, setAltTh] = useState("");
-  const [altEn, setAltEn] = useState("");
-  const [rightsHolder, setRightsHolder] = useState("");
-  const [sourceUrl, setSourceUrl] = useState("");
-  const [rightsRestrictions, setRightsRestrictions] = useState("");
-  const [replacementOf, setReplacementOf] = useState("");
-  const uploadAbort = useRef<AbortController | null>(null);
-  const canWrite = can(session, "media:write");
-  const canUpload = can(session, "media.upload");
-  const canReview = can(session, "media:review");
-  const assets = response?.assets ?? [];
-  const selected = assets.find((asset) => asset.id === selectedId) ?? null;
-  const replacementTarget = assets.find((asset) => asset.id === replacementOf) ?? null;
-  const metadataKey = selected ? `${selected.id}:${selected.revision}:${locale}` : "";
-  const initialMetadata = { alt: locale === "th-TH" ? selected?.alt ?? "" : selected?.altEn ?? "", focal: selected?.focalPoint ?? { x: 0.5, y: 0.5 } };
-  const metadata = metadataEdit?.key === metadataKey ? metadataEdit : { key: metadataKey, ...initialMetadata };
-  const rights = rightsEdit?.key === metadataKey ? rightsEdit : { key: metadataKey, holder: selected?.rightsHolder ?? "", sourceUrl: selected?.sourceUrl ?? "", restrictions: selected?.rightsRestrictions ?? "" };
-  const alt = metadata.alt;
-  const focal = metadata.focal;
-
-  async function reload(archived = showArchived) {
-    setResponse(await getAdminMedia(archived));
-  }
-
-  useEffect(() => {
-    let active = true;
-    void getAdminMedia().then((result) => { if (active) setResponse(result); }).catch(() => { if (active) setError("‡πÇ‡∏´‡∏•‡∏î‡∏ó‡∏∞‡πÄ‡∏ö‡∏µ‡∏¢‡∏ô‡∏™‡∏∑‡πà‡∏≠‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ"); });
-    return () => { active = false; };
-  }, []);
-
-  const categories = [...new Set(assets.map((asset) => asset.category))].sort();
-  const filtered = assets.filter((asset) => (!category || asset.category === category)
-    && `${asset.id} ${asset.alt ?? ""} ${asset.altEn ?? ""} ${asset.tags.join(" ")} ${asset.sourcePlatform} ${asset.venueReview}`.toLowerCase().includes(query.toLowerCase()));
-
-  async function saveMetadata(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await updateAdminMedia(selected.id, {
-        locale, alt, focalX: focal.x, focalY: focal.y, expectedRevision: selected.revision,
-        rightsHolder: rights.holder.trim() || null, sourceUrl: rights.sourceUrl.trim() || null,
-        rightsRestrictions: rights.restrictions.trim() || null,
-      }, session.csrfToken);
-      await reload();
-      setNotice(`‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏• ${selected.id} ‡πÅ‡∏•‡πâ‡∏ß ¬∑ revision ${result.revision}`);
-    } catch (reason) {
-      setError(reason instanceof PublicApiError && reason.status === 409 ? "‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡∏à‡∏≤‡∏Å‡∏≠‡∏µ‡∏Å‡∏´‡∏ô‡πâ‡∏≤‡∏ï‡πà‡∏≤‡∏á‡πÅ‡∏•‡πâ‡∏ß ‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏Å‡πà‡∏≠‡∏ô‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏™‡∏∑‡πà‡∏≠‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏ï‡∏£‡∏ß‡∏à‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢‡πÅ‡∏•‡πâ‡∏ß‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á");
-    } finally { setBusy(false); }
-  }
-
-  async function toggleArchive() {
-    if (!selected) return;
-    const next = !selected.archived;
-    if (next && !window.confirm(`‡πÄ‡∏Å‡πá‡∏ö ${selected.id} ‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á‡∏´‡∏£‡∏∑‡∏≠‡πÑ‡∏°‡πà? ‡πÑ‡∏ü‡∏•‡πå‡πÅ‡∏•‡∏∞‡∏õ‡∏£‡∏∞‡∏ß‡∏±‡∏ï‡∏¥‡∏à‡∏∞‡πÑ‡∏°‡πà‡∏ñ‡∏π‡∏Å‡∏•‡∏ö`)) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await setAdminMediaArchived(selected.id, next, selected.revision, session.csrfToken);
-      setSelectedId(null);
-      await reload();
-      setNotice(next ? `${selected.id} ‡∏ñ‡∏π‡∏Å‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á‡πÅ‡∏•‡πâ‡∏ß` : `${selected.id} ‡∏Å‡∏•‡∏±‡∏ö‡∏°‡∏≤‡∏≠‡∏¢‡∏π‡πà‡πÉ‡∏ô‡∏Ñ‡∏•‡∏±‡∏á‡πÅ‡∏•‡πâ‡∏ß ¬∑ revision ${result.revision}`);
-    } catch { setError("‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡∏™‡∏ñ‡∏≤‡∏ô‡∏∞‡∏Ñ‡∏•‡∏±‡∏á‡∏™‡∏∑‡πà‡∏≠‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÄ‡∏î‡∏¥‡∏°‡∏¢‡∏±‡∏á‡∏Ñ‡∏á‡∏≠‡∏¢‡∏π‡πà"); }
-    finally { setBusy(false); }
-  }
-
-  async function startUpload() {
-    const file = uploadFiles[0];
-    if (!file) return;
-    setUploadBusy(true); setUploadError(""); setError("");
-    const controller = new AbortController();
-    uploadAbort.current = controller;
-    try {
-      const prepared = preparedUpload ?? await prepareBrowserImage(file);
-      if (!preparedUpload) setPreparedUpload(prepared);
-      const target = uploadTarget ?? await createAdminMediaUpload({
-        filename: file.name,
-        source: prepared.source,
-        derivative: prepared.derivativeInfo,
-        sourceUrl: sourceUrl.trim() || null,
-        rightsHolder: rightsHolder.trim() || null,
-        rightsRestrictions: rightsRestrictions.trim() || null,
-        replacementOf: replacementTarget ? { id: replacementTarget.id, expectedRevision: replacementTarget.revision } : null,
-        altTh,
-        altEn,
-      }, session.csrfToken);
-      if (!uploadTarget) setUploadTarget(target);
-      await transferAdminMediaUpload(target.uploadId, "original", prepared.original, target.uploadToken, session.csrfToken,
-        (loaded, total) => setUploadProgress(Math.round(loaded / total * 45)), controller.signal);
-      await transferAdminMediaUpload(target.uploadId, "derivative", prepared.derivative, target.uploadToken, session.csrfToken,
-        (loaded, total) => setUploadProgress(45 + Math.round(loaded / total * 55)), controller.signal);
-      const result = await finalizeAdminMediaUpload(target.uploadId, target.uploadToken, session.csrfToken);
-      setUploadProgress(0);
-      setUploadTarget(null); setPreparedUpload(null); setUploadFiles((files) => files.slice(1));
-      setAltTh(""); setAltEn(""); setSourceUrl(""); setRightsHolder(""); setRightsRestrictions(""); setReplacementOf("");
-      await reload(); setSelectedId(result.assetId);
-      setNotice(`${file.name} ‡∏ñ‡∏π‡∏Å‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏õ‡πá‡∏ô‡∏ï‡πâ‡∏ô‡∏â‡∏ö‡∏±‡∏ö‡∏™‡πà‡∏ß‡∏ô‡∏ï‡∏±‡∏ß‡πÅ‡∏•‡πâ‡∏ß ¬∑ ‡∏£‡∏≠‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÅ‡∏•‡∏∞‡∏†‡∏≤‡∏û‡πÅ‡∏™‡∏î‡∏á‡∏ú‡∏•`);
-    } catch (reason) {
-      if (reason instanceof DOMException && reason.name === "AbortError") setUploadError("‡∏¢‡∏Å‡πÄ‡∏•‡∏¥‡∏Å‡∏Å‡∏≤‡∏£‡∏™‡πà‡∏á‡πÑ‡∏ü‡∏•‡πå‡πÅ‡∏•‡πâ‡∏ß ‡∏Ñ‡∏∏‡∏ì‡∏™‡∏≤‡∏°‡∏≤‡∏£‡∏ñ‡∏•‡∏≠‡∏á‡πÉ‡∏´‡∏°‡πà‡∏´‡∏£‡∏∑‡∏≠‡∏¢‡∏Å‡πÄ‡∏•‡∏¥‡∏Å‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ô‡∏µ‡πâ‡πÑ‡∏î‡πâ");
-      else setUploadError(reason instanceof Error ? reason.message : "‡∏™‡πà‡∏á‡πÑ‡∏ü‡∏•‡πå‡πÑ‡∏°‡πà‡∏™‡∏≥‡πÄ‡∏£‡πá‡∏à ‡∏ï‡∏£‡∏ß‡∏à‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÅ‡∏•‡πâ‡∏ß‡∏•‡∏≠‡∏á‡πÉ‡∏´‡∏°‡πà");
-    } finally { uploadAbort.current = null; setUploadBusy(false); }
-  }
-
-  async function cancelUpload() {
-    uploadAbort.current?.abort();
-    if (uploadTarget) {
-      try { await cancelAdminMediaUpload(uploadTarget.uploadId, uploadTarget.uploadToken, session.csrfToken); }
-      catch { setUploadError("‡∏´‡∏¢‡∏∏‡∏î‡∏Å‡∏≤‡∏£‡∏™‡πà‡∏á‡πÅ‡∏•‡πâ‡∏ß ‡πÅ‡∏ï‡πà‡∏¢‡∏∑‡∏ô‡∏¢‡∏±‡∏ô‡∏Å‡∏≤‡∏£‡∏•‡∏ö‡πÑ‡∏ü‡∏•‡πå‡∏ä‡∏±‡πà‡∏ß‡∏Ñ‡∏£‡∏≤‡∏ß‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ ‡πÇ‡∏´‡∏•‡∏î‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡πÉ‡∏´‡∏°‡πà‡∏Å‡πà‡∏≠‡∏ô‡πÄ‡∏£‡∏¥‡πà‡∏°‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á"); return; }
-    }
-    setUploadTarget(null); setPreparedUpload(null); setUploadFiles((files) => files.slice(1)); setUploadProgress(0);
-    setUploadError(""); setNotice("‡∏¢‡∏Å‡πÄ‡∏•‡∏¥‡∏Å‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏≠‡∏±‡∏õ‡πÇ‡∏´‡∏•‡∏î‡πÅ‡∏•‡πâ‡∏ß ‡πÑ‡∏ü‡∏•‡πå‡∏ï‡πâ‡∏ô‡∏â‡∏ö‡∏±‡∏ö‡πÑ‡∏°‡πà‡∏ñ‡∏π‡∏Å‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà");
-  }
-
-  async function reviewSelected(decision: "approve-local" | "reject") {
-    if (!selected) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await reviewAdminMedia(selected.id, { expectedRevision: selected.revision, decision }, session.csrfToken);
-      await reload();
-      setNotice(decision === "approve-local"
-        ? selected.replacementOfId ? `‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡πÅ‡∏•‡∏∞‡πÅ‡∏ó‡∏ô‡∏†‡∏≤‡∏û ${selected.replacementOfId} ‡πÉ‡∏ô‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á‡πÄ‡∏î‡∏¥‡∏°‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏Å‡∏≤‡∏£‡∏û‡∏±‡∏í‡∏ô‡∏≤‡πÅ‡∏•‡πâ‡∏ß ¬∑ ‡∏Å‡∏≤‡∏£‡∏¢‡∏≠‡∏°‡∏£‡∏±‡∏ö‡∏à‡∏≤‡∏Å‡πÄ‡∏à‡πâ‡∏≤‡∏Ç‡∏≠‡∏á‡∏£‡πâ‡∏≤‡∏ô‡∏¢‡∏±‡∏á‡∏£‡∏≠‡∏≠‡∏¢‡∏π‡πà` : "‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏†‡∏≤‡∏û‡πÅ‡∏™‡∏î‡∏á‡∏ú‡∏•‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏Å‡∏≤‡∏£‡∏û‡∏±‡∏í‡∏ô‡∏≤‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á‡πÅ‡∏•‡πâ‡∏ß ¬∑ ‡∏Å‡∏≤‡∏£‡∏¢‡∏≠‡∏°‡∏£‡∏±‡∏ö‡∏à‡∏≤‡∏Å‡πÄ‡∏à‡πâ‡∏≤‡∏Ç‡∏≠‡∏á‡∏£‡πâ‡∏≤‡∏ô‡∏¢‡∏±‡∏á‡∏£‡∏≠‡∏≠‡∏¢‡∏π‡πà"
-        : "‡∏õ‡∏è‡∏¥‡πÄ‡∏™‡∏ò‡πÑ‡∏ü‡∏•‡πå‡∏ô‡∏µ‡πâ‡πÅ‡∏•‡πâ‡∏ß ‡∏†‡∏≤‡∏û‡∏à‡∏∞‡πÑ‡∏°‡πà‡∏õ‡∏£‡∏≤‡∏Å‡∏è‡∏ï‡πà‡∏≠‡∏™‡∏≤‡∏ò‡∏≤‡∏£‡∏ì‡∏∞");
-    } catch (reason) { setError(reason instanceof PublicApiError && reason.status === 409 ? "‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÄ‡∏õ‡∏•‡∏µ‡πà‡∏¢‡∏ô‡∏´‡∏£‡∏∑‡∏≠‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏û‡∏£‡πâ‡∏≠‡∏°‡∏ï‡∏£‡∏ß‡∏à ‡πÇ‡∏´‡∏•‡∏î‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏Å‡πà‡∏≠‡∏ô‡∏•‡∏≠‡∏á‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏ú‡∏•‡∏Å‡∏≤‡∏£‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏∑‡πà‡∏≠‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ"); }
-    finally { setBusy(false); }
-  }
-
-  return (
-    <section className="admin-view">
-      <PageHeading eyebrow="‡∏Ñ‡∏•‡∏±‡∏á‡∏™‡∏∑‡πà‡∏≠ ¬∑ ‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå" title="Media Studio" note="‡∏ï‡πâ‡∏ô‡∏â‡∏ö‡∏±‡∏ö‡πÅ‡∏•‡∏∞‡πÑ‡∏ü‡∏•‡πå‡∏Ñ‡∏ß‡∏≤‡∏°‡∏•‡∏∞‡πÄ‡∏≠‡∏µ‡∏¢‡∏î‡∏™‡∏π‡∏á‡∏¢‡∏±‡∏á‡∏Ñ‡∏á‡πÄ‡∏õ‡πá‡∏ô‡∏™‡πà‡∏ß‡∏ô‡∏ï‡∏±‡∏ß ‡∏†‡∏≤‡∏û‡πÅ‡∏™‡∏î‡∏á‡∏ú‡∏•‡∏à‡∏≤‡∏Å responsive derivatives ‡∏ó‡∏µ‡πà‡∏ú‡πà‡∏≤‡∏ô‡∏Å‡∏≤‡∏£‡∏ï‡∏£‡∏ß‡∏à checksum ‡πÅ‡∏•‡πâ‡∏ß" />
-      {notice && <p className="admin-success" role="status">{notice}</p>}
-      {error && <p className="admin-alert" role="alert">{error}</p>}
-      {canUpload && <form className="admin-media-upload" onSubmit={(event) => { event.preventDefault(); void startUpload(); }}>
-        <div><p className="admin-kicker">‡∏ô‡∏≥‡πÄ‡∏Ç‡πâ‡∏≤‡∏†‡∏≤‡∏û ¬∑ ‡∏ï‡πâ‡∏ô‡∏â‡∏ö‡∏±‡∏ö‡πÄ‡∏õ‡πá‡∏ô‡∏™‡πà‡∏ß‡∏ô‡∏ï‡∏±‡∏ß</p><h2>‡∏≠‡∏±‡∏õ‡πÇ‡∏´‡∏•‡∏î‡∏†‡∏≤‡∏û</h2><p>‡πÄ‡∏•‡∏∑‡∏≠‡∏Å JPEG, PNG ‡∏´‡∏£‡∏∑‡∏≠ WebP ‡πÑ‡∏°‡πà‡πÄ‡∏Å‡∏¥‡∏ô 10 MB ‡∏£‡∏∞‡∏ö‡∏ö‡∏™‡∏£‡πâ‡∏≤‡∏á WebP ‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡πÄ‡∏ß‡πá‡∏ö‡πÉ‡∏ô‡πÄ‡∏ö‡∏£‡∏≤‡∏ß‡πå‡πÄ‡∏ã‡∏≠‡∏£‡πå ‡πÅ‡∏•‡∏∞‡∏ï‡∏£‡∏ß‡∏à‡∏ä‡∏ô‡∏¥‡∏î‡∏†‡∏≤‡∏û‡∏Å‡∏±‡∏ö checksum ‡∏ù‡∏±‡πà‡∏á Worker ‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á</p></div>
-        <label className="admin-media-upload__file"><span>‡πÑ‡∏ü‡∏•‡πå‡∏à‡∏≤‡∏Å‡∏≠‡∏∏‡∏õ‡∏Å‡∏£‡∏ì‡πå</span><input aria-label="‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏†‡∏≤‡∏û‡∏à‡∏≤‡∏Å‡∏≠‡∏∏‡∏õ‡∏Å‡∏£‡∏ì‡πå" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploadBusy || Boolean(uploadTarget)} onChange={(event) => { const files = [...(event.target.files ?? [])]; setUploadFiles(files); setPreparedUpload(null); setUploadTarget(null); setUploadProgress(0); setUploadError(""); }} /></label>
-        <p className="admin-upload-queue" aria-live="polite">{uploadFiles.length ? `${uploadFiles[0]?.name} ¬∑ ‡∏Ñ‡∏¥‡∏ß ${uploadFiles.length} ‡πÑ‡∏ü‡∏•‡πå` : "‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡πÑ‡∏î‡πâ‡∏´‡∏•‡∏≤‡∏¢‡πÑ‡∏ü‡∏•‡πå ‡∏£‡∏∞‡∏ö‡∏ö‡∏™‡πà‡∏á‡∏ó‡∏µ‡∏•‡∏∞‡πÑ‡∏ü‡∏•‡πå‡πÄ‡∏û‡∏∑‡πà‡∏≠‡πÉ‡∏´‡πâ‡πÉ‡∏™‡πà‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢‡πÅ‡∏¢‡∏Å‡∏†‡∏≤‡∏û‡πÑ‡∏î‡πâ"}</p>
-        <div className="admin-media-upload__fields">
-          <label><span>‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢‡∏†‡∏≤‡∏©‡∏≤‡πÑ‡∏ó‡∏¢</span><input required maxLength={500} value={altTh} onChange={(event) => setAltTh(event.target.value)} /></label>
-          <label><span>English alt text</span><input required maxLength={500} value={altEn} onChange={(event) => setAltEn(event.target.value)} /></label>
-          <label><span>‡∏ú‡∏π‡πâ‡∏ñ‡∏∑‡∏≠‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå ¬∑ ‡∏ñ‡πâ‡∏≤‡∏ó‡∏£‡∏≤‡∏ö</span><input maxLength={200} value={rightsHolder} onChange={(event) => setRightsHolder(event.target.value)} /></label>
-          <label><span>‡∏ó‡∏µ‡πà‡∏°‡∏≤‡∏Ç‡∏≠‡∏á‡∏†‡∏≤‡∏û ¬∑ URL ‡∏´‡∏≤‡∏Å‡∏°‡∏µ</span><input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} /></label>
-          <label className="admin-media-upload__wide"><span>‡πÅ‡∏ó‡∏ô‡∏ó‡∏µ‡πà‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡∏°‡∏µ‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á‡πÉ‡∏ä‡πâ‡∏á‡∏≤‡∏ô</span><select value={replacementOf} onChange={(event) => setReplacementOf(event.target.value)}><option value="">‡πÑ‡∏°‡πà‡πÅ‡∏ó‡∏ô‡∏ó‡∏µ‡πà‡∏†‡∏≤‡∏û‡πÄ‡∏î‡∏¥‡∏°</option>{assets.filter((asset) => selectableMedia(asset) && !asset.replacedById).map((asset) => <option key={asset.id} value={asset.id}>{asset.id} ¬∑ {asset.placementReferences.length} ‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á</option>)}</select></label>
-          <label className="admin-media-upload__wide"><span>‡∏Ç‡πâ‡∏≠‡∏à‡∏≥‡∏Å‡∏±‡∏î‡∏´‡∏£‡∏∑‡∏≠‡∏´‡∏°‡∏≤‡∏¢‡πÄ‡∏´‡∏ï‡∏∏‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå ¬∑ ‡∏ñ‡πâ‡∏≤‡∏°‡∏µ</span><textarea rows={2} maxLength={1000} value={rightsRestrictions} onChange={(event) => setRightsRestrictions(event.target.value)} /></label>
-        </div>
-        {replacementTarget && <p className="admin-upload-expiry">‡∏ú‡∏•‡∏ï‡πà‡∏≠‡∏´‡∏ô‡πâ‡∏≤‡πÄ‡∏ß‡πá‡∏ö: {replacementTarget.placementReferences.length ? replacementTarget.placementReferences.map((item) => `${item.pageSlug ?? "‡∏´‡∏ô‡πâ‡∏≤‡πÄ‡∏°‡∏ô‡∏π"} ¬∑ ${item.type} ¬∑ ${item.locale ?? "‡∏ó‡∏∏‡∏Å‡∏†‡∏≤‡∏©‡∏≤"}`).join("; ") : "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á‡∏ó‡∏µ‡πà‡∏≠‡πâ‡∏≤‡∏á‡∏ñ‡∏∂‡∏á‡∏†‡∏≤‡∏û‡∏ô‡∏µ‡πâ"}. ‡∏ú‡∏π‡πâ‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£‡∏à‡∏∞‡∏ï‡∏£‡∏ß‡∏à‡∏†‡∏≤‡∏û‡πÉ‡∏´‡∏°‡πà‡∏Å‡πà‡∏≠‡∏ô‡∏™‡∏•‡∏±‡∏ö‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á ‡πÅ‡∏•‡∏∞‡∏£‡∏∞‡∏ö‡∏ö‡πÄ‡∏Å‡πá‡∏ö‡πÑ‡∏ü‡∏•‡πå‡πÄ‡∏î‡∏¥‡∏°‡πÑ‡∏ß‡πâ‡πÉ‡∏ô‡∏Ñ‡∏•‡∏±‡∏á</p>}
-        {uploadTarget && <p className="admin-upload-expiry">‡πÄ‡∏õ‡πâ‡∏≤‡∏´‡∏°‡∏≤‡∏¢‡∏™‡πà‡∏á‡πÑ‡∏ü‡∏•‡πå‡∏´‡∏°‡∏î‡∏≠‡∏≤‡∏¢‡∏∏ {new Date(uploadTarget.expiresAt).toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok" })} ¬∑ ‡∏Å‡∏≤‡∏£‡∏™‡πà‡∏á‡∏ã‡πâ‡∏≥‡πÉ‡∏ä‡πâ checksum ‡πÄ‡∏î‡∏¥‡∏°‡πÄ‡∏ó‡πà‡∏≤‡∏ô‡∏±‡πâ‡∏ô</p>}
-        {(uploadBusy || uploadProgress > 0) && <progress aria-label="‡∏Ñ‡∏ß‡∏≤‡∏°‡∏Ñ‡∏∑‡∏ö‡∏´‡∏ô‡πâ‡∏≤‡∏Å‡∏≤‡∏£‡∏≠‡∏±‡∏õ‡πÇ‡∏´‡∏•‡∏î" max={100} value={uploadProgress} />}
-        {uploadError && <p className="admin-alert" role="alert">{uploadError}</p>}
-        <div className="admin-media-upload__actions"><button className="admin-primary-button" type="submit" disabled={!uploadFiles.length || uploadBusy || !altTh.trim() || !altEn.trim()}>{uploadBusy ? "‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏≠‡∏±‡∏õ‡πÇ‡∏´‡∏•‡∏î‚Ä¶" : uploadTarget ? "‡∏•‡∏≠‡∏á‡∏™‡πà‡∏á‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏ô‡∏µ‡πâ‡∏≠‡∏µ‡∏Å‡∏Ñ‡∏£‡∏±‡πâ‡∏á" : "‡∏≠‡∏±‡∏õ‡πÇ‡∏´‡∏•‡∏î‡πÅ‡∏•‡∏∞‡∏™‡πà‡∏á‡∏ï‡∏£‡∏ß‡∏à"}</button>{(uploadBusy || uploadTarget) && <button className="admin-secondary-button" type="button" onClick={() => void cancelUpload()}>‡∏¢‡∏Å‡πÄ‡∏•‡∏¥‡∏Å‡πÑ‡∏ü‡∏•‡πå‡∏ô‡∏µ‡πâ</button>}</div>
-      </form>}
-      <div className="admin-media-toolbar">
-        <label className="admin-search"><span>‡∏Ñ‡πâ‡∏ô‡∏´‡∏≤‡∏†‡∏≤‡∏û ‡πÅ‡∏ó‡πá‡∏Å ‡∏´‡∏£‡∏∑‡∏≠‡∏ó‡∏µ‡πà‡∏°‡∏≤</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="‡∏£‡∏´‡∏±‡∏™‡∏†‡∏≤‡∏û ‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢ ‡πÅ‡∏ó‡πá‡∏Å ‡∏´‡∏£‡∏∑‡∏≠‡πÅ‡∏´‡∏•‡πà‡∏á‡∏ó‡∏µ‡πà‡∏°‡∏≤" /></label>
-        <label><span>‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà</span><select aria-label="‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà‡∏™‡∏∑‡πà‡∏≠" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">‡∏ó‡∏∏‡∏Å‡∏´‡∏°‡∏ß‡∏î‡∏´‡∏°‡∏π‡πà</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-        <label className="admin-media-archived"><input type="checkbox" checked={showArchived} onChange={(event) => { const archived = event.target.checked; setShowArchived(archived); setSelectedId(null); void reload(archived).catch(() => setError("‡πÇ‡∏´‡∏•‡∏î‡∏ó‡∏∞‡πÄ‡∏ö‡∏µ‡∏¢‡∏ô‡∏™‡∏∑‡πà‡∏≠‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ")); }} /> ‡πÅ‡∏™‡∏î‡∏á‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á</label>
-        <span>{filtered.length} / {assets.length} ‡∏†‡∏≤‡∏û</span>
-      </div>
-      {!response && !error && <p className="admin-inline-loading" role="status">‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏≠‡πà‡∏≤‡∏ô‡∏ó‡∏∞‡πÄ‡∏ö‡∏µ‡∏¢‡∏ô‡∏™‡∏∑‡πà‡∏≠‚Ä¶</p>}
-      <div className="admin-media-grid">{filtered.map((asset) => {
-        const media = mediaById.get(asset.id);
-        return <article className="admin-media-card" key={asset.id}>
-          <button className="admin-media-card__select" type="button" aria-pressed={asset.id === selectedId} aria-label={`‡πÄ‡∏•‡∏∑‡∏≠‡∏Å‡∏†‡∏≤‡∏û ${asset.id}`} onClick={() => { setSelectedId(asset.id); setError(""); }}>
-            {media ? <ResponsivePhoto asset={media} locale="th" imageClassName="admin-media-card__image" sizes="(max-width: 700px) 90vw, 30vw" /> : asset.derivativeCount > 0 ? <img className="admin-media-card__image" src={adminMediaPreviewUrl(asset.id)} alt={asset.alt || asset.sourceFilename || "‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡∏£‡∏≠‡∏ï‡∏£‡∏ß‡∏à"} /> : <span className="admin-media-card__placeholder">{asset.id}</span>}
-          </button>
-          <div className="admin-media-card__body"><div className="admin-media-card__id"><b>{asset.id}</b><span>{asset.localDevelopmentApproved ? "‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏û‡∏±‡∏í‡∏ô‡∏≤‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á" : asset.rightsState === "rejected" ? "‡∏õ‡∏è‡∏¥‡πÄ‡∏™‡∏ò‡πÅ‡∏•‡πâ‡∏ß" : "‡∏£‡∏≠‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå"}</span></div><p>{asset.alt ?? "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢"}</p><div className="admin-media-tags"><span>{asset.category}</span>{asset.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><dl><div><dt>‡∏ï‡πâ‡∏ô‡∏â‡∏ö‡∏±‡∏ö ¬∑ pixels</dt><dd>{asset.width && asset.height ? `${asset.width} √ó ${asset.height}` : "‡πÑ‡∏°‡πà‡∏ó‡∏£‡∏≤‡∏ö"}</dd></div><div><dt>‡πÄ‡∏ß‡πá‡∏ö derivatives</dt><dd>{asset.derivativeCount} ¬∑ {(asset.derivativeBytes / 1024).toFixed(0)} KB</dd></div><div><dt>‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÉ‡∏ä‡πâ‡πÄ‡∏ä‡∏¥‡∏á‡∏û‡∏≤‡∏ì‡∏¥‡∏ä‡∏¢‡πå</dt><dd>{asset.rightsState === "approved" ? "‡∏ú‡πà‡∏≤‡∏ô‡∏Å‡∏≤‡∏£‡∏ï‡∏£‡∏ß‡∏à" : "‡∏£‡∏≠‡∏ï‡∏£‡∏ß‡∏à"}</dd></div><div><dt>‡∏ú‡∏π‡πâ‡∏ñ‡∏∑‡∏≠‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå</dt><dd>{asset.rightsHolder ?? "‡πÑ‡∏°‡πà‡∏£‡∏∞‡∏ö‡∏∏"}</dd></div><div><dt>‡πÅ‡∏ó‡∏ô‡∏ó‡∏µ‡πà‡∏†‡∏≤‡∏û</dt><dd>{asset.replacementOfId ?? asset.replacedById ?? "‡πÑ‡∏°‡πà‡∏°‡∏µ"}</dd></div><div><dt>‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏ñ‡∏≤‡∏ô‡∏ó‡∏µ‡πà</dt><dd>{reviewLabel(asset.venueReview)}</dd></div><div><dt>‡∏ï‡∏£‡∏ß‡∏à‡∏ö‡∏∏‡∏Ñ‡∏Ñ‡∏•</dt><dd>{reviewLabel(asset.peopleReview)}</dd></div></dl>{asset.sourceUrl && <a href={asset.sourceUrl} target="_blank" rel="noreferrer">‡πÄ‡∏õ‡∏¥‡∏î‡∏ó‡∏µ‡πà‡∏°‡∏≤‡∏Ç‡∏≠‡∏á‡∏†‡∏≤‡∏û</a>}</div>
-        </article>;
-      })}</div>
-      {selected && <section className="admin-media-detail" aria-labelledby="admin-media-detail-title">
-        <header><div><p className="admin-kicker">‡∏£‡∏≤‡∏¢‡∏•‡∏∞‡πÄ‡∏≠‡∏µ‡∏¢‡∏î‡∏†‡∏≤‡∏û ¬∑ revision {selected.revision}</p><h2 id="admin-media-detail-title">{selected.id} ¬∑ {selected.category}</h2></div><span className="admin-state">{selected.archived ? "‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á" : selected.publicationStatus === "approved" ? "‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏£‡πâ‡∏≤‡∏ô" : "‡∏£‡∏≠‡πÄ‡∏à‡πâ‡∏≤‡∏Ç‡∏≠‡∏á‡∏£‡πâ‡∏≤‡∏ô"}</span></header>
-        <div className="admin-media-detail__layout">
-          <div className="admin-media-detail__preview">{mediaById.get(selected.id) ? <ResponsivePhoto asset={mediaById.get(selected.id)} locale={locale === "th-TH" ? "th" : "en"} alt={alt || (locale === "th-TH" ? "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢" : "No alt text yet")} focalPoint={{ desktop: focal, mobile: mediaById.get(selected.id)?.focalPoint.mobile ?? null }} sizes="(max-width: 800px) 90vw, 40vw" /> : selected.derivativeCount > 0 ? <img src={adminMediaPreviewUrl(selected.id)} alt={alt || selected.sourceFilename || "‡∏†‡∏≤‡∏û‡∏ó‡∏µ‡πà‡∏£‡∏≠‡∏ï‡∏£‡∏ß‡∏à"} /> : <p>{selected.sourceFilename ?? selected.id} ¬∑ ‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏™‡πà‡∏á‡πÑ‡∏ü‡∏•‡πå</p>}</div>
-          <div className="admin-media-detail__body">
-            <form className="admin-media-edit" onSubmit={(event) => void saveMetadata(event)}>
-              <label><span>‡∏†‡∏≤‡∏©‡∏≤ alt text</span><select value={locale} onChange={(event) => setLocale(event.target.value as "th-TH" | "en")}><option value="th-TH">‡πÑ‡∏ó‡∏¢ ¬∑ th-TH</option><option value="en">English ¬∑ en</option></select></label>
-              <label><span>‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢‡∏†‡∏≤‡∏û</span><textarea required maxLength={500} rows={3} value={alt} onChange={(event) => setMetadataEdit({ ...metadata, alt: event.target.value })} /></label>
-              <label><span>‡∏ú‡∏π‡πâ‡∏ñ‡∏∑‡∏≠‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå ¬∑ ‡∏´‡∏≤‡∏Å‡∏ó‡∏£‡∏≤‡∏ö</span><input maxLength={200} value={rights.holder} onChange={(event) => setRightsEdit({ ...rights, holder: event.target.value })} /></label>
-              <label><span>‡∏ó‡∏µ‡πà‡∏°‡∏≤‡∏Ç‡∏≠‡∏á‡∏†‡∏≤‡∏û ¬∑ URL ‡∏´‡∏≤‡∏Å‡∏°‡∏µ</span><input type="url" value={rights.sourceUrl} onChange={(event) => setRightsEdit({ ...rights, sourceUrl: event.target.value })} /></label>
-              <label><span>‡∏Ç‡πâ‡∏≠‡∏à‡∏≥‡∏Å‡∏±‡∏î‡∏´‡∏£‡∏∑‡∏≠‡∏´‡∏°‡∏≤‡∏¢‡πÄ‡∏´‡∏ï‡∏∏‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå</span><textarea maxLength={1000} rows={2} value={rights.restrictions} onChange={(event) => setRightsEdit({ ...rights, restrictions: event.target.value })} /></label>
-              <div className="admin-focal-controls"><h3>‡∏à‡∏∏‡∏î‡πÇ‡∏ü‡∏Å‡∏±‡∏™‡∏†‡∏≤‡∏û ¬∑ desktop preview</h3><label><span>‡πÅ‡∏ô‡∏ß‡∏ô‡∏≠‡∏ô ¬∑ {Math.round(focal.x * 100)}%</span><input type="range" min="0" max="1" step="0.1" value={focal.x} onChange={(event) => setMetadataEdit({ ...metadata, focal: { ...focal, x: Number(event.target.value) } })} /></label><label><span>‡πÅ‡∏ô‡∏ß‡∏ï‡∏±‡πâ‡∏á ¬∑ {Math.round(focal.y * 100)}%</span><input type="range" min="0" max="1" step="0.1" value={focal.y} onChange={(event) => setMetadataEdit({ ...metadata, focal: { ...focal, y: Number(event.target.value) } })} /></label></div>
-              <button className="admin-primary-button" type="submit" disabled={!canWrite || busy}>{busy ? "‡∏Å‡∏≥‡∏•‡∏±‡∏á‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‚Ä¶" : "‡∏ö‡∏±‡∏ô‡∏ó‡∏∂‡∏Å‡∏Ñ‡∏≥‡∏ö‡∏£‡∏£‡∏¢‡∏≤‡∏¢‡πÅ‡∏•‡∏∞‡∏à‡∏∏‡∏î‡πÇ‡∏ü‡∏Å‡∏±‡∏™"}</button>
-            </form>
-            <dl className="admin-media-rights"><div><dt>‡∏™‡∏ñ‡∏≤‡∏ô‡∏∞‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå</dt><dd>{selected.rightsState} ¬∑ {selected.commercialStatus}</dd></div><div><dt>‡∏Ç‡πâ‡∏≠‡∏à‡∏≥‡∏Å‡∏±‡∏î‡πÄ‡∏â‡∏û‡∏≤‡∏∞‡∏†‡∏≤‡∏û</dt><dd>{selected.rightsRestrictions ?? "‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ç‡πâ‡∏≠‡∏à‡∏≥‡∏Å‡∏±‡∏î‡πÄ‡∏â‡∏û‡∏≤‡∏∞‡πÉ‡∏ô manifest"}</dd></div><div><dt>‡∏Å‡∏≤‡∏£‡∏ï‡∏£‡∏ß‡∏à‡∏ß‡∏±‡∏ô‡∏ó‡∏µ‡πà‡πÉ‡∏ô‡πÅ‡∏´‡∏•‡πà‡∏á‡πÄ‡∏î‡∏¥‡∏°</dt><dd>{selected.publicationDateStatus ?? "‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•"}</dd></div><div><dt>‡∏Å‡∏≤‡∏£‡∏≠‡πâ‡∏≤‡∏á‡∏≠‡∏¥‡∏á‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á</dt><dd>{selected.placementReferences.length ? selected.placementReferences.map((item) => `${item.pageSlug} ¬∑ ${item.type} ¬∑ ${item.locale}`).join("; ") : "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏ï‡∏≥‡πÅ‡∏´‡∏ô‡πà‡∏á‡πÉ‡∏ô‡∏´‡∏ô‡πâ‡∏≤ CMS"}</dd></div></dl>
-            {selected.sourceFilename && <p className="admin-upload-expiry">‡πÑ‡∏ü‡∏•‡πå‡∏ï‡πâ‡∏ô‡∏â‡∏ö‡∏±‡∏ö‡∏™‡πà‡∏ß‡∏ô‡∏ï‡∏±‡∏ß: {selected.sourceFilename} ¬∑ ‡∏Å‡∏≤‡∏£‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡∏à‡∏≤‡∏Å Media Studio ‡πÉ‡∏ä‡πâ derivative ‡πÄ‡∏ó‡πà‡∏≤‡∏ô‡∏±‡πâ‡∏ô</p>}
-            {selected.sourcePlatform === "browser-upload" && selected.rightsState === "review" && selected.derivativeCount > 0 && <div className="admin-media-upload__actions"><button className="admin-primary-button" type="button" disabled={!canReview || busy} onClick={() => void reviewSelected("approve-local")}>‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏†‡∏≤‡∏û‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏û‡∏±‡∏í‡∏ô‡∏≤‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á</button><button className="admin-secondary-button" type="button" disabled={!canReview || busy} onClick={() => void reviewSelected("reject")}>‡∏õ‡∏è‡∏¥‡πÄ‡∏™‡∏ò‡∏†‡∏≤‡∏û</button></div>}
-            <button className="admin-secondary-button" type="button" onClick={() => void toggleArchive()} disabled={!canWrite || busy}>{selected.archived ? "‡∏Å‡∏π‡πâ‡∏Ñ‡∏∑‡∏ô‡∏à‡∏≤‡∏Å‡∏Ñ‡∏•‡∏±‡∏á" : "‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á‡πÅ‡∏ö‡∏ö‡πÑ‡∏°‡πà‡∏•‡∏ö‡πÑ‡∏ü‡∏•‡πå"}</button>
-            {selected.sourceUrl && <a className="admin-media-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">‡πÄ‡∏õ‡∏¥‡∏î‡πÇ‡∏û‡∏™‡∏ï‡πå‡∏ï‡πâ‡∏ô‡∏ó‡∏≤‡∏á‡πÅ‡∏•‡∏∞‡∏Å‡∏≤‡∏£‡∏£‡∏∞‡∏ö‡∏∏‡∏ó‡∏µ‡πà‡∏°‡∏≤</a>}
-          </div>
-        </div>
-      </section>}
-      {!filtered.length && response && <p className="admin-empty-note">‡πÑ‡∏°‡πà‡∏û‡∏ö‡∏†‡∏≤‡∏û‡∏ï‡∏≤‡∏°‡∏ï‡∏±‡∏ß‡∏Å‡∏£‡∏≠‡∏á‡∏ô‡∏µ‡πâ</p>}
-      <p className="admin-media-footnote">‡∏†‡∏≤‡∏û‡πÉ‡∏´‡∏°‡πà‡∏à‡∏∞‡πÑ‡∏°‡πà‡πÅ‡∏™‡∏î‡∏á‡∏ö‡∏ô‡πÄ‡∏ß‡πá‡∏ö‡πÑ‡∏ã‡∏ï‡πå‡∏à‡∏ô‡∏Å‡∏ß‡πà‡∏≤‡∏ú‡∏π‡πâ‡∏°‡∏µ‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÅ‡∏•‡∏∞‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥ derivative ‡∏™‡∏≥‡∏´‡∏£‡∏±‡∏ö‡∏û‡∏±‡∏í‡∏ô‡∏≤‡πÉ‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á ‡∏Å‡∏≤‡∏£‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡∏ô‡∏µ‡πâ‡πÑ‡∏°‡πà‡πÉ‡∏ä‡πà‡∏Å‡∏≤‡∏£‡∏¢‡∏≠‡∏°‡∏£‡∏±‡∏ö‡∏à‡∏≤‡∏Å‡πÄ‡∏à‡πâ‡∏≤‡∏Ç‡∏≠‡∏á‡∏£‡πâ‡∏≤‡∏ô</p>
-    </section>
-  );
-}
-
-function UnavailableSection({ section }: { section: Section }) {
-  return <section className="admin-view"><PageHeading eyebrow="‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÄ‡∏õ‡∏¥‡∏î‡πÉ‡∏ä‡πâ‡∏á‡∏≤‡∏ô" title={section} note="‡∏™‡πà‡∏ß‡∏ô‡∏ô‡∏µ‡πâ‡∏à‡∏∞‡πÅ‡∏™‡∏î‡∏á‡πÄ‡∏°‡∏∑‡πà‡∏≠‡∏°‡∏µ workflow ‡πÅ‡∏•‡∏∞‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡∏ó‡∏µ‡πà‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡πÑ‡∏î‡πâ‡∏Ñ‡∏£‡∏ö‡∏ñ‡πâ‡∏ß‡∏ô" /><div className="admin-panel admin-unavailable"><CircleHelp aria-hidden="true" /><p>‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏´‡∏£‡∏∑‡∏≠‡∏Å‡∏≤‡∏£‡∏î‡∏≥‡πÄ‡∏ô‡∏¥‡∏ô‡∏Å‡∏≤‡∏£‡∏à‡∏£‡∏¥‡∏á‡πÉ‡∏ô‡∏™‡πà‡∏ß‡∏ô‡∏ô‡∏µ‡πâ</p><span>‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏à‡∏≥‡∏•‡∏≠‡∏á‡∏´‡∏£‡∏∑‡∏≠‡∏õ‡∏∏‡πà‡∏°‡∏ó‡∏µ‡πà‡∏ó‡∏≥‡πÉ‡∏´‡πâ‡πÄ‡∏Ç‡πâ‡∏≤‡πÉ‡∏à‡∏ß‡πà‡∏≤‡∏£‡∏≤‡∏¢‡∏Å‡∏≤‡∏£‡∏™‡∏≥‡πÄ‡∏£‡πá‡∏à</span></div></section>;
-}
-
-function RestrictedSection({ name }: { name: string }) {
-  return <section className="admin-view"><PageHeading eyebrow="‡∏ï‡πâ‡∏≠‡∏á‡∏°‡∏µ‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡πÄ‡∏û‡∏¥‡πà‡∏°‡πÄ‡∏ï‡∏¥‡∏°" title={name} note="‡∏ö‡∏±‡∏ç‡∏ä‡∏µ‡∏ô‡∏µ‡πâ‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡∏î‡∏π‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÉ‡∏ô‡∏™‡πà‡∏ß‡∏ô‡∏ô‡∏µ‡πâ" /><p className="admin-alert" role="alert">‡∏Å‡∏≤‡∏£‡πÄ‡∏Ç‡πâ‡∏≤‡∏ñ‡∏∂‡∏á‡∏ñ‡∏π‡∏Å‡∏õ‡∏è‡∏¥‡πÄ‡∏™‡∏ò‡πÇ‡∏î‡∏¢‡∏Å‡∏≤‡∏£‡∏ï‡∏£‡∏ß‡∏à‡∏™‡∏≠‡∏ö‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå‡∏ù‡∏±‡πà‡∏á‡πÄ‡∏ã‡∏¥‡∏£‡πå‡∏ü‡πÄ‡∏ß‡∏≠‡∏£‡πå</p></section>;
-}
-
-function PageHeading({ eyebrow, title, note }: { eyebrow: string; title: string; note: string }) {
-  return <header className="admin-page-heading"><p className="admin-kicker">{eyebrow}</p><h1>{title}</h1><p>{note}</p></header>;
-}
-
-function StateBadge({ state }: { state: string }) {
-  const labels: Record<string, string> = { draft: "‡∏£‡πà‡∏≤‡∏á", review: "‡∏£‡∏≠‡∏ï‡∏£‡∏ß‡∏à", approved: "‡∏≠‡∏ô‡∏∏‡∏°‡∏±‡∏ï‡∏¥‡πÅ‡∏•‡πâ‡∏ß", published: "‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà", archived: "‡πÄ‡∏Å‡πá‡∏ö‡πÄ‡∏Ç‡πâ‡∏≤‡∏Ñ‡∏•‡∏±‡∏á", unpublished: "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà" };
-  return <span className={`admin-state admin-state--${state}`}>{labels[state] ?? state}</span>;
-}
-
-function can(session: AdminSession, capability: string) {
-  return session.capabilities.includes("*") || session.capabilities.includes(capability);
-}
-
-function selectableMedia(asset: AdminMediaResponse["assets"][number]) {
-  return !asset.archived && asset.rightsState === "approved" && (asset.localDevelopmentApproved || asset.publicationStatus === "approved");
-}
-
-const roleName: Record<AdminSession["user"]["role"], string> = { owner: "‡πÄ‡∏à‡πâ‡∏≤‡∏Ç‡∏≠‡∏á ¬∑ ‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå", manager: "‡∏ú‡∏π‡πâ‡∏à‡∏±‡∏î‡∏Å‡∏≤‡∏£ ¬∑ ‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå", marketing: "‡∏Å‡∏≤‡∏£‡∏ï‡∏•‡∏≤‡∏î ¬∑ ‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå", staff: "‡∏û‡∏ô‡∏±‡∏Å‡∏á‡∏≤‡∏ô ¬∑ ‡∏™‡∏±‡∏á‡πÄ‡∏Ñ‡∏£‡∏≤‡∏∞‡∏´‡πå" };
-
-function blankDraft(categoryId = "") {
-  return {
-    slug: "",
-    categoryId,
-    price: "",
-    preparationStation: null as "food" | "beverage" | null,
-    available: true,
-    soldOut: false,
-    imageId: "",
-    translations: [
-      { locale: "th-TH" as const, name: "", description: "", allergenNote: "" },
-      { locale: "en" as const, name: "", description: "", allergenNote: "" },
-    ],
-  };
-}
-
-function blankPageDraft(slug = "", kind: "page" | "experience" = "page"): PageDraft {
-  return { slug, kind, title: "", description: "", blocks: [] };
-}
-
-function updateTranslation<T extends ReturnType<typeof blankDraft>>(
-  setDraft: React.Dispatch<React.SetStateAction<T>>,
-  draft: T,
-  index: number,
-  field: "name" | "description" | "allergenNote",
-  value: string,
-) {
-  setDraft({ ...draft, translations: draft.translations.map((translation, slot) => slot === index ? { ...translation, [field]: value } : translation) });
-}
-
-function reviewLabel(text: string) {
-  if (/uncertain|unverified/i.test(text) || text.includes("UNVERIFIED")) return "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏¢‡∏∑‡∏ô‡∏¢‡∏±‡∏ô";
-  if (/no visible|not evident/i.test(text)) return "‡∏ï‡∏£‡∏ß‡∏à‡πÅ‡∏•‡πâ‡∏ß";
-  return text;
-}
+Y™Áäx-ÆÈ‹j◊ù¢Îi∫⁄+äßj[hëÈ‹¢ÈÌﬂN:›:-jZ.∂õ≠ñ)ﬁ≥Vñ◊˜'B≤∆ßí¬7W7VÁ6R¬W6TVffV7B¬W6T÷V÷Ú¬W6U&Vb¬W6U7FFR“g&ˆ“'&V7B#∞¶ñ◊˜'B∞¢7FófóGí¬6∆VÊF$Fó2¬6Ü'DÊÙÜW46ˆ÷&ñÊVB¬6ÜWg&ˆ‰∆VgB¬6ó&6∆TÜV«¬fñ∆UFWáB¿¢ñ÷vW2¬∆ÊwVvW2¬∆ñ˜WDF6Ü&ˆ&B¬∆Vb¬∆ˆt˜WB¬÷VvÜˆÊR¬÷VÁR2÷VÁTñ6ˆ‚¿¢÷2÷ñ6ˆ‚¬÷W76vU7V&R¬6WGFñÊw2¬6ÜñV∆D6ÜV6≤¬W6W'2¬WFVÁ6ñ«47&˜76VB¬Ç¿ß“g&ˆ“&«V6ñFR◊&V7B#∞¶ñ◊˜'BGóR≤F÷ñ‰÷VÁT6FVv˜'í¬F÷ñ‰÷VÁTóFV“¬F÷ñ‰÷VÁU&W7ˆÁ6R¬F÷ñ‰÷VFñ&W7ˆÁ6R¬F÷ñ‰˜fW'fñWr¬F÷ñÂvU&V6˜&B¬F÷ñÂ6W76ñˆ‚¬6ˆÁFVÁD&∆ˆ6≤¬FWfV∆˜÷VÁD66˜VÁB“g&ˆ“"‚‚Ú‚‚Ú‚‚˜6∂vW2ˆ6ˆÁG&7G2˜7&2#∞¶ñ◊˜'B≤&W7ˆÁ6ófUÜ˜FÚ“g&ˆ“"‚‚Ú‚‚Ú‚‚˜6∂vW2˜Ví˜7&2#∞¶ñ◊˜'B≤÷VFñ÷ÊñfW7B“g&ˆ“"‚‚Ú‚‚Ú‚‚˜7&2ˆ÷VFñˆ÷ÊñfW7B#∞¶ñ◊˜'B∞¢7&VFTF÷ñ‰÷VÁTóFV“¿¢7&VFTF÷ñ‰÷VÁT6FVv˜'í¿¢7&VFTF÷ñÂvR¿¢7&VFTFWfV∆˜÷VÁE6W76ñˆ‚¿¢VFóDF÷ñ‰÷VÁTóFV“¿¢VFóDF÷ñ‰÷VÁT6FVv˜'í¿¢VFóDF÷ñÂvR¿¢VÊDF÷ñÂ6W76ñˆ‚¿¢vWDF÷ñ‰÷VFñ¿¢vWDF÷ñÂvW2¿¢vWDF÷ñÂvU&Wfó6ñˆÁ2¿¢6WDF÷ñ‰÷VFñ&6ÜófVB¿¢vWDF÷ñ‰÷VÁR¿¢vWDF÷ñ‰÷VÁU&Wfó6ñˆÁ2¿¢vWDF÷ñ‰÷VÁT6FVv˜'ï&Wfó6ñˆÁ2¿¢vWDF÷ñ‰˜fW'fñWr¿¢vWDF÷ñÂ6W76ñˆ‚¿¢vWDFWfV∆˜÷VÁD66˜VÁG2¿¢7&VFTF÷ñ‰÷VFñW∆ˆB¿¢G&Á6fW$F÷ñ‰÷VFñW∆ˆB¿¢fñÊ∆ó¶TF÷ñ‰÷VFñW∆ˆB¿¢6Ê6VƒF÷ñ‰÷VFñW∆ˆB¿¢&WfñWtF÷ñ‰÷VFñ¿¢F÷ñ‰÷VFñ&WfñWuW&¬¿¢&ˆ∆∆&6¥F÷ñ‰÷VÁTóFV“¿¢&ˆ∆∆&6¥F÷ñÂvR¿¢G&Á6óFñˆ‰F÷ñÂvR¿¢WFFTF÷ñ‰÷VFñ¿¢G&Á6óFñˆ‰F÷ñ‰÷VÁTóFV“¿¢G&Á6óFñˆ‰F÷ñ‰÷VÁT6FVv˜'í¿ß“g&ˆ“"‚‚Ú‚‚Ú‚‚˜7&2ˆ6∆ñVÁBˆF÷ñ‚÷í#∞¶ñ◊˜'B≤&W&T'&˜w6W$ñ÷vR¬GóR&W&VD'&˜w6W$ñ÷vR“g&ˆ“"‚‚Ú‚‚Ú‚‚˜7&2ˆ6∆ñVÁB˜&W&R÷÷VFñ◊W∆ˆB#∞¶ñ◊˜'B≤V&∆ñ4îW'&˜"“g&ˆ“"‚‚Ú‚‚Ú‚‚˜7&2ˆ6∆ñVÁB˜V&∆ñ2÷í#∞¶ñ◊˜'B≤&W6W'fFñˆ‰÷ÊvV÷VÁB“g&ˆ“"‚ı&W6W'fFñˆ‰÷ÊvV÷VÁB#∞¶ñ◊˜'B≤fVVF&6¥÷ÊvV÷VÁB“g&ˆ“"‚ÙfVVF&6¥÷ÊvV÷VÁB#∞¶ñ◊˜'B≤&W7FW&ÁE6WGFñÊw4÷ÊvV÷VÁB“g&ˆ“"‚ı&W7FW&ÁE6WGFñÊw4÷ÊvV÷VÁB#∞¶ñ◊˜'B≤W6W$÷ÊvV÷VÁB“g&ˆ“"‚ıW6W$÷ÊvV÷VÁB#∞¶ñ◊˜'B≤V◊∆˜ñVT÷ÊvV÷VÁB“g&ˆ“"‚ÙV◊∆˜ñVT÷ÊvV÷VÁB#∞¶ñ◊˜'B≤V◊∆˜ñVUñÂ6ñv‰ñ‚“g&ˆ“"‚‚Ú‚‚Ú‚‚˜7&2ˆ6ˆ◊ˆÊVÁG2ÙV◊∆˜ñVUñÂ6ñv‰ñ‚#∞¶ñ◊˜'B≤¶ˆÊT÷ÊvV÷VÁB“g&ˆ“"‚ı¶ˆÊT÷ÊvV÷VÁB#∞¶ñ◊˜'B≤÷&∂WFñÊuv˜&∑76R“g&ˆ“"‚Ù÷&∂WFñÊuv˜&∑76R#∞¶ñ◊˜'B≤6ˆÁFVÁD6∆VÊF"“g&ˆ“"‚Ù6ˆÁFVÁD6∆VÊF"#∞¶6ˆÁ7BÊ«óFñ74F6Ü&ˆ&B“∆ßíÇÇí”‚ñ◊˜'BÇ"‚ÙÊ«óFñ74F6Ü&ˆ&B"íÁFÜV‚ÇÜ÷ˆGV∆Rí”‚á≤FVfV«C¢÷ˆGV∆R‰Ê«óFñ74F6Ü&ˆ&B“ííì∞¶6ˆÁ7B7ó7FV‘ÜV«FÖfñWr“∆ßíÇÇí”‚ñ◊˜'BÇ"‚ı7ó7FV‘ÜV«FÇ"íÁFÜV‚ÇÜ÷ˆGV∆Rí”‚á≤FVfV«C¢÷ˆGV∆RÂ7ó7FV‘ÜV«FÇ“ííì∞¶6ˆÁ7B&óf7î÷ÊvV÷VÁEfñWr“∆ßíÇÇí”‚ñ◊˜'BÇ"‚ı&óf7î÷ÊvV÷VÁB"íÁFÜV‚ÇÜ÷ˆGV∆Rí”‚á≤FVfV«C¢÷ˆGV∆RÂ&óf7î÷ÊvV÷VÁB“ííì∞¶ñ◊˜'B"‚ˆF÷ñ‚Ê772#∞†ßGóR6V7Fñˆ‚“$˜fW'fñWr"¬%vV'6óFR"¬%vW2"¬$FñvóF¬÷VÁR"¬$÷VFñ7GVFñÚ"¬%&W6W'fFñˆÁ2"¬$V◊∆˜ñVW2"¬%¶ˆÊW2ÊBF&∆W2"¬$÷&∂WFñÊr"¬$6ˆÁFVÁB6∆VÊF""¬$6ˆÁFVÁB7GVFñÚ"¬$Ê«óFñ72"¬$7W7Fˆ÷W"fVVF&6≤"¬%G&Á6∆FñˆÁ2"¬%W6W'2ÊBW&÷ó76ñˆÁ2"¬%&óf7íbFF"¬%6WGFñÊw2"¬%7ó7FV“ÜV«FÇ#∞¶6ˆÁ7B÷VÁU6V7FñˆÁ3¢≤Ê÷S¢6V7Fñˆ„≤ñ6ˆ„¢GóVˆb∆ñ˜WDF6Ü&ˆ&C≤&VGì¢&ˆˆ∆V‚’µ““∞¢≤Ê÷S¢$˜fW'fñWr"¬ñ6ˆ„¢∆ñ˜WDF6Ü&ˆ&B¬&VGì¢G'VR“¿¢≤Ê÷S¢%vV'6óFR"¬ñ6ˆ„¢∆Vb¬&VGì¢f«6R“¿¢≤Ê÷S¢%vW2"¬ñ6ˆ„¢fñ∆UFWáB¬&VGì¢G'VR“¿¢≤Ê÷S¢$FñvóF¬÷VÁR"¬ñ6ˆ„¢WFVÁ6ñ«47&˜76VB¬&VGì¢G'VR“¿¢≤Ê÷S¢$÷VFñ7GVFñÚ"¬ñ6ˆ„¢ñ÷vW2¬&VGì¢G'VR“¿¢≤Ê÷S¢%&W6W'fFñˆÁ2"¬ñ6ˆ„¢6∆VÊF$Fó2¬&VGì¢G'VR“¿¢≤Ê÷S¢$V◊∆˜ñVW2"¬ñ6ˆ„¢W6W'2¬&VGì¢G'VR“¿¢≤Ê÷S¢%¶ˆÊW2ÊBF&∆W2"¬ñ6ˆ„¢÷ñ6ˆ‚¬&VGì¢G'VR“¿¢≤Ê÷S¢$÷&∂WFñÊr"¬ñ6ˆ„¢÷VvÜˆÊR¬&VGì¢G'VR“¿¢≤Ê÷S¢$6ˆÁFVÁB6∆VÊF""¬ñ6ˆ„¢6∆VÊF$Fó2¬&VGì¢G'VR“¿¢≤Ê÷S¢$6ˆÁFVÁB7GVFñÚ"¬ñ6ˆ„¢fñ∆UFWáB¬&VGì¢G'VR“¿¢≤Ê÷S¢$Ê«óFñ72"¬ñ6ˆ„¢6Ü'DÊÙÜW46ˆ÷&ñÊVB¬&VGì¢G'VR“¿¢≤Ê÷S¢$7W7Fˆ÷W"fVVF&6≤"¬ñ6ˆ„¢÷W76vU7V&R¬&VGì¢G'VR“¿¢≤Ê÷S¢%G&Á6∆FñˆÁ2"¬ñ6ˆ„¢∆ÊwVvW2¬&VGì¢f«6R“¿¢≤Ê÷S¢%W6W'2ÊBW&÷ó76ñˆÁ2"¬ñ6ˆ„¢W6W'2¬&VGì¢G'VR“¿¢≤Ê÷S¢%&óf7íbFF"¬ñ6ˆ„¢6ÜñV∆D6ÜV6≤¬&VGì¢G'VR“¿¢≤Ê÷S¢%6WGFñÊw2"¬ñ6ˆ„¢6WGFñÊw2¬&VGì¢G'VR“¿¢≤Ê÷S¢%7ó7FV“ÜV«FÇ"¬ñ6ˆ„¢7FófóGí¬&VGì¢G'VR“¿•”∞¶6ˆÁ7B÷VFñ'îñB“ÊWr÷Ü÷VFñ÷ÊñfW7BÊ76WG2Ê÷ÇÜ76WBí”‚∂76WBÊñB¬76WE“íì∞†¶Wá˜'BgVÊ7Fñˆ‚F÷ñ‰Çí∞¢6ˆÁ7B∑6W76ñˆ‚¬6WE6W76ñˆÂ““W6U7FFSƒF÷ñÂ6W76ñˆ‚¬ÁV∆√‚ÜÁV∆¬ì∞¢6ˆÁ7B∂66˜VÁG2¬6WD66˜VÁG5““W6U7FFSƒFWfV∆˜÷VÁD66˜VÁEµ”‚Öµ“ì∞¢6ˆÁ7B∑6V7Fñˆ‚¬6WE6V7FñˆÂ““W6U7FFS≈6V7Fñˆ„‚Ç$˜fW'fñWr"ì∞¢6ˆÁ7B∂∆ˆFñÊr¬6WD∆ˆFñÊu““W6U7FFRáG'VRì∞¢6ˆÁ7B∂W'&˜"¬6WDW'&˜%““W6U7FFRÇ""ì∞¢6ˆÁ7B∑6ñvÊñÊtñ‚¬6WE6ñvÊñÊtñÂ““W6U7FFRÜf«6Rì∞¢6ˆÁ7B∑6ñFV&$˜V‚¬6WE6ñFV&$˜VÂ““W6U7FFRÜf«6Rì∞†¢W6TVffV7BÇÇí”‚∞¢fˆñBvWDF÷ñÂ6W76ñˆ‚ÇíÁFÜV‚á6WE6W76ñˆ‚íÊ6F6ÇÜ7ñÊ2á&V6ˆ„¢VÊ∂Ê˜v‚í”‚∞¢ñbá&V6ˆ‚ñÁ7FÊ6VˆbV&∆ñ4îW'&˜"bb&V6ˆ‚Á7FGW2””“Cí∞¢G'í≤6WD66˜VÁG2ÜvóBvWDFWfV∆˜÷VÁD66˜VÁG2Çíì≤–¢6F6Ç≤6WDW'&˜"Ç.âÆãàﬁàÆã^âÓãâ.âûã.äÆãà~òàNä>ã.ãäæòŒòâæãNâNòNâNòûòàûâÓã.ãò>âûòàNä>ã~òéäﬁà~âÓãâ.âûã.òâ~òéã.âûãòûâí"ì≤–¢“V«6R∞¢6WDW'&˜"Ç.òàÆã~òéäﬁäâ^òéäﬁâÓã~òûâûâ~ã^òéàéãâNàã.ä>òNäòéòNâNòíä^äﬁà~ò.äæä^âNäæâûòûã.ò>äæäòéäﬁã^ààNä>ãòûàr"ì∞¢–¢“íÊfñÊ∆«íÇÇí”‚6WD∆ˆFñÊrÜf«6Ríì∞¢“¬µ“ì∞†¢7ñÊ2gVÊ7Fñˆ‚6ñv‰ñ‚áW6W$ñC¢7G&ñÊrí∞¢6WE6ñvÊñÊtñ‚áG'VRì∞¢6WDW'&˜"Ç""ì∞¢G'í≤6WE6W76ñˆ‚ÜvóB7&VFTFWfV∆˜÷VÁE6W76ñˆ‚áW6W$ñBíì≤–¢6F6Ç≤6WDW'&˜"Ç.òâæãNâNâÆãàﬁàÆã^âÓãâ.âûã.âûã^òûòNäòéòNâNòíä^äﬁà~äﬁã^ààNä>ãòûàr"ì≤–¢fñÊ∆«í≤6WE6ñvÊñÊtñ‚Üf«6Rì≤–¢–†¢7ñÊ2gVÊ7Fñˆ‚6ñv‰˜WBÇí∞¢ñbÇ6W76ñˆ‚í&WGW&„∞¢G'í≤vóBVÊDF÷ñÂ6W76ñˆ‚á6W76ñˆ‚Ê77&eFˆ∂V‚ì≤–¢fñÊ∆«í≤6WE6W76ñˆ‚ÜÁV∆¬ì≤6WD66˜VÁG2ÜvóBvWDFWfV∆˜÷VÁD66˜VÁG2ÇíÊ6F6ÇÇÇí”‚µ“íì≤–¢–†¢ñbÜ∆ˆFñÊrí&WGW&‚∆÷ñ‚6∆74Ê÷S“&F÷ñ‚÷∆ˆFñÊr"&ˆ∆S“'7FGW2#Óàã>ä^ãà~â^ä>ä~àéäÆäﬁâÆâÆãàﬁàÆã^âÓãâ.âûã.(
+c¬ˆ÷ñ„„∞¢ñbÇ6W76ñˆ‚í&WGW&‚ƒFWe6ñv‰ñ‚66˜VÁG3◊∂66˜VÁG7“W'&˜#◊∂W'&˜'“'W7ì◊∑6ñvÊñÊtñÁ“ˆÂ6ñv‰ñ„◊∑6ñv‰ñÁ“ˆ‰WFÜVÁFñ6FVC◊∑6WE6W76ñˆÁ“Û„∞†¢&WGW&‚Ä¢∆Fób6∆74Ê÷S“&F÷ñ‚÷#‡¢∆6∆74Ê÷S“&F÷ñ‚◊6∂ó"á&Vc“"6F÷ñ‚÷÷ñ‚#Óà.òûã.äòNâæä.ãà~òâûã~òûäﬁäæã.äæä^ãà¬ˆ‡¢∆ÜVFW"6∆74Ê÷S“&F÷ñ‚◊F˜&"#‡¢∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚÷ñ6ˆ‚÷'WGFˆ‚F÷ñ‚◊6ñFV&"◊Fˆvv∆R"GóS“&'WGFˆ‚"&ñ÷∆&V√◊∑6ñFV&$˜V‚Ú.âæãNâNòäâûãûàéãâNàã.ä2"¢.òâæãNâNòäâûãûàéãâNàã.ä2'“&ñ÷WáÊFVC◊∑6ñFV&$˜VÁ“ˆ‰6∆ñ6≥◊≤Çí”‚6WE6ñFV&$˜V‚ÇÜ˜V‚í”‚˜V‚ó”‡¢∑6ñFV&$˜V‚Ú≈ÇÛ‚¢ƒ÷VÁTñ6ˆ‚ÛÁ–¢¬ˆ'WGFˆ„‡¢∆6∆74Ê÷S“&F÷ñ‚÷'&ÊB"á&Vc“"ˆF÷ñ‚Ú#‡¢«7‚6∆74Ê÷S“&F÷ñ‚÷'&ÊEı˜6V¬#„ƒ∆Vb&ñ÷ÜñFFV„“'G'VR"Û„¬˜7„‡¢«7„„«7G&ˆÊs‰‰Ù‰‰¬˜7G&ˆÊs„«6÷∆√ÓâÓã~òûâûâ~ã^òéàéãâNàã.ä3¬˜6÷∆√„¬˜7„‡¢¬ˆ‡¢∆Fób6∆74Ê÷S“&F÷ñ‚◊F˜&%ı˜&ñváB#‡¢«7‚6∆74Ê÷S“&F÷ñ‚÷∆ˆ6¬◊ñ∆¬#„∆íÛ‰ƒÙ4¬+r5îÂDÑUDî2DD¬˜7„‡¢«7‚6∆74Ê÷S“&F÷ñ‚◊W6W"÷6Üó#„∆#Á∑6W76ñˆ‚ÁW6W"ÊFó7∆îÊ÷W”¬ˆ#„«6÷∆√Á∑&ˆ∆TÊ÷U∑6W76ñˆ‚ÁW6W"Á&ˆ∆U◊”¬˜6÷∆√„¬˜7„‡¢∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚÷ñ6ˆ‚÷'WGFˆ‚"GóS“&'WGFˆ‚"&ñ÷∆&V√“.äﬁäﬁààéã.àâÆãàﬁàÆãR"ˆ‰6∆ñ6≥◊≤Çí”‚fˆñB6ñv‰˜WBÇó”„ƒ∆ˆt˜WBÛ„¬ˆ'WGFˆ„‡¢¬ˆFóc‡¢¬ˆÜVFW#‡†¢∆Fób6∆74Ê÷S“&F÷ñ‚÷∆ñ˜WB#‡¢∆6ñFR6∆74Ê÷S◊∂F÷ñ‚◊6ñFV&"G∑6ñFV&$˜V‚Ú"ó2÷˜V‚"¢"'÷”‡¢«6∆74Ê÷S“&F÷ñ‚◊6ñFV&%ıˆ∆&V¬#ÓâÓã~òûâûâ~ã^òéâ~ã>à~ã.âì¬˜‡¢∆Êb&ñ÷∆&V√“.òäâûãûàéãâNàã.ä2#‡¢∂÷VÁU6V7FñˆÁ2Êfñ«FW"ÇÜóFV“í”‚óFV“ÊÊ÷R””“$V◊∆˜ñVW2"Ú6‚á6W76ñˆ‚¬&V◊∆˜ñVW3ß&VB"í¢óFV“ÊÊ÷R””“%¶ˆÊW2ÊBF&∆W2"Ú6‚á6W76ñˆ‚¬'¶ˆÊW3ß&VB"í¢óFV“ÊÊ÷R””“%6WGFñÊw2"Ú6‚á6W76ñˆ‚¬'6WGFñÊw3ß&VB"í¢óFV“ÊÊ÷R””“%W6W'2ÊBW&÷ó76ñˆÁ2"«¬óFV“ÊÊ÷R””“%&óf7íbFF"Ú6W76ñˆ‚ÁW6W"Á&ˆ∆R””“&˜vÊW""¢G'VRíÊ÷Çá≤Ê÷R¬ñ6ˆ„¢ñ6ˆ‚¬&VGí“í”‚Ä¢∆'WGFˆ‚∂Wì◊∂Ê÷W“GóS“&'WGFˆ‚"6∆74Ê÷S◊∂F÷ñ‚÷Êb÷óFV“G∑6V7Fñˆ‚””“Ê÷RÚ"ó2÷7FófR"¢"'÷“&ñ÷7W'&VÁC◊∑6V7Fñˆ‚””“Ê÷RÚ'vR"¢VÊFVfñÊVG–¢ˆ‰6∆ñ6≥◊≤Çí”‚≤6WE6V7Fñˆ‚ÜÊ÷Rì≤6WE6ñFV&$˜V‚Üf«6Rì≤◊”‡¢ƒñ6ˆ‚&ñ÷ÜñFFV„“'G'VR"6ó¶S◊≥á“Û‡¢«7„Á∂Ê÷W”¬˜7„‡¢≤&VGíbb«6÷∆√Óòä>ò~äròbâûã^òì¬˜6÷∆√Á–¢¬ˆ'WGFˆ„‡¢íó–¢¬ˆÊc‡¢∆Fób6∆74Ê÷S“&F÷ñ‚◊6ñFV&%ıˆfˆ˜FW"#„≈6ÜñV∆D6ÜV6≤&ñ÷ÜñFFV„“'G'VR"6ó¶S◊≥g“Û„«7„Óà.òûäﬁäãûä^â~âNäÆäﬁâÆò>âûòàNä>ã~òéäﬁàs¬˜7„„¬ˆFóc‡¢¬ˆ6ñFS‡†¢∑6ñFV&$˜V‚bb∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚◊6ñFV&"◊67&ñ“"GóS“&'WGFˆ‚"&ñ÷∆&V√“.âæãNâNòäâûãí"ˆ‰6∆ñ6≥◊≤Çí”‚6WE6ñFV&$˜V‚Üf«6Ró“ÛÁ–¢∆÷ñ‚ñC“&F÷ñ‚÷÷ñ‚"6∆74Ê÷S“&F÷ñ‚÷÷ñ‚#‡¢∑6V7Fñˆ‚””“$˜fW'fñWr"bbƒ˜fW'fñWrÛÁ–¢∑6V7Fñˆ‚””“%vW2"bbÜ6‚á6W76ñˆ‚¬&6ˆÁFVÁCß&VB"íÚ≈vW44’26W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“%vW2"Û‚ó–¢∑6V7Fñˆ‚””“$FñvóF¬÷VÁR"bbƒ÷VÁT÷ÊvV÷VÁB6W76ñˆ„◊∑6W76ñˆÁ“ÛÁ–¢∑6V7Fñˆ‚””“$÷&∂WFñÊr"bbÜ6‚á6W76ñˆ‚¬&6◊ñvÁ3ß&VB"íÚƒ÷&∂WFñÊuv˜&∑76R6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“$÷&∂WFñÊr"Û‚ó–¢∑6V7Fñˆ‚””“$6ˆÁFVÁB6∆VÊF""bbÜ6‚á6W76ñˆ‚¬&6◊ñvÁ3ß&VB"íÚƒ6ˆÁFVÁD6∆VÊF"6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“$6ˆÁFVÁB6∆VÊF""Û‚ó–¢∑6V7Fñˆ‚””“$6ˆÁFVÁB7GVFñÚ"bbÜ6‚á6W76ñˆ‚¬&6◊ñvÁ3ß&VB"íÚƒ6ˆÁFVÁD6∆VÊF"6W76ñˆ„◊∑6W76ñˆÁ“÷ˆFS“'7GVFñÚ"Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“$6ˆÁFVÁB7GVFñÚ"Û‚ó–¢∑6V7Fñˆ‚””“$Ê«óFñ72"bbÜ6‚á6W76ñˆ‚¬&Ê«óFñ73ß&VB"íÚ≈7W7VÁ6Rf∆∆&6≥◊≥∆÷ñ‚6∆74Ê÷S“&F÷ñ‚÷∆ˆFñÊr"&ˆ∆S“'7FGW2#Óàã>ä^ãà~òâæãNâNà.òûäﬁäãûä^ä~ãNòàNä>ã.ãäæòŒ(
+c¬ˆ÷ñ„Á”„ƒÊ«óFñ74F6Ü&ˆ&B6W76ñˆ„◊∑6W76ñˆÁ“Û„¬ı7W7VÁ6S‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“$Ê«óFñ72"Û‚ó–¢∑6V7Fñˆ‚””“%&W6W'fFñˆÁ2"bbÜ6‚á6W76ñˆ‚¬'&W6W'fFñˆÁ3ß&VB"íÚ≈&W6W'fFñˆ‰÷ÊvV÷VÁB6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“%&W6W'fFñˆÁ2"Û‚ó–¢∑6V7Fñˆ‚””“$V◊∆˜ñVW2"bbÜ6‚á6W76ñˆ‚¬&V◊∆˜ñVW3ß&VB"íÚƒV◊∆˜ñVT÷ÊvV÷VÁB6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“$V◊∆˜ñVW2"Û‚ó–¢∑6V7Fñˆ‚””“%¶ˆÊW2ÊBF&∆W2"bbÜ6‚á6W76ñˆ‚¬'¶ˆÊW3ß&VB"íÚ≈¶ˆÊT÷ÊvV÷VÁB6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“%¶ˆÊW2ÊBF&∆W2"Û‚ó–¢∑6V7Fñˆ‚””“$7W7Fˆ÷W"fVVF&6≤"bbÜ6‚á6W76ñˆ‚¬&fVVF&6≥¶vw&VvFR"í«¬6‚á6W76ñˆ‚¬&fVVF&6≥ß&VB"íÚƒfVVF&6¥÷ÊvV÷VÁB6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“$7W7Fˆ÷W"fVVF&6≤"Û‚ó–¢∑6V7Fñˆ‚””“%6WGFñÊw2"bbÜ6‚á6W76ñˆ‚¬'6WGFñÊw3ß&VB"íÚ≈&W7FW&ÁE6WGFñÊw4÷ÊvV÷VÁB6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“%6WGFñÊw2"Û‚ó–¢∑6V7Fñˆ‚””“%W6W'2ÊBW&÷ó76ñˆÁ2"bbá6W76ñˆ‚ÁW6W"Á&ˆ∆R””“&˜vÊW""Ú≈W6W$÷ÊvV÷VÁB6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“%W6W'2ÊBW&÷ó76ñˆÁ2"Û‚ó–¢∑6V7Fñˆ‚””“%&óf7íbFF"bbá6W76ñˆ‚ÁW6W"Á&ˆ∆R””“&˜vÊW""Ú≈7W7VÁ6Rf∆∆&6≥◊≥∆÷ñ‚6∆74Ê÷S“&F÷ñ‚÷∆ˆFñÊr"&ˆ∆S“'7FGW2#Óàã>ä^ãà~òâæãNâNòàNä>ã~òéäﬁà~äã~äﬁàNä~ã.äòâæò~âûäÆòéä~âûâ^ãä~(
+c¬ˆ÷ñ„Á”„≈&óf7î÷ÊvV÷VÁEfñWr6W76ñˆ„◊∑6W76ñˆÁ“Û„¬ı7W7VÁ6S‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“%&óf7íbFF"Û‚ó–¢∑6V7Fñˆ‚””“$÷VFñ7GVFñÚ"bbÜ6‚á6W76ñˆ‚¬&÷VFñß&VB"íÚƒ÷VFñ7GVFñÚ6W76ñˆ„◊∑6W76ñˆÁ“Û‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“$÷VFñ7GVFñÚ"Û‚ó–¢∑6V7Fñˆ‚””“%7ó7FV“ÜV«FÇ"bbÜ6‚á6W76ñˆ‚¬'7ó7FV”¶ÜV«FÉß&VB"íÚ≈7W7VÁ6Rf∆∆&6≥◊≥∆÷ñ‚6∆74Ê÷S“&F÷ñ‚÷∆ˆFñÊr"&ˆ∆S“'7FGW2#Óàã>ä^ãà~â^ä>ä~àéäÆäﬁâÆä>ãâÆâÆ(
+c¬ˆ÷ñ„Á”„≈7ó7FV‘ÜV«FÖfñWrÛ„¬ı7W7VÁ6S‚¢≈&W7G&ñ7FVE6V7Fñˆ‚Ê÷S“%7ó7FV“ÜV«FÇ"Û‚ó–¢≤÷VÁU6V7FñˆÁ2ÊfñÊBÇÜóFV“í”‚óFV“ÊÊ÷R””“6V7Fñˆ‚ìÚÁ&VGíbb≈VÊfñ∆&∆U6V7Fñˆ‚6V7Fñˆ„◊∑6V7FñˆÁ“ÛÁ–¢¬ˆ÷ñ„‡¢¬ˆFóc‡¢¬ˆFóc‡¢ì∞ß–†¶gVÊ7Fñˆ‚FWe6ñv‰ñ‚á≤66˜VÁG2¬W'&˜"¬'W7í¬ˆÂ6ñv‰ñ‚¬ˆ‰WFÜVÁFñ6FVB”¢≤66˜VÁG3¢FWfV∆˜÷VÁD66˜VÁEµ”≤W'&˜#¢7G&ñÊs≤'W7ì¢&ˆˆ∆V„≤ˆÂ6ñv‰ñ„¢ÜñC¢7G&ñÊrí”‚fˆñC≤ˆ‰WFÜVÁFñ6FVC¢á6W76ñˆ„¢F÷ñÂ6W76ñˆ‚í”‚fˆñB“í∞¢&WGW&‚Ä¢∆÷ñ‚6∆74Ê÷S“&F÷ñ‚◊6ñvÊñ‚#‡¢«6V7Fñˆ‚6∆74Ê÷S“&F÷ñ‚◊6ñvÊñÂıˆ6&B"&ñ÷∆&V∆∆VF'ì“&F÷ñ‚◊6ñvÊñ‚◊FóF∆R#‡¢«7‚6∆74Ê÷S“&F÷ñ‚÷'&ÊEı˜6V¬#„ƒ∆Vb&ñ÷ÜñFFV„“'G'VR"Û„¬˜7„‡¢«6∆74Ê÷S“&F÷ñ‚÷∂ñ6∂W"#‰‰Ù‰‰+rDUdTƒı‘TÂBtı$µ54S¬˜‡¢∆ÉñC“&F÷ñ‚◊6ñvÊñ‚◊FóF∆R#ÓâÓã~òûâûâ~ã^òéàéãâNàã.ä>ä>òûã.âì¬ˆÉ‡¢«6∆74Ê÷S“&F÷ñ‚◊6ñvÊñÂıˆñÁG&Ú#ÓâÆãàﬁàÆã^äÆãà~òàNä>ã.ãäæòŒâûã^òûò>àÆòûâ~âNäÆäﬁâÆäÆãNâ~âéãNòŒòä^ãà.òûäﬁäãûä^ò>âûâã.âûà.òûäﬁäãûäRCòàûâÓã.ãòàNä>ã~òéäﬁà~âÓãâ.âûã"òNäòéäã^âÆãàﬁàÆã^àéä>ãNà~äæä>ã~äﬁà.òûäﬁäãûä^ä^ãûààNòûã#¬˜‡¢ƒV◊∆˜ñVUñÂ6ñv‰ñ‚ˆ‰WFÜVÁFñ6FVC◊∂ˆ‰WFÜVÁFñ6FVG“Û‡¢∂W'&˜"bb«6∆74Ê÷S“&F÷ñ‚÷∆W'B"&ˆ∆S“&∆W'B#Á∂W'&˜'”¬˜Á–¢∂66˜VÁG2Ê∆VÊwFÇ‚ÚÄ¢∆Fób6∆74Ê÷S“&F÷ñ‚◊6ñvÊñÂıˆ66˜VÁG2"&ñ÷∆&V√“.òä^ã~äﬁàâÆãàﬁàÆã^äÆãà~òàNä>ã.ãäæò¬#‡¢∂66˜VÁG2Ê÷ÇÜ66˜VÁBí”‚Ä¢∆'WGFˆ‚∂Wì◊∂66˜VÁBÊñG“GóS“&'WGFˆ‚"Fó6&∆VC◊∂'W7ó“ˆ‰6∆ñ6≥◊≤Çí”‚ˆÂ6ñv‰ñ‚Ü66˜VÁBÊñBó”‡¢«7„„∆#Á∂66˜VÁBÊFó7∆îÊ÷W”¬ˆ#„«6÷∆√Á∑&ˆ∆TÊ÷U∂66˜VÁBÁ&ˆ∆U◊”¬˜6÷∆√„¬˜7„‡¢ƒ6ÜWg&ˆ‰∆VgB&ñ÷ÜñFFV„“'G'VR"Û‡¢¬ˆ'WGFˆ„‡¢íó–¢¬ˆFóc‡¢í¢«6∆74Ê÷S“&F÷ñ‚÷V◊Gí÷Ê˜FR#Óä>ãâÆâÆä.ã~âûä.ãâûâ^ãä~â^âûàéä>ãNà~ä.ãà~òNäòéòâæãNâNò>àÆòûà~ã.âûò>âûäÆäã.âÓòä~âNä^òûäﬁäâûã^òì¬˜Á–¢«6∆74Ê÷S“&F÷ñ‚◊6ñvÊñÂıˆfˆ˜B#„ƒ6ó&6∆TÜV«&ñ÷ÜñFFV„“'G'VR"6ó¶S◊≥W“ÛÓâÆãàﬁàÆã^âÓãâ.âûã.òNäòéäÆã.äã.ä>ânò>àÆòûâÆâí7FvñÊräæä>ã~ä“&ˆGV7Fñˆ„¬˜‡¢¬˜6V7Fñˆ„‡¢¬ˆ÷ñ„‡¢ì∞ß–†¶gVÊ7Fñˆ‚˜fW'fñWrÇí∞¢6ˆÁ7B∂FF¬6WDFF““W6U7FFSƒF÷ñ‰˜fW'fñWr¬ÁV∆√‚ÜÁV∆¬ì∞¢6ˆÁ7B∂W'&˜"¬6WDW'&˜%““W6U7FFRÜf«6Rì∞¢W6TVffV7BÇÇí”‚≤fˆñBvWDF÷ñ‰˜fW'fñWrÇíÁFÜV‚á6WDFFíÊ6F6ÇÇÇí”‚6WDW'&˜"áG'VRíì≤“¬µ“ì∞¢&WGW&‚Ä¢«6V7Fñˆ‚6∆74Ê÷S“&F÷ñ‚◊fñWr#‡¢≈vTÜVFñÊrWñV'&˜s“.äã.âÓä>ä~äò>âûòàNä>ã~òéäﬁàr"FóF∆S“.ä~ãâûâûã^òûò>âûâÓã~òûâûâ~ã^òéàéãâNàã.ä2"Ê˜FS“.â^ãä~òä^à.äﬁòéã.âûàéã.àâã.âûà.òûäﬁäãûäRCò>âûòàNä>ã~òéäﬁàrà.òûäﬁäãûä^òäâûãûòâæò~âûà.òûäﬁäãûä^äÆãà~òàNä>ã.ãäæò¬"Û‡¢∂W'&˜"bb«6∆74Ê÷S“&F÷ñ‚÷∆W'B"&ˆ∆S“&∆W'B#Óò.äæä^âNà.òûäﬁäãûä^äã.âÓä>ä~äòNäòéòNâNòí∆'WGFˆ‚GóS“&'WGFˆ‚"ˆ‰6∆ñ6≥◊≤Çí”‚vñÊF˜rÊ∆ˆ6Fñˆ‚Á&V∆ˆBÇó”Óä^äﬁà~äﬁã^ààNä>ãòûàs¬ˆ'WGFˆ„„¬˜Á–¢≤FFbbW'&˜"bb«6∆74Ê÷S“&F÷ñ‚÷ñÊ∆ñÊR÷∆ˆFñÊr"&ˆ∆S“'7FGW2#Óàã>ä^ãà~äﬁòéã.âûà.òûäﬁäãûä^àéã.àâã.âûà.òûäﬁäãûä^(
+c¬˜Á–¢∂FFbb√‡¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷WG&ñ2÷w&ñB#‡¢ƒ÷WG&ñ2∆&V√“.äæâûòûã.â~ã^òéäã^ò>âûä>ãâÆâ¢"f«VS◊∂FFÊ6˜VÁG2ÁvW7“ñ6ˆ„◊¥fñ∆UFWáG“Û‡¢ƒ÷WG&ñ2∆&V√“.ä>ã.ä.àã.ä>òäâûãí"f«VS◊∂FFÊ6˜VÁG2Ê÷VÁTóFV◊7“ñ6ˆ„◊µWFVÁ6ñ«47&˜76VG“Û‡¢ƒ÷WG&ñ2∆&V√“.òâŒä.òâÓä>òéò>âûòàNä>ã~òéäﬁàr"f«VS◊∂FFÊ6˜VÁG2ÁV&∆ó6ÜVD÷VÁTóFV◊7“ñ6ˆ„◊¥∆Vg“Û‡¢ƒ÷WG&ñ2∆&V√“.äã.âÓò>âûàNä^ãàr"f«VS◊∂FFÊ6˜VÁG2Ê÷VFñ76WG7“ñ6ˆ„◊¥ñ÷vW7“Û‡¢¬ˆFóc‡¢∆Fób6∆74Ê÷S“&F÷ñ‚◊ÊV¬F÷ñ‚÷˜fW'fñWr÷Ê˜FR#‡¢∆Fób6∆74Ê÷S“&F÷ñ‚◊ÊV≈ıˆñ6ˆ‚#„≈6ÜñV∆D6ÜV6≤&ñ÷ÜñFFV„“'G'VR"Û„¬ˆFóc‡¢∆Fóc„∆É#Óà.òûäﬁäãûä^â~âNäÆäﬁâ¢òNäòéò>àÆòéä>ã.ä.à~ã.âûä>òûã.âì¬ˆÉ#„«Óäã^äã.â‚∂FFÊ6˜VÁG2ÁVÊFñÊt÷VFñ&WfñWrÁFÙ∆ˆ6∆U7G&ñÊrÇ'FÇ’DÇ"ó“äã.âÓâ~ã^òéä.ãà~ä>äﬁàã.ä>â^ä>ä~àéäÆäﬁâÆäÆãNâ~âéãNòŒòâŒä.òâÓä>òéò.âNä.òàéòûã.à.äﬁà~ä>òûã.âì¬˜„¬ˆFóc‡¢«7‚6∆74Ê÷S“&F÷ñ‚◊&WfñWr÷&FvR#Óä>äﬁâ^ä>ä~àéäÆäﬁâ£¬˜7„‡¢¬ˆFóc‡¢¬ÛÁ–¢¬˜6V7Fñˆ„‡¢ì∞ß–†ßGóRvTG&gB“≤6«Vs¢7G&ñÊs≤∂ñÊC¢'vR"¬&WáW&ñVÊ6R#≤FóF∆S¢7G&ñÊs≤FW67&óFñˆ„¢7G&ñÊs≤&∆ˆ6∑3¢6ˆÁFVÁD&∆ˆ6µµ“”∞†¶gVÊ7Fñˆ‚vW44’2á≤6W76ñˆ‚”¢≤6W76ñˆ„¢F÷ñÂ6W76ñˆ‚“í∞¢6ˆÁ7B∑vW2¬6WEvW5““W6U7FFSƒF÷ñÂvU&V6˜&Eµ”‚Öµ“ì∞¢6ˆÁ7B∂∆ˆFñÊr¬6WD∆ˆFñÊu““W6U7FFRáG'VRì∞¢6ˆÁ7B∂÷VFñ¬6WD÷VFñ““W6U7FFSƒF÷ñ‰÷VFñ&W7ˆÁ6U≤&76WG2%”‚Öµ“ì∞¢6ˆÁ7B∂÷VÁTóFV◊2¬6WD÷VÁTóFV◊5““W6U7FFSƒF÷ñ‰÷VÁU&W7ˆÁ6U≤&óFV◊2%”‚Öµ“ì∞¢6ˆÁ7B∑6V∆V7FVE6«Vr¬6WE6V∆V7FVE6«Vu““W6U7FFRÇ""ì∞¢6ˆÁ7B∂∆ˆ6∆R¬6WD∆ˆ6∆U““W6U7FFS¬'FÇ’DÇ"¬&V‚#‚Ç'FÇ’DÇ"ì∞¢6ˆÁ7B∂G&gDVFóB¬6WDG&gDVFóE““W6U7FFS«≤∂Wì¢7G&ñÊs≤f«VS¢vTG&gB“¬ÁV∆√‚ÜÁV∆¬ì∞¢6ˆÁ7B∂Üó7F˜'ï7FFR¬6WDÜó7F˜'ï7FFU““W6U7FFS«≤∂Wì¢7G&ñÊs≤&Wfó6ñˆÁ3¢vóFVC≈&WGW&ÂGóS«GóVˆbvWDF÷ñÂvU&Wfó6ñˆÁ3„Â≤'&Wfó6ñˆÁ2%“”‚á≤∂Wì¢""¬&Wfó6ñˆÁ3¢µ““ì∞¢6ˆÁ7B∂ÊWt&∆ˆ6µGóR¬6WDÊWt&∆ˆ6µGóU““W6U7FFS¬&ÜVFñÊr"¬'&w&Ç"¬&ñ÷vR"¬&v∆∆W'í"¬&÷VÁR÷ÜñvÜ∆ñváG2"¬&7F#‚Ç'&w&Ç"ì∞¢6ˆÁ7B∂Ê˜Fñ6R¬6WDÊ˜Fñ6U““W6U7FFRÇ""ì∞¢6ˆÁ7B∂W'&˜"¬6WDW'&˜%““W6U7FFRÇ""ì∞¢6ˆÁ7B∂'W7í¬6WD'W7ï““W6U7FFRÜf«6Rì∞¢6ˆÁ7B6V∆V7Fñˆ‰÷FR“W6U&VbÜf«6Rì∞¢6ˆÁ7B6V∆V7FVB“vW2ÊfñÊBÇávRí”‚vRÁ6«Vr””“6V∆V7FVE6«VrbbvRÊ∆ˆ6∆R””“∆ˆ6∆RíÛÚÁV∆√∞¢6ˆÁ7BWÜó7FñÊr“vW2ÊfñÊBÇávRí”‚vRÁ6«Vr””“6V∆V7FVE6«VríÛÚÁV∆√∞¢6ˆÁ7BG&gD∂Wí“6V∆V7FVBÚG∑6V∆V7FVBÁ6«Vw”¢G∑6V∆V7FVBÊ∆ˆ6∆W”¢G∑6V∆V7FVBÁ&Wfó6ñˆÁ”¢G∑6V∆V7FVBÁ7FFW÷¢ÊWs¢G∑6V∆V7FVE6«Vw”¢G∂∆ˆ6∆W”¢G∂WÜó7FñÊsÚÊ∂ñÊBÛÚ'vR'÷∞¢6ˆÁ7BñÊóFñƒG&gB“6V∆V7FV@¢Ú≤6«Vs¢6V∆V7FVBÁ6«Vr¬∂ñÊC¢6V∆V7FVBÊ∂ñÊB¬FóF∆S¢6V∆V7FVBÁFóF∆R¬FW67&óFñˆ„¢6V∆V7FVBÊFW67&óFñˆ‚ÛÚ""¬&∆ˆ6∑3¢6V∆V7FVBÊ&∆ˆ6∑2–¢¢&∆ÊµvTG&gBá6V∆V7FVE6«Vr¬WÜó7FñÊsÚÊ∂ñÊBÛÚ'vR"ì∞¢6ˆÁ7BG&gB“G&gDVFóCÚÊ∂Wí””“G&gD∂WíÚG&gDVFóBÁf«VR¢ñÊóFñƒG&gC∞¢6ˆÁ7B6WDG&gC¢&V7B‰Fó7F6É≈&V7BÂ6WE7FFT7Fñˆ„≈vTG&gC„‚“áWFFRí”‚6WDG&gDVFóBÇÜ7W'&VÁBí”‚á∞¢∂Wì¢G&gD∂Wí¿¢f«VS¢GóVˆbWFFR””“&gVÌ|„≠Ì¢Gß≤⁄Óù∆≠y÷ó∆RFó6&∆VC◊∑W∆ˆD'W7í«¬&ˆˆ∆V‚áW∆ˆEF&vWBó“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚≤6ˆÁ7Bfñ∆W2“≤‚‚‚ÜWfVÁBÁF&vWBÊfñ∆W2ÛÚµ“ï”≤6WEW∆ˆDfñ∆W2Üfñ∆W2ì≤6WE&W&VEW∆ˆBÜÁV∆¬ì≤6WEW∆ˆEF&vWBÜÁV∆¬ì≤6WEW∆ˆE&ˆw&W72Éì≤6WEW∆ˆDW'&˜"Ç""ì≤◊“Û„¬ˆ∆&V√‡¢«6∆74Ê÷S“&F÷ñ‚◊W∆ˆB◊VWVR"&ñ÷∆ófS“'ˆ∆óFR#Á∑W∆ˆDfñ∆W2Ê∆VÊwFÇÚG∑W∆ˆDfñ∆W5≥”ÚÊÊ÷W“+ràNãNärG∑W∆ˆDfñ∆W2Ê∆VÊwFá“òNâ˛ä^ò∆¢.òä^ã~äﬁàòNâNòûäæä^ã.ä.òNâ˛ä^ò¬ä>ãâÆâÆäÆòéà~â~ã^ä^ãòNâ˛ä^òŒòâÓã~òéäﬁò>äæòûò>äÆòéàNã>âÆä>ä>ä.ã.ä.òä.àäã.âÓòNâNòí'”¬˜‡¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊W∆ˆEıˆfñV∆G2#‡¢∆∆&V√„«7„ÓàNã>âÆä>ä>ä.ã.ä.äã.äûã.òNâ~ä#¬˜7„„∆ñÁWB&WVó&VB÷Ñ∆VÊwFÉ◊≥S“f«VS◊∂«EFá“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WD«EFÇÜWfVÁBÁF&vWBÁf«VRó“Û„¬ˆ∆&V√‡¢∆∆&V√„«7„‰VÊv∆ó6Ç«BFWáC¬˜7„„∆ñÁWB&WVó&VB÷Ñ∆VÊwFÉ◊≥S“f«VS◊∂«DVÁ“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WD«DV‚ÜWfVÁBÁF&vWBÁf«VRó“Û„¬ˆ∆&V√‡¢∆∆&V√„«7„ÓâŒãûòûânã~äﬁäÆãNâ~âéãNò¬+rânòûã.â~ä>ã.â£¬˜7„„∆ñÁWB÷Ñ∆VÊwFÉ◊≥#“f«VS◊∑&ñváG4Üˆ∆FW'“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WE&ñváG4Üˆ∆FW"ÜWfVÁBÁF&vWBÁf«VRó“Û„¬ˆ∆&V√‡¢∆∆&V√„«7„Óâ~ã^òéäã.à.äﬁà~äã.â‚+rU$¬äæã.àäãS¬˜7„„∆ñÁWBGóS“'W&¬"f«VS◊∑6˜W&6UW&«“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WE6˜W&6UW&¬ÜWfVÁBÁF&vWBÁf«VRó“Û„¬ˆ∆&V√‡¢∆∆&V¬6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊W∆ˆEı˜vñFR#„«7„Óòâ~âûâ~ã^òéäã.âÓâ~ã^òéäã^â^ã>òäæâûòéà~ò>àÆòûà~ã.âì¬˜7„„«6V∆V7Bf«VS◊∑&W∆6V÷VÁDˆg“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WE&W∆6V÷VÁDˆbÜWfVÁBÁF&vWBÁf«VRó”„∆˜Fñˆ‚f«VS“"#ÓòNäòéòâ~âûâ~ã^òéäã.âÓòâNãNä¬ˆ˜Fñˆ„Á∂76WG2Êfñ«FW"ÇÜ76WBí”‚6V∆V7F&∆T÷VFñÜ76WBíbb76WBÁ&W∆6VD'îñBíÊ÷ÇÜ76WBí”‚∆˜Fñˆ‚∂Wì◊∂76WBÊñG“f«VS◊∂76WBÊñG”Á∂76WBÊñG“+r∂76WBÁ∆6V÷VÁE&VfW&VÊ6W2Ê∆VÊwFá“â^ã>òäæâûòéàs¬ˆ˜Fñˆ„‚ó”¬˜6V∆V7C„¬ˆ∆&V√‡¢∆∆&V¬6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊W∆ˆEı˜vñFR#„«7„Óà.òûäﬁàéã>àãâNäæä>ã~äﬁäæäã.ä.òäæâ^ãéäÆãNâ~âéãNò¬+rânòûã.äãS¬˜7„„«FWáF&V&˜w3◊≥'“÷Ñ∆VÊwFÉ◊≥“f«VS◊∑&ñváG5&W7G&ñ7FñˆÁ7“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WE&ñváG5&W7G&ñ7FñˆÁ2ÜWfVÁBÁF&vWBÁf«VRó“Û„¬ˆ∆&V√‡¢¬ˆFóc‡¢∑&W∆6V÷VÁEF&vWBbb«6∆74Ê÷S“&F÷ñ‚◊W∆ˆB÷Wáó'í#ÓâŒä^â^òéäﬁäæâûòûã.òä~ò~â£¢∑&W∆6V÷VÁEF&vWBÁ∆6V÷VÁE&VfW&VÊ6W2Ê∆VÊwFÇÚ&W∆6V÷VÁEF&vWBÁ∆6V÷VÁE&VfW&VÊ6W2Ê÷ÇÜóFV“í”‚G∂óFV“ÁvU6«VrÛÚ.äæâûòûã.òäâûãí'“+rG∂óFV“ÁGóW“+rG∂óFV“Ê∆ˆ6∆RÛÚ.â~ãéàäã.äûã"'÷íÊ¶ˆñ‚Ç#≤"í¢.ä.ãà~òNäòéäã^â^ã>òäæâûòéà~â~ã^òéäﬁòûã.à~ânãnà~äã.âÓâûã^òí'“‚âŒãûòûàéãâNàã.ä>àéãâ^ä>ä~àéäã.âÓò>äæäòéàòéäﬁâûäÆä^ãâÆâ^ã>òäæâûòéàròä^ãä>ãâÆâÆòàò~âÆòNâ˛ä^òŒòâNãNäòNä~òûò>âûàNä^ãàs¬˜Á–¢∑W∆ˆEF&vWBbb«6∆74Ê÷S“&F÷ñ‚◊W∆ˆB÷Wáó'í#Óòâæòûã.äæäã.ä.äÆòéà~òNâ˛ä^òŒäæäâNäﬁã.ä.ãÇ∂ÊWrFFRáW∆ˆEF&vWBÊWáó&W4BíÁFÙ∆ˆ6∆UFñ÷U7G&ñÊrÇ'FÇ’DÇ"¬≤Fñ÷U¶ˆÊS¢$6ñÙ&Êv∂ˆ≤"“ó“+ràã.ä>äÆòéà~àæòûã>ò>àÆòí6ÜV6∑7V“òâNãNäòâ~òéã.âûãòûâì¬˜Á–¢≤áW∆ˆD'W7í«¬W∆ˆE&ˆw&W72‚íbb«&ˆw&W72&ñ÷∆&V√“.àNä~ã.äàNã~âÆäæâûòûã.àã.ä>äﬁãâæò.äæä^âB"÷É◊≥“f«VS◊∑W∆ˆE&ˆw&W77“ÛÁ–¢∑W∆ˆDW'&˜"bb«6∆74Ê÷S“&F÷ñ‚÷∆W'B"&ˆ∆S“&∆W'B#Á∑W∆ˆDW'&˜'”¬˜Á–¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊W∆ˆEıˆ7FñˆÁ2#„∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚◊&ñ÷'í÷'WGFˆ‚"GóS“'7V&÷óB"Fó6&∆VC◊≤W∆ˆDfñ∆W2Ê∆VÊwFÇ«¬W∆ˆD'W7í«¬«EFÇÁG&ñ“Çí«¬«DV‚ÁG&ñ“Çó”Á∑W∆ˆD'W7íÚ.àã>ä^ãà~äﬁãâæò.äæä^âN(
+b"¢W∆ˆEF&vWBÚ.ä^äﬁà~äÆòéà~ä>ã.ä.àã.ä>âûã^òûäﬁã^ààNä>ãòûàr"¢.äﬁãâæò.äæä^âNòä^ãäÆòéà~â^ä>ä~àÇ'”¬ˆ'WGFˆ„Á≤áW∆ˆD'W7í«¬W∆ˆEF&vWBíbb∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚◊6V6ˆÊF'í÷'WGFˆ‚"GóS“&'WGFˆ‚"ˆ‰6∆ñ6≥◊≤Çí”‚fˆñB6Ê6V≈W∆ˆBÇó”Óä.àòä^ãNàòNâ˛ä^òŒâûã^òì¬ˆ'WGFˆ„Á”¬ˆFóc‡¢¬ˆf˜&”Á–¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊Fˆˆ∆&"#‡¢∆∆&V¬6∆74Ê÷S“&F÷ñ‚◊6V&6Ç#„«7„ÓàNòûâûäæã.äã.â‚òâ~ò~àäæä>ã~äﬁâ~ã^òéäã#¬˜7„„∆ñÁWBGóS“'6V&6Ç"f«VS◊∑VW'ó“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WEVW'íÜWfVÁBÁF&vWBÁf«VRó“∆6VÜˆ∆FW#“.ä>äæãäÆäã.â‚àNã>âÆä>ä>ä.ã.ä"òâ~ò~àäæä>ã~äﬁòäæä^òéà~â~ã^òéäã""Û„¬ˆ∆&V√‡¢∆∆&V√„«7„Óäæää~âNäæäãûòÉ¬˜7„„«6V∆V7B&ñ÷∆&V√“.äæää~âNäæäãûòéäÆã~òéä“"f«VS◊∂6FVv˜'ó“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WD6FVv˜'íÜWfVÁBÁF&vWBÁf«VRó”„∆˜Fñˆ‚f«VS“"#Óâ~ãéàäæää~âNäæäãûòÉ¬ˆ˜Fñˆ„Á∂6FVv˜&ñW2Ê÷ÇÜóFV“í”‚∆˜Fñˆ‚∂Wì◊∂óFV◊“f«VS◊∂óFV◊”Á∂óFV◊”¬ˆ˜Fñˆ„‚ó”¬˜6V∆V7C„¬ˆ∆&V√‡¢∆∆&V¬6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷&6ÜófVB#„∆ñÁWBGóS“&6ÜV6∂&˜Ç"6ÜV6∂VC◊∑6Ü˜t&6ÜófVG“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚≤6ˆÁ7B&6ÜófVB“WfVÁBÁF&vWBÊ6ÜV6∂VC≤6WE6Ü˜t&6ÜófVBÜ&6ÜófVBì≤6WE6V∆V7FVDñBÜÁV∆¬ì≤fˆñB&V∆ˆBÜ&6ÜófVBíÊ6F6ÇÇÇí”‚6WDW'&˜"Ç.ò.äæä^âNâ~ãòâÆã^ä.âûäÆã~òéäﬁòNäòéòNâNòí"íì≤◊“Û‚òäÆâNà~äã.âÓâ~ã^òéòàò~âÆòà.òûã.àNä^ãàs¬ˆ∆&V√‡¢«7„Á∂fñ«FW&VBÊ∆VÊwFá“Ú∂76WG2Ê∆VÊwFá“äã.â„¬˜7„‡¢¬ˆFóc‡¢≤&W7ˆÁ6RbbW'&˜"bb«6∆74Ê÷S“&F÷ñ‚÷ñÊ∆ñÊR÷∆ˆFñÊr"&ˆ∆S“'7FGW2#Óàã>ä^ãà~äﬁòéã.âûâ~ãòâÆã^ä.âûäÆã~òéäﬁ(
+c¬˜Á–¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷w&ñB#Á∂fñ«FW&VBÊ÷ÇÜ76WBí”‚∞¢6ˆÁ7B÷VFñ“÷VFñ'îñBÊvWBÜ76WBÊñBì∞¢&WGW&‚∆'Fñ6∆R6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷6&B"∂Wì◊∂76WBÊñG”‡¢∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷6&Eı˜6V∆V7B"GóS“&'WGFˆ‚"&ñ◊&W76VC◊∂76WBÊñB””“6V∆V7FVDñG“&ñ÷∆&V√◊∂òä^ã~äﬁàäã.â‚G∂76WBÊñG÷“ˆ‰6∆ñ6≥◊≤Çí”‚≤6WE6V∆V7FVDñBÜ76WBÊñBì≤6WDW'&˜"Ç""ì≤◊”‡¢∂÷VFñÚ≈&W7ˆÁ6ófUÜ˜FÚ76WC◊∂÷VFñ“∆ˆ6∆S“'FÇ"ñ÷vT6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷6&Eıˆñ÷vR"6ó¶W3“"Ü÷Ç◊vñGFÉ¢sÇíìgr¬3gr"Û‚¢76WBÊFW&ófFófT6˜VÁB‚Ú∆ñ÷r6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷6&Eıˆñ÷vR"7&3◊∂F÷ñ‰÷VFñ&WfñWuW&¬Ü76WBÊñBó“«C◊∂76WBÊ«B«¬76WBÁ6˜W&6Tfñ∆VÊ÷R«¬.äã.âÓâ~ã^òéä>äﬁâ^ä>ä~àÇ'“Û‚¢«7‚6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷6&Eı˜∆6VÜˆ∆FW"#Á∂76WBÊñG”¬˜7„Á–¢¬ˆ'WGFˆ„‡¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷6&Eıˆ&ˆGí#„∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷6&EıˆñB#„∆#Á∂76WBÊñG”¬ˆ#„«7„Á∂76WBÊ∆ˆ6ƒFWfV∆˜÷VÁD&˜fVBÚ.äﬁâûãéäãâ^ãNäÆã>äæä>ãâÆâÓãâ.âûã.ò>âûòàNä>ã~òéäﬁàr"¢76WBÁ&ñváG57FFR””“'&V¶V7FVB"Ú.âæà˛ãNòäÆâéòä^òûär"¢.ä>äﬁâ^ä>ä~àéäÆãNâ~âéãNò¬'”¬˜7„„¬ˆFóc„«Á∂76WBÊ«BÛÚ.ä.ãà~òNäòéäã^àNã>âÆä>ä>ä.ã.ä"'”¬˜„∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊Fw2#„«7„Á∂76WBÊ6FVv˜'ó”¬˜7„Á∂76WBÁFw2Ê÷ÇáFrí”‚«7‚∂Wì◊∑Fw”Á∑Fw”¬˜7„‚ó”¬ˆFóc„∆F√„∆Fóc„∆GCÓâ^òûâûàûâÆãâ¢+róÜV«3¬ˆGC„∆FCÁ∂76WBÁvñGFÇbb76WBÊÜVñváBÚG∂76WBÁvñGFá“9rG∂76WBÊÜVñváG÷¢.òNäòéâ~ä>ã.â¢'”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓòä~ò~â¢FW&ófFófW3¬ˆGC„∆FCÁ∂76WBÊFW&ófFófT6˜VÁG“+r≤Ü76WBÊFW&ófFófT'óFW2Ú#BíÁFÙfóÜVBÉó“¥#¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓäÆãNâ~âéãNòŒò>àÆòûòàÆãNà~âÓã.â>ãNàÆä.ò√¬ˆGC„∆FCÁ∂76WBÁ&ñváG57FFR””“&&˜fVB"Ú.âŒòéã.âûàã.ä>â^ä>ä~àÇ"¢.ä>äﬁâ^ä>ä~àÇ'”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓâŒãûòûânã~äﬁäÆãNâ~âéãNò√¬ˆGC„∆FCÁ∂76WBÁ&ñváG4Üˆ∆FW"ÛÚ.òNäòéä>ãâÆãÇ'”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓòâ~âûâ~ã^òéäã.â„¬ˆGC„∆FCÁ∂76WBÁ&W∆6V÷VÁDˆdñBÛÚ76WBÁ&W∆6VD'îñBÛÚ.òNäòéäãR'”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓâ^ä>ä~àéäÆânã.âûâ~ã^òÉ¬ˆGC„∆FCÁ∑&WfñWt∆&V¬Ü76WBÁfVÁVU&WfñWró”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓâ^ä>ä~àéâÆãéàNàNäS¬ˆGC„∆FCÁ∑&WfñWt∆&V¬Ü76WBÁV˜∆U&WfñWró”¬ˆFC„¬ˆFóc„¬ˆF√Á∂76WBÁ6˜W&6UW&¬bb∆á&Vc◊∂76WBÁ6˜W&6UW&«“F&vWC“%ˆ&∆Ê≤"&V√“&Ê˜&VfW'&W"#ÓòâæãNâNâ~ã^òéäã.à.äﬁà~äã.â„¬ˆÁ”¬ˆFóc‡¢¬ˆ'Fñ6∆S„∞¢“ó”¬ˆFóc‡¢∑6V∆V7FVBbb«6V7Fñˆ‚6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷FWFñ¬"&ñ÷∆&V∆∆VF'ì“&F÷ñ‚÷÷VFñ÷FWFñ¬◊FóF∆R#‡¢∆ÜVFW#„∆Fóc„«6∆74Ê÷S“&F÷ñ‚÷∂ñ6∂W"#Óä>ã.ä.ä^ãòäﬁã^ä.âNäã.â‚+r&Wfó6ñˆ‚∑6V∆V7FVBÁ&Wfó6ñˆÁ”¬˜„∆É"ñC“&F÷ñ‚÷÷VFñ÷FWFñ¬◊FóF∆R#Á∑6V∆V7FVBÊñG“+r∑6V∆V7FVBÊ6FVv˜'ó”¬ˆÉ#„¬ˆFóc„«7‚6∆74Ê÷S“&F÷ñ‚◊7FFR#Á∑6V∆V7FVBÊ&6ÜófVBÚ.òàò~âÆòà.òûã.àNä^ãàr"¢6V∆V7FVBÁV&∆ñ6FñˆÂ7FGW2””“&&˜fVB"Ú.äﬁâûãéäãâ^ãNä>òûã.âí"¢.ä>äﬁòàéòûã.à.äﬁà~ä>òûã.âí'”¬˜7„„¬ˆÜVFW#‡¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷FWFñ≈ıˆ∆ñ˜WB#‡¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷FWFñ≈ı˜&WfñWr#Á∂÷VFñ'îñBÊvWBá6V∆V7FVBÊñBíÚ≈&W7ˆÁ6ófUÜ˜FÚ76WC◊∂÷VFñ'îñBÊvWBá6V∆V7FVBÊñBó“∆ˆ6∆S◊∂∆ˆ6∆R””“'FÇ’DÇ"Ú'FÇ"¢&V‚'“«C◊∂«B«¬Ü∆ˆ6∆R””“'FÇ’DÇ"Ú.ä.ãà~òNäòéäã^àNã>âÆä>ä>ä.ã.ä""¢$ÊÚ«BFWáBñWB"ó“fˆ6≈ˆñÁC◊∑≤FW6∑F˜¢fˆ6¬¬÷ˆ&ñ∆S¢÷VFñ'îñBÊvWBá6V∆V7FVBÊñBìÚÊfˆ6≈ˆñÁBÊ÷ˆ&ñ∆RÛÚÁV∆¬◊“6ó¶W3“"Ü÷Ç◊vñGFÉ¢ÉÇíìgr¬Cgr"Û‚¢6V∆V7FVBÊFW&ófFófT6˜VÁB‚Ú∆ñ÷r7&3◊∂F÷ñ‰÷VFñ&WfñWuW&¬á6V∆V7FVBÊñBó“«C◊∂«B«¬6V∆V7FVBÁ6˜W&6Tfñ∆VÊ÷R«¬.äã.âÓâ~ã^òéä>äﬁâ^ä>ä~àÇ'“Û‚¢«Á∑6V∆V7FVBÁ6˜W&6Tfñ∆VÊ÷RÛÚ6V∆V7FVBÊñG“+ràã>ä^ãà~äÆòéà~òNâ˛ä^ò√¬˜Á”¬ˆFóc‡¢∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷FWFñ≈ıˆ&ˆGí#‡¢∆f˜&“6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷VFóB"ˆÂ7V&÷óC◊≤ÜWfVÁBí”‚fˆñB6fT÷WFFFÜWfVÁBó”‡¢∆∆&V√„«7„Óäã.äûã"«BFWáC¬˜7„„«6V∆V7Bf«VS◊∂∆ˆ6∆W“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WD∆ˆ6∆RÜWfVÁBÁF&vWBÁf«VR2'FÇ’DÇ"¬&V‚"ó”„∆˜Fñˆ‚f«VS“'FÇ’DÇ#ÓòNâ~ä"+rFÇ’DÉ¬ˆ˜Fñˆ„„∆˜Fñˆ‚f«VS“&V‚#‰VÊv∆ó6Ç+rV„¬ˆ˜Fñˆ„„¬˜6V∆V7C„¬ˆ∆&V√‡¢∆∆&V√„«7„ÓàNã>âÆä>ä>ä.ã.ä.äã.â„¬˜7„„«FWáF&V&WVó&VB÷Ñ∆VÊwFÉ◊≥S“&˜w3◊≥7“f«VS◊∂«G“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WD÷WFFFVFóBá≤‚‚Ê÷WFFF¬«C¢WfVÁBÁF&vWBÁf«VR“ó“Û„¬ˆ∆&V√‡¢∆∆&V√„«7„ÓâŒãûòûânã~äﬁäÆãNâ~âéãNò¬+räæã.àâ~ä>ã.â£¬˜7„„∆ñÁWB÷Ñ∆VÊwFÉ◊≥#“f«VS◊∑&ñváG2ÊÜˆ∆FW'“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WE&ñváG4VFóBá≤‚‚Á&ñváG2¬Üˆ∆FW#¢WfVÁBÁF&vWBÁf«VR“ó“Û„¬ˆ∆&V√‡¢∆∆&V√„«7„Óâ~ã^òéäã.à.äﬁà~äã.â‚+rU$¬äæã.àäãS¬˜7„„∆ñÁWBGóS“'W&¬"f«VS◊∑&ñváG2Á6˜W&6UW&«“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WE&ñváG4VFóBá≤‚‚Á&ñváG2¬6˜W&6UW&√¢WfVÁBÁF&vWBÁf«VR“ó“Û„¬ˆ∆&V√‡¢∆∆&V√„«7„Óà.òûäﬁàéã>àãâNäæä>ã~äﬁäæäã.ä.òäæâ^ãéäÆãNâ~âéãNò√¬˜7„„«FWáF&V÷Ñ∆VÊwFÉ◊≥“&˜w3◊≥'“f«VS◊∑&ñváG2Á&W7G&ñ7FñˆÁ7“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WE&ñváG4VFóBá≤‚‚Á&ñváG2¬&W7G&ñ7FñˆÁ3¢WfVÁBÁF&vWBÁf«VR“ó“Û„¬ˆ∆&V√‡¢∆Fób6∆74Ê÷S“&F÷ñ‚÷fˆ6¬÷6ˆÁG&ˆ«2#„∆É3ÓàéãéâNò.â˛àãäÆäã.â‚+rFW6∑F˜&WfñWs¬ˆÉ3„∆∆&V√„«7„Óòâûä~âûäﬁâí+r¥÷FÇÁ&˜VÊBÜfˆ6¬ÁÇ¢ó“S¬˜7„„∆ñÁWBGóS“'&ÊvR"÷ñ„“#"÷É“#"7FW“#„"f«VS◊∂fˆ6¬Áá“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WD÷WFFFVFóBá≤‚‚Ê÷WFFF¬fˆ6√¢≤‚‚Êfˆ6¬¬É¢ÁV÷&W"ÜWfVÁBÁF&vWBÁf«VRí““ó“Û„¬ˆ∆&V√„∆∆&V√„«7„Óòâûä~â^ãòûàr+r¥÷FÇÁ&˜VÊBÜfˆ6¬Áí¢ó“S¬˜7„„∆ñÁWBGóS“'&ÊvR"÷ñ„“#"÷É“#"7FW“#„"f«VS◊∂fˆ6¬Áó“ˆ‰6ÜÊvS◊≤ÜWfVÁBí”‚6WD÷WFFFVFóBá≤‚‚Ê÷WFFF¬fˆ6√¢≤‚‚Êfˆ6¬¬ì¢ÁV÷&W"ÜWfVÁBÁF&vWBÁf«VRí““ó“Û„¬ˆ∆&V√„¬ˆFóc‡¢∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚◊&ñ÷'í÷'WGFˆ‚"GóS“'7V&÷óB"Fó6&∆VC◊≤6Âw&óFR«¬'W7ó”Á∂'W7íÚ.àã>ä^ãà~âÆãâûâ~ãnà(
+b"¢.âÆãâûâ~ãnààNã>âÆä>ä>ä.ã.ä.òä^ãàéãéâNò.â˛àãä¢'”¬ˆ'WGFˆ„‡¢¬ˆf˜&”‡¢∆F¬6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊&ñváG2#„∆Fóc„∆GCÓäÆânã.âûãäÆãNâ~âéãNò√¬ˆGC„∆FCÁ∑6V∆V7FVBÁ&ñváG57FFW“+r∑6V∆V7FVBÊ6ˆ÷÷W&6ñ≈7FGW7”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓà.òûäﬁàéã>àãâNòàûâÓã.ãäã.â„¬ˆGC„∆FCÁ∑6V∆V7FVBÁ&ñváG5&W7G&ñ7FñˆÁ2ÛÚ.òNäòéäã^à.òûäﬁàéã>àãâNòàûâÓã.ãò>âí÷ÊñfW7B'”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓàã.ä>â^ä>ä~àéä~ãâûâ~ã^òéò>âûòäæä^òéà~òâNãNä¬ˆGC„∆FCÁ∑6V∆V7FVBÁV&∆ñ6Fñˆ‰FFU7FGW2ÛÚ.òNäòéäã^à.òûäﬁäãûäR'”¬ˆFC„¬ˆFóc„∆Fóc„∆GCÓàã.ä>äﬁòûã.à~äﬁãNà~â^ã>òäæâûòéàs¬ˆGC„∆FCÁ∑6V∆V7FVBÁ∆6V÷VÁE&VfW&VÊ6W2Ê∆VÊwFÇÚ6V∆V7FVBÁ∆6V÷VÁE&VfW&VÊ6W2Ê÷ÇÜóFV“í”‚G∂óFV“ÁvU6«Vw“+rG∂óFV“ÁGóW“+rG∂óFV“Ê∆ˆ6∆W÷íÊ¶ˆñ‚Ç#≤"í¢.ä.ãà~òNäòéäã^â^ã>òäæâûòéà~ò>âûäæâûòûã"4’2'”¬ˆFC„¬ˆFóc„¬ˆF√‡¢∑6V∆V7FVBÁ6˜W&6Tfñ∆VÊ÷Rbb«6∆74Ê÷S“&F÷ñ‚◊W∆ˆB÷Wáó'í#ÓòNâ˛ä^òŒâ^òûâûàûâÆãâÆäÆòéä~âûâ^ãäs¢∑6V∆V7FVBÁ6˜W&6Tfñ∆VÊ÷W“+ràã.ä>òâŒä.òâÓä>òéàéã.à÷VFñ7GVFñÚò>àÆòíFW&ófFófRòâ~òéã.âûãòûâì¬˜Á–¢∑6V∆V7FVBÁ6˜W&6U∆Ff˜&“””“&'&˜w6W"◊W∆ˆB"bb6V∆V7FVBÁ&ñváG57FFR””“'&WfñWr"bb6V∆V7FVBÊFW&ófFófT6˜VÁB‚bb∆Fób6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊W∆ˆEıˆ7FñˆÁ2#„∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚◊&ñ÷'í÷'WGFˆ‚"GóS“&'WGFˆ‚"Fó6&∆VC◊≤6Â&WfñWr«¬'W7ó“ˆ‰6∆ñ6≥◊≤Çí”‚fˆñB&WfñWu6V∆V7FVBÇ&&˜fR÷∆ˆ6¬"ó”Óäﬁâûãéäãâ^ãNäã.âÓäÆã>äæä>ãâÆâÓãâ.âûã.ò>âûòàNä>ã~òéäﬁàs¬ˆ'WGFˆ„„∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚◊6V6ˆÊF'í÷'WGFˆ‚"GóS“&'WGFˆ‚"Fó6&∆VC◊≤6Â&WfñWr«¬'W7ó“ˆ‰6∆ñ6≥◊≤Çí”‚fˆñB&WfñWu6V∆V7FVBÇ'&V¶V7B"ó”Óâæà˛ãNòäÆâéäã.â„¬ˆ'WGFˆ„„¬ˆFócÁ–¢∆'WGFˆ‚6∆74Ê÷S“&F÷ñ‚◊6V6ˆÊF'í÷'WGFˆ‚"GóS“&'WGFˆ‚"ˆ‰6∆ñ6≥◊≤Çí”‚fˆñBFˆvv∆T&6ÜófRÇó“Fó6&∆VC◊≤6Âw&óFR«¬'W7ó”Á∑6V∆V7FVBÊ&6ÜófVBÚ.àãûòûàNã~âûàéã.ààNä^ãàr"¢.òàò~âÆòà.òûã.àNä^ãà~òâÆâÆòNäòéä^âÆòNâ˛ä^ò¬'”¬ˆ'WGFˆ„‡¢∑6V∆V7FVBÁ6˜W&6UW&¬bb∆6∆74Ê÷S“&F÷ñ‚÷÷VFñ◊6˜W&6R"á&Vc◊∑6V∆V7FVBÁ6˜W&6UW&«“F&vWC“%ˆ&∆Ê≤"&V√“&Ê˜&VfW'&W"#ÓòâæãNâNò.âÓäÆâ^òŒâ^òûâûâ~ã.à~òä^ãàã.ä>ä>ãâÆãéâ~ã^òéäã#¬ˆÁ–¢¬ˆFóc‡¢¬ˆFóc‡¢¬˜6V7Fñˆ„Á–¢≤fñ«FW&VBÊ∆VÊwFÇbb&W7ˆÁ6Rbb«6∆74Ê÷S“&F÷ñ‚÷V◊Gí÷Ê˜FR#ÓòNäòéâÓâÆäã.âÓâ^ã.äâ^ãä~àä>äﬁà~âûã^òì¬˜Á–¢«6∆74Ê÷S“&F÷ñ‚÷÷VFñ÷fˆ˜FÊ˜FR#Óäã.âÓò>äæäòéàéãòNäòéòäÆâNà~âÆâûòä~ò~âÆòNàæâ^òŒàéâûàä~òéã.âŒãûòûäã^äÆãNâ~âéãNòŒâ^ä>ä~àéäÆãNâ~âéãNòŒòä^ãäﬁâûãéäãâ^ãBFW&ófFófRäÆã>äæä>ãâÆâÓãâ.âûã.ò>âûòàNä>ã~òéäﬁàràã.ä>äﬁâûãéäãâ^ãNâûã^òûòNäòéò>àÆòéàã.ä>ä.äﬁää>ãâÆàéã.àòàéòûã.à.äﬁà~ä>òûã.âì¬˜‡¢¬˜6V7Fñˆ„‡¢ì∞ß–†¶gVÊ7Fñˆ‚VÊfñ∆&∆U6V7Fñˆ‚á≤6V7Fñˆ‚”¢≤6V7Fñˆ„¢6V7Fñˆ‚“í∞¢&WGW&‚«6V7Fñˆ‚6∆74Ê÷S“&F÷ñ‚◊fñWr#„≈vTÜVFñÊrWñV'&˜s“.ä.ãà~òNäòéòâæãNâNò>àÆòûà~ã.âí"FóF∆S◊∑6V7FñˆÁ“Ê˜FS“.äÆòéä~âûâûã^òûàéãòäÆâNà~òäã~òéäﬁäãRv˜&∂f∆˜ròä^ãäÆãNâ~âéãNòŒâ~ã^òéâ^ä>ä~àéäÆäﬁâÆòNâNòûàNä>âÆânòûä~âí"Û„∆Fób6∆74Ê÷S“&F÷ñ‚◊ÊV¬F÷ñ‚◊VÊfñ∆&∆R#„ƒ6ó&6∆TÜV«&ñ÷ÜñFFV„“'G'VR"Û„«Óä.ãà~òNäòéäã^à.òûäﬁäãûä^äæä>ã~äﬁàã.ä>âNã>òâûãNâûàã.ä>àéä>ãNà~ò>âûäÆòéä~âûâûã^òì¬˜„«7„ÓòNäòéäã^â^ãä~òä^à.àéã>ä^äﬁà~äæä>ã~äﬁâæãéòéäâ~ã^òéâ~ã>ò>äæòûòà.òûã.ò>àéä~òéã.ä>ã.ä.àã.ä>äÆã>òä>ò~àÉ¬˜7„„¬ˆFóc„¬˜6V7Fñˆ„„∞ß–†¶gVÊ7Fñˆ‚&W7G&ñ7FVE6V7Fñˆ‚á≤Ê÷R”¢≤Ê÷S¢7G&ñÊr“í∞¢&WGW&‚«6V7Fñˆ‚6∆74Ê÷S“&F÷ñ‚◊fñWr#„≈vTÜVFñÊrWñV'&˜s“.â^òûäﬁà~äã^äÆãNâ~âéãNòŒòâÓãNòéäòâ^ãNä"FóF∆S◊∂Ê÷W“Ê˜FS“.âÆãàﬁàÆã^âûã^òûòNäòéäã^äÆãNâ~âéãNòŒâNãûà.òûäﬁäãûä^ò>âûäÆòéä~âûâûã^òí"Û„«6∆74Ê÷S“&F÷ñ‚÷∆W'B"&ˆ∆S“&∆W'B#Óàã.ä>òà.òûã.ânãnà~ânãûàâæà˛ãNòäÆâéò.âNä.àã.ä>â^ä>ä~àéäÆäﬁâÆäÆãNâ~âéãNòŒâﬁãòéà~òàæãNä>òŒâ˛òä~äﬁä>ò√¬˜„¬˜6V7Fñˆ„„∞ß–†¶gVÊ7Fñˆ‚vTÜVFñÊrá≤WñV'&˜r¬FóF∆R¬Ê˜FR”¢≤WñV'&˜s¢7G&ñÊs≤FóF∆S¢7G&ñÊs≤Ê˜FS¢7G&ñÊr“í∞¢&WGW&‚∆ÜVFW"6∆74Ê÷S“&F÷ñ‚◊vR÷ÜVFñÊr#„«6∆74Ê÷S“&F÷ñ‚÷∂ñ6∂W"#Á∂WñV'&˜w”¬˜„∆ÉÁ∑FóF∆W”¬ˆÉ„«Á∂Ê˜FW”¬˜„¬ˆÜVFW#„∞ß–†¶gVÊ7Fñˆ‚7FFT&FvRá≤7FFR”¢≤7FFS¢7G&ñÊr“í∞¢6ˆÁ7B∆&V«3¢&V6˜&C«7G&ñÊr¬7G&ñÊs‚“≤G&gC¢.ä>òéã.àr"¬&WfñWs¢.ä>äﬁâ^ä>ä~àÇ"¬&˜fVC¢.äﬁâûãéäãâ^ãNòä^òûär"¬V&∆ó6ÜVC¢.òâŒä.òâÓä>òÇ"¬&6ÜófVC¢.òàò~âÆòà.òûã.àNä^ãàr"¬VÁV&∆ó6ÜVC¢.ä.ãà~òNäòéòâŒä.òâÓä>òÇ"”∞¢&WGW&‚«7‚6∆74Ê÷S◊∂F÷ñ‚◊7FFRF÷ñ‚◊7FFR““G∑7FFW÷”Á∂∆&V«5∑7FFU“ÛÚ7FFW”¬˜7„„∞ß–†¶gVÊ7Fñˆ‚6‚á6W76ñˆ„¢F÷ñÂ6W76ñˆ‚¬6&ñ∆óGì¢7G&ñÊrí∞¢&WGW&‚6W76ñˆ‚Ê6&ñ∆óFñW2ÊñÊ6«VFW2Ç"¢"í«¬6W76ñˆ‚Ê6&ñ∆óFñW2ÊñÊ6«VFW2Ü6&ñ∆óGíì∞ß–†¶gVÊ7Fñˆ‚6V∆V7F&∆T÷VFñÜ76WC¢F÷ñ‰÷VFñ&W7ˆÁ6U≤&76WG2%’∂ÁV÷&W%“í∞¢&WGW&‚76WBÊ&6ÜófVBbb76WBÁ&ñváG57FFR””“&&˜fVB"bbÜ76WBÊ∆ˆ6ƒFWfV∆˜÷VÁD&˜fVB«¬76WBÁV&∆ñ6FñˆÂ7FGW2””“&&˜fVB"ì∞ß–†¶6ˆÁ7B&ˆ∆TÊ÷S¢&V6˜&CƒF÷ñÂ6W76ñˆÂ≤'W6W"%’≤'&ˆ∆R%“¬7G&ñÊs‚“≤˜vÊW#¢.òàéòûã.à.äﬁàr+räÆãà~òàNä>ã.ãäæò¬"¬÷ÊvW#¢.âŒãûòûàéãâNàã.ä2+räÆãà~òàNä>ã.ãäæò¬"¬÷&∂WFñÊs¢.àã.ä>â^ä^ã.âB+räÆãà~òàNä>ã.ãäæò¬"¬7Ffc¢.âÓâûãàà~ã.âí+räÆãà~òàNä>ã.ãäæò¬"”∞†¶gVÊ7Fñˆ‚&∆Ê¥G&gBÜ6FVv˜'îñB“""í∞¢&WGW&‚∞¢6«Vs¢""¿¢6FVv˜'îñB¿¢&ñ6S¢""¿¢&W&FñˆÂ7FFñˆ„¢ÁV∆¬2&fˆˆB"¬&&WfW&vR"¬ÁV∆¬¿¢fñ∆&∆S¢G'VR¿¢6ˆ∆D˜WC¢f«6R¿¢ñ÷vTñC¢""¿¢G&Á6∆FñˆÁ3¢∞¢≤∆ˆ6∆S¢'FÇ’DÇ"26ˆÁ7B¬Ê÷S¢""¬FW67&óFñˆ„¢""¬∆∆W&vV‰Ê˜FS¢""“¿¢≤∆ˆ6∆S¢&V‚"26ˆÁ7B¬Ê÷S¢""¬FW67&óFñˆ„¢""¬∆∆W&vV‰Ê˜FS¢""“¿¢“¿¢”∞ß–†¶gVÊ7Fñˆ‚&∆ÊµvTG&gBá6«Vr“""¬∂ñÊC¢'vR"¬&WáW&ñVÊ6R"“'vR"ì¢vTG&gB∞¢&WGW&‚≤6«Vr¬∂ñÊB¬FóF∆S¢""¬FW67&óFñˆ„¢""¬&∆ˆ6∑3¢µ“”∞ß–†¶gVÊ7Fñˆ‚WFFUG&Á6∆Fñˆ„≈BWáFVÊG2&WGW&ÂGóS«GóVˆb&∆Ê¥G&gC„‚Ä¢6WDG&gC¢&V7B‰Fó7F6É≈&V7BÂ6WE7FFT7Fñˆ„≈C„‚¿¢G&gC¢B¿¢ñÊFWÉ¢ÁV÷&W"¿¢fñV∆C¢&Ê÷R"¬&FW67&óFñˆ‚"¬&∆∆W&vV‰Ê˜FR"¿¢f«VS¢7G&ñÊr¿¢í∞¢6WDG&gBá≤‚‚ÊG&gB¬G&Á6∆FñˆÁ3¢G&gBÁG&Á6∆FñˆÁ2Ê÷ÇáG&Á6∆Fñˆ‚¬6∆˜Bí”‚6∆˜B””“ñÊFWÇÚ≤‚‚ÁG&Á6∆Fñˆ‚¬∂fñV∆E”¢f«VR“¢G&Á6∆Fñˆ‚í“ì∞ß–†¶gVÊ7Fñˆ‚&WfñWt∆&V¬áFWáC¢7G&ñÊrí∞¢ñbÇ˜VÊ6W'FñÁ«VÁfW&ñfñVBˆíÁFW7BáFWáBí«¬FWáBÊñÊ6«VFW2Ç%TÂdU$îdîTB"íí&WGW&‚.ä.ãà~òNäòéä.ã~âûä.ãâí#∞¢ñbÇˆÊÚfó6ñ&∆W∆Ê˜BWfñFVÁBˆíÁFW7BáFWáBíí&WGW&‚.â^ä>ä~àéòä^òûär#∞¢&WGW&‚FWáC∞ß–

@@ -31,6 +31,9 @@ authApi.get("/dev/accounts", async (context) => {
     SELECT id, display_name AS displayName, role
     FROM users
     WHERE status = 'active' AND auth_provider = 'development'
+      AND NOT EXISTS (SELECT 1 FROM employee_records employee
+        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+        WHERE employee.user_id = users.id)
     ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 WHEN 'marketing' THEN 2 ELSE 3 END
   `).all();
   const accounts = z.array(DevelopmentAccountSchema).safeParse(result.results);
@@ -55,6 +58,9 @@ authApi.post("/dev/session", async (context) => {
     SELECT id, email, display_name AS displayName, role
     FROM users
     WHERE id = ? AND status = 'active' AND auth_provider = 'development'
+      AND NOT EXISTS (SELECT 1 FROM employee_records employee
+        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+        WHERE employee.user_id = users.id)
   `).bind(input.data.userId).first<Actor["user"]>();
   if (!account) return apiFailure(context, "UNAUTHORIZED", "The development account is unavailable.", 401);
 
@@ -112,6 +118,14 @@ export async function getActor(context: RequestContext): Promise<Actor | null> {
       AND s.issued_at > ?
       AND COALESCE(s.last_seen_at, s.issued_at) > ?
       AND u.status = 'active' AND u.auth_provider = 'development'
+      AND NOT EXISTS (SELECT 1 FROM employee_records employee
+        WHERE employee.user_id = u.id AND employee.employment_status IN ('resigned', 'suspended'))
+      AND (s.auth_method = 'employee_pin' OR NOT EXISTS (SELECT 1 FROM employee_records employee
+        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+        WHERE employee.user_id = u.id))
+      AND (s.auth_method <> 'employee_pin' OR EXISTS (SELECT 1 FROM employee_records employee
+        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+        WHERE employee.user_id = u.id AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL))
     LIMIT 1
   `).bind(tokenHash, new Date().toISOString(), new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
     new Date(Date.now() - sessionIdleSeconds * 1000).toISOString())
@@ -150,7 +164,7 @@ export function isLocalDevelopment(context: RequestContext) {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
 }
 
-function sameOrigin(context: RequestContext) {
+export function sameOrigin(context: RequestContext) {
   return context.req.header("origin") === new URL(context.req.url).origin;
 }
 
@@ -158,7 +172,7 @@ function serviceUnavailable(context: RequestContext) {
   return apiFailure(context, "SERVICE_UNAVAILABLE", "The local development identity store is unavailable.", 503);
 }
 
-async function sessionProfile(db: D1Database, account: Actor["user"], csrfToken: string) {
+export async function sessionProfile(db: D1Database, account: Actor["user"], csrfToken: string) {
   const capabilities = await sessionCapabilities(db, account);
   return AdminSessionSchema.parse({ user: account, csrfToken, capabilities });
 }
@@ -177,17 +191,17 @@ async function sessionCapabilities(db: D1Database, account: Actor["user"]) {
   return [...new Set([...result.results.map(({ capability }) => capability), ...(employee ? operationalCapabilities[employee.classification] : [])])];
 }
 
-function randomToken() {
+export function randomToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function digest(value: string) {
+export async function digest(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function sessionCookie(value: string, requestUrl: string, maxAge: number) {
+export function sessionCookie(value: string, requestUrl: string, maxAge: number) {
   const url = new URL(requestUrl);
   return `${cookieName}=${value}; Path=/api/v1; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${url.protocol === "https:" ? "; Secure" : ""}`;
 }
