@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.26
+Document version: 0.2.27
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -21,7 +21,7 @@ Specification baseline: 0.1.0 (immutable)
 
 ## Active execution order
 
-The registry contains 71 task IDs. CLOUD-001, PRIV-001 and QA-005 remain in progress. RMS-01 is queued for milestone 0.10.0 after the clean cloud baseline. Hosted engineering and frozen-baseline runs 46251452133 and 46251452109 passed on the current `develop` checkpoint `b7067a03b6e31d7aa54555d2cb60d87b135643ba`. See the [current checkpoint](docs/handover/CURRENT_CHECKPOINT.md).
+The fetched remote registry contains 71 task IDs; CLOUD-001, PRIV-001 and QA-005 remain in progress. PR #2 merged at `f9547f6143112c5425b993758506324b5a6bddb6`; engineering/recovery and baseline jobs passed, while staging deployment failed closed on missing GitHub Environment values before any remote mutation. PR #3 was merged as `4df8f93bcb091b990b8d466ea84380cb3b55031f` after all push/PR quality and baseline checks passed. No RMS implementation changes are made until the actual local integration branch is published and reviewed. See [current checkpoint](docs/handover/CURRENT_CHECKPOINT.md).
 
 ## Current evidence and owner gates
 
@@ -36,8 +36,8 @@ The registry contains 71 task IDs. CLOUD-001, PRIV-001 and QA-005 remain in prog
 - BI-001 privacy-conscious analytics completed at `bab6dc446c1f1d46167ca57c8865a6b717c1cc28`: allowlisted engagement events, path-only routes, bounded client timestamps, UUID deduplication, global minute throttling, daily 90-day pruning and server-classified campaign/QR opens. Operational reservations, arrivals and redemptions remain sourced from their validated domain records, never client event names.
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
 - GitHub merged PR #1 into `develop`. Earlier synchronization and history evidence remains in the machine-readable registry and BLK-010.
-- Next cloud work is to review the staging Preview PR, confirm the published environment settings and observe the post-merge staging run. PRIV-001 depends on owner/legal approval, and QA-005 still requires privacy and independent staging security qualification.
-- The next RMS engineering task is RMS-01. Start with stable employee identity, atomic per-prefix allocation, retained activated IDs and owner-scoped role capabilities. See the [v0.2.0 engineering summary](docs/specification/0.2.0/README.md).
+- Next cloud work is to add/confirm staging Environment secret names and rerun the guarded staging deploy; the actual egress allow/deny test is complete. The published environment setup/start metadata still requires verification. PRIV-001 depends on owner/legal approval, and QA-005 still requires privacy and independent staging security qualification.
+- RMS-01 is planned in the published 71-task registry. The synchronization directive reports an existing local implementation and migrations 0024–0034, but that branch is not yet available in GitHub. Fetch and review its actual source before reconciling task status or continuing implementation. See the [v0.2.0 engineering summary](docs/specification/0.2.0/README.md).
 
 ## Phase 6 release qualification
 

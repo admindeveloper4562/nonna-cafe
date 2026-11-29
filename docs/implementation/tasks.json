@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.26",
+  "registryVersion": "0.2.27",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.9.0",
   "specificationBaseline": "0.1.0",
@@ -1672,7 +1672,12 @@
         "The private Git bundle is retained with mode 0600 and verified SHA-256 bee8c634633caa6913769b116ebcaa79d2b89f6d6e4ddce7c348c995d8ce125f. Hosted CI is now verified; actual Codex Cloud acceptance remains unverified.",
         "GitHub app identity and admin/write access were verified. The source trees for local commits 451b801451600a45a5da4337a0f7ed7703ae17ae and 22164048dc1868a73a89736faabee25de9fa6f2a were mirrored to the public feature branch as remote commits 59610b45299cfc3aefebfd79e554a9d465f5f5df and 2a53625a1fbdfca7f7521bc5b0e07b46addddb6f; each remote tree hash matches its local counterpart. Guarded non-force update expected old remote head bbb3355cf965259dc6bd845e57f9f5736aeab645. Hosted baseline run 46225148276 and engineering run 46225148243 passed on the source head. Codex Cloud browser acceptance remains unperformed.",
         "2026-11-29: public repository write access confirmed; remote feature SHA c5e206be1f0146ff7c1b2237baf425c9c6483338 tree-matches local docs commit a356263eac6c771e898c3b5a8377d8b52d392f70; develop remains frozen baseline a51150f149b158ae857364906bae95f30040082e; draft PR #1 targets develop. Push and PR engineering runs 46226487287 and 46226492065, and baseline runs 46226487307 and 46226492107 passed. CLOUD-001 remains in progress for actual Codex Cloud browser acceptance.",
-        "GitHub develop b7067a03b6e31d7aa54555d2cb60d87b135643ba is merged PR #1. Hosted engineering 46251452133 and frozen-baseline 46251452109 passed there. See CODEX_CLOUD_ACCEPTANCE.md for current runtime evidence and remaining publication checks."
+        "GitHub develop b7067a03b6e31d7aa54555d2cb60d87b135643ba is merged PR #1. Hosted engineering 46251452133 and frozen-baseline 46251452109 passed there. See CODEX_CLOUD_ACCEPTANCE.md for current runtime evidence and remaining publication checks.",
+        "2026-11-29 NONNA-Development active task: Node 24.22.3/npm 11.19.1. Allowlisted registry.npmjs.org request returned HTTP 200; harmless unlisted example.org was denied by outbound proxy with HTTP 403. Neither request carried credentials. GitHub API identity returned HTTP 200 for admindeveloper4562. Cloudflare account-scoped Workers, D1 and R2 reads returned HTTP 200; staging D1 nonna-db-staging and intended staging buckets were present. Generic Cloudflare user-token verification returned HTTP 401, while account-scoped resource reads succeeded. No credential values printed.",
+        "PR #2 merged into develop at f9547f6143112c5425b993758506324b5a6bddb6. Engineering quality/recovery run 46269300037 and baseline run 46269300006 passed. Staging qualification passed, but deploy-preview stopped before migrations/deploy because staging Environment supplied empty CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. No remote mutation and no Preview URL.",
+        "PR #3 merged into develop at 4df8f93bcb091b990b8d466ea84380cb3b55031f with merge commit. Exact updated head d90da5c58136c5113d7fad2effb7296c3db7f102 passed quality and baseline on push and PR runs 46269584125, 46269584173, 46269579351 and 46269579362. Reservation retention eligibility now uses terminal status transition time, with updated_at fallback for legacy rows; synthetic E2E covers recent transition and later edits.",
+        "The pinned Playwright browsers are present under the task-local writable cache after setting PLAYWRIGHT_BROWSERS_PATH. This task did not rerun the full suite. WebKit launch dependency validation still reports missing host packages; previous WebKit success and extracted-library workaround remain preserved in the prior evidence, but the workaround was not reproduced in this task.",
+        "The actual PR #2 staging job is the deployment evidence: it failed closed at the required-secret check before any remote migration or Preview creation. See BLK-017. The task cannot inspect the owner-private published environment editor metadata; network allow/deny is verified, so CLOUD-001 remains open pending environment publication/setup inspection and successful staging smoke deploy."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement"
     },
@@ -1919,18 +1924,14 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/INIT-001-engineering-foundation",
-    "commit": "22164048dc1868a73a89736faabee25de9fa6f2a",
+    "branch": "develop",
+    "commit": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
-    "merged": false,
-    "remoteHead": "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f",
-    "remoteCommitIds": [
-      "59610b45299cfc3aefebfd79e554a9d465f5f5df",
-      "2a53625a1fbdfca7f7521bc5b0e07b46addddb6f"
-    ],
-    "pullRequest": 1
+    "merged": true,
+    "remoteHead": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
+    "pullRequest": 3
   },
   "blockers": [
     {
@@ -2010,6 +2011,18 @@
       "state": "external-verification",
       "task": "QA-005",
       "summary": "Frozen §08.28 requires exact-candidate staging security verification and independent review; no staging runtime or independent reviewer evidence exists."
+    },
+    {
+      "id": "BLK-017",
+      "state": "configuration-blocker",
+      "task": "CLOUD-001",
+      "summary": "GitHub staging Environment returned empty Cloudflare token/account values; staging job stopped before migrations or deployment."
+    },
+    {
+      "id": "BLK-018",
+      "state": "verification-blocker",
+      "task": "CLOUD-001",
+      "summary": "Restricted egress and account-scoped reads verified; owner-private published environment setup/start metadata and staging Preview health/404 evidence remain unavailable."
     }
   ],
   "evidence": {
@@ -2465,5 +2478,5 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.24"
+  "version": "0.2.25"
 }

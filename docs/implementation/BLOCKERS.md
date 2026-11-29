@@ -1,6 +1,6 @@
 # Blocker register
 
-Document version: 0.2.15
+Document version: 0.2.16
 Updated: 2026-11-29
 
 | ID | State | Dependency | Effect | Owner action to close |
@@ -19,8 +19,11 @@ Updated: 2026-11-29
 | BLK-012 | Closed 2026-11-28 | Phase 5 public-entry target for milestone 0.8.0 | Production entry measured 340.24 kB / 97.73 kB gzip, below the 426.10 / 128.17 kB target; public route, accessibility and reduced-motion checks passed | Closed by PERF-002 at `622b4e8633afd8d9132643445c068365b091863d`; see `docs/implementation/EVIDENCE.md#phase-5-local-0.8.0-qualification` |
 | BLK-013 | Open — P0 policy activation | Approved v0.2.0 retention decisions, effective notice and operating procedures | Synthetic privacy workflows pass. Production activation still requires reviewed requester verification, notice, hold and exception procedures, and qualified backup-marker coverage. | Reconcile the effective policy record with approved Notion decisions. Confirm remaining procedures and notice, then qualify activation with approved records and provider recovery evidence. |
 | BLK-014 | External qualification | Authorized isolated staging resources and independent security review | §08.28 requires candidate-bound security verification in staging; static review was partial and no independent reviewer or staged runtime was available | After staging authorization, run the candidate-bound security catalog, resolve high-risk findings and record exact SHA/reviewer; keep 0.9.0 unqualified until then |
+| BLK-015 | Open | Published Codex configuration verification | The prior saved-configuration runtime reported unrestricted egress. This task verified an allowlisted destination and a denied unlisted destination. The environment editor and publication metadata remain unavailable to runtime tooling. | In Codex Cloud Settings, verify the owner-private published NONNA-Development version and exact setup/start commands; retain evidence of the restricted outbound rules. |
+| BLK-016 | Open | Staging GitHub Environment credentials | PR #2 staging qualification passed, but deploy-preview stopped at the required-secret check because the expected Cloudflare values were empty. No migration, deployment or Worker creation occurred. | Verify/add the exact secret names and values in GitHub Settings → Environments → staging, rerun the gated job, and verify the actual Preview URL and smoke results. |
+| BLK-017 | Open | Restricted environment publication verification | Egress allow/deny behavior is verified, but the task cannot inspect the owner-private environment editor, published version, exact setup/start values or owner-only sharing. | Verify the active NONNA-Development publication and reusable setup/start instructions in environment controls. |
+| BLK-018 | Open | Actual staging Preview verification | The staging workflow is configured to deploy only healthz and check application paths for HTTP 404. The required-secret guard stopped it before any Preview was created. | After BLK-016, confirm the existing Worker `nonna` receives its isolated `staging` Preview on the four existing staging resources; record URL, HTTP 200 health and HTTP 404 application routes. |
 
-| BLK-015 | Open | Published Codex configuration verification | This saved-configuration runtime reported unrestricted egress. The selected environment's editor and publishing state were unavailable to the runtime tooling. | In Codex Cloud Settings, verify the owner-private published NONNA-Development version, its setup/start commands and restricted outbound policy, then launch a fresh verification task. |
-| BLK-016 | Open | Reviewed staging workflow merge | Cloudflare resources are readable and the smoke Worker passed local verification. The single Worker and its Preview await the trusted post-merge staging job. | Review and merge the staging feature PR into `develop`. Confirm both staging environment secret names in GitHub Settings and verify the Actions deployment evidence. |
+The local RMS integration branch described in the 2026-11-29 synchronization directive was not present in fetched remote branches/PRs. This is a coordination dependency, not a reason to recreate its modules or migrations.
 
 Independent staging security and owner/legal privacy approval still gate 0.9.0 qualification. Physical iPad acceptance and production authorization remain separate release gates.

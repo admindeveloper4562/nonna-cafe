@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.24
+Document version: 0.2.25
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Cloud acceptance and synchronization follow-up
+
+- Verified allowed npm registry access (HTTP 200), denied harmless unlisted egress (HTTP 403), GitHub identity and Cloudflare account-scoped resource reads without printing secrets.
+- PR #2 and PR #3 merged into develop with preserved Git history. PR #3 quality/baseline CI and PR #2 post-merge quality/recovery/baseline CI passed.
+- The staging deploy workflow failed closed before migrations because the GitHub staging Environment returned empty Cloudflare credential values; no Preview URL or remote mutation resulted.
+- The local RMS integration branch described by the synchronization directive was not yet visible among fetched refs/PRs. Avoid duplicate schema/code and reconcile only after retrieving the actual branch.
 
 ### Cloud acceptance follow-up
 

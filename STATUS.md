@@ -1,21 +1,25 @@
 # Project status
 
-Document version: 0.2.26
+Document version: 0.2.27
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
-Target milestone: 0.9.0 (local candidate; not qualified)
+Target milestone: 0.9.0 qualification remains open; milestone 0.10.0 is queued
 Specification baseline: 0.1.0 (immutable)
 Updated: 2026-11-29
 
 ## Current state
 
-GitHub `develop` is at `b7067a03b6e31d7aa54555d2cb60d87b135643ba`, the merge of PR #1. Hosted engineering and frozen-baseline runs 46251452133 and 46251452109 passed there. A separate feature branch prepares portable cloud setup and an isolated health-only staging Preview for the single Worker `nonna`. Both D1 databases and all six R2 buckets were verified by authenticated Cloudflare account reads. Local milestones 0.2.0–0.8.0 remain qualified. The 0.9.0 candidate remains unqualified pending owner/legal privacy policy, application staging security and cloud signoff.
+PR #2 was merged into GitHub `develop` as `f9547f6143112c5425b993758506324b5a6bddb6`. Its engineering/recovery and baseline jobs passed. The staging qualification passed; deploy stopped before migrations because the GitHub `staging` Environment exposed empty Cloudflare token/account values. No Cloudflare mutation occurred and no staging Preview URL exists. Egress policy was verified in this task: allowlisted npm registry HTTP 200, harmless unlisted example domain blocked HTTP 403. Authenticated GitHub and scoped Cloudflare account reads succeeded without printing credential values. PR #3 was merged at `4df8f93bcb091b990b8d466ea84380cb3b55031f` after push and PR quality/baseline checks passed. No local RMS integration branch was present in the fetched branches or PR list, so RMS work remains unassigned pending source synchronization. Milestones 0.2.0–0.8.0 evidence remains preserved; 0.9.0 remains unqualified.
 
 The private archive remains outside Git. Its 374 checksums have been verified; the catalog covers 60 selected photographs and 291 responsive AVIF/WebP derivatives, all imported to local R2. Sponsor commercial-use authorization is recorded in DEC-001. Image-level restrictions, venue accuracy and restaurant-owner publication acceptance remain separate gates.
 
-The isolated candidate harness applies migrations 0001–0023. Migration 0023 adds policy-gated privacy requests, retention policies, legal holds, exceptions, tombstones and token revocation records. The owner-only privacy interface supports synthetic access/correction/deletion, review, holds, retention exceptions and restore reconciliation. Production requests fail closed without a non-synthetic approved policy and explicit policy-approval signal. No automatic purge or real customer-data operation is enabled. The public Worker continues to expose only published content and bounded privacy-conscious analytics; no actual restaurant financial or customer-source data has been entered.
+The isolated candidate harness applies migrations 0001–0023; the staging D1 read-only migration inventory currently reports all 23 as pending, confirming no staging migrations were applied. Migration 0023 adds policy-gated privacy requests, retention policies, legal holds, exceptions, tombstones and token revocation records. The owner-only privacy interface supports synthetic access/correction/deletion, review, holds, retention exceptions and restore reconciliation. Production requests fail closed without a non-synthetic approved policy and explicit policy-approval signal. No automatic purge or real customer-data operation is enabled. The public Worker continues to expose only published content and bounded privacy-conscious analytics; no actual restaurant financial or customer-source data has been entered.
 
 The local `/admin/` application now has working reservation operations, feedback moderation and aggregates, versioned restaurant settings, and synthetic user management alongside the previously qualified menu, CMS and Media Studio workflows. `/staff/` supports the pending queue, search/filter, allocation, confirmation, arrival and no-show operations with server-enforced permissions. Reservation, seating and notification data are synthetic; no email or LINE provider sends messages.
+
+No RMS code was changed in this task. The actual integration branch described by the synchronization directive was not present in fetched GitHub branches or pull requests. The remote registry still lists RMS-01 as planned; continue dependency-ready work only after the existing source is published and reviewed. Previous local 0.2.0–0.8.0 qualification records are preserved without being treated as new current-task verification.
+
+Previous evidence remains preserved: 56 unit tests; 35 Playwright tests (33 Chromium, one Firefox, one WebKit); 23 migrations; four byte-for-byte restored R2 objects; lint, TypeScript and build. This task did not repeat the full qualification suite. Pinned browsers were installed to a writable task-local cache; WebKit dependencies and its prior extraction workaround were not reproduced.
 
 ## Milestones
 
