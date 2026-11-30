@@ -40,7 +40,7 @@ test("food carrier receives ready-food alerts and records partial pickup/deliver
   const order = await page.evaluate(async () => {
     const response = await fetch("/api/v1/public/orders", {
       method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 2 }] }),
+      body: JSON.stringify({ locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 2, specialInstructions: "ไม่เผ็ด แยกน้ำจิ้ม", takeaway: true }] }),
     });
     return response.status;
   });
@@ -77,6 +77,8 @@ test("food carrier receives ready-food alerts and records partial pickup/deliver
     await carrierPage.reload();
     await carrierPage.getByRole("button", { name: "คิวนำส่งอาหาร" }).click();
     await expect(carrierCard).toBeVisible();
+    await expect(carrierCard).toContainText("ไม่เผ็ด แยกน้ำจิ้ม");
+    await expect(carrierCard).toContainText("นำกลับ");
   } finally {
     await carrierContext.close();
   }
