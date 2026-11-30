@@ -156,6 +156,21 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
     expectedRevision: 2, nextStatus: "available", reasonCode: "reopened",
   }, csrf);
   expect(reopenTable.status).toBe(200);
+
+  const eventCreated = await apiMutation(page, "/api/v1/admin/private-events", "POST", {
+    reservationId: primaryRow!.id, expectedReservationRevision: 2, eventLabel: "Synthetic arrival integration",
+  }, csrf);
+  expect(eventCreated.status).toBe(201);
+  const eventId = (eventCreated.body as { id: string }).id;
+  const preorderDraft = await apiMutation(page, `/api/v1/admin/private-events/${eventId}/preorders`, "PUT", {
+    expectedRevision: 1, items: [{ itemId: "item-sample-recommended", locale: "en", quantity: 2 }],
+  }, csrf);
+  expect(preorderDraft).toMatchObject({ status: 200, body: { event: { preorderStatus: "draft" }, items: [{ quantity: 2 }] } });
+  const preorderApproval = await apiMutation(page, `/api/v1/admin/private-events/${eventId}/preorders/approve`, "POST", {
+    expectedRevision: 2,
+  }, csrf);
+  expect(preorderApproval).toMatchObject({ status: 200, body: { event: { preorderStatus: "approved" } } });
+
   const staffForArrival = await login(page, "dev-staff");
   csrf = staffForArrival.body.csrfToken!;
   const duplicateArrivals = await Promise.all([1, 2].map(() => transition(page, primaryRow!.id, csrf, {
@@ -171,11 +186,39 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
     const [sessionsResponse, tableResponse] = await Promise.all([fetch("/api/v1/staff/dining-sessions"), fetch("/api/v1/staff/tables/cleaning")]);
     const sessions = await sessionsResponse.json() as { sessions: Array<{ id: string; partySize: number; tables: Array<{ displayId: string }> }> };
     const tables = await tableResponse.json() as { tables: Array<{ id: string; status: string; revision: number }> };
-    return { session: sessions.sessions.find((item) => item.id === sessionId), table: tables.tables.find((item) => item.id === tableId) };
+    return { sessionCount: sessions.sessions.length, session: sessions.sessions.find((item) => item.id === sessionId), table: tables.tables.find((item) => item.id === tableId) };
   }, { tableId, sessionId: diningSessionId });
+  expect(occupied.sessionCount).toBe(sessionsBeforeArrival + 1);
   expect(occupied.session).toMatchObject({ id: diningSessionId, partySize: 4 });
   expect(occupied.table?.status).toBe("occupied");
   expect(await (await request.get(`/api/v1/reservations/${primary.statusToken}`)).json()).toMatchObject({ status: "arrived" });
+
+  await login(page, "dev-manager");
+  const eventPreorders = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/v1/admin/private-events/${id}/preorders`);
+    return { status: response.status, body: await response.json() as {
+      event: { status: string; diningSessionId: string | null; preorderStatus: string };
+      conversionStatus: string; items: Array<{ itemName: string; quantity: number }>;
+    } };
+  }, eventId);
+  expect(eventPreorders).toMatchObject({
+    status: 200,
+    body: {
+      event: { status: "arrived", diningSessionId, preorderStatus: "pending_conversion" },
+      conversionStatus: "pending_conversion", items: [{ quantity: 2 }],
+    },
+  });
+  const eventList = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/admin/private-events");
+    return await response.json() as { events: Array<Record<string, unknown>> };
+  });
+  const eventProjection = eventList.events.find((event) => event.id === eventId);
+  expect(eventProjection).toMatchObject({ status: "arrived", diningSessionId });
+  expect(eventProjection).not.toHaveProperty("guestName");
+  expect(eventProjection).not.toHaveProperty("contactValue");
+  expect(JSON.stringify(eventProjection)).not.toContain("+66812345678");
+
+  csrf = (await login(page, "dev-staff")).body.csrfToken!;
   const invalid = await transition(page, collidingRow!.id, csrf, { expectedRevision: 1, action: "arrived", reasonCode: "guest_arrived", zoneId: null });
   expect(invalid.status).toBe(422);
   const fullZone = await transition(page, collidingRow!.id, csrf, { expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-a" });
