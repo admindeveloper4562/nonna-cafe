@@ -7,6 +7,7 @@ import {
   ReservationServiceWindowSchema,
   ReservationStaffListSchema,
   ReservationStaffRecordSchema,
+  ReservationArrivalOptionsSchema,
   ReservationTransitionInputSchema,
   ReservationPolicyEditInputSchema,
   ReservationSettingsWorkflowInputSchema,
@@ -26,6 +27,10 @@ export function getReservationConfiguration() {
 
 export function getStaffReservation(id: string): Promise<ReservationStaffRecord> {
   return request(`/api/v1/staff/reservations/${encodeURIComponent(id)}`, ReservationStaffRecordSchema);
+}
+
+export function getReservationArrivalOptions(id: string) {
+  return request(`/api/v1/staff/reservations/${encodeURIComponent(id)}/arrival-options`, ReservationArrivalOptionsSchema);
 }
 
 export function updateStaffReservation(id: string, body: unknown, csrfToken: string) {

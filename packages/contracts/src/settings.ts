@@ -3,6 +3,12 @@ import { z } from "zod";
 const secureUrl = z.string().trim().url().max(500).refine((value) => value.startsWith("https://"), "Use an HTTPS link.").nullable();
 const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).nullable();
 
+export const ServiceItemPolicySchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("unconfigured") }).strict(),
+  z.object({ mode: z.literal("included") }).strict(),
+  z.object({ mode: z.literal("menu_item"), menuItemId: z.string().trim().min(1).max(128) }).strict(),
+]).default({ mode: "unconfigured" });
+
 export const RestaurantSettingsSchema = z.object({
   displayNameTh: z.string().trim().min(1).max(120).nullable(),
   displayNameEn: z.string().trim().min(1).max(120).nullable(),
@@ -37,6 +43,8 @@ export const RestaurantSettingsSchema = z.object({
   lineNotificationsEnabled: z.boolean(),
   privacyContact: z.string().trim().min(1).max(254).nullable(),
   privacyNoticeUrl: secureUrl,
+  icePolicy: ServiceItemPolicySchema,
+  takeawayPackagingPolicy: ServiceItemPolicySchema,
 }).strict();
 
 export const RestaurantSettingsDraftInputSchema = z.object({
@@ -56,12 +64,14 @@ export const AdminSettingsPatchInputSchema = z.object({
   openingHours: RestaurantSettingsSchema.shape.openingHours.optional(),
   socialLinks: RestaurantSettingsSchema.shape.socialLinks.optional(),
   enabledLanguages: RestaurantSettingsSchema.shape.enabledLanguages.optional(),
-  orderingDeviceLimit: RestaurantSettingsSchema.shape.orderingDeviceLimit.optional(),
+  orderingDeviceLimit: RestaurantSettingsSchema.shape.orderingDeviceLimit.removeDefault().optional(),
   reservationRequestsEnabled: RestaurantSettingsSchema.shape.reservationRequestsEnabled.optional(),
   emailNotificationsEnabled: RestaurantSettingsSchema.shape.emailNotificationsEnabled.optional(),
   lineNotificationsEnabled: RestaurantSettingsSchema.shape.lineNotificationsEnabled.optional(),
   privacyContact: RestaurantSettingsSchema.shape.privacyContact.optional(),
   privacyNoticeUrl: RestaurantSettingsSchema.shape.privacyNoticeUrl.optional(),
+  icePolicy: RestaurantSettingsSchema.shape.icePolicy.removeDefault().optional(),
+  takeawayPackagingPolicy: RestaurantSettingsSchema.shape.takeawayPackagingPolicy.removeDefault().optional(),
 }).strict().superRefine((value, context) => {
   if (Object.keys(value).length === 1) context.addIssue({ code: "custom", message: "Provide at least one setting to update." });
 });
@@ -82,7 +92,7 @@ export const AdminSettingsPatchResultSchema = z.object({
   effectiveFlags: z.object({ reservationRequestsEnabled: z.boolean() }).strict(),
 });
 
-export const PublicRestaurantSettingsSchema = z.object({ revision: z.number().int().positive(), locale: z.enum(["th", "en"]), displayName: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), address: z.string().nullable(), directionsUrl: secureUrl, openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks, synthetic: z.literal(true) });
+export const PublicRestaurantSettingsSchema = z.object({ revision: z.number().int().positive(), locale: z.enum(["th", "en"]), displayName: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), address: z.string().nullable(), directionsUrl: secureUrl, openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks, icePolicy: ServiceItemPolicySchema, takeawayPackagingPolicy: ServiceItemPolicySchema, synthetic: z.literal(true) });
 
 const PreparationStationNameSchema = z.string().trim().min(1).max(100).nullable();
 
@@ -161,6 +171,7 @@ export const AdminConfigurationReadinessSchema = z.object({
 }).strict();
 
 export type RestaurantSettings = z.infer<typeof RestaurantSettingsSchema>;
+export type ServiceItemPolicy = z.infer<typeof ServiceItemPolicySchema>;
 export type AdminRestaurantSettings = z.infer<typeof AdminRestaurantSettingsSchema>;
 export type AdminSettingsPatchInput = z.infer<typeof AdminSettingsPatchInputSchema>;
 export type PublicRestaurantSettings = z.infer<typeof PublicRestaurantSettingsSchema>;

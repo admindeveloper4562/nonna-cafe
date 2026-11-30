@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { AdminSession, PrivateEvent } from "../../../packages/contracts/src";
+import { getAdminMenu } from "../../../src/client/admin-api";
+import {
+  approvePrivateEventPreorders,
+  createPrivateEvent,
+  draftPrivateEventPreorders,
+  getPrivateEventPreorders,
+  getPrivateEvents,
+} from "../../../src/client/private-events-api";
+import { getStaffReservations } from "../../../src/client/staff-reservation-api";
+
+type Reservation = Awaited<ReturnType<typeof getStaffReservations>>["items"][number];
+type MenuItem = Awaited<ReturnType<typeof getAdminMenu>>["items"][number];
+type PreorderData = Awaited<ReturnType<typeof getPrivateEventPreorders>>;
+type PreorderDraftLine = { itemId: string; locale: "th-TH" | "en"; quantity: number; specialInstructions: string; takeaway: boolean };
+
+export function PrivateEventManagement({ session }: { session: AdminSession }) {
+  const authorized = (session.user.role === "owner" || session.user.role === "manager")
+    && (session.capabilities.includes("*") || session.capabilities.includes("reservations:read"));
+  const canWrite = authorized && (session.capabilities.includes("*") || session.capabilities.includes("reservations:write"));
+  const [date, setDate] = useState(bangkokDate());
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [events, setEvents] = useState<PrivateEvent[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [selectedReservationId, setSelectedReservationId] = useState("");
+  const [eventLabel, setEventLabel] = useState("");
+  const [selectedEventId, setSelectedEventId] = useState("");
+  const [preorders, setPreorders] = useState<PreorderData | null>(null);
+  const [lines, setLines] = useState<PreorderDraftLine[]>([blankLine()]);
+  const [loading, setLoading] = useState(true);
+  const [reservationsLoading, setReservationsLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const selectedReservation = reservations.find((reservation) => reservation.id === selectedReservationId);
+  const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
+  const currentPreorders = preorders?.event.id === selectedEventId ? preorders : null;
+  const availableMenu = useMemo(() => menu.filter((item) => item.state === "published" && item.publishedRevision !== null && item.available && !item.soldOut), [menu]);
+  const lineItemsValid = lines.length > 0 && lines.every((line) => line.itemId && Number.isInteger(line.quantity) && line.quantity >= 1 && line.quantity <= 20)
+    && new Set(lines.map((line) => line.itemId)).size === lines.length;
+
+  const reloadEvents = useCallback(async () => {
+    const result = await getPrivateEvents();
+    setEvents(result.events);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getPrivateEvents(), getAdminMenu()]).then(([eventResult, menuResult]) => {
+      if (!active) return;
+      setEvents(eventResult.events);
+      setMenu(menuResult.items);
+      setError("");
+    }).catch(() => {
+      if (active) setError("โหลดรายการงานเลี้ยงหรือเมนูที่เผยแพร่ไม่ได้");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void getStaffReservations(date, "confirmed").then((result) => {
+      if (!active) return;
+      const allocated = result.items.filter((reservation) => reservation.status === "confirmed" && reservation.zoneId !== null);
+      setReservations(allocated);
+      setSelectedReservationId((current) => allocated.some((reservation) => reservation.id === current) ? current : allocated[0]?.id ?? "");
+    }).catch(() => { if (active) setError("โหลดรายการยืนยันที่จัดโซนแล้วไม่ได้"); })
+      .finally(() => { if (active) setReservationsLoading(false); });
+    return () => { active = false; };
+  }, [date]);
+
+  useEffect(() => {
+    if (!selectedEventId) return;
+    let active = true;
+    void getPrivateEventPreorders(selectedEventId).then((result) => {
+      if (!active) return;
+      setPreorders(result);
+      setLines(result.items.length ? result.items.map((item) => ({
+        itemId: item.itemId,
+        locale: item.locale,
+        quantity: item.quantity,
+        specialInstructions: item.specialInstructions,
+        takeaway: item.takeaway,
+      })) : [blankLine()]);
+      setEvents((current) => current.map((event) => event.id === result.event.id ? result.event : event));
+      setError("");
+    }).catch(() => { if (active) setError("โหลดรายละเอียดและรายการสั่งล่วงหน้าไม่ได้"); });
+    return () => { active = false; };
+  }, [selectedEventId]);
+
+  async function createEvent() {
+    if (!selectedReservation || !eventLabel.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const created = await createPrivateEvent({
+        reservationId: selectedReservation.id,
+        expectedReservationRevision: selectedReservation.revision,
+        eventLabel: eventLabel.trim(),
+      }, session);
+      await reloadEvents();
+      setSelectedEventId(created.id);
+      setEventLabel("");
+      setNotice("สร้างรายการงานเลี้ยงสังเคราะห์แล้ว โดยยังไม่กำหนดหรือเรียกเก็บเงินมัดจำ");
+    } catch (reason) {
+      setError(errorMessage(reason, "สร้างรายการไม่ได้ รายการสำรองที่นั่งอาจเปลี่ยนหรือถูกใช้แล้ว"));
+    } finally { setBusy(false); }
+  }
+
+  async function savePreorders() {
+    if (!currentPreorders || !lineItemsValid) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await draftPrivateEventPreorders(currentPreorders.event.id, {
+        expectedRevision: currentPreorders.event.revision,
+        items: lines.map((line) => ({ ...line, specialInstructions: line.specialInstructions.trim() })),
+      }, session);
+      setPreorders(result);
+      setEvents((current) => current.map((event) => event.id === result.event.id ? result.event : event));
+      setNotice("บันทึกร่างรายการสั่งล่วงหน้าแล้ว · ยังไม่สร้างรายการอาหารหรือยอดเงิน");
+    } catch (reason) {
+      setError(errorMessage(reason, "บันทึกร่างไม่ได้ กรุณาโหลดรายละเอียดล่าสุดก่อนลองอีกครั้ง"));
+    } finally { setBusy(false); }
+  }
+
+  async function approvePreorders() {
+    if (!currentPreorders || currentPreorders.items.length === 0) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await approvePrivateEventPreorders(currentPreorders.event.id, currentPreorders.event.revision, session);
+      setPreorders(result);
+      setEvents((current) => current.map((event) => event.id === result.event.id ? result.event : event));
+      setNotice("อนุมัติรายการสั่งล่วงหน้าแล้ว · ระบบยังไม่สร้างออร์เดอร์หรือเรียกเก็บเงิน");
+    } catch (reason) {
+      setError(errorMessage(reason, "อนุมัติไม่ได้ รายการอาจเปลี่ยนสถานะแล้ว"));
+    } finally { setBusy(false); }
+  }
+
+  if (!authorized) return <p className="admin-alert" role="alert">ไม่มีสิทธิ์ดูรายละเอียดงานเลี้ยงส่วนตัว</p>;
+
+  return <section className="admin-private-events" aria-labelledby="private-events-title">
+    <header className="admin-category-heading">
+      <div><p className="admin-kicker">การดำเนินงาน · ข้อมูลสังเคราะห์ในเครื่อง</p><h2 id="private-events-title">งานเลี้ยงส่วนตัว</h2>
+        <p>สร้างจากรายการสำรองที่ยืนยันและจัดโซนแล้ว · แสดงเฉพาะข้อมูลการจัดงาน ไม่มีข้อมูลติดต่อผู้จอง</p></div>
+      <span className="admin-synthetic-tag">local development</span>
+    </header>
+    {error && <p className="admin-alert" role="alert">{error}</p>}
+    {notice && <p className="admin-success" role="status">{notice}</p>}
+    <p className="admin-form-warning" role="note"><strong>Deposit policy: unconfigured.</strong> Do not collect or promise a deposit. Event deposits and pricing remain disabled until an approved policy is configured.</p>
+
+    {loading ? <p className="admin-inline-loading" role="status">กำลังโหลดข้อมูล…</p> : <>
+      <div className="admin-private-event-create admin-category-workspace">
+        <div className="admin-category-heading"><div><p className="admin-kicker">รายการที่มีสิทธิ์ใช้งาน</p><h3>สร้างรายการงานเลี้ยง</h3><p>เลือกเฉพาะคำขอที่ยืนยันแล้วและมีการจัดสรรโซน</p></div></div>
+        <div className="admin-private-event-create__fields">
+          <label>วันที่สำรอง<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+          <label>รายการสำรองที่ยืนยัน<select aria-label="รายการสำรองที่ยืนยันและจัดโซนแล้ว" value={selectedReservationId} onChange={(event) => setSelectedReservationId(event.target.value)} disabled={reservationsLoading || reservations.length === 0}>
+            {reservations.length === 0 ? <option value="">ไม่มีรายการยืนยันที่จัดโซนแล้ว</option> : reservations.map((reservation) => <option key={reservation.id} value={reservation.id}>{reservation.reference} · {reservation.requestedTimeLocal} · {reservation.partySize} คน · {reservation.zoneNameTh ?? "จัดโซนแล้ว"}</option>)}
+          </select></label>
+          <label>ชื่องาน<input value={eventLabel} onChange={(event) => setEventLabel(event.target.value)} maxLength={120} placeholder="ชื่ออ้างอิงสำหรับทีมงาน" /></label>
+          <button type="button" className="admin-primary-button" onClick={() => void createEvent()} disabled={!canWrite || busy || !selectedReservation || !eventLabel.trim()}>สร้างงานเลี้ยงจากรายการนี้</button>
+        </div>
+        {reservationsLoading && <p className="admin-inline-loading" role="status">กำลังโหลดรายการยืนยัน…</p>}
+        {!reservationsLoading && reservations.length === 0 && <p className="admin-empty-note">ไม่มีรายการยืนยันพร้อมจัดงานในวันที่เลือก</p>}
+      </div>
+
+      <div className="admin-private-event-layout">
+        <div className="admin-menu-list" aria-label="รายการงานเลี้ยงส่วนตัว">
+          <div className="admin-menu-list__head"><span>วัน · เวลา · จำนวนคน</span><span>สถานะ</span></div>
+          {events.length ? events.map((event) => <button key={event.id} type="button" className={`admin-menu-row${selectedEventId === event.id ? " is-selected" : ""}`} aria-pressed={selectedEventId === event.id} onClick={() => setSelectedEventId(event.id)}>
+            <span className="admin-menu-row__main"><b>{event.eventLabel}</b><small>{event.businessDate} · {event.requestedTimeLocal} · {event.partySize} คน · {event.zoneId ?? "ยังไม่มีโซน"}</small></span><span className={`admin-state admin-state--${event.status}`}>{eventStatus(event.status)}</span>
+          </button>) : <p className="admin-empty-note">ยังไม่มีรายการงานเลี้ยงสังเคราะห์</p>}
+        </div>
+
+        <div className="admin-editor-panel admin-private-event-detail">
+          {selectedEvent ? <>
+            <div className="admin-editor-panel__head"><div><p className="admin-kicker">รายละเอียดแบบไม่แสดงข้อมูลติดต่อ</p><h3>{selectedEvent.eventLabel}</h3></div><span className={`admin-state admin-state--${selectedEvent.status}`}>{eventStatus(selectedEvent.status)}</span></div>
+              <dl><div><dt>วันที่และเวลา</dt><dd>{selectedEvent.businessDate} · {selectedEvent.requestedTimeLocal}</dd></div><div><dt>จำนวนผู้ร่วมงาน</dt><dd>{selectedEvent.partySize} คน</dd></div><div><dt>โซนที่จัดสรร</dt><dd>{selectedEvent.zoneId ?? "ไม่ระบุ"}</dd></div><div><dt>สถานะรายการสั่งล่วงหน้า</dt><dd>{currentPreorders ? preorderStatus(currentPreorders.event.preorderStatus) : "กำลังโหลด…"}</dd></div></dl>
+            <section className="admin-private-preorders" aria-labelledby="private-event-preorders-title">
+              <div><p className="admin-kicker">รายการเมนู · ไม่สร้างออร์เดอร์หรือยอดเงิน</p><h4 id="private-event-preorders-title">สั่งล่วงหน้า</h4></div>
+              {!currentPreorders ? <p className="admin-inline-loading" role="status">กำลังโหลดรายการ…</p> : <>
+                {currentPreorders.items.map((item) => <article className="admin-private-preorders__saved" key={item.id}><span>{item.itemName}</span><span>{item.quantity} รายการ · {item.locale === "th-TH" ? "ไทย" : "อังกฤษ"}{item.takeaway ? " · กลับบ้าน" : ""}</span>{item.specialInstructions && <small>{item.specialInstructions}</small>}</article>)}
+                {canWrite && selectedEvent.status === "scheduled" && ["none", "draft"].includes(currentPreorders.event.preorderStatus) && <div className="admin-private-preorders__editor">
+                  {lines.map((line, index) => <fieldset key={index} className="admin-private-preorders__line"><legend>รายการ {index + 1}</legend>
+                    <label>เมนูที่เผยแพร่<select aria-label={`รายการ ${index + 1}`} value={line.itemId} onChange={(event) => updateLine(index, { itemId: event.target.value })}><option value="">เลือกเมนู</option>{availableMenu.filter((item) => item.id === line.itemId || !lines.some((other, otherIndex) => otherIndex !== index && other.itemId === item.id)).map((item) => <option key={item.id} value={item.id}>{menuName(item, line.locale)}</option>)}</select></label>
+                    <label>ภาษา<select aria-label={`ภาษารายการ ${index + 1}`} value={line.locale} onChange={(event) => updateLine(index, { locale: event.target.value as PreorderDraftLine["locale"] })}><option value="th-TH">ไทย</option><option value="en">English</option></select></label>
+                    <label>จำนวน<input aria-label={`จำนวนรายการ ${index + 1}`} type="number" min="1" max="20" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Number(event.target.value) })} /></label>
+                    <label>หมายเหตุ (ไม่บังคับ)<input value={line.specialInstructions} maxLength={300} onChange={(event) => updateLine(index, { specialInstructions: event.target.value })} /></label>
+                    <label className="admin-private-preorders__takeaway"><input type="checkbox" checked={line.takeaway} onChange={(event) => updateLine(index, { takeaway: event.target.checked })} /> กลับบ้าน</label>
+                    {lines.length > 1 && <button type="button" className="admin-secondary-button" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>นำรายการนี้ออก</button>}
+                  </fieldset>)}
+                  {lines.length < Math.min(20, availableMenu.length) && <button type="button" className="admin-secondary-button" onClick={() => setLines((current) => [...current, blankLine()])}>เพิ่มรายการเมนู</button>}
+                  <div className="admin-form-actions"><button type="button" className="admin-primary-button" disabled={busy || !lineItemsValid || !availableMenu.length} onClick={() => void savePreorders()}>บันทึกร่างสั่งล่วงหน้า</button>
+                    {currentPreorders.event.preorderStatus === "draft" && <button type="button" className="admin-secondary-button" disabled={busy || currentPreorders.items.length === 0} onClick={() => void approvePreorders()}>อนุมัติรายการสั่งล่วงหน้า</button>}</div>
+                </div>}
+                {currentPreorders.event.preorderStatus === "approved" && <p className="admin-form-warning" role="status">อนุมัติแล้ว แต่ยังไม่ถูกแปลงเป็นออร์เดอร์หรือเรียกเก็บเงิน</p>}
+                {currentPreorders.event.preorderStatus === "pending_conversion" && <p className="admin-form-warning" role="status">รอการตรวจสอบและแปลงรายการผ่านขั้นตอนบริการ ไม่มีการสร้างออร์เดอร์อัตโนมัติ</p>}
+                {availableMenu.length === 0 && ["none", "draft"].includes(currentPreorders.event.preorderStatus) && <p className="admin-empty-note">ไม่มีเมนูที่เผยแพร่และพร้อมให้เลือก</p>}
+              </>}
+            </section>
+          </> : <p className="admin-empty-note">เลือกรายการงานเลี้ยงเพื่อดูข้อมูลการจัดงานและจัดการรายการสั่งล่วงหน้า</p>}
+        </div>
+      </div>
+    </>}
+  </section>;
+
+  function updateLine(index: number, patch: Partial<PreorderDraftLine>) {
+    setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line));
+  }
+}
+
+function blankLine(): PreorderDraftLine {
+  return { itemId: "", locale: "th-TH", quantity: 1, specialInstructions: "", takeaway: false };
+}
+
+function bangkokDate() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+function eventStatus(status: PrivateEvent["status"]) {
+  return ({ scheduled: "กำหนดแล้ว", arrived: "มาถึงแล้ว", cancelled: "ยกเลิก" })[status];
+}
+
+function preorderStatus(status: PrivateEvent["preorderStatus"]) {
+  return ({ none: "ยังไม่มี", draft: "ร่าง", approved: "อนุมัติแล้ว", pending_conversion: "รอตรวจสอบก่อนใช้งาน", requires_review: "ต้องตรวจสอบ", converted: "แปลงผ่านขั้นตอนบริการแล้ว", cancelled: "ยกเลิก" })[status];
+}
+
+function menuName(item: MenuItem, locale: "th-TH" | "en") {
+  return item.translations.find((translation) => translation.locale === locale)?.name ?? item.name;
+}
+
+function errorMessage(reason: unknown, fallback: string) {
+  return reason instanceof Error ? reason.message : fallback;
+}

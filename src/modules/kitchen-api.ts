@@ -1,5 +1,21 @@
 import { Hono } from "hono";
-import { KitchenQueueSchema, KitchenTransitionInputSchema, KitchenTransitionResultSchema, PreparationStationsSettingsSchema } from "../../packages/contracts/src";
+import {
+  KitchenItemAvailabilityInputSchema,
+  KitchenItemAvailabilityResultSchema,
+  KitchenIssueAcknowledgeInputSchema,
+  KitchenIssueAcknowledgeResultSchema,
+  KitchenIssueInboxSchema,
+  KitchenIssueRecordSchema,
+  KitchenIssueReportInputSchema,
+  KitchenIssueReportResultSchema,
+  KitchenQueueSchema,
+  KitchenStationOperationsSchema,
+  KitchenStationPauseInputSchema,
+  KitchenStationPauseResultSchema,
+  KitchenTransitionInputSchema,
+  KitchenTransitionResultSchema,
+  PreparationStationsSettingsSchema,
+} from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 import { aggregateOrderStatus } from "./order-state";
@@ -8,6 +24,15 @@ export const kitchenApi = new Hono<RequestEnvironment>();
 
 kitchenApi.get("/staff/kitchen/orders", (context) => loadQueue(context, "kitchen"));
 kitchenApi.get("/staff/beverages/orders", (context) => loadQueue(context, "beverages"));
+kitchenApi.get("/staff/kitchen/operations", (context) => loadStationOperations(context, "kitchen"));
+kitchenApi.get("/staff/beverages/operations", (context) => loadStationOperations(context, "beverages"));
+kitchenApi.patch("/staff/kitchen/pause", (context) => setStationPause(context, "kitchen"));
+kitchenApi.patch("/staff/beverages/pause", (context) => setStationPause(context, "beverages"));
+kitchenApi.patch("/staff/kitchen/items/:itemId/availability", (context) => setItemAvailability(context, "kitchen"));
+kitchenApi.patch("/staff/beverages/items/:itemId/availability", (context) => setItemAvailability(context, "beverages"));
+kitchenApi.post("/staff/kitchen/items/:itemId/issues", reportKitchenIssue);
+kitchenApi.get("/admin/kitchen/issues", loadKitchenIssues);
+kitchenApi.post("/admin/kitchen/issues/:issueId/acknowledge", acknowledgeKitchenIssue);
 
 kitchenApi.get("/staff/preparation-stations", async (context) => {
   context.header("Cache-Control", "no-store");
@@ -57,10 +82,10 @@ async function loadQueue(context: RequestContext, path: string) {
         AND item.status IN ('submitted', 'accepted', 'preparing', 'ready')
         AND EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
           WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status = 'occupied')
+            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status IN ('occupied', 'paying', 'paid'))
         AND NOT EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
           WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status <> 'occupied')
+            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status NOT IN ('occupied', 'paying', 'paid'))
       ORDER BY CASE item.status WHEN 'submitted' THEN 0 WHEN 'accepted' THEN 1 WHEN 'preparing' THEN 2 ELSE 3 END,
         item.created_at, item.id LIMIT 200`).bind(station.key).all<QueueRow>();
     return context.json(KitchenQueueSchema.parse({
@@ -69,6 +94,332 @@ async function loadQueue(context: RequestContext, path: string) {
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The local kitchen queue is unavailable.", 503);
   }
+}
+
+async function loadStationOperations(context: RequestContext, path: string) {
+  const station = stationContext(path)!;
+  context.header("Cache-Control", "no-store");
+  const access = await authorize(context, station.readCapability);
+  if (access instanceof Response) return access;
+  try {
+    const [control, result] = await Promise.all([
+      access.db.prepare(`SELECT is_paused AS paused, revision FROM preparation_station_controls
+        WHERE station = ? AND is_synthetic = 1 LIMIT 1`).bind(station.key)
+        .first<{ paused: number; revision: number }>(),
+      access.db.prepare(`SELECT item.id,
+          COALESCE((SELECT translation.name FROM menu_translations translation
+            WHERE translation.item_id = item.id AND translation.revision = revision.revision
+              AND translation.locale = 'th-TH' AND translation.state = 'published' LIMIT 1),
+            (SELECT translation.name FROM menu_translations translation
+              WHERE translation.item_id = item.id AND translation.revision = revision.revision
+                AND translation.locale = 'en' AND translation.state = 'published' LIMIT 1), item.slug) AS name,
+          revision.sold_out AS publishedSoldOut,
+          COALESCE(availability.is_sold_out, 0) AS soldOut,
+          COALESCE(availability.revision, 0) AS revision
+        FROM menu_items item
+        JOIN menu_item_revisions revision ON revision.item_id = item.id
+          AND revision.revision = item.published_revision AND revision.state = 'published'
+        JOIN menu_categories category ON category.id = revision.category_id AND category.is_synthetic = 1
+          AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+        LEFT JOIN preparation_item_availability availability ON availability.menu_item_id = item.id
+          AND availability.station = revision.preparation_station AND availability.is_synthetic = 1
+        WHERE item.is_synthetic = 1 AND item.archived_at IS NULL AND item.published_revision = revision.revision
+          AND revision.available = 1 AND revision.preparation_station = ?
+        ORDER BY item.sort_order, item.id LIMIT 200`).bind(station.key).all<StationItemRow>(),
+    ]);
+    return context.json(KitchenStationOperationsSchema.parse({
+      station: station.key,
+      paused: Boolean(control?.paused),
+      revision: control?.revision ?? 0,
+      items: result.results.map((row) => ({
+        ...row,
+        publishedSoldOut: Boolean(row.publishedSoldOut),
+        soldOut: Boolean(row.soldOut),
+      })),
+      synthetic: true,
+    }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Preparation station controls are unavailable.", 503);
+  }
+}
+
+async function setStationPause(context: RequestContext, path: string) {
+  const station = stationContext(path)!;
+  const access = await authorize(context, "settings:write", true);
+  if (access instanceof Response) return access;
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The station control update is too large.", 413);
+  const parsed = KitchenStationPauseInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the station control update and try again.", 422);
+  const { expectedRevision, paused } = parsed.data;
+  const requestId = context.get("requestId");
+  const now = new Date().toISOString();
+  try {
+    const result = await access.db.batch([
+      access.db.prepare(`INSERT INTO preparation_station_controls
+        (station, is_synthetic, is_paused, revision, updated_by, last_request_id, updated_at)
+        SELECT ?, 1, ?, 1, ?, ?, ? WHERE ? = 0 OR EXISTS (
+          SELECT 1 FROM preparation_station_controls
+          WHERE station = ? AND is_synthetic = 1 AND revision = ?)
+        ON CONFLICT(station, is_synthetic) DO UPDATE SET is_paused = excluded.is_paused,
+          revision = preparation_station_controls.revision + 1, updated_by = excluded.updated_by,
+          last_request_id = excluded.last_request_id, updated_at = excluded.updated_at
+        WHERE preparation_station_controls.revision = ?`)
+        .bind(station.key, Number(paused), access.actor.user.id, requestId, now,
+          expectedRevision, station.key, expectedRevision, expectedRevision),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'preparation_station', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM preparation_station_controls
+          WHERE station = ? AND is_synthetic = 1 AND last_request_id = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, `${station.key}.station.${paused ? "paused" : "resumed"}`,
+          station.key, requestId, now, JSON.stringify({ station: station.key, isSynthetic: true, paused, revision: expectedRevision + 1 }),
+          station.key, requestId),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The station control changed. Reload and try again.", 409);
+    return context.json(KitchenStationPauseResultSchema.parse({ station: station.key, paused, revision: expectedRevision + 1 }));
+  } catch {
+    return apiFailure(context, "CONFLICT", "The station control could not be committed. Reload and try again.", 409);
+  }
+}
+
+async function setItemAvailability(context: RequestContext, path: string) {
+  const station = stationContext(path)!;
+  const access = await authorize(context, station.writeCapability, true);
+  if (access instanceof Response) return access;
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The item availability update is too large.", 413);
+  const parsed = KitchenItemAvailabilityInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the item availability update and try again.", 422);
+  const { expectedRevision, soldOut } = parsed.data;
+  const itemId = context.req.param("itemId");
+  const item = await access.db.prepare(`SELECT item.id FROM menu_items item
+    JOIN menu_item_revisions revision ON revision.item_id = item.id
+      AND revision.revision = item.published_revision AND revision.state = 'published'
+    JOIN menu_categories category ON category.id = revision.category_id AND category.is_synthetic = 1
+      AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+    WHERE item.id = ? AND item.is_synthetic = 1 AND item.archived_at IS NULL
+      AND item.published_revision = revision.revision AND revision.available = 1 AND revision.preparation_station = ?
+    LIMIT 1`).bind(itemId, station.key).first<{ id: string }>();
+  if (!item) return apiFailure(context, "NOT_FOUND", "The item is not available at this preparation station.", 404);
+
+  const requestId = context.get("requestId");
+  const now = new Date().toISOString();
+  try {
+    const result = await access.db.batch([
+      access.db.prepare(`INSERT INTO preparation_item_availability
+        (menu_item_id, station, is_synthetic, is_sold_out, revision, updated_by, last_request_id, updated_at)
+        SELECT ?, ?, 1, ?, 1, ?, ?, ? WHERE ? = 0 OR EXISTS (
+          SELECT 1 FROM preparation_item_availability
+          WHERE menu_item_id = ? AND station = ? AND is_synthetic = 1 AND revision = ?)
+        ON CONFLICT(menu_item_id, station, is_synthetic) DO UPDATE SET is_sold_out = excluded.is_sold_out,
+          revision = preparation_item_availability.revision + 1, updated_by = excluded.updated_by,
+          last_request_id = excluded.last_request_id, updated_at = excluded.updated_at
+        WHERE preparation_item_availability.revision = ?`)
+        .bind(itemId, station.key, Number(soldOut), access.actor.user.id, requestId, now,
+          expectedRevision, itemId, station.key, expectedRevision, expectedRevision),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'preparation_item_availability', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM preparation_item_availability
+          WHERE menu_item_id = ? AND station = ? AND is_synthetic = 1 AND last_request_id = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, `${station.key}.item.${soldOut ? "sold_out" : "restored"}`,
+          itemId, requestId, now, JSON.stringify({ station: station.key, itemId, isSynthetic: true, soldOut, revision: expectedRevision + 1 }),
+          itemId, station.key, requestId),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Item availability changed. Reload and try again.", 409);
+    return context.json(KitchenItemAvailabilityResultSchema.parse({ id: itemId, soldOut, revision: expectedRevision + 1 }));
+  } catch {
+    return apiFailure(context, "CONFLICT", "Item availability could not be committed. Reload and try again.", 409);
+  }
+}
+
+async function reportKitchenIssue(context: RequestContext) {
+  context.header("Cache-Control", "no-store");
+  const access = await authorize(context, "kitchen:write", true);
+  if (access instanceof Response) return access;
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!/^[A-Za-z0-9._:-]{16,64}$/.test(idempotencyKey)) {
+    return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 1024);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The kitchen issue report is too large.", 413);
+  const parsed = KitchenIssueReportInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the item revision and issue type.", 422);
+
+  const itemId = context.req.param("itemId");
+  const reportId = `kitchen-issue-report:${idempotencyKey}`;
+  const requestHash = await digest(JSON.stringify({ itemId, ...parsed.data, actorId: access.actor.user.id }));
+  const existing = await access.db.prepare(`SELECT entity_id AS itemId, details_json AS detailsJson
+    FROM audit_events WHERE id = ? AND action = 'kitchen.issue.reported'`).bind(reportId)
+    .first<{ itemId: string; detailsJson: string }>();
+  if (existing) {
+    const details = parseIssueDetails(existing.detailsJson);
+    if (existing.itemId !== itemId || details?.requestHash !== requestHash) {
+      return apiFailure(context, "CONFLICT", "This retry key was already used for another kitchen issue.", 409);
+    }
+    const issue = await getKitchenIssueRecord(access.db, reportId);
+    return issue ? context.json(KitchenIssueReportResultSchema.parse({ issue, created: false }))
+      : apiFailure(context, "SERVICE_UNAVAILABLE", "The recorded kitchen issue is unavailable.", 503);
+  }
+
+  const current = await access.db.prepare(`SELECT status, revision FROM order_items
+    WHERE id = ? AND is_synthetic = 1 AND preparation_station = 'food' LIMIT 1`)
+    .bind(itemId).first<{ status: string; revision: number }>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The food item was not found in the kitchen queue.", 404);
+  if (current.revision !== parsed.data.expectedRevision || !["accepted", "preparing"].includes(current.status)) {
+    return apiFailure(context, "CONFLICT", "Only a current accepted or preparing food item can receive a new issue report.", 409);
+  }
+  const pendingIssue = await access.db.prepare(`SELECT report.id FROM audit_events report
+    WHERE report.entity_type = 'order_item' AND report.entity_id = ? AND report.action = 'kitchen.issue.reported'
+      AND json_extract(report.details_json, '$.station') = 'food'
+      AND NOT EXISTS (SELECT 1 FROM audit_events acknowledgement
+        WHERE acknowledgement.action = 'kitchen.issue.acknowledged'
+          AND json_extract(acknowledgement.details_json, '$.issueId') = report.id)
+    LIMIT 1`).bind(itemId).first<{ id: string }>();
+  if (pendingIssue) return apiFailure(context, "CONFLICT", "A manager already has an unresolved issue report for this food item.", 409);
+
+  const now = new Date().toISOString();
+  try {
+    const result = await access.db.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'kitchen.issue.reported', 'order_item', item.id, ?, ?, ?
+      FROM order_items item
+      WHERE item.id = ? AND item.is_synthetic = 1 AND item.preparation_station = 'food'
+        AND item.status IN ('accepted', 'preparing') AND item.revision = ?
+        AND NOT EXISTS (SELECT 1 FROM audit_events report
+          WHERE report.entity_type = 'order_item' AND report.entity_id = item.id AND report.action = 'kitchen.issue.reported'
+            AND json_extract(report.details_json, '$.station') = 'food'
+            AND NOT EXISTS (SELECT 1 FROM audit_events acknowledgement
+              WHERE acknowledgement.action = 'kitchen.issue.acknowledged'
+                AND json_extract(acknowledgement.details_json, '$.issueId') = report.id))`)
+      .bind(reportId, access.actor.user.id, context.get("requestId"), now,
+        JSON.stringify({ station: "food", issueCode: parsed.data.issueCode, requestHash }), itemId, parsed.data.expectedRevision)
+      .run();
+    if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The food item changed or already has an unresolved report.", 409);
+  } catch {
+    const raced = await access.db.prepare("SELECT details_json AS detailsJson FROM audit_events WHERE id = ? AND action = 'kitchen.issue.reported'")
+      .bind(reportId).first<{ detailsJson: string }>();
+    if (parseIssueDetails(raced?.detailsJson)?.requestHash === requestHash) {
+      const issue = await getKitchenIssueRecord(access.db, reportId);
+      if (issue) return context.json(KitchenIssueReportResultSchema.parse({ issue, created: false }));
+    }
+    return apiFailure(context, "CONFLICT", "The issue report changed concurrently. Refresh the kitchen queue.", 409);
+  }
+
+  const issue = await getKitchenIssueRecord(access.db, reportId);
+  if (!issue) return apiFailure(context, "SERVICE_UNAVAILABLE", "The issue report was not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(KitchenIssueReportResultSchema.parse({ issue, created: true }), 201);
+}
+
+async function loadKitchenIssues(context: RequestContext) {
+  context.header("Cache-Control", "no-store");
+  const access = await authorizeKitchenManager(context);
+  if (access instanceof Response) return access;
+  try {
+    const rows = await access.db.prepare(`SELECT report.id, item.id AS itemId, item.order_id AS orderId,
+        item.item_name_snapshot AS itemName, item.status AS itemStatus,
+        json_extract(report.details_json, '$.issueCode') AS issueCode, report.occurred_at AS reportedAt
+      FROM audit_events report JOIN order_items item ON item.id = report.entity_id
+      WHERE report.entity_type = 'order_item' AND report.action = 'kitchen.issue.reported'
+        AND json_extract(report.details_json, '$.station') = 'food' AND item.is_synthetic = 1
+        AND NOT EXISTS (SELECT 1 FROM audit_events acknowledgement
+          WHERE acknowledgement.action = 'kitchen.issue.acknowledged'
+            AND json_extract(acknowledgement.details_json, '$.issueId') = report.id)
+      ORDER BY report.occurred_at DESC, report.id LIMIT 100`).all();
+    return context.json(KitchenIssueInboxSchema.parse({ issues: rows.results, synthetic: true }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The manager kitchen issue inbox is unavailable.", 503);
+  }
+}
+
+async function acknowledgeKitchenIssue(context: RequestContext) {
+  const access = await authorizeKitchenManager(context, true);
+  if (access instanceof Response) return access;
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!/^[A-Za-z0-9._:-]{16,64}$/.test(idempotencyKey)) {
+    return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 512);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The issue acknowledgement is too large.", 413);
+  if (!KitchenIssueAcknowledgeInputSchema.safeParse(body.kind === "valid" ? body.value : null).success) {
+    return apiFailure(context, "INVALID_REQUEST", "Use an empty acknowledgement request.", 422);
+  }
+
+  const issueId = context.req.param("issueId");
+  const eventId = `kitchen-issue-ack:${issueId}:${idempotencyKey}`;
+  const requestHash = await digest(JSON.stringify({ issueId, actorId: access.actor.user.id }));
+  const existing = await access.db.prepare(`SELECT occurred_at AS occurredAt, details_json AS detailsJson
+    FROM audit_events WHERE id = ? AND action = 'kitchen.issue.acknowledged'`).bind(eventId)
+    .first<{ occurredAt: string; detailsJson: string }>();
+  if (existing) {
+    if (parseIssueDetails(existing.detailsJson)?.requestHash !== requestHash) {
+      return apiFailure(context, "CONFLICT", "This retry key was already used for another acknowledgement.", 409);
+    }
+    return context.json(KitchenIssueAcknowledgeResultSchema.parse({ issueId, acknowledgedAt: existing.occurredAt, created: false }));
+  }
+  const report = await access.db.prepare(`SELECT entity_id AS itemId FROM audit_events
+    WHERE id = ? AND action = 'kitchen.issue.reported' AND entity_type = 'order_item' LIMIT 1`)
+    .bind(issueId).first<{ itemId: string }>();
+  if (!report) return apiFailure(context, "NOT_FOUND", "The kitchen issue was not found.", 404);
+  const now = new Date().toISOString();
+  try {
+    const result = await access.db.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'kitchen.issue.acknowledged', 'order_item', ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM audit_events report
+        WHERE report.id = ? AND report.action = 'kitchen.issue.reported' AND report.entity_type = 'order_item')
+        AND NOT EXISTS (SELECT 1 FROM audit_events acknowledgement
+          WHERE acknowledgement.action = 'kitchen.issue.acknowledged'
+            AND json_extract(acknowledgement.details_json, '$.issueId') = ?)`)
+      .bind(eventId, access.actor.user.id, report.itemId, context.get("requestId"), now,
+        JSON.stringify({ issueId, requestHash }), issueId, issueId).run();
+    if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "This kitchen issue was already acknowledged.", 409);
+  } catch {
+    const raced = await access.db.prepare(`SELECT occurred_at AS occurredAt, details_json AS detailsJson
+      FROM audit_events WHERE id = ? AND action = 'kitchen.issue.acknowledged'`).bind(eventId)
+      .first<{ occurredAt: string; detailsJson: string }>();
+    if (raced && parseIssueDetails(raced.detailsJson)?.requestHash === requestHash) {
+      return context.json(KitchenIssueAcknowledgeResultSchema.parse({ issueId, acknowledgedAt: raced.occurredAt, created: false }));
+    }
+    return apiFailure(context, "CONFLICT", "This kitchen issue was resolved concurrently.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json(KitchenIssueAcknowledgeResultSchema.parse({ issueId, acknowledgedAt: now, created: true }), 201);
+}
+
+async function getKitchenIssueRecord(db: D1Database, issueId: string) {
+  const row = await db.prepare(`SELECT report.id, item.id AS itemId, item.order_id AS orderId,
+      item.item_name_snapshot AS itemName, item.status AS itemStatus,
+      json_extract(report.details_json, '$.issueCode') AS issueCode, report.occurred_at AS reportedAt
+    FROM audit_events report JOIN order_items item ON item.id = report.entity_id
+    WHERE report.id = ? AND report.action = 'kitchen.issue.reported' AND item.is_synthetic = 1 LIMIT 1`)
+    .bind(issueId).first();
+  const parsed = KitchenIssueRecordSchema.safeParse(row);
+  return parsed.success ? parsed.data : null;
+}
+
+async function authorizeKitchenManager(context: RequestContext, mutation = false): Promise<Access | Response> {
+  context.header("Cache-Control", "no-store");
+  const access = await authorize(context, "settings:write", mutation);
+  if (access instanceof Response) return access;
+  if ((access.actor.user.role !== "owner" && access.actor.user.role !== "manager")
+    || !hasCapability(access.actor, "kitchen:read")) {
+    return apiFailure(context, "FORBIDDEN", "Only authorized managers can review kitchen issue reports.", 403);
+  }
+  return access;
+}
+
+function parseIssueDetails(json: string | undefined) {
+  if (!json) return null;
+  try {
+    const value = JSON.parse(json) as { requestHash?: unknown };
+    return typeof value.requestHash === "string" ? value : null;
+  } catch { return null; }
+}
+
+async function digest(value: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 kitchenApi.post("/staff/kitchen/items/:id/transition", (context) => transitionItem(context, "kitchen"));
@@ -96,6 +447,12 @@ async function transitionItem(context: RequestContext, path: string) {
         : action === "reject" ? current.status === "submitted" || current.status === "accepted"
           : station.key === "beverage" && current.status === "ready";
   if (!allowed) return apiFailure(context, "CONFLICT", "That preparation transition is not available from the current state.", 409);
+  if (action === "reject") {
+    const bill = await access.db.prepare(`SELECT 1 AS present FROM bills bill
+      JOIN orders order_row ON order_row.session_id = bill.session_id
+      WHERE order_row.id = ? AND bill.is_synthetic = 1 LIMIT 1`).bind(current.orderId).first();
+    if (bill) return apiFailure(context, "CONFLICT", "The item is part of a requested bill; ask a manager to resolve the bill before rejecting it.", 409);
+  }
 
   const now = new Date().toISOString();
   try {
@@ -131,6 +488,7 @@ type QueueRow = {
   specialInstructions: string; takeaway: number; status: "submitted" | "accepted" | "preparing" | "ready";
   revision: number; createdAt: string; preparationStartedAt: string | null;
 };
+type StationItemRow = { id: string; name: string; publishedSoldOut: number; soldOut: number; revision: number };
 
 async function authorize(context: Parameters<typeof apiFailure>[0], capability: string, mutation = false): Promise<Access | Response> {
   if (!isLocalDevelopment(context)) return apiFailure(context, "NOT_FOUND", "The local kitchen workspace is unavailable.", 404);

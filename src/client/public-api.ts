@@ -17,12 +17,27 @@ export class PublicApiError extends Error {
 
 export async function fetchPublicMenu(
   locale: ApiLocale,
-  options: { query?: string; category?: string; signal?: AbortSignal } = {},
+  options: { query?: string; category?: string; limit?: number; offset?: number; signal?: AbortSignal } = {},
 ): Promise<PublicMenuResponse> {
-  const query = new URLSearchParams({ locale, limit: "50", offset: "0" });
+  const query = new URLSearchParams({ locale, limit: String(options.limit ?? 50), offset: String(options.offset ?? 0) });
   if (options.query) query.set("q", options.query);
   if (options.category) query.set("category", options.category);
   return request(`/api/v1/public/menu?${query}`, PublicMenuResponseSchema, options.signal);
+}
+
+export async function fetchAllPublicMenu(locale: ApiLocale, signal?: AbortSignal): Promise<PublicMenuResponse> {
+  const first = await fetchPublicMenu(locale, { signal });
+  const items = [...first.items];
+  let offset = first.items.length;
+  let hasMore = first.pagination.hasMore;
+  while (hasMore && offset <= 1000) {
+    const page = await fetchPublicMenu(locale, { limit: 50, offset, signal });
+    items.push(...page.items);
+    hasMore = page.pagination.hasMore;
+    offset += page.items.length;
+    if (page.items.length === 0) break;
+  }
+  return { ...first, items, pagination: { ...first.pagination, hasMore } };
 }
 
 export async function fetchPublicPage(slug: string, locale: ApiLocale, signal?: AbortSignal): Promise<PublicPage> {

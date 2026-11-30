@@ -1,0 +1,495 @@
+import { Hono } from "hono";
+import {
+  ServiceDayCloseInputSchema,
+  ServiceDayCurrentSchema,
+  ServiceDayMutationSchema,
+  ServiceDayOpenInputSchema,
+  ServiceDayRecoveryInputSchema,
+  ServiceDayRecoveryResultSchema,
+  ServiceDayReconciliationInputSchema,
+  ServiceDayReconciliationResultSchema,
+} from "../../packages/contracts/src";
+import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { readBoundedJsonBody } from "./request-body";
+
+export const serviceDaysApi = new Hono<RequestEnvironment>();
+
+serviceDaysApi.get("/staff/service-days/current", async (context) => {
+  const access = await authorize(context);
+  if (access instanceof Response) return access;
+  try {
+    const [day, blockers] = await Promise.all([
+      access.db.prepare(`SELECT id, business_date AS businessDate, status, revision,
+          opened_by AS openedBy, opened_at AS openedAt, closing_started_by AS closingStartedBy,
+          closing_started_at AS closingStartedAt, closed_by AS closedBy, closed_at AS closedAt
+        FROM service_days WHERE is_synthetic = 1
+        ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'closing' THEN 1 ELSE 2 END, business_date DESC LIMIT 1`)
+        .first<ServiceDayRow>(),
+      getCloseBlockers(access.db),
+    ]);
+    const reconciliations = day ? await getReconciliationStatuses(access.db, day.id) : emptyReconciliationStatuses();
+    const recoveryPayments = day ? (await access.db.prepare(`SELECT payment.id AS paymentId,
+        bill.bill_reference AS billReference, payment.method, payment.received_amount_satang AS receivedSatang,
+        payment.change_satang AS changeSatang, payment.verified_at AS verifiedAt,
+        recovery.id AS recoveryId, recovery.paper_reference AS paperReference,
+        recovery.original_occurred_at AS originalOccurredAt, recovery.actor_id AS actorId,
+        recovery.created_at AS recoveryCreatedAt
+      FROM service_day_attributions attribution
+      JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.status = 'verified'
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+      LEFT JOIN service_day_recoveries recovery ON recovery.payment_id = payment.id
+      WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+      ORDER BY payment.verified_at DESC, payment.id LIMIT 100`)
+      .bind(day.id).all<RecoveryPaymentRow>()).results.map((row) => ({
+        paymentId: row.paymentId, billReference: row.billReference, method: row.method,
+        receivedSatang: Number(row.receivedSatang), changeSatang: Number(row.changeSatang), verifiedAt: row.verifiedAt,
+        recovery: row.recoveryId ? {
+          id: row.recoveryId, serviceDayId: day.id, paymentId: row.paymentId,
+          paperReference: row.paperReference!, originalOccurredAt: row.originalOccurredAt!,
+          actorId: row.actorId!, createdAt: row.recoveryCreatedAt!,
+        } : null,
+      })) : [];
+    context.header("Cache-Control", "no-store");
+    return context.json(ServiceDayCurrentSchema.parse({ serviceDay: day ?? null, blockers, reconciliations, recoveryPayments }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The synthetic service-day status is unavailable.", 503);
+  }
+});
+
+serviceDaysApi.post("/staff/service-days/:id/recoveries", async (context) => {
+  const access = await authorize(context, true);
+  if (access instanceof Response) return access;
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!/^[A-Za-z0-9._:-]{16,100}$/.test(idempotencyKey)) {
+    return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The paper-recovery record is too large.", 413);
+  const parsed = ServiceDayRecoveryInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide a verified payment, paper reference, and original transaction time.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "body", [issue.message]])));
+
+  const serviceDayId = context.req.param("id");
+  const originalOccurredAt = new Date(parsed.data.originalOccurredAt).toISOString();
+  const requestHash = await digest(JSON.stringify({ ...parsed.data, originalOccurredAt, serviceDayId, actorId: access.actor.user.id }));
+  const byKey = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, payment_id AS paymentId,
+      paper_reference AS paperReference, original_occurred_at AS originalOccurredAt,
+      actor_id AS actorId, created_at AS createdAt, request_hash AS requestHash
+    FROM service_day_recoveries WHERE idempotency_key = ?`).bind(idempotencyKey)
+    .first<RecoveryRow & { requestHash: string }>();
+  if (byKey) {
+    if (!sameRecoveryRequest(byKey, serviceDayId, parsed.data.paymentId, parsed.data.paperReference, originalOccurredAt, requestHash)) {
+      return apiFailure(context, "CONFLICT", "This retry key was already used for another recovery record.", 409);
+    }
+    return context.json(ServiceDayRecoveryResultSchema.parse({ record: byKey, created: false }));
+  }
+
+  const payment = await access.db.prepare(`SELECT day.opened_at AS openedAt, payment.verified_at AS verifiedAt
+    FROM service_days day
+    JOIN service_day_attributions attribution ON attribution.service_day_id = day.id
+      AND attribution.event_type = 'payment.verified'
+    JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.id = ? AND payment.status = 'verified'
+    JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+    WHERE day.id = ? AND day.is_synthetic = 1 AND day.status = 'open'`)
+    .bind(parsed.data.paymentId, serviceDayId).first<{ openedAt: string; verifiedAt: string }>();
+  if (!payment) return apiFailure(context, "CONFLICT", "Only a verified synthetic payment attributed to the open service day can be recovered.", 409);
+  if (originalOccurredAt < payment.openedAt || originalOccurredAt > payment.verifiedAt || originalOccurredAt > new Date().toISOString()) {
+    return apiFailure(context, "INVALID_REQUEST", "The original transaction time must fall after the service opened and no later than payment verification.", 422);
+  }
+  const duplicate = await access.db.prepare(`SELECT payment_id AS paymentId FROM service_day_recoveries
+    WHERE service_day_id = ? AND (payment_id = ? OR paper_reference = ? COLLATE NOCASE) LIMIT 1`)
+    .bind(serviceDayId, parsed.data.paymentId, parsed.data.paperReference).first<{ paymentId: string }>();
+  if (duplicate) return apiFailure(context, "CONFLICT", "This verified payment or paper reference already has a recovery record.", 409);
+
+  const now = new Date().toISOString();
+  const recoveryId = crypto.randomUUID();
+  const requestId = context.get("requestId");
+  try {
+    await access.db.batch([
+      access.db.prepare(`INSERT INTO service_day_recoveries
+        (id, service_day_id, payment_id, paper_reference, original_occurred_at,
+         actor_id, request_id, idempotency_key, request_hash, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(recoveryId, serviceDayId, parsed.data.paymentId, parsed.data.paperReference,
+          originalOccurredAt, access.actor.user.id, requestId, idempotencyKey, requestHash, now),
+      access.db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'service_day.paper_recovery_recorded', 'service_day_recovery', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM service_day_recoveries WHERE id = ? AND idempotency_key = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, recoveryId, requestId, now,
+          JSON.stringify({ serviceDayId, paymentId: parsed.data.paymentId, originalOccurredAt }), recoveryId, idempotencyKey),
+    ]);
+  } catch {
+    const raced = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, payment_id AS paymentId,
+        paper_reference AS paperReference, original_occurred_at AS originalOccurredAt,
+        actor_id AS actorId, created_at AS createdAt, request_hash AS requestHash
+      FROM service_day_recoveries WHERE idempotency_key = ?`).bind(idempotencyKey)
+      .first<RecoveryRow & { requestHash: string }>();
+    if (raced && sameRecoveryRequest(raced, serviceDayId, parsed.data.paymentId, parsed.data.paperReference, originalOccurredAt, requestHash)) {
+      return context.json(ServiceDayRecoveryResultSchema.parse({ record: raced, created: false }));
+    }
+    return apiFailure(context, "CONFLICT", "This payment or paper reference already has a recovery record, or the service day changed.", 409);
+  }
+
+  const record = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, payment_id AS paymentId,
+      paper_reference AS paperReference, original_occurred_at AS originalOccurredAt,
+      actor_id AS actorId, created_at AS createdAt
+    FROM service_day_recoveries WHERE id = ?`).bind(recoveryId).first<RecoveryRow>();
+  if (!record) return apiFailure(context, "SERVICE_UNAVAILABLE", "The recovery record was not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(ServiceDayRecoveryResultSchema.parse({ record, created: true }), 201);
+});
+
+serviceDaysApi.post("/staff/service-days/:id/reconcile", async (context) => {
+  const access = await authorize(context, true);
+  if (access instanceof Response) return access;
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!/^[A-Za-z0-9._:-]{16,100}$/.test(idempotencyKey)) {
+    return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The reconciliation request is too large.", 413);
+  const parsed = ServiceDayReconciliationInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide the current verified-payment totals and counted amount.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "body", [issue.message]])));
+
+  const serviceDayId = context.req.param("id");
+  const day = await access.db.prepare(`SELECT status FROM service_days WHERE id = ? AND is_synthetic = 1`)
+    .bind(serviceDayId).first<{ status: string }>();
+  if (!day) return apiFailure(context, "NOT_FOUND", "The local service day was not found.", 404);
+  if (day.status !== "open") return apiFailure(context, "CONFLICT", "Only an open service day can be reconciled.", 409);
+
+  const requestHash = await digest(JSON.stringify(parsed.data));
+  const byKey = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, method, revision,
+      expected_payment_count AS expectedPaymentCount, expected_satang AS expectedSatang,
+      counted_satang AS countedSatang, variance_reason AS varianceReason, actor_id AS actorId, created_at AS createdAt,
+      request_hash AS requestHash
+    FROM service_day_reconciliations WHERE idempotency_key = ?`).bind(idempotencyKey)
+    .first<ReconciliationRow & { requestHash: string }>();
+  if (byKey) {
+    if (byKey.requestHash !== requestHash || byKey.serviceDayId !== serviceDayId || byKey.method !== parsed.data.method) {
+      return apiFailure(context, "CONFLICT", "This retry key was already used for another reconciliation.", 409);
+    }
+    return context.json(ServiceDayReconciliationResultSchema.parse({ record: {
+      id: byKey.id, serviceDayId: byKey.serviceDayId, method: byKey.method, revision: byKey.revision,
+      expectedPaymentCount: byKey.expectedPaymentCount, expectedSatang: byKey.expectedSatang,
+      countedSatang: byKey.countedSatang, varianceReason: byKey.varianceReason,
+      actorId: byKey.actorId, createdAt: byKey.createdAt,
+    }, created: false }));
+  }
+
+  const snapshot = await getPaymentSnapshot(access.db, serviceDayId, parsed.data.method);
+  if (snapshot.paymentCount === 0) return apiFailure(context, "CONFLICT", "There are no verified payments for this method on the service day.", 409);
+  if (snapshot.paymentCount !== parsed.data.expectedPaymentCount || snapshot.expectedSatang !== parsed.data.expectedSatang) {
+    return apiFailure(context, "CONFLICT", "Verified payments changed. Refresh the service-day totals before reconciling.", 409);
+  }
+  const latest = await access.db.prepare(`SELECT COALESCE(MAX(revision), 0) AS revision FROM service_day_reconciliations
+    WHERE service_day_id = ? AND method = ?`).bind(serviceDayId, parsed.data.method).first<RevisionRow>();
+  if (Number(latest?.revision ?? 0) !== parsed.data.expectedRevision) {
+    return apiFailure(context, "CONFLICT", "This reconciliation changed. Refresh before recording another count.", 409);
+  }
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const revision = parsed.data.expectedRevision + 1;
+  try {
+    await access.db.batch([
+      access.db.prepare(`INSERT INTO service_day_reconciliations
+        (id, service_day_id, method, revision, expected_payment_count, expected_satang, counted_satang,
+         variance_reason, actor_id, request_id, idempotency_key, request_hash, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(id, serviceDayId, parsed.data.method, revision, snapshot.paymentCount, snapshot.expectedSatang,
+          parsed.data.countedSatang, parsed.data.varianceReason || null, access.actor.user.id,
+          context.get("requestId"), idempotencyKey, requestHash, now),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'service_day.reconciled', 'service_day_reconciliation', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM service_day_reconciliations WHERE id = ? AND revision = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ method: parsed.data.method, expectedPaymentCount: snapshot.paymentCount,
+            expectedSatang: snapshot.expectedSatang, countedSatang: parsed.data.countedSatang,
+            varianceReason: parsed.data.varianceReason || null }), id, revision),
+    ]);
+  } catch {
+    const raced = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, method, revision,
+        expected_payment_count AS expectedPaymentCount, expected_satang AS expectedSatang,
+        counted_satang AS countedSatang, variance_reason AS varianceReason, actor_id AS actorId,
+        created_at AS createdAt, request_hash AS requestHash
+      FROM service_day_reconciliations WHERE idempotency_key = ?`).bind(idempotencyKey)
+      .first<ReconciliationRow & { requestHash: string }>();
+    if (raced) {
+      if (raced.requestHash !== requestHash || raced.serviceDayId !== serviceDayId || raced.method !== parsed.data.method) {
+        return apiFailure(context, "CONFLICT", "This retry key was already used for another reconciliation.", 409);
+      }
+      return context.json(ServiceDayReconciliationResultSchema.parse({ record: {
+        id: raced.id, serviceDayId: raced.serviceDayId, method: raced.method, revision: raced.revision,
+        expectedPaymentCount: raced.expectedPaymentCount, expectedSatang: raced.expectedSatang,
+        countedSatang: raced.countedSatang, varianceReason: raced.varianceReason,
+        actorId: raced.actorId, createdAt: raced.createdAt,
+      }, created: false }));
+    }
+    const latestSnapshot = await getPaymentSnapshot(access.db, serviceDayId, parsed.data.method);
+    if (latestSnapshot.paymentCount !== parsed.data.expectedPaymentCount || latestSnapshot.expectedSatang !== parsed.data.expectedSatang) {
+      return apiFailure(context, "CONFLICT", "Verified payments changed. Refresh the service-day totals before reconciling.", 409);
+    }
+    return apiFailure(context, "CONFLICT", "The reconciliation changed concurrently. Refresh before retrying.", 409);
+  }
+  const created = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, method, revision,
+      expected_payment_count AS expectedPaymentCount, expected_satang AS expectedSatang,
+      counted_satang AS countedSatang, variance_reason AS varianceReason, actor_id AS actorId, created_at AS createdAt
+    FROM service_day_reconciliations WHERE id = ? AND idempotency_key = ?`)
+    .bind(id, idempotencyKey).first<ReconciliationRow>();
+  if (!created) return apiFailure(context, "SERVICE_UNAVAILABLE", "The reconciliation was not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(ServiceDayReconciliationResultSchema.parse({ record: created, created: true }), 201);
+});
+
+serviceDaysApi.post("/staff/service-days/open", async (context) => {
+  const access = await authorize(context, true);
+  if (access instanceof Response) return access;
+  const body = await readBoundedJsonBody(context.req.raw, 1024);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The service-day request is too large.", 413);
+  const parsed = ServiceDayOpenInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Open a service day without client-supplied business dates.", 422);
+
+  const now = new Date().toISOString();
+  const businessDate = bangkokServiceDate(now);
+  const id = crypto.randomUUID();
+  const operationId = crypto.randomUUID();
+  try {
+    await access.db.batch([
+      access.db.prepare(`INSERT INTO service_days
+        (id, business_date, status, revision, is_synthetic, opened_by, opened_at,
+         last_operation_id, created_at, updated_at)
+        VALUES (?, ?, 'open', 1, 1, ?, ?, ?, ?, ?)`)
+        .bind(id, businessDate, access.actor.user.id, now, operationId, now, now),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        VALUES (?, ?, 'service_day.opened', 'service_day', ?, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ businessDate, revision: 1 })),
+    ]);
+  } catch {
+    return apiFailure(context, "CONFLICT", "A service day already exists for this business date or another day is still open.", 409);
+  }
+  const created = await access.db.prepare(`SELECT id, business_date AS businessDate, status, revision,
+      opened_by AS openedBy, opened_at AS openedAt, closing_started_by AS closingStartedBy,
+      closing_started_at AS closingStartedAt, closed_by AS closedBy, closed_at AS closedAt
+    FROM service_days WHERE id = ? AND last_operation_id = ?`).bind(id, operationId).first<ServiceDayRow>();
+  if (!created) return apiFailure(context, "SERVICE_UNAVAILABLE", "The service day was not persisted.", 503);
+  const blockers = await getCloseBlockers(access.db);
+  context.header("Cache-Control", "no-store");
+  return context.json(ServiceDayMutationSchema.parse({ serviceDay: created, blockers }), 201);
+});
+
+serviceDaysApi.post("/staff/service-days/:id/close", async (context) => {
+  const access = await authorize(context, true);
+  if (access instanceof Response) return access;
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The close request is too large.", 413);
+  const parsed = ServiceDayCloseInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide the current service-day revision.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "body", [issue.message]])));
+  const id = context.req.param("id");
+  const current = await access.db.prepare(`SELECT id, status, revision FROM service_days WHERE id = ? AND is_synthetic = 1`)
+    .bind(id).first<{ id: string; status: string; revision: number }>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The synthetic service day was not found.", 404);
+  if (current.status !== "open" || current.revision !== parsed.data.expectedRevision) {
+    return apiFailure(context, "CONFLICT", "The service day changed. Reload before closing it.", 409);
+  }
+  const blockers = await getCloseBlockers(access.db);
+  if (hasBlockers(blockers)) return closeBlocked(context, blockers);
+
+  const now = new Date().toISOString();
+  const closingOperationId = crypto.randomUUID();
+  const closedOperationId = crypto.randomUUID();
+  try {
+    await access.db.batch([
+      access.db.prepare(`UPDATE service_days SET status = 'closing', revision = revision + 1,
+          closing_started_by = ?, closing_started_at = ?, last_operation_id = ?, updated_at = ?
+        WHERE id = ? AND status = 'open' AND revision = ? AND is_synthetic = 1`)
+        .bind(access.actor.user.id, now, closingOperationId, now, id, parsed.data.expectedRevision),
+      access.db.prepare(`UPDATE service_days SET status = 'closed', revision = revision + 1,
+          closed_by = ?, closed_at = ?, last_operation_id = ?, updated_at = ?
+        WHERE id = ? AND status = 'closing' AND revision = ? AND last_operation_id = ? AND is_synthetic = 1`)
+        .bind(access.actor.user.id, now, closedOperationId, now, id, parsed.data.expectedRevision + 1, closingOperationId),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'service_day.closing', 'service_day', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM service_days WHERE id = ? AND status = 'closed' AND last_operation_id = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ revision: parsed.data.expectedRevision + 1 }), id, closedOperationId),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'service_day.closed', 'service_day', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM service_days WHERE id = ? AND status = 'closed' AND last_operation_id = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ revision: parsed.data.expectedRevision + 2 }), id, closedOperationId),
+    ]);
+  } catch {
+    const latestBlockers = await getCloseBlockers(access.db);
+    if (hasBlockers(latestBlockers)) return closeBlocked(context, latestBlockers);
+    return apiFailure(context, "CONFLICT", "The service day changed while it was closing. Reload and try again.", 409);
+  }
+  const closed = await access.db.prepare(`SELECT id, business_date AS businessDate, status, revision,
+      opened_by AS openedBy, opened_at AS openedAt, closing_started_by AS closingStartedBy,
+      closing_started_at AS closingStartedAt, closed_by AS closedBy, closed_at AS closedAt
+    FROM service_days WHERE id = ? AND status = 'closed' AND last_operation_id = ?`)
+    .bind(id, closedOperationId).first<ServiceDayRow>();
+  if (!closed || closed.revision !== parsed.data.expectedRevision + 2) {
+    return apiFailure(context, "CONFLICT", "The service day changed while it was closing. Reload and try again.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json(ServiceDayMutationSchema.parse({ serviceDay: closed, blockers: await getCloseBlockers(access.db) }));
+});
+
+export function bangkokServiceDate(value: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(value));
+  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
+}
+
+export async function getReconciliationStatuses(db: D1Database, serviceDayId: string) {
+  const methods = ["cash", "bank_transfer"] as const;
+  return Promise.all(methods.map(async (method) => {
+    const [snapshot, record] = await Promise.all([
+      getPaymentSnapshot(db, serviceDayId, method),
+      db.prepare(`SELECT id, service_day_id AS serviceDayId, method, revision,
+          expected_payment_count AS expectedPaymentCount, expected_satang AS expectedSatang,
+          counted_satang AS countedSatang, variance_reason AS varianceReason, actor_id AS actorId, created_at AS createdAt
+        FROM service_day_reconciliations WHERE service_day_id = ? AND method = ? ORDER BY revision DESC LIMIT 1`)
+        .bind(serviceDayId, method).first<ReconciliationRow>(),
+    ]);
+    const status = snapshot.paymentCount === 0 ? "not_required"
+      : !record ? "required"
+        : record.expectedPaymentCount === snapshot.paymentCount && record.expectedSatang === snapshot.expectedSatang
+          ? "reconciled" : "stale";
+    return { method, expectedPaymentCount: snapshot.paymentCount, expectedSatang: snapshot.expectedSatang, status, record };
+  }));
+}
+
+async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: "cash" | "bank_transfer") {
+  const snapshot = await db.prepare(`SELECT
+      (SELECT COUNT(*) FROM service_day_attributions attribution
+        JOIN bill_payments payment ON payment.id = attribution.entity_id
+        JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+        WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+          AND payment.status = 'verified' AND payment.method = ?)
+      + (SELECT COUNT(*) FROM service_day_refund_attributions refund
+        WHERE refund.service_day_id = ? AND refund.method = ?) AS paymentCount,
+      COALESCE((SELECT SUM(payment.received_amount_satang - payment.change_satang)
+        FROM service_day_attributions attribution
+        JOIN bill_payments payment ON payment.id = attribution.entity_id
+        JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+        WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+          AND payment.status = 'verified' AND payment.method = ?), 0)
+      - COALESCE((SELECT SUM(refund.amount_satang) FROM service_day_refund_attributions refund
+        WHERE refund.service_day_id = ? AND refund.method = ?), 0) AS expectedSatang`)
+    .bind(serviceDayId, method, serviceDayId, method, serviceDayId, method, serviceDayId, method).first<PaymentSnapshotRow>();
+  return {
+    paymentCount: Number(snapshot?.paymentCount ?? 0),
+    expectedSatang: Number(snapshot?.expectedSatang ?? 0),
+  };
+}
+
+function emptyReconciliationStatuses() {
+  return (["cash", "bank_transfer"] as const).map((method) => ({
+    method, expectedPaymentCount: 0, expectedSatang: 0, status: "not_required" as const, record: null,
+  }));
+}
+
+export async function getCloseBlockers(db: D1Database) {
+  const [sessions, bills, payments, paymentAllocationIssues, settledBillIssues, openDay] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS count FROM dining_sessions WHERE is_synthetic = 1 AND status = 'active'").first<CountRow>(),
+    db.prepare("SELECT COUNT(*) AS count FROM bills WHERE is_synthetic = 1 AND status <> 'settled'").first<CountRow>(),
+    db.prepare(`SELECT COUNT(*) AS count FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
+      WHERE bill.is_synthetic = 1 AND payment.status = 'pending'`).first<CountRow>(),
+    db.prepare(`SELECT COUNT(*) AS count FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
+      WHERE bill.is_synthetic = 1 AND payment.status = 'verified'
+        AND payment.received_amount_satang - payment.change_satang <> COALESCE((
+          SELECT SUM(allocation.amount_satang + allocation.tip_satang)
+          FROM bill_payment_allocations allocation WHERE allocation.payment_id = payment.id
+        ), 0)`).first<CountRow>(),
+    db.prepare(`SELECT COUNT(*) AS count FROM bills bill
+      WHERE bill.is_synthetic = 1 AND bill.status = 'settled' AND (
+        bill.total_satang <> COALESCE((
+          SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
+          JOIN bill_payments payment ON payment.id = allocation.payment_id
+          WHERE payment.bill_id = bill.id AND payment.status = 'verified'
+        ), 0)
+        OR COALESCE((SELECT tip.amount_satang FROM bill_tips tip WHERE tip.bill_id = bill.id), -1) <> COALESCE((
+          SELECT SUM(allocation.tip_satang) FROM bill_payment_allocations allocation
+          JOIN bill_payments payment ON payment.id = allocation.payment_id
+          WHERE payment.bill_id = bill.id AND payment.status = 'verified'
+        ), 0)
+      )`).first<CountRow>(),
+    db.prepare(`SELECT id FROM service_days WHERE is_synthetic = 1 AND status = 'open' LIMIT 1`).first<{ id: string }>(),
+  ]);
+  const reconciliationStatuses = openDay ? await getReconciliationStatuses(db, openDay.id) : [];
+  return {
+    activeSessions: Number(sessions?.count ?? 0),
+    unsettledBills: Number(bills?.count ?? 0),
+    pendingPaymentVerifications: Number(payments?.count ?? 0),
+    financialReconciliationIssues: Number(paymentAllocationIssues?.count ?? 0) + Number(settledBillIssues?.count ?? 0),
+    unreconciledPaymentMethods: reconciliationStatuses.filter((item) => item.status === "required" || item.status === "stale").length,
+  };
+}
+
+function hasBlockers(blockers: { activeSessions: number; unsettledBills: number; pendingPaymentVerifications: number; financialReconciliationIssues: number; unreconciledPaymentMethods: number }) {
+  return blockers.activeSessions > 0 || blockers.unsettledBills > 0 || blockers.pendingPaymentVerifications > 0 || blockers.financialReconciliationIssues > 0 || blockers.unreconciledPaymentMethods > 0;
+}
+
+function closeBlocked(context: RequestContext, blockers: { activeSessions: number; unsettledBills: number; pendingPaymentVerifications: number; financialReconciliationIssues: number; unreconciledPaymentMethods: number }) {
+  const details: Record<string, string[]> = {};
+  if (blockers.activeSessions) details.activeSessions = [`${blockers.activeSessions} dining session(s) remain open.`];
+  if (blockers.unsettledBills) details.unsettledBills = [`${blockers.unsettledBills} bill(s) remain unsettled.`];
+  if (blockers.pendingPaymentVerifications) details.pendingPaymentVerifications = [`${blockers.pendingPaymentVerifications} payment(s) await verification.`];
+  if (blockers.financialReconciliationIssues) details.financialReconciliationIssues = [`${blockers.financialReconciliationIssues} verified payment or settled bill record(s) do not reconcile to their allocations.`];
+  if (blockers.unreconciledPaymentMethods) details.unreconciledPaymentMethods = [`${blockers.unreconciledPaymentMethods} payment method(s) need a current manager reconciliation.`];
+  return apiFailure(context, "CONFLICT", "Resolve the listed service and settlement checks before closing.", 409, details);
+}
+
+async function authorize(context: RequestContext, mutation = false) {
+  context.header("Cache-Control", "no-store");
+  if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The local service-day workspace is unavailable.", 404);
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to manage local service days.", 401);
+  if (!hasCapability(actor, "service-days:manage")) return apiFailure(context, "FORBIDDEN", "Only authorized managers can manage service days.", 403);
+  if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  return { db: context.env.DB, actor };
+}
+
+type ServiceDayRow = {
+  id: string; businessDate: string; status: "open" | "closing" | "closed"; revision: number;
+  openedBy: string; openedAt: string; closingStartedBy: string | null; closingStartedAt: string | null;
+  closedBy: string | null; closedAt: string | null;
+};
+type CountRow = { count: number };
+type RevisionRow = { revision: number };
+type PaymentSnapshotRow = { paymentCount: number; expectedSatang: number };
+type ReconciliationRow = {
+  id: string; serviceDayId: string; method: "cash" | "bank_transfer"; revision: number;
+  expectedPaymentCount: number; expectedSatang: number; countedSatang: number;
+  varianceReason: string | null; actorId: string; createdAt: string;
+};
+type RecoveryRow = {
+  id: string; serviceDayId: string; paymentId: string; paperReference: string;
+  originalOccurredAt: string; actorId: string; createdAt: string;
+};
+type RecoveryPaymentRow = {
+  paymentId: string; billReference: string; method: "cash" | "bank_transfer";
+  receivedSatang: number; changeSatang: number; verifiedAt: string;
+  recoveryId: string | null; paperReference: string | null; originalOccurredAt: string | null;
+  actorId: string | null; recoveryCreatedAt: string | null;
+};
+
+function sameRecoveryRequest(
+  row: RecoveryRow & { requestHash: string }, serviceDayId: string, paymentId: string,
+  paperReference: string, originalOccurredAt: string, requestHash: string,
+) {
+  return row.serviceDayId === serviceDayId && row.paymentId === paymentId
+    && row.paperReference === paperReference && row.originalOccurredAt === originalOccurredAt
+    && row.requestHash === requestHash;
+}
+
+async function digest(value: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}

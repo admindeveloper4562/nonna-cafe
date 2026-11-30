@@ -1,11 +1,16 @@
 import { Hono } from "hono";
 import {
+  GuestOrderCancelInputSchema,
+  GuestOrderEditInputSchema,
   GuestCurrentOrdersSchema,
   GuestOrderInputSchema,
   GuestOrderReceiptSchema,
+  ManagerOrderCorrectionInputSchema,
+  ManagerOrderCorrectionContextSchema,
+  OrderChangeResultSchema,
 } from "../../packages/contracts/src";
 import { activeGuestSession } from "./guest-ordering";
-import { apiFailure, isLocalDevelopment, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const guestOrdersApi = new Hono<RequestEnvironment>();
@@ -54,7 +59,12 @@ guestOrdersApi.post("/public/orders", async (context) => {
         AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
       WHERE item.id IN (${placeholders}) AND item.is_synthetic = 1 AND item.archived_at IS NULL
         AND item.published_revision = revision.revision AND revision.available = 1 AND revision.sold_out = 0
-        AND revision.preparation_station IN ('food', 'beverage')`)
+        AND revision.preparation_station IN ('food', 'beverage')
+        AND NOT EXISTS (SELECT 1 FROM preparation_station_controls control
+          WHERE control.station = revision.preparation_station AND control.is_synthetic = 1 AND control.is_paused = 1)
+        AND NOT EXISTS (SELECT 1 FROM preparation_item_availability availability
+          WHERE availability.menu_item_id = item.id AND availability.station = revision.preparation_station
+            AND availability.is_synthetic = 1 AND availability.is_sold_out = 1)`)
       .bind(input.locale, ...ids).all<MenuRow>();
     const rows = new Map(menu.results.map((row) => [row.id, row]));
     if (rows.size !== ids.length) return apiFailure(context, "INVALID_REQUEST", "One or more items are unavailable for ordering.", 422);
@@ -84,12 +94,15 @@ guestOrdersApi.post("/public/orders", async (context) => {
         .bind(crypto.randomUUID(), id, context.get("requestId"), now, JSON.stringify({ lineCount: ids.length, totalSatang })),
     ]);
     return context.json(receipt, 201);
-  } catch {
+  } catch (error) {
     const raced = await db.prepare(`SELECT id, request_hash AS requestHash, total_satang AS totalSatang,
         (SELECT count(*) FROM order_items item WHERE item.order_id = orders.id) AS lineCount
       FROM orders WHERE session_id = ? AND idempotency_key = ? LIMIT 1`)
       .bind(guest.sessionId, idempotencyKey).first<OrderRow>();
     if (raced) return replay(context, raced, requestHash);
+    if (String(error).includes("preparation_station_unavailable")) {
+      return apiFailure(context, "INVALID_REQUEST", "One or more items are no longer available for ordering.", 422);
+    }
     return apiFailure(context, "CONFLICT", "The table session or menu changed. Reload and try again.", 409);
   }
 });
@@ -101,18 +114,26 @@ guestOrdersApi.get("/public/dining/current", async (context) => {
   if (!guest || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The occupied table session is no longer available.", 404);
   try {
     const result = await context.env.DB.prepare(`SELECT orders.id AS orderId, orders.created_at AS createdAt,
-        item.item_name_snapshot AS name, item.quantity, item.line_total_satang AS lineTotalSatang,
+        orders.revision, orders.status, CASE WHEN orders.status IN ('submitted', 'accepted')
+          AND EXISTS (SELECT 1 FROM order_items active_item WHERE active_item.order_id = orders.id AND active_item.status IN ('submitted', 'accepted'))
+          AND NOT EXISTS (SELECT 1 FROM order_items started_item WHERE started_item.order_id = orders.id AND started_item.status IN ('preparing', 'ready', 'delivered'))
+          THEN 1 ELSE 0 END AS canChange,
+        item.menu_item_id AS menuItemId, item.item_name_snapshot AS name, item.quantity, item.line_total_satang AS lineTotalSatang,
         item.special_instructions AS specialInstructions, item.takeaway
       FROM orders JOIN order_items item ON item.order_id = orders.id
       WHERE orders.session_id = ? AND orders.is_synthetic = 1 AND orders.status NOT IN ('rejected', 'cancelled')
         AND item.status NOT IN ('rejected', 'cancelled', 'corrected')
       ORDER BY orders.created_at, item.created_at, item.id LIMIT 300`)
       .bind(guest.sessionId).all<OrderLineRow>();
-    const grouped = new Map<string, { createdAt: string; items: Array<{ name: string; quantity: number; lineTotalSatang: number; specialInstructions: string; takeaway: boolean }>; totalSatang: number }>();
+    const grouped = new Map<string, { orderId: string; revision: number; status: string; canChange: boolean; createdAt: string;
+      items: Array<{ menuItemId: string; name: string; quantity: number; lineTotalSatang: number; specialInstructions: string; takeaway: boolean }>;
+      totalSatang: number }>();
     for (const row of result.results) {
-      const order = grouped.get(row.orderId) ?? { createdAt: row.createdAt, items: [], totalSatang: 0 };
+      const order = grouped.get(row.orderId) ?? { orderId: row.orderId, revision: row.revision, status: row.status,
+        canChange: Boolean(row.canChange), createdAt: row.createdAt, items: [], totalSatang: 0 };
       const lineTotalSatang = Number(row.lineTotalSatang);
-      order.items.push({ name: row.name, quantity: row.quantity, lineTotalSatang, specialInstructions: row.specialInstructions, takeaway: Boolean(row.takeaway) });
+      order.items.push({ menuItemId: row.menuItemId, name: row.name, quantity: row.quantity, lineTotalSatang,
+        specialInstructions: row.specialInstructions, takeaway: Boolean(row.takeaway) });
       order.totalSatang += lineTotalSatang;
       grouped.set(row.orderId, order);
     }
@@ -125,9 +146,324 @@ guestOrdersApi.get("/public/dining/current", async (context) => {
   }
 });
 
+guestOrdersApi.post("/public/orders/:orderId/edit", async (context) => {
+  const access = await customerOrderAccess(context);
+  if (access instanceof Response) return access;
+  const key = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the order changes and try again.", body.kind === "too-large" ? 413 : 400);
+  const parsed = GuestOrderEditInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the order changes and try again.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "order", [issue.message]])));
+  return changeCustomerOrder(context, access.db, context.req.param("orderId"), access.sessionId,
+    parsed.data.expectedRevision, parsed.data.items, "customer_edit", key);
+});
+
+guestOrdersApi.post("/public/orders/:orderId/cancel", async (context) => {
+  const access = await customerOrderAccess(context);
+  if (access instanceof Response) return access;
+  const key = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the cancellation request and try again.", body.kind === "too-large" ? 413 : 400);
+  const parsed = GuestOrderCancelInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Reload the shared order before cancelling it.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "order", [issue.message]])));
+  return cancelCustomerOrder(context, access.db, context.req.param("orderId"), access.sessionId, parsed.data.expectedRevision, key);
+});
+
+guestOrdersApi.get("/staff/orders/:orderId/correction-context", async (context) => {
+  context.header("Cache-Control", "no-store");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The local order correction workspace is unavailable.", 404);
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local staff workspace.", 401);
+  if (actor.user.role !== "manager" || !hasCapability(actor, "kitchen:write")) {
+    return apiFailure(context, "FORBIDDEN", "Only a manager can review an order correction.", 403);
+  }
+
+  const orderId = context.req.param("orderId");
+  const source = await getOrderForChange(context.env.DB, orderId, null);
+  if (!source) return apiFailure(context, "NOT_FOUND", "The order is not available.", 404);
+  const eligibility = await checkOrderChange(context.env.DB, source, source.revision, "manager_correction");
+  if (eligibility) return apiFailure(context, "CONFLICT", eligibility, 409);
+  const lines = await context.env.DB.prepare(`SELECT menu_item_id AS itemId, item_name_snapshot AS name,
+      quantity, unit_price_satang AS unitPriceSatang, line_total_satang AS lineTotalSatang,
+      special_instructions AS specialInstructions, takeaway, status
+    FROM order_items WHERE order_id = ? AND is_synthetic = 1
+      AND status IN ('submitted', 'accepted', 'preparing', 'ready', 'delivered')
+    ORDER BY created_at, id LIMIT 30`).bind(source.id).all<CorrectionLineRow>();
+  const items = lines.results.map((line) => ({ ...line, takeaway: Boolean(line.takeaway) }));
+  const totalSatang = items.reduce((total, line) => total + line.lineTotalSatang, 0);
+  if (!Number.isSafeInteger(totalSatang)) return apiFailure(context, "SERVICE_UNAVAILABLE", "The order total could not be verified.", 503);
+  try {
+    context.header("Cache-Control", "no-store");
+    return context.json(ManagerOrderCorrectionContextSchema.parse({
+      orderId: source.id, revision: source.revision, status: source.status, locale: source.locale,
+      items, totalSatang, currency: "THB", synthetic: true,
+    }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The order correction context could not be verified.", 503);
+  }
+});
+
+guestOrdersApi.post("/staff/orders/:orderId/correction", async (context) => {
+  context.header("Cache-Control", "no-store");
+  if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The local order correction workspace is unavailable.", 404);
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local staff workspace.", 401);
+  if (actor.user.role !== "manager" || !hasCapability(actor, "kitchen:write")) {
+    return apiFailure(context, "FORBIDDEN", "Only a manager can approve an order correction.", 403);
+  }
+  if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  const key = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the manager correction and try again.", body.kind === "too-large" ? 413 : 400);
+  const parsed = ManagerOrderCorrectionInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the manager correction and reason.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "order", [issue.message]])));
+  return replaceOrder(context, context.env.DB, context.req.param("orderId"), null,
+    parsed.data.expectedRevision, parsed.data.items, "manager_correction", key, parsed.data.reason, actor.user.id);
+});
+
+async function customerOrderAccess(context: RequestContext) {
+  context.header("Cache-Control", "no-store");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The ordering endpoint is unavailable.", 404);
+  if (context.req.header("origin") !== new URL(context.req.url).origin) return apiFailure(context, "CSRF_REJECTED", "The request origin could not be verified.", 403);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the order change as JSON.", 415);
+  }
+  const guest = await activeGuestSession(context);
+  if (!guest) return apiFailure(context, "NOT_FOUND", "The occupied table session is no longer available.", 404);
+  return { db: context.env.DB, sessionId: guest.sessionId, guestDeviceSessionId: guest.guestDeviceSessionId };
+}
+
+async function changeCustomerOrder(
+  context: RequestContext, db: D1Database, orderId: string, sessionId: string, expectedRevision: number,
+  items: Array<{ itemId: string; quantity: number; specialInstructions: string; takeaway: boolean }>, action: "customer_edit", key: string,
+) {
+  const requestHash = await digest(JSON.stringify({ action, expectedRevision, items }));
+  const source = await getOrderForChange(db, orderId, sessionId);
+  if (!source) return apiFailure(context, "NOT_FOUND", "The shared order is not available in this table session.", 404);
+  const replay = await replayOrderChange(context, db, source, key, requestHash);
+  if (replay) return replay;
+  const eligibility = await checkOrderChange(db, source, expectedRevision, "customer_edit");
+  if (eligibility) return apiFailure(context, "CONFLICT", eligibility, 409);
+  return replaceOrder(context, db, orderId, sessionId, expectedRevision, items, action, key, null, null, requestHash);
+}
+
+async function cancelCustomerOrder(
+  context: RequestContext, db: D1Database, orderId: string, sessionId: string, expectedRevision: number, key: string,
+) {
+  const requestHash = await digest(JSON.stringify({ action: "customer_cancel", expectedRevision }));
+  const source = await getOrderForChange(db, orderId, sessionId);
+  if (!source) return apiFailure(context, "NOT_FOUND", "The shared order is not available in this table session.", 404);
+  const replay = await replayOrderChange(context, db, source, key, requestHash);
+  if (replay) return replay;
+  const eligibility = await checkOrderChange(db, source, expectedRevision, "customer_cancel");
+  if (eligibility) return apiFailure(context, "CONFLICT", eligibility, 409);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO order_change_history
+        (id, source_order_id, replacement_order_id, session_id, action, result_status,
+         expected_revision, result_revision, previous_total_satang, result_total_satang,
+         idempotency_key, request_hash, reason, actor_id, request_id, created_at)
+        VALUES (?, ?, NULL, ?, 'customer_cancel', 'cancelled', ?, ?, ?, 0, ?, ?, NULL, NULL, ?, ?)`)
+        .bind(id, source.id, source.sessionId, expectedRevision, expectedRevision + 1, source.totalSatang, key, requestHash, context.get("requestId"), now),
+      db.prepare(`UPDATE order_items SET status = 'cancelled', revision = revision + 1
+        WHERE order_id = ? AND is_synthetic = 1 AND status IN ('submitted', 'accepted')`)
+        .bind(source.id),
+      db.prepare(`UPDATE orders SET status = 'cancelled', revision = revision + 1
+        WHERE id = ? AND is_synthetic = 1 AND revision = ? AND status IN ('submitted', 'accepted')`)
+        .bind(source.id, expectedRevision),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, NULL, 'guest.order.cancelled', 'order', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
+        .bind(crypto.randomUUID(), source.id, context.get("requestId"), now,
+          JSON.stringify({ revision: expectedRevision + 1, previousTotalSatang: source.totalSatang }), id),
+    ]);
+  } catch {
+    const raced = await replayOrderChange(context, db, source, key, requestHash);
+    return raced ?? apiFailure(context, "CONFLICT", "The order changed. Refresh the shared summary before cancelling.", 409);
+  }
+  return context.json(OrderChangeResultSchema.parse({
+    id, orderId: source.id, replacementOrderId: null, operation: "cancelled", status: "cancelled",
+    revision: expectedRevision + 1, totalSatang: 0, currency: "THB", synthetic: true, created: true,
+  }), 201);
+}
+
+async function replaceOrder(
+  context: RequestContext, db: D1Database, orderId: string, sessionId: string | null, expectedRevision: number,
+  items: Array<{ itemId: string; quantity: number; specialInstructions: string; takeaway: boolean }>,
+  action: "customer_edit" | "manager_correction", key: string, reason: string | null, actorId: string | null,
+  suppliedHash?: string,
+) {
+  const requestHash = suppliedHash ?? await digest(JSON.stringify({ action, expectedRevision, items, reason }));
+  const source = await getOrderForChange(db, orderId, sessionId);
+  if (!source) return apiFailure(context, "NOT_FOUND", "The shared order is not available.", 404);
+  const replay = await replayOrderChange(context, db, source, key, requestHash);
+  if (replay) return replay;
+  const eligibility = await checkOrderChange(db, source, expectedRevision, action);
+  if (eligibility) return apiFailure(context, "CONFLICT", eligibility, 409);
+
+  const ids = items.map(({ itemId }) => itemId);
+  const placeholders = ids.map(() => "?").join(",");
+  const menu = await db.prepare(`SELECT item.id, revision.revision, revision.price_satang AS priceSatang,
+      revision.preparation_station AS preparationStation, translation.name
+    FROM menu_items item
+    JOIN menu_item_revisions revision ON revision.item_id = item.id
+      AND revision.revision = item.published_revision AND revision.state = 'published'
+    JOIN menu_translations translation ON translation.item_id = item.id
+      AND translation.revision = revision.revision AND translation.locale = ? AND translation.state = 'published'
+    JOIN menu_categories category ON category.id = revision.category_id AND category.is_synthetic = 1
+      AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+    WHERE item.id IN (${placeholders}) AND item.is_synthetic = 1 AND item.archived_at IS NULL
+      AND item.published_revision = revision.revision AND revision.available = 1 AND revision.sold_out = 0
+      AND revision.preparation_station IN ('food', 'beverage')
+      AND NOT EXISTS (SELECT 1 FROM preparation_station_controls control
+        WHERE control.station = revision.preparation_station AND control.is_synthetic = 1 AND control.is_paused = 1)
+      AND NOT EXISTS (SELECT 1 FROM preparation_item_availability availability
+        WHERE availability.menu_item_id = item.id AND availability.station = revision.preparation_station
+          AND availability.is_synthetic = 1 AND availability.is_sold_out = 1)`)
+    .bind(source.locale, ...ids).all<ReplacementMenuRow>();
+  const rows = new Map(menu.results.map((row) => [row.id, row]));
+  if (rows.size !== ids.length) return apiFailure(context, "INVALID_REQUEST", "One or more replacement items are unavailable.", 422);
+  const totalSatang = items.reduce((total, line) => total + rows.get(line.itemId)!.priceSatang * line.quantity, 0);
+  if (!Number.isSafeInteger(totalSatang)) return apiFailure(context, "INVALID_REQUEST", "The replacement total is outside the supported range.", 422);
+
+  const replacementId = crypto.randomUUID();
+  const changeId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const resultStatus = action === "manager_correction" ? "corrected" : "cancelled";
+  const statements = [db.prepare(`INSERT INTO orders
+      (id, session_id, guest_device_session_id, idempotency_key, request_hash, status, revision,
+       total_satang, currency, locale, is_synthetic, created_at)
+      VALUES (?, ?, ?, ?, ?, 'building', 0, ?, 'THB', ?, 1, ?)`)
+    .bind(replacementId, source.sessionId, source.guestDeviceSessionId, key, requestHash, totalSatang, source.locale, now)];
+  for (const line of items) {
+    const row = rows.get(line.itemId)!;
+    statements.push(db.prepare(`INSERT INTO order_items
+      (id, order_id, menu_item_id, menu_revision, item_name_snapshot, locale, preparation_station,
+       unit_price_satang, quantity, line_total_satang, special_instructions, takeaway, is_synthetic, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`)
+      .bind(crypto.randomUUID(), replacementId, row.id, row.revision, row.name, source.locale, row.preparationStation,
+        row.priceSatang, line.quantity, row.priceSatang * line.quantity, line.specialInstructions, Number(line.takeaway), now));
+  }
+  statements.push(
+    db.prepare("UPDATE orders SET status = 'submitted', revision = 1 WHERE id = ? AND status = 'building' AND revision = 0").bind(replacementId),
+    db.prepare(`INSERT INTO order_change_history
+      (id, source_order_id, replacement_order_id, session_id, action, result_status,
+       expected_revision, result_revision, previous_total_satang, result_total_satang,
+       idempotency_key, request_hash, reason, actor_id, request_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(changeId, source.id, replacementId, source.sessionId, action, resultStatus,
+        expectedRevision, expectedRevision + 1, source.totalSatang, totalSatang,
+        key, requestHash, reason, actorId, context.get("requestId"), now),
+    db.prepare(`UPDATE order_items SET status = ?, revision = revision + 1
+      WHERE order_id = ? AND is_synthetic = 1 AND status IN (${action === "manager_correction"
+        ? "'submitted', 'accepted', 'preparing', 'ready', 'delivered'" : "'submitted', 'accepted'"})`)
+      .bind(resultStatus, source.id),
+    db.prepare(`UPDATE orders SET status = ?, revision = revision + 1
+      WHERE id = ? AND is_synthetic = 1 AND revision = ? AND status IN (${action === "manager_correction"
+        ? "'submitted', 'accepted', 'preparing', 'partially_ready', 'ready', 'delivered'" : "'submitted', 'accepted'"})`)
+      .bind(resultStatus, source.id, expectedRevision),
+    db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, ?, 'order', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
+      .bind(crypto.randomUUID(), actorId, action === "manager_correction" ? "manager.order.corrected" : "guest.order.edited",
+        source.id, context.get("requestId"), now,
+        JSON.stringify({ replacementOrderId: replacementId, revision: expectedRevision + 1, totalSatang, reason }), changeId),
+  );
+  try { await db.batch(statements); }
+  catch {
+    const raced = await replayOrderChange(context, db, source, key, requestHash);
+    return raced ?? apiFailure(context, "CONFLICT", "The order changed or a replacement item became unavailable. Refresh and try again.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json(OrderChangeResultSchema.parse({
+    id: changeId, orderId: source.id, replacementOrderId: replacementId,
+    operation: action === "manager_correction" ? "corrected" : "edited", status: resultStatus,
+    revision: expectedRevision + 1, totalSatang, currency: "THB", synthetic: true, created: true,
+  }), 201);
+}
+
+async function getOrderForChange(db: D1Database, orderId: string, sessionId: string | null) {
+  const whereSession = sessionId ? "AND session_id = ?" : "";
+  return db.prepare(`SELECT id, session_id AS sessionId, guest_device_session_id AS guestDeviceSessionId,
+      status, revision, total_satang AS totalSatang, locale
+    FROM orders WHERE id = ? AND is_synthetic = 1 ${whereSession} LIMIT 1`)
+    .bind(...(sessionId ? [orderId, sessionId] : [orderId]))
+    .first<OrderChangeSourceRow>();
+}
+
+async function checkOrderChange(
+  db: D1Database, source: OrderChangeSourceRow, expectedRevision: number, action: "customer_edit" | "customer_cancel" | "manager_correction",
+) {
+  if (source.revision !== expectedRevision) return "The order changed. Refresh the shared summary and try again.";
+  const bill = await db.prepare("SELECT 1 AS present FROM bills WHERE session_id = ? AND is_synthetic = 1 LIMIT 1")
+    .bind(source.sessionId).first();
+  if (bill) return "This order is part of a requested bill and cannot be changed.";
+  const items = await db.prepare("SELECT status FROM order_items WHERE order_id = ? AND is_synthetic = 1")
+    .bind(source.id).all<{ status: string }>();
+  const statuses = items.results.map(({ status }) => status);
+  if (action === "manager_correction") {
+    if (!statuses.some((status) => ["preparing", "ready", "delivered"].includes(status))) {
+      return "A manager correction is available only after preparation has started.";
+    }
+    if (!["submitted", "accepted", "preparing", "partially_ready", "ready", "delivered"].includes(source.status)) {
+      return "The order is no longer eligible for correction.";
+    }
+    return null;
+  }
+  if (!["submitted", "accepted"].includes(source.status)
+    || !statuses.some((status) => ["submitted", "accepted"].includes(status))
+    || statuses.some((status) => ["preparing", "ready", "delivered"].includes(status))) {
+    return "Preparation has started. Ask a manager to correct this order.";
+  }
+  return null;
+}
+
+async function replayOrderChange(context: RequestContext, db: D1Database, source: OrderChangeSourceRow, key: string, requestHash: string) {
+  const prior = await db.prepare(`SELECT id, replacement_order_id AS replacementOrderId, action,
+      result_status AS resultStatus, result_revision AS revision, result_total_satang AS totalSatang,
+      request_hash AS requestHash FROM order_change_history WHERE source_order_id = ? AND idempotency_key = ? LIMIT 1`)
+    .bind(source.id, key).first<OrderChangeRow>();
+  if (!prior) return null;
+  if (prior.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was used for a different order change.", 409);
+  return context.json(orderChangeResult(source.id, prior, false));
+}
+
+function orderChangeResult(orderId: string, row: OrderChangeRow, created: boolean) {
+  return OrderChangeResultSchema.parse({
+    id: row.id, orderId, replacementOrderId: row.replacementOrderId,
+    operation: row.action === "customer_edit" ? "edited" : row.action === "customer_cancel" ? "cancelled" : "corrected",
+    status: row.resultStatus, revision: row.revision, totalSatang: row.totalSatang,
+    currency: "THB", synthetic: true, created,
+  });
+}
+
 type MenuRow = { id: string; revision: number; priceSatang: number; preparationStation: "food" | "beverage"; name: string };
+type ReplacementMenuRow = MenuRow;
 type OrderRow = { id: string; requestHash: string; totalSatang: number; lineCount: number };
-type OrderLineRow = { orderId: string; createdAt: string; name: string; quantity: number; lineTotalSatang: number; specialInstructions: string; takeaway: number };
+type OrderLineRow = {
+  orderId: string; createdAt: string; revision: number; status: string; canChange: number; menuItemId: string;
+  name: string; quantity: number; lineTotalSatang: number; specialInstructions: string; takeaway: number;
+};
+type CorrectionLineRow = {
+  itemId: string; name: string; quantity: number; unitPriceSatang: number; lineTotalSatang: number;
+  specialInstructions: string; takeaway: number; status: "submitted" | "accepted" | "preparing" | "ready" | "delivered";
+};
+type OrderChangeSourceRow = {
+  id: string; sessionId: string; guestDeviceSessionId: string; status: string; revision: number; totalSatang: number; locale: "th-TH" | "en";
+};
+type OrderChangeRow = {
+  id: string; replacementOrderId: string | null; action: "customer_edit" | "customer_cancel" | "manager_correction";
+  resultStatus: "cancelled" | "corrected"; revision: number; totalSatang: number; requestHash: string;
+};
 
 function replay(context: Parameters<typeof apiFailure>[0], order: OrderRow, requestHash: string) {
   if (order.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was already used for a different order.", 409);

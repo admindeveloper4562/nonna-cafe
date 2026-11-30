@@ -25,6 +25,12 @@ import { privacyApi } from "./modules/privacy";
 import { guestOrdersApi } from "./modules/orders";
 import { kitchenApi } from "./modules/kitchen-api";
 import { fulfillmentApi } from "./modules/fulfillment-api";
+import { billingApi } from "./modules/billing";
+import { paymentEvidenceApi } from "./modules/payment-evidence";
+import { serviceDaysApi } from "./modules/service-days";
+import { serviceRequestsApi } from "./modules/service-requests";
+import { privateEventsApi } from "./modules/private-events";
+import { rmsNotificationApi } from "./modules/rms-notifications";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -94,6 +100,12 @@ app.route("/api/v1", privacyApi);
 app.route("/api/v1", guestOrdersApi);
 app.route("/api/v1", kitchenApi);
 app.route("/api/v1", fulfillmentApi);
+app.route("/api/v1", paymentEvidenceApi);
+app.route("/api/v1", billingApi);
+app.route("/api/v1", serviceDaysApi);
+app.route("/api/v1", serviceRequestsApi);
+app.route("/api/v1", privateEventsApi);
+app.route("/api/v1", rmsNotificationApi);
 
 app.get("/media/*", async (context) => {
   if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {

@@ -1,5 +1,9 @@
-import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type RestaurantSettings } from "../../packages/contracts/src";
+import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, PublicRestaurantSettingsSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type PublicRestaurantSettings, type RestaurantSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
+
+export async function getPublicRestaurantSettings(locale: PublicRestaurantSettings["locale"]): Promise<PublicRestaurantSettings> {
+  return request(`/api/v1/public/restaurant-settings?locale=${encodeURIComponent(locale)}`, PublicRestaurantSettingsSchema);
+}
 
 export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSettings> {
   return request("/api/v1/admin/restaurant-settings", AdminRestaurantSettingsSchema);

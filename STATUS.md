@@ -1,13 +1,19 @@
 # Project status
 
-Document version: 0.2.44
+Document version: 0.2.46
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
-Target milestone: 0.10.0 (implementation in progress; not qualified)
+Target milestone: 0.15.0 (implementation in progress; not qualified)
 Specification baseline: 0.1.0 (immutable); effective sanitized specification: 0.2.0
 Updated: 2026-11-30
 
-## Current integrated source and handover
+## Current RMS billing and operations candidate
+
+Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` adds migration 0050 and focused bill-reopen, cleaning-queue, and kitchen-notification slices. It is pushed as PR #16 into `develop`; exact-head hosted quality and frozen-baseline checks passed. Runs 46419128728 and 46419120621 passed the quality jobs, and runs 46419128710 and 46419120585 passed baseline verification. Each quality run passed 37 Vitest files/102 tests, 64 grouped Playwright tests (49 core, 13 homepage accessibility, 1 privacy, 1 service-day), build, and local recovery verification (50 migrations, 1 R2 object, 5 backup hashes). The staging-preview jobs were skipped. Application `0.1.0` is unreleased, target milestone `0.15.0` is unqualified, and registry `0.2.46` contains 97 tasks (71 complete, 19 in progress, 7 not started).
+
+`npm run check` passed at the exact code SHA above, including frozen/effective specification checks, manifest/media validation, lint, typecheck, unit tests, grouped E2E, and production build; aggregate counts from that local invocation were not recovered. Exact hosted suite counts are recorded above. Focused evidence: bill reopen 3/3 Chromium tests (including the receptionist BillingDesk action), 9/9 unit tests across four files, cleaning 2/2 Chromium tests, and KDS notification 1/1 Chromium test. A local SQLite simulation applying 0001–0049, all ten synthetic fixtures, then 0050 passed the duplicate-allocation preflight, `foreign_key_check`, and `integrity_check`. This is not a D1/staging upgrade qualification. No remote migration or production action occurred.
+
+## Previous profile-readiness handover (historical)
 
 Latest integrated source on `develop` is `8c0d21bbe2ddd1291d67b453f8056d71e36d7320` after PR #14 merged. PR #14 final head `b5b80f4c4b2051d739ad672bcbbe7f4d84329050` passed exact-head engineering runs `46357844133`/`46357852160` and frozen-spec runs `46357844056`/`46357852048`; post-merge engineering/recovery run `46358446392` and frozen-spec run `46358446323` passed. Current local feature branch `feature/CFG-001-privacy-readiness-source` has source checkpoint `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` and PR #15 is open with hosted checks pending.
 
@@ -27,7 +33,7 @@ CLOUD-001 remains open only for exact publisher confirmation of the published se
 
 ## Staging and migrations
 
-The existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. PR #13 post-merge run `46354069746` passed quality, recovery, existing binding checks and health-only Preview deployment/smoke; `/healthz` returned 200 and application paths returned 404. Migrations 0001–0035 remain; no migration was added. Production remains untouched.
+The existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. The recorded PR #13 post-merge run `46354069746` passed quality, recovery, existing binding checks and health-only Preview deployment/smoke; `/healthz` returned 200 and application paths returned 404. The last recorded staging migration inventory is 0001–0035; local candidate migrations 0036–0050 have not been deployed. Production remains untouched.
 
 ## Verification evidence
 

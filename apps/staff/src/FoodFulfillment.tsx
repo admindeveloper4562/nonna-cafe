@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiErrorSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema, FulfillmentQueueSchema,
   type AdminSession, type FulfillmentActionInput, type FulfillmentQueueItem,
@@ -14,29 +14,40 @@ export function FoodFulfillment({ session }: { session: AdminSession }) {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [readyAnnouncement, setReadyAnnouncement] = useState("");
+  const previousItemIds = useRef<Set<string> | null>(null);
+  const reloadSequence = useRef(0);
 
   const reload = useCallback(async () => {
+    const sequence = ++reloadSequence.current;
     try {
       const response = await fetch("/api/v1/staff/fulfillment/orders", { credentials: "same-origin", cache: "no-store" });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(ApiErrorSchema.safeParse(body).success ? ApiErrorSchema.parse(body).message : "Fulfillment queue unavailable.");
-      setItems(FulfillmentQueueSchema.parse(body).items);
+      const nextItems = FulfillmentQueueSchema.parse(body).items;
+      if (sequence !== reloadSequence.current) return;
+      const previous = previousItemIds.current;
+      const newlyReady = previous ? nextItems.filter((item) => !previous.has(item.id)) : [];
+      if (newlyReady.length) {
+        const time = new Intl.DateTimeFormat("th-TH", {
+          timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit",
+        }).format(new Date());
+        setReadyAnnouncement(`มีอาหารพร้อมนำส่ง ${newlyReady.length} รายการ · ${time}`);
+      }
+      previousItemIds.current = new Set(nextItems.map((item) => item.id));
+      setItems(nextItems);
       setError("");
-    } catch { setError("โหลดคิวส่งอาหารไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
-    finally { setLoading(false); }
+    } catch { if (sequence === reloadSequence.current) setError("โหลดคิวส่งอาหารไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
+    finally { if (sequence === reloadSequence.current) setLoading(false); }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    void fetch("/api/v1/staff/fulfillment/orders", { credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
-        const body: unknown = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(ApiErrorSchema.safeParse(body).success ? ApiErrorSchema.parse(body).message : "Fulfillment queue unavailable.");
-        if (active) { setItems(FulfillmentQueueSchema.parse(body).items); setError(""); }
-      }).catch(() => { if (active) setError("โหลดคิวส่งอาหารไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") void reload(); };
+    void reload();
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    const timer = window.setInterval(refreshWhenVisible, 10_000);
+    return () => { document.removeEventListener("visibilitychange", refreshWhenVisible); window.clearInterval(timer); };
+  }, [reload]);
 
   async function act(item: FulfillmentQueueItem, action: Action) {
     const input = FulfillmentActionInputSchema.parse({
@@ -67,6 +78,7 @@ export function FoodFulfillment({ session }: { session: AdminSession }) {
     <div className="staff-heading"><div><p className="staff-eyebrow">FULFILLMENT · LOCAL SYNTHETIC</p><h1 id="fulfillment-title">อาหารพร้อมรับและนำส่ง</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button></div>
     <p className="staff-kitchen__note">คิวตัวอย่างในเครื่อง · แสดงโต๊ะปลายทางและคำแนะนำการนำส่งโดยไม่เปิดเผยข้อมูลติดต่อ</p>
     {error && <p className="staff-error" role="alert">{error}</p>}{notice && <p className="staff-notice" role="status">{notice}</p>}
+    {readyAnnouncement && <p className="staff-notice" role="status" aria-live="polite">{readyAnnouncement}</p>}
     {loading ? <p className="staff-empty" role="status">กำลังโหลดคิว…</p> : items.length ? <div className="staff-kitchen__grid">
       {items.map((item) => {
         const pickupRemaining = item.quantity - item.pickedUpQuantity;

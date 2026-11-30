@@ -43,6 +43,8 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
     directionsUrl: settings.directionsUrl,
     openingHours: settings.openingHours,
     socialLinks: settings.socialLinks,
+    icePolicy: settings.icePolicy,
+    takeawayPackagingPolicy: settings.takeawayPackagingPolicy,
     synthetic: true,
   }));
 });
@@ -168,6 +170,11 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
   const settings = parseSettings(row.valueJson);
   if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "The restaurant revision is invalid and cannot be verified.", 503);
   if (!isRestaurantProfileConfigured(settings)) return apiFailure(context, "INVALID_REQUEST", "Set the restaurant name and an open or closed status for all seven weekdays before verification.", 422);
+  for (const [label, policy] of [["ice", settings.icePolicy], ["takeaway packaging", settings.takeawayPackagingPolicy]] as const) {
+    if (policy.mode === "menu_item" && !await isPublishedOrderableMenuItem(context.env.DB!, policy.menuItemId)) {
+      return apiFailure(context, "INVALID_REQUEST", `The ${label} policy must reference a currently published, orderable menu item.`, 422);
+    }
+  }
   const previous = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
     WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.restaurant_profile.verified'
     ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string }>();
@@ -507,7 +514,23 @@ function emptySettings(): RestaurantSettings {
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"], orderingDeviceLimit: 20,
     reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
     privacyContact: null, privacyNoticeUrl: null,
+    icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   });
+}
+
+async function isPublishedOrderableMenuItem(db: D1Database, itemId: string): Promise<boolean> {
+  const item = await db.prepare(`SELECT item.id FROM menu_items item
+    JOIN menu_item_revisions revision ON revision.item_id = item.id
+      AND revision.revision = item.published_revision AND revision.state = 'published'
+    JOIN menu_categories category ON category.id = revision.category_id
+      AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+    JOIN menu_category_revisions category_revision ON category_revision.category_id = category.id
+      AND category_revision.revision = category.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
+    WHERE item.id = ? AND item.archived_at IS NULL AND revision.preparation_station IN ('food', 'beverage')
+      AND EXISTS (SELECT 1 FROM menu_translations translation WHERE translation.item_id = item.id
+        AND translation.revision = revision.revision AND translation.state = 'published' AND translation.locale = 'th-TH')
+    LIMIT 1`).bind(itemId).first<{ id: string }>();
+  return item !== null;
 }
 
 function redactSettings(settings: RestaurantSettings, redact: boolean): RestaurantSettings {

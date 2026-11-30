@@ -41,8 +41,9 @@ export const TableStatusOperationInputSchema = z.object({
   reasonCode: z.enum(["table_marked_dirty", "cleaning_started", "cleaning_completed", "temporary_closure", "reopened"]),
 }).strict();
 export const StaffTableOperationsSchema = z.object({ tables: z.array(z.object({
-  id: z.string().min(1), zoneName: z.string().min(1), displayId: z.string().min(1),
-  capacity: z.number().int().positive(), status: DiningTableStatusSchema, revision: z.number().int().positive(),
+  id: z.string().min(1), zoneId: z.string().min(1), zoneName: z.string().min(1), displayId: z.string().min(1),
+  capacity: z.number().int().positive(), layoutX: z.number().int().min(0).max(100), layoutY: z.number().int().min(0).max(100),
+  status: DiningTableStatusSchema, revision: z.number().int().positive(),
 })).max(500) });
 export const WalkInDiningSessionInputSchema = z.object({
   partySize: z.number().int().min(1).max(100), tableIds: z.array(z.string().min(1).max(80)).min(1).max(10),

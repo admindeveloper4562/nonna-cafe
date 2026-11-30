@@ -30,10 +30,10 @@ fulfillmentApi.get("/staff/fulfillment/orders", async (context) => {
         AND item.status IN ('ready', 'delivered') AND state.delivered_quantity < item.quantity
         AND EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
           WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status = 'occupied')
+            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status IN ('occupied', 'paying', 'paid'))
         AND NOT EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
           WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status <> 'occupied')
+            AND allocation.operation_id = session.last_operation_id AND table_row.operational_status NOT IN ('occupied', 'paying', 'paid'))
       ORDER BY item.created_at, item.id LIMIT 200`).all<FulfillmentRow>();
     return context.json(FulfillmentQueueSchema.parse({
       items: rows.results.map((row) => ({ ...row, takeaway: Boolean(row.takeaway) })), synthetic: true,
@@ -62,10 +62,10 @@ fulfillmentApi.post("/staff/fulfillment/items/:id/action", async (context) => {
       AND order_row.is_synthetic = 1 AND item.status IN ('ready', 'delivered')
       AND EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
         WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-          AND allocation.operation_id = session.last_operation_id AND table_row.operational_status = 'occupied')
+          AND allocation.operation_id = session.last_operation_id AND table_row.operational_status IN ('occupied', 'paying', 'paid'))
       AND NOT EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
         WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-          AND allocation.operation_id = session.last_operation_id AND table_row.operational_status <> 'occupied')
+          AND allocation.operation_id = session.last_operation_id AND table_row.operational_status NOT IN ('occupied', 'paying', 'paid'))
     LIMIT 1`).bind(id).first<FulfillmentCurrent>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The ready food item was not found.", 404);
   if (current.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "The fulfillment item changed. Refresh the queue.", 409);

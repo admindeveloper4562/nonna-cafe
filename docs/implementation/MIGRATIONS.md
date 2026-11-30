@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.2
+Document version: 0.1.4
 Updated: 2026-11-30
 
-The repository contains 35 additive SQL migrations numbered consecutively from 0001 through 0035. Migrations 0001–0023 are the existing public platform, marketing, reservation and privacy history. Migrations 0024–0035 are merged RMS additions in develop. The E2E harness applies the full ordered set to an isolated synthetic D1 database. PR #10 added no migration. Its post-merge staging run 46341851030 passed existing-binding validation, migration/deploy and the immutable Preview smoke. Production was untouched. Upgrade-from-0023 SQLite compatibility evidence is not D1-specific qualification.
+The local candidate contains 50 additive SQL migrations numbered consecutively from 0001 through 0050. Migrations 0001–0023 are the public platform, marketing, reservation and privacy history; 0024–0050 add RMS capabilities. The E2E harness applies the ordered set to an isolated synthetic D1 database. Exact-head hosted recovery passed with 50 migrations, one R2 fixture object, and five hashed backup files; the staging-preview jobs were skipped. The last recorded staging inventory is 0001–0035; migrations 0036–0050 have not been deployed. Production was untouched. SQLite upgrade checks are not D1-specific qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -42,6 +42,21 @@ The repository contains 35 additive SQL migrations numbered consecutively from 0
 | 0033 | `0033_order_preparation_events.sql` | Audited order-preparation events; RMS extension; merged in develop, isolated local qualification only |
 | 0034 | `0034_food_fulfillment.sql` | Food fulfillment and fulfillment events; RMS extension; merged in develop, isolated local qualification only |
 | 0035 | `0035_employee_pin_auth.sql` | Protected employee PIN credentials, session method/cap and safe reuse of expired never-activated IDs; merged and staging-applied through PR #6 |
+| 0036 | `0036_shared_billing.sql` | Shared session bills, immutable lines, portions, payment records and settlement guards |
+| 0037 | `0037_preparation_station_controls.sql` | Preparation-station controls and configuration |
+| 0038 | `0038_paid_table_departure.sql` | Paid table departure and cleaning state transitions |
+| 0039 | `0039_billing_snapshot_guards.sql` | Bill snapshot identity and revision guards |
+| 0040 | `0040_payment_evidence.sql` | Private payment-evidence metadata and review state |
+| 0041 | `0041_service_days.sql` | Asia/Bangkok service-day records and transaction attribution |
+| 0042 | `0042_audited_bill_discounts.sql` | Audited bill discounts |
+| 0043 | `0043_service_day_reconciliation.sql` | Service-day cash and transfer reconciliation records |
+| 0044 | `0044_audited_bill_refunds.sql` | Audited bill refunds |
+| 0045 | `0045_service_requests.sql` | Customer service requests and staff transitions |
+| 0046 | `0046_service_day_refund_reconciliation.sql` | Refund reconciliation state and service-day reporting |
+| 0047 | `0047_guarded_order_changes.sql` | Guarded order amendments and cancellation transitions |
+| 0048 | `0048_rms_line_outbox.sql` | Disabled-by-default durable LINE notification outbox |
+| 0049 | `0049_single_payment_allocation.sql` | One bill allocation per payment, preventing cross-portion reuse |
+| 0050 | `0050_pre_settlement_bill_reopen.sql` | Guarded synthetic pre-settlement reopen, bill amendment and reclose |
 
 ## Fixture order
 
@@ -49,4 +64,4 @@ The repository contains 35 additive SQL migrations numbered consecutively from 0
 
 ## Safety
 
-Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. The latest source migration is 0035_employee_pin_auth.sql. Migrations 0001–0035 are present in the repository and applied in staging; PR #10's integrated profile-readiness changes add none. Any upgrade verification must use an isolated synthetic database; no production migration has been applied.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact 0001–0049 history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. No remote D1 migration has been performed.

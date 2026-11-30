@@ -24,6 +24,7 @@ function emptySettings() {
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null },
     enabledLanguages: ["th", "en"], orderingDeviceLimit: 20, reservationRequestsEnabled: false,
     emailNotificationsEnabled: false, lineNotificationsEnabled: false, privacyContact: null, privacyNoticeUrl: null,
+    icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   };
 }
 
@@ -58,9 +59,19 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   const manager = await login(page, "dev-manager");
   expect(manager.status).toBe(201);
   expect(await page.evaluate(async () => (await fetch("/api/v1/admin/restaurant-settings")).status)).toBe(403);
+  const managerPolicyEdit = await page.evaluate(async (csrf) => (await fetch("/api/v1/admin/settings", {
+    method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ expectedRevision: 0, icePolicy: { mode: "included" } }),
+  })).status, manager.body.csrfToken!);
+  expect(managerPolicyEdit).toBe(403);
 
   const owner = await login(page, "dev-owner");
   expect(owner.status).toBe(201);
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "ข้อมูลร้านและนโยบาย" })).toBeVisible();
+  await expect(page.getByLabel("นโยบายน้ำแข็ง · รูปแบบ")).toHaveValue("unconfigured");
+  await expect(page.getByLabel("นโยบายบรรจุภัณฑ์กลับบ้าน · รูปแบบ")).toHaveValue("unconfigured");
   const initial = await page.evaluate(async () => await (await fetch("/api/v1/admin/restaurant-settings")).json() as { current: unknown; latest: unknown; latestRevision: number });
   expect(initial).toEqual({ current: null, latest: null, latestRevision: 0 });
 
@@ -101,7 +112,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
     ? { weekday, status: "closed", opensAt: null, closesAt: null }
     : { weekday, status: "open", opensAt: "10:00", closesAt: "20:00" });
   const completeProfileDraft = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", {
-    expectedRevision: 3, settings: { ...syntheticProfile, openingHours: completeOpeningHours },
+    expectedRevision: 3, settings: { ...syntheticProfile, openingHours: completeOpeningHours, icePolicy: { mode: "included" } },
   }, owner.body.csrfToken!);
   expect(completeProfileDraft).toMatchObject({ status: 201, body: { revision: 4, state: "draft" } });
   expect((await mutate(page, "/api/v1/admin/restaurant-settings/3/verify", { expectedRevision: 3 }, owner.body.csrfToken!)).status).toBe(409);
@@ -123,6 +134,10 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   expect(repeatedProfileVerificationBody.verifiedAt).toBe(profileVerificationBody.verifiedAt);
   expect((await mutate(page, "/api/v1/admin/restaurant-settings/4/approve", { expectedRevision: 4 }, owner.body.csrfToken!)).status).toBe(200);
   expect((await mutate(page, "/api/v1/admin/restaurant-settings/4/publish", { expectedRevision: 4 }, owner.body.csrfToken!)).status).toBe(200);
+  const publishedServicePolicies = await page.evaluate(async () => await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as {
+    icePolicy: { mode: string }; takeawayPackagingPolicy: { mode: string };
+  });
+  expect(publishedServicePolicies).toMatchObject({ icePolicy: { mode: "included" }, takeawayPackagingPolicy: { mode: "unconfigured" } });
   const completeHoursReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   });
@@ -264,4 +279,26 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await expect(page.getByRole("heading", { level: 1, name: "ครัวทดสอบ" })).toBeVisible();
   await page.getByRole("button", { name: "คิวเครื่องดื่ม" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "เครื่องดื่มทดสอบ" })).toBeVisible();
+});
+
+test("owner cannot verify a service policy that references a non-published menu item", async ({ page }) => {
+  await page.goto("/en/");
+  const owner = await login(page, "dev-owner");
+  expect(owner.status).toBe(201);
+  const snapshot = await page.evaluate(async () => await (await fetch("/api/v1/admin/restaurant-settings")).json() as {
+    latestRevision: number; latest: { settings: ReturnType<typeof emptySettings> } | null;
+  });
+  const base = snapshot.latest?.settings ?? emptySettings();
+  const settings = {
+    ...base,
+    displayNameTh: "Synthetic local settings",
+    openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "closed" as const, opensAt: null, closesAt: null })),
+    icePolicy: { mode: "menu_item" as const, menuItemId: "not-a-published-menu-item" },
+  };
+  const draft = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", {
+    expectedRevision: snapshot.latestRevision, settings,
+  }, owner.body.csrfToken!);
+  expect(draft.status).toBe(201);
+  const revision = Number((draft.body as { revision: number }).revision);
+  expect((await mutate(page, `/api/v1/admin/restaurant-settings/${revision}/verify`, { expectedRevision: revision }, owner.body.csrfToken!)).status).toBe(422);
 });

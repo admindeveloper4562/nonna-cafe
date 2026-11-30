@@ -1,6 +1,75 @@
 export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
 export {
+  BillAdjustmentSchema,
+  BillDetailSchema,
+  BillReopenInputSchema,
+  BillReopenResultSchema,
+  BillDiscountInputSchema,
+  BillDiscountResultSchema,
+  BillPaymentMethodSchema,
+  BillRefundInputSchema,
+  BillRefundResultSchema,
+  BillRefundSchema,
+  BillPaymentRejectInputSchema,
+  BillPaymentResultSchema,
+  BillPaymentSubmitInputSchema,
+  BillPaymentVerifyInputSchema,
+  BillRequestResultSchema,
+  BillSplitInputSchema,
+  BillSplitResultSchema,
+  BillStatusSchema,
+  BillTipInputSchema,
+  BillTipResultSchema,
+  StaffBillingSessionsSchema,
+} from "./billing";
+export type { BillDetail, BillPaymentSubmitInput, BillRefund, BillRefundInput, BillSplitInput } from "./billing";
+export {
+  PaymentEvidenceDispositionInputSchema,
+  PaymentEvidenceDispositionResultSchema,
+  PaymentEvidenceHoldInputSchema,
+  PaymentEvidenceHoldReleaseInputSchema,
+  PaymentEvidenceHoldResultSchema,
+  PaymentEvidenceListSchema,
+  PaymentEvidenceReviewInputSchema,
+  PaymentEvidenceSchema,
+  PaymentEvidenceUploadResultSchema,
+} from "./payment-evidence";
+export type { PaymentEvidence, PaymentEvidenceDispositionInput, PaymentEvidenceHoldInput, PaymentEvidenceHoldReleaseInput, PaymentEvidenceReviewInput } from "./payment-evidence";
+export {
+  ServiceDayCloseBlockersSchema,
+  ServiceDayCloseInputSchema,
+  ServiceDayCurrentSchema,
+  ServiceDayMutationSchema,
+  ServiceDayOpenInputSchema,
+  ServiceDayReconciliationInputSchema,
+  ServiceDayReconciliationMethodSchema,
+  ServiceDayReconciliationRecordSchema,
+  ServiceDayReconciliationResultSchema,
+  ServiceDayReconciliationStatusSchema,
+  ServiceDayRecoveryInputSchema,
+  ServiceDayRecoveryPaymentSchema,
+  ServiceDayRecoveryResultSchema,
+  ServiceDayRecoverySchema,
+  ServiceDaySchema,
+  ServiceDayStatusSchema,
+} from "./service-days";
+export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
+export {
+  GuestServiceRequestInputSchema,
+  GuestServiceRequestReceiptSchema,
+  GuestServiceRequestsSchema,
+  ServiceRequestActionInputSchema,
+  ServiceRequestActionResultSchema,
+  ServiceRequestPricingStateSchema,
+  ServiceRequestRecordSchema,
+  ServiceRequestStatusSchema,
+  ServiceRequestTypeSchema,
+  StaffServiceRequestSchema,
+  StaffServiceRequestsSchema,
+} from "./service-requests";
+export type { GuestServiceRequestInput, GuestServiceRequests, ServiceRequestRecord, StaffServiceRequest } from "./service-requests";
+export {
   AdminEmployeeHistorySchema,
   AdminEmployeeMutationSchema,
   AdminEmployeeSchema,
@@ -131,10 +200,34 @@ export {
   ContentBlockSchema,
 } from "./public";
 export type { ApiLocale, ContentBlock, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
-export { GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema } from "./orders";
-export type { GuestCurrentOrders, GuestOrderInput, GuestOrderReceipt } from "./orders";
-export { KitchenQueueSchema, KitchenTransitionInputSchema, KitchenTransitionResultSchema } from "./kitchen";
-export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput } from "./kitchen";
+export {
+  GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema,
+  GuestOrderEditInputSchema, GuestOrderCancelInputSchema, ManagerOrderCorrectionInputSchema,
+  ManagerOrderCorrectionContextSchema,
+  OrderChangeResultSchema,
+} from "./orders";
+export type {
+  GuestCurrentOrders, GuestOrderInput, GuestOrderReceipt, GuestOrderEditInput, GuestOrderCancelInput,
+  ManagerOrderCorrectionInput, ManagerOrderCorrectionContext, OrderChangeResult,
+} from "./orders";
+export {
+  KitchenIssueAcknowledgeInputSchema,
+  KitchenIssueAcknowledgeResultSchema,
+  KitchenIssueCodeSchema,
+  KitchenIssueInboxSchema,
+  KitchenIssueRecordSchema,
+  KitchenIssueReportInputSchema,
+  KitchenIssueReportResultSchema,
+  KitchenQueueSchema,
+  KitchenTransitionInputSchema,
+  KitchenTransitionResultSchema,
+  KitchenStationOperationsSchema,
+  KitchenStationPauseInputSchema,
+  KitchenStationPauseResultSchema,
+  KitchenItemAvailabilityInputSchema,
+  KitchenItemAvailabilityResultSchema,
+} from "./kitchen";
+export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput, KitchenStationOperations, KitchenStationPauseInput, KitchenItemAvailabilityInput, KitchenIssueCode, KitchenIssueRecord, KitchenIssueReportInput } from "./kitchen";
 export { FulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
 export type { FulfillmentQueue, FulfillmentQueueItem, FulfillmentActionInput } from "./fulfillment";
 export { MediaAssetSchema, MediaManifestSchema } from "./media";
@@ -146,6 +239,7 @@ export {
   ReservationStatusSchema,
   ReservationStaffListSchema,
   ReservationStaffRecordSchema,
+  ReservationArrivalOptionsSchema,
   ReservationTransitionInputSchema,
   ReservationMutationSchema,
   ReservationPolicySchema,
@@ -161,7 +255,20 @@ export {
   ReservationPolicyEditInputSchema,
   ReservationSettingsWorkflowInputSchema,
 } from "./reservations";
-export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
+export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
+export {
+  PrivateEventCreateInputSchema,
+  PrivateEventListSchema,
+  PrivateEventPreorderApprovalInputSchema,
+  PrivateEventPreorderLineInputSchema,
+  PrivateEventPreorderLineSchema,
+  PrivateEventPreordersDraftInputSchema,
+  PrivateEventPreordersSchema,
+  PrivateEventPreorderStatusSchema,
+  PrivateEventStatusSchema,
+  PrivateEventSchema,
+} from "./private-events";
+export type { PrivateEvent, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,
@@ -176,6 +283,16 @@ export {
 } from "./feedback";
 export type { FeedbackSubmission, FeedbackReceipt, AdminFeedbackEntry, AdminFeedbackSummary } from "./feedback";
 export {
+  RmsNotificationEventTypeSchema,
+  RmsNotificationStateSchema,
+  RmsNotificationSchema,
+  RmsNotificationQueueSchema,
+  RmsNotificationProcessInputSchema,
+  RmsNotificationProcessResultSchema,
+} from "./rms-notifications";
+export type { RmsNotification, RmsNotificationProcessInput } from "./rms-notifications";
+export {
+  ServiceItemPolicySchema,
   RestaurantSettingsSchema,
   RestaurantSettingsDraftInputSchema,
   RestaurantSettingsWorkflowInputSchema,
@@ -192,7 +309,7 @@ export {
   EffectiveConfigurationReadinessSchema,
   AdminConfigurationReadinessSchema,
 } from "./settings";
-export type { RestaurantSettings, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

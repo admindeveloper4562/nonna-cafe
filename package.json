@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "typecheck": "npm run worker:types && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/run-e2e.mjs",
     "verify:baseline": "python3 scripts/verify-baseline.py",
     "verify:specifications": "python3 scripts/verify-specifications.py",
     "validate:release-manifest": "node scripts/validate-release-manifest.mjs",
