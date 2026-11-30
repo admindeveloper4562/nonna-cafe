@@ -124,6 +124,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
             <article className="admin-configuration-card" key={key}>
               <h3>{categoryLabels[key]}</h3>
               <p className={`admin-configuration-status status-${value.status}`}><span>{statusLabels[value.status]}</span></p>
+              {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองสังเคราะห์; การตั้งค่ากิจกรรมยังไม่เชื่อม</small>}
               <small>{value.revision === null ? "ยังไม่มี revision" : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>
             </article>

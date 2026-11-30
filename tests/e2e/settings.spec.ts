@@ -60,6 +60,30 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   expect((await mutate(page, "/api/v1/admin/restaurant-settings/2/publish", { expectedRevision: 2 }, owner.body.csrfToken!)).status).toBe(403);
   expect(await page.evaluate(async () => (await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as { revision: number }).revision)).toBe(1);
 
+  const syntheticProfile = { ...emptySettings(), displayNameEn: "Synthetic local name" };
+  const unknownHoursDraft = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", { expectedRevision: 2, settings: syntheticProfile }, owner.body.csrfToken!);
+  expect(unknownHoursDraft).toMatchObject({ status: 201, body: { revision: 3, state: "draft" } });
+  expect((await mutate(page, "/api/v1/admin/restaurant-settings/3/approve", { expectedRevision: 3 }, owner.body.csrfToken!)).status).toBe(200);
+  expect((await mutate(page, "/api/v1/admin/restaurant-settings/3/publish", { expectedRevision: 3 }, owner.body.csrfToken!)).status).toBe(200);
+  const unknownHoursReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string; revision: number | null }> };
+  });
+  expect(unknownHoursReadiness.configuration.categories["business-identity"]).toMatchObject({ status: "missing", revision: 3 });
+
+  const completeOpeningHours = Array.from({ length: 7 }, (_, weekday) => weekday === 1
+    ? { weekday, status: "closed", opensAt: null, closesAt: null }
+    : { weekday, status: "open", opensAt: "10:00", closesAt: "20:00" });
+  const completeProfileDraft = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", {
+    expectedRevision: 3, settings: { ...syntheticProfile, openingHours: completeOpeningHours },
+  }, owner.body.csrfToken!);
+  expect(completeProfileDraft).toMatchObject({ status: 201, body: { revision: 4, state: "draft" } });
+  expect((await mutate(page, "/api/v1/admin/restaurant-settings/4/approve", { expectedRevision: 4 }, owner.body.csrfToken!)).status).toBe(200);
+  expect((await mutate(page, "/api/v1/admin/restaurant-settings/4/publish", { expectedRevision: 4 }, owner.body.csrfToken!)).status).toBe(200);
+  const completeHoursReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string; revision: number | null }> };
+  });
+  expect(completeHoursReadiness.configuration.categories["business-identity"]).toMatchObject({ status: "approved", revision: 4 });
+
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
@@ -107,7 +131,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   expect(initialReadiness.status).toBe(200);
   expect(initialReadiness.body.configuration.environment).toBe("synthetic");
   expect(Object.keys(initialReadiness.body.configuration.categories)).toHaveLength(15);
-  expect(initialReadiness.body.configuration.categories["business-identity"]).toMatchObject({ status: "missing", revision: 1 });
+  expect(initialReadiness.body.configuration.categories["business-identity"]).toMatchObject({ status: "approved", revision: 4 });
   expect(initialReadiness.body.configuration.categories["preparation-delivery-cleaning"]).toEqual({ status: "missing", revision: null, lastVerifiedAt: null });
   expect(initialReadiness.body.configuration.categories["reservations-events"].status).toBe("approved");
   expect(initialReadiness.body.configuration.categories["reservations-events"].revision).toBeGreaterThan(0);

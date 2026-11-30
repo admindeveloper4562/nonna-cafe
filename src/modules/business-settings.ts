@@ -293,7 +293,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   if (profile) {
     const settings = parseSettings(profile.valueJson);
     categories["business-identity"] = readinessCategory(
-      profile, settings !== null, settings !== null && Boolean(settings.displayNameTh || settings.displayNameEn),
+      profile, settings !== null, settings !== null && isRestaurantProfileConfigured(settings),
     );
   }
   const stations = effective.get("preparation_stations") ?? latest.get("preparation_stations");
@@ -374,6 +374,11 @@ function parseReservationPolicy(json: string) {
 
 function isPreparationStationsConfigured(settings: PreparationStationsSettings) {
   return settings.stations.every((station) => station.displayNameTh !== null || station.displayNameEn !== null);
+}
+
+function isRestaurantProfileConfigured(settings: RestaurantSettings) {
+  return Boolean(settings.displayNameTh || settings.displayNameEn)
+    && settings.openingHours.every((day) => day.status !== "unknown");
 }
 
 type ReadinessRevisionRow = {
