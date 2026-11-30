@@ -75,7 +75,16 @@ async function loadQueue(context: RequestContext, path: string) {
         item.item_name_snapshot AS itemName, item.quantity, item.special_instructions AS specialInstructions,
         item.takeaway, item.status, item.revision, item.created_at AS createdAt,
         (SELECT event.occurred_at FROM order_item_events event WHERE event.order_item_id = item.id
-          AND event.to_status = 'preparing' ORDER BY event.revision DESC LIMIT 1) AS preparationStartedAt
+          AND event.to_status = 'preparing' ORDER BY event.revision DESC LIMIT 1) AS preparationStartedAt,
+        (SELECT report.occurred_at FROM audit_events report
+          WHERE report.entity_type = 'order_item' AND report.entity_id = item.id
+            AND report.action = 'kitchen.issue.reported'
+            AND json_extract(report.details_json, '$.station') = ?
+            AND json_extract(report.details_json, '$.issueCode') = 'delay'
+            AND NOT EXISTS (SELECT 1 FROM audit_events acknowledgement
+              WHERE acknowledgement.action = 'kitchen.issue.acknowledged'
+                AND json_extract(acknowledgement.details_json, '$.issueId') = report.id)
+          ORDER BY report.occurred_at DESC, report.id DESC LIMIT 1) AS delayReportedAt
       FROM order_items item JOIN orders order_row ON order_row.id = item.order_id
       JOIN dining_sessions session ON session.id = order_row.session_id AND session.status = 'active'
       WHERE item.preparation_station = ? AND item.is_synthetic = 1 AND order_row.is_synthetic = 1
@@ -87,7 +96,7 @@ async function loadQueue(context: RequestContext, path: string) {
           WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
             AND allocation.operation_id = session.last_operation_id AND table_row.operational_status NOT IN ('occupied', 'paying', 'paid'))
       ORDER BY CASE item.status WHEN 'submitted' THEN 0 WHEN 'accepted' THEN 1 WHEN 'preparing' THEN 2 ELSE 3 END,
-        item.created_at, item.id LIMIT 200`).bind(station.key).all<QueueRow>();
+        item.created_at, item.id LIMIT 200`).bind(station.key, station.key).all<QueueRow>();
     return context.json(KitchenQueueSchema.parse({
       items: rows.results.map((row) => ({ ...row, takeaway: Boolean(row.takeaway) })), synthetic: true,
     }));
@@ -486,7 +495,7 @@ type PreparationStation = { key: "food" | "beverage"; readCapability: string; wr
 type QueueRow = {
   id: string; orderId: string; tableDisplay: string; zoneNames: string; itemName: string; quantity: number;
   specialInstructions: string; takeaway: number; status: "submitted" | "accepted" | "preparing" | "ready";
-  revision: number; createdAt: string; preparationStartedAt: string | null;
+  revision: number; createdAt: string; preparationStartedAt: string | null; delayReportedAt: string | null;
 };
 type StationItemRow = { id: string; name: string; publishedSoldOut: number; soldOut: number; revision: number };
 

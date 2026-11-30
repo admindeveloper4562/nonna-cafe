@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, request, test, type APIRequestContext } from "@playwright/test";
 
 type Json = Record<string, unknown>;
 
@@ -66,6 +66,30 @@ test("food queue refresh announces newly arrived synthetic orders and sound stay
   const card = page.locator(".staff-kitchen__card").filter({ hasText: `${prefix}-1` })
     .filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
   await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "รับรายการ" }).click();
+  await expect(card.getByText("รับเข้าคิวแล้ว")).toBeVisible();
+  await card.getByRole("button", { name: "เริ่มเตรียม" }).click();
+  await expect(card.locator(".staff-kitchen__elapsed")).toContainText("00:00");
+  await card.getByRole("button", { name: "รายงานล่าช้าหรือปัญหา" }).click();
+  await card.getByLabel("ประเภทปัญหา").selectOption("delay");
+  await card.getByRole("button", { name: "ส่งรายงานให้ผู้จัดการ" }).click();
+  await expect(card).toHaveAttribute("data-delay-reported", "true", { timeout: 15_000 });
+  await expect(card.getByText("รายงานล่าช้า · รอผู้จัดการรับทราบ")).toBeVisible();
   const queue = await call(api, origin, "/api/v1/staff/kitchen/orders", 200);
   expect((queue.items as Array<{ orderId: string }>).some((item) => item.orderId === order.id)).toBe(true);
+
+  const managerApi = await request.newContext();
+  try {
+    const manager = await call(managerApi, origin, "/api/v1/auth/dev/session", 201, "POST", { userId: "dev-manager" });
+    const issues = await call(managerApi, origin, "/api/v1/admin/kitchen/issues", 200);
+    const reported = (issues.issues as Array<{ id: string; itemId: string }>).find((issue) =>
+      (queue.items as Array<{ id: string; orderId: string }>).some((item) => item.id === issue.itemId && item.orderId === order.id));
+    expect(reported).toBeDefined();
+    await call(managerApi, origin, `/api/v1/admin/kitchen/issues/${reported!.id}/acknowledge`, 201, "POST", {},
+      String(manager.csrfToken), crypto.randomUUID());
+    await expect(card).toHaveAttribute("data-delay-reported", "false", { timeout: 15_000 });
+    await expect(card.locator(".staff-kitchen__delay-reported")).toHaveCount(0);
+  } finally {
+    await managerApi.dispose();
+  }
 });
