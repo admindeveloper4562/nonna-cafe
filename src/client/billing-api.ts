@@ -1,5 +1,6 @@
 import {
   ApiErrorSchema,
+  BillDiscountResultSchema,
   BillDetailSchema,
   BillPaymentResultSchema,
   BillRequestResultSchema,
@@ -23,6 +24,10 @@ export function requestBill(sessionId: string, csrf: string, key: string) {
 export function splitBill(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/billing/${encodeURIComponent(id)}/split`, BillSplitResultSchema,
     { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function discountBill(id: string, body: unknown, csrf: string, key: string) {
+  return request(`/api/v1/staff/billing/${encodeURIComponent(id)}/discount`, BillDiscountResultSchema,
+    { method: "POST", headers: { ...headers(csrf), "Idempotency-Key": key }, body: JSON.stringify(body) });
 }
 export function setBillTip(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/billing/${encodeURIComponent(id)}/tip`, BillTipResultSchema,

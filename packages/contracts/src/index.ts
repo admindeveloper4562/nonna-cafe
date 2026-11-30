@@ -1,7 +1,10 @@
 export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
 export {
+  BillAdjustmentSchema,
   BillDetailSchema,
+  BillDiscountInputSchema,
+  BillDiscountResultSchema,
   BillPaymentMethodSchema,
   BillPaymentRejectInputSchema,
   BillPaymentResultSchema,
