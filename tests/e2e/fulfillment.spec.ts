@@ -9,7 +9,7 @@ async function login(page: Page, userId: string) {
   }, userId);
 }
 
-test("food carrier records issues and partial pickup/delivery with employee-scoped access", async ({ page }) => {
+test("food carrier receives ready-food alerts and records partial pickup/delivery with employee-scoped access", async ({ page, browser }) => {
   await page.goto("/menu");
   const manager = await login(page, "dev-manager");
   expect(manager.status).toBe(201);
@@ -46,16 +46,40 @@ test("food carrier records issues and partial pickup/delivery with employee-scop
   });
   expect(order).toBe(201);
 
-  expect((await login(page, "dev-cook")).status).toBe(201);
-  await page.goto("/staff/");
-  expect(await page.evaluate(async () => (await fetch("/api/v1/staff/fulfillment/orders")).status)).toBe(403);
-  await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
-  const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayIds[0]! }).filter({ hasText: setup.displayIds[1]! })
-    .filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
-  await expect(food).toBeVisible();
-  await food.getByRole("button", { name: "รับรายการ" }).click();
-  await food.getByRole("button", { name: "เริ่มเตรียม" }).click();
-  await food.getByRole("button", { name: "อาหารพร้อม" }).click();
+  const carrierContext = await browser.newContext();
+  const carrierPage = await carrierContext.newPage();
+  try {
+    await carrierPage.goto(`${origin}/menu`);
+    expect((await login(carrierPage, "dev-carrier")).status).toBe(201);
+    await carrierPage.goto(`${origin}/staff/`);
+    const initialQueue = carrierPage.waitForResponse((response) => response.url().endsWith("/api/v1/staff/fulfillment/orders"));
+    await carrierPage.getByRole("button", { name: "คิวนำส่งอาหาร" }).click();
+    expect((await initialQueue).status()).toBe(200);
+    const carrierCard = carrierPage.locator(".staff-kitchen__card")
+      .filter({ hasText: setup.displayIds[0]! }).filter({ hasText: setup.displayIds[1]! })
+      .filter({ has: carrierPage.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
+    await expect(carrierCard).toHaveCount(0);
+    await expect(carrierPage.getByText("กำลังโหลดคิว…")).toHaveCount(0);
+
+    expect((await login(page, "dev-cook")).status).toBe(201);
+    await page.goto("/staff/");
+    expect(await page.evaluate(async () => (await fetch("/api/v1/staff/fulfillment/orders")).status)).toBe(403);
+    await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
+    const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayIds[0]! }).filter({ hasText: setup.displayIds[1]! })
+      .filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
+    await expect(food).toBeVisible();
+    await food.getByRole("button", { name: "รับรายการ" }).click();
+    await food.getByRole("button", { name: "เริ่มเตรียม" }).click();
+    await food.getByRole("button", { name: "อาหารพร้อม" }).click();
+
+    await expect(carrierPage.getByRole("status").filter({ hasText: "มีอาหารพร้อมนำส่ง" })).toBeVisible({ timeout: 15_000 });
+    await expect(carrierCard).toBeVisible();
+    await carrierPage.reload();
+    await carrierPage.getByRole("button", { name: "คิวนำส่งอาหาร" }).click();
+    await expect(carrierCard).toBeVisible();
+  } finally {
+    await carrierContext.close();
+  }
 
   expect((await login(page, "dev-staff")).status).toBe(201);
   const denied = await page.evaluate(async () => { const response = await fetch("/api/v1/staff/fulfillment/orders"); return { status: response.status, body: await response.text() }; });
