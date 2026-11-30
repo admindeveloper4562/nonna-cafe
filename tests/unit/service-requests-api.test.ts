@@ -307,11 +307,24 @@ describe("table service requests", () => {
     }), env(db));
     expect(premature.status).toBe(409);
     sqlite.prepare("INSERT INTO bills VALUES ('bill-1','session-1','BILL-20261130-0001','open',1)").run();
+    sqlite.prepare("INSERT INTO role_permissions VALUES ('staff','service-requests:write')").run();
+    const unauthorizedBillCompletion = await app.request(`http://localhost/api/v1/staff/service-requests/${receipt.id}/action`, staffRequest(cookToken, "cook-1", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "cook-bill-complete-0001" },
+      body: JSON.stringify({ action: "complete", expectedRevision: 2 }),
+    }), env(db));
+    expect(unauthorizedBillCompletion.status).toBe(403);
+    expect(sqlite.prepare("SELECT status, revision FROM service_requests WHERE id = ?").get(receipt.id))
+      .toMatchObject({ status: "acknowledged", revision: 2 });
     const completed = await app.request(`http://localhost/api/v1/staff/service-requests/${receipt.id}/action`, staffRequest(staffToken, "receptionist-1", {
       method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "bill-complete-key-0002" },
       body: JSON.stringify({ action: "complete", expectedRevision: 2 }),
     }), env(db));
     expect(await completed.json()).toMatchObject({ status: "completed", billReference: "BILL-20261130-0001" });
+    const unauthorizedReplay = await app.request(`http://localhost/api/v1/staff/service-requests/${receipt.id}/action`, staffRequest(cookToken, "cook-1", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "bill-complete-key-0002" },
+      body: JSON.stringify({ action: "complete", expectedRevision: 2 }),
+    }), env(db));
+    expect(unauthorizedReplay.status).toBe(403);
   });
 
   it("blocks guest departure until published free-service requests and ordinary service requests resolve", async () => {

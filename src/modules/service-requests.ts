@@ -167,11 +167,16 @@ serviceRequestsApi.post("/staff/service-requests/:id/action", async (context) =>
   const id = context.req.param("id");
   const input = parsed.data;
   const requestHash = await digest(JSON.stringify({ id, ...input }));
-  const existingAction = await access.db.prepare(`SELECT action, status, revision, request_hash AS requestHash
-    FROM service_request_events WHERE service_request_id = ? AND idempotency_key = ? LIMIT 1`)
-    .bind(id, key).first<{ action: string; status: "requested" | "acknowledged" | "completed" | "rejected"; revision: number; requestHash: string }>();
+  const existingAction = await access.db.prepare(`SELECT event.action, event.status, event.revision,
+      event.request_hash AS requestHash, request.request_type AS type
+    FROM service_request_events event JOIN service_requests request ON request.id = event.service_request_id
+    WHERE event.service_request_id = ? AND event.idempotency_key = ? LIMIT 1`)
+    .bind(id, key).first<{ action: string; status: "requested" | "acknowledged" | "completed" | "rejected"; revision: number; requestHash: string; type: string }>();
   if (existingAction) {
     if (existingAction.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was used for a different update.", 409);
+    if (existingAction.action === "complete" && existingAction.type === "bill" && !hasCapability(access.actor, "billing:request")) {
+      return apiFailure(context, "FORBIDDEN", "This account cannot create or resolve a table bill request.", 403);
+    }
     const linkedBill = await access.db.prepare(`SELECT bill.bill_reference AS billReference FROM service_requests request
       JOIN bills bill ON bill.session_id = request.session_id AND bill.is_synthetic = 1
       WHERE request.id = ? AND request.request_type = 'bill' LIMIT 1`)
@@ -193,6 +198,9 @@ serviceRequestsApi.post("/staff/service-requests/:id/action", async (context) =>
           AND allocation.operation_id = session.last_operation_id AND table_row.operational_status NOT IN ('occupied', 'paying', 'paid'))
     LIMIT 1`).bind(id).first<{ id: string; sessionId: string; type: "assistance" | "ice" | "plates" | "utensils" | "takeaway_packaging" | "bill"; status: "requested" | "acknowledged" | "completed" | "rejected"; revision: number; pricingState: "no_charge" | "awaiting_policy" | "not_applicable" }>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The active table service request was not found.", 404);
+  if (input.action === "complete" && current.type === "bill" && !hasCapability(access.actor, "billing:request")) {
+    return apiFailure(context, "FORBIDDEN", "This account cannot create or resolve a table bill request.", 403);
+  }
   if (current.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "This request changed. Refresh the queue.", 409);
   if (input.action === "acknowledge" && current.status !== "requested") return apiFailure(context, "CONFLICT", "Only a new request can be acknowledged.", 409);
   if (input.action === "complete" && current.status !== "acknowledged") return apiFailure(context, "CONFLICT", "A request must be acknowledged before completion.", 409);
