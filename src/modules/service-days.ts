@@ -259,14 +259,23 @@ export async function getReconciliationStatuses(db: D1Database, serviceDayId: st
 }
 
 async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: "cash" | "bank_transfer") {
-  const snapshot = await db.prepare(`SELECT COUNT(*) AS paymentCount,
-      COALESCE(SUM(payment.received_amount_satang - payment.change_satang), 0) AS expectedSatang
-    FROM service_day_attributions attribution
-    JOIN bill_payments payment ON payment.id = attribution.entity_id
-    JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
-    WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
-      AND payment.status = 'verified' AND payment.method = ?`)
-    .bind(serviceDayId, method).first<PaymentSnapshotRow>();
+  const snapshot = await db.prepare(`SELECT
+      (SELECT COUNT(*) FROM service_day_attributions attribution
+        JOIN bill_payments payment ON payment.id = attribution.entity_id
+        JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+        WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+          AND payment.status = 'verified' AND payment.method = ?)
+      + (SELECT COUNT(*) FROM service_day_refund_attributions refund
+        WHERE refund.service_day_id = ? AND refund.method = ?) AS paymentCount,
+      COALESCE((SELECT SUM(payment.received_amount_satang - payment.change_satang)
+        FROM service_day_attributions attribution
+        JOIN bill_payments payment ON payment.id = attribution.entity_id
+        JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+        WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+          AND payment.status = 'verified' AND payment.method = ?), 0)
+      - COALESCE((SELECT SUM(refund.amount_satang) FROM service_day_refund_attributions refund
+        WHERE refund.service_day_id = ? AND refund.method = ?), 0) AS expectedSatang`)
+    .bind(serviceDayId, method, serviceDayId, method, serviceDayId, method, serviceDayId, method).first<PaymentSnapshotRow>();
   return {
     paymentCount: Number(snapshot?.paymentCount ?? 0),
     expectedSatang: Number(snapshot?.expectedSatang ?? 0),
@@ -280,7 +289,7 @@ function emptyReconciliationStatuses() {
 }
 
 export async function getCloseBlockers(db: D1Database) {
-  const [sessions, bills, payments, paymentAllocationIssues, settledBillIssues, unreconciled] = await Promise.all([
+  const [sessions, bills, payments, paymentAllocationIssues, settledBillIssues, openDay] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS count FROM dining_sessions WHERE is_synthetic = 1 AND status = 'active'").first<CountRow>(),
     db.prepare("SELECT COUNT(*) AS count FROM bills WHERE is_synthetic = 1 AND status <> 'settled'").first<CountRow>(),
     db.prepare(`SELECT COUNT(*) AS count FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
@@ -304,35 +313,15 @@ export async function getCloseBlockers(db: D1Database) {
           WHERE payment.bill_id = bill.id AND payment.status = 'verified'
         ), 0)
       )`).first<CountRow>(),
-    db.prepare(`SELECT COUNT(*) AS count FROM (
-      SELECT payment.method, COUNT(*) AS paymentCount,
-        SUM(payment.received_amount_satang - payment.change_satang) AS expectedSatang
-      FROM service_day_attributions attribution
-      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1 AND day.status = 'open'
-      JOIN bill_payments payment ON payment.id = attribution.entity_id
-      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
-      WHERE attribution.event_type = 'payment.verified' AND payment.status = 'verified'
-      GROUP BY day.id, payment.method
-    ) expected
-    WHERE NOT EXISTS (
-      SELECT 1 FROM service_day_attributions attribution
-      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1 AND day.status = 'open'
-      JOIN service_day_reconciliations reconciliation ON reconciliation.service_day_id = day.id
-        AND reconciliation.method = expected.method
-        AND reconciliation.expected_payment_count = expected.paymentCount
-        AND reconciliation.expected_satang = expected.expectedSatang
-        AND reconciliation.revision = (SELECT MAX(latest.revision) FROM service_day_reconciliations latest
-          WHERE latest.service_day_id = day.id AND latest.method = expected.method)
-      WHERE attribution.event_type = 'payment.verified'
-      LIMIT 1
-    )`).first<CountRow>(),
+    db.prepare(`SELECT id FROM service_days WHERE is_synthetic = 1 AND status = 'open' LIMIT 1`).first<{ id: string }>(),
   ]);
+  const reconciliationStatuses = openDay ? await getReconciliationStatuses(db, openDay.id) : [];
   return {
     activeSessions: Number(sessions?.count ?? 0),
     unsettledBills: Number(bills?.count ?? 0),
     pendingPaymentVerifications: Number(payments?.count ?? 0),
     financialReconciliationIssues: Number(paymentAllocationIssues?.count ?? 0) + Number(settledBillIssues?.count ?? 0),
-    unreconciledPaymentMethods: Number(unreconciled?.count ?? 0),
+    unreconciledPaymentMethods: reconciliationStatuses.filter((item) => item.status === "required" || item.status === "stale").length,
   };
 }
 

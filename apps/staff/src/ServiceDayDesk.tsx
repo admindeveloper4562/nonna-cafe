@@ -69,7 +69,7 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
         return <section className="staff-service-day__reconciliation" key={item.method} aria-label={`กระทบยอด${methodName}`}>
           <h3>กระทบยอด{methodName}</h3>
           {item.status === "not_required" ? <p>ยังไม่มีรายการรับเงินจริงที่ยืนยันแล้ว · ไม่ต้องบันทึกยอดนับ</p> : <>
-            <p>รายการยืนยันแล้ว {item.expectedPaymentCount} รายการ · ยอดสุทธิที่บันทึก {money(item.expectedSatang)} บาท</p>
+            <p>รายการรับหรือคืนเงินแล้ว {item.expectedPaymentCount} รายการ · ยอดสุทธิที่บันทึก {money(item.expectedSatang)} บาท</p>
             {item.record && <p role="status">ยอดที่ตรวจนับล่าสุด {money(item.record.countedSatang)} บาท · {item.status === "stale" ? "ยอดอ้างอิงเปลี่ยน กรุณากระทบยอดใหม่" : "บันทึกแล้ว"}{item.record.varianceReason ? ` · เหตุผล: ${item.record.varianceReason}` : ""}</p>}
             <form onSubmit={(event) => {
               event.preventDefault();

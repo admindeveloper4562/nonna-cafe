@@ -25,6 +25,8 @@ function database() {
   const migration = readFileSync(resolve(process.cwd(), "migrations/0041_service_days.sql"), "utf8");
   db.exec(migration);
   db.exec(readFileSync(resolve(process.cwd(), "migrations/0043_service_day_reconciliation.sql"), "utf8"));
+  db.exec("CREATE TABLE bill_refunds (id TEXT PRIMARY KEY, method TEXT, amount_satang INTEGER, tip_satang INTEGER, created_at TEXT)");
+  db.exec(readFileSync(resolve(process.cwd(), "migrations/0046_service_day_refund_reconciliation.sql"), "utf8"));
   db.prepare("INSERT INTO users (id) VALUES (?)").run("manager-1");
   return db;
 }
@@ -134,6 +136,40 @@ describe("service-day foundations", () => {
       (id,service_day_id,method,revision,expected_payment_count,expected_satang,counted_satang,variance_reason,
        actor_id,request_id,idempotency_key,request_hash,created_at)
       VALUES ('recon-stale','day-1','cash',2,1,100,100,NULL,'manager-1','request-2','reconcile-request-0002',lower(hex(zeroblob(32))),'2026-11-30T06:05:00.000Z')`).run()).toThrow(/service_day_reconciliation_snapshot_conflict/);
+  });
+
+  it("nets audited refunds into the service-day cash snapshot and requires a fresh count", async () => {
+    const db = database();
+    db.prepare(`INSERT INTO service_days
+      (id,business_date,status,revision,is_synthetic,opened_by,opened_at,last_operation_id,created_at,updated_at)
+      VALUES ('day-1','2026-11-30','open',1,1,'manager-1','2026-11-30T05:00:00.000Z','open-1','2026-11-30T05:00:00.000Z','2026-11-30T05:00:00.000Z')`).run();
+    db.prepare("INSERT INTO bills (id,is_synthetic,status,total_satang,requested_at,updated_at) VALUES ('bill-1',1,'settled',100,'2026-11-30T06:00:00.000Z','2026-11-30T06:00:00.000Z')").run();
+    db.prepare("INSERT INTO bill_payments (id,bill_id,method,status,received_amount_satang,change_satang,created_at,verified_at) VALUES ('payment-1','bill-1','cash','pending',NULL,0,'2026-11-30T06:00:00.000Z',NULL)").run();
+    db.prepare("UPDATE bill_payments SET status='verified',received_amount_satang=100,verified_at='2026-11-30T06:01:00.000Z' WHERE id='payment-1'").run();
+
+    db.prepare("INSERT INTO bill_refunds VALUES ('refund-1','cash',25,0,'2026-11-30T06:02:00.000Z')").run();
+    expect(await getReconciliationStatuses(d1(db), "day-1")).toMatchObject([
+      { method: "cash", expectedPaymentCount: 2, expectedSatang: 75, status: "required" },
+      { method: "bank_transfer", expectedPaymentCount: 0, expectedSatang: 0, status: "not_required" },
+    ]);
+
+    db.prepare(`INSERT INTO service_day_reconciliations
+      (id,service_day_id,method,revision,expected_payment_count,expected_satang,counted_satang,variance_reason,
+       actor_id,request_id,idempotency_key,request_hash,created_at)
+      VALUES ('recon-1','day-1','cash',1,2,75,75,NULL,'manager-1','request-1','refund-reconcile-0001',lower(hex(zeroblob(32))),'2026-11-30T06:03:00.000Z')`).run();
+    expect(() => db.prepare(`INSERT INTO service_day_reconciliations
+      (id,service_day_id,method,revision,expected_payment_count,expected_satang,counted_satang,variance_reason,
+       actor_id,request_id,idempotency_key,request_hash,created_at)
+      VALUES ('recon-wrong','day-1','cash',2,1,100,100,NULL,'manager-1','request-2','refund-reconcile-0002',lower(hex(zeroblob(32))),'2026-11-30T06:04:00.000Z')`).run())
+      .toThrow(/service_day_reconciliation_snapshot_conflict/);
+    expect(await getCloseBlockers(d1(db))).toMatchObject({ unreconciledPaymentMethods: 0 });
+
+    db.prepare("INSERT INTO bill_refunds VALUES ('refund-2','cash',10,0,'2026-11-30T06:05:00.000Z')").run();
+    expect(await getReconciliationStatuses(d1(db), "day-1")).toMatchObject([
+      { method: "cash", expectedPaymentCount: 3, expectedSatang: 65, status: "stale" },
+      { method: "bank_transfer", status: "not_required" },
+    ]);
+    expect(await getCloseBlockers(d1(db))).toMatchObject({ unreconciledPaymentMethods: 1 });
   });
 
   it("validates the close revision contract and service-day record shape", () => {
