@@ -20,7 +20,10 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const api = page.request;
   const login = async (userId: string) => call(api, origin, "/api/v1/auth/dev/session", 201, "POST", { userId });
   const manager = await login("dev-manager");
-  const serviceDay = await call(api, origin, "/api/v1/staff/service-days/open", 201, "POST", {}, String(manager.csrfToken));
+  const currentDay = await call(api, origin, "/api/v1/staff/service-days/current", 200);
+  const activeDay = currentDay.serviceDay as { id: string; status: string } | null;
+  const serviceDay = activeDay?.status === "open" ? currentDay
+    : await call(api, origin, "/api/v1/staff/service-days/open", 201, "POST", {}, String(manager.csrfToken));
   const serviceDayId = String((serviceDay.serviceDay as Json).id);
 
   const prefix = `RD${crypto.randomUUID().replaceAll("-", "").slice(0, 4).toUpperCase()}`;

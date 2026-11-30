@@ -508,7 +508,7 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   const changeSatang = payment.method === "cash" ? parsed.data.receivedAmountSatang - applied : 0;
   const now = new Date().toISOString();
   try {
-    await access.db.batch([
+    const result = await access.db.batch([
       access.db.prepare(`UPDATE bill_payments SET status = 'verified', revision = revision + 1,
         received_amount_satang = ?, change_satang = ?, verified_by = ?, verified_at = ?
         WHERE id = ? AND status = 'pending' AND revision = ?`)
@@ -517,6 +517,9 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
         VALUES (?, ?, ?, ?, ?, ?)`)
         .bind(crypto.randomUUID(), paymentId, parsed.data.portionId, billAmount, tipAmount, now),
     ]);
+    if (result[0]?.meta.changes === 0) {
+      return apiFailure(context, "CONFLICT", "The payment changed during verification. Reload the bill and try again.", 409);
+    }
   } catch {
     return apiFailure(context, "CONFLICT", "The payment could not be allocated; reload the bill and verify the current balance.", 409);
   }
