@@ -2146,7 +2146,7 @@
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "not-run",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
@@ -2181,7 +2181,7 @@
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "not-run",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
@@ -2836,7 +2836,7 @@
       }
     }
   ],
-  "candidateStatus": "Latest integrated develop is 1af1ca3ab6947b07458f82e2b649011900dc84e9; PRs #1–#7 are merged. PR #7 exact-head engineering, post-merge engineering/staging, and frozen-spec checks passed; staging migrations 0001–0035 are applied with none pending. Current source commit 438fcdacb47cf97236f9d2363479ba48d49ca1d4 on feature/CFG-001-integration-records connects the existing synthetic reservation_policy revision to the reservations-events readiness result, using the shared schema and effective published revision. The card explicitly says event settings are not connected. No migration was added. Focused TypeScript, targeted ESLint, route-guard unit, Chromium settings E2E, and production build passed. Current source is locally verified; publication and hosted CI are pending. CLOUD-001 remains open only for owner-private and published setup/start confirmation. The Worker remains health-only; production is untouched.",
+  "candidateStatus": "Latest integrated develop is 1af1ca3ab6947b07458f82e2b649011900dc84e9; PRs #1–#7 are merged and their exact-head/post-merge engineering, staging and frozen-spec checks passed. PR #8 is open from feature/CFG-001-integration-records with exact-head hosted checks pending. Source 438fcdacb47cf97236f9d2363479ba48d49ca1d4 connects the existing synthetic reservation_policy revision to reservations-events readiness using the shared schema and effective published revision; event settings remain explicitly unconnected. No migration was added. Focused TypeScript, targeted ESLint, route-guard unit, Chromium settings E2E, production build and specification/release-manifest checks passed. CLOUD-001 remains open only for owner-private and exact published setup/start confirmation. The Worker remains health-only; production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2988,13 +2988,13 @@
     "commit": "438fcdacb47cf97236f9d2363479ba48d49ca1d4",
     "tree": "1cf13c47bfa01a7e457108ba034c157dfd6aac53",
     "applicationVersion": "0.1.0",
-    "localOnly": true,
-    "pushed": false,
+    "localOnly": false,
+    "pushed": true,
     "merged": false,
     "remoteBase": "1af1ca3ab6947b07458f82e2b649011900dc84e9",
-    "pullRequest": null,
+    "pullRequest": 8,
     "workingTreeDirty": false,
-    "workingTreeNote": "Implementation source is locally verified and ready for non-force publication; the documentation checkpoint records its exact source SHA and focused results."
+    "workingTreeNote": "Source checkpoint is pushed on the feature branch and under review in PR #8; exact-head hosted checks are pending."
   },
   "blockers": [
     {
@@ -3605,8 +3605,8 @@
     "latestQualification": "PR #7 merge 1af1ca3ab6947b07458f82e2b649011900dc84e9 passed exact-head and post-merge engineering/staging checks; frozen-spec runs 46328226019, 46328218609 and 46328825033 passed. Staging migrations 0001–0035 are applied with none pending and the health-only Preview smoke passed. Source 438fcdacb47cf97236f9d2363479ba48d49ca1d4 adds source-backed readiness for the existing synthetic reservation policy, no migration, and passed focused local verification.",
     "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
     "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
-    "published": false,
-    "pullRequest": "Candidate not yet pushed or opened as a PR."
+    "published": true,
+    "pullRequest": "PR #8 open from feature/CFG-001-integration-records; exact-head hosted checks are pending."
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3704,7 +3704,7 @@
       "remainingAcceptance": [
         "Implement the remaining ordinary operational categories required by v0.2.0",
         "Keep unsupplied business values unset and preserve role/revision approval rules",
-        "Run exact-head hosted CI and review the staging-only deployment result"
+        "Pass exact-head hosted CI for PR #8 and record the guarded staging job result; keep application routes unavailable outside synthetic development."
       ]
     },
     {
@@ -3729,7 +3729,7 @@
       "remainingAcceptance": [
         "Connect remaining categories to validated persisted sources",
         "Add verified/invalid evidence workflows and finish iPad orientation/accessibility coverage",
-        "Run exact-head hosted CI; keep app routes unpublished outside synthetic development"
+        "Pass exact-head hosted CI for PR #8 and record the guarded staging job result; keep application routes unavailable outside synthetic development."
       ]
     }
   ]

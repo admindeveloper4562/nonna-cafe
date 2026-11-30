@@ -6,7 +6,7 @@ Updated: 2026-11-30
 
 - Repository: `admindeveloper4562/nonna-cafe`; Codex Cloud is the sole active development environment. Local Codex CLI is retired as an active agent.
 - Latest integrated `develop`: `1af1ca3ab6947b07458f82e2b649011900dc84e9`; PRs #1–#7 are merged. No open PR was present at the start of this continuation.
-- Current branch: `feature/CFG-001-integration-records`, based on the latest `develop`. Source implementation commit: `438fcdacb47cf97236f9d2363479ba48d49ca1d4`; code and task-record updates are being prepared for publication.
+- Current branch: `feature/CFG-001-integration-records`, based on the latest `develop`. PR #8 is open with exact-head hosted checks pending. Source implementation commit: `438fcdacb47cf97236f9d2363479ba48d49ca1d4`.
 - Registry: version 0.2.33; 97 unique task IDs, 71 complete, 14 in progress, 12 not started. EMP-002 is complete. RMS-01, CFG-001 and CFG-002 remain in progress; milestone 0.10.0 is not qualified.
 
 ## Current implementation

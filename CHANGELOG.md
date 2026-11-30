@@ -7,7 +7,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 ### CFG-002 reservation-policy readiness continuation — 2026-11-30
 
 - Source commit `438fcdacb47cf97236f9d2363479ba48d49ca1d4` on `feature/CFG-001-integration-records` connects the existing synthetic `reservation_policy` revision to the `reservations-events` readiness card. The stored policy is parsed with the shared contract and readiness uses the effective published revision; event configuration remains explicitly unconnected. No migration was added, no restaurant facts were invented, and all new application routes remain development-only.
-- Focused verification passed: TypeScript, targeted ESLint, one route-guard unit test, one Chromium settings workflow, and production build. The full qualification suite was not repeated. Hosted CI and PR publication are pending.
+- Focused verification passed: TypeScript, targeted ESLint, one route-guard unit test, one Chromium settings workflow, and production build. The full qualification suite was not repeated. PR #8 is open; exact-head hosted checks are pending.
 - Current `develop` remains `1af1ca3ab6947b07458f82e2b649011900dc84e9`; PR #7 is merged and its post-merge engineering/staging and frozen-spec checks passed. Staging remains health-only with migrations 0001–0035 applied and no pending migrations.
 - CLOUD-001 remains open only for publisher-side confirmation of owner-private visibility and exact published setup/start editor values. Continue with persisted revision-scoped verification evidence, then the next unimplemented v0.2.0 CMS category. Production remains untouched.
 
