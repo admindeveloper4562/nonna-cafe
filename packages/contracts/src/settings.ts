@@ -109,6 +109,12 @@ export const AdminPreparationStationsSchema = z.object({
   latestRevision: z.number().int().nonnegative(),
 });
 
+export const PreparationStationsVerificationResultSchema = z.object({
+  revision: z.number().int().positive(),
+  status: z.literal("verified"),
+  verifiedAt: z.string().datetime(),
+}).strict();
+
 export const ConfigurationReadinessStatusSchema = z.enum(["missing", "configured", "invalid", "verified", "approved"]);
 
 const ConfigurationReadinessCategorySchema = z.object({

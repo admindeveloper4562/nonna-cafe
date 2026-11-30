@@ -1,4 +1,4 @@
-import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type RestaurantSettings } from "../../packages/contracts/src";
+import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type RestaurantSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSettings> {
@@ -46,6 +46,13 @@ export async function transitionPreparationStations(revision: number, action: "a
   return request(`/api/v1/admin/preparation-stations/${revision}/${action}`, undefined, {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
   }) as Promise<{ revision: number; state: "approved" | "published" }>;
+}
+
+export async function verifyPreparationStations(revision: number, csrf: string) {
+  const payload = RestaurantSettingsWorkflowInputSchema.parse({ expectedRevision: revision });
+  return request(`/api/v1/admin/preparation-stations/${revision}/verify`, PreparationStationsVerificationResultSchema, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
 }
 
 export async function getConfigurationReadiness(): Promise<AdminConfigurationReadiness> {

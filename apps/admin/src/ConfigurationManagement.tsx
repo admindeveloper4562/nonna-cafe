@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { AdminConfigurationReadiness, AdminPreparationStations, AdminSession, PreparationStationsSettings } from "../../../packages/contracts/src";
-import { getConfigurationReadiness, getPreparationStations, savePreparationStationsDraft, transitionPreparationStations } from "../../../src/client/business-settings-api";
+import { getConfigurationReadiness, getPreparationStations, savePreparationStationsDraft, transitionPreparationStations, verifyPreparationStations } from "../../../src/client/business-settings-api";
 
 const categoryLabels: Record<keyof AdminConfigurationReadiness["configuration"]["categories"], string> = {
   governance: "การกำกับดูแล",
@@ -93,13 +93,14 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
     } finally { setBusy(false); }
   }
 
-  async function transition(action: "approve" | "publish") {
+  async function transition(action: "verify" | "approve" | "publish") {
     if (!owner || !stations?.latest) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await transitionPreparationStations(stations.latest.revision, action, session.csrfToken);
+      if (action === "verify") await verifyPreparationStations(stations.latest.revision, session.csrfToken);
+      else await transitionPreparationStations(stations.latest.revision, action, session.csrfToken);
       await reload();
-      setNotice(action === "approve" ? "ตรวจทาน revision แล้ว" : "เผยแพร่ revision ในสภาพแวดล้อมสังเคราะห์แล้ว");
+      setNotice(action === "verify" ? "ตรวจสอบข้อมูล revision แล้ว" : action === "approve" ? "ตรวจทาน revision แล้ว" : "เผยแพร่ revision ในสภาพแวดล้อมสังเคราะห์แล้ว");
     } catch {
       setError("เปลี่ยนสถานะไม่ได้ ตรวจชื่อสถานีและ revision ล่าสุด");
     } finally { setBusy(false); }
@@ -158,6 +159,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
           </fieldset>)}
           <div className="admin-form-actions">
             <button className="admin-primary-button" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่างสถานี"}</button>
+            {owner && stations.latest?.state === "draft" && readiness.configuration.categories["preparation-delivery-cleaning"].status === "configured" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ตรวจสอบข้อมูลใน revision</button>}
             {owner && stations.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
             {owner && stations.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
           </div>
