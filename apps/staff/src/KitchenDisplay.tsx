@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiErrorSchema,
   KitchenItemAvailabilityResultSchema,
@@ -13,6 +13,7 @@ import {
   type PreparationStationsSettings,
 } from "../../../packages/contracts/src";
 import { ManagerOrderCorrection } from "./ManagerOrderCorrection";
+import "./kitchen-display.css";
 
 type Action = "accept" | "start" | "ready" | "reject" | "delivered";
 
@@ -30,14 +31,22 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const [operations, setOperations] = useState<KitchenStationOperations | null>(null);
   const [stationBusy, setStationBusy] = useState(false);
   const [availabilityBusyId, setAvailabilityBusyId] = useState("");
+  const [newOrderAnnouncement, setNewOrderAnnouncement] = useState("");
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundNotice, setSoundNotice] = useState("");
   const canPauseStation = session.capabilities.includes("*") || session.capabilities.includes("settings:write");
   const canManageAvailability = session.capabilities.includes("*") || session.capabilities.includes(isBeverage ? "beverage:write" : "kitchen:write");
   const canCorrectOrders = !isBeverage && session.user.role === "manager" && session.capabilities.includes("kitchen:write");
   const [correctingOrderId, setCorrectingOrderId] = useState("");
+  const previousOrderIds = useRef<Set<string> | null>(null);
+  const reloadSequence = useRef(0);
+  const audioContext = useRef<AudioContext | null>(null);
+  const soundEnabledRef = useRef(false);
   const stationLabel = stationSettings?.stations.find((entry) => entry.key === station)?.displayNameTh
     ?? (isBeverage ? "คิวเตรียมเครื่องดื่ม" : "คิวครัวอาหาร");
 
   const reload = useCallback(async () => {
+    const sequence = ++reloadSequence.current;
     try {
       const [queueResponse, operationsResponse] = await Promise.all([
         fetch(`/api/v1/staff/${queuePath}/orders`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }),
@@ -48,19 +57,88 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       ]) as [unknown, unknown];
       if (!queueResponse.ok) throw new Error(ApiErrorSchema.safeParse(queueBody).success ? ApiErrorSchema.parse(queueBody).message : "Kitchen queue unavailable.");
       if (!operationsResponse.ok) throw new Error(ApiErrorSchema.safeParse(operationsBody).success ? ApiErrorSchema.parse(operationsBody).message : "Station controls unavailable.");
-      setItems(KitchenQueueSchema.parse(queueBody).items);
+      const nextItems = KitchenQueueSchema.parse(queueBody).items;
+      if (sequence !== reloadSequence.current) return;
+      const nextOrderIds = new Set(nextItems.map((item) => item.orderId));
+      const previous = previousOrderIds.current;
+      if (!isBeverage && previous) {
+        const newlyArrived = [...nextOrderIds].filter((id) => !previous.has(id));
+        if (newlyArrived.length > 0) {
+          const countLabel = newlyArrived.length === 1
+            ? "มีคำสั่งซื้ออาหารใหม่ 1 รายการ"
+            : `มีคำสั่งซื้ออาหารใหม่ ${newlyArrived.length} รายการ`;
+          const arrivedAt = new Intl.DateTimeFormat("th-TH", {
+            timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit",
+          }).format(new Date());
+          setNewOrderAnnouncement(`${countLabel} · เวลา ${arrivedAt}`);
+          if (soundEnabledRef.current) playNewOrderCue(audioContext.current);
+        }
+      }
+      previousOrderIds.current = nextOrderIds;
+      setItems(nextItems);
       setOperations(KitchenStationOperationsSchema.parse(operationsBody));
       setError("");
-      const configuredStations = await loadPreparationStationSettings();
-      if (configuredStations) setStationSettings(configuredStations);
-    } catch { setError("โหลดคิวครัวไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
-    finally { setLoading(false); }
-  }, [queuePath]);
+    } catch { if (sequence === reloadSequence.current) setError("โหลดคิวครัวไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
+    finally { if (sequence === reloadSequence.current) setLoading(false); }
+  }, [isBeverage, queuePath]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void reload(), 0);
-    return () => window.clearTimeout(timer);
+    let active = true;
+    const refreshWhenVisible = () => {
+      if (active && document.visibilityState === "visible") void reload();
+    };
+    refreshWhenVisible();
+    const timer = window.setInterval(refreshWhenVisible, 10_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
   }, [reload]);
+
+  useEffect(() => {
+    let active = true;
+    void loadPreparationStationSettings().then((configuredStations) => {
+      if (active && configuredStations) setStationSettings(configuredStations);
+    });
+    return () => { active = false; };
+  }, [queuePath]);
+
+  useEffect(() => () => {
+    soundEnabledRef.current = false;
+    const context = audioContext.current;
+    audioContext.current = null;
+    if (context && context.state !== "closed") void context.close().catch(() => undefined);
+  }, []);
+
+  async function toggleSound() {
+    if (soundEnabled) {
+      soundEnabledRef.current = false;
+      setSoundEnabled(false);
+      const context = audioContext.current;
+      audioContext.current = null;
+      if (context && context.state !== "closed") void context.close().catch(() => undefined);
+      setSoundNotice("ปิดเสียงแจ้งเตือนแล้ว");
+      return;
+    }
+    const AudioContextConstructor = window.AudioContext;
+    if (!AudioContextConstructor) {
+      setSoundNotice("เบราว์เซอร์นี้ไม่รองรับเสียงแจ้งเตือน");
+      return;
+    }
+    try {
+      const context = audioContext.current ?? new AudioContextConstructor();
+      audioContext.current = context;
+      await context.resume();
+      if (context.state !== "running") throw new Error("Audio remains suspended");
+      soundEnabledRef.current = true;
+      setSoundEnabled(true);
+      setSoundNotice("เปิดเสียงแจ้งเตือนแล้ว");
+    } catch {
+      setSoundNotice("เปิดเสียงไม่ได้ · ตรวจสอบการตั้งค่าเสียงของเบราว์เซอร์");
+    }
+  }
 
   async function transition(item: KitchenQueueItem, action: Action) {
     if (action === "reject" && !reason.trim()) { setError("ระบุเหตุผลก่อนปฏิเสธรายการ"); return; }
@@ -115,8 +193,15 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   }
 
   return <section className="staff-kitchen" aria-labelledby="preparation-title">
-    <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{stationLabel}</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button></div>
+    <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{stationLabel}</h1></div><div className="staff-kitchen__controls">
+      {!isBeverage && <button className="staff-button staff-button--quiet" type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()}>{soundEnabled ? "ปิดเสียงแจ้งเตือน" : "เปิดเสียงแจ้งเตือน"}</button>}
+      <button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button>
+    </div></div>
     <p className="staff-kitchen__note">ข้อมูลสังเคราะห์สำหรับทดสอบ · ระบบไม่แสดงการเตรียมอาหารหรือส่งออเดอร์ให้ร้านจริง</p>
+    {!isBeverage && soundNotice && <p className="staff-kitchen__sound-status" role="status">{soundNotice}</p>}
+    {!isBeverage && newOrderAnnouncement && <div className="staff-kitchen__new-order"><p role="status" aria-live="polite" aria-atomic="true">{newOrderAnnouncement}</p>
+      <button className="staff-button staff-button--quiet" type="button" onClick={() => setNewOrderAnnouncement("")}>ปิดการแจ้งเตือน</button>
+    </div>}
     {error && <p className="staff-error" role="alert">{error}</p>}{notice && <p className="staff-notice" role="status">{notice}</p>}
     {correctingOrderId && <ManagerOrderCorrection orderId={correctingOrderId} session={session}
       onCancel={() => setCorrectingOrderId("")}
@@ -156,6 +241,23 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       </article>)}
     </div> : <div className="staff-empty"><h2>ไม่มีรายการในคิวครัว</h2><p>รายการอาหารที่สั่งจากโต๊ะปัจจุบันจะแสดงที่นี่</p></div>}
   </section>;
+}
+
+function playNewOrderCue(context: AudioContext | null) {
+  if (!context || context.state !== "running") return;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const start = context.currentTime;
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(660, start);
+  oscillator.frequency.setValueAtTime(880, start + 0.12);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.06, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(start);
+  oscillator.stop(start + 0.32);
 }
 
 async function loadPreparationStationSettings() {
