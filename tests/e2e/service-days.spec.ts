@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 // A retry reuses this synthetic database and would duplicate the day’s settlements.
-test("a synthetic service day settles, reconciles counted cash, and closes", { retries: 0 }, async ({ page }) => {
+test.describe.configure({ retries: 0 });
+
+test("a synthetic service day settles, reconciles counted cash, and closes", async ({ page }) => {
   await page.goto("/staff/");
   const managerLogin = await page.evaluate(async () => {
     const response = await fetch("/api/v1/auth/dev/session", {
