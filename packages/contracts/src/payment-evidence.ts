@@ -15,6 +15,7 @@ export const PaymentEvidenceSchema = z.object({
   reviewReason: z.enum(["image_unreadable", "evidence_mismatch", "not_transfer_slip", "duplicate", "other"]).nullable(),
   retentionEligibleAt: z.string().datetime().nullable(),
   retentionEligible: z.boolean(),
+  activeLegalHold: z.object({ id: z.string().uuid(), revision: z.number().int().positive() }).strict().nullable(),
   dispositionStatus: z.enum(["retained", "disposing", "disposed"]),
   synthetic: z.literal(true),
 }).strict();
@@ -52,6 +53,18 @@ export const PaymentEvidenceDispositionResultSchema = z.object({
   revision: z.number().int().positive(),
 }).strict();
 
+export const PaymentEvidenceHoldInputSchema = z.object({
+  reasonCode: z.enum(["legal_review", "dispute", "regulatory_request", "other"]),
+}).strict();
+export const PaymentEvidenceHoldReleaseInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
+export const PaymentEvidenceHoldResultSchema = z.object({
+  id: z.string().uuid(), evidenceId: z.string().uuid(),
+  reasonCode: z.enum(["legal_review", "dispute", "regulatory_request", "other"]),
+  active: z.boolean(), revision: z.number().int().positive(), created: z.boolean(),
+}).strict();
+
 export type PaymentEvidence = z.infer<typeof PaymentEvidenceSchema>;
 export type PaymentEvidenceReviewInput = z.infer<typeof PaymentEvidenceReviewInputSchema>;
 export type PaymentEvidenceDispositionInput = z.infer<typeof PaymentEvidenceDispositionInputSchema>;
+export type PaymentEvidenceHoldInput = z.infer<typeof PaymentEvidenceHoldInputSchema>;
+export type PaymentEvidenceHoldReleaseInput = z.infer<typeof PaymentEvidenceHoldReleaseInputSchema>;

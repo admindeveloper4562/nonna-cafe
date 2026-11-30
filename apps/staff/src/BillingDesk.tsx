@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import type { BillDetail } from "../../../packages/contracts/src";
 import {
-  disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, paymentEvidenceFileUrl,
+  createPaymentEvidenceHold, disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, paymentEvidenceFileUrl,
   discountBill, refundBill, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
-  uploadPaymentEvidence, verifyBillPayment, reopenBill, type BillingSession,
+  uploadPaymentEvidence, verifyBillPayment, reopenBill, releasePaymentEvidenceHold, type BillingSession,
 } from "../../../src/client/billing-api";
 
 export function BillingDesk({ session }: { session: AdminSession }) {
@@ -29,6 +29,7 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   const [refundReference, setRefundReference] = useState("");
   const [refundReason, setRefundReason] = useState("");
   const [confirmRefundCompleted, setConfirmRefundCompleted] = useState(false);
+  const [holdReasonCode, setHoldReasonCode] = useState<"legal_review" | "dispute" | "regulatory_request" | "other">("legal_review");
   const refundRetry = useRef<{ billId: string; fingerprint: string; expectedRevision: number; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,7 +40,7 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   const canVerify = session.capabilities.includes("payments:verify") || session.capabilities.includes("*");
   const canUploadEvidence = session.user.role === "staff" && session.capabilities.includes("payments:evidence:upload");
   const canReviewEvidence = session.capabilities.includes("billing:evidence:read") || session.capabilities.includes("*");
-  const canDisposeEvidence = session.capabilities.includes("billing:evidence:dispose") || session.capabilities.includes("*");
+  const canDisposeEvidence = session.user.role === "owner" && (session.capabilities.includes("billing:evidence:dispose") || session.capabilities.includes("*"));
   const canReadEvidence = canUploadEvidence || canReviewEvidence;
   const selected = sessions.find((item) => item.id === selectedSessionId) ?? null;
 
@@ -141,6 +142,18 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   async function disposeEvidence(id: string, revision: number) {
     if (!window.confirm("ยืนยันการลบไฟล์หลักฐานที่ครบกำหนดเก็บรักษา 360 วันแล้วหรือไม่?")) return;
     await run(() => disposePaymentEvidence(id, { expectedRevision: revision, reason: "retention_period_complete" }, session.csrfToken), "ลบไฟล์และบันทึกการจัดการตามรอบเก็บรักษาแล้ว");
+  }
+
+  async function placeEvidenceHold(id: string) {
+    const confirmed = window.confirm("กำหนด legal hold ให้สลิปนี้หรือไม่? ไฟล์จะยังลบไม่ได้จนกว่าจะปลด hold");
+    if (!confirmed) return;
+    await run(() => createPaymentEvidenceHold(id, { reasonCode: holdReasonCode }, session.csrfToken, crypto.randomUUID()), "กำหนด legal hold แล้ว");
+  }
+
+  async function releaseEvidenceHold(id: string, holdId: string, revision: number) {
+    const confirmed = window.confirm("ปลด legal hold ของสลิปนี้หรือไม่?");
+    if (!confirmed) return;
+    await run(() => releasePaymentEvidenceHold(id, holdId, { expectedRevision: revision }, session.csrfToken), "ปลด legal hold แล้ว");
   }
 
   async function verifyPayment(paymentId: string, paymentRevision: number, portionId: string, amount: number) {
@@ -340,6 +353,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
                 {itemEvidence && <div className="staff-billing__evidence"><p><b>หลักฐานส่วนตัว</b> · {evidenceStatus(itemEvidence.status)} · {Math.ceil(itemEvidence.byteSize / 1024)} KB</p>
                   {canReviewEvidence && <><a href={paymentEvidenceFileUrl(itemEvidence.id)} target="_blank" rel="noreferrer">เปิดภาพสำหรับผู้ตรวจสอบ</a><img src={paymentEvidenceFileUrl(itemEvidence.id)} alt="ภาพหลักฐานการโอนเงินส่วนตัว" loading="lazy" /></>}
                   {canReviewEvidence && itemEvidence.status === "pending" && <div className="staff-billing__payment-actions"><button className="staff-button" type="button" disabled={busy} onClick={() => void reviewEvidence(itemEvidence.id, itemEvidence.revision, "accepted")}>รับหลักฐาน</button><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void reviewEvidence(itemEvidence.id, itemEvidence.revision, "rejected")}>ปฏิเสธภาพ</button></div>}
+                  {itemEvidence.activeLegalHold && <p role="status">ไฟล์อยู่ภายใต้ legal hold</p>}
+                  {canDisposeEvidence && itemEvidence.activeLegalHold && <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void releaseEvidenceHold(itemEvidence.id, itemEvidence.activeLegalHold!.id, itemEvidence.activeLegalHold!.revision)}>ปลด legal hold</button>}
+                  {canDisposeEvidence && itemEvidence.dispositionStatus === "retained" && !itemEvidence.activeLegalHold && <div className="staff-billing__payment-actions"><label>เหตุผล legal hold<select aria-label="เหตุผล legal hold" value={holdReasonCode} onChange={(event) => setHoldReasonCode(event.target.value as typeof holdReasonCode)}><option value="legal_review">ตรวจสอบทางกฎหมาย</option><option value="dispute">ข้อพิพาท</option><option value="regulatory_request">คำขอจากหน่วยงานกำกับ</option><option value="other">เหตุผลอื่น</option></select></label><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void placeEvidenceHold(itemEvidence.id)}>กำหนด legal hold</button></div>}
                   {canDisposeEvidence && itemEvidence.retentionEligible && <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void disposeEvidence(itemEvidence.id, itemEvidence.revision)}>จัดการไฟล์ครบกำหนดเก็บรักษา</button>}
                   {canDisposeEvidence && itemEvidence.dispositionStatus === "disposing" && <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void disposeEvidence(itemEvidence.id, itemEvidence.revision)}>ดำเนินการลบที่ค้างต่อ</button>}
                 </div>}

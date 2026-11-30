@@ -10,6 +10,9 @@ import {
   BillSplitResultSchema,
   BillTipResultSchema,
   PaymentEvidenceDispositionResultSchema,
+  PaymentEvidenceHoldInputSchema,
+  PaymentEvidenceHoldReleaseInputSchema,
+  PaymentEvidenceHoldResultSchema,
   PaymentEvidenceListSchema,
   PaymentEvidenceSchema,
   PaymentEvidenceUploadResultSchema,
@@ -77,6 +80,16 @@ export function reviewPaymentEvidence(id: string, body: unknown, csrf: string) {
 export function disposePaymentEvidence(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/payment-evidence/${encodeURIComponent(id)}/dispose`, PaymentEvidenceDispositionResultSchema,
     { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function createPaymentEvidenceHold(id: string, body: unknown, csrf: string, key: string) {
+  const payload = PaymentEvidenceHoldInputSchema.parse(body);
+  return request(`/api/v1/staff/payment-evidence/${encodeURIComponent(id)}/holds`, PaymentEvidenceHoldResultSchema,
+    { method: "POST", headers: { ...headers(csrf), "Idempotency-Key": key }, body: JSON.stringify(payload) });
+}
+export function releasePaymentEvidenceHold(id: string, holdId: string, body: unknown, csrf: string) {
+  const payload = PaymentEvidenceHoldReleaseInputSchema.parse(body);
+  return request(`/api/v1/staff/payment-evidence/${encodeURIComponent(id)}/holds/${encodeURIComponent(holdId)}/release`, PaymentEvidenceHoldResultSchema,
+    { method: "POST", headers: headers(csrf), body: JSON.stringify(payload) });
 }
 
 function headers(csrf: string) { return { "Content-Type": "application/json", "X-CSRF-Token": csrf }; }

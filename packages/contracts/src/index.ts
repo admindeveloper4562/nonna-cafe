@@ -27,12 +27,15 @@ export type { BillDetail, BillPaymentSubmitInput, BillRefund, BillRefundInput, B
 export {
   PaymentEvidenceDispositionInputSchema,
   PaymentEvidenceDispositionResultSchema,
+  PaymentEvidenceHoldInputSchema,
+  PaymentEvidenceHoldReleaseInputSchema,
+  PaymentEvidenceHoldResultSchema,
   PaymentEvidenceListSchema,
   PaymentEvidenceReviewInputSchema,
   PaymentEvidenceSchema,
   PaymentEvidenceUploadResultSchema,
 } from "./payment-evidence";
-export type { PaymentEvidence, PaymentEvidenceDispositionInput, PaymentEvidenceReviewInput } from "./payment-evidence";
+export type { PaymentEvidence, PaymentEvidenceDispositionInput, PaymentEvidenceHoldInput, PaymentEvidenceHoldReleaseInput, PaymentEvidenceReviewInput } from "./payment-evidence";
 export {
   ServiceDayCloseBlockersSchema,
   ServiceDayCloseInputSchema,

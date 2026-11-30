@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import {
   PaymentEvidenceDispositionInputSchema,
   PaymentEvidenceDispositionResultSchema,
+  PaymentEvidenceHoldInputSchema,
+  PaymentEvidenceHoldReleaseInputSchema,
+  PaymentEvidenceHoldResultSchema,
   PaymentEvidenceListSchema,
   PaymentEvidenceReviewInputSchema,
   PaymentEvidenceSchema,
@@ -61,7 +64,9 @@ paymentEvidenceApi.post("/staff/payments/:paymentId/evidence", async (context) =
       evidence.reviewed_at AS reviewedAt, evidence.review_reason AS reviewReason,
       evidence.disposition_status AS dispositionStatus, evidence.disposed_by AS disposedBy,
       evidence.disposed_at AS disposedAt, evidence.disposition_requested_at AS dispositionRequestedAt,
-      payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt
+      payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt,
+      (SELECT hold.id FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldId,
+      (SELECT hold.revision FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldRevision
     FROM bill_payment_evidence evidence JOIN bill_payments payment ON payment.id = evidence.payment_id
     WHERE evidence.payment_id = ? LIMIT 1`).bind(payment.id).first<EvidenceRow>();
 
@@ -89,7 +94,7 @@ paymentEvidenceApi.post("/staff/payments/:paymentId/evidence", async (context) =
         byteSize: bytes.byteLength, sha256, status: "uploading", revision: 1, idempotencyKey: key, requestHash,
         uploadedBy: access.actor.user.id, uploadedAt, reviewedAt: null, reviewReason: null,
         dispositionStatus: "retained", disposedBy: null, disposedAt: null, dispositionRequestedAt: null,
-        paymentStatus: "pending", paymentClosedAt: null };
+        paymentStatus: "pending", paymentClosedAt: null, activeLegalHoldId: null, activeLegalHoldRevision: null };
       created = true;
     } catch {
       const raced = await access.db.prepare(`SELECT evidence.id, evidence.bill_id AS billId, evidence.payment_id AS paymentId,
@@ -99,7 +104,9 @@ paymentEvidenceApi.post("/staff/payments/:paymentId/evidence", async (context) =
           evidence.reviewed_at AS reviewedAt, evidence.review_reason AS reviewReason,
           evidence.disposition_status AS dispositionStatus, evidence.disposed_by AS disposedBy,
           evidence.disposed_at AS disposedAt, evidence.disposition_requested_at AS dispositionRequestedAt,
-          payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt
+          payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt,
+          (SELECT hold.id FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldId,
+          (SELECT hold.revision FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldRevision
         FROM bill_payment_evidence evidence JOIN bill_payments payment ON payment.id = evidence.payment_id
         WHERE evidence.payment_id = ? LIMIT 1`).bind(payment.id).first<EvidenceRow>();
       if (!raced || raced.idempotencyKey !== key || raced.requestHash !== requestHash) {
@@ -161,7 +168,9 @@ paymentEvidenceApi.get("/staff/billing/:billId/evidence", async (context) => {
         evidence.reviewed_at AS reviewedAt, evidence.review_reason AS reviewReason,
         evidence.disposition_status AS dispositionStatus, evidence.disposed_by AS disposedBy,
         evidence.disposed_at AS disposedAt, evidence.disposition_requested_at AS dispositionRequestedAt,
-        payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt
+        payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt,
+        (SELECT hold.id FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldId,
+        (SELECT hold.revision FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldRevision
       FROM bill_payment_evidence evidence JOIN bill_payments payment ON payment.id = evidence.payment_id
       WHERE evidence.bill_id = ? AND evidence.is_synthetic = 1 AND evidence.status <> 'uploading'
         AND (? <> 'staff' OR evidence.uploaded_by = ?)
@@ -230,6 +239,91 @@ paymentEvidenceApi.post("/staff/payment-evidence/:id/review", async (context) =>
   return context.json(PaymentEvidenceSchema.parse(projectEvidence(updated)));
 });
 
+paymentEvidenceApi.post("/staff/payment-evidence/:id/holds", async (context) => {
+  const access = await authorize(context, "billing:evidence:dispose", true);
+  if (access instanceof Response) return access;
+  if (access.actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner may place a payment evidence hold.", 403);
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The hold request is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "Choose a hold reason.", 400);
+  const parsed = PaymentEvidenceHoldInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid hold reason.", 422);
+  const key = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  const id = context.req.param("id");
+  const evidence = await loadEvidence(access.db, id);
+  if (!evidence) return apiFailure(context, "NOT_FOUND", "The payment evidence was not found.", 404);
+  const requestHash = await hashText(`${id}:${parsed.data.reasonCode}`);
+  const previous = await access.db.prepare(`SELECT id, evidence_id AS evidenceId, reason_code AS reasonCode,
+      active, revision, request_hash AS requestHash FROM payment_evidence_legal_holds
+    WHERE evidence_id = ? AND idempotency_key = ? LIMIT 1`).bind(id, key).first<EvidenceHoldRow>();
+  if (previous) {
+    if (previous.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "The retry key was used for a different hold.", 409);
+    return context.json(PaymentEvidenceHoldResultSchema.parse({ ...projectEvidenceHold(previous), created: false }));
+  }
+  if (evidence.dispositionStatus !== "retained" || evidence.activeLegalHoldId) {
+    return apiFailure(context, "CONFLICT", "Evidence is already under hold or disposition.", 409);
+  }
+  const holdId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`INSERT INTO payment_evidence_legal_holds
+        (id, evidence_id, reason_code, idempotency_key, request_hash, created_by, created_at, is_synthetic)
+        SELECT ?, ?, ?, ?, ?, ?, ?, 1 WHERE EXISTS (
+          SELECT 1 FROM bill_payment_evidence WHERE id = ? AND is_synthetic = 1 AND disposition_status = 'retained')`)
+        .bind(holdId, id, parsed.data.reasonCode, key, requestHash, access.actor.user.id, now, id),
+      access.db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'billing.payment_evidence.hold_created', 'payment_evidence', ?, ?, ?, json_object('reasonCode', ?)
+        WHERE EXISTS (SELECT 1 FROM payment_evidence_legal_holds WHERE id = ? AND active = 1 AND created_by = ?)`)
+        .bind(`payment-evidence-hold-${holdId}`, access.actor.user.id, id, context.get("requestId"), now, parsed.data.reasonCode, holdId, access.actor.user.id),
+    ]);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Evidence changed before the hold was saved.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "Evidence is already under hold or disposition.", 409);
+  }
+  const hold = await loadEvidenceHold(access.db, holdId);
+  if (!hold) return apiFailure(context, "SERVICE_UNAVAILABLE", "The evidence hold could not be confirmed.", 503);
+  return context.json(PaymentEvidenceHoldResultSchema.parse({ ...projectEvidenceHold(hold), created: true }), 201);
+});
+
+paymentEvidenceApi.post("/staff/payment-evidence/:id/holds/:holdId/release", async (context) => {
+  const access = await authorize(context, "billing:evidence:dispose", true);
+  if (access instanceof Response) return access;
+  if (access.actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner may release a payment evidence hold.", 403);
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The release request is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "Confirm the hold revision.", 400);
+  const parsed = PaymentEvidenceHoldReleaseInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Confirm the hold revision.", 422);
+  const id = context.req.param("id");
+  const holdId = context.req.param("holdId");
+  const current = await loadEvidenceHold(access.db, holdId, id);
+  if (!current) return apiFailure(context, "NOT_FOUND", "The payment evidence hold was not found.", 404);
+  if (!current.active) return context.json(PaymentEvidenceHoldResultSchema.parse({ ...projectEvidenceHold(current), created: false }));
+  if (current.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The hold changed. Reload before releasing it.", 409);
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`UPDATE payment_evidence_legal_holds SET active = 0, released_by = ?, released_at = ?, revision = revision + 1
+        WHERE id = ? AND evidence_id = ? AND active = 1 AND revision = ? AND is_synthetic = 1`)
+        .bind(access.actor.user.id, now, holdId, id, parsed.data.expectedRevision),
+      access.db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'billing.payment_evidence.hold_released', 'payment_evidence', ?, ?, ?, '{}'
+        WHERE EXISTS (SELECT 1 FROM payment_evidence_legal_holds WHERE id = ? AND active = 0 AND revision = ? AND released_by = ?)`)
+        .bind(`payment-evidence-hold-release-${holdId}`, access.actor.user.id, id, context.get("requestId"), now, holdId, parsed.data.expectedRevision + 1, access.actor.user.id),
+    ]);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The hold changed. Reload before releasing it.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "The hold changed. Reload before releasing it.", 409);
+  }
+  const released = await loadEvidenceHold(access.db, holdId, id);
+  if (!released) return apiFailure(context, "SERVICE_UNAVAILABLE", "The hold release could not be confirmed.", 503);
+  return context.json(PaymentEvidenceHoldResultSchema.parse({ ...projectEvidenceHold(released), created: false }));
+});
+
 paymentEvidenceApi.post("/staff/payment-evidence/:id/dispose", async (context) => {
   const access = await authorize(context, "billing:evidence:dispose", true);
   if (access instanceof Response) return access;
@@ -246,6 +340,7 @@ paymentEvidenceApi.post("/staff/payment-evidence/:id/dispose", async (context) =
   if (evidence.dispositionStatus === "disposed") {
     return context.json(PaymentEvidenceDispositionResultSchema.parse({ evidenceId: id, dispositionStatus: "disposed", revision: evidence.revision }));
   }
+  if (evidence.activeLegalHoldId) return apiFailure(context, "CONFLICT", "Evidence is under an active legal hold.", 409);
   if (evidence.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The evidence changed. Reload before disposition.", 409);
   if (evidence.dispositionStatus === "retained") {
     const eligibleAt = retentionEligibleAt(evidence.paymentStatus, evidence.paymentClosedAt);
@@ -257,8 +352,9 @@ paymentEvidenceApi.post("/staff/payment-evidence/:id/dispose", async (context) =
       await access.db.batch([
         access.db.prepare(`UPDATE bill_payment_evidence SET disposition_status = 'disposing',
             disposition_requested_by = ?, disposition_requested_at = ?, revision = revision + 1
-          WHERE id = ? AND revision = ? AND disposition_status = 'retained' AND status IN ('accepted', 'rejected')`)
-          .bind(access.actor.user.id, now, id, parsed.data.expectedRevision),
+          WHERE id = ? AND revision = ? AND disposition_status = 'retained' AND status IN ('accepted', 'rejected')
+            AND NOT EXISTS (SELECT 1 FROM payment_evidence_legal_holds WHERE evidence_id = ? AND active = 1)`)
+          .bind(access.actor.user.id, now, id, parsed.data.expectedRevision, id),
         access.db.prepare(`INSERT INTO audit_events
           (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
           SELECT ?, ?, 'billing.payment_evidence.disposition_started', 'payment_evidence', ?, ?, ?, json_object('reasonCode', ?)
@@ -372,9 +468,24 @@ async function loadEvidence(db: D1Database, id: string) {
       evidence.reviewed_at AS reviewedAt, evidence.review_reason AS reviewReason,
       evidence.disposition_status AS dispositionStatus, evidence.disposed_by AS disposedBy,
       evidence.disposed_at AS disposedAt, evidence.disposition_requested_at AS dispositionRequestedAt,
-      payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt
+      payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt,
+      (SELECT hold.id FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldId,
+      (SELECT hold.revision FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = evidence.id AND hold.active = 1 LIMIT 1) AS activeLegalHoldRevision
     FROM bill_payment_evidence evidence JOIN bill_payments payment ON payment.id = evidence.payment_id
     WHERE evidence.id = ? AND evidence.is_synthetic = 1 LIMIT 1`).bind(id).first<EvidenceRow>();
+}
+
+async function loadEvidenceHold(db: D1Database, id: string, evidenceId?: string) {
+  const evidenceFilter = evidenceId ? "AND hold.evidence_id = ?" : "";
+  return db.prepare(`SELECT hold.id, hold.evidence_id AS evidenceId, hold.reason_code AS reasonCode,
+      hold.active, hold.revision, hold.request_hash AS requestHash
+    FROM payment_evidence_legal_holds hold JOIN bill_payment_evidence evidence ON evidence.id = hold.evidence_id
+    WHERE hold.id = ? AND evidence.is_synthetic = 1 ${evidenceFilter} LIMIT 1`)
+    .bind(id, ...(evidenceId ? [evidenceId] : [])).first<EvidenceHoldRow>();
+}
+
+function projectEvidenceHold(row: EvidenceHoldRow) {
+  return { id: row.id, evidenceId: row.evidenceId, reasonCode: row.reasonCode, active: Boolean(row.active), revision: row.revision };
 }
 
 function projectEvidence(row: EvidenceRow) {
@@ -385,8 +496,11 @@ function projectEvidence(row: EvidenceRow) {
     reviewReason: row.reviewReason,
     retentionEligibleAt: retentionEligibleAt(row.paymentStatus, row.paymentClosedAt),
     retentionEligible: row.status !== "uploading" && row.status !== "pending" && row.dispositionStatus === "retained"
+      && !row.activeLegalHoldId
       && Boolean(retentionEligibleAt(row.paymentStatus, row.paymentClosedAt))
       && Date.parse(retentionEligibleAt(row.paymentStatus, row.paymentClosedAt) ?? "") <= Date.now(),
+    activeLegalHold: row.activeLegalHoldId && row.activeLegalHoldRevision
+      ? { id: row.activeLegalHoldId, revision: row.activeLegalHoldRevision } : null,
     dispositionStatus: row.dispositionStatus, synthetic: true,
   });
 }
@@ -432,4 +546,9 @@ type EvidenceRow = {
   reviewedAt: string | null; reviewReason: "image_unreadable" | "evidence_mismatch" | "not_transfer_slip" | "duplicate" | "other" | null;
   dispositionStatus: "retained" | "disposing" | "disposed"; disposedBy: string | null; disposedAt: string | null;
   dispositionRequestedAt: string | null; paymentStatus: "pending" | "verified" | "rejected"; paymentClosedAt: string | null;
+  activeLegalHoldId: string | null; activeLegalHoldRevision: number | null;
+};
+type EvidenceHoldRow = {
+  id: string; evidenceId: string; reasonCode: "legal_review" | "dispute" | "regulatory_request" | "other";
+  active: number | boolean; revision: number; requestHash: string;
 };
