@@ -259,7 +259,15 @@ export {
 } from "./reservations";
 export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
 export {
+  AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositPolicyDraftInputSchema,
+  PrivateEventDepositPolicyDraftResultSchema,
+  PrivateEventDepositPolicyInputSchema,
+  PrivateEventDepositPolicySchema,
+  PrivateEventDepositPolicyTransitionResultSchema,
+  PrivateEventDepositPolicyVerificationResultSchema,
+  PrivateEventDepositPolicyWorkflowInputSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
   PrivateEventPreorderLineInputSchema,
@@ -270,7 +278,7 @@ export {
   PrivateEventStatusSchema,
   PrivateEventSchema,
 } from "./private-events";
-export type { PrivateEvent, PrivateEventPreorderLine } from "./private-events";
+export type { PrivateEvent, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,

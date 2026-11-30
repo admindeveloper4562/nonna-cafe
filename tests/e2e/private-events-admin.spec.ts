@@ -67,8 +67,8 @@ test("manager creates a contact-free private event and drafts then approves menu
   await page.getByLabel("ชื่องาน").fill(`Synthetic gathering ${date}`);
   await page.getByRole("button", { name: "สร้างงานเลี้ยงจากรายการนี้" }).click();
   await expect(page.getByRole("heading", { name: `Synthetic gathering ${date}` })).toBeVisible();
-  await expect(page.getByText("Deposit policy: unconfigured.")).toBeVisible();
-  await expect(page.getByText("Do not collect or promise a deposit.")).toBeVisible();
+  await expect(page.getByText(/ยังไม่มีนโยบายที่เผยแพร่/)).toBeVisible();
+  await expect(page.getByText(/ห้ามเรียกเก็บหรือรับปากเงินมัดจำ/)).toBeVisible();
   await expect(page.getByText(guestName)).toHaveCount(0);
   await expect(page.getByText("+66812345678")).toHaveCount(0);
 

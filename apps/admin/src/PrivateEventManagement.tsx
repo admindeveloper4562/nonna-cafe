@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { AdminSession, PrivateEvent } from "../../../packages/contracts/src";
+import type { AdminSession, PrivateEvent, PrivateEventDepositPolicyInput } from "../../../packages/contracts/src";
 import { getAdminMenu } from "../../../src/client/admin-api";
 import {
   approvePrivateEventPreorders,
+  createPrivateEventDepositPolicyDraft,
   createPrivateEvent,
   draftPrivateEventPreorders,
   getPrivateEventPreorders,
+  getPrivateEventDepositPolicy,
   getPrivateEvents,
+  transitionPrivateEventDepositPolicy,
+  verifyPrivateEventDepositPolicy,
 } from "../../../src/client/private-events-api";
 import { getStaffReservations } from "../../../src/client/staff-reservation-api";
 
 type Reservation = Awaited<ReturnType<typeof getStaffReservations>>["items"][number];
 type MenuItem = Awaited<ReturnType<typeof getAdminMenu>>["items"][number];
 type PreorderData = Awaited<ReturnType<typeof getPrivateEventPreorders>>;
+type DepositPolicyData = Awaited<ReturnType<typeof getPrivateEventDepositPolicy>>;
 type PreorderDraftLine = { itemId: string; locale: "th-TH" | "en"; quantity: number; specialInstructions: string; takeaway: boolean };
 
 export function PrivateEventManagement({ session }: { session: AdminSession }) {
   const authorized = (session.user.role === "owner" || session.user.role === "manager")
     && (session.capabilities.includes("*") || session.capabilities.includes("reservations:read"));
   const canWrite = authorized && (session.capabilities.includes("*") || session.capabilities.includes("reservations:write"));
+  const canManageDepositPolicy = session.user.role === "owner" && canWrite;
   const [date, setDate] = useState(bangkokDate());
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [events, setEvents] = useState<PrivateEvent[]>([]);
@@ -27,6 +33,9 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
   const [eventLabel, setEventLabel] = useState("");
   const [selectedEventId, setSelectedEventId] = useState("");
   const [preorders, setPreorders] = useState<PreorderData | null>(null);
+  const [depositPolicy, setDepositPolicy] = useState<DepositPolicyData | null>(null);
+  const [policyMode, setPolicyMode] = useState<"no_deposit" | "fixed">("no_deposit");
+  const [policyAmountSatang, setPolicyAmountSatang] = useState("");
   const [lines, setLines] = useState<PreorderDraftLine[]>([blankLine()]);
   const [loading, setLoading] = useState(true);
   const [reservationsLoading, setReservationsLoading] = useState(true);
@@ -46,12 +55,17 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
     setEvents(result.events);
   }, []);
 
+  const reloadDepositPolicy = useCallback(async () => {
+    setDepositPolicy(await getPrivateEventDepositPolicy());
+  }, []);
+
   useEffect(() => {
     let active = true;
-    void Promise.all([getPrivateEvents(), getAdminMenu()]).then(([eventResult, menuResult]) => {
+    void Promise.all([getPrivateEvents(), getAdminMenu(), getPrivateEventDepositPolicy()]).then(([eventResult, menuResult, policyResult]) => {
       if (!active) return;
       setEvents(eventResult.events);
       setMenu(menuResult.items);
+      setDepositPolicy(policyResult);
       setError("");
     }).catch(() => {
       if (active) setError("โหลดรายการงานเลี้ยงหรือเมนูที่เผยแพร่ไม่ได้");
@@ -102,7 +116,7 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
       await reloadEvents();
       setSelectedEventId(created.id);
       setEventLabel("");
-      setNotice("สร้างรายการงานเลี้ยงสังเคราะห์แล้ว โดยยังไม่กำหนดหรือเรียกเก็บเงินมัดจำ");
+      setNotice(created.depositPolicyRevision === null ? "สร้างงานแล้ว · ยังไม่มีนโยบายมัดจำที่อนุมัติ" : `สร้างงานพร้อมนโยบายมัดจำ revision ${created.depositPolicyRevision}`);
     } catch (reason) {
       setError(errorMessage(reason, "สร้างรายการไม่ได้ รายการสำรองที่นั่งอาจเปลี่ยนหรือถูกใช้แล้ว"));
     } finally { setBusy(false); }
@@ -137,6 +151,37 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
     } finally { setBusy(false); }
   }
 
+  async function saveDepositPolicy() {
+    if (!depositPolicy || !canManageDepositPolicy) return;
+    const amountSatang = policyMode === "fixed" ? Number(policyAmountSatang) : null;
+    if (policyMode === "fixed" && (!Number.isSafeInteger(amountSatang) || amountSatang! <= 0)) {
+      setError("กรอกจำนวนมัดจำเป็นจำนวนสตางค์เต็มบวก"); return;
+    }
+    const policy: PrivateEventDepositPolicyInput = policyMode === "fixed"
+      ? { mode: "fixed", amountSatang: amountSatang! }
+      : { mode: "no_deposit" };
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await createPrivateEventDepositPolicyDraft({ expectedRevision: depositPolicy.latestRevision, policy }, session);
+      await reloadDepositPolicy();
+      setNotice("บันทึกร่างนโยบายมัดจำแล้ว · ต้องตรวจทาน อนุมัติ และเผยแพร่ก่อนสร้างงานใหม่");
+    } catch (reason) { setError(errorMessage(reason, "บันทึกร่างนโยบายไม่ได้ กรุณาโหลด revision ล่าสุด")); }
+    finally { setBusy(false); }
+  }
+
+  async function runDepositPolicyAction(action: "verify" | "approve" | "publish") {
+    const revision = depositPolicy?.latest?.revision;
+    if (!revision || !canManageDepositPolicy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      if (action === "verify") await verifyPrivateEventDepositPolicy(revision, session);
+      else await transitionPrivateEventDepositPolicy(revision, action, session);
+      await reloadDepositPolicy();
+      setNotice(action === "verify" ? "ตรวจทาน revision นโยบายแล้ว" : action === "approve" ? "อนุมัตินโยบายแล้ว" : "เผยแพร่นโยบายแล้ว · งานใหม่จะบันทึก revision นี้");
+    } catch (reason) { setError(errorMessage(reason, "เปลี่ยนนโยบายไม่ได้ กรุณาโหลด revision ล่าสุด")); }
+    finally { setBusy(false); }
+  }
+
   if (!authorized) return <p className="admin-alert" role="alert">ไม่มีสิทธิ์ดูรายละเอียดงานเลี้ยงส่วนตัว</p>;
 
   return <section className="admin-private-events" aria-labelledby="private-events-title">
@@ -147,7 +192,23 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
     </header>
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {notice && <p className="admin-success" role="status">{notice}</p>}
-    <p className="admin-form-warning" role="note"><strong>Deposit policy: unconfigured.</strong> Do not collect or promise a deposit. Event deposits and pricing remain disabled until an approved policy is configured.</p>
+    <section className="admin-category-workspace" aria-labelledby="private-event-deposit-policy-title">
+      <div className="admin-category-heading"><div><p className="admin-kicker">นโยบายที่กำหนดโดยเจ้าของร้าน</p><h3 id="private-event-deposit-policy-title">เงินมัดจำงานเลี้ยง</h3>
+        <p>{depositPolicy?.current ? policyLabel(depositPolicy.current.policy) : "ยังไม่มีนโยบายที่เผยแพร่ · ห้ามเรียกเก็บหรือรับปากเงินมัดจำ"}</p></div>
+        <span className="admin-state">{depositPolicy?.current ? `เผยแพร่ revision ${depositPolicy.current.revision}` : "ยังไม่กำหนด"}</span></div>
+      {depositPolicy?.latest && depositPolicy.latest.state !== "published" && <p className="admin-form-warning" role="status">ร่างล่าสุด revision {depositPolicy.latest.revision} · {depositPolicy.latest.state === "draft" ? depositPolicy.latest.verifiedAt ? "ตรวจทานแล้ว" : "รอตรวจทาน" : "รอเผยแพร่"}</p>}
+      {canManageDepositPolicy && <div className="admin-private-event-create__fields">
+        <label>วิธีจัดการมัดจำ<select value={policyMode} onChange={(event) => setPolicyMode(event.target.value as "no_deposit" | "fixed")}>
+          <option value="no_deposit">ไม่เรียกเก็บเงินมัดจำ</option><option value="fixed">จำนวนคงที่ต่อรายการ</option>
+        </select></label>
+        {policyMode === "fixed" && <label>จำนวนเงินมัดจำ (สตางค์)<input aria-label="จำนวนเงินมัดจำเป็นสตางค์" type="number" min="1" step="1" value={policyAmountSatang} onChange={(event) => setPolicyAmountSatang(event.target.value)} /></label>}
+        <button type="button" className="admin-primary-button" disabled={busy || !depositPolicy} onClick={() => void saveDepositPolicy()}>บันทึกร่างนโยบาย</button>
+        {depositPolicy?.latest?.state === "draft" && !depositPolicy.latest.verifiedAt && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void runDepositPolicyAction("verify")}>ตรวจทานนโยบาย</button>}
+        {depositPolicy?.latest?.state === "draft" && Boolean(depositPolicy.latest.verifiedAt) && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void runDepositPolicyAction("approve")}>อนุมัตินโยบาย</button>}
+        {depositPolicy?.latest?.state === "approved" && <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void runDepositPolicyAction("publish")}>เผยแพร่นโยบาย</button>}
+      </div>}
+      <p className="admin-form-warning" role="note">งานใหม่จะเก็บสำเนา revision ที่เผยแพร่ ณ เวลาสร้างงาน งานเดิมไม่เปลี่ยนตามนโยบายใหม่ การเก็บมัดจำและการนับเป็นยอดชำระยังไม่เปิดใช้งาน</p>
+    </section>
 
     {loading ? <p className="admin-inline-loading" role="status">กำลังโหลดข้อมูล…</p> : <>
       <div className="admin-private-event-create admin-category-workspace">
@@ -175,7 +236,7 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
         <div className="admin-editor-panel admin-private-event-detail">
           {selectedEvent ? <>
             <div className="admin-editor-panel__head"><div><p className="admin-kicker">รายละเอียดแบบไม่แสดงข้อมูลติดต่อ</p><h3>{selectedEvent.eventLabel}</h3></div><span className={`admin-state admin-state--${selectedEvent.status}`}>{eventStatus(selectedEvent.status)}</span></div>
-              <dl><div><dt>วันที่และเวลา</dt><dd>{selectedEvent.businessDate} · {selectedEvent.requestedTimeLocal}</dd></div><div><dt>จำนวนผู้ร่วมงาน</dt><dd>{selectedEvent.partySize} คน</dd></div><div><dt>โซนที่จัดสรร</dt><dd>{selectedEvent.zoneId ?? "ไม่ระบุ"}</dd></div><div><dt>สถานะรายการสั่งล่วงหน้า</dt><dd>{currentPreorders ? preorderStatus(currentPreorders.event.preorderStatus) : "กำลังโหลด…"}</dd></div></dl>
+              <dl><div><dt>วันที่และเวลา</dt><dd>{selectedEvent.businessDate} · {selectedEvent.requestedTimeLocal}</dd></div><div><dt>จำนวนผู้ร่วมงาน</dt><dd>{selectedEvent.partySize} คน</dd></div><div><dt>โซนที่จัดสรร</dt><dd>{selectedEvent.zoneId ?? "ไม่ระบุ"}</dd></div><div><dt>นโยบายมัดจำที่บันทึก</dt><dd>{selectedEvent.depositPolicyRevision === null ? "ยังไม่กำหนด" : `${policyLabel(selectedEvent.depositPolicy)} · revision ${selectedEvent.depositPolicyRevision}`}</dd></div><div><dt>สถานะรายการสั่งล่วงหน้า</dt><dd>{currentPreorders ? preorderStatus(currentPreorders.event.preorderStatus) : "กำลังโหลด…"}</dd></div></dl>
             <section className="admin-private-preorders" aria-labelledby="private-event-preorders-title">
               <div><p className="admin-kicker">รายการเมนู · ไม่สร้างออร์เดอร์หรือยอดเงิน</p><h4 id="private-event-preorders-title">สั่งล่วงหน้า</h4></div>
               {!currentPreorders ? <p className="admin-inline-loading" role="status">กำลังโหลดรายการ…</p> : <>
@@ -219,6 +280,11 @@ function bangkokDate() {
 
 function eventStatus(status: PrivateEvent["status"]) {
   return ({ scheduled: "กำหนดแล้ว", arrived: "มาถึงแล้ว", cancelled: "ยกเลิก" })[status];
+}
+
+function policyLabel(policy: PrivateEvent["depositPolicy"]) {
+  return policy.mode === "unconfigured" ? "ยังไม่มีนโยบาย" : policy.mode === "no_deposit"
+    ? "ไม่เรียกเก็บมัดจำ" : `มัดจำ ${policy.amountSatang.toLocaleString("th-TH")} สตางค์`;
 }
 
 function preorderStatus(status: PrivateEvent["preorderStatus"]) {
