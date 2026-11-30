@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.25",
+  "manifestVersion": "0.2.26",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.10.0",
@@ -10,12 +10,12 @@
     "immutable": true
   },
   "source": {
-    "branch": "feature/RMS-local-cloud-integration",
-    "checkpointCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
-    "checkpointState": "Local merge candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the full composite (60 unit, 43 Playwright, production build), frozen-baseline verification and isolated synthetic recovery across 34 migrations. Hosted synchronization is pending. Application 0.1.0 remains unreleased; RMS milestones are not qualified.",
+    "branch": "feature/CFG-001-zones-tables-dining-readiness",
+    "checkpointCommit": "4a9388b18fffdb3312fe642227f9b5034c8faeb6",
+    "checkpointState": "Local CFG-001/CFG-002 source-backed zone/table readiness slice at 4a9388b18fffdb3312fe642227f9b5034c8faeb6. TypeScript, targeted ESLint and one isolated Chromium zone workflow passed. Current-branch hosted CI is pending; no migration was added. Application 0.1.0 remains unreleased and milestone 0.10.0 remains unqualified.",
     "lastHostedCiCommit": "c5e206be1f0146ff7c1b2237baf425c9c6483338",
     "lastHostedCiTree": "b430e1e6f9f35dc4da3c9e543fc5e64e0cdaddb8",
-    "integrationBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f"
+    "integrationBase": "8c13ec7bcf463a382a800965da4e02e9ca4599cc"
   },
   "qualification": {
     "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
@@ -134,7 +134,8 @@
     },
     "phase6Disposition": "Local composite, GitHub synchronization and hosted CI passed. 0.9.0 remains not qualified because owner/legal privacy policy, independent staging security review and actual Codex Cloud acceptance remain open.",
     "phase8Integration": {
-      "result": "in progress",
+      "result": "historical pre-integration snapshot",
+      "snapshotNote": "This earlier local RMS candidate was subsequently integrated into develop through PR #5. Its local-only publication and pending CI fields describe that historical snapshot; the current CFG readiness candidate is recorded in source.",
       "developBase": "4df8f93bcb091b990b8d466ea84380cb3b55031f",
       "rmsSource": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
       "pullRequest": "not yet created",

@@ -1,7 +1,13 @@
 # Verification evidence
 
-Document version: 0.2.37
+Document version: 0.2.38
 Updated: 2026-11-30
+
+## 2026-11-30 — Zone/table configuration readiness slice
+
+- Local code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` on `feature/CFG-001-zones-tables-dining-readiness` connects the existing `zones-tables-dining` readiness category to active synthetic zones with synthetic tables. A fresh fixture database reports `missing`; after the existing zone/table workflow persists a table, it reports `configured`. The endpoint retains `settings:read` authorization, reports no aggregate revision or owner approval, and adds no migration.
+- `npm run typecheck`, targeted ESLint on `src/modules/business-settings.ts` and `tests/e2e/zones.spec.ts`, and `npx playwright test tests/e2e/zones.spec.ts --project=chromium` passed. The browser run passed 1 test using the isolated migration/fixture harness. `git diff --check` passed. Full suite, other browsers, build, staging and hosted CI were not run for this slice.
+- CFG-001 and CFG-002 remain partial/in progress. No application version or milestone qualification changed. The existing staging Preview remains health-only.
 
 ## 2026-11-30 — PR #10 integration and local handover
 
