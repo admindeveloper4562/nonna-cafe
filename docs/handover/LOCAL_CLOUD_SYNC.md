@@ -1,6 +1,6 @@
 # Cloud-only engineering protocol
 
-Document version: 0.2.2
+Document version: 0.2.3
 Updated: 2026-11-30
 
 ## Authority
@@ -30,12 +30,12 @@ Record each active claim in the task registry with its task ID, status, Cloud br
 
 ## Current checkpoint — 2026-11-30
 
-- GitHub `develop` is canonical at `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PRs #1–#5 are merged. Active Cloud branch `feature/EMP-002-enrollment-lifecycle` is based on that SHA and publishes source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4`. PR #6 and exact-head CI are pending.
-- EMP-002 adds migration 0035 and protected local synthetic PIN setup/login, cooldown, three-session enforcement, manager reset, session revocation, audit and safe reuse of expired never-activated IDs. Focused local tests, lint and TypeScript pass. Staging remains at 34 migrations until PR #6 is integrated.
-- The PR #4 staging-secret fix is verified: run `46312995663` passed binding checks and applied migrations 0001–0034 to the isolated Preview. Stable URL `https://staging-nonna.admin-developer4562.workers.dev` returns health 200 and application routes 404. Immutable smoke URL: `https://02a6e009-nonna.admin-developer4562.workers.dev`.
-- Current task status reports egress restricted/enforced; allowlisted npm returned 200, harmless unlisted `example.org` was blocked with proxy 403, and GitHub/Cloudflare scoped authentication succeeded without credential output. Setup/preflight/start instructions and the WebKit workaround are reproducible.
-- CLOUD-001 remains open only for owner/publisher confirmation of private visibility and exact published setup/start editor values. Keep application development moving independently. Production remains prohibited absent candidate-specific owner approval.
-- Exact next task after PR #6 CI and staging migration 0035: implement a dependency-ready CFG-001 settings category on the existing revisioned store, leave unknown restaurant values unset, then continue CFG-002 readiness.
+- GitHub `develop` is canonical at `7f865982b86cc63889f5dd6fe077c52c1a046776`; PRs #1–#6 are merged. Develop engineering run `46321830821` and frozen-spec run `46321830822` passed. EMP-002 and staging migration 0035 are integrated.
+- Active Cloud branch `feature/CFG-001-central-settings` is based on that develop SHA. Source checkpoint `263abc771d51d6628761741051f7ec649b2c5b80` adds Thai/English preparation-station CMS settings, manager draft/owner approval, published staff labels, and a 15-category readiness overview. It uses the existing `settings_revisions` table and adds no migration. Focused test, TypeScript, lint and build passed.
+- The post-merge staging job in run `46321830821` passed binding checks, migration/deploy and the immutable health 200/application 404 smoke. A fresh read-only Wrangler migration listing reports migrations 0001–0035 applied with none pending. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Direct `workers.dev` access from the current task is blocked by restricted egress; the successful workflow smoke verifies the live Preview.
+- Current task egress is restricted/enforced; allowlisted npm returned 200, harmless unlisted `example.org` was blocked with proxy 403, and GitHub/Cloudflare scoped authentication succeeded without credential output. Setup/preflight/start and the WebKit workaround remain reproducible. The first setup reported missing host `libGLESv2.so.2`; the task-local helper and focused WebKit smoke passed, and setup then completed with the Playwright host-check flag, launching all three browsers and seeding local fixtures. Vite's one stale lock belonged to a defunct process; after confirming it was dead, start with `--bypass-lock` returned HTTP 200.
+- CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. Keep development moving independently. Production remains prohibited absent candidate-specific owner approval.
+- Exact next task: continue CFG-001 with another dependency-ready ordinary settings category and source-backed CFG-002 verification, using synthetic data and the existing revision workflow.
 
 ## Historical provenance
 
@@ -45,4 +45,4 @@ This file replaces the former local/cloud synchronization protocol. Earlier loca
 
 Keep credentials, `.env` files, local databases, R2 state, backups, private media and Codex transcripts out of Git. The private recovery bundle remains outside the public repository. Keep `node_modules` and `.local` ignored. Preserve `docs/baseline/0.1.0/` and `docs/baseline/0.2.0/` unchanged and verify both before publication.
 
-The historic PR #4 branch is merged into develop at `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; it contains the preserved employee-session commits and the verified staging workflow fix. The current cloud-only integration branch is `feature/EMP-002-enrollment-lifecycle`, based on that develop SHA, with source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4` and PR #6. Continue the existing protected staging workflow, preserve Git history, and proceed to CFG-001 after EMP-002 hosted/staging verification regardless of the separate CLOUD-001 publisher confirmation.
+PR #4 remains part of develop's preserved history and contains the employee-session commits and verified staging-secret workflow fix. PR #6 is merged; the current cloud-only branch is `feature/CFG-001-central-settings` from develop `7f865982b86cc63889f5dd6fe077c52c1a046776`, with source checkpoint `263abc771d51d6628761741051f7ec649b2c5b80`. Continue the existing protected staging workflow, preserve Git history, and proceed through CFG-001/CFG-002 regardless of the separate CLOUD-001 publisher confirmation.
