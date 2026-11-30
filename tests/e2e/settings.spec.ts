@@ -146,8 +146,10 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("บันทึกร่าง revision 1");
   const managerApprove = await mutate(page, "/api/v1/admin/preparation-stations/1/approve", { expectedRevision: 1 }, delegated.body.csrfToken!);
   expect(managerApprove.status).toBe(403);
+  const managerVerify = await mutate(page, "/api/v1/admin/preparation-stations/1/verify", { expectedRevision: 1 }, delegated.body.csrfToken!);
+  expect(managerVerify.status).toBe(403);
   const configuredReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
-    configuration: { categories: Record<string, { status: string; revision: number | null }> };
+    configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   });
   expect(configuredReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "configured", revision: 1 });
 
@@ -156,16 +158,40 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "ตรวจสอบข้อมูลใน revision" }).click();
+  await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("ตรวจสอบข้อมูล revision แล้ว");
+  const verifiedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+  });
+  expect(verifiedReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "verified", revision: 1 });
+  expect(verifiedReadiness.configuration.categories["preparation-delivery-cleaning"].lastVerifiedAt).toBeTruthy();
+  const repeatedVerification = await mutate(page, "/api/v1/admin/preparation-stations/1/verify", { expectedRevision: 1 }, ownerSession.body.csrfToken!);
+  expect(repeatedVerification).toMatchObject({
+    status: 200,
+    body: { revision: 1, status: "verified", verifiedAt: verifiedReadiness.configuration.categories["preparation-delivery-cleaning"].lastVerifiedAt },
+  });
+
+  await page.getByRole("button", { name: "บันทึกร่างสถานี" }).click();
+  await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("บันทึกร่าง revision 2");
+  const staleVerification = await mutate(page, "/api/v1/admin/preparation-stations/1/verify", { expectedRevision: 1 }, ownerSession.body.csrfToken!);
+  expect(staleVerification.status).toBe(409);
+  const newDraftReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+  });
+  expect(newDraftReadiness.configuration.categories["preparation-delivery-cleaning"]).toEqual({ status: "configured", revision: 2, lastVerifiedAt: null });
+  await page.getByRole("button", { name: "ตรวจสอบข้อมูลใน revision" }).click();
+  await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("ตรวจสอบข้อมูล revision แล้ว");
   await page.getByRole("button", { name: "ตรวจทาน revision" }).last().click();
   await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("ตรวจทาน revision แล้ว");
   await page.getByRole("button", { name: "เผยแพร่ในเครื่อง" }).last().click();
   await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("เผยแพร่ revision");
   const published = await page.evaluate(async () => {
     const response = await fetch("/api/v1/admin/configuration/readiness");
-    return { status: response.status, body: await response.json() as { configuration: { categories: Record<string, { status: string; revision: number | null }> } } };
+    return { status: response.status, body: await response.json() as { configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> } } };
   });
   expect(published.status).toBe(200);
-  expect(published.body.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "approved", revision: 1 });
+  expect(published.body.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "approved", revision: 2 });
+  expect(published.body.configuration.categories["preparation-delivery-cleaning"].lastVerifiedAt).toBeTruthy();
   const stationLabels = await page.evaluate(async () => {
     const response = await fetch("/api/v1/staff/preparation-stations");
     return { status: response.status, body: await response.json() as { stations: Array<{ key: string; displayNameTh: string | null }> } };

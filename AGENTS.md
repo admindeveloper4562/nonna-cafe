@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.9
+Document version: 0.1.11
 
 ## Authority and scope
 
@@ -42,8 +42,8 @@ Document version: 0.1.9
 
 ## Current cloud task handoff — 2026-11-30
 
-Latest integrated `develop` is `1af1ca3ab6947b07458f82e2b649011900dc84e9`; PRs #1–#7 are merged. PR #6 integrated the protected synthetic employee PIN lifecycle and migration 0035. PR #7 merged the CFG foundation; exact-head engineering runs `46328226117` and `46328218601`, post-merge engineering/staging run `46328825068`, and frozen-spec runs `46328226019`, `46328218609` and `46328825033` passed. The staging job reused the single health-only `nonna` Preview, applied migrations through 0035 and passed its immutable health 200/application-route 404 smoke. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
+Latest integrated `develop` is `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`; PRs #1–#8 are merged. PR #6 integrated the protected synthetic employee PIN lifecycle and migration 0035. PR #8's exact-head engineering/frozen-spec runs `46331756043` and `46331756050`, post-merge engineering/staging run `46332270295`, and frozen-spec run `46332270185` passed. The post-merge staging job reused the single health-only `nonna` Preview, validated existing bindings, applied no new migration, and passed the immutable health/404 smoke. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
 
-The active branch `feature/CFG-001-integration-records` is based on develop `1af1ca3ab6947b07458f82e2b649011900dc84e9`. Source checkpoint `438fcdacb47cf97236f9d2363479ba48d49ca1d4` connects the existing synthetic `reservation_policy` revision to `reservations-events` readiness, validates the stored value against the shared contract and explicitly shows that event settings are not connected. No migration was added. TypeScript, targeted ESLint, one route-guard unit test, one Chromium settings workflow and production build pass. Continue CFG-001/CFG-002 without waiting for publisher-side CLOUD-001 confirmation.
+The active branch `feature/CFG-002-verification-evidence` is based on develop `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`. PR #9 is open. At published snapshot `4e20b57dbb821c1f08811ebd3120d8cbffe46670`, the frozen-spec check passed and engineering checks were in progress; documentation changes in this PR trigger a new exact-head run. Source commit `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c` adds owner-only, revision-scoped verification evidence for configured preparation stations using existing audit storage. The latest draft must be complete; stale revisions are rejected, and repeated verification is idempotent. No migration was added. Focused local checks pass. Continue CFG-001/CFG-002 without waiting for publisher-side CLOUD-001 confirmation.
 
 CLOUD-001 remains in progress only for owner-private visibility and the exact published setup/start editor values that runtime status cannot expose. The current task verified restricted/enforced egress, allowlisted registry HTTP 200, unlisted-host proxy HTTP 403, GitHub identity and scoped Cloudflare authentication without printing credentials. Direct requests to `workers.dev` are blocked by this task's restricted egress; the successful staging workflow smoke is the remote health/404 evidence. If Vite reports a project lock, verify the named process is no longer live before using `npm run dev -- --bypass-lock`. See `docs/handover/CURRENT_CHECKPOINT.md` and `docs/implementation/CODEX_CLOUD_ACCEPTANCE.md`.

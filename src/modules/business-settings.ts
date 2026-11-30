@@ -7,6 +7,7 @@ import {
   AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
   PreparationStationsDraftInputSchema,
+  PreparationStationsVerificationResultSchema,
   PreparationStationsSettingsSchema,
   ReservationPolicySchema,
   RestaurantSettingsDraftInputSchema,
@@ -235,6 +236,60 @@ businessSettingsApi.post("/admin/preparation-stations/drafts", async (context) =
   return context.json({ revision, state: "draft" as const });
 });
 
+businessSettingsApi.post("/admin/preparation-stations/:revision/verify", async (context) => {
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  const revision = Number(context.req.param("revision"));
+  if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid station revision.", 400);
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the station verification request.", body.kind === "large" ? 413 : 400);
+  const parsed = RestaurantSettingsWorkflowInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the station revision.", 422);
+  if (parsed.data.expectedRevision !== revision) return apiFailure(context, "CONFLICT", "Station revision changed. Reload before verifying.", 409);
+  const row = await context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions
+    WHERE setting_key = 'preparation_stations' AND revision = ? LIMIT 1`).bind(revision)
+    .first<{ id: string; valueJson: string; state: "draft" | "approved" | "published" | "archived" }>();
+  const latest = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'preparation_stations'")
+    .first<{ revision: number | null }>();
+  if (!row || row.state !== "draft" || latest?.revision !== revision) {
+    return apiFailure(context, "CONFLICT", "Only the latest draft station revision can be verified.", 409);
+  }
+  const settings = parsePreparationStations(row.valueJson);
+  if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "The station revision is invalid and cannot be verified.", 503);
+  if (!isPreparationStationsConfigured(settings)) return apiFailure(context, "INVALID_REQUEST", "Add a Thai or English name for both stations before verification.", 422);
+  const previous = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
+    WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.preparation_stations.verified'
+    ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string }>();
+  if (previous) {
+    context.header("Cache-Control", "no-store");
+    return context.json(PreparationStationsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: previous.verifiedAt }));
+  }
+  const now = new Date().toISOString();
+  try {
+    const result = await context.env.DB!.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'settings.preparation_stations.verified', 'setting', ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'preparation_stations'
+        AND revision = ? AND state = 'draft'
+        AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'preparation_stations'))
+        AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = ?
+          AND action = 'settings.preparation_stations.verified')`)
+      .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now,
+        JSON.stringify({ revision, basis: "owner_review", environment: "synthetic" }), row.id, revision, row.id)
+      .run();
+    if (result.meta.changes !== 1) {
+      const recorded = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
+        WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.preparation_stations.verified'
+        ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string }>();
+      if (!recorded) return apiFailure(context, "CONFLICT", "Station revision changed. Reload before verifying.", 409);
+      context.header("Cache-Control", "no-store");
+      return context.json(PreparationStationsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: recorded.verifiedAt }));
+    }
+  } catch { return apiFailure(context, "CONFLICT", "Station verification could not be recorded.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json(PreparationStationsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: now }));
+});
+
 businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async (context) => {
   const actor = await owner(context, true);
   if (actor instanceof Response) return actor;
@@ -279,9 +334,15 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const rows = await context.env.DB!.prepare(`SELECT setting_key AS settingKey, revision, state, value_json AS valueJson
+  const [rows, verifications] = await Promise.all([
+    context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
-    .all<ReadinessRevisionRow>();
+      .all<ReadinessRevisionRow>(),
+    context.env.DB!.prepare(`SELECT entity_id AS revisionId, MAX(occurred_at) AS verifiedAt FROM audit_events
+      WHERE entity_type = 'setting' AND action = 'settings.preparation_stations.verified' GROUP BY entity_id`)
+      .all<{ revisionId: string; verifiedAt: string }>(),
+  ]);
+  const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
   const latest = new Map<string, ReadinessRevisionRow>();
   const effective = new Map<string, ReadinessRevisionRow>();
   for (const row of rows.results ?? []) {
@@ -293,20 +354,20 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   if (profile) {
     const settings = parseSettings(profile.valueJson);
     categories["business-identity"] = readinessCategory(
-      profile, settings !== null, settings !== null && isRestaurantProfileConfigured(settings),
+      profile, settings !== null, settings !== null && isRestaurantProfileConfigured(settings), verificationTimes.get(profile.id) ?? null,
     );
   }
   const stations = effective.get("preparation_stations") ?? latest.get("preparation_stations");
   if (stations) {
     const settings = parsePreparationStations(stations.valueJson);
     categories["preparation-delivery-cleaning"] = readinessCategory(
-      stations, settings !== null, settings !== null && isPreparationStationsConfigured(settings),
+      stations, settings !== null, settings !== null && isPreparationStationsConfigured(settings), verificationTimes.get(stations.id) ?? null,
     );
   }
   const reservations = effective.get("reservation_policy") ?? latest.get("reservation_policy");
   if (reservations) {
     const policy = parseReservationPolicy(reservations.valueJson);
-    categories["reservations-events"] = readinessCategory(reservations, policy !== null, policy !== null);
+    categories["reservations-events"] = readinessCategory(reservations, policy !== null, policy !== null, verificationTimes.get(reservations.id) ?? null);
   }
   context.header("Cache-Control", "no-store");
   return context.json(AdminConfigurationReadinessSchema.parse({
@@ -382,6 +443,7 @@ function isRestaurantProfileConfigured(settings: RestaurantSettings) {
 }
 
 type ReadinessRevisionRow = {
+  id: string;
   settingKey: string;
   revision: number;
   state: "draft" | "approved" | "published" | "archived";
@@ -411,11 +473,12 @@ function emptyReadinessCategories(): ReadinessCategories {
   };
 }
 
-function readinessCategory(row: ReadinessRevisionRow, valid: boolean, configured: boolean) {
+function readinessCategory(row: ReadinessRevisionRow, valid: boolean, configured: boolean, verifiedAt: string | null = null) {
   const status = !valid ? "invalid" as const
     : !configured || row.state === "archived" ? "missing" as const
-      : row.state === "approved" || row.state === "published" ? "approved" as const : "configured" as const;
-  return { status, revision: row.revision, lastVerifiedAt: null };
+      : row.state === "approved" || row.state === "published" ? "approved" as const
+        : verifiedAt ? "verified" as const : "configured" as const;
+  return { status, revision: row.revision, lastVerifiedAt: verifiedAt };
 }
 
 function audit(context: RequestContext, actorId: string, action: string, revision: number, state: string, now: string) {

@@ -4,35 +4,37 @@ Updated: 2026-11-30
 
 ## Repository and integration
 
-- Repository: `admindeveloper4562/nonna-cafe`; Codex Cloud is the sole active development environment. Local Codex CLI is retired as an active agent.
-- Latest integrated `develop`: `1af1ca3ab6947b07458f82e2b649011900dc84e9`; PRs #1–#7 are merged. No open PR was present at the start of this continuation.
-- Current branch: `feature/CFG-001-integration-records`, based on the latest `develop`. PR #8 is open with exact-head hosted checks pending. Source implementation commit: `438fcdacb47cf97236f9d2363479ba48d49ca1d4`.
-- Registry: version 0.2.33; 97 unique task IDs, 71 complete, 14 in progress, 12 not started. EMP-002 is complete. RMS-01, CFG-001 and CFG-002 remain in progress; milestone 0.10.0 is not qualified.
+- Repository: `admindeveloper4562/nonna-cafe`. Codex Cloud is the sole active development environment; the local Codex CLI is retired as an active agent.
+- Latest integrated `develop`: `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`; PRs #1–#8 are merged. PR #8 exact-head engineering/frozen-spec runs `46331756043`/`46331756050`, post-merge engineering/staging run `46332270295`, and frozen-spec run `46332270185` passed.
+- Current feature branch: `feature/CFG-002-verification-evidence`, based on `develop` `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`. Source commit: `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c`. PR #9 is open; at previously published snapshot `4e20b57dbb821c1f08811ebd3120d8cbffe46670`, frozen-spec passed and engineering checks were in progress. This documentation update triggers a new exact-head run.
+- Registry: version 0.2.35; 97 unique task IDs, 71 complete, 14 in progress and 12 not started. EMP-002 is complete; RMS-01, CFG-001 and CFG-002 remain in progress. Milestone 0.10.0 is not qualified; application 0.1.0 remains unreleased.
 
-## Current implementation
+## Implementation
 
-- PR #7 integrated the first CFG slice: revisioned Thai/English food and beverage station labels, manager drafts, owner publication and a 15-category iPad readiness overview, all using existing settings infrastructure.
-- Commit `438fcdacb47cf97236f9d2363479ba48d49ca1d4` connects the existing synthetic `reservation_policy` revision to the `reservations-events` readiness result using the shared contract and effective published revision. The Settings card says event configuration is not connected. No migration or restaurant fact was added.
-- Remaining CFG work includes all unimplemented v0.2.0 settings categories and persisted verification evidence. Provider readiness stays credential-free; no provider values are returned.
-- RMS-01 remains partial: stable identities, atomic role-prefixed allocation and protected synthetic PIN/session lifecycle are integrated; wider acceptance and independent production security/MFA remain open.
+- PR #7 integrated revisioned Thai/English preparation-station labels and a 15-category iPad readiness overview. PR #8 connected the existing synthetic `reservation_policy` revision to `reservations-events` readiness and states that event settings are not connected.
+- Source commit `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c` adds owner-only verification evidence for the latest complete preparation-station draft, persisted against the exact revision in existing `audit_events`. Stale revisions are rejected; repeated verification returns the original timestamp; a new draft resets readiness; published revisions retain their review time. No migration or actual restaurant data was added.
+- RMS-01's employee identity foundation and EMP-002 synthetic PIN lifecycle are integrated. Stable identifiers, atomic role-prefixed allocation/history, role scoping, employment lifecycle, expiry and revocation exist; broader RMS acceptance and independent production security/MFA remain open.
+- Remaining CFG work includes the rest of the v0.2.0 business configuration categories and broader iPad acceptance. Provider values remain out of client responses; unknown business facts remain unset.
 
 ## Cloud acceptance and staging
 
-- Current runtime status is connected/current; outbound network policy is `restricted`/`enforced`. This task received HTTP 200 from allowlisted `registry.npmjs.org`; unlisted `example.org` was rejected at proxy CONNECT with HTTP 403. `gh api user --jq .login` returned `admindeveloper4562`; `wrangler whoami` authenticated. No credential values were printed.
-- The reusable setup/start path and WebKit dependency workaround are documented in `docs/handover/CODEX_CLOUD.md`. The task reproduced the missing host-library recovery, focused WebKit smoke, setup with Playwright's host-precheck flag and local HTTP 200 start without installing system packages.
-- PR #7 exact-head engineering runs `46328226117` and `46328218601`, post-merge engineering/staging run `46328825068`, and frozen-spec runs `46328226019`, `46328218609` and `46328825033` passed.
-- Stable health-only Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Run `46328825068` passed `/healthz` HTTP 200 and application-route HTTP 404 smoke. Staging uses the existing Worker `nonna` and existing D1/R2 resources. Migrations 0001–0035 are applied; a fresh Wrangler listing reports none pending. Direct `workers.dev` requests are blocked by this task's restricted egress. Production was not modified.
-- CLOUD-001 remains open only for publisher-side confirmation of owner-private visibility and exact published setup/start editor values. This does not block dependency-ready development.
+- The current environment is connected/running with outbound mode `restricted`, state `enforced`, and the package-manager preset. Credential-free requests previously confirmed allowlisted `registry.npmjs.org` HTTP 200 and unlisted `example.org` HTTP 403. GitHub identity and Cloudflare authentication were verified without printing credential values.
+- Reusable setup/start instructions and the WebKit library workaround are documented in `docs/handover/CODEX_CLOUD.md`; the setup path, browser launch and local HTTP 200 start were reproduced without installing system packages.
+- The existing Worker `nonna` and isolated health-only Preview use the existing staging D1/R2 resources. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. PR #8 post-merge run `46332270295` passed staging binding validation, migration/deploy and immutable URL smoke. `GET /healthz` returned HTTP 200 and application routes returned HTTP 404. Staging migrations 0001–0035 are applied with none pending; this CFG-002 slice adds no migration. Production resources were not modified.
+- CLOUD-001 is technically accepted for the runtime, restricted network, authentication, reusable setup/start and guarded staging. It remains open only for publisher-side confirmation of owner-private visibility and exact published setup/start editor values.
+- Production deployment remains prohibited without explicit candidate-specific owner approval. The staging Preview remains health-only until application-side staging security is qualified.
 
-## Verification for commit 438fcdac
+## Verification for source commit `7eb58ed`
 
 - `npm run typecheck` passed.
-- Targeted ESLint passed for `src/modules/business-settings.ts`, `apps/admin/src/ConfigurationManagement.tsx` and `tests/e2e/settings.spec.ts`.
+- Targeted ESLint passed for all changed source and test files.
 - `npx vitest run tests/unit/configuration-readiness.test.ts`: 1 test passed.
-- `NO_COLOR=1 npx playwright test --config=.local/cache/playwright-settings-system.config.mjs tests/e2e/settings.spec.ts`: 1 Chromium test passed, including persisted reservation-policy readiness.
+- `NO_COLOR=1 npx playwright test --config=.local/cache/playwright-settings-system.config.mjs tests/e2e/settings.spec.ts`: 1 Chromium test passed. It covers manager denial, owner verification, stale revision rejection, idempotent repeat, new-draft reset, publication and timestamp persistence.
 - `npm run build` passed.
-- No full qualification suite was repeated. Preserved historical evidence: 56 unit tests; 35 Playwright tests across Chromium, Firefox and WebKit; 23 migrations; four byte-for-byte restored R2 objects; lint, TypeScript and application build. Later hosted RMS qualification passed 60 unit and 46 Playwright tests; PR #7 hosted engineering also passed 46 Playwright tests.
+- No full qualification suite was repeated. Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and application build. Later hosted RMS qualification and PR #7's 46-test Playwright run remain historical evidence.
 
-## Exact next development task
+## Blockers and next task
 
-Add revision-scoped verification evidence for connected settings and test invalid/stale evidence against the effective revision. Then continue the next unimplemented v0.2.0 CMS category using synthetic values, existing role/revision rules and unset unknown facts. Keep the Preview health-only until application-side staging security is qualified; do not deploy production.
+- CLOUD-001 publisher confirmation remains outstanding; it does not block implementation.
+- Independent application-side staging security, owner/legal privacy approval, production identity/MFA, provider-native backup/restore and physical iPad acceptance remain separate gates.
+- Exact next task: CFG-001 — expose opening-hours completeness from the existing revisioned restaurant profile in readiness. Preserve `unknown` weekdays and unset business facts, reuse existing contracts and revision controls, add focused tests, and keep application routes unavailable in staging.

@@ -186,6 +186,7 @@ export {
   PreparationStationsSettingsSchema,
   PreparationStationsDraftInputSchema,
   AdminPreparationStationsSchema,
+  PreparationStationsVerificationResultSchema,
   ConfigurationReadinessStatusSchema,
   EffectiveConfigurationReadinessSchema,
   AdminConfigurationReadinessSchema,
