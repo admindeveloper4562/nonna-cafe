@@ -240,8 +240,9 @@ zoneLayoutApi.get("/staff/tables/cleaning", async (context) => {
   const access = await authorize(context, "tables:clean");
   if (access instanceof Response) return access;
   const includeUnavailable = hasCapability(access.actor, "tables:manage");
-  const result = await access.db.prepare(`SELECT table_row.id, zones.name_th AS zoneName, table_row.display_id AS displayId,
-      table_row.capacity, table_row.operational_status AS status, table_row.revision
+  const result = await access.db.prepare(`SELECT table_row.id, table_row.zone_id AS zoneId, zones.name_th AS zoneName, table_row.display_id AS displayId,
+      table_row.capacity, table_row.layout_x AS layoutX, table_row.layout_y AS layoutY,
+      table_row.operational_status AS status, table_row.revision
     FROM dining_tables table_row JOIN zones ON zones.id = table_row.zone_id
     WHERE table_row.is_synthetic = 1 AND (table_row.operational_status <> 'unavailable' OR ? = 1)
     ORDER BY zones.prefix, table_row.table_number LIMIT 500`).bind(Number(includeUnavailable)).all();
