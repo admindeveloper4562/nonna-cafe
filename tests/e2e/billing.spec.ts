@@ -178,6 +178,7 @@ test("a synthetic shared bill is split and settled only after manager verificati
 
     const detailAfter = requireStatus(await call(`/api/v1/staff/billing/${String(bill.billId)}`), 200, "read settled bill");
     const transferPayment = (detailAfter.payments as Array<Json>).find((item) => item.id === transfer.paymentId);
+    const cashPayment = (detailAfter.payments as Array<Json>).find((item) => item.id === payment.paymentId);
     const layout = requireStatus(await call("/api/v1/admin/zones"), 200, "read table status");
     const zones = layout.zones as Array<{ tables: Array<{ id: string; status: string }> }>;
     const settledTable = zones.flatMap((entry) => entry.tables).find((entry) => entry.id === table.id);
@@ -207,6 +208,8 @@ test("a synthetic shared bill is split and settled only after manager verificati
       duplicateReference: duplicateReference.status, verifiedTransfer: verifiedTransfer.status,
       rejectionStatus: rejection.status, rejectionReplayCreated: rejectionReplay.created,
       transferReference: transferPayment?.transactionReference,
+      cashReceived: cashPayment?.receivedAmountSatang,
+      cashChange: cashPayment?.changeSatang,
       receptionistReadStatus: restrictedPaymentRead.status,
       receptionistReferenceHidden: restrictedPayment?.transactionReference === null,
       receptionistVerifyStatus: restrictedVerification.status,
@@ -240,6 +243,8 @@ test("a synthetic shared bill is split and settled only after manager verificati
   expect(result.rejectionStatus).toBe("rejected");
   expect(result.rejectionReplayCreated).toBe(false);
   expect(result.transferReference).toBeTruthy();
+  expect(result.cashReceived).toBe(9_500);
+  expect(result.cashChange).toBe(333);
   expect(result.receptionistReadStatus).toBe(200);
   expect(result.receptionistReferenceHidden).toBe(true);
   expect(result.receptionistVerifyStatus).toBe(403);

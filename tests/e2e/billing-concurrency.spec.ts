@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("one pending payment cannot settle two portions through concurrent verification", async ({ page }) => {
+test("concurrent payment verification cannot over-allocate a bill portion", async ({ page }) => {
   await page.goto("/staff/");
   const result = await page.evaluate(async () => {
     type Json = Record<string, unknown>;
@@ -66,12 +66,40 @@ test("one pending payment cannot settle two portions through concurrent verifica
     const detail = required(await call(`/api/v1/staff/billing/${String(bill.billId)}`), 200, "read post-race bill");
     const payments = detail.payments as Array<{ id: string }>;
     const portionsAfter = detail.portions as Array<{ paidSatang: number }>;
+    const remainingPortion = (detail.portions as Array<{ id: string; amountSatang: number; outstandingSatang: number }>)
+      .find((portion) => portion.outstandingSatang > 0);
+    if (!remainingPortion) throw new Error("The losing allocation race must leave one portion outstanding.");
+    const competingPayments = await Promise.all([1, 2].map((index) => call(`/api/v1/staff/billing/${String(bill.billId)}/payments`, "POST", {
+      method: "bank_transfer", claimedAmountSatang: remainingPortion.outstandingSatang,
+      transactionReference: `SYNTH-COMPETE-${index}-${crypto.randomUUID()}`,
+    }, reviewCsrf, crypto.randomUUID())));
+    const paymentIds = competingPayments.map((response, index) => {
+      const created = required(response, 201, `submit competing transfer ${index + 1}`);
+      return String(created.paymentId);
+    });
+    const allocationRace = await Promise.all(paymentIds.map((paymentId) => call(`/api/v1/staff/payments/${paymentId}/verify`, "POST", {
+      expectedRevision: 1, portionId: remainingPortion.id, amountSatang: remainingPortion.outstandingSatang,
+      receivedAmountSatang: remainingPortion.outstandingSatang,
+    }, reviewCsrf)));
+    const afterCompetingPayments = required(await call(`/api/v1/staff/billing/${String(bill.billId)}`), 200, "read competing payment result");
+    const competingStates = (afterCompetingPayments.payments as Array<{ id: string; status: string; revision: number }>)
+      .filter((payment) => paymentIds.includes(payment.id));
+    const losingPayment = competingStates.find((payment) => payment.status === "pending");
+    if (!losingPayment) throw new Error("The rejected allocation race must leave its losing payment pending for manager review.");
+    required(await call(`/api/v1/staff/payments/${losingPayment.id}/reject`, "POST", {
+      expectedRevision: losingPayment.revision, reason: "Synthetic competing payment was not allocated",
+    }, reviewCsrf), 200, "reject the losing competing payment");
+    const final = required(await call(`/api/v1/staff/billing/${String(bill.billId)}`), 200, "read final settled bill");
     return {
       statuses: requests.map((request) => request.status).sort(),
       status: (detail.bill as Json).status,
       paidSatang: (detail.bill as Json).paidSatang,
       allocationCount: portionsAfter.filter((portion) => portion.paidSatang > 0).length,
       paymentCount: payments.length,
+      allocationRaceStatuses: allocationRace.map((request) => request.status).sort(),
+      finalStatus: (final.bill as Json).status,
+      finalPaidSatang: (final.bill as Json).paidSatang,
+      competingStates: (final.payments as Array<{ id: string; status: string }>).filter((payment) => paymentIds.includes(payment.id)).map((payment) => payment.status).sort(),
     };
   });
   expect(result.statuses).toEqual([200, 409]);
@@ -79,4 +107,8 @@ test("one pending payment cannot settle two portions through concurrent verifica
   expect(result.paidSatang).toBe(13_000);
   expect(result.allocationCount).toBe(1);
   expect(result.paymentCount).toBe(1);
+  expect(result.allocationRaceStatuses).toEqual([200, 409]);
+  expect(result.finalStatus).toBe("settled");
+  expect(result.finalPaidSatang).toBe(26_000);
+  expect(result.competingStates).toEqual(["rejected", "verified"]);
 });
