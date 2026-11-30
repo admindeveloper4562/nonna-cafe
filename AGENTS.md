@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.13
+Document version: 0.1.14
 
 ## Authority and scope
 
@@ -30,6 +30,6 @@ Document version: 0.1.13
 - Read [the current handover](docs/handover/CLOUD_TO_LOCAL.md), current checkpoint, task registry and blockers before continuing locally. The historically named [sync protocol](docs/handover/LOCAL_CLOUD_SYNC.md) records the current local authority and prior Cloud provenance.
 ## Current implementation handoff — 2026-11-30
 
-The active task is CFG-001/CFG-002 business-profile readiness on `feature/CFG-001-opening-hours-readiness`, based on develop `0519c05ef0c59044954d520c6199b33ac61e0ca2`. Source commits `02a12330b979f6f53469abed7ef8ba9bdb4282c2` and `45219835d19a4894460910ac16707d8f1d614641` implement opening-hours completeness and owner-only revision-scoped verification using existing settings/audit storage. No migration or actual restaurant fact was added. Focused local checks passed; exact-head CI and reviewed PR integration remain to be completed before handover.
+PR #10 completed the current CFG-001/CFG-002 profile-readiness slice and merged into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Its final feature head was 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d; source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours completeness and owner-only revision-scoped verification using existing settings/audit storage. PR-head and post-merge engineering/specification checks passed. No migration or actual restaurant fact was added. CFG-001/CFG-002 remain partial; no follow-on application task was started in this handover.
 
-The health-only staging Preview remains `https://staging-nonna.admin-developer4562.workers.dev`; no production resource was modified. For current PR, commit, staging and local-resume instructions, read `docs/handover/CLOUD_TO_LOCAL.md`.
+The existing staging Preview remains health-only at https://staging-nonna.admin-developer4562.workers.dev; production was untouched. Read docs/handover/CLOUD_TO_LOCAL.md for the exact next local task, source and test evidence, external blockers, and resume commands. Fetch the latest origin/develop before beginning local implementation.
