@@ -181,4 +181,27 @@ describe("synthetic RMS LINE outbox", () => {
     expect(resolveSyntheticState("permanent_failure", 1)).toEqual({ state: "failed", errorCode: "synthetic_permanent_failure" });
     expect(resolveSyntheticState("delivered", 1)).toEqual({ state: "delivered", errorCode: null });
   });
+
+  it("keeps verified payment truth unchanged when its notification permanently fails", async () => {
+    const { app, env, sqlite, tokenEntries } = database();
+    const manager = tokenEntries.find((entry) => entry.role === "manager")!;
+    const queueResponse = await app.request("http://localhost/api/v1/admin/rms-notifications", {
+      headers: headers(manager),
+    }, env);
+    const queue = await queueResponse.json() as { items: Array<{ id: string; eventType: string }> };
+    const verified = queue.items.find((item) => item.eventType === "payment_verified")!;
+    const paymentBefore = sqlite.prepare("SELECT status, verified_at FROM bill_payments WHERE id='payment-verified'").get();
+
+    const response = await app.request(`http://localhost/api/v1/admin/rms-notifications/${verified.id}/process`, {
+      method: "POST",
+      headers: headers(manager, { "Idempotency-Key": "payment-state-is-independent-01", "Content-Type": "application/json" }),
+      body: JSON.stringify({ expectedRevision: 1, syntheticOutcome: "permanent_failure" }),
+    }, env);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ state: "failed", attempts: 1, revision: 2, created: true, synthetic: true });
+    expect(sqlite.prepare("SELECT status, verified_at FROM bill_payments WHERE id='payment-verified'").get()).toEqual(paymentBefore);
+    expect(sqlite.prepare("SELECT state, last_error_code FROM rms_notification_outbox WHERE id=?").get(verified.id))
+      .toEqual({ state: "failed", last_error_code: "synthetic_permanent_failure" });
+  });
 });
