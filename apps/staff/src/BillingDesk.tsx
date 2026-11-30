@@ -1,0 +1,175 @@
+import { useEffect, useState } from "react";
+import type { AdminSession } from "../../../packages/contracts/src";
+import type { BillDetail } from "../../../packages/contracts/src";
+import {
+  getBill, getBillingSessions, rejectBillPayment, requestBill, setBillTip, splitBill,
+  submitBillPayment, verifyBillPayment, type BillingSession,
+} from "../../../src/client/billing-api";
+
+export function BillingDesk({ session }: { session: AdminSession }) {
+  const [sessions, setSessions] = useState<BillingSession[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState("");
+  const [detail, setDetail] = useState<BillDetail | null>(null);
+  const [method, setMethod] = useState<"cash" | "bank_transfer">("cash");
+  const [claimBaht, setClaimBaht] = useState("");
+  const [reference, setReference] = useState("");
+  const [splitCount, setSplitCount] = useState("2");
+  const [tipBaht, setTipBaht] = useState("0.00");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const canManage = session.capabilities.includes("billing:write") || session.capabilities.includes("*");
+  const canSubmitPayment = session.capabilities.includes("payments:submit") || session.capabilities.includes("*");
+  const canVerify = session.capabilities.includes("payments:verify") || session.capabilities.includes("*");
+  const selected = sessions.find((item) => item.id === selectedSessionId) ?? null;
+
+  async function refresh(sessionId = selectedSessionId) {
+    const result = await getBillingSessions();
+    setSessions(result.sessions);
+    const active = result.sessions.find((item) => item.id === sessionId) ?? result.sessions[0] ?? null;
+    setSelectedSessionId(active?.id ?? "");
+    if (active?.bill) {
+      const bill = await getBill(active.bill.id);
+      setDetail(bill);
+      setClaimBaht((bill.bill.outstandingSatang / 100).toFixed(2));
+      setTipBaht((bill.bill.tipSatang / 100).toFixed(2));
+    } else setDetail(null);
+  }
+
+  useEffect(() => {
+    let active = true;
+    void getBillingSessions().then((result) => {
+      if (!active) return;
+      setSessions(result.sessions);
+      const first = result.sessions[0] ?? null;
+      setSelectedSessionId(first?.id ?? "");
+      if (first?.bill) void getBill(first.bill.id).then((bill) => { if (active) { setDetail(bill); setTipBaht((bill.bill.tipSatang / 100).toFixed(2)); } }).catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "โหลดใบแจ้งยอดไม่ได้");
+      });
+    }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "โหลดรายการไม่ได้"); });
+    return () => { active = false; };
+  }, []);
+
+  async function select(item: BillingSession) {
+    setSelectedSessionId(item.id);
+    setDetail(null);
+    setError("");
+    if (item.bill) {
+      try { setDetail(await getBill(item.bill.id)); }
+      catch (reason) { setError(reason instanceof Error ? reason.message : "โหลดใบแจ้งยอดไม่ได้"); }
+    }
+  }
+
+  async function run(action: () => Promise<unknown>, message: string) {
+    setBusy(true); setError(""); setNotice("");
+    try { await action(); await refresh(); setNotice(message); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "บันทึกไม่สำเร็จ กรุณาโหลดข้อมูลล่าสุด"); }
+    finally { setBusy(false); }
+  }
+
+  async function createBill() {
+    if (!selected) return;
+    await run(() => requestBill(selected.id, session.csrfToken, crypto.randomUUID()), "สร้างใบแจ้งยอดจากรายการสั่งซื้อที่บันทึกแล้ว");
+  }
+
+  async function addPayment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!detail) return;
+    const amountSatang = parseBaht(claimBaht);
+    if (amountSatang === null) { setError("กรอกจำนวนเงินบาทได้ไม่เกินสองตำแหน่งทศนิยม"); return; }
+    await run(() => submitBillPayment(detail.bill.id, {
+      method, claimedAmountSatang: amountSatang,
+      transactionReference: method === "bank_transfer" ? reference.trim() : null,
+    }, session.csrfToken, crypto.randomUUID()), "บันทึกคำขอชำระเงินเป็นรายการรอตรวจสอบ");
+    setReference("");
+  }
+
+  async function verifyPayment(paymentId: string, paymentRevision: number, portionId: string, amount: number) {
+    if (!detail) return;
+    const tipRemaining = detail.bill.tipSatang - detail.bill.tipPaidSatang;
+    const tipInput = tipRemaining > 0 ? window.prompt("ทิปที่รับพร้อมยอดนี้ (บาท)", "0.00") : "0.00";
+    if (tipInput === null) return;
+    const tipSatang = parseBaht(tipInput ?? "0");
+    if (tipSatang === null || tipSatang > tipRemaining) { setError("ทิปที่จัดสรรไม่ถูกต้อง"); return; }
+    const received = parseBaht(window.prompt("ยอดที่รับจริง (บาท)", ((amount + tipSatang) / 100).toFixed(2)) ?? "");
+    if (received === null) return;
+    await run(() => verifyBillPayment(paymentId, {
+      expectedRevision: paymentRevision, portionId, amountSatang: amount,
+      tipSatang, receivedAmountSatang: received,
+    }, session.csrfToken), "ยืนยันยอดที่รับแล้ว ระบบปรับยอดคงเหลือจากฐานข้อมูล");
+  }
+
+  async function splitEqually() {
+    if (!detail) return;
+    const parts = Number(splitCount);
+    await run(() => splitBill(detail.bill.id, { mode: "equal", expectedRevision: detail.bill.revision, parts }, session.csrfToken), "แบ่งยอดเท่ากันโดยคงยอดรวมทุกสตางค์");
+  }
+
+  async function updateTip() {
+    if (!detail) return;
+    const amountSatang = parseBaht(tipBaht);
+    if (amountSatang === null) { setError("กรอกทิปได้ไม่เกินสองตำแหน่งทศนิยม"); return; }
+    await run(() => setBillTip(detail.bill.id, {
+      expectedBillRevision: detail.bill.revision,
+      expectedTipRevision: detail.bill.tipRevision,
+      amountSatang,
+    }, session.csrfToken), "บันทึกทิปแยกจากยอดอาหารและเครื่องดื่ม");
+  }
+
+  return <section className="staff-billing" aria-labelledby="billing-title">
+    <header className="staff-heading"><div><p className="staff-eyebrow">BILLING · LOCAL SYNTHETIC</p><h1 id="billing-title">ใบแจ้งยอดและการชำระเงิน</h1></div>
+      <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void refresh()}>โหลดข้อมูลล่าสุด</button></header>
+    <p className="staff-billing__notice">ข้อมูลสังเคราะห์สำหรับพัฒนาเท่านั้น · ใบแจ้งยอดจะล็อกการสั่งเพิ่มของโต๊ะจนกว่าพนักงานจะจัดการตามขั้นตอน</p>
+    {error && <p className="staff-error" role="alert">{error}</p>}
+    {notice && <p className="staff-success" role="status">{notice}</p>}
+    <div className="staff-billing__layout">
+      <nav className="staff-billing__sessions" aria-label="โต๊ะที่กำลังให้บริการ">
+        <h2>รอบบริการที่เปิดอยู่</h2>
+        {sessions.length === 0 && <p className="staff-billing__empty">ไม่มีรอบบริการที่เปิดอยู่</p>}
+        {sessions.map((item) => <button key={item.id} type="button" className={`staff-billing__session${item.id === selectedSessionId ? " is-selected" : ""}`}
+          aria-current={item.id === selectedSessionId ? "true" : undefined} onClick={() => void select(item)}>
+          <b>{item.tables.map((table) => table.displayId).join(" + ")}</b>
+          <span>{item.partySize} คน · {item.tables.map((table) => table.zoneName).join(", ")}</span>
+          {item.bill ? <span className={`staff-state staff-state--${item.bill.status}`}>{billStatus(item.bill.status)} · คงเหลือ {money(item.bill.totalSatang - item.bill.paidSatang)}</span>
+            : <span className="staff-state staff-state--pending">ยังไม่มีใบแจ้งยอด</span>}
+        </button>)}
+      </nav>
+      <section className="staff-billing__detail" aria-labelledby="bill-detail-title">
+        {!selected && <div className="staff-billing__empty"><h2 id="bill-detail-title">ยังไม่มีรอบบริการ</h2><p>เปิดโต๊ะและบันทึกรายการก่อนจึงจะสร้างใบแจ้งยอดได้</p></div>}
+        {selected && !selected.bill && <div className="staff-billing__empty"><p className="staff-eyebrow">{selected.tables.map((table) => table.displayId).join(" + ")}</p><h2 id="bill-detail-title">ยังไม่ได้เรียกเก็บเงิน</h2><p>การสร้างใบแจ้งยอดจะยึดรายการสั่งซื้อที่บันทึกแล้วและปิดรับรายการใหม่จาก QR</p>
+          <button className="staff-button" type="button" disabled={busy || !session.capabilities.includes("billing:request") && !session.capabilities.includes("*")} onClick={() => void createBill()}>ออกใบแจ้งยอด</button></div>}
+        {detail && <>
+          <div className="staff-billing__bill-heading"><div><p className="staff-eyebrow">{detail.bill.reference} · {selected?.tables.map((table) => table.displayId).join(" + ") ?? ""}</p><h2 id="bill-detail-title">{billStatus(detail.bill.status)}</h2></div><span className={`staff-state staff-state--${detail.bill.status}`}>{detail.bill.status === "settled" ? "ชำระครบแล้ว" : `ยอดคงเหลือ ${money(detail.bill.outstandingSatang)}`}</span></div>
+          <dl className="staff-billing__totals"><div><dt>ยอดรายการ</dt><dd>{money(detail.bill.subtotalSatang)}</dd></div><div><dt>ส่วนลด</dt><dd>{money(detail.bill.discountSatang)}</dd></div><div><dt>ทิป (แยกจากยอดอาหาร)</dt><dd>{money(detail.bill.tipSatang)}</dd></div><div><dt>รับชำระแล้ว</dt><dd>{money(detail.bill.paidSatang)}</dd></div><div className="is-total"><dt>ยอดคงเหลือ</dt><dd>{money(detail.bill.outstandingSatang + detail.bill.tipSatang - detail.bill.tipPaidSatang)}</dd></div></dl>
+          <div className="staff-billing__items"><h3>รายการในใบแจ้งยอด</h3>{detail.lines.map((line) => <div className="staff-billing__line" key={line.id}><span><b>{line.name}</b><small>{line.quantity} × {money(line.unitPriceSatang)}{line.takeaway ? " · กลับบ้าน" : ""}{line.specialInstructions ? ` · ${line.specialInstructions}` : ""}</small></span><b>{money(line.totalSatang)}</b></div>)}</div>
+          {detail.portions.length > 1 && <div className="staff-billing__items"><h3>ส่วนแบ่งยอด</h3>{detail.portions.map((portion) => <p key={portion.id}>ส่วนที่ {portion.position}: {money(portion.amountSatang)} · คงเหลือ {money(portion.outstandingSatang)}</p>)}</div>}
+          {canManage && detail.bill.status === "outstanding" && detail.bill.paidSatang === 0 && <div className="staff-billing__tools"><label>แบ่งยอดเท่ากัน<select value={splitCount} onChange={(event) => setSplitCount(event.target.value)}><option value="2">2 ส่วน</option><option value="3">3 ส่วน</option><option value="4">4 ส่วน</option><option value="5">5 ส่วน</option></select></label><button className="staff-button staff-button--quiet" type="button" disabled={busy || detail.payments.length > 0} onClick={() => void splitEqually()}>บันทึกการแบ่งยอด</button>
+            <label>ทิป (บาท)<input inputMode="decimal" value={tipBaht} onChange={(event) => setTipBaht(event.target.value)} /></label><button className="staff-button staff-button--quiet" type="button" disabled={busy || detail.payments.some((payment) => payment.status === "verified")} onClick={() => void updateTip()}>บันทึกทิป</button></div>}
+          {canSubmitPayment && detail.bill.status !== "settled" && <form className="staff-billing__payment-form" onSubmit={(event) => void addPayment(event)}>
+            <h3>บันทึกวิธีชำระ</h3><label>วิธีชำระ<select value={method} onChange={(event) => setMethod(event.target.value as "cash" | "bank_transfer")}><option value="cash">เงินสด</option><option value="bank_transfer">โอน / PromptPay</option></select></label>
+            <label>ยอดที่แจ้งชำระ (บาท)<input inputMode="decimal" value={claimBaht} onChange={(event) => setClaimBaht(event.target.value)} required /></label>
+            {method === "bank_transfer" && <label>เลขอ้างอิงธุรกรรม<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} required /></label>}
+            <p>รายการนี้จะรอผู้จัดการตรวจสอบยอดเงินจริงก่อนบันทึกการชำระ</p><button className="staff-button" type="submit" disabled={busy}>บันทึกรายการรอตรวจสอบ</button>
+          </form>}
+          <div className="staff-billing__items"><h3>ประวัติการรับชำระ</h3>
+            {detail.payments.length === 0 && <p>ยังไม่มีรายการชำระเงิน</p>}
+            {detail.payments.map((payment) => <div className="staff-billing__payment" key={payment.id}><span><b>{payment.method === "cash" ? "เงินสด" : "โอน"} · {paymentStatus(payment.status)}</b><small>แจ้ง {money(payment.claimedAmountSatang)}{payment.receivedAmountSatang !== null ? ` · รับจริง ${money(payment.receivedAmountSatang)} · เงินทอน ${money(payment.changeSatang)}` : ""}{payment.rejectionReason ? ` · ${payment.rejectionReason}` : ""}</small></span>
+              {canVerify && payment.status === "pending" && <div className="staff-billing__payment-actions"><select aria-label={`เลือกส่วนของใบแจ้งยอดสำหรับ ${payment.id}`} id={`portion-${payment.id}`} defaultValue={detail.portions.find((portion) => portion.outstandingSatang > 0)?.id ?? ""}>{detail.portions.filter((portion) => portion.outstandingSatang > 0).map((portion) => <option key={portion.id} value={portion.id}>ส่วน {portion.position} · {money(portion.outstandingSatang)}</option>)}</select><button className="staff-button" type="button" disabled={busy} onClick={() => { const id = (document.getElementById(`portion-${payment.id}`) as HTMLSelectElement | null)?.value; const portion = detail.portions.find((item) => item.id === id); if (portion) void verifyPayment(payment.id, payment.revision, portion.id, Math.min(payment.claimedAmountSatang, portion.outstandingSatang)); }}>ตรวจและยืนยัน</button><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => { const reason = window.prompt("เหตุผลที่ปฏิเสธรายการ"); if (reason?.trim()) void run(() => rejectBillPayment(payment.id, { expectedRevision: payment.revision, reason: reason.trim() }, session.csrfToken), "ปฏิเสธรายการชำระแล้ว"); }}>ปฏิเสธ</button></div>}
+            </div>)}
+          </div>
+        </>}
+      </section>
+    </div>
+  </section>;
+}
+
+function parseBaht(value: string) {
+  const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const amount = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0") || 0);
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+function money(satang: number) { return new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB", minimumFractionDigits: 2 }).format(satang / 100); }
+function billStatus(status: string) { return ({ outstanding: "รอชำระ", partially_paid: "ชำระบางส่วน", settled: "ชำระครบ" })[status] ?? status; }
+function paymentStatus(status: string) { return ({ pending: "รอตรวจสอบ", verified: "ยืนยันแล้ว", rejected: "ปฏิเสธ" })[status] ?? status; }

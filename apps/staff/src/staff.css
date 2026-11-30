@@ -103,9 +103,49 @@
 .staff-state--available { color: #355039; background: rgb(130 147 78 / 18%); }
 .staff-state--needs_cleaning, .staff-state--cleaning { color: #704c22; background: rgb(216 172 102 / 24%); }
 .staff-state--unavailable { color: #765145; background: rgb(155 91 56 / 12%); }
+.staff-billing { width: min(100%, 94rem); margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem); }
+.staff-billing__notice { margin: 0 0 1.2rem; border-left: 3px solid #d8ac66; padding: .8rem 1rem; color: #51452f; background: rgb(216 172 102 / 16%); font-size: .82rem; }
+.staff-billing__layout { display: grid; grid-template-columns: minmax(17rem, .7fr) minmax(0, 1.5fr); gap: 1rem; align-items: start; }
+.staff-billing__sessions, .staff-billing__detail { min-width: 0; border: 1px solid rgb(38 59 42 / 14%); background: #fffdf8; }
+.staff-billing__sessions { display: grid; gap: .5rem; padding: 1rem; }
+.staff-billing__sessions h2, .staff-billing__detail h2, .staff-billing__items h3 { margin: .15rem 0 .6rem; font-family: "Noto Serif Thai", Georgia, serif; }
+.staff-billing__session { display: grid; width: 100%; min-height: 4.25rem; gap: .3rem; border: 1px solid rgb(38 59 42 / 15%); padding: .7rem; color: #263b2a; background: #fffdf8; cursor: pointer; text-align: left; }
+.staff-billing__session:hover, .staff-billing__session.is-selected { border-color: #82934e; background: rgb(130 147 78 / 9%); }
+.staff-billing__session > span:not(.staff-state) { color: #596451; font-size: .75rem; }
+.staff-billing__session .staff-state { white-space: normal; }
+.staff-state--outstanding { color: #704c22; background: rgb(216 172 102 / 22%); }
+.staff-state--partially_paid { color: #355039; background: rgb(130 147 78 / 18%); }
+.staff-state--settled { color: #fffdf8; background: #263b2a; }
+.staff-billing__detail { display: grid; gap: 1rem; padding: clamp(1rem, 2.3vw, 1.8rem); }
+.staff-billing__empty { display: grid; justify-items: start; gap: .3rem; padding: clamp(1rem, 4vw, 3rem); background: #f4f1e9; }
+.staff-billing__empty p { margin: .15rem 0 .8rem; color: #596451; }
+.staff-billing__bill-heading { display: flex; align-items: end; justify-content: space-between; gap: .8rem; border-bottom: 1px solid rgb(38 59 42 / 15%); padding-bottom: .8rem; }
+.staff-billing__bill-heading h2 { margin: .15rem 0 0; }
+.staff-billing__totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.staff-billing__totals div { display: flex; justify-content: space-between; gap: .5rem; border-bottom: 1px solid rgb(38 59 42 / 10%); padding: .5rem; background: #f4f1e9; }
+.staff-billing__totals dt { color: #596451; font-size: .78rem; }
+.staff-billing__totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.staff-billing__totals .is-total { grid-column: 1 / -1; border-color: #82934e; background: rgb(130 147 78 / 12%); }
+.staff-billing__items { display: grid; gap: .5rem; }
+.staff-billing__items p { margin: 0; color: #596451; }
+.staff-billing__line, .staff-billing__payment { display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-bottom: 1px solid rgb(38 59 42 / 10%); padding: .7rem .25rem; }
+.staff-billing__line span, .staff-billing__payment > span { display: grid; gap: .18rem; min-width: 0; }
+.staff-billing__line small, .staff-billing__payment small { color: #596451; font-size: .74rem; overflow-wrap: anywhere; }
+.staff-billing__line > b, .staff-billing__payment > span b { font-variant-numeric: tabular-nums; }
+.staff-billing__tools, .staff-billing__payment-form { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; border-top: 1px solid rgb(38 59 42 / 12%); padding-top: .9rem; }
+.staff-billing__tools label, .staff-billing__payment-form label { display: grid; min-width: min(100%, 12rem); flex: 1 1 10rem; gap: .25rem; color: #536048; font-size: .75rem; }
+.staff-billing__tools input, .staff-billing__tools select, .staff-billing__payment-form input, .staff-billing__payment-form select, .staff-billing__payment-actions select { min-height: 2.9rem; min-width: 0; border: 1px solid rgb(38 59 42 / 24%); border-radius: 0; padding: .55rem .7rem; color: #263b2a; background: #fffdf8; font: inherit; }
+.staff-billing__payment-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.staff-billing__payment-form h3, .staff-billing__payment-form p { grid-column: 1 / -1; margin: .2rem 0; }
+.staff-billing__payment-form p { color: #596451; font-size: .78rem; }
+.staff-billing__payment-form button { justify-self: start; }
+.staff-billing__payment-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .4rem; }
+.staff-billing__payment-actions select { flex: 1 1 10rem; }
+.staff-billing__empty .staff-button { min-height: 3rem; }
 @media (max-width: 900px) {
   .staff-layout { grid-template-columns: 1fr; }
   .staff-detail { position: static; min-height: auto; }
+  .staff-billing__layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .staff-topbar { align-items: flex-start; }
@@ -116,6 +156,11 @@
   .staff-heading { align-items: stretch; flex-direction: column; }
   .staff-date { min-width: 0; }
   .staff-shift-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-billing__totals { grid-template-columns: 1fr; }
+  .staff-billing__totals .is-total { grid-column: auto; }
+  .staff-billing__payment-form { grid-template-columns: 1fr; }
+  .staff-billing__payment-form h3, .staff-billing__payment-form p { grid-column: auto; }
+  .staff-billing__bill-heading { align-items: start; flex-direction: column; }
   .staff-list-row { grid-template-columns: 3.1rem minmax(0, 1fr); }
   .staff-list-row .staff-state { grid-column: 2; }
   .staff-detail dl div { grid-template-columns: minmax(5rem, .45fr) minmax(0, 1fr); }
