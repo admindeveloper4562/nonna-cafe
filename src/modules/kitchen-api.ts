@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { KitchenQueueSchema, KitchenTransitionInputSchema, KitchenTransitionResultSchema } from "../../packages/contracts/src";
+import { KitchenQueueSchema, KitchenTransitionInputSchema, KitchenTransitionResultSchema, PreparationStationsSettingsSchema } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 import { aggregateOrderStatus } from "./order-state";
@@ -8,6 +8,29 @@ export const kitchenApi = new Hono<RequestEnvironment>();
 
 kitchenApi.get("/staff/kitchen/orders", (context) => loadQueue(context, "kitchen"));
 kitchenApi.get("/staff/beverages/orders", (context) => loadQueue(context, "beverages"));
+
+kitchenApi.get("/staff/preparation-stations", async (context) => {
+  context.header("Cache-Control", "no-store");
+  if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The local staff workspace is unavailable.", 404);
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local staff workspace.", 401);
+  if (!hasCapability(actor, "kitchen:read") && !hasCapability(actor, "beverage:read")) {
+    return apiFailure(context, "FORBIDDEN", "This account cannot access preparation station labels.", 403);
+  }
+  const row = await context.env.DB.prepare(`SELECT value_json AS valueJson FROM settings_revisions
+    WHERE setting_key = 'preparation_stations' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
+    .first<{ valueJson: string }>();
+  if (!row) return context.json({ stations: [
+    { key: "food", displayNameTh: null, displayNameEn: null },
+    { key: "beverage", displayNameTh: null, displayNameEn: null },
+  ] });
+  let settings: unknown;
+  try { settings = JSON.parse(row.valueJson) as unknown; }
+  catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Preparation station labels are unavailable.", 503); }
+  const parsed = PreparationStationsSettingsSchema.safeParse(settings);
+  if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "Preparation station labels are unavailable.", 503);
+  return context.json(parsed.data);
+});
 
 async function loadQueue(context: RequestContext, path: string) {
   const station = stationContext(path)!;

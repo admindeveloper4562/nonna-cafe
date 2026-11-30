@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiErrorSchema, KitchenQueueSchema, KitchenTransitionResultSchema, type AdminSession, type KitchenQueueItem } from "../../../packages/contracts/src";
+import { ApiErrorSchema, KitchenQueueSchema, KitchenTransitionResultSchema, PreparationStationsSettingsSchema, type AdminSession, type KitchenQueueItem, type PreparationStationsSettings } from "../../../packages/contracts/src";
 
 type Action = "accept" | "start" | "ready" | "reject" | "delivered";
 
@@ -13,6 +13,9 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [stationSettings, setStationSettings] = useState<PreparationStationsSettings | null>(null);
+  const stationLabel = stationSettings?.stations.find((entry) => entry.key === station)?.displayNameTh
+    ?? (isBeverage ? "คิวเตรียมเครื่องดื่ม" : "คิวครัวอาหาร");
 
   const reload = useCallback(async () => {
     try {
@@ -20,12 +23,17 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(ApiErrorSchema.safeParse(body).success ? ApiErrorSchema.parse(body).message : "Kitchen queue unavailable.");
       setItems(KitchenQueueSchema.parse(body).items); setError("");
+      const configuredStations = await loadPreparationStationSettings();
+      if (configuredStations) setStationSettings(configuredStations);
     } catch { setError("โหลดคิวครัวไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
     finally { setLoading(false); }
   }, [queuePath]);
 
   useEffect(() => {
     let active = true;
+    void loadPreparationStationSettings().then((configuredStations) => {
+      if (active && configuredStations) setStationSettings(configuredStations);
+    });
     void fetch(`/api/v1/staff/${queuePath}/orders`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
       .then(async (response) => {
         const body: unknown = await response.json().catch(() => null);
@@ -54,7 +62,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   }
 
   return <section className="staff-kitchen" aria-labelledby="preparation-title">
-    <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{isBeverage ? "คิวเตรียมเครื่องดื่ม" : "คิวครัวอาหาร"}</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button></div>
+    <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{stationLabel}</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button></div>
     <p className="staff-kitchen__note">ข้อมูลสังเคราะห์สำหรับทดสอบ · ระบบไม่แสดงการเตรียมอาหารหรือส่งออเดอร์ให้ร้านจริง</p>
     {error && <p className="staff-error" role="alert">{error}</p>}{notice && <p className="staff-notice" role="status">{notice}</p>}
     {loading ? <p className="staff-empty" role="status">กำลังโหลดคิว…</p> : items.length ? <div className="staff-kitchen__grid">
@@ -76,6 +84,14 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       </article>)}
     </div> : <div className="staff-empty"><h2>ไม่มีรายการในคิวครัว</h2><p>รายการอาหารที่สั่งจากโต๊ะปัจจุบันจะแสดงที่นี่</p></div>}
   </section>;
+}
+
+async function loadPreparationStationSettings() {
+  try {
+    const response = await fetch("/api/v1/staff/preparation-stations", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+    if (!response.ok) return null;
+    return PreparationStationsSettingsSchema.parse(await response.json());
+  } catch { return null; }
 }
 
 function kitchenStatus(status: KitchenQueueItem["status"]) {

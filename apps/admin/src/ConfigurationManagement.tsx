@@ -1,0 +1,174 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { AdminConfigurationReadiness, AdminPreparationStations, AdminSession, PreparationStationsSettings } from "../../../packages/contracts/src";
+import { getConfigurationReadiness, getPreparationStations, savePreparationStationsDraft, transitionPreparationStations } from "../../../src/client/business-settings-api";
+
+const categoryLabels: Record<keyof AdminConfigurationReadiness["configuration"]["categories"], string> = {
+  governance: "การกำกับดูแล",
+  "business-identity": "ข้อมูลธุรกิจ",
+  "privacy-lifecycle": "ความเป็นส่วนตัวและวงจรข้อมูล",
+  "brand-media-website": "แบรนด์ สื่อ และเว็บไซต์",
+  "identity-security-access": "ตัวตน ความปลอดภัย และการเข้าถึง",
+  "employees-permissions": "พนักงานและสิทธิ์",
+  "reservations-events": "การจองและกิจกรรม",
+  "zones-tables-dining": "โซน โต๊ะ และการรับประทาน",
+  "qr-orders-service": "QR การสั่งอาหาร และบริการ",
+  "preparation-delivery-cleaning": "สถานีเตรียมอาหาร ส่งอาหาร และทำความสะอาด",
+  "billing-settlement-evidence": "การเรียกเก็บ ชำระ และหลักฐาน",
+  "dashboards-ipad-cms": "แดชบอร์ดและ CMS บน iPad",
+  "marketing-bi": "การตลาดและข้อมูลธุรกิจ",
+  "infrastructure-integrations": "โครงสร้างพื้นฐานและการเชื่อมต่อ",
+  "backup-continuity-handover": "สำรองข้อมูลและส่งมอบงาน",
+};
+
+const statusLabels: Record<AdminConfigurationReadiness["configuration"]["categories"]["governance"]["status"], string> = {
+  missing: "ยังไม่ได้กำหนด",
+  configured: "บันทึกแล้ว",
+  invalid: "ข้อมูลไม่ถูกต้อง",
+  verified: "ตรวจสอบแล้ว",
+  approved: "อนุมัติแล้ว",
+};
+
+const providerLabels: Record<AdminConfigurationReadiness["providers"][number]["status"], string> = {
+  not_integrated: "ยังไม่มีตัวเชื่อมต่อในแอป",
+  connected: "เชื่อมต่อแล้ว",
+  verification_unavailable: "ยังตรวจสอบการเชื่อมต่อไม่ได้",
+};
+
+export function ConfigurationManagement({ session }: { session: AdminSession }) {
+  const owner = session.user.role === "owner";
+  const [stations, setStations] = useState<AdminPreparationStations | null>(null);
+  const [readiness, setReadiness] = useState<AdminConfigurationReadiness | null>(null);
+  const [form, setForm] = useState<PreparationStationsSettings>(emptyStations());
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function reload() {
+    setLoading(true);
+    setError("");
+    try {
+      const [stationData, readinessData] = await Promise.all([getPreparationStations(), getConfigurationReadiness()]);
+      setStations(stationData);
+      setReadiness(readinessData);
+      setForm(stationData.latest?.settings ?? stationData.current?.settings ?? emptyStations());
+    } catch {
+      setError("โหลดการตั้งค่าการปฏิบัติงานไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getPreparationStations(), getConfigurationReadiness()]).then(([stationData, readinessData]) => {
+      if (!active) return;
+      setStations(stationData);
+      setReadiness(readinessData);
+      setForm(stationData.latest?.settings ?? stationData.current?.settings ?? emptyStations());
+      setLoading(false);
+    }).catch(() => {
+      if (active) { setError("โหลดการตั้งค่าการปฏิบัติงานไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); setLoading(false); }
+    });
+    return () => { active = false; };
+  }, []);
+
+  function changeStation(key: "food" | "beverage", locale: "th" | "en", value: string) {
+    const field = locale === "th" ? "displayNameTh" : "displayNameEn";
+    setForm((previous) => ({
+      stations: previous.stations.map((station) => station.key === key ? { ...station, [field]: value.trim() ? value : null } : station),
+    }));
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!stations) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await savePreparationStationsDraft(stations.latestRevision, form, session.csrfToken);
+      await reload();
+      setNotice(`บันทึกร่าง revision ${String(result.revision)} แล้ว`);
+    } catch {
+      setError("บันทึกร่างไม่ได้ ตรวจชื่อสถานีและ revision ล่าสุด");
+    } finally { setBusy(false); }
+  }
+
+  async function transition(action: "approve" | "publish") {
+    if (!owner || !stations?.latest) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await transitionPreparationStations(stations.latest.revision, action, session.csrfToken);
+      await reload();
+      setNotice(action === "approve" ? "ตรวจทาน revision แล้ว" : "เผยแพร่ revision ในสภาพแวดล้อมสังเคราะห์แล้ว");
+    } catch {
+      setError("เปลี่ยนสถานะไม่ได้ ตรวจชื่อสถานีและ revision ล่าสุด");
+    } finally { setBusy(false); }
+  }
+
+  return <section className="admin-view admin-configuration-management">
+    <header className="admin-page-heading">
+      <p className="admin-kicker">การตั้งค่าระบบ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p>
+      <h2>ความพร้อมและสถานีปฏิบัติงาน</h2>
+      <p>สถานะอ่านจาก revision ของหมวดที่เชื่อมแล้ว หมวดอื่นจะแสดงว่ายังไม่ได้กำหนดจนกว่าจะเชื่อมแหล่งข้อมูลที่เหมาะสม ข้อมูลธุรกิจที่ยังไม่ยืนยันจะยังว่าง และหน้านี้ไม่แสดงค่าความลับ</p>
+    </header>
+    {error && <p className="admin-alert" role="alert">{error}</p>}
+    {notice && <p className="admin-success" role="status">{notice}</p>}
+    {loading || !readiness || !stations ? <p className="admin-inline-loading" role="status">กำลังโหลดสถานะการตั้งค่า…</p> : <>
+      <section className="admin-configuration-panel" aria-labelledby="configuration-readiness-heading">
+        <div className="admin-configuration-panel__heading">
+          <div><p className="admin-kicker">ข้อกำหนด v0.2.0</p><h2 id="configuration-readiness-heading">สถานะการตั้งค่า 15 หมวด</h2></div>
+          <span className="admin-synthetic-tag">{readiness.configuration.environment === "synthetic" ? "ข้อมูลสังเคราะห์ · local only" : readiness.configuration.environment}</span>
+        </div>
+        <div className="admin-configuration-grid">
+          {(Object.entries(readiness.configuration.categories) as [keyof typeof readiness.configuration.categories, typeof readiness.configuration.categories[keyof typeof readiness.configuration.categories]][]).map(([key, value]) => (
+            <article className="admin-configuration-card" key={key}>
+              <h3>{categoryLabels[key]}</h3>
+              <p className={`admin-configuration-status status-${value.status}`}><span>{statusLabels[value.status]}</span></p>
+              <small>{value.revision === null ? "ยังไม่มี revision" : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>
+            </article>
+          ))}
+        </div>
+        <div className="admin-provider-readiness">
+          <h3>สถานะตัวเชื่อมต่อ</h3>
+          <p>สถานะบอกเฉพาะการเชื่อมต่อแอป ไม่เปิดเผย credential และไม่ยืนยันสถานะบัญชีผู้ให้บริการ</p>
+          <ul>{readiness.providers.map((provider) => (
+            <li key={provider.provider}>
+              <strong>{provider.provider === "resend" ? "Resend" : "LINE"}</strong>
+              <span>{providerLabels[provider.status]}</span>
+              <a href={provider.setupUrl} target="_blank" rel="noreferrer">เปิดหน้าตั้งค่าผู้ให้บริการ</a>
+            </li>
+          ))}</ul>
+        </div>
+      </section>
+
+      <section className="admin-configuration-panel" aria-labelledby="preparation-stations-heading">
+        <div className="admin-configuration-panel__heading">
+          <div><p className="admin-kicker">CFG-001 · revisioned configuration</p><h2 id="preparation-stations-heading">ชื่อสถานีเตรียมอาหาร</h2></div>
+          <span>เผยแพร่แล้ว: {stations.current ? `revision ${stations.current.revision}` : "ยังไม่มี"} · ล่าสุด: {stations.latest ? `revision ${stations.latest.revision} · ${stations.latest.state}` : "ยังไม่มี"}</span>
+        </div>
+        <p>กำหนดชื่อสถานีครัวและเครื่องดื่มเมื่อยืนยันข้อมูลแล้ว เว้นช่องว่างไว้ได้ ระบบไม่ใส่ชื่อร้านหรือสถานีแทนผู้ใช้</p>
+        <form className="admin-settings-form" onSubmit={(event) => void save(event)}>
+          {form.stations.map((station) => <fieldset key={station.key}>
+            <legend>{station.key === "food" ? "สถานีครัว" : "สถานีเครื่องดื่ม"}</legend>
+            <div className="admin-form-grid">
+              <label><span>{station.key === "food" ? "ชื่อสถานีครัว ภาษาไทย" : "ชื่อสถานีเครื่องดื่ม ภาษาไทย"}</span><input maxLength={100} value={station.displayNameTh ?? ""} onChange={(event) => changeStation(station.key, "th", event.target.value)} /></label>
+              <label><span>{station.key === "food" ? "ชื่อสถานีครัว ภาษาอังกฤษ" : "ชื่อสถานีเครื่องดื่ม ภาษาอังกฤษ"}</span><input maxLength={100} value={station.displayNameEn ?? ""} onChange={(event) => changeStation(station.key, "en", event.target.value)} /></label>
+            </div>
+          </fieldset>)}
+          <div className="admin-form-actions">
+            <button className="admin-primary-button" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่างสถานี"}</button>
+            {owner && stations.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
+            {owner && stations.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
+          </div>
+        </form>
+      </section>
+    </>}
+  </section>;
+}
+
+function emptyStations(): PreparationStationsSettings {
+  return { stations: [
+    { key: "food", displayNameTh: null, displayNameEn: null },
+    { key: "beverage", displayNameTh: null, displayNameEn: null },
+  ] };
+}

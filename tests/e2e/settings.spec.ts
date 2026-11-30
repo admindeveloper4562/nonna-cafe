@@ -96,4 +96,66 @@ test("restaurant settings stay versioned, truthful and development-only", async 
     return { forbidden: forbidden.status, concurrent: concurrent.map((response) => response.status).sort(), redacted: current.redacted, privacyContact: current.latest?.settings.privacyContact, emailNotificationsEnabled: current.latest?.settings.emailNotificationsEnabled };
   }, { csrf: delegated.body.csrfToken! });
   expect(delegatedChecks).toEqual({ forbidden: 403, concurrent: [200, 409], redacted: true, privacyContact: null, emailNotificationsEnabled: false });
+
+  const initialReadiness = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/admin/configuration/readiness");
+    return { status: response.status, body: await response.json() as {
+      configuration: { environment: string; categories: Record<string, { status: string; revision: number | null }> };
+      providers: Array<Record<string, unknown>>;
+    } };
+  });
+  expect(initialReadiness.status).toBe(200);
+  expect(initialReadiness.body.configuration.environment).toBe("synthetic");
+  expect(Object.keys(initialReadiness.body.configuration.categories)).toHaveLength(15);
+  expect(initialReadiness.body.configuration.categories["business-identity"]).toMatchObject({ status: "missing", revision: 1 });
+  expect(initialReadiness.body.configuration.categories["preparation-delivery-cleaning"]).toEqual({ status: "missing", revision: null, lastVerifiedAt: null });
+  expect(Object.keys(initialReadiness.body.providers[0] ?? {}).sort()).toEqual(["provider", "setupUrl", "status"]);
+
+  await expect(page.getByRole("heading", { name: "ความพร้อมและสถานีปฏิบัติงาน" })).toBeVisible();
+  await page.getByLabel("ชื่อสถานีครัว ภาษาไทย").fill("ครัวทดสอบ");
+  await page.getByLabel("ชื่อสถานีครัว ภาษาอังกฤษ").fill("Test kitchen");
+  await page.getByLabel("ชื่อสถานีเครื่องดื่ม ภาษาไทย").fill("เครื่องดื่มทดสอบ");
+  await page.getByLabel("ชื่อสถานีเครื่องดื่ม ภาษาอังกฤษ").fill("Test beverages");
+  await page.getByRole("button", { name: "บันทึกร่างสถานี" }).click();
+  await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("บันทึกร่าง revision 1");
+  const managerApprove = await mutate(page, "/api/v1/admin/preparation-stations/1/approve", { expectedRevision: 1 }, delegated.body.csrfToken!);
+  expect(managerApprove.status).toBe(403);
+  const configuredReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string; revision: number | null }> };
+  });
+  expect(configuredReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "configured", revision: 1 });
+
+  const ownerSession = await login(page, "dev-owner");
+  expect(ownerSession.status).toBe(201);
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "ตรวจทาน revision" }).last().click();
+  await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("ตรวจทาน revision แล้ว");
+  await page.getByRole("button", { name: "เผยแพร่ในเครื่อง" }).last().click();
+  await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("เผยแพร่ revision");
+  const published = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/admin/configuration/readiness");
+    return { status: response.status, body: await response.json() as { configuration: { categories: Record<string, { status: string; revision: number | null }> } } };
+  });
+  expect(published.status).toBe(200);
+  expect(published.body.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "approved", revision: 1 });
+  const stationLabels = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/staff/preparation-stations");
+    return { status: response.status, body: await response.json() as { stations: Array<{ key: string; displayNameTh: string | null }> } };
+  });
+  expect(stationLabels).toEqual({ status: 200, body: { stations: [
+    { key: "food", displayNameTh: "ครัวทดสอบ", displayNameEn: "Test kitchen" },
+    { key: "beverage", displayNameTh: "เครื่องดื่มทดสอบ", displayNameEn: "Test beverages" },
+  ] } });
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(page.getByRole("heading", { name: "ความพร้อมและสถานีปฏิบัติงาน" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const operator = await login(page, "dev-manager");
+  expect(operator.status).toBe(201);
+  await page.goto("/staff/");
+  await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "ครัวทดสอบ" })).toBeVisible();
+  await page.getByRole("button", { name: "คิวเครื่องดื่ม" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "เครื่องดื่มทดสอบ" })).toBeVisible();
 });
