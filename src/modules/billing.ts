@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import {
+  BillDiscountInputSchema,
+  BillDiscountResultSchema,
   BillDetailSchema,
   BillPaymentRejectInputSchema,
   BillPaymentResultSchema,
@@ -15,6 +17,7 @@ import {
 import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 import { buildBillPortions } from "./bill-split";
+import { calculateBillDiscount } from "./bill-adjustment";
 
 export const billingApi = new Hono<RequestEnvironment>();
 const idempotencyKeyPattern = /^[A-Za-z0-9_-]{16,100}$/;
@@ -116,12 +119,91 @@ billingApi.get("/staff/billing/:billId", async (context) => {
   const access = await authorize(context, "billing:read");
   if (access instanceof Response) return access;
   try {
-    const detail = await loadBillDetail(access.db, context.req.param("billId"), hasCapability(access.actor, "payments:verify"));
+    const detail = await loadBillDetail(access.db, context.req.param("billId"), hasCapability(access.actor, "payments:verify"), hasCapability(access.actor, "billing:write"));
     if (!detail) return apiFailure(context, "NOT_FOUND", "The local bill was not found.", 404);
     return context.json(BillDetailSchema.parse(detail));
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The local bill details are unavailable.", 503);
   }
+});
+
+billingApi.post("/staff/billing/:billId/discount", async (context) => {
+  const access = await authorize(context, "billing:write", true);
+  if (access instanceof Response) return access;
+  const key = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The discount request is too large.", 413);
+  const parsed = BillDiscountInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the discount amount, reason and bill revision.", 422, fieldErrors(parsed.error));
+  const billId = context.req.param("billId");
+  const requestHash = await digest(JSON.stringify(parsed.data));
+  const existing = await access.db.prepare(`SELECT id AS adjustmentId, request_hash AS requestHash,
+      amount_satang AS amountSatang, bill_revision_after AS revision,
+      portion_revision_after AS portionRevision, discount_after_satang AS discountSatang,
+      total_after_satang AS totalSatang
+    FROM bill_adjustments WHERE bill_id = ? AND idempotency_key = ? LIMIT 1`).bind(billId, key)
+    .first<BillDiscountRow>();
+  if (existing) {
+    if (existing.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was already used for another adjustment.", 409);
+    return context.json(BillDiscountResultSchema.parse({ billId, ...existing, created: false }));
+  }
+  const bill = await access.db.prepare(`SELECT id, status, revision, portion_revision AS portionRevision,
+      discount_satang AS discountSatang, total_satang AS totalSatang
+    FROM bills WHERE id = ? AND is_synthetic = 1`).bind(billId)
+    .first<{ id: string; status: string; revision: number; portionRevision: number; discountSatang: number; totalSatang: number }>();
+  if (!bill) return apiFailure(context, "NOT_FOUND", "The local bill was not found.", 404);
+  if (bill.status !== "outstanding" || bill.revision !== parsed.data.expectedRevision) {
+    return apiFailure(context, "CONFLICT", "The bill changed or is no longer eligible for a discount.", 409);
+  }
+  const payment = await access.db.prepare("SELECT 1 AS present FROM bill_payments WHERE bill_id = ? LIMIT 1").bind(billId).first();
+  if (payment) return apiFailure(context, "CONFLICT", "A bill with a payment record cannot be discounted.", 409);
+  let amounts: ReturnType<typeof calculateBillDiscount>;
+  try { amounts = calculateBillDiscount({ discountBeforeSatang: bill.discountSatang, totalBeforeSatang: bill.totalSatang, amountSatang: parsed.data.amountSatang }); }
+  catch (error) { return apiFailure(context, "INVALID_REQUEST", error instanceof Error ? error.message : "The discount is invalid.", 422); }
+
+  const now = new Date().toISOString();
+  const adjustmentId = crypto.randomUUID();
+  const nextRevision = bill.revision + 1;
+  const nextPortionRevision = bill.portionRevision + 1;
+  const portionSetId = crypto.randomUUID();
+  const portionId = crypto.randomUUID();
+  try {
+    await access.db.batch([
+      access.db.prepare(`INSERT INTO bill_adjustments
+        (id, bill_id, adjustment_type, amount_satang, discount_before_satang, discount_after_satang,
+          total_before_satang, total_after_satang, bill_revision_before, bill_revision_after,
+          portion_revision_before, portion_revision_after, idempotency_key, request_hash, reason,
+          actor_id, request_id, created_at)
+        VALUES (?, ?, 'discount', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(adjustmentId, billId, parsed.data.amountSatang, bill.discountSatang, amounts.discountAfterSatang,
+          bill.totalSatang, amounts.totalAfterSatang, bill.revision, nextRevision, bill.portionRevision,
+          nextPortionRevision, key, requestHash, parsed.data.reason, access.actor.user.id, context.get("requestId"), now),
+      access.db.prepare(`INSERT INTO bill_portion_sets
+        (id, bill_id, revision, mode, base_bill_revision, created_by, created_at)
+        VALUES (?, ?, ?, 'single', ?, ?, ?)`)
+        .bind(portionSetId, billId, nextPortionRevision, bill.revision, access.actor.user.id, now),
+      access.db.prepare(`INSERT INTO bill_portions (id, portion_set_id, position, amount_satang, label)
+        VALUES (?, ?, 1, ?, NULL)`).bind(portionId, portionSetId, amounts.totalAfterSatang),
+      access.db.prepare(`UPDATE bills SET discount_satang = ?, total_satang = ?, portion_revision = ?,
+          revision = revision + 1, updated_at = ?
+        WHERE id = ? AND status = 'outstanding' AND revision = ? AND portion_revision = ?`)
+        .bind(amounts.discountAfterSatang, amounts.totalAfterSatang, nextPortionRevision, now,
+          billId, bill.revision, bill.portionRevision),
+    ]);
+  } catch {
+    return apiFailure(context, "CONFLICT", "The discount could not be committed. Reload the bill and try again.", 409);
+  }
+  const updated = await access.db.prepare(`SELECT revision, portion_revision AS portionRevision,
+      discount_satang AS discountSatang, total_satang AS totalSatang FROM bills WHERE id = ?`)
+    .bind(billId).first<BillDiscountStateRow>();
+  if (updated?.revision !== nextRevision || updated.portionRevision !== nextPortionRevision
+    || updated.discountSatang !== amounts.discountAfterSatang || updated.totalSatang !== amounts.totalAfterSatang) {
+    return apiFailure(context, "CONFLICT", "The bill changed while the discount was being applied.", 409);
+  }
+  return context.json(BillDiscountResultSchema.parse({
+    billId, adjustmentId, amountSatang: parsed.data.amountSatang, ...updated, created: true,
+  }), 201);
 });
 
 billingApi.post("/staff/billing/:billId/split", async (context) => {
@@ -387,7 +469,7 @@ async function authorize(context: RequestContext, capability: string, write = fa
   return { db: context.env.DB, actor };
 }
 
-async function loadBillDetail(db: D1Database, billId: string, exposePaymentReference: boolean) {
+async function loadBillDetail(db: D1Database, billId: string, exposePaymentReference: boolean, exposeAdjustmentHistory: boolean) {
   const bill = await db.prepare(`SELECT bill.id, bill.session_id AS sessionId, bill.bill_reference AS reference, bill.status, bill.revision,
       bill.portion_revision AS portionRevision, bill.subtotal_satang AS subtotalSatang, bill.discount_satang AS discountSatang,
       bill.total_satang AS totalSatang, bill.currency, bill.is_synthetic AS synthetic, tip.revision AS tipRevision
@@ -418,6 +500,13 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
   const paidSatang = Number(totals?.paidSatang ?? 0);
   const tipPaidSatang = Number(totals?.tipPaidSatang ?? 0);
   const tip = await db.prepare("SELECT amount_satang AS amountSatang FROM bill_tips WHERE bill_id = ?").bind(billId).first<{ amountSatang: number }>();
+  const adjustments = exposeAdjustmentHistory
+    ? await db.prepare(`SELECT id, adjustment_type AS type, amount_satang AS amountSatang, reason,
+        actor_id AS actorId, created_at AS createdAt, bill_revision_before AS billRevisionBefore,
+        bill_revision_after AS billRevisionAfter, total_before_satang AS totalBeforeSatang,
+        total_after_satang AS totalAfterSatang
+      FROM bill_adjustments WHERE bill_id = ? ORDER BY created_at, id LIMIT 50`).bind(billId).all<BillAdjustmentRow>()
+    : { results: [] as BillAdjustmentRow[] };
   return {
     bill: { ...bill, synthetic: Boolean(bill.synthetic), tipRevision: Number(bill.tipRevision), paidSatang,
       outstandingSatang: Math.max(0, bill.totalSatang - paidSatang), tipSatang: Number(tip?.amountSatang ?? 0), tipPaidSatang },
@@ -426,6 +515,7 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
       outstandingSatang: Math.max(0, portion.amountSatang - Number(portion.paidSatang)) })),
     payments: payments.results.map((payment) => ({ ...payment,
       transactionReference: exposePaymentReference ? payment.transactionReference : null })),
+    adjustments: adjustments.results,
   };
 }
 
@@ -449,3 +539,6 @@ type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "p
 type BillTotalsRow = { paidSatang: number; tipPaidSatang: number };
 type PaymentResultRow = { paymentId: string; status: "pending" | "verified" | "rejected"; revision: number; requestHash: string };
 type PaymentForVerification = { id: string; billId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; billStatus: string };
+type BillDiscountRow = { adjustmentId: string; requestHash: string; amountSatang: number; revision: number; portionRevision: number; discountSatang: number; totalSatang: number };
+type BillDiscountStateRow = { revision: number; portionRevision: number; discountSatang: number; totalSatang: number };
+type BillAdjustmentRow = { id: string; type: "discount"; amountSatang: number; reason: string; actorId: string; createdAt: string; billRevisionBefore: number; billRevisionAfter: number; totalBeforeSatang: number; totalAfterSatang: number };

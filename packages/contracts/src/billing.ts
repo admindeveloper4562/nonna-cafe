@@ -4,6 +4,12 @@ const satang = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 export const BillStatusSchema = z.enum(["outstanding", "partially_paid", "settled"]);
 export const BillPaymentMethodSchema = z.enum(["cash", "bank_transfer"]);
+export const BillAdjustmentSchema = z.object({
+  id: z.string().min(1), type: z.literal("discount"), amountSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  reason: z.string().min(1).max(300), actorId: z.string().min(1), createdAt: z.string().datetime(),
+  billRevisionBefore: z.number().int().positive(), billRevisionAfter: z.number().int().positive(),
+  totalBeforeSatang: satang, totalAfterSatang: satang,
+});
 
 export const StaffBillingSessionsSchema = z.object({
   sessions: z.array(z.object({
@@ -38,6 +44,7 @@ export const BillDetailSchema = z.object({
     claimedAmountSatang: satang, transactionReference: z.string().max(120).nullable(),
     receivedAmountSatang: satang.nullable(), changeSatang: satang,
     createdAt: z.string().datetime(), rejectionReason: z.string().nullable() })).max(100),
+  adjustments: z.array(BillAdjustmentSchema).max(50),
 });
 
 export const BillRequestResultSchema = z.object({ billId: z.string().min(1), reference: z.string().min(1), created: z.boolean() });
@@ -53,6 +60,17 @@ export const BillSplitInputSchema = z.discriminatedUnion("mode", [
 ]);
 
 export const BillSplitResultSchema = z.object({ billId: z.string().min(1), revision: expectedRevision, portions: BillDetailSchema.shape.portions });
+
+export const BillDiscountInputSchema = z.object({
+  expectedRevision,
+  amountSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  reason: z.string().trim().min(1).max(300),
+}).strict();
+export const BillDiscountResultSchema = z.object({
+  billId: z.string().min(1), adjustmentId: z.string().min(1), amountSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  revision: expectedRevision, portionRevision: expectedRevision, discountSatang: satang, totalSatang: satang,
+  created: z.boolean(),
+});
 
 export const BillTipInputSchema = z.object({ expectedBillRevision: expectedRevision, expectedTipRevision: expectedRevision, amountSatang: satang }).strict();
 export const BillTipResultSchema = z.object({ billId: z.string().min(1), billRevision: expectedRevision, tipRevision: expectedRevision, tipSatang: satang });
