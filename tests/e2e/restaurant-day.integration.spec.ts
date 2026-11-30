@@ -25,7 +25,7 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null, directionsUrl: null,
     openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"],
-    orderingDeviceLimit: 20, reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
+    orderingDeviceLimit: 20, reservationRequestsEnabled: false, paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null }, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
     privacyContact: null, privacyNoticeUrl: null, icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   };
   const openingHours = Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "closed", opensAt: null, closesAt: null }));

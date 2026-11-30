@@ -75,6 +75,10 @@ businessSettingsApi.patch("/admin/settings", async (context) => {
   const base = latest ? parseSettings(latest.valueJson) : emptySettings();
   const validated = base && RestaurantSettingsSchema.safeParse({ ...base, ...updates });
   if (!validated?.success) return apiFailure(context, "INVALID_REQUEST", "The settings update is invalid.", 422);
+  if (validated.data.paymentPolicy.officialQrMediaAssetId
+    && !await isApprovedPaymentQrAsset(context.env.DB!, validated.data.paymentPolicy.officialQrMediaAssetId, context.env.APP_ENV === "development")) {
+    return apiFailure(context, "INVALID_REQUEST", "Select an approved, available payment QR image asset.", 422);
+  }
   const currentSettings = published ? parseSettings(published.valueJson) : null;
   if (published && !currentSettings) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published settings are unavailable.", 503);
   const revision = currentRevision + 1;
@@ -133,6 +137,10 @@ businessSettingsApi.post("/admin/restaurant-settings/drafts", async (context) =>
   const latest = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'").first<{ revision: number | null }>();
   const currentRevision = latest?.revision ?? 0;
   if (currentRevision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409);
+  if (parsed.data.settings.paymentPolicy.officialQrMediaAssetId
+    && !await isApprovedPaymentQrAsset(context.env.DB!, parsed.data.settings.paymentPolicy.officialQrMediaAssetId, context.env.APP_ENV === "development")) {
+    return apiFailure(context, "INVALID_REQUEST", "Select an approved, available payment QR image asset.", 422);
+  }
   const revision = currentRevision + 1;
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -170,6 +178,10 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
   const settings = parseSettings(row.valueJson);
   if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "The restaurant revision is invalid and cannot be verified.", 503);
   if (!isRestaurantProfileConfigured(settings)) return apiFailure(context, "INVALID_REQUEST", "Set the restaurant name and an open or closed status for all seven weekdays before verification.", 422);
+  if (settings.paymentPolicy.officialQrMediaAssetId
+    && !await isApprovedPaymentQrAsset(context.env.DB!, settings.paymentPolicy.officialQrMediaAssetId, context.env.APP_ENV === "development")) {
+    return apiFailure(context, "INVALID_REQUEST", "The referenced payment QR image is no longer approved or available.", 422);
+  }
   for (const [label, policy] of [["ice", settings.icePolicy], ["takeaway packaging", settings.takeawayPackagingPolicy]] as const) {
     if (policy.mode === "menu_item" && !await isPublishedOrderableMenuItem(context.env.DB!, policy.menuItemId)) {
       return apiFailure(context, "INVALID_REQUEST", `The ${label} policy must reference a currently published, orderable menu item.`, 422);
@@ -226,6 +238,10 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (
       WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = 'approved'`).bind(revision).first<{ valueJson: string }>();
     const settings = row && parseSettings(row.valueJson);
     if (!settings) return apiFailure(context, "CONFLICT", "Only a valid approved settings revision can be published.", 409);
+    if (settings.paymentPolicy.officialQrMediaAssetId
+      && !await isApprovedPaymentQrAsset(context.env.DB!, settings.paymentPolicy.officialQrMediaAssetId, context.env.APP_ENV === "development")) {
+      return apiFailure(context, "CONFLICT", "The referenced payment QR image is no longer approved or available.", 409);
+    }
     if (settings.emailNotificationsEnabled || settings.lineNotificationsEnabled) return apiFailure(context, "FORBIDDEN", "Email and LINE delivery are not authorized in this development milestone.", 403);
   }
   const statements = [context.env.DB!.prepare(`UPDATE settings_revisions SET state = ?, published_at = ?
@@ -512,7 +528,7 @@ function emptySettings(): RestaurantSettings {
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
     directionsUrl: null, openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"], orderingDeviceLimit: 20,
-    reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
+    reservationRequestsEnabled: false, paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null }, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
     privacyContact: null, privacyNoticeUrl: null,
     icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   });
@@ -541,7 +557,17 @@ function redactSettings(settings: RestaurantSettings, redact: boolean): Restaura
     lineNotificationsEnabled: false,
     privacyContact: null,
     privacyNoticeUrl: null,
+    paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null },
   } : settings;
+}
+
+async function isApprovedPaymentQrAsset(db: D1Database, assetId: string, localDevelopment: boolean) {
+  const asset = await db.prepare(`SELECT 1 AS approved FROM media_asset_records asset
+    WHERE asset.asset_id = ? AND asset.archived_at IS NULL AND asset.rights_state = 'approved'
+      AND ((? = 1 AND asset.local_development_approved = 1) OR asset.owner_publication_status = 'approved')
+      AND EXISTS (SELECT 1 FROM media_derivatives derivative WHERE derivative.media_id = asset.asset_id)
+    LIMIT 1`).bind(assetId, Number(localDevelopment)).first<{ approved: number }>();
+  return Boolean(asset);
 }
 
 function parseSettings(json: string): RestaurantSettings | null {

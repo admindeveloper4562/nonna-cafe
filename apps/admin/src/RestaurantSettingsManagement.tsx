@@ -79,6 +79,7 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !data ? <p className="admin-inline-loading" role="status">กำลังโหลด revision…</p> : <>
       <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">ข้อมูลสังเคราะห์ · local only</span>{data.redacted && <span>ซ่อนข้อมูลระดับเจ้าของ</span>}</div>
+      {owner && <p className={`admin-configuration-status status-${paymentPolicyStatus(data)}`}>สถานะวิธีชำระจาก revision บันทึกไว้: {paymentPolicyStatus(data) === "missing" ? "ยังไม่ได้กำหนด" : paymentPolicyStatus(data) === "approved" ? "อนุมัติใน local" : "บันทึกเป็นร่าง"}</p>}
       <form className="admin-settings-form" onSubmit={(event) => void save(event)}>
         <fieldset><legend>ชื่อและการติดต่อ</legend><div className="admin-form-grid">
           <TextField label="ชื่อภาษาไทย" value={form.displayNameTh} onChange={(value) => setField("displayNameTh", value)} />
@@ -99,6 +100,17 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
         {owner && <fieldset><legend>ช่องทางสังคม · HTTPS</legend><div className="admin-form-grid">
           {(["facebook", "instagram", "tiktok", "line"] as const).map((key) => <TextField key={key} label={key} value={form.socialLinks[key]} onChange={(value) => setField("socialLinks", { ...form.socialLinks, [key]: value })} />)}
         </div></fieldset>}
+        {owner && <fieldset><legend>วิธีชำระและภาษี · ต้องตรวจทานและอนุมัติโดยเจ้าของ</legend>
+          <p className="admin-form-warning">เลือกได้เฉพาะเงินสดหรือโอนธนาคารที่เจ้าของยืนยัน ค่า VAT และภาพ QR ที่ยังไม่ทราบให้เว้นว่างไว้ การบันทึกเป็นร่างยังไม่เปิดใช้การชำระจริง</p>
+          <div className="admin-checkbox-row">
+            {(["cash", "bank_transfer"] as const).map((method) => <label key={method}><input type="checkbox" checked={form.paymentPolicy.acceptedMethods.includes(method)} onChange={(event) => setField("paymentPolicy", { ...form.paymentPolicy, acceptedMethods: event.target.checked ? [...form.paymentPolicy.acceptedMethods, method] : form.paymentPolicy.acceptedMethods.filter((item) => item !== method) })} />{method === "cash" ? "เงินสด" : "โอนธนาคาร / พร้อมเพย์"}</label>)}
+          </div>
+          <div className="admin-form-grid">
+            <TextField label="รหัสภาพ QR รับชำระที่อนุมัติแล้ว" value={form.paymentPolicy.officialQrMediaAssetId} onChange={(value) => setField("paymentPolicy", { ...form.paymentPolicy, officialQrMediaAssetId: value })} />
+            <label><span>อัตรา VAT (%) · เว้นว่างเมื่อยังไม่กำหนด</span><input aria-label="อัตรา VAT (%)" type="number" min="0" max="100" step="0.01" value={form.paymentPolicy.vatRatePercent ?? ""} onChange={(event) => setField("paymentPolicy", { ...form.paymentPolicy, vatRatePercent: event.target.value === "" ? null : Number(event.target.value) })} /></label>
+          </div>
+          <p className="admin-form-warning">ระบบยอมรับรหัส QR เฉพาะภาพที่ผ่านการอนุมัติและมี derivative; ระบบจะไม่เผยแพร่รหัสนี้ใน public API. ทิปบันทึกแยกจากยอดขาย รวมถึงจำนวน 0 satang</p>
+        </fieldset>}
         {owner && <fieldset><legend>บริการน้ำแข็งและบรรจุภัณฑ์ · ยังไม่กำหนดจนกว่าเจ้าของจะเผยแพร่</legend>
           <p className="admin-form-warning">เลือก “รวมโดยไม่มีค่าใช้จ่าย” เฉพาะเมื่อตรวจสอบแล้ว หากเป็นรายการคิดเงินให้เลือกเมนูที่เผยแพร่ ระบบจะเพิ่มรายการผ่านคำสั่งซื้อปกติและใช้ราคาจากเซิร์ฟเวอร์ ค่าเริ่มต้นยังไม่กำหนด</p>
           <div className="admin-form-grid">
@@ -173,7 +185,14 @@ function emptySettings(): RestaurantSettings {
     directionsUrl: null, openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown" as const, opensAt: null, closesAt: null })),
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"],
     orderingDeviceLimit: 20, reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
+    paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null },
     privacyContact: null, privacyNoticeUrl: null,
     icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   };
+}
+
+function paymentPolicyStatus(data: AdminRestaurantSettings) {
+  const policy = data.latest?.settings.paymentPolicy ?? data.current?.settings.paymentPolicy;
+  if (!policy?.acceptedMethods.length) return "missing";
+  return data.latest?.state === "approved" || data.latest?.state === "published" ? "approved" : "configured";
 }

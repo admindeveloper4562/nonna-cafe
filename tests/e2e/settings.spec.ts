@@ -23,6 +23,7 @@ function emptySettings() {
     openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null },
     enabledLanguages: ["th", "en"], orderingDeviceLimit: 20, reservationRequestsEnabled: false,
+    paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null },
     emailNotificationsEnabled: false, lineNotificationsEnabled: false, privacyContact: null, privacyNoticeUrl: null,
     icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   };
@@ -151,7 +152,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByLabel("ชื่อภาษาอังกฤษ").fill("Synthetic local name");
   await page.getByRole("button", { name: "บันทึกร่าง revision ใหม่" }).click();
-  await expect(page.getByRole("status")).toContainText("บันทึก revision");
+  await expect(page.locator(".admin-success")).toContainText("บันทึก revision");
   await page.getByRole("button", { name: "ยืนยันข้อมูลร้านและเวลาเปิดบริการ" }).click();
   await expect(page.locator(".admin-business-settings [role='status']")).toContainText("ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว");
   await page.locator(".admin-business-settings").getByRole("button", { name: "ตรวจทาน revision" }).click();
@@ -301,4 +302,52 @@ test("owner cannot verify a service policy that references a non-published menu 
   expect(draft.status).toBe(201);
   const revision = Number((draft.body as { revision: number }).revision);
   expect((await mutate(page, `/api/v1/admin/restaurant-settings/${revision}/verify`, { expectedRevision: revision }, owner.body.csrfToken!)).status).toBe(422);
+});
+
+test("payment settings are owner-reviewed, validated, and excluded from public and manager projections", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/");
+  expect((await login(page, "dev-owner")).status).toBe(201);
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByLabel("อัตรา VAT (%)")).toHaveValue("");
+  await expect(page.getByLabel("รหัสภาพ QR รับชำระที่อนุมัติแล้ว")).toHaveValue("");
+  await page.getByLabel("เงินสด").setChecked(true);
+  await page.getByLabel("โอนธนาคาร / พร้อมเพย์").setChecked(true);
+  await expect(page.getByText("สถานะวิธีชำระจาก revision")).toContainText("ยังไม่ได้กำหนด");
+  await page.getByRole("button", { name: "บันทึกร่าง revision ใหม่" }).click();
+  await expect(page.locator(".admin-success")).toContainText("บันทึก revision");
+
+  const persisted = await page.evaluate(async () => {
+    const admin = await fetch("/api/v1/admin/restaurant-settings").then((response) => response.json()) as {
+      latestRevision: number; latest: { state: string; settings: { paymentPolicy: { acceptedMethods: string[]; officialQrMediaAssetId: string | null; vatRatePercent: number | null } } };
+    };
+    const publicSettings = await fetch("/api/v1/public/restaurant-settings?locale=th").then((response) => response.json()) as Record<string, unknown>;
+    return { admin, publicSettings };
+  });
+  expect(persisted.admin.latest.settings.paymentPolicy).toEqual({
+    acceptedMethods: ["cash", "bank_transfer"], officialQrMediaAssetId: null, vatRatePercent: null,
+  });
+  expect(persisted.admin.latest.state).toBe("draft");
+  expect(persisted.publicSettings).not.toHaveProperty("paymentPolicy");
+
+  const manager = await login(page, "dev-manager");
+  const managerView = await page.evaluate(async () => await (await fetch("/api/v1/admin/settings")).json() as {
+    redacted: boolean; latest: { settings: { paymentPolicy: { acceptedMethods: string[]; officialQrMediaAssetId: string | null; vatRatePercent: number | null } } };
+  });
+  expect(managerView.redacted).toBe(true);
+  expect(managerView.latest.settings.paymentPolicy).toEqual({ acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null });
+  const managerMutation = await page.evaluate(async ({ csrf, expectedRevision }) => (await fetch("/api/v1/admin/settings", {
+    method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ expectedRevision, paymentPolicy: { acceptedMethods: ["cash"], officialQrMediaAssetId: null, vatRatePercent: null } }),
+  })).status, { csrf: manager.body.csrfToken!, expectedRevision: persisted.admin.latestRevision });
+  expect(managerMutation).toBe(403);
+
+  const owner = await login(page, "dev-owner");
+  const invalidQr = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", {
+    expectedRevision: persisted.admin.latestRevision,
+    settings: { ...persisted.admin.latest.settings, paymentPolicy: { ...persisted.admin.latest.settings.paymentPolicy, officialQrMediaAssetId: "unapproved-media-id" } },
+  }, owner.body.csrfToken!);
+  expect(invalidQr.status).toBe(422);
 });

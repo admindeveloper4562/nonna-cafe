@@ -9,6 +9,12 @@ export const ServiceItemPolicySchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("menu_item"), menuItemId: z.string().trim().min(1).max(128) }).strict(),
 ]).default({ mode: "unconfigured" });
 
+export const PaymentPolicySchema = z.object({
+  acceptedMethods: z.array(z.enum(["cash", "bank_transfer"])).max(2).refine((methods) => new Set(methods).size === methods.length).default([]),
+  officialQrMediaAssetId: z.string().trim().min(1).max(128).nullable().default(null),
+  vatRatePercent: z.number().min(0).max(100).nullable().default(null),
+}).strict().default({ acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null });
+
 export const RestaurantSettingsSchema = z.object({
   displayNameTh: z.string().trim().min(1).max(120).nullable(),
   displayNameEn: z.string().trim().min(1).max(120).nullable(),
@@ -39,6 +45,7 @@ export const RestaurantSettingsSchema = z.object({
   enabledLanguages: z.array(z.enum(["th", "en"])).min(1).max(2).refine((values) => new Set(values).size === values.length && values.includes("th")),
   orderingDeviceLimit: z.number().int().min(1).max(100).default(20),
   reservationRequestsEnabled: z.boolean(),
+  paymentPolicy: PaymentPolicySchema,
   emailNotificationsEnabled: z.boolean(),
   lineNotificationsEnabled: z.boolean(),
   privacyContact: z.string().trim().min(1).max(254).nullable(),
@@ -66,6 +73,7 @@ export const AdminSettingsPatchInputSchema = z.object({
   enabledLanguages: RestaurantSettingsSchema.shape.enabledLanguages.optional(),
   orderingDeviceLimit: RestaurantSettingsSchema.shape.orderingDeviceLimit.removeDefault().optional(),
   reservationRequestsEnabled: RestaurantSettingsSchema.shape.reservationRequestsEnabled.optional(),
+  paymentPolicy: RestaurantSettingsSchema.shape.paymentPolicy.removeDefault().optional(),
   emailNotificationsEnabled: RestaurantSettingsSchema.shape.emailNotificationsEnabled.optional(),
   lineNotificationsEnabled: RestaurantSettingsSchema.shape.lineNotificationsEnabled.optional(),
   privacyContact: RestaurantSettingsSchema.shape.privacyContact.optional(),
@@ -172,6 +180,7 @@ export const AdminConfigurationReadinessSchema = z.object({
 
 export type RestaurantSettings = z.infer<typeof RestaurantSettingsSchema>;
 export type ServiceItemPolicy = z.infer<typeof ServiceItemPolicySchema>;
+export type PaymentPolicy = z.infer<typeof PaymentPolicySchema>;
 export type AdminRestaurantSettings = z.infer<typeof AdminRestaurantSettingsSchema>;
 export type AdminSettingsPatchInput = z.infer<typeof AdminSettingsPatchInputSchema>;
 export type PublicRestaurantSettings = z.infer<typeof PublicRestaurantSettingsSchema>;
