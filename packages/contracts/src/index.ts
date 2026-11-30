@@ -264,6 +264,7 @@ export {
 } from "./rms-notifications";
 export type { RmsNotification, RmsNotificationProcessInput } from "./rms-notifications";
 export {
+  ServiceItemPolicySchema,
   RestaurantSettingsSchema,
   RestaurantSettingsDraftInputSchema,
   RestaurantSettingsWorkflowInputSchema,
@@ -280,7 +281,7 @@ export {
   EffectiveConfigurationReadinessSchema,
   AdminConfigurationReadinessSchema,
 } from "./settings";
-export type { RestaurantSettings, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

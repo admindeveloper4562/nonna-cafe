@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
+import { RestaurantSettingsSchema } from "../../packages/contracts/src";
 import { serviceRequestsApi } from "../../src/modules/service-requests";
 import { zoneLayoutApi } from "../../src/modules/zone-layout";
 
@@ -20,7 +21,7 @@ class SqliteStatement {
   }
 }
 
-function createDatabase() {
+function createDatabase(seedLegacyRequest = false) {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys = ON;");
@@ -44,6 +45,7 @@ function createDatabase() {
     CREATE TABLE guest_device_sessions(id TEXT PRIMARY KEY, session_id TEXT, table_id TEXT, token_hash TEXT, revoked_at TEXT, is_synthetic INTEGER);
     CREATE TABLE orders(id TEXT PRIMARY KEY, session_id TEXT, status TEXT, is_synthetic INTEGER);
     CREATE TABLE bills(id TEXT PRIMARY KEY, session_id TEXT, bill_reference TEXT, status TEXT, is_synthetic INTEGER);
+    CREATE TABLE settings_revisions(id TEXT PRIMARY KEY, setting_key TEXT, revision INTEGER, value_json TEXT, state TEXT);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0045_service_requests.sql"), "utf8"));
   const db = {
@@ -83,10 +85,38 @@ function createDatabase() {
   sqlite.prepare(`INSERT INTO table_allocations VALUES ('allocation-1','session-1','table-1',1,'receptionist-1',?,NULL,NULL,NULL,1,'operation-1',NULL)`).run(now);
   const guestToken = "a".repeat(64);
   sqlite.prepare("INSERT INTO guest_device_sessions VALUES ('guest-1','session-1','table-1',?,NULL,1)").run(hash(guestToken));
+  if (seedLegacyRequest) {
+    const requestHash = "f".repeat(64);
+    sqlite.prepare(`INSERT INTO service_requests
+      (id, session_id, guest_device_session_id, request_type, quantity, status, revision, pricing_state,
+       unit_price_satang, total_satang, idempotency_key, request_hash, request_id, is_synthetic, created_at, updated_at)
+      VALUES ('00000000-0000-4000-8000-000000000151','session-1','guest-1','ice',1,'requested',1,'awaiting_policy',NULL,NULL,
+       'legacy-ice-request-01',?,'legacy-request-id',1,?,?)`).run(requestHash, now, now);
+    sqlite.prepare(`INSERT INTO service_request_events
+      (id, service_request_id, revision, action, status, actor_id, idempotency_key, request_hash, request_id, occurred_at)
+      VALUES ('00000000-0000-4000-8000-000000000152','00000000-0000-4000-8000-000000000151',1,'requested','requested',NULL,'legacy-event-key-0001',?,'legacy-request-id',?)`)
+      .run(requestHash, now);
+  }
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0051_included_service_request_policies.sql"), "utf8"));
   return { sqlite, db, guestToken, managerToken, staffToken, cookToken };
 }
 
 function hash(value: string) { return createHash("sha256").update(value).digest("hex"); }
+
+function publishProfile(sqlite: DatabaseSync, settings: Partial<ReturnType<typeof RestaurantSettingsSchema.parse>> = {}) {
+  const profile = RestaurantSettingsSchema.parse({
+    displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
+    directionsUrl: null,
+    openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
+    socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"],
+    orderingDeviceLimit: 20, reservationRequestsEnabled: false, emailNotificationsEnabled: false,
+    lineNotificationsEnabled: false, privacyContact: null, privacyNoticeUrl: null,
+    icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" }, ...settings,
+  });
+  const revision = (sqlite.prepare("SELECT COALESCE(MAX(revision), 0) AS revision FROM settings_revisions WHERE setting_key='restaurant_profile'").get() as { revision: number }).revision + 1;
+  sqlite.prepare("INSERT INTO settings_revisions VALUES (?, 'restaurant_profile', ?, ?, 'published')")
+    .run(`profile-${revision}`, revision, JSON.stringify(profile));
+}
 
 function testApp() {
   const app = new Hono<{ Bindings: Env; Variables: { requestId: string } }>();
@@ -121,6 +151,29 @@ function staffRequest(token: string, userId: string, init: RequestInit = {}) {
 afterEach(() => { for (const database of databases.splice(0)) database.close(); });
 
 describe("table service requests", () => {
+  it("upgrades request rows and event history without breaking foreign keys", async () => {
+    const { sqlite, db, staffToken } = createDatabase(true);
+    expect(sqlite.prepare("SELECT request_type, pricing_state FROM service_requests WHERE id='00000000-0000-4000-8000-000000000151'").get())
+      .toMatchObject({ request_type: "ice", pricing_state: "awaiting_policy" });
+    expect(sqlite.prepare("SELECT service_request_id, revision, action FROM service_request_events WHERE id='00000000-0000-4000-8000-000000000152'").get())
+      .toMatchObject({ service_request_id: "00000000-0000-4000-8000-000000000151", revision: 1, action: "requested" });
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(sqlite.prepare("PRAGMA foreign_key_list(service_request_events)").all())
+      .toEqual(expect.arrayContaining([expect.objectContaining({ table: "service_requests" })]));
+    const app = testApp();
+    const acknowledge = await app.request("http://localhost/api/v1/staff/service-requests/00000000-0000-4000-8000-000000000151/action", staffRequest(staffToken, "receptionist-1", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "legacy-ice-ack-0001" },
+      body: JSON.stringify({ action: "acknowledge", expectedRevision: 1 }),
+    }), env(db));
+    expect(acknowledge.status).toBe(200);
+    const blockedCompletion = await app.request("http://localhost/api/v1/staff/service-requests/00000000-0000-4000-8000-000000000151/action", staffRequest(staffToken, "receptionist-1", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "legacy-ice-complete-01" },
+      body: JSON.stringify({ action: "complete", expectedRevision: 2 }),
+    }), env(db));
+    expect(blockedCompletion.status).toBe(409);
+    expect(sqlite.prepare("SELECT count(*) AS count FROM service_request_events WHERE service_request_id='00000000-0000-4000-8000-000000000151'").get()).toMatchObject({ count: 2 });
+  });
+
   it("persists an idempotent guest request without leaking the internal session ID, then enforces receptionist lifecycle and audit", async () => {
     const { sqlite, db, guestToken, staffToken } = createDatabase();
     const app = testApp();
@@ -178,8 +231,8 @@ describe("table service requests", () => {
     expect(sqlite.prepare("SELECT count(*) AS count FROM audit_events WHERE entity_type = 'service_request' AND entity_id = ?").get(receipt.id)).toMatchObject({ count: 3 });
   });
 
-  it("keeps ice and takeaway requests unpriced and blocks fulfillment until policy is configured", async () => {
-    const { db, guestToken, staffToken } = createDatabase();
+  it("fails closed until policies publish, then accepts only included service requests; billable items use normal orders", async () => {
+    const { sqlite, db, guestToken, staffToken } = createDatabase();
     const app = testApp();
     const water = await app.request("http://localhost/api/v1/public/service-requests", guestRequest(guestToken, {
       method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "guest-water-request-01" },
@@ -187,27 +240,42 @@ describe("table service requests", () => {
     }), env(db));
     expect(water.status).toBe(422);
 
-    for (const [type, key, acknowledgementKey, completionKey] of [
-      ["ice", "guest-ice-request-key-01", "ice-acknowledge-key-01", "ice-complete-key-0001"],
-      ["takeaway_packaging", "guest-takeaway-request-01", "takeaway-acknowledge-1", "takeaway-complete-01"],
-    ] as const) {
+    const unconfigured = await app.request("http://localhost/api/v1/public/service-requests", guestRequest(guestToken, {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "guest-ice-unconfigured-01" },
+      body: JSON.stringify({ type: "ice" }),
+    }), env(db));
+    expect(unconfigured.status).toBe(409);
+    expect(sqlite.prepare("SELECT count(*) AS count FROM service_requests").get()).toMatchObject({ count: 0 });
+
+    publishProfile(sqlite, { icePolicy: { mode: "included" }, takeawayPackagingPolicy: { mode: "included" } });
+    for (const [type, key] of [["ice", "guest-ice-included-key-01"], ["takeaway_packaging", "guest-packaging-included-01"]] as const) {
       const response = await app.request("http://localhost/api/v1/public/service-requests", guestRequest(guestToken, {
         method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify({ type }),
       }), env(db));
-      const receipt = await response.json() as { id: string };
-      expect(response.status).toBe(201);
-      expect(receipt).toMatchObject({ type, status: "requested", pricingState: "awaiting_policy", unitPriceSatang: null, totalSatang: null });
-      await app.request(`http://localhost/api/v1/staff/service-requests/${receipt.id}/action`, staffRequest(staffToken, "receptionist-1", {
-        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": acknowledgementKey },
-        body: JSON.stringify({ action: "acknowledge", expectedRevision: 1 }),
-      }), env(db));
-      const complete = await app.request(`http://localhost/api/v1/staff/service-requests/${receipt.id}/action`, staffRequest(staffToken, "receptionist-1", {
-        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": completionKey },
-        body: JSON.stringify({ action: "complete", expectedRevision: 2 }),
-      }), env(db));
-      expect(complete.status).toBe(409);
+      expect(response.status, await response.clone().text()).toBe(201);
+      expect(await response.json()).toMatchObject({ type, status: "requested", pricingState: "no_charge", unitPriceSatang: 0, totalSatang: 0 });
     }
+    const ice = sqlite.prepare("SELECT id FROM service_requests WHERE request_type='ice'").get() as { id: string };
+    const acknowledge = await app.request(`http://localhost/api/v1/staff/service-requests/${ice.id}/action`, staffRequest(staffToken, "receptionist-1", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "ice-acknowledge-allowed" },
+      body: JSON.stringify({ action: "acknowledge", expectedRevision: 1 }),
+    }), env(db));
+    expect(acknowledge.status).toBe(200);
+    const complete = await app.request(`http://localhost/api/v1/staff/service-requests/${ice.id}/action`, staffRequest(staffToken, "receptionist-1", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "ice-complete-allowed" },
+      body: JSON.stringify({ action: "complete", expectedRevision: 2 }),
+    }), env(db));
+    expect(complete.status).toBe(200);
+    expect(await complete.json()).toMatchObject({ status: "completed", revision: 3 });
+
+    publishProfile(sqlite, { icePolicy: { mode: "menu_item", menuItemId: "published-ice-item" } });
+    const charged = await app.request("http://localhost/api/v1/public/service-requests", guestRequest(guestToken, {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "guest-ice-menu-item-01" },
+      body: JSON.stringify({ type: "ice" }),
+    }), env(db));
+    expect(charged.status).toBe(409);
+    expect(sqlite.prepare("SELECT count(*) AS count FROM service_requests WHERE request_type='ice'").get()).toMatchObject({ count: 1 });
   });
 
   it("rejects requests for inactive sessions, denies non-receptionist staff, and requires a canonical bill before bill completion", async () => {
@@ -246,9 +314,10 @@ describe("table service requests", () => {
     expect(await completed.json()).toMatchObject({ status: "completed", billReference: "BILL-20261130-0001" });
   });
 
-  it("blocks guest departure until service requests resolve, including requests awaiting an approved policy", async () => {
+  it("blocks guest departure until published free-service requests and ordinary service requests resolve", async () => {
     const { sqlite, db, guestToken, staffToken } = createDatabase();
     const app = testApp();
+    publishProfile(sqlite, { icePolicy: { mode: "included" } });
     const createRequest = async (type: "ice" | "plates", key: string) => app.request("http://localhost/api/v1/public/service-requests", guestRequest(guestToken, {
       method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify({ type }),
     }), env(db));
@@ -264,13 +333,13 @@ describe("table service requests", () => {
     const iceResponse = await createRequest("ice", "guest-unconfigured-ice-001");
     expect(iceResponse.status).toBe(201);
     const ice = await iceResponse.json() as { id: string; pricingState: string };
-    expect(ice.pricingState).toBe("awaiting_policy");
+    expect(ice.pricingState).toBe("no_charge");
     expect((await close()).status).toBe(409);
 
     expect((await act(ice.id, "acknowledge", 1, "ack-unknown-policy-0001")).status).toBe(200);
     const policyBlocked = await close();
     expect(policyBlocked.status).toBe(409);
-    expect(await policyBlocked.text()).toContain("policy is not configured");
+    expect(await policyBlocked.text()).toContain("Resolve all active table service requests");
 
     const platesResponse = await createRequest("plates", "guest-free-plates-0001");
     expect(platesResponse.status).toBe(201);
@@ -280,7 +349,7 @@ describe("table service requests", () => {
     expect((await act(plates.id, "complete", 2, "done-plates-service-001")).status).toBe(200);
 
     expect((await close()).status).toBe(409);
-    expect((await act(ice.id, "reject", 2, "reject-unconfigured-ice-01")).status).toBe(200);
+    expect((await act(ice.id, "complete", 2, "complete-included-ice-01")).status).toBe(200);
     const departure = await close();
     expect(departure.status).toBe(200);
     expect(await departure.json()).toMatchObject({ id: "session-1", status: "closed", cleaningTableCount: 1 });

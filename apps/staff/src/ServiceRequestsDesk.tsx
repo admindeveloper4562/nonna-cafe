@@ -68,7 +68,7 @@ export function ServiceRequestsDesk({ session }: { session: AdminSession }) {
     <header className="staff-heading"><div><p className="staff-eyebrow">TABLE SERVICE · LOCAL SYNTHETIC</p><h1 id="service-requests-title">คำขอบริการที่โต๊ะ</h1></div>
       <button className="staff-button staff-button--quiet" type="button" disabled={loading || busyId !== null} onClick={() => { setLoading(true); void refresh().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "โหลดคำขอไม่ได้")).finally(() => setLoading(false)); }}>โหลดข้อมูลล่าสุด</button>
     </header>
-    <p className="staff-service-requests__note">น้ำดื่มให้เรียกจากรายการเมนูปกติ · น้ำแข็งและบรรจุภัณฑ์กลับบ้านรอนโยบายที่อนุมัติ ห้ามยืนยันการให้บริการก่อนกำหนดค่า</p>
+    <p className="staff-service-requests__note">น้ำสั่งผ่านเมนูที่เผยแพร่ · คำขอน้ำแข็งหรือบรรจุภัณฑ์จะแสดงเมื่อเป็นนโยบายรวมโดยไม่มีค่าใช้จ่ายเท่านั้น รายการที่คิดเงินจะเข้าคิวคำสั่งซื้อปกติ · จานและช้อนส้อมเป็นคำขอไม่มีค่าใช้จ่าย</p>
     {error && <p className="staff-error" role="alert">{error}</p>}{notice && <p className="staff-notice" role="status">{notice}</p>}
     {loading ? <p className="staff-empty" role="status">กำลังโหลดคำขอ…</p> : requests.length ? <div className="staff-service-requests__grid">
       {requests.map((request) => <ServiceRequestCard key={request.id} request={request} busy={busyId === request.id}
@@ -91,6 +91,7 @@ function ServiceRequestCard({ request, busy, onAcknowledge, onComplete, onReject
     <div className="staff-service-request__top"><div><p className="staff-eyebrow">{request.tableDisplay} · {request.zoneNames || "—"}</p>
       <h2>{requestLabel(request.type)}</h2></div><span className={`staff-state staff-state--${request.status}`}>{requestStatus(request.status, waitingForPolicy)}</span></div>
     <p>{request.quantity > 1 ? `จำนวน ${request.quantity}` : "คำขอจากลูกค้าโต๊ะ"}{request.type === "bill" && request.billId ? " · ใบแจ้งยอดมีอยู่แล้ว" : ""}</p>
+    {(["ice", "takeaway_packaging"].includes(request.type) && request.pricingState === "no_charge") && <p className="staff-service-request__policy">ได้รับอนุมัติเป็นบริการรวมโดยไม่มีค่าใช้จ่าย · ไม่มีข้อมูลส่วนบุคคลในคำขอ</p>}
     {waitingForPolicy && <p className="staff-service-request__policy">รอการยืนยันนโยบายที่มี revision ก่อนตอบรับหรือให้บริการ</p>}
     <p className="staff-service-request__time">{new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" }).format(new Date(request.createdAt))}</p>
     {request.status === "requested" && <div className="staff-service-request__actions"><button type="button" className="staff-button" disabled={busy} onClick={onAcknowledge}>รับทราบ</button><button type="button" className="staff-button staff-button--quiet" disabled={busy} onClick={openRejectionForm}>ปฏิเสธพร้อมเหตุผล</button></div>}

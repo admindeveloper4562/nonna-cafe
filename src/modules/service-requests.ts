@@ -3,6 +3,7 @@ import {
   GuestServiceRequestInputSchema,
   GuestServiceRequestReceiptSchema,
   GuestServiceRequestsSchema,
+  RestaurantSettingsSchema,
   ServiceRequestActionInputSchema,
   ServiceRequestActionResultSchema,
   ServiceRequestPricingStateSchema,
@@ -51,10 +52,6 @@ serviceRequestsApi.post("/public/service-requests", async (context) => {
   if (!guest) return apiFailure(context, "NOT_FOUND", "The occupied table session is no longer available.", 404);
 
   const input = parsed.data;
-  const pricingState = input.type === "ice" || input.type === "takeaway_packaging" ? "awaiting_policy"
-    : input.type === "bill" ? "not_applicable" : "no_charge";
-  const unitPriceSatang = pricingState === "no_charge" ? 0 : null;
-  const totalSatang = unitPriceSatang === null ? null : unitPriceSatang * input.quantity;
   const requestHash = await digest(JSON.stringify(input));
   const previous = await context.env.DB.prepare(`SELECT id, request_type AS type, quantity,
       status, revision, pricing_state AS pricingState, unit_price_satang AS unitPriceSatang,
@@ -62,6 +59,22 @@ serviceRequestsApi.post("/public/service-requests", async (context) => {
     FROM service_requests WHERE session_id = ? AND idempotency_key = ? LIMIT 1`)
     .bind(guest.sessionId, key).first<ServiceRequestRecord & { requestHash: string }>();
   if (previous) return replayGuestRequest(context, previous, requestHash);
+
+  const pricingState: "no_charge" | "not_applicable" = input.type === "bill" ? "not_applicable" : "no_charge";
+  if (input.type === "ice" || input.type === "takeaway_packaging") {
+    const publishedProfile = await context.env.DB.prepare(`SELECT value_json AS valueJson FROM settings_revisions
+      WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
+      .first<{ valueJson: string }>();
+    if (!publishedProfile) return apiFailure(context, "CONFLICT", "This service has not been configured by the restaurant owner.", 409);
+    let settings;
+    try { settings = RestaurantSettingsSchema.parse(JSON.parse(publishedProfile.valueJson)); }
+    catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Published service settings are unavailable.", 503); }
+    const policy = input.type === "ice" ? settings.icePolicy : settings.takeawayPackagingPolicy;
+    if (policy.mode === "unconfigured") return apiFailure(context, "CONFLICT", "This service has not been configured by the restaurant owner.", 409);
+    if (policy.mode === "menu_item") return apiFailure(context, "CONFLICT", "Add the currently published service item from the menu so its price is included in the normal order.", 409);
+  }
+  const unitPriceSatang = pricingState === "no_charge" ? 0 : null;
+  const totalSatang = unitPriceSatang === null ? null : unitPriceSatang * input.quantity;
 
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
@@ -166,7 +179,8 @@ serviceRequestsApi.post("/staff/service-requests/:id/action", async (context) =>
     return context.json(ServiceRequestActionResultSchema.parse({ id, action: input.action, status: existingAction.status,
       revision: existingAction.revision, billReference: linkedBill?.billReference ?? null, synthetic: true }));
   }
-  const current = await access.db.prepare(`SELECT id, session_id AS sessionId, request_type AS type, status, revision
+  const current = await access.db.prepare(`SELECT id, session_id AS sessionId, request_type AS type, status, revision,
+        pricing_state AS pricingState
     FROM service_requests WHERE id = ? AND is_synthetic = 1 AND EXISTS (
       SELECT 1 FROM dining_sessions session WHERE session.id = service_requests.session_id AND session.status = 'active')
       AND EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
@@ -177,13 +191,13 @@ serviceRequestsApi.post("/staff/service-requests/:id/action", async (context) =>
         JOIN dining_sessions session ON session.id = allocation.session_id
         WHERE allocation.session_id = service_requests.session_id AND allocation.released_at IS NULL
           AND allocation.operation_id = session.last_operation_id AND table_row.operational_status NOT IN ('occupied', 'paying', 'paid'))
-    LIMIT 1`).bind(id).first<{ id: string; sessionId: string; type: "assistance" | "ice" | "plates" | "utensils" | "takeaway_packaging" | "bill"; status: "requested" | "acknowledged" | "completed" | "rejected"; revision: number }>();
+    LIMIT 1`).bind(id).first<{ id: string; sessionId: string; type: "assistance" | "ice" | "plates" | "utensils" | "takeaway_packaging" | "bill"; status: "requested" | "acknowledged" | "completed" | "rejected"; revision: number; pricingState: "no_charge" | "awaiting_policy" | "not_applicable" }>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The active table service request was not found.", 404);
   if (current.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "This request changed. Refresh the queue.", 409);
   if (input.action === "acknowledge" && current.status !== "requested") return apiFailure(context, "CONFLICT", "Only a new request can be acknowledged.", 409);
   if (input.action === "complete" && current.status !== "acknowledged") return apiFailure(context, "CONFLICT", "A request must be acknowledged before completion.", 409);
   if (input.action === "reject" && !["requested", "acknowledged"].includes(current.status)) return apiFailure(context, "CONFLICT", "This request can no longer be rejected.", 409);
-  if (input.action === "complete" && ["ice", "takeaway_packaging"].includes(current.type)) {
+  if (input.action === "complete" && ["ice", "takeaway_packaging"].includes(current.type) && current.pricingState !== "no_charge") {
     return apiFailure(context, "CONFLICT", "This request cannot be marked complete until its service policy is configured and approved.", 409);
   }
   let billReference: string | null = null;

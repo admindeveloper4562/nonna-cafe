@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { AdminRestaurantSettings, AdminSession, RestaurantSettings } from "../../../packages/contracts/src";
+import type { AdminRestaurantSettings, AdminSession, PublicMenuItem, RestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
 import { getAdminSettings, patchAdminSettings, transitionRestaurantSettings, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
+import { fetchPublicMenu } from "../../../src/client/public-api";
 
 const weekdays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
@@ -8,6 +9,9 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   const owner = session.user.role === "owner";
   const [data, setData] = useState<AdminRestaurantSettings | null>(null);
   const [form, setForm] = useState<RestaurantSettings>(emptySettings());
+  const [publishedMenuItems, setPublishedMenuItems] = useState<PublicMenuItem[]>([]);
+  const [menuLoading, setMenuLoading] = useState(owner);
+  const [menuError, setMenuError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,6 +30,16 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
     if (active) { setData(result); setForm(result.latest?.settings ?? result.current?.settings ?? emptySettings()); setLoading(false); }
   }).catch(() => { if (active) { setError("โหลดการตั้งค่าไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); setLoading(false); } });
   return () => { active = false; }; }, []);
+
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    void loadPublishedMenuItems().then((items) => {
+      if (active) setPublishedMenuItems(items);
+    }).catch(() => { if (active) setMenuError(true); })
+      .finally(() => { if (active) setMenuLoading(false); });
+    return () => { active = false; };
+  }, [owner]);
 
   function setField<K extends keyof RestaurantSettings>(key: K, value: RestaurantSettings[K]) {
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -85,6 +99,15 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
         {owner && <fieldset><legend>ช่องทางสังคม · HTTPS</legend><div className="admin-form-grid">
           {(["facebook", "instagram", "tiktok", "line"] as const).map((key) => <TextField key={key} label={key} value={form.socialLinks[key]} onChange={(value) => setField("socialLinks", { ...form.socialLinks, [key]: value })} />)}
         </div></fieldset>}
+        {owner && <fieldset><legend>บริการน้ำแข็งและบรรจุภัณฑ์ · ยังไม่กำหนดจนกว่าเจ้าของจะเผยแพร่</legend>
+          <p className="admin-form-warning">เลือก “รวมโดยไม่มีค่าใช้จ่าย” เฉพาะเมื่อตรวจสอบแล้ว หากเป็นรายการคิดเงินให้เลือกเมนูที่เผยแพร่ ระบบจะเพิ่มรายการผ่านคำสั่งซื้อปกติและใช้ราคาจากเซิร์ฟเวอร์ ค่าเริ่มต้นยังไม่กำหนด</p>
+          <div className="admin-form-grid">
+            <PolicyEditor label="นโยบายน้ำแข็ง" policy={form.icePolicy} items={publishedMenuItems} loading={menuLoading} onChange={(value) => setField("icePolicy", value)} />
+            <PolicyEditor label="นโยบายบรรจุภัณฑ์กลับบ้าน" policy={form.takeawayPackagingPolicy} items={publishedMenuItems} loading={menuLoading} onChange={(value) => setField("takeawayPackagingPolicy", value)} />
+          </div>
+          {menuError && <p className="admin-form-warning" role="alert">โหลดเมนูที่เผยแพร่ไม่ได้ จึงเลือกหรือยืนยันรายการคิดเงินไม่ได้</p>}
+          <p className="admin-form-warning">จานและช้อนส้อมเพิ่มเติมเป็นคำขอไม่มีค่าใช้จ่ายตามการสาธิต การบันทึกเป็นร่างยังไม่เปลี่ยนนโยบายที่ลูกค้าเห็น</p>
+        </fieldset>}
         <fieldset><legend>การสั่งอาหารผ่าน QR · synthetic local</legend><label>จำนวนอุปกรณ์ต่อเซสชัน<input aria-label="จำนวนอุปกรณ์ต่อเซสชัน" type="number" min="1" max="100" value={form.orderingDeviceLimit} onChange={(event) => setField("orderingDeviceLimit", Number(event.target.value))} /></label><p className="admin-form-warning">ค่าเริ่มต้น 20 เครื่อง ใช้กับการทดสอบในเครื่องเท่านั้น การสแกน QR ที่คัดลอกยังเป็นความเสี่ยงที่ต้องตรวจสอบก่อนใช้จริง</p></fieldset>
         <fieldset><legend>ภาษาและการเปิดใช้</legend><div className="admin-checkbox-row">
           <label><input type="checkbox" checked disabled />ภาษาไทย</label>
@@ -109,6 +132,41 @@ function TextField({ label, value, onChange, type = "text" }: { label: string; v
   return <label><span>{label}</span><input type={type} value={value ?? ""} onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)} /></label>;
 }
 
+function PolicyEditor({ label, policy, items, loading, onChange }: {
+  label: string; policy: ServiceItemPolicy; items: PublicMenuItem[]; loading: boolean; onChange: (policy: ServiceItemPolicy) => void;
+}) {
+  const selectedItemId = policy.mode === "menu_item" ? policy.menuItemId : "";
+  const selectedItemAvailable = items.some((item) => item.id === selectedItemId);
+  return <div className="admin-policy-editor">
+    <label>{label}<select aria-label={`${label} · รูปแบบ`} value={policy.mode} onChange={(event) => {
+      const mode = event.target.value;
+      if (mode === "unconfigured") onChange({ mode });
+      else if (mode === "included") onChange({ mode });
+      else if (mode === "menu_item" && items.length) onChange({ mode, menuItemId: items[0]!.id });
+    }}>
+      <option value="unconfigured">ยังไม่กำหนด</option>
+      <option value="included">รวมโดยไม่มีค่าใช้จ่าย</option>
+      <option value="menu_item" disabled={items.length === 0}>ใช้รายการเมนูที่เผยแพร่และคิดราคาปกติ</option>
+    </select></label>
+    {policy.mode === "menu_item" && <label>รายการเมนูที่เผยแพร่<select aria-label={`${label} · รายการเมนู`} value={selectedItemId}
+      disabled={loading || items.length === 0} onChange={(event) => onChange({ mode: "menu_item", menuItemId: event.target.value })}>
+      {!selectedItemAvailable && <option value={selectedItemId}>รายการปัจจุบันไม่เผยแพร่หรือไม่พร้อมใช้งาน</option>}
+      {items.map((item) => <option value={item.id} key={item.id}>{item.name} · {(item.priceSatang / 100).toFixed(2)} THB</option>)}
+    </select></label>}
+    {policy.mode === "menu_item" && <p>ลูกค้าจะสั่งรายการนี้ผ่านเมนูปกติ; ใช้ราคาปัจจุบันที่เซิร์ฟเวอร์ตรวจสอบ</p>}
+  </div>;
+}
+
+async function loadPublishedMenuItems(): Promise<PublicMenuItem[]> {
+  const items: PublicMenuItem[] = [];
+  for (let offset = 0; offset <= 1000; offset += 50) {
+    const page = await fetchPublicMenu("th-TH", { limit: 50, offset });
+    items.push(...page.items.filter((item) => item.orderable));
+    if (!page.pagination.hasMore) break;
+  }
+  return items;
+}
+
 function emptySettings(): RestaurantSettings {
   return {
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
@@ -116,5 +174,6 @@ function emptySettings(): RestaurantSettings {
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"],
     orderingDeviceLimit: 20, reservationRequestsEnabled: false, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
     privacyContact: null, privacyNoticeUrl: null,
+    icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   };
 }

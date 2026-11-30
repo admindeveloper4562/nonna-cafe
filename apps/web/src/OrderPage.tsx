@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PublicMenuItem, PublicMenuResponse } from "../../../packages/contracts/src";
+import type { PublicMenuItem, PublicMenuResponse, PublicRestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
 import { ResponsivePhoto } from "../../../packages/ui/src";
 import type { Locale } from "../../../packages/i18n/src";
-import { fetchPublicMenu } from "../../../src/client/public-api";
+import { fetchAllPublicMenu } from "../../../src/client/public-api";
+import { getPublicRestaurantSettings } from "../../../src/client/business-settings-api";
 import { cancelGuestOrder, editGuestOrder, getGuestCurrentOrders, GuestOrderError, GuestTableError, resolveGuestTableQr, submitGuestOrder } from "../../../src/client/guest-ordering-api";
 import type { GuestCurrentOrders, GuestServiceRequests, GuestTableResolution } from "../../../packages/contracts/src";
 import { getGuestServiceRequests, ServiceRequestError, submitGuestServiceRequest } from "../../../src/client/service-requests-api";
@@ -19,6 +20,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   const [table, setTable] = useState<GuestTableResolution | null>(null);
   const [tableError, setTableError] = useState<"inactive" | "limit" | "unavailable" | null>(null);
   const [menu, setMenu] = useState<PublicMenuResponse | null>(null);
+  const [restaurantSettings, setRestaurantSettings] = useState<PublicRestaurantSettings | null>(null);
   const [orders, setOrders] = useState<GuestCurrentOrders | null>(null);
   const [serviceRequests, setServiceRequests] = useState<GuestServiceRequests | null>(null);
   const [menuLoading, setMenuLoading] = useState(false);
@@ -54,12 +56,12 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   useEffect(() => {
     if (!table) return;
     let active = true;
-    void Promise.all([fetchPublicMenu(apiLocale), getGuestCurrentOrders(), getGuestServiceRequests()]).then(([loadedMenu, currentOrders, requests]) => {
-      if (active) { setMenu(loadedMenu); setOrders(currentOrders); setServiceRequests(requests); }
+    void Promise.all([fetchAllPublicMenu(apiLocale), getGuestCurrentOrders(), getGuestServiceRequests(), getPublicRestaurantSettings(thai ? "th" : "en").catch(() => null)]).then(([loadedMenu, currentOrders, requests, settings]) => {
+      if (active) { setMenu(loadedMenu); setOrders(currentOrders); setServiceRequests(requests); setRestaurantSettings(settings); }
     }).catch(() => { if (active) setMenuError(true); })
       .finally(() => { if (active) setMenuLoading(false); });
     return () => { active = false; };
-  }, [table, apiLocale, attempt]);
+  }, [table, apiLocale, attempt, thai]);
 
   const visibleItems = useMemo(() => (menu?.items ?? []).filter((item) =>
     (!category || menu?.categories.find((candidate) => candidate.id === item.categoryId)?.slug === category)
@@ -109,6 +111,39 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
         ? (thai ? "เซสชันโต๊ะสิ้นสุดแล้ว โปรดติดต่อพนักงาน" : "This table session has ended. Please ask staff for help.")
         : (thai ? "ส่งคำขอไม่สำเร็จ โปรดลองอีกครั้ง" : "The request could not be sent. Please retry."));
     } finally { setServiceBusy(null); }
+  }
+
+  function addPolicyMenuItem(item: PublicMenuItem) {
+    if (!item.orderable || !item.available || item.soldOut) return;
+    changeCart((current) => {
+      const line = current[item.id];
+      if (!line) return { ...current, [item.id]: { item, quantity: 1, specialInstructions: "", takeaway: false } };
+      if (line.quantity >= 20) return current;
+      return { ...current, [item.id]: { ...line, quantity: line.quantity + 1 } };
+    });
+    setServiceError("");
+    setServiceNotice(thai
+      ? `เพิ่มรายการแล้ว · ${formatPrice(item.priceSatang, locale)} · เซิร์ฟเวอร์จะตรวจราคาจากเมนูที่เผยแพร่`
+      : `Added · ${formatPrice(item.priceSatang, locale)} · the server will validate the published menu price`);
+  }
+
+  function policyAction(type: "ice" | "takeaway_packaging", policy: ServiceItemPolicy | undefined) {
+    const title = serviceLabel(type, locale);
+    if (!policy || policy.mode === "unconfigured") {
+      return <button key={type} type="button" disabled aria-describedby="guest-service-policy-note">{thai ? `${title} · ยังไม่กำหนด` : `${title} · not configured`}</button>;
+    }
+    if (policy.mode === "included") {
+      return <button key={type} type="button" disabled={serviceBusy !== null} onClick={() => void requestService(type)}>
+        {serviceBusy === type ? (thai ? "กำลังส่ง…" : "Sending…") : `${title} · ${thai ? "รวมแล้ว" : "included"}`}
+      </button>;
+    }
+    const item = menu?.items.find((candidate) => candidate.id === policy.menuItemId);
+    if (!item || !item.orderable || !item.available || item.soldOut) {
+      return <button key={type} type="button" disabled aria-describedby="guest-service-policy-note">{thai ? `${title} · รายการเมนูไม่พร้อม` : `${title} · menu item unavailable`}</button>;
+    }
+    return <button key={type} type="button" disabled={busy || serviceBusy !== null} onClick={() => addPolicyMenuItem(item)}>
+      {thai ? `เพิ่ม ${item.name} · ${formatPrice(item.priceSatang, locale)}` : `Add ${item.name} · ${formatPrice(item.priceSatang, locale)}`}
+    </button>;
   }
 
   function orderChangeKey(fingerprint: string) {
@@ -255,13 +290,16 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
       <section className="guest-order__services" aria-labelledby="guest-service-title">
         <p className="guest-order__eyebrow">{thai ? "บริการที่โต๊ะ" : "TABLE SERVICE"}</p>
         <h2 id="guest-service-title">{thai ? "ต้องการความช่วยเหลือเพิ่มเติมไหม" : "Would you like anything else?"}</h2>
-        <p>{thai ? "น้ำดื่มเป็นรายการที่มีค่าใช้จ่ายในเมนู กรุณาเพิ่มจากหมวดเครื่องดื่ม" : "Drinking water is a chargeable menu item. Please add it from the beverage menu."}</p>
+        <p>{thai ? "สั่งน้ำได้เมื่อมีรายการเผยแพร่ในเมนู โดยใช้ราคาที่แสดงในเมนู" : "Order water only when it appears in the published menu; the published menu price applies."}</p>
         <div className="guest-order__service-actions">
           {serviceTypes.map((type) => <button key={type} type="button" disabled={serviceBusy !== null}
             onClick={() => void requestService(type)}>
             {serviceBusy === type ? (thai ? "กำลังส่ง…" : "Sending…") : serviceLabel(type, locale)}
           </button>)}
+          {policyAction("ice", restaurantSettings?.icePolicy)}
+          {policyAction("takeaway_packaging", restaurantSettings?.takeawayPackagingPolicy)}
         </div>
+        <p id="guest-service-policy-note" className="guest-order__sample">{thai ? "คำขอน้ำแข็งและบรรจุภัณฑ์จะแสดงเมื่อเจ้าของเผยแพร่นโยบายแล้ว หากเป็นรายการคิดเงิน ระบบจะเพิ่มผ่านเมนูและคิดราคาจากเมนูที่เผยแพร่" : "Ice and takeaway packaging are available only after an owner publishes a policy. Charged items are added through the menu and priced from its published version."}</p>
         {serviceError && <p className="guest-order__error" role="alert">{serviceError}</p>}
         {serviceNotice && <p className="guest-order__notice" role="status">{serviceNotice}</p>}
         {serviceRequests?.requests.length ? <ul className="guest-order__service-history" aria-label={thai ? "สถานะคำขอ" : "Request status"}>
@@ -278,13 +316,13 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   </main>;
 }
 
-const serviceTypes = ["assistance", "ice", "plates", "utensils", "takeaway_packaging", "bill"] as const;
-type GuestServiceType = (typeof serviceTypes)[number];
+const serviceTypes = ["assistance", "plates", "utensils", "bill"] as const;
+type GuestServiceType = "assistance" | "ice" | "plates" | "utensils" | "takeaway_packaging" | "bill";
 
 function serviceLabel(type: GuestServiceType, locale: Locale) {
   const labels: Record<GuestServiceType, { th: string; en: string }> = {
     assistance: { th: "ขอความช่วยเหลือ", en: "Ask for assistance" },
-    ice: { th: "ขอน้ำแข็ง · รอยืนยัน", en: "Request ice · confirmation needed" },
+    ice: { th: "ขอน้ำแข็ง", en: "Request ice" },
     plates: { th: "ขอจานเพิ่ม", en: "Request extra plates" },
     utensils: { th: "ขอช้อนส้อมเพิ่ม", en: "Request extra utensils" },
     takeaway_packaging: { th: "ขอบรรจุภัณฑ์กลับบ้าน", en: "Request takeaway packaging" },
