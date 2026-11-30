@@ -15,7 +15,7 @@
   scroll-behavior: smooth;
   --page-gutter: clamp(1.25rem, 5.4vw, 6.75rem);
   --space-section: clamp(5.5rem, 11vw, 11.5rem);
-  --text-dim: #656c60;
+  --text-dim: #62695c;
   --line-soft: rgb(38 59 42 / 19%);
 }
 
