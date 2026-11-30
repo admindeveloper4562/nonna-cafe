@@ -63,6 +63,13 @@ export const ReservationStaffRecordSchema = ReservationStaffSummarySchema.extend
   specialRequest: z.string().max(500).nullable(),
 });
 
+export const ReservationArrivalOptionsSchema = z.object({
+  zoneId: z.string().min(1),
+  partySize: z.number().int().positive(),
+  tables: z.array(z.object({ id: z.string().min(1), displayId: z.string().min(1), capacity: z.number().int().positive() })).max(500),
+  compatiblePairs: z.array(z.object({ firstTableId: z.string().min(1), secondTableId: z.string().min(1) })).max(2000),
+});
+
 export const ReservationStaffListSchema = z.object({
   businessDate: localDate,
   items: z.array(ReservationStaffSummarySchema),
@@ -73,9 +80,16 @@ export const ReservationTransitionInputSchema = z.object({
   action: z.enum(["confirm", "decline", "cancel", "expire", "arrived", "no_show"]),
   reasonCode: z.string().trim().regex(/^[a-z0-9_-]{3,80}$/),
   zoneId: z.string().min(1).max(80).nullable(),
+  tableIds: z.array(z.string().min(1).max(80)).min(1).max(10).optional(),
 }).strict().superRefine((value, context) => {
   if ((value.action === "confirm") !== (value.zoneId !== null)) {
     context.addIssue({ code: "custom", path: ["zoneId"], message: "Choose a seating zone only when confirming." });
+  }
+  if ((value.action === "arrived") !== (value.tableIds !== undefined)) {
+    context.addIssue({ code: "custom", path: ["tableIds"], message: "Choose available tables only when seating an arriving reservation." });
+  }
+  if (value.tableIds && new Set(value.tableIds).size !== value.tableIds.length) {
+    context.addIssue({ code: "custom", path: ["tableIds"], message: "Choose each table once." });
   }
 });
 
@@ -85,6 +99,8 @@ export const ReservationMutationSchema = z.object({
   revision: z.number().int().positive(),
   zoneId: z.string().nullable(),
   updatedAt: z.string().datetime(),
+  diningSessionId: z.string().uuid().optional(),
+  tableCount: z.number().int().positive().max(10).optional(),
 });
 
 export const ReservationPolicySchema = z.object({
@@ -187,6 +203,7 @@ export type ReservationReceipt = z.infer<typeof ReservationReceiptSchema>;
 export type ReservationStatus = z.infer<typeof ReservationStatusSchema>;
 export type ReservationStaffSummary = z.infer<typeof ReservationStaffSummarySchema>;
 export type ReservationStaffRecord = z.infer<typeof ReservationStaffRecordSchema>;
+export type ReservationArrivalOptions = z.infer<typeof ReservationArrivalOptionsSchema>;
 export type ReservationPolicy = z.infer<typeof ReservationPolicySchema>;
 export type ReservationZone = z.infer<typeof ReservationZoneSchema>;
 export type ReservationServiceWindow = z.infer<typeof ReservationServiceWindowSchema>;

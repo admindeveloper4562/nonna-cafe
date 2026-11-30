@@ -284,6 +284,10 @@
 .admin-res-detail .admin-form-actions { padding: 0 1rem 1rem; }
 .admin-res-detail .admin-form-actions label { display: grid; flex: 1 1 100%; gap: .25rem; color: #596451; font-size: .7rem; }
 .admin-res-detail .admin-form-actions button { min-height: 2.6rem; border: 1px solid rgb(38 59 42 / 25%); padding: .45rem .65rem; color: #263b2a; background: #fffdf8; font: inherit; font-size: .72rem; cursor: pointer; }
+.admin-arrival-tables { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: .4rem; margin: 0; padding: .65rem; border: 1px solid rgb(38 59 42 / 16%); }
+.admin-arrival-tables legend { padding: 0 .25rem; color: #374435; font-size: .72rem; font-weight: 700; }
+.admin-arrival-tables label { display: inline-flex; min-height: 2.8rem; align-items: center; gap: .4rem; border: 1px solid rgb(38 59 42 / 12%); padding: .45rem .6rem; background: #fffdf8; }
+.admin-arrival-tables input { width: 1.1rem; height: 1.1rem; accent-color: #263b2a; }
 .admin-res-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .85rem; }
 .admin-res-panel { min-width: 0; border: 1px solid rgb(38 59 42 / 13%); padding: 1rem; background: #fffdf8; }
 .admin-res-panel > header { margin-bottom: .9rem; }

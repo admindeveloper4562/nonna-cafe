@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import type { AdminSession, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
+import type { AdminSession, ReservationArrivalOptions, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
 import {
   draftReservationPolicy,
   getReservationConfiguration,
   getStaffReservation,
+  getReservationArrivalOptions,
   getStaffReservations,
   transitionReservationPolicy,
   updateReservationZone,
@@ -26,6 +27,9 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<ReservationStaffSummary[]>([]);
   const [detail, setDetail] = useState<ReservationStaffRecord | null>(null);
+  const [arrivalOptions, setArrivalOptions] = useState<(ReservationArrivalOptions & { reservationId: string }) | null>(null);
+  const [arrivalTableIds, setArrivalTableIds] = useState<string[]>([]);
+  const [arrivalOptionsError, setArrivalOptionsError] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [configuration, setConfiguration] = useState<Configuration | null>(null);
   const [weekCounts, setWeekCounts] = useState<Record<string, number>>({});
@@ -88,13 +92,37 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
     return () => { active = false; };
   }, [selectedId, items]);
 
+  const arrivalDetailId = detail?.id;
+  const arrivalDetailStatus = detail?.status;
+  useEffect(() => {
+    if (!arrivalDetailId || arrivalDetailStatus !== "confirmed") return;
+    let active = true;
+    void getReservationArrivalOptions(arrivalDetailId).then((options) => {
+      if (active) { setArrivalOptions({ ...options, reservationId: arrivalDetailId }); setArrivalTableIds([]); setArrivalOptionsError(""); }
+    }).catch(() => {
+      if (active) setArrivalOptionsError("โหลดโต๊ะว่างสำหรับรายการนี้ไม่ได้");
+    });
+    return () => { active = false; };
+  }, [arrivalDetailId, arrivalDetailStatus]);
+
   const visible = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return query ? items.filter((item) => `${item.reference} ${item.requestedTimeLocal} ${item.partySize}`.toLocaleLowerCase().includes(query)) : items;
   }, [items, search]);
 
+  const currentArrivalOptions = arrivalOptions?.reservationId === detail?.id && detail?.status === "confirmed" ? arrivalOptions : null;
+  const selectedArrivalTables = currentArrivalOptions?.tables.filter((table) => arrivalTableIds.includes(table.id)) ?? [];
+  const arrivalCapacity = selectedArrivalTables.reduce((sum, table) => sum + table.capacity, 0);
+  const arrivalPairs = new Set((currentArrivalOptions?.compatiblePairs ?? []).map(({ firstTableId, secondTableId }) => [firstTableId, secondTableId].sort().join("\0")));
+  const arrivalCompatible = selectedArrivalTables.every((table, index) => selectedArrivalTables.slice(index + 1).every((other) => arrivalPairs.has([table.id, other.id].sort().join("\0"))));
+  const canSeatArrival = Boolean(currentArrivalOptions && selectedArrivalTables.length && arrivalCapacity >= currentArrivalOptions.partySize && arrivalCompatible);
+
   async function changeStatus(action: "confirm" | "decline" | "cancel" | "arrived" | "no_show") {
     if (!detail) return;
+    if (action === "arrived" && !canSeatArrival) {
+      setError("เลือกโต๊ะว่างที่เข้ากันและมีที่นั่งเพียงพอก่อนบันทึกแขกมาถึง");
+      return;
+    }
     if (["decline", "cancel", "no_show"].includes(action) && !window.confirm("ยืนยันการเปลี่ยนสถานะรายการนี้หรือไม่?")) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -103,6 +131,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
         action,
         reasonCode: ({ confirm: "staff_accepted", decline: "staff_declined", cancel: "staff_cancelled", arrived: "guest_arrived", no_show: "guest_no_show" })[action],
         zoneId: action === "confirm" ? zoneId : null,
+        ...(action === "arrived" ? { tableIds: arrivalTableIds } : {}),
       }, session.csrfToken);
       setNotice("บันทึกสถานะและประวัติการทำรายการแล้ว");
       await reload();
@@ -272,7 +301,18 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
               <div className="admin-editor-panel__head"><div><p className="admin-kicker">รายละเอียด · revision {detail.revision}</p><h2>{detail.reference}</h2></div><span className={`admin-state admin-state--${detail.status}`}>{statusLabel(detail.status)}</span></div>
               <dl><div><dt>วันและเวลา</dt><dd>{detail.businessDate} · {detail.requestedTimeLocal}</dd></div><div><dt>ผู้ติดต่อ</dt><dd>{detail.guestName}</dd></div><div><dt>ช่องทาง</dt><dd>{detail.contactType}: {detail.contactValue}</dd></div><div><dt>คำขอ</dt><dd>{detail.specialRequest || "ไม่มี"}</dd></div><div><dt>ที่นั่ง</dt><dd>{detail.zoneNameTh ?? "ยังไม่จัดโซน"}</dd></div></dl>
               {canWrite && detail.status === "pending" && <div className="admin-form-actions"><label>โซนจำลอง<select value={zoneId} onChange={(event) => setZoneId(event.target.value)}>{configuration?.zones.filter((zone) => zone.active).map((zone) => <option key={zone.id} value={zone.id}>{zone.nameTh} · {zone.capacity} คน</option>)}</select></label><button type="button" disabled={busy} onClick={() => void changeStatus("confirm")}>ยืนยันและจัดที่นั่ง</button><button type="button" disabled={busy} onClick={() => void changeStatus("decline")}>ปฏิเสธ</button><button type="button" disabled={busy} onClick={() => void changeStatus("cancel")}>ยกเลิกคำขอ</button></div>}
-              {canWrite && detail.status === "confirmed" && <div className="admin-form-actions"><button type="button" disabled={busy} onClick={() => void changeStatus("arrived")}>บันทึกแขกมาถึง</button><button type="button" disabled={busy} onClick={() => void changeStatus("cancel")}>ยกเลิก</button><button type="button" disabled={busy} onClick={() => void changeStatus("no_show")}>ไม่มาตามนัด</button></div>}
+              {canWrite && detail.status === "confirmed" && <div className="admin-form-actions">
+                <fieldset className="admin-arrival-tables"><legend>โต๊ะว่าง · {detail.zoneNameTh ?? "โซนที่จองไว้"}</legend>
+                  {arrivalOptionsError ? <p role="alert">{arrivalOptionsError}</p> : currentArrivalOptions?.tables.length ? currentArrivalOptions.tables.map((table) => <label key={table.id}>
+                    <input type="checkbox" checked={arrivalTableIds.includes(table.id)} onChange={(event) => setArrivalTableIds((ids) => event.target.checked ? [...ids, table.id] : ids.filter((id) => id !== table.id))} />
+                    {table.displayId} · {table.capacity} ที่นั่ง
+                  </label>) : <p>{currentArrivalOptions ? "ไม่มีโต๊ะว่างในโซนที่จอง" : "กำลังโหลดโต๊ะว่าง…"}</p>}
+                  {currentArrivalOptions && <p aria-live="polite">เลือก {selectedArrivalTables.length} โต๊ะ · {arrivalCapacity}/{currentArrivalOptions.partySize} ที่นั่ง{!arrivalCompatible && selectedArrivalTables.length > 1 ? " · โต๊ะที่เลือกยังเข้ากันไม่ได้" : ""}</p>}
+                </fieldset>
+                <button type="button" disabled={busy || !canSeatArrival} onClick={() => void changeStatus("arrived")}>บันทึกแขกมาถึงและจัดโต๊ะ</button>
+                <button type="button" disabled={busy} onClick={() => void changeStatus("cancel")}>ยกเลิก</button>
+                <button type="button" disabled={busy} onClick={() => void changeStatus("no_show")}>ไม่มาตามนัด</button>
+              </div>}
             </> : <div className="admin-empty-note">เลือกคำขอเพื่อดูข้อมูลติดต่อ รายละเอียด และจัดการสถานะ</div>}
           </div>
         </div>}

@@ -118,6 +118,10 @@
 .staff-session-move { display: grid; gap: .55rem; }
 .staff-session-move fieldset { display: flex; flex-wrap: wrap; gap: .4rem; border: 1px solid rgb(38 59 42 / 16%); padding: .65rem; }
 .staff-session-move fieldset label { display: inline-flex; min-height: 2.8rem; align-items: center; gap: .45rem; border: 1px solid rgb(38 59 42 / 12%); padding: .45rem .65rem; background: #f4f1e9; font-size: .76rem; }
+.staff-arrival-tables { display: flex; flex-wrap: wrap; gap: .45rem; margin: .25rem 0; padding: .7rem; border: 1px solid rgb(38 59 42 / 16%); }
+.staff-arrival-tables legend { padding: 0 .25rem; color: #374435; font-size: .75rem; font-weight: 700; }
+.staff-arrival-tables label { display: inline-flex; min-height: 3rem; align-items: center; gap: .5rem; border: 1px solid rgb(38 59 42 / 14%); padding: .5rem .7rem; background: #fffdf8; }
+.staff-arrival-tables input { width: 1.15rem; height: 1.15rem; accent-color: #263b2a; }
 .staff-session-move input[type="checkbox"] { width: 1.2rem; height: 1.2rem; accent-color: #263b2a; }
 .staff-session-move > button { justify-self: start; }
 .staff-state--available { color: #355039; background: rgb(130 147 78 / 18%); }

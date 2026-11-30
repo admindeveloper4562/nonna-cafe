@@ -225,6 +225,7 @@ export {
   ReservationStatusSchema,
   ReservationStaffListSchema,
   ReservationStaffRecordSchema,
+  ReservationArrivalOptionsSchema,
   ReservationTransitionInputSchema,
   ReservationMutationSchema,
   ReservationPolicySchema,
@@ -240,7 +241,7 @@ export {
   ReservationPolicyEditInputSchema,
   ReservationSettingsWorkflowInputSchema,
 } from "./reservations";
-export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
+export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,

@@ -61,6 +61,18 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   expect(marketing.status).toBe(201);
   expect((await page.evaluate(async (dateFilter) => (await fetch(`/api/v1/staff/reservations?date=${dateFilter}`)).status, date))).toBe(403);
 
+  const floorManager = await login(page, "dev-manager");
+  const nextTableNumber = await page.evaluate(async () => {
+    const layout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ id: string; tables: Array<{ tableNumber: number }> }> };
+    const numbers = layout.zones.find((zone) => zone.id === "zone-test-a")?.tables.map((table) => table.tableNumber) ?? [];
+    return Math.max(0, ...numbers) + 1;
+  });
+  const floorTable = await apiMutation(page, "/api/v1/admin/zones/zone-test-a/tables", "POST", {
+    tableNumber: nextTableNumber, capacity: 4, layoutX: 50, layoutY: 50,
+  }, floorManager.body.csrfToken!);
+  expect(floorTable.status).toBe(201);
+  const tableId = (floorTable.body as { id: string }).id;
+
   const staff = await login(page, "dev-staff");
   expect(staff.status).toBe(201);
   const listResponse = await page.evaluate(async (dateFilter) => {
@@ -74,7 +86,7 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   expect(primaryRow).toBeDefined();
   expect(primaryRow).not.toHaveProperty("contactValue");
   expect(competingRows).toHaveLength(2);
-  const csrf = (await page.evaluate(async () => (await (await fetch("/api/v1/auth/session")).json() as { csrfToken: string }).csrfToken));
+  let csrf = (await page.evaluate(async () => (await (await fetch("/api/v1/auth/session")).json() as { csrfToken: string }).csrfToken));
   const staffDetail = await page.evaluate(async (reservationId) => {
     const response = await fetch(`/api/v1/staff/reservations/${reservationId}`);
     return { status: response.status, body: await response.json() as { contactValue?: string } };
@@ -90,19 +102,158 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   const confirmed = await transition(page, primaryRow!.id, csrf, { expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-a" });
   expect(confirmed.status).toBe(200);
   expect(confirmed.body).toMatchObject({ status: "confirmed", revision: 2, zoneId: "zone-test-a" });
-  const stale = await transition(page, primaryRow!.id, csrf, { expectedRevision: 1, action: "arrived", reasonCode: "guest_arrived", zoneId: null });
+  const arrivalOptions = await page.evaluate(async (reservationId) => {
+    const response = await fetch(`/api/v1/staff/reservations/${reservationId}/arrival-options`);
+    return { status: response.status, body: await response.json() as { zoneId: string; partySize: number; tables: Array<{ id: string; capacity: number }>; compatiblePairs: unknown[] } };
+  }, primaryRow!.id);
+  expect(arrivalOptions).toMatchObject({ status: 200, body: { zoneId: "zone-test-a", partySize: 4 } });
+  expect(arrivalOptions.body.tables).toContainEqual(expect.objectContaining({ id: tableId, capacity: 4 }));
+  const sessionsBeforeArrival = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/staff/dining-sessions");
+    const body = await response.json() as { sessions: Array<{ id: string }> };
+    return body.sessions.length;
+  });
+  const noTables = await transition(page, primaryRow!.id, csrf, { expectedRevision: 2, action: "arrived", reasonCode: "guest_arrived", zoneId: null });
+  expect(noTables.status).toBe(422);
+  const stale = await transition(page, primaryRow!.id, csrf, { expectedRevision: 1, action: "arrived", reasonCode: "guest_arrived", zoneId: null, tableIds: [tableId] });
   expect(stale.status).toBe(409);
-  const arrived = await transition(page, primaryRow!.id, csrf, { expectedRevision: 2, action: "arrived", reasonCode: "guest_arrived", zoneId: null });
+  const noOrphan = await page.evaluate(async ({ tableId, reservationId }) => {
+    const [sessionsResponse, tablesResponse, statusResponse] = await Promise.all([
+      fetch("/api/v1/staff/dining-sessions"), fetch("/api/v1/staff/tables/cleaning"), fetch(`/api/v1/staff/reservations/${reservationId}`),
+    ]);
+    const sessions = await sessionsResponse.json() as { sessions: Array<{ id: string }> };
+    const tables = await tablesResponse.json() as { tables: Array<{ id: string; status: string }> };
+    const status = await statusResponse.json() as { status: string };
+    return { sessionCount: sessions.sessions.length, table: tables.tables.find((item) => item.id === tableId)?.status, status: status.status };
+  }, { tableId, reservationId: primaryRow!.id });
+  expect(noOrphan).toMatchObject({ table: "available", status: "confirmed" });
+  expect(noOrphan.sessionCount).toBe(sessionsBeforeArrival);
+
+  const managerForClosure = await login(page, "dev-manager");
+  const closeTable = await apiMutation(page, `/api/v1/staff/tables/${tableId}/status`, "POST", {
+    expectedRevision: 1, nextStatus: "unavailable", reasonCode: "temporary_closure",
+  }, managerForClosure.body.csrfToken!);
+  expect(closeTable.status).toBe(200);
+  const staffForBlockedArrival = await login(page, "dev-staff");
+  csrf = staffForBlockedArrival.body.csrfToken!;
+  const blockedArrival = await transition(page, primaryRow!.id, csrf, { expectedRevision: 2, action: "arrived", reasonCode: "guest_arrived", zoneId: null, tableIds: [tableId] });
+  expect(blockedArrival.status).toBe(409);
+  const managerForBlockedState = await login(page, "dev-manager");
+  csrf = managerForBlockedState.body.csrfToken!;
+  const blockedState = await page.evaluate(async ({ tableId, reservationId }) => {
+    const [sessionsResponse, zonesResponse, statusResponse] = await Promise.all([
+      fetch("/api/v1/staff/dining-sessions"), fetch("/api/v1/admin/zones"), fetch(`/api/v1/staff/reservations/${reservationId}`),
+    ]);
+    const sessions = await sessionsResponse.json() as { sessions: Array<{ id: string }> };
+    const zones = await zonesResponse.json() as { zones: Array<{ tables: Array<{ id: string; status: string }> }> };
+    const status = await statusResponse.json() as { status: string };
+    return { sessionCount: sessions.sessions.length, table: zones.zones.flatMap((zone) => zone.tables).find((item) => item.id === tableId)?.status, status: status.status };
+  }, { tableId, reservationId: primaryRow!.id });
+  expect(blockedState).toMatchObject({ table: "unavailable", status: "confirmed" });
+  expect(blockedState.sessionCount).toBe(sessionsBeforeArrival);
+
+  const reopenTable = await apiMutation(page, `/api/v1/staff/tables/${tableId}/status`, "POST", {
+    expectedRevision: 2, nextStatus: "available", reasonCode: "reopened",
+  }, csrf);
+  expect(reopenTable.status).toBe(200);
+  const staffForArrival = await login(page, "dev-staff");
+  csrf = staffForArrival.body.csrfToken!;
+  const duplicateArrivals = await Promise.all([1, 2].map(() => transition(page, primaryRow!.id, csrf, {
+    expectedRevision: 2, action: "arrived", reasonCode: "guest_arrived", zoneId: null, tableIds: [tableId],
+  })));
+  expect(duplicateArrivals.map((result) => result.status).sort()).toEqual([200, 409]);
+  const arrived = duplicateArrivals.find((result) => result.status === 200)!;
   expect(arrived.status).toBe(200);
-  expect(arrived.body).toMatchObject({ status: "arrived", revision: 3, zoneId: "zone-test-a" });
+  expect(arrived.body).toMatchObject({ status: "arrived", revision: 3, zoneId: "zone-test-a", tableCount: 1 });
+  const diningSessionId = (arrived.body as { diningSessionId: string }).diningSessionId;
+  expect(diningSessionId).toMatch(/^[a-f0-9-]{36}$/i);
+  const occupied = await page.evaluate(async ({ tableId, sessionId }) => {
+    const [sessionsResponse, tableResponse] = await Promise.all([fetch("/api/v1/staff/dining-sessions"), fetch("/api/v1/staff/tables/cleaning")]);
+    const sessions = await sessionsResponse.json() as { sessions: Array<{ id: string; partySize: number; tables: Array<{ displayId: string }> }> };
+    const tables = await tableResponse.json() as { tables: Array<{ id: string; status: string; revision: number }> };
+    return { session: sessions.sessions.find((item) => item.id === sessionId), table: tables.tables.find((item) => item.id === tableId) };
+  }, { tableId, sessionId: diningSessionId });
+  expect(occupied.session).toMatchObject({ id: diningSessionId, partySize: 4 });
+  expect(occupied.table?.status).toBe("occupied");
   expect(await (await request.get(`/api/v1/reservations/${primary.statusToken}`)).json()).toMatchObject({ status: "arrived" });
   const invalid = await transition(page, collidingRow!.id, csrf, { expectedRevision: 1, action: "arrived", reasonCode: "guest_arrived", zoneId: null });
   expect(invalid.status).toBe(422);
   const fullZone = await transition(page, collidingRow!.id, csrf, { expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-a" });
   expect(fullZone.status).toBe(409);
   expect(await (await request.get(`/api/v1/reservations/${colliding.statusToken}`)).json()).toMatchObject({ status: "pending" });
-  const cancelledPending = await transition(page, collidingRow!.id, csrf, { expectedRevision: 1, action: "cancel", reasonCode: "staff_cancelled", zoneId: null });
-  expect(cancelledPending).toMatchObject({ status: 200, body: { status: "cancelled", revision: 2 } });
+  expect((await transition(page, primaryRow!.id, csrf, { expectedRevision: 3, action: "arrived", reasonCode: "guest_arrived", zoneId: null, tableIds: [tableId] })).status).toBe(422);
+  const closedSession = await apiMutation(page, `/api/v1/staff/dining-sessions/${diningSessionId}/close`, "POST", { expectedRevision: 1 }, csrf);
+  expect(closedSession).toMatchObject({ status: 200, body: { status: "closed", cleaningTableCount: 1 } });
+  const cleaningTable = await page.evaluate(async (tableId) => {
+    const body = await (await fetch("/api/v1/staff/tables/cleaning")).json() as { tables: Array<{ id: string; revision: number; status: string }> };
+    return body.tables.find((table) => table.id === tableId);
+  }, tableId);
+  expect(cleaningTable?.status).toBe("needs_cleaning");
+  const cleaningStarted = await apiMutation(page, `/api/v1/staff/tables/${tableId}/status`, "POST", {
+    expectedRevision: cleaningTable!.revision, nextStatus: "cleaning", reasonCode: "cleaning_started",
+  }, csrf);
+  expect(cleaningStarted.status).toBe(200);
+  expect((await apiMutation(page, `/api/v1/staff/tables/${tableId}/status`, "POST", {
+    expectedRevision: (cleaningStarted.body as { revision: number }).revision, nextStatus: "available", reasonCode: "cleaning_completed",
+  }, csrf)).status).toBe(200);
+  const freedZone = await transition(page, collidingRow!.id, csrf, { expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-a" });
+  expect(freedZone).toMatchObject({ status: 200, body: { status: "confirmed", revision: 2 } });
+  const cancelled = await transition(page, collidingRow!.id, csrf, { expectedRevision: 2, action: "cancel", reasonCode: "staff_cancelled", zoneId: null });
+  expect(cancelled).toMatchObject({ status: 200, body: { status: "cancelled", revision: 3 } });
+
+  const tableRaceA = await createRequest(request, 2);
+  const tableRaceB = await createRequest(request, 2);
+  const tableRaceRows = await page.evaluate(async ({ dateFilter, references }) => {
+    const response = await fetch(`/api/v1/staff/reservations?date=${dateFilter}`);
+    const body = await response.json() as { items: Array<{ id: string; reference: string }> };
+    return body.items.filter((item) => references.includes(item.reference));
+  }, { dateFilter: date, references: [tableRaceA.reference, tableRaceB.reference] });
+  expect(tableRaceRows).toHaveLength(2);
+  for (const row of tableRaceRows) {
+    expect((await transition(page, row.id, csrf, { expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-a" })).status).toBe(200);
+  }
+  const sessionsBeforeTableRace = await page.evaluate(async () => {
+    const body = await (await fetch("/api/v1/staff/dining-sessions")).json() as { sessions: Array<{ id: string }> };
+    return body.sessions.length;
+  });
+  const tableRaceArrivals = await Promise.all(tableRaceRows.map((row) => transition(page, row.id, csrf, {
+    expectedRevision: 2, action: "arrived", reasonCode: "guest_arrived", zoneId: null, tableIds: [tableId],
+  })));
+  expect(tableRaceArrivals.map((result) => result.status).sort()).toEqual([200, 409]);
+  const tableRaceWinnerIndex = tableRaceArrivals.findIndex((result) => result.status === 200);
+  const tableRaceLoserIndex = 1 - tableRaceWinnerIndex;
+  const tableRaceWinner = tableRaceRows[tableRaceWinnerIndex]!;
+  const tableRaceLoser = tableRaceRows[tableRaceLoserIndex]!;
+  const tableRaceSessionId = (tableRaceArrivals[tableRaceWinnerIndex]!.body as { diningSessionId: string }).diningSessionId;
+  const tableRaceState = await page.evaluate(async ({ tableId, sessionId, winnerId, loserId }) => {
+    const [sessionsResponse, tablesResponse, winnerResponse, loserResponse] = await Promise.all([
+      fetch("/api/v1/staff/dining-sessions"), fetch("/api/v1/staff/tables/cleaning"),
+      fetch(`/api/v1/staff/reservations/${winnerId}`), fetch(`/api/v1/staff/reservations/${loserId}`),
+    ]);
+    const sessions = await sessionsResponse.json() as { sessions: Array<{ id: string; tables: Array<{ displayId: string }> }> };
+    const tables = await tablesResponse.json() as { tables: Array<{ id: string; status: string }> };
+    const winner = await winnerResponse.json() as { status: string };
+    const loser = await loserResponse.json() as { status: string };
+    return { sessionCount: sessions.sessions.length, session: sessions.sessions.find((item) => item.id === sessionId),
+      table: tables.tables.find((item) => item.id === tableId)?.status, winner: winner.status, loser: loser.status };
+  }, { tableId, sessionId: tableRaceSessionId, winnerId: tableRaceWinner.id, loserId: tableRaceLoser.id });
+  expect(tableRaceState.sessionCount).toBe(sessionsBeforeTableRace + 1);
+  expect(tableRaceState).toMatchObject({ session: { id: tableRaceSessionId }, table: "occupied", winner: "arrived", loser: "confirmed" });
+  expect((await page.evaluate(async (reservationId) => (await fetch(`/api/v1/staff/reservations/${reservationId}/arrival-options`)).status, tableRaceLoser.id))).toBe(200);
+  expect((await apiMutation(page, `/api/v1/staff/dining-sessions/${tableRaceSessionId}/close`, "POST", { expectedRevision: 1 }, csrf))
+    .body).toMatchObject({ status: "closed", cleaningTableCount: 1 });
+  const tableRaceCleaning = await page.evaluate(async (id) => {
+    const body = await (await fetch("/api/v1/staff/tables/cleaning")).json() as { tables: Array<{ id: string; revision: number }> };
+    return body.tables.find((table) => table.id === id);
+  }, tableId);
+  const tableRaceStarted = await apiMutation(page, `/api/v1/staff/tables/${tableId}/status`, "POST", {
+    expectedRevision: tableRaceCleaning!.revision, nextStatus: "cleaning", reasonCode: "cleaning_started",
+  }, csrf);
+  expect(tableRaceStarted.status).toBe(200);
+  expect((await apiMutation(page, `/api/v1/staff/tables/${tableId}/status`, "POST", {
+    expectedRevision: (tableRaceStarted.body as { revision: number }).revision, nextStatus: "available", reasonCode: "cleaning_completed",
+  }, csrf)).status).toBe(200);
+  expect((await transition(page, tableRaceLoser.id, csrf, { expectedRevision: 2, action: "cancel", reasonCode: "staff_cancelled", zoneId: null })).status).toBe(200);
 
   const results = await Promise.all(competingRows.map((row) => transition(page, row.id, csrf, {
     expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-b",
@@ -266,7 +417,8 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   await staffReservation.click();
   await page.getByRole("button", { name: "ยืนยันและจัดที่นั่ง" }).click();
   await expect(page.locator(".staff-detail").getByText("ยืนยันแล้ว")).toBeVisible();
-  await page.getByRole("button", { name: "บันทึกว่าแขกมาถึง" }).click();
+  await page.locator(".staff-arrival-tables input[type=checkbox]").first().check();
+  await page.getByRole("button", { name: "บันทึกแขกมาถึงและจัดโต๊ะ" }).click();
   await expect(page.locator(".staff-detail").getByText("มาถึงแล้ว")).toBeVisible();
   expect(await (await request.get(`/api/v1/reservations/${reopenedReceipt.statusToken}`)).json()).toMatchObject({ status: "arrived" });
   await page.setViewportSize({ width: 1366, height: 1024 });
