@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.31",
+  "registryVersion": "0.2.32",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.10.0",
   "specificationBaseline": "0.1.0",
@@ -2010,14 +2010,15 @@
         "2026-11-29: integrated local candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed the composite; implementation remains partial pending enrollment/auth lifecycle requirements.",
         "2026-11-29: EMP-002 session boundary and access-revocation slice started on develop daa16f8f99abd68d42791b0ea27f4adb8ad97d82; auth unit test, TypeScript and lint passed. Enrollment, PIN lifecycle and full acceptance remain open.",
         "2026-11-30: unpublished EMP-002 implementation commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 are preserved and being published in PR #4. Local auth unit test, TypeScript, lint and WebKit smoke passed on the source commit; PIN enrollment/lockout/session-cap and full RMS qualification remain open.",
-        "2026-11-30: EMP-002 source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 adds protected synthetic employee enrollment/PIN lifecycle and focused local verification. RMS-01 remains in progress pending hosted integration, remaining role-capability acceptance and separate production risk/MFA gates."
+        "2026-11-30: EMP-002 source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 adds protected synthetic employee enrollment/PIN lifecycle and focused local verification. RMS-01 remains in progress pending hosted integration, remaining role-capability acceptance and separate production risk/MFA gates.",
+        "2026-11-30: EMP-002 is integrated and staging-qualified through PR #6; session boundaries, access-change revocation, local synthetic PIN lifecycle, role-scoped reset and stable employee ID lifecycle are present in develop. RMS-01 remains in progress while the wider milestone is incomplete and independent production security/MFA remains not-qualified."
       ],
       "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications.",
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "pending",
-        "staging": "pending",
+        "ci": "passed",
+        "staging": "passed",
         "production": "not-qualified"
       },
       "coverageNote": "Roster identities, atomic role-prefix numbering, ID history and owner/manager scoping are implemented under EMP-001 and verified locally. Protected enrollment/PIN lifecycle, session revocation and residual-risk/MFA gates remain."
@@ -2084,7 +2085,7 @@
       "id": "EMP-002",
       "workPackage": "WP-07",
       "title": "Implement protected employee enrollment and PIN lifecycle",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "EMP-001"
       ],
@@ -2105,13 +2106,14 @@
         "2026-11-29: initial local slice enforces a 12-hour absolute session limit, 30-minute idle limit, and revokes linked sessions on employee classification change or suspension/resignation. Focused auth unit test, TypeScript and lint passed. PIN enrollment, failed-attempt lockout, three-session cap and recovery remain open.",
         "2026-11-30: preserved implementation commit 52e97496367bc24e3669a057c79ec5c14db5d758 enforces 12-hour absolute expiry and 30-minute inactivity; 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 adds employee-linked session revocation for classification changes and suspension/resignation. Focused auth unit, TypeScript and lint passed. Commits remain unpublished until current PR #4 update; PIN enrollment, lockout, three-session cap and recovery remain open.",
         "2026-11-30: commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 remain exact ancestors of merge commit 75b7d28e4666a2351360127f49b69de07571a0a8. Test commit 393a7f1f45d2f3608760c74e9621e5b0d8a6470d adds synthetic coverage for 12-hour absolute expiry, 30-minute idle expiry and activity refresh; 4 auth tests, targeted ESLint and TypeScript passed. PIN lifecycle acceptance remains open.",
-        "2026-11-30: source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 on feature/EMP-002-enrollment-lifecycle adds migration 0035 and protected local synthetic PIN setup/login, one-day expiry, six-digit confirmation, PBKDF2 hashing, five-failure/five-minute cooldown, three-session cap, owner/scoped-manager reset, session revocation, audit events and expired never-activated unlinked ID reuse. Non-local endpoints return 404. One focused auth unit and four Chromium E2E tests passed; targeted ESLint and TypeScript passed. Hosted CI and staging migration 0035 remain pending; no real messages or production changes."
+        "2026-11-30: source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 on feature/EMP-002-enrollment-lifecycle adds migration 0035 and protected local synthetic PIN setup/login, one-day expiry, six-digit confirmation, PBKDF2 hashing, five-failure/five-minute cooldown, three-session cap, owner/scoped-manager reset, session revocation, audit events and expired never-activated unlinked ID reuse. Non-local endpoints return 404. One focused auth unit and four Chromium E2E tests passed; targeted ESLint and TypeScript passed. Hosted CI and staging migration 0035 remain pending; no real messages or production changes.",
+        "2026-11-30: PR #6 merged into develop at 7f865982b86cc63889f5dd6fe077c52c1a046776. Engineering run 46321830821 and frozen-spec run 46321830822 passed; the staging Preview job deployed the health-only Worker and its immutable URL smoke passed health 200/application routes 404. A read-only Wrangler migration list reports no pending migrations after 0035. Production stays gated by BLK-015."
       ],
       "verification": {
-        "implementation": "partial",
+        "implementation": "implemented",
         "local": "passed",
-        "ci": "pending",
-        "staging": "pending",
+        "ci": "passed",
+        "staging": "passed",
         "production": "not-qualified"
       }
     },
@@ -2136,7 +2138,8 @@
       "targetMilestone": "0.10.0",
       "evidence": [
         "2026-11-29: local integration slice verified by tests/e2e/settings.spec.ts; hosted CI and staging remain separate. Existing settings_revisions and manager/owner approval/revision workflow is reused; the full operational configuration category set and CMS coverage remain incomplete.",
-        "2026-11-30: existing revisioned settings model remains the base for the next dependency-ready implementation after PR #6. The next slice will extend an approved configuration category without inventing restaurant facts; full categories and hosted/staging verification remain open."
+        "2026-11-30: existing revisioned settings model remains the base for the next dependency-ready implementation after PR #6. The next slice will extend an approved configuration category without inventing restaurant facts; full categories and hosted/staging verification remain open.",
+        "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 on feature/CFG-001-central-settings reuses settings_revisions for Thai/English food and beverage station labels, manager drafts, owner approval/publication, optimistic revisions, audit and staff display. No migration was added; unknown business facts stay unset. Focused unit, Chromium Playwright, targeted ESLint, TypeScript and production build passed; hosted CI is pending publication."
       ],
       "verification": {
         "implementation": "partial",
@@ -2145,7 +2148,7 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Existing settings_revisions and manager/owner approval/revision workflow is reused; the full operational configuration category set and CMS coverage remain incomplete."
+      "coverageNote": "The revisioned CMS foundation covers restaurant settings and preparation-station labels, and reuses optimistic revision/owner approval. The full operational category set and edit workflows remain incomplete."
     },
     {
       "id": "CFG-002",
@@ -2169,16 +2172,17 @@
       "affectedModules": "apps/admin; src/modules; packages/contracts; tests",
       "targetMilestone": "0.10.0",
       "evidence": [
-        "2026-11-30: persisted readiness, masked provider status and guided setup remain future work after the CFG-001 category foundation. Provider credentials stay in managed secret stores; only readiness state may be shown."
+        "2026-11-30: persisted readiness, masked provider status and guided setup remain future work after the CFG-001 category foundation. Provider credentials stay in managed secret stores; only readiness state may be shown.",
+        "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 adds the v0.2.0 15-category readiness contract and iPad CMS overview, deriving only connected categories from persisted effective published settings; drafts do not replace a published status. Resend and LINE report not integrated with official setup links and no credential fields. One focused Chromium settings workflow and staging-only route guard test pass; verification/validation integrations and remaining categories are still partial."
       ],
       "verification": {
         "implementation": "partial",
-        "local": "not-run",
+        "local": "passed",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "A configuration-readiness foundation exists, but persisted missing/configured/invalid/verified/approved states, masked provider status and guided setup are not complete."
+      "coverageNote": "A 15-category readiness view, effective published revision selection, provider setup links and credential-free status response are in place. Verified-state evidence, broader category sources, and complete CMS workflows remain."
     },
     {
       "id": "ZONE-001",
@@ -2829,7 +2833,7 @@
       }
     }
   ],
-  "candidateStatus": "PR #6 source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 adds migration 0035 and protected local synthetic employee PIN lifecycle on develop d893aa5841866b1a25a07a0c6c8ee7cfa2690260. Focused auth unit, four Chromium E2E, targeted ESLint and TypeScript pass. Exact-head hosted CI and staging migration 0035 are pending. Staging remains on the single health-only nonna Preview with migration 0034 as latest applied; health returns 200 and application routes 404. CLOUD-001 technical network, auth and deploy acceptance is verified; publisher-side private visibility/setup confirmation remains open. Production is untouched.",
+  "candidateStatus": "Develop is 7f865982b86cc63889f5dd6fe077c52c1a046776 after PR #6; develop engineering run 46321830821 and frozen-spec run 46321830822 passed, and staging migrations 0001–0035 are applied with no pending migrations. PR #7 is open from feature/CFG-001-central-settings; its implementation source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 begins the CFG-001/CFG-002 central iPad configuration foundation. It reuses settings_revisions, adds no migration, uses synthetic values, and passed focused local checks; exact-head hosted CI is pending. CLOUD-001 remains open only for publisher-side owner-private/setup confirmation. The Worker remains health-only; production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2890,8 +2894,6 @@
       "status": "in-progress",
       "openTasks": [
         "SPEC-001",
-        "EMP-001",
-        "EMP-002",
         "CFG-001",
         "CFG-002",
         "PRIV-005"
@@ -2979,17 +2981,17 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/EMP-002-enrollment-lifecycle",
-    "commit": "b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4",
-    "tree": "1bd9a2fcc462c33bbfee6e625c7acb33686bb3dd",
+    "branch": "feature/CFG-001-central-settings",
+    "commit": "263abc771d51d6628761741051f7ec649b2c5b80",
+    "tree": "00fb3e31dfb97d355817cfd00c5f78b491e5e7f1",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": false,
-    "remoteBase": "d893aa5841866b1a25a07a0c6c8ee7cfa2690260",
-    "pullRequest": 6,
-    "workingTreeDirty": false,
-    "workingTreeNote": "Implementation source commit b6e3a6b is published; evidence and handover are included in the current PR #6 candidate. Checkpoint SHA records the implementation slice; documentation changes follow it in branch history."
+    "remoteBase": "7f865982b86cc63889f5dd6fe077c52c1a046776",
+    "pullRequest": 7,
+    "workingTreeDirty": true,
+    "workingTreeNote": "Implementation source 263abc771d51d6628761741051f7ec649b2c5b80 is published in PR #7. A documentation follow-up records the PR and successful setup/WebKit recovery before exact-head CI."
   },
   "blockers": [
     {
@@ -3086,13 +3088,13 @@
       "id": "BLK-017",
       "state": "closed",
       "task": "CLOUD-001",
-      "summary": "Run 46312995663 verified named staging secret handoff, applied migrations 0001–0034 and deployed the single health-only Preview; health 200 and application routes 404."
+      "summary": "PR #6 post-merge run 46321830821 passed the staging secret guard, migration/deploy and immutable health 200/application 404 smoke. Read-only Wrangler listing confirms migrations 0001–0035 are applied with none pending. Direct workers.dev requests from this task remain blocked by its restricted egress policy; no production resource was touched."
     },
     {
       "id": "BLK-018",
       "state": "in-progress",
       "task": "EMP-002/CFG-001/CFG-002",
-      "summary": "EMP-002 migration 0035 and PIN lifecycle are locally implemented and tested; hosted/staging verification remains. CFG-001 full categories and CFG-002 persisted readiness remain partial."
+      "summary": "EMP-002 is complete on develop and staging after PR #6. CFG-001/CFG-002 are in progress: the revisioned station-label CMS, 15-category readiness overview, effective revision selection and credential-free Resend/LINE states are implemented as a focused foundation; complete categories and verification workflows remain."
     }
   ],
   "evidence": {
@@ -3587,21 +3589,21 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.32",
+  "version": "0.2.33",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-11-30",
-    "baseDevelopSha": "d893aa5841866b1a25a07a0c6c8ee7cfa2690260",
+    "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
     "localSourceCheckpoint": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
     "mergePolicy": "task records unioned by ID; task evidence, requirements, acceptance criteria, work packages, milestones and blockers retained from both histories",
     "pr3": "merged at the time of fetch and inherited; no replay",
-    "integrationBranch": "feature/EMP-002-enrollment-lifecycle",
+    "integrationBranch": "feature/CFG-001-central-settings",
     "taskCountAfterSemanticUnion": 97,
-    "latestQualification": "PR #4 develop engineering run 46312995663 and frozen-spec run 46312995621 passed; staging Preview applied migrations 0001–0034 and passed health 200/application 404. EMP-002 source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 adds migration 0035; one focused unit, four Chromium E2E, targeted ESLint and TypeScript passed. Exact-head hosted CI and staging migration 0035 remain pending.",
+    "latestQualification": "Develop PR #6 merge 7f865982b86cc63889f5dd6fe077c52c1a046776 passed engineering run 46321830821 and frozen-spec run 46321830822. The staging Preview workflow applied migrations through 0035 and passed immutable health 200/application 404 smoke. Source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 adds a focused CFG-001/CFG-002 configuration foundation with no migration; local targeted verification passed.",
     "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
     "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
     "published": true,
-    "pullRequest": "PR #6 pending exact-head CI"
+    "pullRequest": "PR #7 open; current documentation follow-up records setup/WebKit recovery and hosted exact-head checks remain pending."
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3649,8 +3651,8 @@
     "staging": "not run"
   },
   "statusSummary": {
-    "complete": 70,
-    "inProgress": 15,
+    "complete": 71,
+    "inProgress": 14,
     "notStarted": 12
   },
   "activeTaskClaims": [
@@ -3658,8 +3660,8 @@
       "taskId": "CLOUD-001",
       "status": "in_progress",
       "environment": "CLOUD",
-      "branch": "feature/EMP-002-enrollment-lifecycle",
-      "baseDevelopSha": "d893aa5841866b1a25a07a0c6c8ee7cfa2690260",
+      "branch": "feature/CFG-001-central-settings",
+      "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
       "assignedCloudAgent": "Codex Cloud primary",
       "affectedModules": [
         "cloud environment acceptance",
@@ -3668,39 +3670,57 @@
         "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md"
       ],
       "reservedMigrations": [],
-      "latestCommit": "b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4",
-      "evidence": "Network policy restricted/enforced; allowed registry 200; unlisted host proxy 403; GitHub and scoped Cloudflare auth passed without credential output. Develop staging run 46312995663 deployed the health-only Preview, applied 34 migrations, passed health 200 and app-route 404. Setup/start and WebKit workaround documented.",
+      "latestCommit": "263abc771d51d6628761741051f7ec649b2c5b80",
+      "evidence": "Current task status is restricted/enforced; allowed registry HTTP 200 and harmless unlisted example.org proxy denial HTTP 403, without credentials. GitHub identity and scoped Cloudflare D1/R2 reads succeeded without printing credential values. Develop PR #6 staging run 46321830821 passed secret guard, migration/deploy and immutable health 200/application 404 smoke; remote Wrangler listing shows migrations 0001–0035 applied, zero pending. cloud-setup recovery after the WebKit bundle helper and focused WebKit smoke passed; a stale Vite lock was confirmed defunct before the start check. The stable workers.dev endpoint is blocked by this task egress policy.",
       "remainingAcceptance": [
         "Owner/publisher confirmation of owner-private environment visibility",
         "Owner/publisher confirmation of exact published setup/start editor values"
       ]
     },
     {
-      "taskId": "EMP-002",
+      "taskId": "CFG-001",
       "status": "in_progress",
       "environment": "CLOUD",
-      "branch": "feature/EMP-002-enrollment-lifecycle",
-      "baseDevelopSha": "d893aa5841866b1a25a07a0c6c8ee7cfa2690260",
+      "branch": "feature/CFG-001-central-settings",
+      "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
       "assignedCloudAgent": "Codex Cloud primary",
       "affectedModules": [
-        "migrations/0035",
-        "src/modules/employee-auth",
-        "src/modules/employees-admin",
-        "src/modules/auth",
+        "packages/contracts",
+        "src/modules/business-settings",
+        "src/modules/kitchen-api",
         "apps/admin",
         "apps/staff",
-        "packages/contracts",
         "tests"
       ],
-      "reservedMigrations": [
-        "0035"
-      ],
-      "latestCommit": "b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4",
-      "evidence": "Migration 0035 and protected local synthetic PIN lifecycle implemented; one focused auth unit and four Chromium E2E tests, targeted ESLint and TypeScript passed.",
+      "reservedMigrations": [],
+      "latestCommit": "263abc771d51d6628761741051f7ec649b2c5b80",
+      "evidence": "Revisioned food/beverage station settings with manager drafts, owner approval/publication, role and CSRF checks, optimistic revision conflict handling, audit events and local-synthetic staff labels. No schema migration.",
       "remainingAcceptance": [
-        "Pass exact-head hosted CI",
-        "Verify guarded staging deployment applies migration 0035 while app routes remain 404",
-        "Continue residual RMS-01 acceptance and preserve production MFA/security gates"
+        "Implement the remaining ordinary operational categories required by v0.2.0",
+        "Keep unsupplied business values unset and preserve role/revision approval rules",
+        "Run exact-head hosted CI and review the staging-only deployment result"
+      ]
+    },
+    {
+      "taskId": "CFG-002",
+      "status": "in_progress",
+      "environment": "CLOUD",
+      "branch": "feature/CFG-001-central-settings",
+      "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
+      "assignedCloudAgent": "Codex Cloud primary",
+      "affectedModules": [
+        "packages/contracts",
+        "src/modules/business-settings",
+        "apps/admin",
+        "tests"
+      ],
+      "reservedMigrations": [],
+      "latestCommit": "263abc771d51d6628761741051f7ec649b2c5b80",
+      "evidence": "15-category iPad readiness overview reads effective persisted revisions for connected settings; Resend/LINE return status/setup URLs only. Provider secrets are not returned. Focused test, typecheck, lint and build passed.",
+      "remainingAcceptance": [
+        "Connect remaining categories to validated persisted sources",
+        "Add verified/invalid evidence workflows and finish iPad orientation/accessibility coverage",
+        "Run exact-head hosted CI; keep app routes unpublished outside synthetic development"
       ]
     }
   ]

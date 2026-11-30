@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.8
+Document version: 0.1.9
 
 ## Authority and scope
 
@@ -42,8 +42,8 @@ Document version: 0.1.8
 
 ## Current cloud task handoff — 2026-11-30
 
-Latest integrated `develop` is `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PRs #1–#5 are merged. PR #4 preserved employee-session commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20`, corrected named staging-secret forwarding and merged. Its post-merge engineering and frozen-baseline workflows passed; staging job `46312995663` passed binding checks, applied 34 migrations and deployed the single health-only `nonna` Preview. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`; the immutable deployment smoke passed health 200 and application-route 404 checks. Production was untouched.
+Latest integrated `develop` is `7f865982b86cc63889f5dd6fe077c52c1a046776`; PRs #1–#6 are merged. PR #6 integrated the protected synthetic employee PIN lifecycle and migration 0035. Develop engineering run `46321830821` and frozen-spec run `46321830822` passed. Its staging job passed the named-secret guard, applied staging migrations through 0035, deployed the single health-only `nonna` Preview and passed its immutable health 200/application-route 404 smoke. The stable Preview is `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
 
-The active branch is `feature/EMP-002-enrollment-lifecycle`, based on `develop` `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`. It adds migration 0035 and the local synthetic employee PIN lifecycle. Focused TypeScript, lint, unit and Chromium E2E checks pass. Continue through the reviewed PR and staging migration 0035, then begin CFG-001/CFG-002 without waiting for the remaining publisher-side CLOUD-001 confirmation.
+The active branch is `feature/CFG-001-central-settings`, based on develop `7f865982b86cc63889f5dd6fe077c52c1a046776`; PR #7 is open with exact-head CI pending. Source checkpoint `263abc771d51d6628761741051f7ec649b2c5b80` adds the first central iPad configuration and readiness foundation on existing `settings_revisions`; it adds no migration and uses only synthetic settings. TypeScript, targeted ESLint, one readiness unit test, one Chromium settings workflow and production build pass. Continue CFG-001/CFG-002 without waiting for publisher-side CLOUD-001 confirmation.
 
-CLOUD-001 remains in progress only for owner-private visibility and exact published setup/start editor values that the runtime status API cannot expose. The latest task confirmed restricted/enforced egress, allowed-registry HTTP 200, unlisted-host proxy HTTP 403, GitHub identity and scoped Cloudflare authentication without printing credentials. See `docs/handover/CURRENT_CHECKPOINT.md` and `docs/implementation/CODEX_CLOUD_ACCEPTANCE.md`.
+CLOUD-001 remains in progress only for owner-private visibility and the exact published setup/start editor values that runtime status cannot expose. The current task verified restricted/enforced egress, allowlisted registry HTTP 200, unlisted-host proxy HTTP 403, GitHub identity and scoped Cloudflare authentication without printing credentials. Direct requests to `workers.dev` are blocked by this task's restricted egress; the successful staging workflow smoke is the remote health/404 evidence. If Vite reports a project lock, verify the named process is no longer live before using `npm run dev -- --bypass-lock`. See `docs/handover/CURRENT_CHECKPOINT.md` and `docs/implementation/CODEX_CLOUD_ACCEPTANCE.md`.

@@ -84,7 +84,74 @@ export const AdminSettingsPatchResultSchema = z.object({
 
 export const PublicRestaurantSettingsSchema = z.object({ revision: z.number().int().positive(), locale: z.enum(["th", "en"]), displayName: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), address: z.string().nullable(), directionsUrl: secureUrl, openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks, synthetic: z.literal(true) });
 
+const PreparationStationNameSchema = z.string().trim().min(1).max(100).nullable();
+
+export const PreparationStationsSettingsSchema = z.object({
+  stations: z.array(z.object({
+    key: z.enum(["food", "beverage"]),
+    displayNameTh: PreparationStationNameSchema,
+    displayNameEn: PreparationStationNameSchema,
+  }).strict()).length(2).superRefine((stations, context) => {
+    if (stations[0]?.key !== "food" || stations[1]?.key !== "beverage") {
+      context.addIssue({ code: "custom", message: "Provide one food station and one beverage station in order.", path: [] });
+    }
+  }),
+}).strict();
+
+export const PreparationStationsDraftInputSchema = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+  settings: PreparationStationsSettingsSchema,
+}).strict();
+
+export const AdminPreparationStationsSchema = z.object({
+  current: z.object({ revision: z.number().int().positive(), settings: PreparationStationsSettingsSchema }).nullable(),
+  latest: z.object({ revision: z.number().int().positive(), state: z.enum(["draft", "approved", "published", "archived"]), settings: PreparationStationsSettingsSchema }).nullable(),
+  latestRevision: z.number().int().nonnegative(),
+});
+
+export const ConfigurationReadinessStatusSchema = z.enum(["missing", "configured", "invalid", "verified", "approved"]);
+
+const ConfigurationReadinessCategorySchema = z.object({
+  status: ConfigurationReadinessStatusSchema,
+  revision: z.number().int().positive().nullable(),
+  lastVerifiedAt: z.string().datetime().nullable(),
+}).strict();
+
+export const EffectiveConfigurationReadinessSchema = z.object({
+  schemaVersion: z.literal("0.2.0"),
+  environment: z.enum(["synthetic", "staging", "production"]),
+  categories: z.object({
+    governance: ConfigurationReadinessCategorySchema,
+    "business-identity": ConfigurationReadinessCategorySchema,
+    "privacy-lifecycle": ConfigurationReadinessCategorySchema,
+    "brand-media-website": ConfigurationReadinessCategorySchema,
+    "identity-security-access": ConfigurationReadinessCategorySchema,
+    "employees-permissions": ConfigurationReadinessCategorySchema,
+    "reservations-events": ConfigurationReadinessCategorySchema,
+    "zones-tables-dining": ConfigurationReadinessCategorySchema,
+    "qr-orders-service": ConfigurationReadinessCategorySchema,
+    "preparation-delivery-cleaning": ConfigurationReadinessCategorySchema,
+    "billing-settlement-evidence": ConfigurationReadinessCategorySchema,
+    "dashboards-ipad-cms": ConfigurationReadinessCategorySchema,
+    "marketing-bi": ConfigurationReadinessCategorySchema,
+    "infrastructure-integrations": ConfigurationReadinessCategorySchema,
+    "backup-continuity-handover": ConfigurationReadinessCategorySchema,
+  }).strict(),
+}).strict();
+
+export const AdminConfigurationReadinessSchema = z.object({
+  configuration: EffectiveConfigurationReadinessSchema,
+  providers: z.array(z.object({
+    provider: z.enum(["resend", "line"]),
+    status: z.enum(["not_integrated", "connected", "verification_unavailable"]),
+    setupUrl: z.string().url().max(500),
+  }).strict()).length(2),
+}).strict();
+
 export type RestaurantSettings = z.infer<typeof RestaurantSettingsSchema>;
 export type AdminRestaurantSettings = z.infer<typeof AdminRestaurantSettingsSchema>;
 export type AdminSettingsPatchInput = z.infer<typeof AdminSettingsPatchInputSchema>;
 export type PublicRestaurantSettings = z.infer<typeof PublicRestaurantSettingsSchema>;
+export type PreparationStationsSettings = z.infer<typeof PreparationStationsSettingsSchema>;
+export type AdminPreparationStations = z.infer<typeof AdminPreparationStationsSchema>;
+export type AdminConfigurationReadiness = z.infer<typeof AdminConfigurationReadinessSchema>;

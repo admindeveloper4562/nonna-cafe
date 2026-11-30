@@ -38,7 +38,7 @@
 .admin-view { width: min(100%, 90rem); margin-inline: auto; }
 .admin-kicker { margin: 0; color: #59643e; font-size: .69rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .admin-page-heading { margin-bottom: clamp(1.5rem, 3vw, 2.8rem); }
-.admin-page-heading h1 { margin: .45rem 0 .2rem; font-family: "Noto Serif Thai", Georgia, serif; font-size: clamp(1.8rem, 3.6vw, 3rem); font-weight: 500; line-height: 1.25; }
+.admin-page-heading h1, .admin-page-heading h2 { margin: .45rem 0 .2rem; font-family: "Noto Serif Thai", Georgia, serif; font-size: clamp(1.8rem, 3.6vw, 3rem); font-weight: 500; line-height: 1.25; }
 .admin-page-heading > p:last-child { max-width: 52rem; margin: .5rem 0 0; color: #596252; font-size: .87rem; }
 .admin-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .admin-metric { display: grid; min-height: 11rem; align-content: start; gap: .42rem; padding: 1.1rem; border: 1px solid rgb(38 59 42 / 12%); background: #fffdf8; box-shadow: 0 .7rem 1.8rem rgb(38 59 42 / 4%); }
@@ -427,6 +427,30 @@
 .admin-settings-form input:not([type="checkbox"]), .admin-settings-form select { width: 100%; min-height: 2.7rem; padding: .55rem .68rem; border: 1px solid rgb(38 59 42 / 24%); border-radius: 0; color: #263b2a; background: #fffdf8; font: inherit; font-size: .86rem; }
 .admin-settings-hours { display: grid; gap: .45rem; }
 .admin-settings-hours > div { display: grid; grid-template-columns: minmax(4.5rem, .45fr) minmax(8rem, .65fr) repeat(2, minmax(8rem, .65fr)); align-items: center; gap: .5rem; padding-block: .4rem; border-bottom: 1px solid rgb(38 59 42 / 8%); }
+.admin-configuration-management { display: grid; gap: 1.25rem; margin-top: clamp(2rem, 4vw, 3.5rem); padding-top: clamp(1.25rem, 3vw, 2rem); border-top: 1px solid rgb(38 59 42 / 18%); }
+.admin-configuration-panel { display: grid; gap: 1rem; padding: clamp(.9rem, 2.4vw, 1.4rem); border: 1px solid rgb(38 59 42 / 14%); background: #fffdf8; }
+.admin-configuration-panel__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
+.admin-configuration-panel__heading h2 { margin: .3rem 0 0; font-family: "Noto Serif Thai", Georgia, serif; font-size: clamp(1.2rem, 2.4vw, 1.75rem); font-weight: 500; }
+.admin-configuration-panel__heading > span:last-child { color: #52604b; font-size: .75rem; }
+.admin-configuration-panel > p { max-width: 60rem; margin: 0; color: #596252; font-size: .78rem; }
+.admin-configuration-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
+.admin-configuration-card { display: grid; min-width: 0; align-content: start; gap: .4rem; padding: .8rem; border: 1px solid rgb(38 59 42 / 12%); background: #fff; }
+.admin-configuration-card h3 { margin: 0; color: #263b2a; font-size: .78rem; font-weight: 650; }
+.admin-configuration-card small { color: #687260; font-size: .68rem; }
+.admin-configuration-status { margin: 0; }
+.admin-configuration-status span { display: inline-block; padding: .25rem .45rem; color: #4d5b38; background: #eef0e7; font-size: .68rem; font-weight: 700; }
+.admin-configuration-status.status-approved span { color: #245c3d; background: #e4f1e7; }
+.admin-configuration-status.status-invalid span { color: #8b2d21; background: #f8e8e4; }
+.admin-provider-readiness { display: grid; gap: .5rem; padding-top: .6rem; border-top: 1px solid rgb(38 59 42 / 10%); }
+.admin-provider-readiness h3 { margin: 0; color: #263b2a; font-size: .82rem; }
+.admin-provider-readiness > p { margin: 0; color: #596252; font-size: .72rem; }
+.admin-provider-readiness ul { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.admin-provider-readiness li { display: grid; grid-template-columns: minmax(5rem, .4fr) minmax(10rem, 1fr) minmax(12rem, .8fr); align-items: center; gap: .55rem; padding: .55rem .65rem; border: 1px solid rgb(38 59 42 / 10%); font-size: .72rem; }
+.admin-provider-readiness a { color: #52602e; text-underline-offset: .18em; }
+.admin-configuration-panel .admin-settings-form { margin-top: .25rem; }
+@media (max-width: 680px) {
+  .admin-provider-readiness li { grid-template-columns: 1fr; }
+}
 .admin-settings-hours > div:last-child { border-bottom: 0; }
 .admin-settings-hours strong { font-size: .76rem; }
 .admin-business-settings .admin-checkbox-row { margin-block: .45rem; }

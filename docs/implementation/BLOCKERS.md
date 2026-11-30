@@ -1,6 +1,6 @@
 # Blocker register
 
-Document version: 0.2.21
+Document version: 0.2.22
 Updated: 2026-11-30
 
 | ID | State | Dependency | Effect | Owner action to close |
@@ -22,7 +22,7 @@ Updated: 2026-11-30
 
 | BLK-015 | Open — production security gate | Production employee identity and privileged MFA | Sponsor-selected universal initial setup PIN and permanent occupied-only QR have known residual risks. Implementation remains synthetic/protected; production exposure requires independent security qualification, privileged MFA and risk acceptance. | Keep production employee authentication disabled until the documented security and owner approval gates are complete. |
 | BLK-016 | Open — partial verification | Published Codex configuration verification | The new task verified enforced restricted egress and reusable setup/start commands. Runtime tooling cannot confirm owner-private visibility or publisher-side setup/start editor values. | Owner-side confirmation of private visibility and the published setup/start values remains outstanding. |
-| BLK-017 | Closed 2026-11-30 | Isolated staging Environment secret handoff and authorized health-only Preview | Run 46312995663 passed staging binding validation, applied migrations 0001–0034 and deployed the existing `nonna` staging Preview. Its health endpoint returned HTTP 200 and application routes returned HTTP 404. No production resource was touched. | Reopen only for a new credential-guard or staging deployment failure; migration 0035 is tracked under BLK-018. |
-| BLK-018 | Open — RMS qualification | EMP-002 hosted/staging verification and complete operational configuration | Local synthetic migration 0035, PIN enrollment/expiry/confirmation, five-failure cooldown, three-session cap, manager reset, session revocation, audit and never-activated ID reuse are implemented and focused tests pass. PR #6 CI and staging migration 0035 remain pending. CFG-001 categories and CFG-002 persisted readiness remain partial. | Complete PR #6 hosted verification and guarded staging migration 0035, then continue CFG-001/CFG-002 with synthetic data and focused tests; retain independent review and privileged MFA gates before production. |
+| BLK-017 | Closed 2026-11-30 | Isolated staging Environment secret handoff and authorized health-only Preview | PR #6 post-merge run 46321830821 passed staging binding validation, applied migrations 0001–0035 and deployed the existing `nonna` staging Preview. Its health endpoint returned HTTP 200 and application routes returned HTTP 404. A fresh Wrangler read-only listing reports zero pending migrations. No production resource was touched. Direct `workers.dev` requests from the current task are blocked by restricted egress. | Reopen only for a new credential-guard or staging deployment failure. |
+| BLK-018 | Open — RMS qualification | Complete RMS foundation and central operational configuration | EMP-002 is complete on develop and staging after PR #6. CFG-001/CFG-002 now have a focused synthetic foundation: revisioned station labels, owner review/publication, persisted 15-category readiness overview, effective-revision selection and credential-free Resend/LINE status. Full category authoring and verification workflows remain incomplete. | Continue CFG-001/CFG-002 with synthetic data and focused tests; retain independent review and privileged MFA gates before production. |
 
 Independent staging security and owner/legal privacy approval still gate 0.9.0 qualification. Physical iPad acceptance and production authorization remain separate release gates.

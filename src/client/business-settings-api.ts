@@ -1,4 +1,4 @@
-import { AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminRestaurantSettings, type RestaurantSettings } from "../../packages/contracts/src";
+import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type RestaurantSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSettings> {
@@ -28,6 +28,28 @@ export async function transitionRestaurantSettings(revision: number, action: "ap
   return request(`/api/v1/admin/restaurant-settings/${revision}/${action}`, undefined, {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
   });
+}
+
+export async function getPreparationStations(): Promise<AdminPreparationStations> {
+  return request("/api/v1/admin/preparation-stations", AdminPreparationStationsSchema);
+}
+
+export async function savePreparationStationsDraft(expectedRevision: number, settings: PreparationStationsSettings, csrf: string) {
+  const payload = PreparationStationsDraftInputSchema.parse({ expectedRevision, settings: PreparationStationsSettingsSchema.parse(settings) });
+  return request("/api/v1/admin/preparation-stations/drafts", undefined, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  }) as Promise<{ revision: number; state: "draft" }>;
+}
+
+export async function transitionPreparationStations(revision: number, action: "approve" | "publish", csrf: string) {
+  const payload = RestaurantSettingsWorkflowInputSchema.parse({ expectedRevision: revision });
+  return request(`/api/v1/admin/preparation-stations/${revision}/${action}`, undefined, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  }) as Promise<{ revision: number; state: "approved" | "published" }>;
+}
+
+export async function getConfigurationReadiness(): Promise<AdminConfigurationReadiness> {
+  return request("/api/v1/admin/configuration/readiness", AdminConfigurationReadinessSchema);
 }
 
 async function request<S extends { parse: (value: unknown) => unknown } | undefined>(path: string, schema: S, init: RequestInit = {}) {

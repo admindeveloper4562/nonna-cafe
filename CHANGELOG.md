@@ -1,15 +1,24 @@
 # Changelog
 
-Document version: 0.2.32
+Document version: 0.2.33
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### EMP-002 protected synthetic PIN lifecycle and current cloud checkpoint
+### CFG-001/CFG-002 central configuration foundation — 2026-11-30
+
+- Source checkpoint `263abc771d51d6628761741051f7ec649b2c5b80` on `feature/CFG-001-central-settings` reuses `settings_revisions` for revisioned Thai/English food and beverage station labels. Managers can draft; only the owner can approve and publish. Synthetic staff queues read published labels. No migration was added and unsupplied business facts remain unset.
+- Added a 15-category readiness contract and Settings overview. It reads effective published revisions for connected categories, keeps newer drafts from replacing current published status, and shows Resend/LINE as not integrated with official setup links. Provider credential values are never returned. Routes remain local synthetic development only.
+- Verification passed: TypeScript; targeted ESLint; one readiness unit test; one focused Chromium Playwright settings flow (manager draft, owner approval/publication, staff labels, iPad portrait/landscape viewport simulations and no horizontal overflow); and production build. The full qualification suite was not repeated. PR #7 is open and exact-head hosted CI is pending.
+- Reproduced Cloud setup recovery: the initial setup exposed missing host `libGLESv2.so.2`; the task-local WebKit bundle helper and one focused WebKit smoke passed, then setup completed with Playwright's host requirements precheck skipped. Chromium, Firefox and WebKit launched; local synthetic fixtures were seeded, and no system packages were installed. The stale Vite lock was confirmed to be a defunct process before using `--bypass-lock` for the local HTTP 200 start check.
+- Latest develop is `7f865982b86cc63889f5dd6fe077c52c1a046776` after PR #6. Develop engineering run `46321830821` and frozen-spec run `46321830822` passed; staging migrations 0001–0035 are applied and the health-only Preview smoke passed health 200/application 404. Current task egress blocks direct `workers.dev` requests; a fresh read-only Wrangler migration listing reports none pending.
+- CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. The next task is another dependency-ready CFG-001 category plus persisted CFG-002 verification. Production remains untouched.
+
+### EMP-002 protected synthetic PIN lifecycle — initial candidate checkpoint
 
 - Added additive migration 0035 and local-only employee PIN setup/sign-in, one-day enrollment expiry, confirmation, PBKDF2 PIN storage, five-attempt cooldown, three-session cap, reset/revocation, manager scope, and expired never-activated ID reuse with audit events. Production and staging authentication routes remain unavailable.
-- Published source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4` on `feature/EMP-002-enrollment-lifecycle`, based on develop `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PR #6 and hosted checks are the next publication gates.
+- Published source commit `b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4` on `feature/EMP-002-enrollment-lifecycle`, based on develop `d893aa5841866b1a25a07a0c6c8ee7cfa2690260`; PR #6 later merged this work into develop.
 - Focused verification passed: one employee-auth unit test, four Chromium E2E tests (including the existing employee roster regression), targeted ESLint, and TypeScript. The historical full suite was not repeated.
-- PR #1–#5 are merged. The staging-secret correction and isolated health-only Preview were verified on develop; Preview health returned 200, application routes returned 404, and 34 migrations were applied. Migration 0035 is not yet applied remotely.
+- At that checkpoint PRs #1–#5 were merged. PR #6 later applied migration 0035 through the guarded staging workflow; the current staging inventory is recorded above.
 - Current outbound policy is restricted/enforced: registry.npmjs.org returned 200, unlisted example.org was blocked with proxy 403, GitHub identity and scoped Cloudflare access verified without printing credentials. CLOUD-001 remains open only for publisher-side confirmation of owner-private visibility and exact setup/start editor values.
 
 ### Cloud-only continuation and staging workflow correction
