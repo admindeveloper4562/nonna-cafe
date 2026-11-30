@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.29",
+  "manifestVersion": "0.2.30",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.10.0",
@@ -10,12 +10,12 @@
     "immutable": true
   },
   "source": {
-    "branch": "feature/CFG-001-operational-readiness-source",
-    "checkpointCommit": "e7e516b16d41baf1928540164377eaaa8cd9e205",
-    "checkpointState": "QR/order configuration readiness and the shared muted-text contrast correction are locally verified at e7e516b16d41baf1928540164377eaaa8cd9e205. PR #14 is open; its predecessor exact-head engineering run 46356011604 exposed the contrast edge, fixed locally, and revised-head hosted checks are pending. No migration or production operation was added.",
-    "lastHostedCiCommit": "5f365e0a26d3a98f034c1cd5012f5a5c86a197c6",
-    "lastHostedCiTree": "70023c4660ccdf751126de57156b1d394791a123",
-    "integrationBase": "6e809b6cefc87a686c6a82b3825355e425d37bd6"
+    "branch": "feature/CFG-001-privacy-readiness-source",
+    "checkpointCommit": "17b5b586ee3bcbeba52a5b1d38679abb915f19c1",
+    "checkpointState": "PR #15 adds synthetic-only privacy-lifecycle readiness from existing inventory and retention sources at 17b5b586ee3bcbeba52a5b1d38679abb915f19c1; local focused verification passed, hosted exact-head checks pending. No migration or production operation was added.",
+    "lastHostedCiCommit": "8c0d21bbe2ddd1291d67b453f8056d71e36d7320",
+    "lastHostedCiTree": "8c58fe830cee6750e6247eb2a6fa3764d3b5f726",
+    "integrationBase": "8c0d21bbe2ddd1291d67b453f8056d71e36d7320"
   },
   "qualification": {
     "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
@@ -150,18 +150,17 @@
       "publication": "local-only; PR and hosted CI pending"
     },
     "currentFeatureSlice": {
-      "sourceCommit": "e7e516b16d41baf1928540164377eaaa8cd9e205",
-      "branch": "feature/CFG-001-operational-readiness-source",
-      "pullRequest": 14,
+      "sourceCommit": "17b5b586ee3bcbeba52a5b1d38679abb915f19c1",
+      "branch": "feature/CFG-001-privacy-readiness-source",
+      "pullRequest": 15,
       "localChecks": {
         "typecheck": "passed",
         "targetedEslint": "passed",
-        "chromiumZonesE2E": "1 passed",
+        "chromiumSettingsReadinessE2E": "1 passed",
         "frozenBaseline": "12 documents passed",
-        "diffCheck": "passed",
-        "chromiumHomepageAxe": "1 passed after shared muted-text contrast correction"
+        "migrationAdded": false
       },
-      "hostedCI": "pending revised exact head; predecessor 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 run 46356011604 failed only homepage color-contrast (4.45:1)",
+      "hostedCI": "pending exact-head PR #15",
       "localFullCheck": "not-run",
       "localBuild": "not-run",
       "migrationAdded": false

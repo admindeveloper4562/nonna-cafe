@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.42
+Document version: 0.2.43
 Updated: 2026-11-30
 
 ## 2026-11-30 — PR #13 integration and QR/order readiness slice
@@ -314,3 +314,10 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 
 - Exact-head engineering run `46356011604` at predecessor code source `5f365e0a26d3a98f034c1cd5012f5a5c86a197c6` failed the existing homepage axe check: muted text rendered at 4.45:1 against linen; the run reported 46 passing and 1 failing browser test. No configuration-readiness test failed.
 - Commit `e7e516b16d41baf1928540164377eaaa8cd9e205` darkens the shared muted-text token from `#656c60` to `#62695c`. The same focused local Chromium axe test passed (1 test) after the correction. Hosted engineering checks for the revised source are pending; this local result does not replace exact-head CI.
+
+
+## PR #14 integration and PR #15 privacy readiness — 2026-11-30
+
+- PR #14 final head `b5b80f4c4b2051d739ad672bcbbe7f4d84329050` passed exact-head engineering runs `46357844133`/`46357852160` and frozen-spec runs `46357844056`/`46357852048`; merged as `8c0d21bbe2ddd1291d67b453f8056d71e36d7320`. Post-merge engineering/recovery run `46358446392` and frozen-spec run `46358446323` passed. The earlier contrast finding was corrected before merge.
+- PR #15 code source `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` derives `privacy-lifecycle` readiness from existing `privacy_data_inventory` and active synthetic `retention_policies`; it requires every inventory type containing personal data to have a set retention period. Admin copy explicitly says this local synthetic status is not owner approval or legal advice. No migration or real policy activation was added.
+- Focused verification: `npm run typecheck`, targeted ESLint, Chromium `settings.spec.ts` readiness test (1 passed), and `npm run verify:baseline` (12 frozen documents) passed. PR #15 exact-head hosted checks are pending.

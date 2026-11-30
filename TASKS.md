@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.43
+Document version: 0.2.44
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,7 +32,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.43 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#13 are merged; latest develop is `6e809b6cefc87a686c6a82b3825355e425d37bd6`. PR #13 added employee-permissions readiness and passed exact-head plus post-merge engineering/frozen checks. The active PR #14 source checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205` on `feature/CFG-001-operational-readiness-source` derives QR/order readiness from published synthetic bilingual menu entries routed to food and beverage plus a synthetic table QR. Local typecheck, targeted ESLint, one Chromium zones E2E, frozen-baseline verification and the focused homepage axe test passed. Predecessor exact-head run `46356011604` found a 4.45:1 muted-text contrast edge, corrected in this source; revised-head hosted checks are pending. No migration was added; 0001–0035 remain. CFG-001/CFG-002 remain partial and application 0.1.0 unreleased.
+Registry version 0.2.44 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#14 are merged; latest `develop` is `8c0d21bbe2ddd1291d67b453f8056d71e36d7320`. PR #14 integrated synthetic QR/order readiness and its exact-head plus post-merge engineering/frozen checks passed. Current PR #15 source `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` derives privacy-lifecycle readiness from existing synthetic data-inventory and retention-policy records. Local typecheck, targeted ESLint, one Chromium settings E2E and frozen-baseline verification passed; PR #15 hosted checks are pending. No migration was added; 0001–0035 remain. CFG-001/CFG-002 remain partial and application 0.1.0 unreleased.
 
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 
@@ -71,7 +71,7 @@ Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 
 Local Codex is the sole active implementation authority. Codex Cloud is paused as a preserved standby. PR #10 merged its final feature head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. The docs-only handover is based on that source merge; fetch the latest origin/develop after its integration.
 
-Registry version 0.2.38: 97 tasks, 71 complete, 14 in progress and 12 not started. EMP-002 is complete; RMS-01, CFG-001 and CFG-002 remain partial/in progress. No task was marked complete by the handover.
+Registry version 0.2.44 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#14 are merged; latest `develop` is `8c0d21bbe2ddd1291d67b453f8056d71e36d7320`. PR #14 integrated synthetic QR/order readiness and its exact-head plus post-merge engineering/frozen checks passed. Current PR #15 source `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` derives privacy-lifecycle readiness from existing synthetic data-inventory and retention-policy records. Local typecheck, targeted ESLint, one Chromium settings E2E and frozen-baseline verification passed; PR #15 hosted checks are pending. No migration was added; 0001–0035 remain. CFG-001/CFG-002 remain partial and application 0.1.0 unreleased.
 
 PR #10 source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours completeness and owner-only revision-scoped profile verification. PR-head runs 46341290727 and 46341290775 passed; post-merge runs 46341851030 and 46341850938 passed. The staging Preview at https://staging-nonna.admin-developer4562.workers.dev remains health-only; the post-merge smoke returned health HTTP 200 and application-route HTTP 404. Migrations 0001–0035 remain applied, and no migration was added.
 

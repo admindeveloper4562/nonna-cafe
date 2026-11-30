@@ -1,6 +1,6 @@
 # Project requirement traceability
 
-Document version: 0.1.5
+Document version: 0.1.6
 Updated: 2026-11-30
 Specification baseline: 0.1.0 at `a51150f149b158ae857364906bae95f30040082e` (immutable)
 
@@ -26,6 +26,7 @@ This audit covers the six delivery work packages and Phase 7 P0 privacy/cloud ga
 | QA-09.28 owner UAT | NONNA-SPEC-09 §09.28 | P0 | Owner approval package prepared | `OWNER_ACCEPTANCE.md`; no owner sign-off evidence | Externally blocked | Owner has not approved business content, policy or operational workflows | Restaurant owner | Complete the checklist and retain decisions as versioned evidence |
 | REL-09.29 production release | NONNA-SPEC-09 §09.29 | P0 | Production flags remain disabled; application version remains 0.1.0 unreleased | Release manifest and CI configuration | Deferred with approval | No staging, domain, secrets or production authorization | Sponsor, owner and infrastructure approvers | Do not release until all P0 and external gates have evidence and explicit authorization |
 | CFG-001/CFG-002 — QR/order readiness slice | NONNA-SPEC-02 RMS-05; NONNA-SPEC-04 configuration readiness; NONNA-SPEC-11 WP-08 | P0 | `src/modules/business-settings.ts`, `apps/admin/src/ConfigurationManagement.tsx` | Code `5f365e0a26d3a98f034c1cd5012f5a5c86a197c6`; typecheck, targeted ESLint, Chromium `zones.spec.ts` (1 passed), baseline verifier (12 passed) | Partially implemented | Covers synthetic QR/table and bilingual orderable food/beverage prerequisites only; not full QR ordering, service configuration, approval or production readiness | Remaining configuration, owner values, independent staging and physical iPad | Continue through existing CMS and readiness contracts; preserve missing states for unsupported values |
+| CFG-001/CFG-002 — synthetic privacy-lifecycle readiness | NONNA-SPEC-02 RMS-02; NONNA-SPEC-04 configuration readiness; NONNA-SPEC-08 privacy/retention; NONNA-SPEC-11 WP-08 | P0 | `src/modules/business-settings.ts`, `apps/admin/src/ConfigurationManagement.tsx`, `tests/e2e/settings.spec.ts` | Code `17b5b586ee3bcbeba52a5b1d38679abb915f19c1`; typecheck, targeted ESLint, Chromium readiness E2E (1 passed), frozen baseline (12 passed) | Partially implemented | Local synthetic policy readiness only; owner/legal approval, actual retention activation, remaining categories and iPad workflows remain open | Owner/legal policy acceptance and broader CMS coverage |
 
 ## Audit findings
 

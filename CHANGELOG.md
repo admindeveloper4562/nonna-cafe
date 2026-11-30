@@ -1,13 +1,13 @@
 # Changelog
 
-Document version: 0.2.43
+Document version: 0.2.44
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
 ### PR #13 integration and QR/order readiness — 2026-11-30
 
 - PR #13 merged at `6e809b6cefc87a686c6a82b3825355e425d37bd6` from head `b63aeca677304f1c50c607c0820158727e4ac234`. Exact-head engineering runs `46353520697`/`46353558048`, frozen-spec runs `46353520710`/`46353558077`, and post-merge engineering/recovery/health-only staging plus frozen-spec runs `46354069746`/`46354069635` passed.
-- PR #14 source `e7e516b16d41baf1928540164377eaaa8cd9e205` derives `qr-orders-service` readiness from synthetic persisted table/menu prerequisites and explains its limited meaning in the admin CMS. A hosted axe run on its predecessor found 4.45:1 muted-text contrast; the shared token was darkened and the focused local homepage axe test passed. Revised-head hosted checks are pending; no migration or application-version change.
+- PR #14 merged at `8c0d21bbe2ddd1291d67b453f8056d71e36d7320` with exact-head and post-merge engineering/frozen checks passing. PR #15 source `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` derives `privacy-lifecycle` readiness from existing synthetic inventory and retention records, with a Thai UI disclaimer; focused local checks pass and hosted PR #15 checks are pending. No migration or application-version change.
 - CFG-001/CFG-002 remain partial; 0.10.0 remains unqualified.
 
 ### CFG-001/CFG-002 employee-permissions readiness — 2026-11-30
