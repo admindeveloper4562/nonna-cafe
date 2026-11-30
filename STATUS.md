@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.43
+Document version: 0.2.44
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
 Target milestone: 0.10.0 (implementation in progress; not qualified)
@@ -9,9 +9,9 @@ Updated: 2026-11-30
 
 ## Current integrated source and handover
 
-Latest integrated source on `develop` is `6e809b6cefc87a686c6a82b3825355e425d37bd6` after PR #13 merged. PR #13 final head `b63aeca677304f1c50c607c0820158727e4ac234` passed exact-head engineering runs `46353520697`/`46353558048` and frozen-spec runs `46353520710`/`46353558077`; post-merge engineering/recovery/health-only staging run `46354069746` and frozen-spec run `46354069635` passed. Current local branch `feature/CFG-001-operational-readiness-source` is based on that commit; code checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205` adds source-backed QR/order readiness. PR #14 is open and includes the code checkpoint; hosted checks are pending on the current PR head.
+Latest integrated source on `develop` is `8c0d21bbe2ddd1291d67b453f8056d71e36d7320` after PR #14 merged. PR #14 final head `b5b80f4c4b2051d739ad672bcbbe7f4d84329050` passed exact-head engineering runs `46357844133`/`46357852160` and frozen-spec runs `46357844056`/`46357852048`; post-merge engineering/recovery run `46358446392` and frozen-spec run `46358446323` passed. Current local feature branch `feature/CFG-001-privacy-readiness-source` has source checkpoint `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` and PR #15 is open with hosted checks pending.
 
-The owner designated local Codex as the sole active implementation authority. Codex Cloud remains paused as standby. Profile, preparation-station, reservation-policy, zone/table and employee-permissions readiness sources are integrated; QR/order readiness is under review on PR #14. CFG-001/CFG-002 remain partial.
+The owner designated local Codex as the sole active implementation authority. Codex Cloud remains paused as standby. PR #14 integrated source-backed QR/order readiness; the current PR #15 derives synthetic privacy-lifecycle readiness from existing inventory and retention records. CFG-001/CFG-002 remain partial; application 0.1.0 remains unreleased.
 
 ## Task and module state
 
@@ -33,7 +33,7 @@ The existing Worker `nonna` remains health-only on Preview at https://staging-no
 
 PR #10 exact-head engineering run 46341290727 passed npm ci, audit, browser install, npm run check and npm run ops:recovery:verify; frozen-spec run 46341290775 passed. Post-merge engineering run 46341851030 passed quality, recovery, staging qualification, migration/deploy and immutable URL smoke; frozen-spec run 46341850938 passed.
 
-For revised PR #14 source `e7e516b16d41baf1928540164377eaaa8cd9e205`, the earlier exact-head run `46356011604` on `5f365e0a26d3a98f034c1cd5012f5a5c86a197c6` exposed a 4.45:1 muted-text contrast edge, corrected in the shared text token; the focused local homepage axe test passes and exact-head hosted reruns are pending. For code checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205`, local `npm run typecheck`, targeted ESLint, `npx playwright test tests/e2e/zones.spec.ts --project=chromium` (1 passed), `npm run verify:baseline` (12 documents) and `git diff --check` passed. Full feature-branch `npm run check` is pending hosted CI; no build or full suite was run locally for this slice.
+PR #14 predecessor contrast failure `46356011604` was corrected before merge; exact-head and post-merge checks passed as recorded above. Current PR #15 source `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` reuses `privacy_data_inventory` and `retention_policies` to expose only synthetic readiness. Local typecheck, targeted ESLint, focused Chromium settings E2E (1 passed), and frozen-baseline verification (12 documents) passed; PR #15 hosted checks are pending. No migration was added.
 
 Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four R2 objects restored byte-for-byte, lint, TypeScript and application build. PR #9 hosted qualification also passed 65 unit tests, 46 Playwright tests, and synthetic recovery for 35 migrations, eight hashed backups and four R2 objects. These historical counts are not claimed as new PR #10 runs.
 
@@ -45,6 +45,6 @@ Open gates include approved restaurant facts and publication acceptance, owner/l
 
 ## Exact next local task
 
-After PR #14 checks, continue CFG-001/CFG-002 with the next supported configuration source and its iPad editor workflow. Keep unconfigured categories missing, reuse revisioned settings and persisted domain records, and do not mark milestone 0.10.0 qualified until all acceptance criteria pass.
+After PR #15 checks, continue CFG-001/CFG-002 from another persisted readiness source and the iPad editing workflow. Keep unconfigured values missing; do not mark milestone 0.10.0 qualified until all acceptance criteria pass.
 
 For the full local handover and commands, read docs/handover/CLOUD_TO_LOCAL.md.
