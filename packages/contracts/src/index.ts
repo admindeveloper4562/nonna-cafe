@@ -42,6 +42,8 @@ export {
   ServiceDayCurrentSchema,
   ServiceDayMutationSchema,
   ServiceDayOpenInputSchema,
+  ServiceDayPaperPaymentInputSchema,
+  ServiceDayPaperPaymentResultSchema,
   ServiceDayReconciliationInputSchema,
   ServiceDayReconciliationMethodSchema,
   ServiceDayReconciliationRecordSchema,
@@ -54,7 +56,7 @@ export {
   ServiceDaySchema,
   ServiceDayStatusSchema,
 } from "./service-days";
-export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
+export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayPaperPaymentInput, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
 export {
   GuestServiceRequestInputSchema,
   GuestServiceRequestReceiptSchema,
