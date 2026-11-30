@@ -11,6 +11,7 @@ import {
   PreparationStationsSettingsSchema,
   ReservationPolicySchema,
   RestaurantSettingsDraftInputSchema,
+  RestaurantSettingsVerificationResultSchema,
   RestaurantSettingsSchema,
   RestaurantSettingsWorkflowInputSchema,
   type AdminConfigurationReadiness,
@@ -144,6 +145,60 @@ businessSettingsApi.post("/admin/restaurant-settings/drafts", async (context) =>
   } catch { return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409); }
   context.header("Cache-Control", "no-store");
   return context.json({ id, revision, state: "draft" }, 201);
+});
+
+businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (context) => {
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  const revision = Number(context.req.param("revision"));
+  if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid restaurant settings revision.", 400);
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the restaurant verification request.", body.kind === "large" ? 413 : 400);
+  const parsed = RestaurantSettingsWorkflowInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the restaurant revision.", 422);
+  if (parsed.data.expectedRevision !== revision) return apiFailure(context, "CONFLICT", "Restaurant revision changed. Reload before verifying.", 409);
+  const row = await context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions
+    WHERE setting_key = 'restaurant_profile' AND revision = ? LIMIT 1`).bind(revision)
+    .first<{ id: string; valueJson: string; state: "draft" | "approved" | "published" | "archived" }>();
+  const latest = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'")
+    .first<{ revision: number | null }>();
+  if (!row || row.state !== "draft" || latest?.revision !== revision) {
+    return apiFailure(context, "CONFLICT", "Only the latest draft restaurant settings revision can be verified.", 409);
+  }
+  const settings = parseSettings(row.valueJson);
+  if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "The restaurant revision is invalid and cannot be verified.", 503);
+  if (!isRestaurantProfileConfigured(settings)) return apiFailure(context, "INVALID_REQUEST", "Set the restaurant name and an open or closed status for all seven weekdays before verification.", 422);
+  const previous = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
+    WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.restaurant_profile.verified'
+    ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string }>();
+  if (previous) {
+    context.header("Cache-Control", "no-store");
+    return context.json(RestaurantSettingsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: previous.verifiedAt }));
+  }
+  const now = new Date().toISOString();
+  try {
+    const result = await context.env.DB!.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'settings.restaurant_profile.verified', 'setting', ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'restaurant_profile'
+        AND revision = ? AND state = 'draft'
+        AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'restaurant_profile'))
+        AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = ?
+          AND action = 'settings.restaurant_profile.verified')`)
+      .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now,
+        JSON.stringify({ revision, basis: "owner_review", environment: "synthetic" }), row.id, revision, row.id)
+      .run();
+    if (result.meta.changes !== 1) {
+      const recorded = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
+        WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.restaurant_profile.verified'
+        ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string }>();
+      if (!recorded) return apiFailure(context, "CONFLICT", "Restaurant revision changed. Reload before verifying.", 409);
+      context.header("Cache-Control", "no-store");
+      return context.json(RestaurantSettingsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: recorded.verifiedAt }));
+    }
+  } catch { return apiFailure(context, "CONFLICT", "Restaurant verification could not be recorded.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json(RestaurantSettingsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: now }));
 });
 
 businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (context) => {
@@ -339,7 +394,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
     context.env.DB!.prepare(`SELECT entity_id AS revisionId, MAX(occurred_at) AS verifiedAt FROM audit_events
-      WHERE entity_type = 'setting' AND action = 'settings.preparation_stations.verified' GROUP BY entity_id`)
+      WHERE entity_type = 'setting' AND action IN ('settings.preparation_stations.verified', 'settings.restaurant_profile.verified') GROUP BY entity_id`)
       .all<{ revisionId: string; verifiedAt: string }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));

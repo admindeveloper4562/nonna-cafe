@@ -1,4 +1,4 @@
-import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type RestaurantSettings } from "../../packages/contracts/src";
+import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type RestaurantSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSettings> {
@@ -26,6 +26,13 @@ export async function saveRestaurantSettingsDraft(expectedRevision: number, sett
 export async function transitionRestaurantSettings(revision: number, action: "approve" | "publish", expectedRevision: number, csrf: string) {
   const payload = RestaurantSettingsWorkflowInputSchema.parse({ expectedRevision });
   return request(`/api/v1/admin/restaurant-settings/${revision}/${action}`, undefined, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
+}
+
+export async function verifyRestaurantSettings(revision: number, csrf: string) {
+  const payload = RestaurantSettingsWorkflowInputSchema.parse({ expectedRevision: revision });
+  return request(`/api/v1/admin/restaurant-settings/${revision}/verify`, RestaurantSettingsVerificationResultSchema, {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
   });
 }
