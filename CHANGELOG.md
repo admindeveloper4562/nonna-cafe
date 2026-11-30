@@ -1,13 +1,13 @@
 # Changelog
 
-Document version: 0.2.35
+Document version: 0.2.36
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
 ### CFG-002 revision-scoped verification evidence — 2026-11-30
 
 - Source commit `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c` on `feature/CFG-002-verification-evidence`, based on develop `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`, adds owner-only review evidence for the latest complete preparation-station draft. The persisted audit event is keyed to the exact settings revision; stale revisions are rejected, repeat requests are idempotent, and readiness reads its timestamp. Creating a new draft resets the visible verified state; publishing retains its timestamp. No migration, provider credential, or real business fact was added.
-- Focused verification passed: `npm run typecheck`; targeted ESLint across changed files; `npx vitest run tests/unit/configuration-readiness.test.ts` (1 test); `NO_COLOR=1 npx playwright test --config=.local/cache/playwright-settings-system.config.mjs tests/e2e/settings.spec.ts` (1 Chromium test); and `npm run build`. Full qualification was not repeated. PR #9 is being prepared; exact-head hosted checks are pending.
+- Focused verification passed: `npm run typecheck`; targeted ESLint across changed files; `npx vitest run tests/unit/configuration-readiness.test.ts` (1 test); `NO_COLOR=1 npx playwright test --config=.local/cache/playwright-settings-system.config.mjs tests/e2e/settings.spec.ts` (1 Chromium test); and `npm run build`. Full qualification was not repeated. PR #9 is open. On published snapshot `4e20b57dbb821c1f08811ebd3120d8cbffe46670`, frozen-spec passed and engineering checks were in progress; the documentation update triggers new exact-head checks.
 - PR #8 merged into develop at `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`. Exact-head engineering/frozen-spec runs `46331756043`/`46331756050`, post-merge engineering/staging run `46332270295`, and frozen-spec run `46332270185` passed. The existing health-only `nonna` Preview and staging bindings were reused; migrations 0001–0035 remain applied, no new migration was needed, and production was untouched.
 - CLOUD-001 remains open only for publisher-side confirmation of owner-private visibility and exact published setup/start editor values. Next: CFG-001 — expose opening-hours completeness from the existing revisioned restaurant profile, retain unknown weekdays, and add focused readiness tests using synthetic data. Production remains untouched.
 

@@ -1,6 +1,6 @@
 # Cloud-only engineering protocol
 
-Document version: 0.2.5
+Document version: 0.2.6
 Updated: 2026-11-30
 
 ## Authority
@@ -31,7 +31,7 @@ Record each active claim in the task registry with its task ID, status, Cloud br
 ## Current checkpoint — 2026-11-30
 
 - GitHub `develop` is canonical at `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`; PRs #1–#8 are merged. PR #8 exact-head engineering/frozen-spec runs `46331756043`/`46331756050`, post-merge engineering/staging run `46332270295`, and frozen-spec run `46332270185` passed. EMP-002 and staging migration 0035 are integrated.
-- Active Cloud branch `feature/CFG-002-verification-evidence` is based on that develop SHA. Source commit `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c` adds owner-only, revision-scoped preparation-station verification using existing `audit_events`; stale revisions are rejected and repeat verification is idempotent. TypeScript, targeted ESLint, readiness unit test, Chromium settings workflow and production build passed; no migration was added. PR #9 is being prepared and exact-head hosted checks are pending.
+- Active Cloud branch `feature/CFG-002-verification-evidence` is based on that develop SHA. Source commit `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c` adds owner-only, revision-scoped preparation-station verification using existing `audit_events`; stale revisions are rejected and repeat verification is idempotent. TypeScript, targeted ESLint, readiness unit test, Chromium settings workflow and production build passed; no migration was added. PR #9 is open. At published snapshot `4e20b57dbb821c1f08811ebd3120d8cbffe46670`, frozen-spec passed and engineering checks were in progress; this documentation update triggers new exact-head checks.
 - Develop staging run `46332270295` passed binding checks, migration/deploy and the immutable health 200/application 404 smoke. Staging migrations 0001–0035 are applied with none pending. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Direct `workers.dev` access from the current task is blocked by restricted egress; the successful workflow smoke verifies the live Preview.
 - Current task egress is restricted/enforced; allowlisted npm returned 200, harmless unlisted `example.org` was blocked by proxy CONNECT with HTTP 403, and `gh api user --jq .login` plus `wrangler whoami` authenticated without credential output. Setup/preflight/start and the WebKit workaround remain reproducible; no system packages were installed. Production remains untouched.
 - CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. Keep development moving independently. Production remains prohibited absent candidate-specific owner approval.

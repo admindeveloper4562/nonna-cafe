@@ -6,8 +6,8 @@ Updated: 2026-11-30
 
 - Repository: `admindeveloper4562/nonna-cafe`. Codex Cloud is the sole active development environment; the local Codex CLI is retired as an active agent.
 - Latest integrated `develop`: `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`; PRs #1–#8 are merged. PR #8 exact-head engineering/frozen-spec runs `46331756043`/`46331756050`, post-merge engineering/staging run `46332270295`, and frozen-spec run `46332270185` passed.
-- Current feature branch: `feature/CFG-002-verification-evidence`, based on `develop` `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`. Source commit: `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c`. PR #9 is being prepared; exact-head hosted checks are pending.
-- Registry: version 0.2.34; 97 unique task IDs, 71 complete, 14 in progress and 12 not started. EMP-002 is complete; RMS-01, CFG-001 and CFG-002 remain in progress. Milestone 0.10.0 is not qualified; application 0.1.0 remains unreleased.
+- Current feature branch: `feature/CFG-002-verification-evidence`, based on `develop` `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`. Source commit: `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c`. PR #9 is open; at previously published snapshot `4e20b57dbb821c1f08811ebd3120d8cbffe46670`, frozen-spec passed and engineering checks were in progress. This documentation update triggers a new exact-head run.
+- Registry: version 0.2.35; 97 unique task IDs, 71 complete, 14 in progress and 12 not started. EMP-002 is complete; RMS-01, CFG-001 and CFG-002 remain in progress. Milestone 0.10.0 is not qualified; application 0.1.0 remains unreleased.
 
 ## Implementation
 
