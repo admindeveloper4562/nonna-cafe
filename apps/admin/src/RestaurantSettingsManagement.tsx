@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { AdminRestaurantSettings, AdminSession, RestaurantSettings } from "../../../packages/contracts/src";
-import { getAdminSettings, patchAdminSettings, transitionRestaurantSettings } from "../../../src/client/business-settings-api";
+import { getAdminSettings, patchAdminSettings, transitionRestaurantSettings, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
 
 const weekdays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
@@ -47,12 +47,15 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
     } catch { setError("บันทึกไม่ได้ ตรวจเวลาเปิดปิด ลิงก์ HTTPS และ revision ล่าสุด"); }
     finally { setBusy(false); }
   }
-  async function transition(action: "approve" | "publish") {
+  async function transition(action: "verify" | "approve" | "publish") {
     if (!owner || !data?.latest) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await transitionRestaurantSettings(data.latest.revision, action, data.latest.revision, session.csrfToken);
-      await reload(); setNotice(action === "approve" ? "ตรวจทาน revision แล้ว" : "เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
+      if (action === "verify") await verifyRestaurantSettings(data.latest.revision, session.csrfToken);
+      else await transitionRestaurantSettings(data.latest.revision, action, data.latest.revision, session.csrfToken);
+      await reload();
+      setNotice(action === "verify" ? "ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว"
+        : action === "approve" ? "ตรวจทาน revision แล้ว" : "เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
     } catch { setError("เปลี่ยนสถานะไม่ได้ ตรวจ revision และข้อกำหนดช่องทางแจ้งเตือน"); }
     finally { setBusy(false); }
   }
@@ -91,7 +94,10 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
           {owner && <label><input type="checkbox" checked={form.lineNotificationsEnabled} onChange={(event) => setField("lineNotificationsEnabled", event.target.checked)} />LINE</label>}
         </div><p className="admin-form-warning">อีเมลและ LINE ยังไม่มีผู้ให้บริการที่อนุมัติ จึงเผยแพร่การเปิดใช้ไม่ได้ · ภาษาเยอรมันและจีนยังไม่เปิด</p></fieldset>
         <div className="admin-form-actions"><button className="admin-primary-button" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่าง revision ใหม่"}</button>
-          {owner && data.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
+          {owner && data.latest?.state === "draft" && <>
+            <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ยืนยันข้อมูลร้านและเวลาเปิดบริการ</button>
+            <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>
+          </>}
           {owner && data.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
         </div>
       </form>

@@ -1,10 +1,19 @@
 # Changelog
 
-Document version: 0.2.36
+Document version: 0.2.38
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### CFG-002 revision-scoped verification evidence — 2026-11-30
+### Develop PR #9 integration and CFG-001 candidate — 2026-11-30
+
+- PR #9 merged into develop at `0519c05ef0c59044954d520c6199b33ac61e0ca2` using a merge commit. Exact-head engineering run `46335882581` passed after retry (65 unit tests, 46 Playwright tests, frozen specs, lint, TypeScript, build and recovery); frozen-spec run `46335882578` passed. The initial engineering attempt hit an unrelated analytics rate-limit boundary flake; the retry passed without changing the test or weakening the gate.
+- Develop run `46337179907` passed quality, local synthetic recovery and staging Preview deployment. Staging-only bindings validated, Wrangler reported no migrations to apply, and the immutable smoke passed health HTTP 200 plus application-route HTTP 404. Existing `nonna` Preview URL: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched.
+- Source commit `02a12330b979f6f53469abed7ef8ba9bdb4282c2` includes opening-hours completeness in the existing revisioned profile readiness. Unknown weekdays remain unknown; no restaurant hours or other facts were invented.
+- Source commit `45219835d19a4894460910ac16707d8f1d614641` adds owner-only, revision-scoped profile verification in `audit_events`, with incomplete/stale rejection, idempotent repeats and timestamp retention after publish. No migration was added.
+- Focused checks passed on the combined branch: `npm run typecheck`, targeted ESLint, `npx vitest run tests/unit/configuration-readiness.test.ts` (1 test), `env -u CI npx playwright test --project=chromium tests/e2e/settings.spec.ts` (1 test), `npm run verify:specifications` and `npm run build`. Full qualification was not repeated for the feature branch. PR #10 is being prepared.
+- CLOUD-001 remains open for exact published setup/start editor values. The owner reports private visibility; runtime tooling cannot independently inspect the publisher setting. Next local task after PR #10 integration: connect `zones-tables-dining` readiness to existing synthetic zone/table sources without adding a competing schema; this task is not started in Cloud. Keep staging health-only and production untouched.
+
+### Previous CFG-002 revision-scoped station verification checkpoint — 2026-11-30
 
 - Source commit `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c` on `feature/CFG-002-verification-evidence`, based on develop `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`, adds owner-only review evidence for the latest complete preparation-station draft. The persisted audit event is keyed to the exact settings revision; stale revisions are rejected, repeat requests are idempotent, and readiness reads its timestamp. Creating a new draft resets the visible verified state; publishing retains its timestamp. No migration, provider credential, or real business fact was added.
 - Focused verification passed: `npm run typecheck`; targeted ESLint across changed files; `npx vitest run tests/unit/configuration-readiness.test.ts` (1 test); `NO_COLOR=1 npx playwright test --config=.local/cache/playwright-settings-system.config.mjs tests/e2e/settings.spec.ts` (1 Chromium test); and `npm run build`. Full qualification was not repeated. PR #9 is open. On published snapshot `4e20b57dbb821c1f08811ebd3120d8cbffe46670`, frozen-spec passed and engineering checks were in progress; the documentation update triggers new exact-head checks.
@@ -35,7 +44,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 - At that checkpoint PRs #1–#5 were merged. PR #6 later applied migration 0035 through the guarded staging workflow; the current staging inventory is recorded above.
 - Current outbound policy is restricted/enforced: registry.npmjs.org returned 200, unlisted example.org was blocked with proxy 403, GitHub identity and scoped Cloudflare access verified without printing credentials. CLOUD-001 remains open only for publisher-side confirmation of owner-private visibility and exact setup/start editor values.
 
-### Cloud-only continuation and staging workflow correction
+### Prior cloud-only continuation and staging workflow correction (historical)
 
 - Published the exact EMP-002 session-boundary commits `52e97496367bc24e3669a057c79ec5c14db5d758` and `45086d6e656d1cf2f12c74c6036bcd3a5feb9f20` in the existing PR #4 history; no source reimplementation or force-push was used.
 - Adopted Codex Cloud as the sole active development environment; the prior local/cloud sync protocol now records cloud-only ownership while retaining historical evidence.

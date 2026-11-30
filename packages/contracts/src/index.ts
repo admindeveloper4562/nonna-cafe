@@ -187,6 +187,7 @@ export {
   PreparationStationsDraftInputSchema,
   AdminPreparationStationsSchema,
   PreparationStationsVerificationResultSchema,
+  RestaurantSettingsVerificationResultSchema,
   ConfigurationReadinessStatusSchema,
   EffectiveConfigurationReadinessSchema,
   AdminConfigurationReadinessSchema,
