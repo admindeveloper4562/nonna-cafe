@@ -107,6 +107,6 @@ function requestLabel(type: StaffServiceRequest["type"]) {
 }
 
 function requestStatus(status: StaffServiceRequest["status"], waitingForPolicy: boolean) {
-  if (waitingForPolicy) return "รอยืนยันนโยบาย";
+  if (waitingForPolicy && (status === "requested" || status === "acknowledged")) return "รอยืนยันนโยบาย";
   return ({ requested: "รอตอบรับ", acknowledged: "รับทราบแล้ว", completed: "เสร็จแล้ว", rejected: "ปฏิเสธ" })[status];
 }
