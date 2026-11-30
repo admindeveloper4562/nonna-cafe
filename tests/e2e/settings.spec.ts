@@ -41,6 +41,12 @@ test("configuration readiness reflects employee and permission records without e
     status: "configured", revision: null, lastVerifiedAt: null,
   });
   expect(JSON.stringify(readiness.body)).not.toContain("@nonna.test");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "สถานะการตั้งค่า 15 หมวด" })).toBeVisible();
+  await expect(page.getByText("แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล")).toBeVisible();
 });
 
 test("restaurant settings stay versioned, truthful and development-only", async ({ page }) => {

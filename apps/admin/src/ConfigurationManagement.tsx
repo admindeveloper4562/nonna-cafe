@@ -110,7 +110,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
     <header className="admin-page-heading">
       <p className="admin-kicker">การตั้งค่าระบบ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p>
       <h2>ความพร้อมและสถานีปฏิบัติงาน</h2>
-      <p>สถานะอ่านจาก revision ของหมวดที่เชื่อมแล้ว หมวดอื่นจะแสดงว่ายังไม่ได้กำหนดจนกว่าจะเชื่อมแหล่งข้อมูลที่เหมาะสม ข้อมูลธุรกิจที่ยังไม่ยืนยันจะยังว่าง และหน้านี้ไม่แสดงค่าความลับ</p>
+      <p>สถานะอ่านจากแหล่งข้อมูลที่บันทึกไว้ของแต่ละหมวด หมวดที่ยังไม่เชื่อมจะแสดงว่ายังไม่ได้กำหนด ข้อมูลธุรกิจที่ยังไม่ยืนยันจะยังว่าง และหน้านี้ไม่แสดงค่าความลับ</p>
     </header>
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {notice && <p className="admin-success" role="status">{notice}</p>}
@@ -126,6 +126,8 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               <h3>{categoryLabels[key]}</h3>
               <p className={`admin-configuration-status status-${value.status}`}><span>{statusLabels[value.status]}</span></p>
               {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
+              {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
+              {key === "zones-tables-dining" && <small>สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองสังเคราะห์; การตั้งค่ากิจกรรมยังไม่เชื่อม</small>}
               <small>{value.revision === null ? "ยังไม่มี revision" : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>
             </article>
