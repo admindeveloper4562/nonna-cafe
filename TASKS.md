@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.41
+Document version: 0.2.42
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,7 +32,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.40 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#11 are merged; latest develop is `8c13ec7bcf463a382a800965da4e02e9ca4599cc`. PR #12 is open from `feature/CFG-001-zones-tables-dining-readiness`. The readiness implementation is commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`; test-fixture correction is `b72786f5cc5ac8813ac71af64a88afee69059e0e`. Hosted run `46349259984` exposed a fixture-order assumption in the new test (45 passed, 1 failed); the test now derives its initial expectation from persisted zone/table data. Focused Chromium and targeted ESLint pass locally; hosted rerun is pending. Migrations 0001–0035 remain; this slice adds none. CLOUD-001 remains open for publisher confirmation of exact setup/start editor values. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
+Registry version 0.2.41 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#12 are merged; latest develop is `30d6908feb50086825a56b167ca7db92132fbd0a`. Zone/table readiness is integrated in PR #12 at merge SHA `30d6908`; exact-head engineering/frozen checks passed, and post-merge engineering, recovery and health-only staging smoke passed. The active CFG-001/CFG-002 slice is on `feature/CFG-001-employee-permissions-readiness` at code checkpoint `3790fb6928ec7bfc54dd520b4fd979be75ca1192`: the employees-permissions category reflects active roster and persisted role-permission records while returning no employee details, and the iPad settings view explains source-backed readiness. Focused settings readiness E2E, targeted ESLint and TypeScript pass locally; hosted checks for this newer slice remain pending. Migrations 0001–0035 remain; no migration was added. CLOUD-001 remains open for publisher confirmation of exact setup/start editor values. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
 
 Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness reads active synthetic zone/table records (code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`). The test-fixture correction is local commit `b72786f5cc5ac8813ac71af64a88afee69059e0e`. Broader settings categories and full iPad acceptance remain open; hosted rerun is pending.
 
@@ -50,7 +50,7 @@ Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness reads active synt
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
 - The connected GitHub app verified repository-owner identity and admin/write permission. The authorized foundation PR #1 merged into `develop` with a merge commit; `main` was not changed. New RMS work remains on its own feature branch. Historical path-only references remain documented in BLK-010; no new workstation paths belong in tracked files.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- EMP-002 is complete on develop and staging after PR #6. PRs #7–#10 integrated revisioned station labels, the 15-category readiness view, source-backed reservation-policy readiness, station verification, and business-profile opening-hours completeness plus owner verification. CFG-001/CFG-002 remain partial; remaining CMS categories and broader iPad acceptance remain open. PR #10 exact-head and post-merge CI passed. Staging remains health-only with migrations 0001–0035 applied.
+- EMP-002 is complete on develop and staging after PR #6. PRs #7–#12 integrated revisioned station labels, the 15-category readiness view, source-backed reservation-policy and zone/table readiness, station verification, and business-profile opening-hours completeness plus owner verification. CFG-001/CFG-002 remain partial; broader CMS categories and iPad acceptance remain open. PR #12 exact-head and post-merge checks passed. Staging remains health-only with migrations 0001–0035 applied.
 
 ## Phase 6 release qualification
 

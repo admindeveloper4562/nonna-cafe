@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.40",
+  "registryVersion": "0.2.41",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.10.0",
   "specificationBaseline": "0.1.0",
@@ -2148,7 +2148,8 @@
         "2026-11-30: candidate commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add profile opening-hours completeness and owner-only revision-scoped verification. Unknown weekdays/business facts remain unset; verification uses existing audit_events; no migration. TypeScript, targeted ESLint, one readiness unit test, one Chromium settings E2E, specification verification and build passed. Branch is based on develop 0519c05ef0c59044954d520c6199b33ac61e0ca2; At this prepublication checkpoint, exact-head CI was pending; PR #10 later passed runs 46341290727/46341290775 and merged at b73d00ec57f0a33c9c26968ea0fc15df4d765f89.",
         "2026-11-30: PR #10 final head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head engineering/frozen runs 46341290727/46341290775 and post-merge engineering/frozen runs 46341851030/46341850938 passed. Focused branch checks passed; opening-hours completeness and owner verification reuse existing settings/audit storage with no migration or actual facts. Tasks remain partial; next zone/table readiness task is identified but not started.",
         "2026-11-30: local code commit 4a9388b18fffdb3312fe642227f9b5034c8faeb6 on feature/CFG-001-zones-tables-dining-readiness connects zones-tables-dining readiness to active synthetic zone/table records. Existing settings:read authorization is retained; no aggregate revision, owner approval, migration or business fact is fabricated. TypeScript and targeted ESLint passed; current branch hosted CI is pending.",
-        "2026-11-30: hosted run 46349259984 found a fixture-order test assumption (45 passed, 1 failed): an earlier full-suite test had already persisted a synthetic table. The implementation correctly reported configured. Test correction b72786f5cc5ac8813ac71af64a88afee69059e0e derives the initial expectation from persisted layout data; isolated Chromium and targeted ESLint pass locally. Hosted rerun pending."
+        "2026-11-30: hosted run 46349259984 found a fixture-order test assumption (45 passed, 1 failed): an earlier full-suite test had already persisted a synthetic table. The implementation correctly reported configured. Test correction b72786f5cc5ac8813ac71af64a88afee69059e0e derives the initial expectation from persisted layout data; isolated Chromium and targeted ESLint pass locally. Hosted rerun pending.",
+        "2026-11-30: commits c329e530fde8ff45806137b068b6a21434f0edce and 3790fb6928ec7bfc54dd520b4fd979be75ca1192 on feature/CFG-001-employee-permissions-readiness derive employees-permissions readiness from active employee records and persisted permissions for owner, manager, marketing and staff. The response exposes category state only; the Thai admin view explains source-backed readiness. No migration was added. Chromium settings E2E (2 tests), targeted ESLint and TypeScript passed locally; hosted checks for this branch are pending. Broader categories and iPad acceptance remain incomplete."
       ],
       "verification": {
         "implementation": "partial",
@@ -2157,7 +2158,7 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "The revisioned CMS covers restaurant profile readiness including opening-hours completeness and owner verification; readiness also derives zone/table configuration from active synthetic zone/table records. The full operational category set and editor workflows remain incomplete."
+      "coverageNote": "The revisioned CMS covers business-profile opening-hours readiness and owner verification; persisted readiness also covers synthetic zones/tables and active employee/permission configuration. The full category set and editor workflows remain incomplete."
     },
     {
       "id": "CFG-002",
@@ -2188,7 +2189,8 @@
         "2026-11-30: CFG-001/CFG-002 profile slice commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours readiness and revision-scoped owner verification, reusing existing settings/audit storage without migration. Focused TypeScript, ESLint, readiness unit, Chromium settings E2E, specification verification and build pass. The branch is based on develop 0519c05ef0c59044954d520c6199b33ac61e0ca2; exact-head hosted CI is pending PR #10 publication.",
         "2026-11-30: PR #10 final head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head engineering/frozen runs 46341290727/46341290775 and post-merge engineering/frozen runs 46341851030/46341850938 passed. Focused branch checks passed; opening-hours completeness and owner verification reuse existing settings/audit storage with no migration or actual facts. Tasks remain partial; next zone/table readiness task is identified but not started.",
         "2026-11-30: local code commit 4a9388b18fffdb3312fe642227f9b5034c8faeb6 on feature/CFG-001-zones-tables-dining-readiness connects zones-tables-dining readiness to active synthetic zone/table records. Existing settings:read authorization is retained; no aggregate revision, owner approval, migration or business fact is fabricated. TypeScript and targeted ESLint passed; current branch hosted CI is pending.",
-        "2026-11-30: hosted run 46349259984 found a fixture-order test assumption (45 passed, 1 failed): an earlier full-suite test had already persisted a synthetic table. The implementation correctly reported configured. Test correction b72786f5cc5ac8813ac71af64a88afee69059e0e derives the initial expectation from persisted layout data; isolated Chromium and targeted ESLint pass locally. Hosted rerun pending."
+        "2026-11-30: hosted run 46349259984 found a fixture-order test assumption (45 passed, 1 failed): an earlier full-suite test had already persisted a synthetic table. The implementation correctly reported configured. Test correction b72786f5cc5ac8813ac71af64a88afee69059e0e derives the initial expectation from persisted layout data; isolated Chromium and targeted ESLint pass locally. Hosted rerun pending.",
+        "2026-11-30: commits c329e530fde8ff45806137b068b6a21434f0edce and 3790fb6928ec7bfc54dd520b4fd979be75ca1192 on feature/CFG-001-employee-permissions-readiness derive employees-permissions readiness from active employee records and persisted permissions for owner, manager, marketing and staff. The response exposes category state only; the Thai admin view explains source-backed readiness. No migration was added. Chromium settings E2E (2 tests), targeted ESLint and TypeScript passed locally; hosted checks for this branch are pending. Broader categories and iPad acceptance remain incomplete."
       ],
       "verification": {
         "implementation": "partial",
@@ -2197,7 +2199,7 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "The 15-category readiness view also derives zones-tables-dining status from active synthetic zone/table records. This source signals configured only, not verified or approved; remaining category sources and full CMS/iPad acceptance remain."
+      "coverageNote": "The 15-category readiness view now derives zones/tables and employee-permissions status from persisted sources without exposing employee details. These unversioned sources report configured only, not verified or approved; remaining category sources, provider states and full CMS/iPad acceptance remain."
     },
     {
       "id": "ZONE-001",
@@ -2996,20 +2998,19 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/CFG-001-opening-hours-readiness",
-    "commit": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
-    "tree": "e30c39c2dc5debddbdab047fdeffece2b284cfd5",
+    "branch": "feature/CFG-001-employee-permissions-readiness",
+    "commit": "3790fb6928ec7bfc54dd520b4fd979be75ca1192",
+    "tree": "bacba453daa9f0de8fd21f9428738f492226cceb",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
-    "merged": true,
-    "remoteBase": "0519c05ef0c59044954d520c6199b33ac61e0ca2",
-    "pullRequest": 10,
+    "merged": false,
+    "remoteBase": "30d6908feb50086825a56b167ca7db92132fbd0a",
+    "pullRequest": null,
     "workingTreeDirty": false,
-    "workingTreeNote": "PR #10 feature source and evidence are integrated into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. The remaining handover branch contains documentation-only closeout changes.",
-    "sourceCommit": "45219835d19a4894460910ac16707d8f1d614641",
-    "publishedPrHeadSnapshot": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
-    "mergedDevelopSha": "b73d00ec57f0a33c9c26968ea0fc15df4d765f89"
+    "workingTreeNote": "The code checkpoint is followed by a versioned evidence and handover update on the same feature branch; hosted checks are pending.",
+    "sourceCommit": "3790fb6928ec7bfc54dd520b4fd979be75ca1192",
+    "integratedDevelopSha": "30d6908feb50086825a56b167ca7db92132fbd0a"
   },
   "blockers": [
     {
@@ -3735,9 +3736,9 @@
       "taskId": "CFG-001",
       "status": "in_progress",
       "environment": "LOCAL",
-      "branch": "feature/CFG-001-opening-hours-readiness",
-      "baseDevelopSha": "0519c05ef0c59044954d520c6199b33ac61e0ca2",
-      "assignedCloudAgent": "Local Codex after handover; next slice not started in this task",
+      "branch": "feature/CFG-001-employee-permissions-readiness",
+      "baseDevelopSha": "30d6908feb50086825a56b167ca7db92132fbd0a",
+      "assignedCloudAgent": "Local Codex; Codex Cloud remains standby",
       "affectedModules": [
         "apps/admin",
         "apps/admin/src/ConfigurationManagement.tsx",
@@ -3750,20 +3751,20 @@
         "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
-      "evidence": "PR #10 source head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head and post-merge engineering/frozen-spec runs passed. Profile readiness remains partial; next zone/table readiness task is for local continuation and was not started here.",
+      "latestCommit": "3790fb6928ec7bfc54dd520b4fd979be75ca1192",
+      "evidence": "2026-11-30: commits c329e530fde8ff45806137b068b6a21434f0edce and 3790fb6928ec7bfc54dd520b4fd979be75ca1192 on feature/CFG-001-published-menu-readiness derive employees-permissions readiness from active employee records and persisted permissions for owner, manager, marketing and staff. The response exposes category state only; the Thai admin view explains source-backed readiness. No migration was added. Focused Chromium readiness E2E, targeted ESLint and TypeScript passed locally; hosted checks for this branch are pending. Broader categories and iPad acceptance remain incomplete.",
       "remainingAcceptance": [
-        "Continue incomplete CFG-001/CFG-002 acceptance in local Codex after handover",
-        "Connect zones-tables-dining readiness to existing synthetic zone/table sources using focused API/UI coverage"
+        "Continue the remaining persisted configuration readiness categories and ordinary iPad CMS workflows.",
+        "Verify all applicable states, provider masking and tablet acceptance without inventing business values."
       ]
     },
     {
       "taskId": "CFG-002",
       "status": "in_progress",
       "environment": "LOCAL",
-      "branch": "feature/CFG-001-opening-hours-readiness",
-      "baseDevelopSha": "0519c05ef0c59044954d520c6199b33ac61e0ca2",
-      "assignedCloudAgent": "Local Codex after handover; next slice not started in this task",
+      "branch": "feature/CFG-001-employee-permissions-readiness",
+      "baseDevelopSha": "30d6908feb50086825a56b167ca7db92132fbd0a",
+      "assignedCloudAgent": "Local Codex; Codex Cloud remains standby",
       "affectedModules": [
         "apps/admin",
         "apps/admin/src/ConfigurationManagement.tsx",
@@ -3774,21 +3775,21 @@
         "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
-      "evidence": "PR #10 source head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head and post-merge engineering/frozen-spec runs passed. Profile readiness remains partial; next zone/table readiness task is for local continuation and was not started here.",
+      "latestCommit": "3790fb6928ec7bfc54dd520b4fd979be75ca1192",
+      "evidence": "2026-11-30: commits c329e530fde8ff45806137b068b6a21434f0edce and 3790fb6928ec7bfc54dd520b4fd979be75ca1192 on feature/CFG-001-published-menu-readiness derive employees-permissions readiness from active employee records and persisted permissions for owner, manager, marketing and staff. The response exposes category state only; the Thai admin view explains source-backed readiness. No migration was added. Focused Chromium readiness E2E, targeted ESLint and TypeScript passed locally; hosted checks for this branch are pending. Broader categories and iPad acceptance remain incomplete.",
       "remainingAcceptance": [
-        "Continue incomplete CFG-001/CFG-002 acceptance in local Codex after handover",
-        "Connect zones-tables-dining readiness to existing synthetic zone/table sources using focused API/UI coverage"
+        "Continue the remaining persisted configuration readiness categories and ordinary iPad CMS workflows.",
+        "Verify all applicable states, provider masking and tablet acceptance without inventing business values."
       ]
     }
   ],
   "nextDevelopmentTask": {
     "taskId": "CFG-001",
-    "title": "Connect zones-tables-dining readiness to existing synthetic zone and table sources (local handoff; not started)",
+    "title": "Continue CFG-001/CFG-002 with the next persisted configuration source and required iPad editor workflow",
     "acceptanceNotes": [
-      "Use existing zone/table persistence and API contracts; do not add a competing schema",
-      "Keep unsupplied business facts unset and use synthetic records",
-      "Add focused readiness/API/UI coverage while keeping staging health-only"
+      "Inspect the existing domain source and the applicable v0.2.0 configuration criteria before wiring readiness.",
+      "Reuse the versioned settings and existing persisted records; avoid duplicate schemas.",
+      "Keep unsupplied business facts unset and preserve owner review, role and provider-secret boundaries."
     ]
   },
   "operatingAuthority": {

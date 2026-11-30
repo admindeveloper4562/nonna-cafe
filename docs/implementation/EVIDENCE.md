@@ -1,7 +1,13 @@
 # Verification evidence
 
-Document version: 0.2.39
+Document version: 0.2.40
 Updated: 2026-11-30
+
+## 2026-11-30 — PR #12 integration and employee-readiness continuation
+
+- PR #12 final head `5fe32a8e61f16c658962477413c818044e66a2a6` merged into `develop` at `30d6908feb50086825a56b167ca7db92132fbd0a`. Exact-head engineering/frozen runs `46350263169`/`46350263092` and post-merge engineering/frozen runs `46350890996`/`46350891008` passed. The post-merge engineering workflow passed synthetic recovery and the existing health-only staging Preview smoke; production was untouched.
+- Code commits `c329e530fde8ff45806137b068b6a21434f0edce` and `3790fb6928ec7bfc54dd520b4fd979be75ca1192` on `feature/CFG-001-employee-permissions-readiness` derive `employees-permissions` readiness from active employee records plus persisted permission entries for owner, manager, marketing and staff. It returns only category status, revision `null` and verification timestamp `null`; it does not expose roster or account data. The iPad settings view now describes the underlying persisted sources. No migration was added.
+- After correcting the test viewport to iPad portrait, `npx playwright test tests/e2e/settings.spec.ts --project=chromium` passed 2 tests. Targeted ESLint and `npm run typecheck` passed. The complete `npm run check` has not been run for this new feature head; hosted checks are pending. CFG-001/CFG-002 and milestone 0.10.0 remain partial/unqualified.
 
 ## 2026-11-30 — Zone/table configuration readiness slice
 
