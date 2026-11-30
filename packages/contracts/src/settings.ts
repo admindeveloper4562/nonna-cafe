@@ -64,14 +64,14 @@ export const AdminSettingsPatchInputSchema = z.object({
   openingHours: RestaurantSettingsSchema.shape.openingHours.optional(),
   socialLinks: RestaurantSettingsSchema.shape.socialLinks.optional(),
   enabledLanguages: RestaurantSettingsSchema.shape.enabledLanguages.optional(),
-  orderingDeviceLimit: RestaurantSettingsSchema.shape.orderingDeviceLimit.optional(),
+  orderingDeviceLimit: RestaurantSettingsSchema.shape.orderingDeviceLimit.removeDefault().optional(),
   reservationRequestsEnabled: RestaurantSettingsSchema.shape.reservationRequestsEnabled.optional(),
   emailNotificationsEnabled: RestaurantSettingsSchema.shape.emailNotificationsEnabled.optional(),
   lineNotificationsEnabled: RestaurantSettingsSchema.shape.lineNotificationsEnabled.optional(),
   privacyContact: RestaurantSettingsSchema.shape.privacyContact.optional(),
   privacyNoticeUrl: RestaurantSettingsSchema.shape.privacyNoticeUrl.optional(),
-  icePolicy: RestaurantSettingsSchema.shape.icePolicy.optional(),
-  takeawayPackagingPolicy: RestaurantSettingsSchema.shape.takeawayPackagingPolicy.optional(),
+  icePolicy: RestaurantSettingsSchema.shape.icePolicy.removeDefault().optional(),
+  takeawayPackagingPolicy: RestaurantSettingsSchema.shape.takeawayPackagingPolicy.removeDefault().optional(),
 }).strict().superRefine((value, context) => {
   if (Object.keys(value).length === 1) context.addIssue({ code: "custom", message: "Provide at least one setting to update." });
 });

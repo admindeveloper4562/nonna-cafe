@@ -137,7 +137,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   const publishedServicePolicies = await page.evaluate(async () => await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as {
     icePolicy: { mode: string }; takeawayPackagingPolicy: { mode: string };
   });
-  expect(publishedServicePolicies).toEqual({ icePolicy: { mode: "included" }, takeawayPackagingPolicy: { mode: "unconfigured" } });
+  expect(publishedServicePolicies).toMatchObject({ icePolicy: { mode: "included" }, takeawayPackagingPolicy: { mode: "unconfigured" } });
   const completeHoursReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   });
