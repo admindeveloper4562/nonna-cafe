@@ -191,8 +191,15 @@ export {
   ContentBlockSchema,
 } from "./public";
 export type { ApiLocale, ContentBlock, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
-export { GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema } from "./orders";
-export type { GuestCurrentOrders, GuestOrderInput, GuestOrderReceipt } from "./orders";
+export {
+  GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema,
+  GuestOrderEditInputSchema, GuestOrderCancelInputSchema, ManagerOrderCorrectionInputSchema,
+  OrderChangeResultSchema,
+} from "./orders";
+export type {
+  GuestCurrentOrders, GuestOrderInput, GuestOrderReceipt, GuestOrderEditInput, GuestOrderCancelInput,
+  ManagerOrderCorrectionInput, OrderChangeResult,
+} from "./orders";
 export {
   KitchenQueueSchema,
   KitchenTransitionInputSchema,
