@@ -203,6 +203,15 @@ zoneLayoutApi.post("/staff/dining-sessions/:id/close", async (context) => {
   if (financial?.hasOrders && financial.billStatus !== "settled") {
     return apiFailure(context, "CONFLICT", "Settle the shared bill before recording guest departure.", 409);
   }
+  const unresolvedServiceRequest = await access.db.prepare(`SELECT request_type AS type, pricing_state AS pricingState
+    FROM service_requests WHERE session_id = ? AND is_synthetic = 1 AND status IN ('requested', 'acknowledged')
+    ORDER BY created_at, id LIMIT 1`).bind(id).first<{ type: string; pricingState: string }>();
+  if (unresolvedServiceRequest) {
+    const message = unresolvedServiceRequest.pricingState === "awaiting_policy"
+      ? "A table service request is still unresolved. Its policy is not configured; staff must reject it with a reason or resolve an approved policy before guest departure."
+      : "Resolve all active table service requests before recording guest departure.";
+    return apiFailure(context, "CONFLICT", message, 409);
+  }
   const allocations = await access.db.prepare(`SELECT allocation.table_id AS tableId, table_row.revision,
       table_row.operational_status AS status
     FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
@@ -216,7 +225,9 @@ zoneLayoutApi.post("/staff/dining-sessions/:id/close", async (context) => {
   const now = new Date().toISOString();
   const statements = [
     access.db.prepare(`UPDATE dining_sessions SET status = 'closed', closed_by = ?, closed_at = ?, revision = revision + 1, last_operation_id = ?
-      WHERE id = ? AND status = 'active' AND is_synthetic = 1 AND revision = ? AND last_operation_id = ?`)
+      WHERE id = ? AND status = 'active' AND is_synthetic = 1 AND revision = ? AND last_operation_id = ?
+        AND NOT EXISTS (SELECT 1 FROM service_requests request WHERE request.session_id = dining_sessions.id
+          AND request.is_synthetic = 1 AND request.status IN ('requested', 'acknowledged'))`)
       .bind(access.actor.user.id, now, operationId, id, input.expectedRevision, session.lastOperationId),
     access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
       SELECT ?, ?, 'dining_session.closed', 'dining_session', ?, ?, ?, ? WHERE EXISTS (
