@@ -19,6 +19,7 @@ export const ServiceDayCloseBlockersSchema = z.object({
   activeSessions: z.number().int().nonnegative(),
   unsettledBills: z.number().int().nonnegative(),
   pendingPaymentVerifications: z.number().int().nonnegative(),
+  financialReconciliationIssues: z.number().int().nonnegative(),
 });
 
 export const ServiceDayCurrentSchema = z.object({

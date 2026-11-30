@@ -39,14 +39,14 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
 
   const day = snapshot?.serviceDay ?? null;
   const blockers = snapshot?.blockers;
-  const blocked = Boolean(blockers && (blockers.activeSessions || blockers.unsettledBills || blockers.pendingPaymentVerifications));
+  const blocked = Boolean(blockers && (blockers.activeSessions || blockers.unsettledBills || blockers.pendingPaymentVerifications || blockers.financialReconciliationIssues));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const canOpen = !day || (day.status === "closed" && day.businessDate < today);
 
   return <section className="staff-service-day" aria-labelledby="service-day-title">
     <header className="staff-heading"><div><p className="staff-eyebrow">SERVICE DAY · LOCAL SYNTHETIC</p><h1 id="service-day-title">วันบริการ</h1></div>
       <button className="staff-button staff-button--quiet" type="button" disabled={loading || busy} onClick={() => void refresh()}>โหลดข้อมูลล่าสุด</button></header>
-    <p className="staff-service-day__note">วันธุรกิจใช้เวลา Asia/Bangkok · การปิดวันจะรอให้รอบโต๊ะ ใบแจ้งยอด และการตรวจชำระที่ค้างเสร็จก่อน</p>
+    <p className="staff-service-day__note">วันธุรกิจใช้เวลา Asia/Bangkok · การปิดวันจะรอให้รอบโต๊ะ ใบแจ้งยอด การตรวจชำระ และการตรวจความสอดคล้องของยอดเสร็จก่อน</p>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {notice && <p className="staff-success" role="status">{notice}</p>}
     {loading ? <p role="status">กำลังโหลดสถานะวันบริการ…</p> : <div className="staff-service-day__card">
@@ -58,7 +58,7 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
       {canOpen && <button className="staff-button" type="button" disabled={busy} onClick={() => void run(() => openServiceDay(session.csrfToken), "เปิดวันบริการตามวันที่ธุรกิจในกรุงเทพฯ แล้ว")}>เปิดวันบริการวันนี้</button>}
       {day?.status === "closed" && day.businessDate === today && <p role="status">วันบริการของวันนี้ปิดแล้ว</p>}
       {blockers && <div className="staff-service-day__blockers" aria-label="รายการที่ต้องจัดการก่อนปิดวัน">
-        <h3>ก่อนปิดวัน</h3><ul><li>รอบโต๊ะที่ยังเปิด: {blockers.activeSessions}</li><li>ใบแจ้งยอดที่ยังไม่ชำระ: {blockers.unsettledBills}</li><li>รายการชำระที่รอตรวจ: {blockers.pendingPaymentVerifications}</li></ul>
+        <h3>ก่อนปิดวัน</h3><ul><li>รอบโต๊ะที่ยังเปิด: {blockers.activeSessions}</li><li>ใบแจ้งยอดที่ยังไม่ชำระ: {blockers.unsettledBills}</li><li>รายการชำระที่รอตรวจ: {blockers.pendingPaymentVerifications}</li><li>ยอดที่ต้องตรวจสอบความสอดคล้อง: {blockers.financialReconciliationIssues}</li></ul>
       </div>}
     </div>}
   </section>;

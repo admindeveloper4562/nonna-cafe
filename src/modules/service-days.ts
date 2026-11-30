@@ -133,29 +133,50 @@ export function bangkokServiceDate(value: string) {
   return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
 }
 
-async function getCloseBlockers(db: D1Database) {
-  const [sessions, bills, payments] = await Promise.all([
+export async function getCloseBlockers(db: D1Database) {
+  const [sessions, bills, payments, paymentAllocationIssues, settledBillIssues] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS count FROM dining_sessions WHERE is_synthetic = 1 AND status = 'active'").first<CountRow>(),
     db.prepare("SELECT COUNT(*) AS count FROM bills WHERE is_synthetic = 1 AND status <> 'settled'").first<CountRow>(),
     db.prepare(`SELECT COUNT(*) AS count FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
       WHERE bill.is_synthetic = 1 AND payment.status = 'pending'`).first<CountRow>(),
+    db.prepare(`SELECT COUNT(*) AS count FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
+      WHERE bill.is_synthetic = 1 AND payment.status = 'verified'
+        AND payment.received_amount_satang - payment.change_satang <> COALESCE((
+          SELECT SUM(allocation.amount_satang + allocation.tip_satang)
+          FROM bill_payment_allocations allocation WHERE allocation.payment_id = payment.id
+        ), 0)`).first<CountRow>(),
+    db.prepare(`SELECT COUNT(*) AS count FROM bills bill
+      WHERE bill.is_synthetic = 1 AND bill.status = 'settled' AND (
+        bill.total_satang <> COALESCE((
+          SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
+          JOIN bill_payments payment ON payment.id = allocation.payment_id
+          WHERE payment.bill_id = bill.id AND payment.status = 'verified'
+        ), 0)
+        OR COALESCE((SELECT tip.amount_satang FROM bill_tips tip WHERE tip.bill_id = bill.id), -1) <> COALESCE((
+          SELECT SUM(allocation.tip_satang) FROM bill_payment_allocations allocation
+          JOIN bill_payments payment ON payment.id = allocation.payment_id
+          WHERE payment.bill_id = bill.id AND payment.status = 'verified'
+        ), 0)
+      )`).first<CountRow>(),
   ]);
   return {
     activeSessions: Number(sessions?.count ?? 0),
     unsettledBills: Number(bills?.count ?? 0),
     pendingPaymentVerifications: Number(payments?.count ?? 0),
+    financialReconciliationIssues: Number(paymentAllocationIssues?.count ?? 0) + Number(settledBillIssues?.count ?? 0),
   };
 }
 
-function hasBlockers(blockers: { activeSessions: number; unsettledBills: number; pendingPaymentVerifications: number }) {
-  return blockers.activeSessions > 0 || blockers.unsettledBills > 0 || blockers.pendingPaymentVerifications > 0;
+function hasBlockers(blockers: { activeSessions: number; unsettledBills: number; pendingPaymentVerifications: number; financialReconciliationIssues: number }) {
+  return blockers.activeSessions > 0 || blockers.unsettledBills > 0 || blockers.pendingPaymentVerifications > 0 || blockers.financialReconciliationIssues > 0;
 }
 
-function closeBlocked(context: RequestContext, blockers: { activeSessions: number; unsettledBills: number; pendingPaymentVerifications: number }) {
+function closeBlocked(context: RequestContext, blockers: { activeSessions: number; unsettledBills: number; pendingPaymentVerifications: number; financialReconciliationIssues: number }) {
   const details: Record<string, string[]> = {};
   if (blockers.activeSessions) details.activeSessions = [`${blockers.activeSessions} dining session(s) remain open.`];
   if (blockers.unsettledBills) details.unsettledBills = [`${blockers.unsettledBills} bill(s) remain unsettled.`];
   if (blockers.pendingPaymentVerifications) details.pendingPaymentVerifications = [`${blockers.pendingPaymentVerifications} payment(s) await verification.`];
+  if (blockers.financialReconciliationIssues) details.financialReconciliationIssues = [`${blockers.financialReconciliationIssues} verified payment or settled bill record(s) do not reconcile to their allocations.`];
   return apiFailure(context, "CONFLICT", "Resolve the listed service and settlement checks before closing.", 409, details);
 }
 
