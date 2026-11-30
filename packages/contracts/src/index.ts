@@ -250,6 +250,19 @@ export {
 } from "./reservations";
 export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
 export {
+  PrivateEventCreateInputSchema,
+  PrivateEventListSchema,
+  PrivateEventPreorderApprovalInputSchema,
+  PrivateEventPreorderLineInputSchema,
+  PrivateEventPreorderLineSchema,
+  PrivateEventPreordersDraftInputSchema,
+  PrivateEventPreordersSchema,
+  PrivateEventPreorderStatusSchema,
+  PrivateEventStatusSchema,
+  PrivateEventSchema,
+} from "./private-events";
+export type { PrivateEvent, PrivateEventPreorderLine } from "./private-events";
+export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,
   AdminFeedbackEntrySchema,

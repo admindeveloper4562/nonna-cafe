@@ -29,6 +29,7 @@ import { billingApi } from "./modules/billing";
 import { paymentEvidenceApi } from "./modules/payment-evidence";
 import { serviceDaysApi } from "./modules/service-days";
 import { serviceRequestsApi } from "./modules/service-requests";
+import { privateEventsApi } from "./modules/private-events";
 import { rmsNotificationApi } from "./modules/rms-notifications";
 
 type WorkerVariables = { requestId: string };
@@ -103,6 +104,7 @@ app.route("/api/v1", paymentEvidenceApi);
 app.route("/api/v1", billingApi);
 app.route("/api/v1", serviceDaysApi);
 app.route("/api/v1", serviceRequestsApi);
+app.route("/api/v1", privateEventsApi);
 app.route("/api/v1", rmsNotificationApi);
 
 app.get("/media/*", async (context) => {
