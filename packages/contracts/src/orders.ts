@@ -29,6 +29,26 @@ export const ManagerOrderCorrectionInputSchema = GuestOrderEditInputSchema.exten
   reason: z.string().trim().min(1).max(300),
 }).strict();
 
+export const ManagerOrderCorrectionContextSchema = z.object({
+  orderId: z.string().uuid(),
+  revision: z.number().int().positive(),
+  status: z.enum(["submitted", "accepted", "preparing", "partially_ready", "ready", "delivered"]),
+  locale: ApiLocaleSchema,
+  items: z.array(z.object({
+    itemId: z.string().min(1).max(80),
+    name: z.string().min(1),
+    quantity: z.number().int().positive(),
+    unitPriceSatang: z.number().int().nonnegative(),
+    lineTotalSatang: z.number().int().nonnegative(),
+    specialInstructions: z.string(),
+    takeaway: z.boolean(),
+    status: z.enum(["submitted", "accepted", "preparing", "ready", "delivered"]),
+  }).strict()).min(1).max(30),
+  totalSatang: z.number().int().nonnegative(),
+  currency: z.literal("THB"),
+  synthetic: z.literal(true),
+}).strict();
+
 export const OrderChangeResultSchema = z.object({
   id: z.string().uuid(),
   orderId: z.string().uuid(),
@@ -79,4 +99,5 @@ export type GuestCurrentOrders = z.infer<typeof GuestCurrentOrdersSchema>;
 export type GuestOrderEditInput = z.infer<typeof GuestOrderEditInputSchema>;
 export type GuestOrderCancelInput = z.infer<typeof GuestOrderCancelInputSchema>;
 export type ManagerOrderCorrectionInput = z.infer<typeof ManagerOrderCorrectionInputSchema>;
+export type ManagerOrderCorrectionContext = z.infer<typeof ManagerOrderCorrectionContextSchema>;
 export type OrderChangeResult = z.infer<typeof OrderChangeResultSchema>;

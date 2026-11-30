@@ -1,0 +1,85 @@
+.staff-order-correction {
+  margin-block: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid rgb(38 59 42 / 18%);
+  border-inline-start: 4px solid #263b2a;
+  border-radius: 0.75rem;
+  background: #f4eddf;
+  color: #263b2a;
+}
+
+.staff-order-correction > header,
+.staff-order-correction__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.staff-order-correction > form > label,
+.staff-order-correction__line > label:not(:first-child) {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.staff-order-correction fieldset {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1rem;
+  padding: 0.75rem;
+  border: 1px solid rgb(38 59 42 / 22%);
+  border-radius: 0.5rem;
+}
+
+.staff-order-correction__line {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1.5fr) minmax(5rem, 0.4fr) minmax(12rem, 1fr) minmax(6rem, 0.4fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid rgb(38 59 42 / 12%);
+}
+
+.staff-order-correction__line > label:first-child,
+.staff-order-correction__line > label:last-child,
+.staff-order-correction__confirmation {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.staff-order-correction__line small {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.staff-order-correction input:not([type="checkbox"]),
+.staff-order-correction textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem;
+  border: 1px solid #82934e;
+  border-radius: 0.35rem;
+  background: #fffdf8;
+  color: #263b2a;
+  font: inherit;
+}
+
+.staff-order-correction input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #263b2a;
+}
+
+.staff-order-correction__actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-block: 1rem;
+}
+
+@media (max-width: 760px) {
+  .staff-order-correction__line { grid-template-columns: 1fr 1fr; }
+  .staff-order-correction__line > label:first-child,
+  .staff-order-correction__line > label:nth-child(3) { grid-column: 1 / -1; }
+}
+/* Generated using AppDeploy UI skill */

@@ -12,6 +12,7 @@ import {
   type KitchenStationOperations,
   type PreparationStationsSettings,
 } from "../../../packages/contracts/src";
+import { ManagerOrderCorrection } from "./ManagerOrderCorrection";
 
 type Action = "accept" | "start" | "ready" | "reject" | "delivered";
 
@@ -31,6 +32,8 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const [availabilityBusyId, setAvailabilityBusyId] = useState("");
   const canPauseStation = session.capabilities.includes("*") || session.capabilities.includes("settings:write");
   const canManageAvailability = session.capabilities.includes("*") || session.capabilities.includes(isBeverage ? "beverage:write" : "kitchen:write");
+  const canCorrectOrders = !isBeverage && session.user.role === "manager" && session.capabilities.includes("kitchen:write");
+  const [correctingOrderId, setCorrectingOrderId] = useState("");
   const stationLabel = stationSettings?.stations.find((entry) => entry.key === station)?.displayNameTh
     ?? (isBeverage ? "คิวเตรียมเครื่องดื่ม" : "คิวครัวอาหาร");
 
@@ -54,7 +57,10 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     finally { setLoading(false); }
   }, [queuePath]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void reload(), 0);
+    return () => window.clearTimeout(timer);
+  }, [reload]);
 
   async function transition(item: KitchenQueueItem, action: Action) {
     if (action === "reject" && !reason.trim()) { setError("ระบุเหตุผลก่อนปฏิเสธรายการ"); return; }
@@ -112,6 +118,9 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{stationLabel}</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button></div>
     <p className="staff-kitchen__note">ข้อมูลสังเคราะห์สำหรับทดสอบ · ระบบไม่แสดงการเตรียมอาหารหรือส่งออเดอร์ให้ร้านจริง</p>
     {error && <p className="staff-error" role="alert">{error}</p>}{notice && <p className="staff-notice" role="status">{notice}</p>}
+    {correctingOrderId && <ManagerOrderCorrection orderId={correctingOrderId} session={session}
+      onCancel={() => setCorrectingOrderId("")}
+      onSaved={() => { setCorrectingOrderId(""); setNotice("บันทึกการแก้ไขแล้ว · โหลดคิวล่าสุดแล้ว"); void reload(); }} />}
     {operations && <section className="staff-kitchen__operations" aria-label="การรับออเดอร์ของสถานี">
       <div><h2>สถานะการรับออเดอร์</h2><p>{operations.paused ? "พักรับออเดอร์ใหม่ · รายการที่รับแล้วในคิวยังคงดำเนินต่อได้" : "เปิดรับออเดอร์ใหม่"}</p></div>
       {canPauseStation && <button className={`staff-button${operations.paused ? "" : " staff-button--quiet"}`} disabled={stationBusy} type="button" onClick={() => void setStationPaused(!operations.paused)}>
@@ -127,7 +136,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       </div>
     </section>}
     {loading ? <p className="staff-empty" role="status">กำลังโหลดคิว…</p> : items.length ? <div className="staff-kitchen__grid">
-      {items.map((item) => <article className="staff-kitchen__card" key={item.id}>
+      {items.map((item, index) => <article className="staff-kitchen__card" key={item.id}>
         <header><div><p className="staff-eyebrow">{item.tableDisplay} · {item.zoneNames}</p><h2>{item.itemName}</h2></div><span className={`staff-kitchen__status staff-kitchen__status--${item.status}`}>{kitchenStatus(item.status)}</span></header>
         <p className="staff-kitchen__quantity">× {item.quantity}{item.takeaway ? " · นำกลับ" : ""}</p>
         {item.specialInstructions && <p className="staff-kitchen__instructions"><b>คำขอเพิ่มเติม</b><br />{item.specialInstructions}</p>}
@@ -141,6 +150,8 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
           {(item.status === "submitted" || item.status === "accepted") && (rejectingId === item.id
             ? <button className="staff-button staff-button--danger" disabled={busyId === item.id} type="button" onClick={() => void transition(item, "reject")}>ยืนยันปฏิเสธ</button>
             : <button className="staff-button staff-button--quiet" disabled={busyId === item.id} type="button" onClick={() => { setError(""); setRejectingId(item.id); setReason(""); }}>ปฏิเสธรายการ</button>)}
+          {canCorrectOrders && items.findIndex((candidate) => candidate.orderId === item.orderId) === index
+            && <button className="staff-button staff-button--quiet" type="button" onClick={() => setCorrectingOrderId(item.orderId)}>แก้ไขคำสั่งโดยผู้จัดการ</button>}
         </div>
       </article>)}
     </div> : <div className="staff-empty"><h2>ไม่มีรายการในคิวครัว</h2><p>รายการอาหารที่สั่งจากโต๊ะปัจจุบันจะแสดงที่นี่</p></div>}

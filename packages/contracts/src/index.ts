@@ -194,11 +194,12 @@ export type { ApiLocale, ContentBlock, PublicExperiencesResponse, PublicMenuItem
 export {
   GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema,
   GuestOrderEditInputSchema, GuestOrderCancelInputSchema, ManagerOrderCorrectionInputSchema,
+  ManagerOrderCorrectionContextSchema,
   OrderChangeResultSchema,
 } from "./orders";
 export type {
   GuestCurrentOrders, GuestOrderInput, GuestOrderReceipt, GuestOrderEditInput, GuestOrderCancelInput,
-  ManagerOrderCorrectionInput, OrderChangeResult,
+  ManagerOrderCorrectionInput, ManagerOrderCorrectionContext, OrderChangeResult,
 } from "./orders";
 export {
   KitchenQueueSchema,

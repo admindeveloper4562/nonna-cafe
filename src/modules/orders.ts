@@ -6,6 +6,7 @@ import {
   GuestOrderInputSchema,
   GuestOrderReceiptSchema,
   ManagerOrderCorrectionInputSchema,
+  ManagerOrderCorrectionContextSchema,
   OrderChangeResultSchema,
 } from "../../packages/contracts/src";
 import { activeGuestSession } from "./guest-ordering";
@@ -170,6 +171,41 @@ guestOrdersApi.post("/public/orders/:orderId/cancel", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Reload the shared order before cancelling it.", 422,
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "order", [issue.message]])));
   return cancelCustomerOrder(context, access.db, context.req.param("orderId"), access.sessionId, parsed.data.expectedRevision, key);
+});
+
+guestOrdersApi.get("/staff/orders/:orderId/correction-context", async (context) => {
+  context.header("Cache-Control", "no-store");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The local order correction workspace is unavailable.", 404);
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local staff workspace.", 401);
+  if (actor.user.role !== "manager" || !hasCapability(actor, "kitchen:write")) {
+    return apiFailure(context, "FORBIDDEN", "Only a manager can review an order correction.", 403);
+  }
+
+  const orderId = context.req.param("orderId");
+  const source = await getOrderForChange(context.env.DB, orderId, null);
+  if (!source) return apiFailure(context, "NOT_FOUND", "The order is not available.", 404);
+  const eligibility = await checkOrderChange(context.env.DB, source, source.revision, "manager_correction");
+  if (eligibility) return apiFailure(context, "CONFLICT", eligibility, 409);
+  const lines = await context.env.DB.prepare(`SELECT menu_item_id AS itemId, item_name_snapshot AS name,
+      quantity, unit_price_satang AS unitPriceSatang, line_total_satang AS lineTotalSatang,
+      special_instructions AS specialInstructions, takeaway, status
+    FROM order_items WHERE order_id = ? AND is_synthetic = 1
+      AND status IN ('submitted', 'accepted', 'preparing', 'ready', 'delivered')
+    ORDER BY created_at, id LIMIT 30`).bind(source.id).all<CorrectionLineRow>();
+  const items = lines.results.map((line) => ({ ...line, takeaway: Boolean(line.takeaway) }));
+  const totalSatang = items.reduce((total, line) => total + line.lineTotalSatang, 0);
+  if (!Number.isSafeInteger(totalSatang)) return apiFailure(context, "SERVICE_UNAVAILABLE", "The order total could not be verified.", 503);
+  try {
+    context.header("Cache-Control", "no-store");
+    return context.json(ManagerOrderCorrectionContextSchema.parse({
+      orderId: source.id, revision: source.revision, status: source.status, locale: source.locale,
+      items, totalSatang, currency: "THB", synthetic: true,
+    }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The order correction context could not be verified.", 503);
+  }
 });
 
 guestOrdersApi.post("/staff/orders/:orderId/correction", async (context) => {
@@ -416,6 +452,10 @@ type OrderRow = { id: string; requestHash: string; totalSatang: number; lineCoun
 type OrderLineRow = {
   orderId: string; createdAt: string; revision: number; status: string; canChange: number; menuItemId: string;
   name: string; quantity: number; lineTotalSatang: number; specialInstructions: string; takeaway: number;
+};
+type CorrectionLineRow = {
+  itemId: string; name: string; quantity: number; unitPriceSatang: number; lineTotalSatang: number;
+  specialInstructions: string; takeaway: number; status: "submitted" | "accepted" | "preparing" | "ready" | "delivered";
 };
 type OrderChangeSourceRow = {
   id: string; sessionId: string; guestDeviceSessionId: string; status: string; revision: number; totalSatang: number; locale: "th-TH" | "en";
