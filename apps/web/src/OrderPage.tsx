@@ -3,13 +3,15 @@ import type { PublicMenuItem, PublicMenuResponse } from "../../../packages/contr
 import { ResponsivePhoto } from "../../../packages/ui/src";
 import type { Locale } from "../../../packages/i18n/src";
 import { fetchPublicMenu } from "../../../src/client/public-api";
-import { getGuestCurrentOrders, GuestOrderError, GuestTableError, resolveGuestTableQr, submitGuestOrder } from "../../../src/client/guest-ordering-api";
+import { cancelGuestOrder, editGuestOrder, getGuestCurrentOrders, GuestOrderError, GuestTableError, resolveGuestTableQr, submitGuestOrder } from "../../../src/client/guest-ordering-api";
 import type { GuestCurrentOrders, GuestServiceRequests, GuestTableResolution } from "../../../packages/contracts/src";
 import { getGuestServiceRequests, ServiceRequestError, submitGuestServiceRequest } from "../../../src/client/service-requests-api";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 const photos = new Map(publicMediaAssets.map((asset) => [asset.id, asset]));
 type CartLine = { item: PublicMenuItem; quantity: number; specialInstructions: string; takeaway: boolean };
+type GuestOrderSummary = GuestCurrentOrders["orders"][number];
+type OrderEditDraftLine = { itemId: string; name: string; quantity: number; specialInstructions: string; takeaway: boolean };
 
 export function OrderPage({ locator, locale }: { locator: string; locale: Locale }) {
   const thai = locale === "th";
@@ -33,6 +35,11 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   const [serviceNotice, setServiceNotice] = useState("");
   const pendingKey = useRef<string | null>(null);
   const pendingServiceKeys = useRef(new Map<string, string>());
+  const pendingChangeKey = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState("");
+  const [editDraft, setEditDraft] = useState<OrderEditDraftLine[]>([]);
+  const [newEditItemId, setNewEditItemId] = useState("");
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -104,6 +111,67 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     } finally { setServiceBusy(null); }
   }
 
+  function orderChangeKey(fingerprint: string) {
+    if (pendingChangeKey.current?.fingerprint !== fingerprint) pendingChangeKey.current = { fingerprint, key: crypto.randomUUID() };
+    return pendingChangeKey.current.key;
+  }
+
+  function beginOrderEdit(order: GuestOrderSummary) {
+    if (!order.canChange || busy) return;
+    setEditingOrderId(order.orderId);
+    setEditDraft(order.items.map((line) => ({ itemId: line.menuItemId, name: line.name, quantity: line.quantity,
+      specialInstructions: line.specialInstructions, takeaway: line.takeaway })));
+    setNewEditItemId(""); setConfirmCancelOrderId(""); setNotice(""); setError("");
+  }
+
+  async function refreshOrders() {
+    try { setOrders(await getGuestCurrentOrders()); }
+    catch { setError(thai ? "โหลดรายการร่วมไม่ได้ โปรดลองโหลดหน้าอีกครั้ง" : "The shared order could not be refreshed. Reload this page."); }
+  }
+
+  async function saveOrderEdit(order: GuestOrderSummary) {
+    if (busy || !order.canChange || editDraft.length === 0) return;
+    const items = editDraft.map(({ itemId, quantity, specialInstructions, takeaway }) => ({ itemId, quantity, specialInstructions, takeaway }));
+    const fingerprint = JSON.stringify({ operation: "edit", orderId: order.orderId, expectedRevision: order.revision, items });
+    setBusy(true); setNotice(""); setError("");
+    try {
+      const result = await editGuestOrder(order.orderId, { expectedRevision: order.revision, items }, orderChangeKey(fingerprint));
+      pendingChangeKey.current = null;
+      setEditingOrderId(""); setEditDraft([]); setNewEditItemId("");
+      setNotice(thai ? `บันทึกการแก้ไขแล้ว · ${formatPrice(result.totalSatang, locale)}` : `Order updated · ${formatPrice(result.totalSatang, locale)}`);
+      await refreshOrders();
+    } catch (reason) {
+      if (reason instanceof GuestOrderError && reason.status === 409) {
+        pendingChangeKey.current = null;
+        setError(thai ? "รายการหรือสถานะการเตรียมเปลี่ยนแล้ว กำลังโหลดรายการล่าสุด" : "The order or preparation status changed. Loading the latest order.");
+        await refreshOrders();
+      } else setError(reason instanceof GuestOrderError && reason.status === 404
+        ? (thai ? "เซสชันโต๊ะสิ้นสุดแล้ว โปรดติดต่อพนักงาน" : "This table session has ended. Please ask a staff member for help.")
+        : (thai ? "บันทึกการแก้ไขไม่ได้ โปรดลองอีกครั้ง" : "The order change could not be saved. Please retry."));
+    } finally { setBusy(false); }
+  }
+
+  async function cancelOrder(order: GuestOrderSummary) {
+    if (busy || !order.canChange) return;
+    const fingerprint = JSON.stringify({ operation: "cancel", orderId: order.orderId, expectedRevision: order.revision });
+    setBusy(true); setNotice(""); setError("");
+    try {
+      await cancelGuestOrder(order.orderId, { expectedRevision: order.revision }, orderChangeKey(fingerprint));
+      pendingChangeKey.current = null;
+      setConfirmCancelOrderId(""); setEditingOrderId(""); setEditDraft([]);
+      setNotice(thai ? "ยกเลิกรายการแล้ว" : "Order cancelled.");
+      await refreshOrders();
+    } catch (reason) {
+      if (reason instanceof GuestOrderError && reason.status === 409) {
+        pendingChangeKey.current = null;
+        setError(thai ? "รายการหรือสถานะการเตรียมเปลี่ยนแล้ว กำลังโหลดรายการล่าสุด" : "The order or preparation status changed. Loading the latest order.");
+        await refreshOrders();
+      } else setError(reason instanceof GuestOrderError && reason.status === 404
+        ? (thai ? "เซสชันโต๊ะสิ้นสุดแล้ว โปรดติดต่อพนักงาน" : "This table session has ended. Please ask a staff member for help.")
+        : (thai ? "ยกเลิกรายการไม่ได้ โปรดลองอีกครั้ง" : "The order could not be cancelled. Please retry."));
+    } finally { setBusy(false); }
+  }
+
   return <main className="guest-order" aria-live="polite">
     <a className="guest-order__brand" href={thai ? "/" : "/en/"}><span>น</span><span>NONNA · LOCAL DEMONSTRATION</span></a>
     {tableError ? <section className="guest-order__panel" aria-labelledby="guest-order-title">
@@ -141,7 +209,48 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
         })}</div>
       </div>
       <section className="guest-order__summary" aria-labelledby="guest-order-summary-title"><h2 id="guest-order-summary-title">{thai ? "รายการร่วมของโต๊ะ" : "Shared table order"}</h2>
-        {orders && orders.orders.length > 0 ? <><ul>{orders.orders.flatMap((order) => order.items.map((line, index) => <li key={`${order.createdAt}-${index}`}><span>{line.quantity} × {line.name}{line.takeaway ? ` · ${thai ? "นำกลับ" : "Takeaway"}` : ""}</span><strong>{formatPrice(line.lineTotalSatang, locale)}</strong></li>))}</ul><p className="guest-order__summary-total"><span>{thai ? "ยอดรายการที่ส่งแล้ว" : "Submitted items"}</span><strong>{formatPrice(orders.totalSatang, locale)}</strong></p></> : <p>{thai ? "ยังไม่มีรายการที่ส่งแล้ว" : "No submitted items yet."}</p>}
+        {orders && orders.orders.length > 0 ? <>
+          <div className="guest-order__submitted-orders">{orders.orders.map((order, orderIndex) => <article className="guest-order__submitted-order" data-order-id={order.orderId} key={order.orderId}>
+            <header><h3>{thai ? `รายการที่ส่งแล้ว ${orderIndex + 1}` : `Submitted order ${orderIndex + 1}`}</h3><span>{orderStatusLabel(order.status, thai)}</span></header>
+            <ul>{order.items.map((line, index) => <li key={`${order.orderId}-${line.menuItemId}-${index}`}><span>{line.quantity} × {line.name}{line.takeaway ? ` · ${thai ? "นำกลับ" : "Takeaway"}` : ""}</span><strong>{formatPrice(line.lineTotalSatang, locale)}</strong></li>)}</ul>
+            {order.canChange && <div className="guest-order__submitted-actions">
+              <button className="guest-order__secondary" type="button" disabled={busy} onClick={() => beginOrderEdit(order)}>{thai ? "แก้ไขรายการ" : "Edit order"}</button>
+              {confirmCancelOrderId === order.orderId ? <div role="group" aria-label={thai ? "ยืนยันยกเลิกรายการ" : "Confirm order cancellation"}>
+                <span>{thai ? "ยกเลิกรายการทั้งหมดนี้หรือไม่" : "Cancel this whole order?"}</span>
+                <button className="guest-order__danger" type="button" disabled={busy} onClick={() => void cancelOrder(order)}>{thai ? "ยืนยันยกเลิก" : "Confirm cancellation"}</button>
+                <button className="guest-order__secondary" type="button" disabled={busy} onClick={() => setConfirmCancelOrderId("")}>{thai ? "เก็บรายการไว้" : "Keep order"}</button>
+              </div> : <button className="guest-order__danger" type="button" disabled={busy} onClick={() => { setConfirmCancelOrderId(order.orderId); setEditingOrderId(""); setNotice(""); setError(""); }}>{thai ? "ยกเลิกรายการ" : "Cancel order"}</button>}
+            </div>}
+            {editingOrderId === order.orderId && order.canChange && <div className="guest-order__edit" aria-label={thai ? "แก้ไขรายการที่ส่งแล้ว" : "Edit submitted order"}>
+              <h4>{thai ? "ปรับรายการก่อนเริ่มเตรียม" : "Change items before preparation starts"}</h4>
+              <p>{thai ? "ระบบคำนวณราคาใหม่จากเมนูปัจจุบันเมื่อบันทึก" : "The server recalculates prices from the current menu when you save."}</p>
+              {editDraft.map((line, index) => <div className="guest-order__edit-line" key={`${line.itemId}-${index}`}>
+                <div className="guest-order__edit-line-heading"><strong>{line.name}</strong><button className="guest-order__secondary" type="button" disabled={busy || editDraft.length <= 1} aria-label={`${thai ? "นำออก" : "Remove"} ${line.name}`} onClick={() => setEditDraft((current) => current.filter((_, row) => row !== index))}>{thai ? "นำออก" : "Remove"}</button></div>
+                <div className="guest-order__quantity"><button type="button" aria-label={`${thai ? "ลดจำนวน" : "Decrease"} ${line.name}`} disabled={busy || line.quantity <= 1} onClick={() => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, quantity: item.quantity - 1 } : item))}>−</button><span>{line.quantity}</span><button type="button" aria-label={`${thai ? "เพิ่มจำนวน" : "Increase"} ${line.name}`} disabled={busy || line.quantity >= 20} onClick={() => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, quantity: item.quantity + 1 } : item))}>＋</button></div>
+                <label><span>{thai ? "คำขอเพิ่มเติม" : "Special request"}</span><textarea rows={2} maxLength={300} value={line.specialInstructions} onChange={(event) => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, specialInstructions: event.target.value } : item))} /></label>
+                <label className="guest-order__edit-takeaway"><input type="checkbox" checked={line.takeaway} onChange={(event) => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, takeaway: event.target.checked } : item))} /> {thai ? "นำกลับ" : "Takeaway"}</label>
+              </div>)}
+              <div className="guest-order__edit-add">
+                <label><span>{thai ? "เพิ่มรายการจากเมนู" : "Add a menu item"}</span><select value={newEditItemId} onChange={(event) => setNewEditItemId(event.target.value)}>
+                  <option value="">{thai ? "เลือกรายการ" : "Choose an item"}</option>
+                  {menu?.items.filter((item) => item.available && !item.soldOut && item.orderable && !editDraft.some((line) => line.itemId === item.id)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select></label>
+                <button className="guest-order__secondary" type="button" disabled={busy || !newEditItemId || editDraft.length >= 30} onClick={() => {
+                  const item = menu?.items.find((candidate) => candidate.id === newEditItemId);
+                  if (!item) return;
+                  setEditDraft((current) => [...current, { itemId: item.id, name: item.name, quantity: 1, specialInstructions: "", takeaway: false }]);
+                  setNewEditItemId("");
+                }}>{thai ? "เพิ่ม" : "Add"}</button>
+              </div>
+              {editDraft.length === 0 && <p role="alert">{thai ? "อย่างน้อยหนึ่งรายการต้องอยู่ในคำสั่งซื้อ หากต้องการนำออกทั้งหมด ให้ยกเลิกรายการ" : "Keep at least one item. Cancel the order to remove everything."}</p>}
+              <div className="guest-order__submitted-actions">
+                <button className="guest-order__primary" type="button" disabled={busy || editDraft.length === 0} onClick={() => void saveOrderEdit(order)}>{busy ? (thai ? "กำลังบันทึก…" : "Saving…") : (thai ? "บันทึกการแก้ไข" : "Save changes")}</button>
+                <button className="guest-order__secondary" type="button" disabled={busy} onClick={() => { setEditingOrderId(""); setEditDraft([]); setNewEditItemId(""); }}>{thai ? "ยกเลิกการแก้ไข" : "Stop editing"}</button>
+              </div>
+            </div>}
+          </article>)}</div>
+          <p className="guest-order__summary-total"><span>{thai ? "ยอดรายการที่ส่งแล้ว" : "Submitted items"}</span><strong>{formatPrice(orders.totalSatang, locale)}</strong></p>
+        </> : <p>{thai ? "ยังไม่มีรายการที่ส่งแล้ว" : "No submitted items yet."}</p>}
       </section>
       <section className="guest-order__services" aria-labelledby="guest-service-title">
         <p className="guest-order__eyebrow">{thai ? "บริการที่โต๊ะ" : "TABLE SERVICE"}</p>
@@ -203,4 +312,13 @@ function OrderMenuPhoto({ item, locale }: { item: PublicMenuItem; locale: Locale
 
 function formatPrice(satang: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-GB", { style: "currency", currency: "THB", maximumFractionDigits: 2 }).format(satang / 100);
+}
+
+function orderStatusLabel(status: GuestOrderSummary["status"], thai: boolean) {
+  const labels: Record<GuestOrderSummary["status"], [string, string]> = {
+    submitted: ["ส่งแล้ว", "Submitted"], accepted: ["รับรายการแล้ว", "Accepted"], preparing: ["กำลังเตรียม", "Preparing"],
+    partially_ready: ["ทยอยพร้อม", "Partially ready"], ready: ["พร้อมแล้ว", "Ready"], delivered: ["ส่งมอบแล้ว", "Delivered"],
+    rejected: ["ปฏิเสธแล้ว", "Rejected"], cancelled: ["ยกเลิกแล้ว", "Cancelled"], corrected: ["แก้ไขแล้ว", "Corrected"],
+  };
+  return labels[status][thai ? 0 : 1];
 }

@@ -2,10 +2,16 @@ import {
   ApiErrorSchema,
   GuestCurrentOrdersSchema,
   GuestOrderInputSchema,
+  GuestOrderEditInputSchema,
+  GuestOrderCancelInputSchema,
+  OrderChangeResultSchema,
   GuestOrderReceiptSchema,
   GuestTableResolutionSchema,
   type GuestCurrentOrders,
   type GuestOrderInput,
+  type GuestOrderEditInput,
+  type GuestOrderCancelInput,
+  type OrderChangeResult,
   type GuestOrderReceipt,
   type GuestTableResolution,
 } from "../../packages/contracts/src";
@@ -63,6 +69,26 @@ export async function getGuestCurrentOrders(): Promise<GuestCurrentOrders> {
     credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", headers: { Accept: "application/json" },
   });
   return parseOrderResponse(response, GuestCurrentOrdersSchema);
+}
+
+export async function editGuestOrder(orderId: string, input: GuestOrderEditInput, idempotencyKey: string): Promise<OrderChangeResult> {
+  const body = GuestOrderEditInputSchema.parse(input);
+  const response = await fetch(`/api/v1/public/orders/${encodeURIComponent(orderId)}/edit`, {
+    method: "POST", credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
+  });
+  return parseOrderResponse(response, OrderChangeResultSchema);
+}
+
+export async function cancelGuestOrder(orderId: string, input: GuestOrderCancelInput, idempotencyKey: string): Promise<OrderChangeResult> {
+  const body = GuestOrderCancelInputSchema.parse(input);
+  const response = await fetch(`/api/v1/public/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST", credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
+  });
+  return parseOrderResponse(response, OrderChangeResultSchema);
 }
 
 async function parseOrderResponse<S extends z.ZodTypeAny>(response: Response, schema: S): Promise<z.infer<S>> {
