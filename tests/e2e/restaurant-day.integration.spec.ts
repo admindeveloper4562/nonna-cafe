@@ -34,6 +34,11 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const zones = layout.zones as Array<{ tables: Array<{ id: string; displayId: string; qrLocator: string }> }>;
   const table = zones.flatMap((item) => item.tables).find((item) => item.displayId === `${prefix}-1`);
   expect(table).toBeTruthy();
+  const readTableStatus = async () => {
+    const current = await call(api, origin, "/api/v1/staff/tables/cleaning", 200);
+    const currentTables = current.tables as Array<{ id: string; status: string }>;
+    return currentTables.find((item) => item.id === table!.id)?.status;
+  };
   const session = await call(api, origin, "/api/v1/staff/dining-sessions", 201, "POST", {
     partySize: 3, tableIds: [table!.id],
   }, String(manager.csrfToken));
@@ -107,6 +112,10 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
     { action: "acknowledge", expectedRevision: billRow.revision }, String(receptionist.csrfToken), crypto.randomUUID());
   const bill = await call(api, origin, `/api/v1/staff/billing/sessions/${String(session.id)}/request`, 201, "POST", {},
     String(receptionist.csrfToken), crypto.randomUUID());
+  expect(await readTableStatus()).toBe("paying");
+  await call(api, origin, "/api/v1/public/orders", 404, "POST", {
+    locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 1 }],
+  }, undefined, crypto.randomUUID());
   await call(api, origin, `/api/v1/staff/service-requests/${billRequest.id}/action`, 200, "POST",
     { action: "complete", expectedRevision: Number(ackBill.revision) }, String(receptionist.csrfToken), crypto.randomUUID());
 
@@ -125,6 +134,7 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   }, String(managerVerifier.csrfToken));
   const settled = await call(api, origin, `/api/v1/staff/billing/${billId}`, 200);
   expect((settled.bill as { status: string }).status).toBe("settled");
+  expect(await readTableStatus()).toBe("paid");
   expect((settled.payments as Array<{ id: string; status: string }>).find((item) => item.id === payment.paymentId)?.status).toBe("verified");
   const requestHistory = await call(api, origin, "/api/v1/staff/service-requests", 200);
   expect((requestHistory.requests as Array<{ id: string; status: string }>).find((item) => item.id === assistance.id)?.status).toBe("completed");
