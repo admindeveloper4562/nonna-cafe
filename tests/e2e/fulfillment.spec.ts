@@ -18,14 +18,21 @@ test("food carrier records issues and partial pickup/delivery with employee-scop
     const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
     const zoneResponse = await fetch("/api/v1/admin/zones", { method: "POST", headers, body: JSON.stringify({ prefix, nameTh: "โซนส่งอาหารจำลอง", nameEn: "Synthetic fulfillment zone", capacity: 4 }) });
     const zone = await zoneResponse.json() as { id?: string };
-    if (!zoneResponse.ok || !zone.id) return { status: zoneResponse.status, locator: "", displayId: "" };
-    const tableResponse = await fetch(`/api/v1/admin/zones/${zone.id}/tables`, { method: "POST", headers, body: JSON.stringify({ tableNumber: 1, capacity: 4, layoutX: 50, layoutY: 50 }) });
-    if (!tableResponse.ok) return { status: tableResponse.status, locator: "", displayId: "" };
+    if (!zoneResponse.ok || !zone.id) return { status: zoneResponse.status, locator: "", displayIds: [] as string[] };
+    const tableResponses = await Promise.all([1, 2].map((tableNumber) => fetch(`/api/v1/admin/zones/${zone.id}/tables`, {
+      method: "POST", headers, body: JSON.stringify({ tableNumber, capacity: 4, layoutX: 50, layoutY: 50 }),
+    })));
+    const failedTable = tableResponses.find((response) => !response.ok);
+    if (failedTable) return { status: failedTable.status, locator: "", displayIds: [] as string[] };
     const layout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ tables: Array<{ id: string; qrLocator: string; displayId: string }> }> };
-    const table = layout.zones.flatMap((item) => item.tables).find((item) => item.displayId === `${prefix}-1`);
-    if (!table) return { status: 500, locator: "", displayId: "" };
-    const session = await fetch("/api/v1/staff/dining-sessions", { method: "POST", headers, body: JSON.stringify({ partySize: 2, tableIds: [table.id] }) });
-    return { status: session.status, locator: table.qrLocator, displayId: table.displayId };
+    const tables = [`${prefix}-1`, `${prefix}-2`].map((displayId) => layout.zones.flatMap((item) => item.tables).find((item) => item.displayId === displayId));
+    if (tables.some((table) => !table)) return { status: 500, locator: "", displayIds: [] as string[] };
+    const compatibility = await fetch("/api/v1/admin/table-compatibility", {
+      method: "POST", headers, body: JSON.stringify({ tableId: tables[0]!.id, compatibleTableId: tables[1]!.id }),
+    });
+    if (!compatibility.ok) return { status: compatibility.status, locator: "", displayIds: [] as string[] };
+    const session = await fetch("/api/v1/staff/dining-sessions", { method: "POST", headers, body: JSON.stringify({ partySize: 2, tableIds: tables.map((table) => table!.id) }) });
+    return { status: session.status, locator: tables[0]!.qrLocator, displayIds: tables.map((table) => table!.displayId) };
   }, { csrf: manager.body.csrfToken!, prefix });
   expect(setup.status).toBe(201);
   const origin = new URL(page.url()).origin;
@@ -41,8 +48,10 @@ test("food carrier records issues and partial pickup/delivery with employee-scop
 
   expect((await login(page, "dev-cook")).status).toBe(201);
   await page.goto("/staff/");
+  expect(await page.evaluate(async () => (await fetch("/api/v1/staff/fulfillment/orders")).status)).toBe(403);
   await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
-  const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
+  const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayIds[0]! }).filter({ hasText: setup.displayIds[1]! })
+    .filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
   await expect(food).toBeVisible();
   await food.getByRole("button", { name: "รับรายการ" }).click();
   await food.getByRole("button", { name: "เริ่มเตรียม" }).click();
@@ -57,8 +66,11 @@ test("food carrier records issues and partial pickup/delivery with employee-scop
   expect(carrier.status).toBe(201);
   await page.goto("/staff/");
   await page.getByRole("button", { name: "คิวนำส่งอาหาร" }).click();
-  const delivery = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
+  const delivery = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayIds[0]! }).filter({ hasText: setup.displayIds[1]! })
+    .filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
   await expect(delivery).toBeVisible();
+  await expect(delivery).toContainText(setup.displayIds[0]!);
+  await expect(delivery).toContainText(setup.displayIds[1]!);
   await expect(delivery).toContainText("0/2");
   await expect(delivery.getByText(/@/)).toHaveCount(0);
   await delivery.getByRole("button", { name: "บันทึกปัญหา" }).click();
