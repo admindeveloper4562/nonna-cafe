@@ -409,7 +409,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
         JOIN menu_item_revisions item_revision ON item_revision.item_id = item.id
           AND item_revision.revision = item.published_revision AND item_revision.state = 'published'
         JOIN menu_categories category ON category.id = item_revision.category_id
-          AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+          AND category.is_synthetic = 1 AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
         JOIN menu_category_revisions category_revision ON category_revision.category_id = category.id
           AND category_revision.revision = category.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
         WHERE item.is_synthetic = 1 AND item.archived_at IS NULL
