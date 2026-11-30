@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.39
+Document version: 0.2.41
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
 Target milestone: 0.10.0 (implementation in progress; not qualified)
@@ -9,9 +9,9 @@ Updated: 2026-11-30
 
 ## Current integrated source and handover
 
-Latest integrated application source on develop is b73d00ec57f0a33c9c26968ea0fc15df4d765f89, the merge commit for PR #10. PRs #1–#10 are merged. PR #10 final feature head was 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d; implementation commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 implement profile opening-hours completeness and owner-only, revision-scoped verification. A documentation-only closeout is being prepared on a branch based on this develop SHA. Fetch origin/develop after the handover is integrated before starting local work.
+Latest integrated source on develop is `8c13ec7bcf463a382a800965da4e02e9ca4599cc`; PRs #1–#11 are merged. PR #12 is open from `feature/CFG-001-zones-tables-dining-readiness`. Code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` connects zone/table records to readiness; test correction `b72786f5cc5ac8813ac71af64a88afee69059e0e` makes the assertion fixture-order independent. Hosted run `46349259984` found 1 test assumption failure after 45 passes; the correction passes locally and hosted rerun is pending.
 
-The owner has designated local Codex as the sole active implementation authority. Codex Cloud is paused and preserved as standby; no further Cloud implementation is assigned. This handover completes the current profile-readiness slice but does not complete CFG-001 or CFG-002, and it did not start the next application task.
+The owner has designated local Codex as the sole active implementation authority. Codex Cloud is paused and preserved as standby; no further Cloud implementation is assigned. The local zone/table readiness slice is implemented and tested, while CFG-001/CFG-002 remain partial and broader configuration work continues.
 
 ## Task and module state
 
@@ -45,6 +45,6 @@ Open gates include approved restaurant facts and publication acceptance, owner/l
 
 ## Exact next local task
 
-CFG-001 with CFG-002 readiness coverage: connect zones-tables-dining readiness to the existing synthetic zone and table sources. This task was identified but not started during the handover. Dependencies are specification 0.2.0 and the existing revisioned configuration, zone-layout and table APIs. Likely affected files are src/modules/business-settings.ts, src/modules/zone-layout.ts, packages/contracts/src/settings.ts, packages/contracts/src/zone-layout.ts, src/client/business-settings-api.ts, src/client/zone-layout-api.ts, apps/admin/src/ConfigurationManagement.tsx, tests/unit/configuration-readiness.test.ts, tests/e2e/zones.spec.ts, and tests/e2e/settings.spec.ts. Inspect latest develop before editing. Reuse existing persisted data and authorization, keep unknown business facts unset, use synthetic records, add focused API/UI tests, and keep staging health-only.
+Continue CFG-001/CFG-002 with the next genuinely missing operational category and editor workflow. The completed local slice uses the existing settings-read capability and synthetic `zones`/`dining_tables` records; it adds no schema, does not imply owner approval, and keeps the staging Preview health-only. Broader configuration categories and iPad acceptance remain incomplete.
 
 For the full local handover and commands, read docs/handover/CLOUD_TO_LOCAL.md.

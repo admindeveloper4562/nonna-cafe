@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.39
+Document version: 0.2.41
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,9 +32,9 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.38 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#10 are merged into develop; PR #10 merge SHA is b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Its final feature head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d passed exact-head engineering run 46341290727 and frozen-spec run 46341290775; post-merge develop runs 46341851030 and 46341850938 passed quality, synthetic recovery, staging Preview deployment/smoke and frozen-spec verification. Staging migrations 0001–0035 remain applied; PR #10 added none. Source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 implement opening-hours completeness and owner-only profile verification without actual restaurant facts. Focused checks passed, as did PR CI's full npm run check and recovery verification. CLOUD-001 remains open for publisher confirmation of exact published setup/start editor values. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
+Registry version 0.2.40 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#11 are merged; latest develop is `8c13ec7bcf463a382a800965da4e02e9ca4599cc`. PR #12 is open from `feature/CFG-001-zones-tables-dining-readiness`. The readiness implementation is commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`; test-fixture correction is `b72786f5cc5ac8813ac71af64a88afee69059e0e`. Hosted run `46349259984` exposed a fixture-order assumption in the new test (45 passed, 1 failed); the test now derives its initial expectation from persisted zone/table data. Focused Chromium and targeted ESLint pass locally; hosted rerun is pending. Migrations 0001–0035 remain; this slice adds none. CLOUD-001 remains open for publisher confirmation of exact setup/start editor values. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
 
-Exact next development task: **CFG-001/CFG-002** — connect `zones-tables-dining` readiness to the existing synthetic zone and table sources, preserving the current schemas and health-only staging gate.
+Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness reads active synthetic zone/table records (code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`). The test-fixture correction is local commit `b72786f5cc5ac8813ac71af64a88afee69059e0e`. Broader settings categories and full iPad acceptance remain open; hosted rerun is pending.
 
 ## Current evidence and owner gates
 
@@ -77,4 +77,4 @@ PR #10 source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4
 
 CLOUD-001 runtime network, GitHub/Cloudflare authentication, reusable setup/start guidance and the WebKit workaround are evidenced. CLOUD-001 remains open only for exact publisher confirmation of the published setup/start editor values. Production remains untouched and prohibited without explicit candidate-specific owner approval.
 
-Exact next local task, not started here: CFG-001 with CFG-002 coverage — connect zones-tables-dining readiness to existing synthetic zone/table sources. See docs/handover/CLOUD_TO_LOCAL.md for dependencies, affected files, acceptance and resume commands.
+Next dependency-ready work remains within CFG-001/CFG-002: implement the next source-backed operational readiness category and its CMS workflow using existing revisioned settings and persisted domain records. Keep the full configuration tasks in progress until all acceptance criteria pass. See docs/handover/CLOUD_TO_LOCAL.md for the current architecture and gates.

@@ -14,6 +14,16 @@ test("manager configures a synthetic zone, tables and compatible pair with guard
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   await login(page, "dev-manager");
+  const [initialLayout, initialReadiness] = await page.evaluate(async () => Promise.all([
+    fetch("/api/v1/admin/zones").then((response) => response.json()),
+    fetch("/api/v1/admin/configuration/readiness").then((response) => response.json()),
+  ])) as [{ zones: Array<{ active: boolean; synthetic: boolean; tables: Array<{ synthetic: boolean }> }> }, {
+    configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+  }];
+  const hasActiveSyntheticTable = initialLayout.zones.some((zone) => zone.active && zone.synthetic && zone.tables.some((table) => table.synthetic));
+  expect(initialReadiness.configuration.categories["zones-tables-dining"]).toEqual({
+    status: hasActiveSyntheticTable ? "configured" : "missing", revision: null, lastVerifiedAt: null,
+  });
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Zones and Tables" }).click();
@@ -46,6 +56,10 @@ test("manager configures a synthetic zone, tables and compatible pair with guard
   const layout = await page.evaluate(async () => await (await fetch("/api/v1/admin/zones")).json()) as {
     zones: Array<{ id: string; prefix: string; tables: Array<{ id: string; displayId: string; qrLocator: string; revision: number }> }>;
   };
+  const configuredReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json()) as {
+    configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+  };
+  expect(configuredReadiness.configuration.categories["zones-tables-dining"]).toEqual({ status: "configured", revision: null, lastVerifiedAt: null });
   const zone = layout.zones.find((item) => item.prefix === prefix)!;
   const [first, second] = zone.tables;
   expect(first.qrLocator).toMatch(/^[a-f0-9]{48}$/);

@@ -1,15 +1,15 @@
 # Current project checkpoint
 
+Document version: 0.2.40
 Updated: 2026-11-30
 
 ## Authority and repository
 
 - Repository: admindeveloper4562/nonna-cafe.
 - Local Codex is the active implementation authority. Codex Cloud is paused as a preserved standby; do not start new Cloud implementation.
-- Latest integrated application-source develop: b73d00ec57f0a33c9c26968ea0fc15df4d765f89, merged PR #10. PRs #1–#10 are merged.
-- PR #10 feature branch: feature/CFG-001-opening-hours-readiness. Final head: 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d. Source commits: 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641. Exact-head and post-merge engineering/frozen-spec runs passed.
-- The current closeout is documentation-only and based on PR #10's source merge. Fetch origin/develop after its integration before beginning local implementation.
-- Registry version 0.2.38. Counts: 97 unique tasks, 71 complete, 14 in progress, 12 not started. Application 0.1.0 remains unreleased; effective specification 0.2.0; target milestone 0.10.0 is not qualified.
+- Latest integrated application-source develop: `8c13ec7bcf463a382a800965da4e02e9ca4599cc`; PRs #1–#11 are merged.
+- Active local branch: `feature/CFG-001-zones-tables-dining-readiness`, based on that develop checkpoint. PR #12 is open. Code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` connects zone/table records to readiness; test-fixture correction is `b72786f5cc5ac8813ac71af64a88afee69059e0e`. The initial hosted run found an order-dependent test expectation; the correction passes locally and hosted rerun is pending.
+- Registry version 0.2.40. Counts remain 97 unique tasks, 71 complete, 14 in progress and 12 not started. Application 0.1.0 remains unreleased; effective specification 0.2.0; target milestone 0.10.0 is not qualified.
 
 ## Current implementation
 
@@ -31,4 +31,4 @@ Updated: 2026-11-30
 - Keep production untouched and the health-only Preview isolated.
 - CLOUD-001 setup/start publisher confirmation does not block local work.
 - Owner/legal privacy approval, independent staging security, production MFA, provider recovery and physical iPad acceptance remain gates.
-- Exact next local task, not started: CFG-001 with CFG-002 coverage — connect zones-tables-dining readiness to existing synthetic zone/table sources. See docs/handover/CLOUD_TO_LOCAL.md for dependencies, affected files and commands.
+- Next local task: continue CFG-001/CFG-002 with the next missing operational readiness source and editor workflow. The zone/table source slice is implemented locally with no migration; the broader category set and iPad acceptance remain incomplete. See docs/handover/CLOUD_TO_LOCAL.md for dependencies and environment commands.

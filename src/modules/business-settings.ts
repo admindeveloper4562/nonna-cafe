@@ -389,13 +389,17 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const [rows, verifications] = await Promise.all([
+  const [rows, verifications, rmsLayout] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
     context.env.DB!.prepare(`SELECT entity_id AS revisionId, MAX(occurred_at) AS verifiedAt FROM audit_events
       WHERE entity_type = 'setting' AND action IN ('settings.preparation_stations.verified', 'settings.restaurant_profile.verified') GROUP BY entity_id`)
       .all<{ revisionId: string; verifiedAt: string }>(),
+    context.env.DB!.prepare(`SELECT 1 AS configured FROM zones
+      JOIN dining_tables ON dining_tables.zone_id = zones.id
+      WHERE zones.is_synthetic = 1 AND zones.active = 1 AND dining_tables.is_synthetic = 1 LIMIT 1`)
+      .first<{ configured: number }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
   const latest = new Map<string, ReadinessRevisionRow>();
@@ -405,6 +409,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     if (row.state === "published" && !effective.has(row.settingKey)) effective.set(row.settingKey, row);
   }
   const categories = emptyReadinessCategories();
+  if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
   const profile = effective.get("restaurant_profile") ?? latest.get("restaurant_profile");
   if (profile) {
     const settings = parseSettings(profile.valueJson);

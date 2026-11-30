@@ -1,8 +1,13 @@
 # Changelog
 
-Document version: 0.2.39
+Document version: 0.2.41
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### CFG-001/CFG-002 zone and table readiness — 2026-11-30
+
+- Readiness now reports `zones-tables-dining` as configured when an active synthetic zone has a synthetic table, and missing otherwise. The endpoint reuses the existing settings-read authorization and persisted zone/table records; it does not invent an aggregate revision or approval state. No migration was added.
+- The isolated Chromium zones workflow passed. Hosted run 46349259984 exposed an order-dependent initial-state assertion because an earlier full-suite test had already created a table; the endpoint correctly returned `configured`. Test correction `b72786f5cc5ac8813ac71af64a88afee69059e0e` derives the initial expectation from persisted layout data; focused browser and targeted lint pass locally. Hosted rerun and broader CFG qualification remain pending; milestone 0.10.0 remains unqualified.
 
 ### PR #10 integration and local handover — 2026-11-30
 
