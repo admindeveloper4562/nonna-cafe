@@ -32,6 +32,7 @@ privateEventsApi.get("/admin/private-events", async (context) => {
   try {
     const rows = await context.env.DB!.prepare(`${eventProjection()}
       ORDER BY request.starts_at_utc DESC, event.id DESC LIMIT 100`).all<EventRow>();
+    context.header("Cache-Control", "no-store, private");
     return context.json(PrivateEventListSchema.parse({
       events: rows.results.map((row) => ({ ...row, depositPolicyStatus: "unconfigured", synthetic: true })),
       synthetic: true,
@@ -102,6 +103,7 @@ privateEventsApi.get("/admin/private-events/:id/preorders", async (context) => {
       FROM private_event_preorders WHERE private_event_id = ? AND revision = ? ORDER BY created_at, id LIMIT 20`)
       .bind(id, event.preorderRevision).all<PreorderRow>()
     : { results: [] as PreorderRow[] };
+  context.header("Cache-Control", "no-store, private");
   return context.json(PrivateEventPreordersSchema.parse({
     event,
     items: rows.results.map((row) => ({ ...row, takeaway: Boolean(row.takeaway), synthetic: true })),
@@ -230,6 +232,7 @@ async function loadPreorders(context: RequestContext, id: string) {
       FROM private_event_preorders WHERE private_event_id = ? AND revision = ? ORDER BY created_at, id LIMIT 20`)
       .bind(id, event.preorderRevision).all<PreorderRow>()
     : { results: [] as PreorderRow[] };
+  context.header("Cache-Control", "no-store, private");
   return context.json(PrivateEventPreordersSchema.parse({
     event,
     items: rows.results.map((row) => ({ ...row, takeaway: Boolean(row.takeaway), synthetic: true })),

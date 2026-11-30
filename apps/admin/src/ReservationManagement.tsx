@@ -15,9 +15,10 @@ import {
   updateStaffReservation,
 } from "../../../src/client/staff-reservation-api";
 import { getNotificationQueue, processSyntheticNotifications, retrySyntheticNotification, type NotificationQueue } from "../../../src/client/operations-api";
+import { PrivateEventManagement } from "./PrivateEventManagement";
 
 type Configuration = Awaited<ReturnType<typeof getReservationConfiguration>>;
-type View = "calendar" | "pending" | "history" | "settings" | "notifications";
+type View = "calendar" | "pending" | "history" | "settings" | "notifications" | "private-events";
 
 export function ReservationManagement({ session }: { session: AdminSession }) {
   const [view, setView] = useState<View>("calendar");
@@ -256,6 +257,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
     { id: "history", label: "ประวัติ" },
     { id: "settings", label: "ความจุและนโยบาย" },
     { id: "notifications", label: "การแจ้งเตือน" },
+    ...(canConfigure ? [{ id: "private-events" as const, label: "งานเลี้ยงส่วนตัว" }] : []),
   ];
   const listStatus = view === "pending" ? "pending" : view === "history" ? "" : statusFilter;
 
@@ -272,7 +274,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
       {error && <p className="admin-alert" role="alert">{error}</p>}
       {notice && <p className="admin-success" role="status">{notice}</p>}
 
-      {view === "notifications" ? <NotificationPanel session={session} /> : view === "settings" ? (
+      {view === "private-events" ? <PrivateEventManagement session={session} /> : view === "notifications" ? <NotificationPanel session={session} /> : view === "settings" ? (
         <ReservationSettingsPanel configuration={configuration} canConfigure={canConfigure} busy={busy} session={session} onSaveZone={saveZone} onSaveWindow={saveWindow} onAddWindow={addWindow} onAddBlackout={addBlackout} onToggleBlackout={toggleBlackout} onSavePolicy={savePolicy} onTransition={transitionPolicy} />
       ) : <>
         <div className="admin-res-calendar" aria-label="เลือกวันสำรองที่นั่ง">
