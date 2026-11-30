@@ -51,6 +51,16 @@ function testDatabase() {
     CREATE TRIGGER bill_portion_set_guard BEFORE INSERT ON bill_portion_sets BEGIN SELECT RAISE(ABORT, 'old guard'); END;
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0042_audited_bill_discounts.sql"), "utf8"));
+  sqlite.exec(`
+    CREATE TABLE dining_sessions(id TEXT PRIMARY KEY,is_synthetic INTEGER,status TEXT,last_operation_id TEXT);
+    CREATE TABLE dining_tables(id TEXT PRIMARY KEY,operational_status TEXT,revision INTEGER,updated_at TEXT);
+    CREATE TABLE table_allocations(id TEXT PRIMARY KEY,session_id TEXT,table_id TEXT,released_at TEXT,operation_id TEXT);
+    CREATE TRIGGER bill_payment_allocation_guard BEFORE INSERT ON bill_payment_allocations BEGIN SELECT RAISE(ABORT,'old allocation guard'); END;
+    CREATE TRIGGER bill_payment_allocation_update_bill AFTER INSERT ON bill_payment_allocations BEGIN SELECT 1; END;
+    CREATE TRIGGER bill_settled_tables_paid AFTER UPDATE OF status ON bills
+      WHEN OLD.status <> 'settled' AND NEW.status = 'settled' BEGIN SELECT 1; END;
+  `);
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0044_audited_bill_refunds.sql"), "utf8"));
   const now = new Date().toISOString();
   const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   sqlite.prepare("INSERT INTO users VALUES ('manager-1','manager@example.test','Manager','manager','active','development')").run();

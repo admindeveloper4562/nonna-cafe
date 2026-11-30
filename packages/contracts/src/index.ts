@@ -6,6 +6,9 @@ export {
   BillDiscountInputSchema,
   BillDiscountResultSchema,
   BillPaymentMethodSchema,
+  BillRefundInputSchema,
+  BillRefundResultSchema,
+  BillRefundSchema,
   BillPaymentRejectInputSchema,
   BillPaymentResultSchema,
   BillPaymentSubmitInputSchema,
@@ -18,7 +21,7 @@ export {
   BillTipResultSchema,
   StaffBillingSessionsSchema,
 } from "./billing";
-export type { BillDetail, BillPaymentSubmitInput, BillSplitInput } from "./billing";
+export type { BillDetail, BillPaymentSubmitInput, BillRefund, BillRefundInput, BillSplitInput } from "./billing";
 export {
   PaymentEvidenceDispositionInputSchema,
   PaymentEvidenceDispositionResultSchema,

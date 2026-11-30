@@ -10,6 +10,13 @@ export const BillAdjustmentSchema = z.object({
   billRevisionBefore: z.number().int().positive(), billRevisionAfter: z.number().int().positive(),
   totalBeforeSatang: satang, totalAfterSatang: satang,
 });
+export const BillRefundSchema = z.object({
+  id: z.string().min(1), paymentId: z.string().min(1), amountSatang: satang, tipSatang: satang,
+  method: BillPaymentMethodSchema, transactionReference: z.string().max(120).nullable(), reason: z.string().min(1).max(300),
+  actorId: z.string().min(1), createdAt: z.string().datetime(),
+  billRevisionBefore: z.number().int().positive(), billRevisionAfter: z.number().int().positive(),
+  statusBefore: BillStatusSchema, statusAfter: BillStatusSchema,
+});
 
 export const StaffBillingSessionsSchema = z.object({
   sessions: z.array(z.object({
@@ -45,6 +52,7 @@ export const BillDetailSchema = z.object({
     receivedAmountSatang: satang.nullable(), changeSatang: satang,
     createdAt: z.string().datetime(), rejectionReason: z.string().nullable() })).max(100),
   adjustments: z.array(BillAdjustmentSchema).max(50),
+  refunds: z.array(BillRefundSchema).max(100),
 });
 
 export const BillRequestResultSchema = z.object({ billId: z.string().min(1), reference: z.string().min(1), created: z.boolean() });
@@ -72,6 +80,25 @@ export const BillDiscountResultSchema = z.object({
   created: z.boolean(),
 });
 
+export const BillRefundInputSchema = z.object({
+  expectedRevision,
+  paymentId: z.string().min(1).max(100),
+  amountSatang: satang,
+  tipSatang: satang.default(0),
+  method: BillPaymentMethodSchema,
+  transactionReference: z.string().trim().min(1).max(120).nullable().default(null),
+  reason: z.string().trim().min(1).max(300),
+  confirmCompleted: z.literal(true),
+}).strict().superRefine((value, context) => {
+  if (value.amountSatang + value.tipSatang <= 0) context.addIssue({ code: "custom", path: ["amountSatang"], message: "A refund must return bill or tip funds." });
+  if (value.method === "bank_transfer" && !value.transactionReference) context.addIssue({ code: "custom", path: ["transactionReference"], message: "A completed bank-transfer refund reference is required." });
+  if (value.method === "cash" && value.transactionReference) context.addIssue({ code: "custom", path: ["transactionReference"], message: "Cash refunds do not use a transfer reference." });
+});
+export const BillRefundResultSchema = z.object({
+  billId: z.string().min(1), refundId: z.string().min(1), status: BillStatusSchema,
+  revision: expectedRevision, created: z.boolean(),
+});
+
 export const BillTipInputSchema = z.object({ expectedBillRevision: expectedRevision, expectedTipRevision: expectedRevision, amountSatang: satang }).strict();
 export const BillTipResultSchema = z.object({ billId: z.string().min(1), billRevision: expectedRevision, tipRevision: expectedRevision, tipSatang: satang });
 
@@ -95,5 +122,7 @@ export const BillPaymentVerifyInputSchema = z.object({
 export const BillPaymentRejectInputSchema = z.object({ expectedRevision, reason: z.string().trim().min(1).max(300) }).strict();
 
 export type BillDetail = z.infer<typeof BillDetailSchema>;
+export type BillRefund = z.infer<typeof BillRefundSchema>;
+export type BillRefundInput = z.infer<typeof BillRefundInputSchema>;
 export type BillSplitInput = z.infer<typeof BillSplitInputSchema>;
 export type BillPaymentSubmitInput = z.infer<typeof BillPaymentSubmitInputSchema>;

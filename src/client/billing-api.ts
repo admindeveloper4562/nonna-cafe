@@ -3,6 +3,7 @@ import {
   BillDiscountResultSchema,
   BillDetailSchema,
   BillPaymentResultSchema,
+  BillRefundResultSchema,
   BillRequestResultSchema,
   BillSplitResultSchema,
   BillTipResultSchema,
@@ -27,6 +28,10 @@ export function splitBill(id: string, body: unknown, csrf: string) {
 }
 export function discountBill(id: string, body: unknown, csrf: string, key: string) {
   return request(`/api/v1/staff/billing/${encodeURIComponent(id)}/discount`, BillDiscountResultSchema,
+    { method: "POST", headers: { ...headers(csrf), "Idempotency-Key": key }, body: JSON.stringify(body) });
+}
+export function refundBill(id: string, body: unknown, csrf: string, key: string) {
+  return request(`/api/v1/staff/billing/${encodeURIComponent(id)}/refunds`, BillRefundResultSchema,
     { method: "POST", headers: { ...headers(csrf), "Idempotency-Key": key }, body: JSON.stringify(body) });
 }
 export function setBillTip(id: string, body: unknown, csrf: string) {
