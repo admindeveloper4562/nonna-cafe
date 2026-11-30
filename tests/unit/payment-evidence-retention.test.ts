@@ -19,7 +19,9 @@ class SqliteStatement {
   }
 }
 
-function testDatabase() {
+function testDatabase(options: { paymentStatus?: "pending" | "verified"; evidenceStatus?: "pending" | "accepted" } = {}) {
+  const paymentStatus = options.paymentStatus ?? "verified";
+  const evidenceStatus = options.evidenceStatus ?? "accepted";
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys=ON;");
@@ -32,7 +34,7 @@ function testDatabase() {
     CREATE TABLE role_permissions(role TEXT,capability TEXT,PRIMARY KEY(role,capability));
     CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT,entity_type TEXT,entity_id TEXT,
       request_id TEXT,occurred_at TEXT,details_json TEXT);
-    CREATE TABLE bills(id TEXT PRIMARY KEY,is_synthetic INTEGER NOT NULL);
+    CREATE TABLE bills(id TEXT PRIMARY KEY,is_synthetic INTEGER NOT NULL,status TEXT NOT NULL,total_satang INTEGER NOT NULL);
     CREATE TABLE bill_payments(id TEXT PRIMARY KEY,bill_id TEXT,method TEXT,status TEXT,verified_at TEXT);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0040_payment_evidence.sql"), "utf8"));
@@ -52,15 +54,22 @@ function testDatabase() {
     );
   }
   sqlite.prepare("INSERT INTO users VALUES ('staff-1','staff@example.test','Staff','staff','active','development')").run();
-  sqlite.prepare("INSERT INTO bills VALUES ('bill-1',1)").run();
+  sqlite.prepare("INSERT INTO bills VALUES ('bill-1',1,'outstanding',10000)").run();
   sqlite.prepare("INSERT INTO bill_payments VALUES ('payment-1','bill-1','bank_transfer','pending',NULL)").run();
+  const evidenceReview = evidenceStatus === "accepted"
+    ? "'manager-1',?,NULL"
+    : "NULL,NULL,NULL";
+  const evidenceRevision = evidenceStatus === "accepted" ? 3 : 2;
   sqlite.prepare(`INSERT INTO bill_payment_evidence
     (id,bill_id,payment_id,object_key,content_type,byte_size,sha256,status,revision,idempotency_key,request_hash,
       uploaded_by,uploaded_at,reviewed_by,reviewed_at,review_reason,is_synthetic)
     VALUES ('${evidenceId}','bill-1','payment-1','private/payment-evidence/v1/${evidenceId}/immutable.png','image/png',64,
-      '${"a".repeat(64)}','accepted',3,'evidence-upload-key-0001','${"b".repeat(64)}','staff-1',?,'manager-1',?,NULL,1)`)
-    .run(now, now);
-  sqlite.prepare("UPDATE bill_payments SET status='verified',verified_at=? WHERE id='payment-1'").run(paymentClosedAt);
+      '${"a".repeat(64)}',?,?,'evidence-upload-key-0001','${"b".repeat(64)}','staff-1',?,${evidenceReview},1)`)
+    .run(evidenceStatus, evidenceRevision, now, ...(evidenceStatus === "accepted" ? [now] : []));
+  if (paymentStatus === "verified") {
+    sqlite.prepare("UPDATE bill_payments SET status='verified',verified_at=? WHERE id='payment-1'").run(paymentClosedAt);
+    sqlite.prepare("UPDATE bills SET status='settled' WHERE id='bill-1'").run();
+  }
 
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
@@ -83,6 +92,27 @@ function testDatabase() {
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+
+it("does not settle a transfer or bill when evidence is uploaded and accepted without payment verification", async () => {
+  const { db, sqlite, tokens } = testDatabase({ paymentStatus: "pending", evidenceStatus: "pending" });
+  const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db };
+  const response = await worker.request(`http://localhost/api/v1/staff/payment-evidence/${evidenceId}/review`, {
+    method: "POST",
+    headers: {
+      Cookie: `nonna_session=${tokens.manager}`,
+      Origin: "http://localhost",
+      "Content-Type": "application/json",
+      "X-CSRF-Token": "csrf-manager",
+    },
+    body: JSON.stringify({ expectedRevision: 2, decision: "accepted" }),
+  }, env as never);
+
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(await response.json()).toMatchObject({ status: "accepted", revision: 3 });
+  expect(sqlite.prepare("SELECT status FROM bill_payment_evidence WHERE id=?").get(evidenceId)).toMatchObject({ status: "accepted" });
+  expect(sqlite.prepare("SELECT status FROM bill_payments WHERE id='payment-1'").get()).toMatchObject({ status: "pending" });
+  expect(sqlite.prepare("SELECT status FROM bills WHERE id='bill-1'").get()).toMatchObject({ status: "outstanding" });
+});
 
 it("keeps payment evidence on legal hold until owner release, then allows idempotent eligible disposition", async () => {
   const { db, sqlite, tokens, privateMedia, deletedObjects } = testDatabase();
