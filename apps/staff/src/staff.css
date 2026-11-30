@@ -164,6 +164,10 @@
 .staff-billing__payment-form button { justify-self: start; }
 .staff-billing__payment-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .4rem; }
 .staff-billing__payment-actions select { flex: 1 1 10rem; }
+.staff-billing__payment { flex-wrap: wrap; }
+.staff-billing__evidence-upload, .staff-billing__evidence { flex: 1 0 100%; display: grid; gap: .55rem; min-width: 0; }
+.staff-billing__evidence { border-top: 1px solid rgb(38 59 42 / 10%); padding-top: .65rem; }
+.staff-billing__evidence img { width: min(100%, 24rem); max-height: 24rem; object-fit: contain; object-position: left; border-radius: .5rem; background: #f4eddf; }
 .staff-billing__empty .staff-button { min-height: 3rem; }
 @media (max-width: 900px) {
   .staff-layout { grid-template-columns: 1fr; }
