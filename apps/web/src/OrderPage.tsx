@@ -4,7 +4,8 @@ import { ResponsivePhoto } from "../../../packages/ui/src";
 import type { Locale } from "../../../packages/i18n/src";
 import { fetchPublicMenu } from "../../../src/client/public-api";
 import { getGuestCurrentOrders, GuestOrderError, GuestTableError, resolveGuestTableQr, submitGuestOrder } from "../../../src/client/guest-ordering-api";
-import type { GuestCurrentOrders, GuestTableResolution } from "../../../packages/contracts/src";
+import type { GuestCurrentOrders, GuestServiceRequests, GuestTableResolution } from "../../../packages/contracts/src";
+import { getGuestServiceRequests, ServiceRequestError, submitGuestServiceRequest } from "../../../src/client/service-requests-api";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 const photos = new Map(publicMediaAssets.map((asset) => [asset.id, asset]));
@@ -17,6 +18,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   const [tableError, setTableError] = useState<"inactive" | "limit" | "unavailable" | null>(null);
   const [menu, setMenu] = useState<PublicMenuResponse | null>(null);
   const [orders, setOrders] = useState<GuestCurrentOrders | null>(null);
+  const [serviceRequests, setServiceRequests] = useState<GuestServiceRequests | null>(null);
   const [menuLoading, setMenuLoading] = useState(false);
   const [menuError, setMenuError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -26,7 +28,11 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [serviceBusy, setServiceBusy] = useState<string | null>(null);
+  const [serviceError, setServiceError] = useState("");
+  const [serviceNotice, setServiceNotice] = useState("");
   const pendingKey = useRef<string | null>(null);
+  const pendingServiceKeys = useRef(new Map<string, string>());
 
   useEffect(() => {
     let active = true;
@@ -41,8 +47,8 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   useEffect(() => {
     if (!table) return;
     let active = true;
-    void Promise.all([fetchPublicMenu(apiLocale), getGuestCurrentOrders()]).then(([loadedMenu, currentOrders]) => {
-      if (active) { setMenu(loadedMenu); setOrders(currentOrders); }
+    void Promise.all([fetchPublicMenu(apiLocale), getGuestCurrentOrders(), getGuestServiceRequests()]).then(([loadedMenu, currentOrders, requests]) => {
+      if (active) { setMenu(loadedMenu); setOrders(currentOrders); setServiceRequests(requests); }
     }).catch(() => { if (active) setMenuError(true); })
       .finally(() => { if (active) setMenuLoading(false); });
     return () => { active = false; };
@@ -77,6 +83,25 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
             ? (thai ? "เมนูหรือเซสชันเปลี่ยนแปลง โปรดลองส่งรายการเดิมอีกครั้ง" : "The menu or session changed. Retry the same order safely.")
             : (thai ? "ส่งรายการไม่สำเร็จ โปรดลองอีกครั้ง" : "The order could not be sent. Please retry."));
     } finally { setBusy(false); }
+  }
+
+  async function requestService(type: "assistance" | "ice" | "plates" | "utensils" | "takeaway_packaging" | "bill") {
+    if (serviceBusy) return;
+    setServiceBusy(type); setServiceError(""); setServiceNotice("");
+    const key = pendingServiceKeys.current.get(type) ?? crypto.randomUUID();
+    pendingServiceKeys.current.set(type, key);
+    try {
+      const receipt = await submitGuestServiceRequest({ type, quantity: 1 }, key);
+      pendingServiceKeys.current.delete(type);
+      setServiceRequests(await getGuestServiceRequests());
+      setServiceNotice(receipt.pricingState === "awaiting_policy"
+        ? (thai ? "รับคำขอแล้ว โปรดรอพนักงานยืนยันนโยบายและการให้บริการ" : "Request received; please wait for staff to confirm availability and policy.")
+        : (thai ? "ส่งคำขอให้พนักงานแล้ว" : "Your request has been sent to staff."));
+    } catch (reason) {
+      setServiceError(reason instanceof ServiceRequestError && reason.status === 404
+        ? (thai ? "เซสชันโต๊ะสิ้นสุดแล้ว โปรดติดต่อพนักงาน" : "This table session has ended. Please ask staff for help.")
+        : (thai ? "ส่งคำขอไม่สำเร็จ โปรดลองอีกครั้ง" : "The request could not be sent. Please retry."));
+    } finally { setServiceBusy(null); }
   }
 
   return <main className="guest-order" aria-live="polite">
@@ -118,11 +143,56 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
       <section className="guest-order__summary" aria-labelledby="guest-order-summary-title"><h2 id="guest-order-summary-title">{thai ? "รายการร่วมของโต๊ะ" : "Shared table order"}</h2>
         {orders && orders.orders.length > 0 ? <><ul>{orders.orders.flatMap((order) => order.items.map((line, index) => <li key={`${order.createdAt}-${index}`}><span>{line.quantity} × {line.name}{line.takeaway ? ` · ${thai ? "นำกลับ" : "Takeaway"}` : ""}</span><strong>{formatPrice(line.lineTotalSatang, locale)}</strong></li>))}</ul><p className="guest-order__summary-total"><span>{thai ? "ยอดรายการที่ส่งแล้ว" : "Submitted items"}</span><strong>{formatPrice(orders.totalSatang, locale)}</strong></p></> : <p>{thai ? "ยังไม่มีรายการที่ส่งแล้ว" : "No submitted items yet."}</p>}
       </section>
+      <section className="guest-order__services" aria-labelledby="guest-service-title">
+        <p className="guest-order__eyebrow">{thai ? "บริการที่โต๊ะ" : "TABLE SERVICE"}</p>
+        <h2 id="guest-service-title">{thai ? "ต้องการความช่วยเหลือเพิ่มเติมไหม" : "Would you like anything else?"}</h2>
+        <p>{thai ? "น้ำดื่มเป็นรายการที่มีค่าใช้จ่ายในเมนู กรุณาเพิ่มจากหมวดเครื่องดื่ม" : "Drinking water is a chargeable menu item. Please add it from the beverage menu."}</p>
+        <div className="guest-order__service-actions">
+          {serviceTypes.map((type) => <button key={type} type="button" disabled={serviceBusy !== null}
+            onClick={() => void requestService(type)}>
+            {serviceBusy === type ? (thai ? "กำลังส่ง…" : "Sending…") : serviceLabel(type, locale)}
+          </button>)}
+        </div>
+        {serviceError && <p className="guest-order__error" role="alert">{serviceError}</p>}
+        {serviceNotice && <p className="guest-order__notice" role="status">{serviceNotice}</p>}
+        {serviceRequests?.requests.length ? <ul className="guest-order__service-history" aria-label={thai ? "สถานะคำขอ" : "Request status"}>
+          {serviceRequests.requests.map((request) => <li key={request.id}>
+            <span>{serviceLabel(request.type, locale)}{request.quantity > 1 ? ` × ${request.quantity}` : ""}</span>
+            <strong>{serviceStatus(request.status, request.pricingState, locale)}</strong>
+          </li>)}
+        </ul> : null}
+      </section>
       {notice && <p className="guest-order__notice" role="status">{notice}</p>}{error && <p className="guest-order__error" role="alert">{error}</p>}
       <section className="guest-order__checkout" aria-label={thai ? "ยืนยันรายการใหม่" : "Submit new items"}><div><strong>{thai ? "รายการใหม่" : "New items"}</strong><span>{cartLines.reduce((count, line) => count + line.quantity, 0)} {thai ? "ชิ้น" : "items"}</span><strong>{formatPrice(totalSatang, locale)}</strong></div><button type="button" disabled={!cartLines.length || busy} onClick={() => void submit()}>{busy ? (thai ? "กำลังส่ง…" : "Sending…") : (thai ? "ส่งรายการให้พนักงาน" : "Send order")}</button></section>
     </>}
     <p className="guest-order__notice">{thai ? "นี่คือระบบสาธิตในเครื่อง ไม่ส่งรายการไปยังร้านจริง" : "This is a local demonstration. Orders are not sent to the restaurant."}</p>
   </main>;
+}
+
+const serviceTypes = ["assistance", "ice", "plates", "utensils", "takeaway_packaging", "bill"] as const;
+type GuestServiceType = (typeof serviceTypes)[number];
+
+function serviceLabel(type: GuestServiceType, locale: Locale) {
+  const labels: Record<GuestServiceType, { th: string; en: string }> = {
+    assistance: { th: "ขอความช่วยเหลือ", en: "Ask for assistance" },
+    ice: { th: "ขอน้ำแข็ง · รอยืนยัน", en: "Request ice · confirmation needed" },
+    plates: { th: "ขอจานเพิ่ม", en: "Request extra plates" },
+    utensils: { th: "ขอช้อนส้อมเพิ่ม", en: "Request extra utensils" },
+    takeaway_packaging: { th: "ขอบรรจุภัณฑ์กลับบ้าน", en: "Request takeaway packaging" },
+    bill: { th: "ขอเรียกเก็บเงิน", en: "Request the bill" },
+  };
+  return labels[type][locale === "th" ? "th" : "en"];
+}
+
+function serviceStatus(status: string, pricingState: string, locale: Locale) {
+  if (pricingState === "awaiting_policy" && status === "requested") return locale === "th" ? "รอพนักงานยืนยัน" : "Awaiting staff confirmation";
+  const labels: Record<string, { th: string; en: string }> = {
+    requested: { th: "ส่งคำขอแล้ว", en: "Requested" },
+    acknowledged: { th: "พนักงานรับทราบแล้ว", en: "Acknowledged" },
+    completed: { th: "ดำเนินการแล้ว", en: "Completed" },
+    rejected: { th: "ไม่สามารถดำเนินการได้", en: "Unable to fulfill" },
+  };
+  return labels[status]?.[locale === "th" ? "th" : "en"] ?? status;
 }
 
 function OrderMenuPhoto({ item, locale }: { item: PublicMenuItem; locale: Locale }) {
