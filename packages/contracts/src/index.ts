@@ -252,6 +252,15 @@ export {
 } from "./feedback";
 export type { FeedbackSubmission, FeedbackReceipt, AdminFeedbackEntry, AdminFeedbackSummary } from "./feedback";
 export {
+  RmsNotificationEventTypeSchema,
+  RmsNotificationStateSchema,
+  RmsNotificationSchema,
+  RmsNotificationQueueSchema,
+  RmsNotificationProcessInputSchema,
+  RmsNotificationProcessResultSchema,
+} from "./rms-notifications";
+export type { RmsNotification, RmsNotificationProcessInput } from "./rms-notifications";
+export {
   RestaurantSettingsSchema,
   RestaurantSettingsDraftInputSchema,
   RestaurantSettingsWorkflowInputSchema,
