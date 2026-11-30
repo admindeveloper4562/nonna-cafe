@@ -74,3 +74,55 @@ test("manager availability and staff cleaning use guarded table transitions", as
   const status = await page.evaluate(async () => await (await fetch("/api/v1/staff/tables/cleaning")).json()) as { tables: Array<{ id: string; status: string }> };
   expect(status.tables.find((item) => item.id === created.tableId)?.status).toBe("available");
 });
+
+test("staff floor map uses saved positions and falls back to the accessible list on collisions", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/staff/");
+  const manager = await login(page, "dev-manager");
+  expect(manager.status).toBe(201);
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const zones = await page.evaluate(async ({ csrf, suffix }) => {
+    async function createZone(prefix: string, zoneName: string, positions: Array<[number, number]>) {
+      const zoneResponse = await fetch("/api/v1/admin/zones", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({ prefix, nameTh: zoneName, nameEn: zoneName, capacity: 100 }),
+      });
+      const zone = await zoneResponse.json() as { id?: string };
+      if (!zoneResponse.ok || !zone.id) throw new Error("Could not create synthetic floor-map zone");
+      const tables = await Promise.all(positions.map(async ([layoutX, layoutY], index) => {
+        const response = await fetch("/api/v1/admin/zones/" + zone.id + "/tables", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({ tableNumber: index + 1, capacity: 2, layoutX, layoutY }),
+        });
+        const table = await response.json() as { id?: string; displayId?: string };
+        if (!response.ok || !table.id || !table.displayId) throw new Error("Could not create synthetic floor-map table");
+        return table;
+      }));
+      return { zoneName, tables };
+    }
+    return {
+      positioned: await createZone("M" + suffix.slice(0, 3), "โซนผัง " + suffix, [[24, 32], [72, 70]]),
+      colliding: await createZone("C" + suffix.slice(0, 3), "โซนชน " + suffix, [[50, 50], [50, 50]]),
+    };
+  }, { csrf: manager.body.csrfToken!, suffix });
+  await page.goto("/staff/");
+  await page.getByRole("button", { name: "โต๊ะและการทำความสะอาด" }).click();
+
+  const floor = page.getByRole("group", { name: "ผังโต๊ะ " + zones.positioned.zoneName });
+  const pin = floor.getByRole("button", { name: new RegExp(zones.positioned.tables[0].displayId!) });
+  await expect(pin).toBeVisible();
+  expect(await pin.evaluate((element) => (element as HTMLButtonElement).style.left)).toBe("24%");
+  expect(await pin.evaluate((element) => (element as HTMLButtonElement).style.top)).toBe("32%");
+  expect(await pin.evaluate((element) => (element as HTMLButtonElement).offsetHeight)).toBeGreaterThanOrEqual(80);
+  await pin.focus();
+  await pin.press("Enter");
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
+  const tableList = page.getByRole("list", { name: "รายการโต๊ะและการดำเนินการ" });
+  await expect(tableList.getByRole("heading", { name: zones.positioned.tables[0].displayId!, exact: true })).toBeVisible();
+  await expect(page.locator("#staff-table-record-" + zones.positioned.tables[0].id)).toHaveAttribute("data-selected", "true");
+
+  const fallbackZone = page.getByRole("region", { name: zones.colliding.zoneName });
+  await expect(fallbackZone.getByText("ตำแหน่งโต๊ะทับกันหรือใกล้กันเกินไป จึงใช้รายการโต๊ะด้านล่างแทนผัง")).toBeVisible();
+  await expect(fallbackZone.getByRole("group", { name: "ผังโต๊ะ " + zones.colliding.zoneName })).toHaveCount(0);
+  await expect(tableList.getByRole("heading", { name: zones.colliding.tables[0].displayId!, exact: true })).toBeVisible();
+});
