@@ -2,12 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiErrorSchema,
   KitchenItemAvailabilityResultSchema,
+  KitchenIssueAcknowledgeResultSchema,
+  KitchenIssueCodeSchema,
+  KitchenIssueInboxSchema,
+  KitchenIssueReportResultSchema,
   KitchenQueueSchema,
   KitchenStationOperationsSchema,
   KitchenStationPauseResultSchema,
   KitchenTransitionResultSchema,
   PreparationStationsSettingsSchema,
   type AdminSession,
+  type KitchenIssueCode,
+  type KitchenIssueRecord,
   type KitchenQueueItem,
   type KitchenStationOperations,
   type PreparationStationsSettings,
@@ -31,10 +37,15 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const [operations, setOperations] = useState<KitchenStationOperations | null>(null);
   const [stationBusy, setStationBusy] = useState(false);
   const [availabilityBusyId, setAvailabilityBusyId] = useState("");
+  const [issueCode, setIssueCode] = useState<KitchenIssueCode>("delay");
+  const [reportingId, setReportingId] = useState("");
+  const [kitchenIssues, setKitchenIssues] = useState<KitchenIssueRecord[]>([]);
+  const [issueBusyId, setIssueBusyId] = useState("");
   const [newOrderAnnouncement, setNewOrderAnnouncement] = useState("");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundNotice, setSoundNotice] = useState("");
   const canPauseStation = session.capabilities.includes("*") || session.capabilities.includes("settings:write");
+  const canReviewIssues = (session.user.role === "owner" || session.user.role === "manager") && canPauseStation;
   const canManageAvailability = session.capabilities.includes("*") || session.capabilities.includes(isBeverage ? "beverage:write" : "kitchen:write");
   const canCorrectOrders = !isBeverage && session.user.role === "manager" && session.capabilities.includes("kitchen:write");
   const [correctingOrderId, setCorrectingOrderId] = useState("");
@@ -48,15 +59,18 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const reload = useCallback(async () => {
     const sequence = ++reloadSequence.current;
     try {
-      const [queueResponse, operationsResponse] = await Promise.all([
+      const [queueResponse, operationsResponse, issuesResponse] = await Promise.all([
         fetch(`/api/v1/staff/${queuePath}/orders`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }),
         fetch(`/api/v1/staff/${queuePath}/operations`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }),
+        canReviewIssues ? fetch("/api/v1/admin/kitchen/issues", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }) : Promise.resolve(null),
       ]);
-      const [queueBody, operationsBody] = await Promise.all([
+      const [queueBody, operationsBody, issuesBody] = await Promise.all([
         queueResponse.json().catch(() => null), operationsResponse.json().catch(() => null),
-      ]) as [unknown, unknown];
+        issuesResponse?.json().catch(() => null) ?? Promise.resolve(null),
+      ]) as [unknown, unknown, unknown];
       if (!queueResponse.ok) throw new Error(ApiErrorSchema.safeParse(queueBody).success ? ApiErrorSchema.parse(queueBody).message : "Kitchen queue unavailable.");
       if (!operationsResponse.ok) throw new Error(ApiErrorSchema.safeParse(operationsBody).success ? ApiErrorSchema.parse(operationsBody).message : "Station controls unavailable.");
+      if (issuesResponse && !issuesResponse.ok) throw new Error(ApiErrorSchema.safeParse(issuesBody).success ? ApiErrorSchema.parse(issuesBody).message : "Manager issue inbox unavailable.");
       const nextItems = KitchenQueueSchema.parse(queueBody).items;
       if (sequence !== reloadSequence.current) return;
       const nextOrderIds = new Set(nextItems.map((item) => item.orderId));
@@ -77,10 +91,11 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       previousOrderIds.current = nextOrderIds;
       setItems(nextItems);
       setOperations(KitchenStationOperationsSchema.parse(operationsBody));
+      if (issuesResponse) setKitchenIssues(KitchenIssueInboxSchema.parse(issuesBody).issues);
       setError("");
     } catch { if (sequence === reloadSequence.current) setError("โหลดคิวครัวไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
     finally { if (sequence === reloadSequence.current) setLoading(false); }
-  }, [isBeverage, queuePath]);
+  }, [canReviewIssues, isBeverage, queuePath]);
 
   useEffect(() => {
     let active = true;
@@ -192,6 +207,41 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     finally { setAvailabilityBusyId(""); }
   }
 
+  async function reportIssue(item: KitchenQueueItem) {
+    setBusyId(item.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/v1/staff/kitchen/items/${encodeURIComponent(item.id)}/issues`, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken, "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ expectedRevision: item.revision, issueCode }),
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(ApiErrorSchema.safeParse(body).success ? ApiErrorSchema.parse(body).message : "Issue report failed.");
+      KitchenIssueReportResultSchema.parse(body);
+      setNotice("ส่งรายงานให้ผู้จัดการแล้ว · รายการเตรียมยังดำเนินต่อได้");
+      setReportingId("");
+      await reload();
+    } catch (cause) { await reload(); setError(cause instanceof Error ? cause.message : "ส่งรายงานไม่ได้ · โหลดคิวล่าสุดก่อนลองอีกครั้ง"); }
+    finally { setBusyId(""); }
+  }
+
+  async function acknowledgeIssue(issue: KitchenIssueRecord) {
+    setIssueBusyId(issue.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/v1/admin/kitchen/issues/${encodeURIComponent(issue.id)}/acknowledge`, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken, "Idempotency-Key": crypto.randomUUID() },
+        body: "{}",
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(ApiErrorSchema.safeParse(body).success ? ApiErrorSchema.parse(body).message : "Issue acknowledgement failed.");
+      KitchenIssueAcknowledgeResultSchema.parse(body);
+      setNotice("รับทราบรายงานครัวแล้ว");
+      await reload();
+    } catch (cause) { await reload(); setError(cause instanceof Error ? cause.message : "รับทราบไม่ได้ · โหลดข้อมูลล่าสุดก่อนลองอีกครั้ง"); }
+    finally { setIssueBusyId(""); }
+  }
+
   return <section className="staff-kitchen" aria-labelledby="preparation-title">
     <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{stationLabel}</h1></div><div className="staff-kitchen__controls">
       {!isBeverage && <button className="staff-button staff-button--quiet" type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()}>{soundEnabled ? "ปิดเสียงแจ้งเตือน" : "เปิดเสียงแจ้งเตือน"}</button>}
@@ -202,6 +252,14 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     {!isBeverage && newOrderAnnouncement && <div className="staff-kitchen__new-order"><p role="status" aria-live="polite" aria-atomic="true">{newOrderAnnouncement}</p>
       <button className="staff-button staff-button--quiet" type="button" onClick={() => setNewOrderAnnouncement("")}>ปิดการแจ้งเตือน</button>
     </div>}
+    {canReviewIssues && <section className="staff-kitchen__issues" aria-labelledby="kitchen-issues-title">
+      <div><p className="staff-eyebrow">MANAGER · IN-APP ALERTS</p><h2 id="kitchen-issues-title">รายงานปัญหาครัวที่รอรับทราบ</h2></div>
+      {kitchenIssues.length ? <ul>{kitchenIssues.map((issue) => <li key={issue.id}>
+        <div><strong>{issue.itemName}</strong><span> · {issue.orderId} · {kitchenIssueLabel(issue.issueCode)} · {kitchenIssueStatus(issue.itemStatus)}</span>
+          <small>รายงาน {new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" }).format(new Date(issue.reportedAt))}</small></div>
+        <button className="staff-button staff-button--quiet" type="button" disabled={issueBusyId === issue.id} onClick={() => void acknowledgeIssue(issue)}>รับทราบแล้ว</button>
+      </li>)}</ul> : <p>ไม่มีรายงานที่รอรับทราบ</p>}
+    </section>}
     {error && <p className="staff-error" role="alert">{error}</p>}{notice && <p className="staff-notice" role="status">{notice}</p>}
     {correctingOrderId && <ManagerOrderCorrection orderId={correctingOrderId} session={session}
       onCancel={() => setCorrectingOrderId("")}
@@ -226,6 +284,15 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
         <p className="staff-kitchen__quantity">× {item.quantity}{item.takeaway ? " · นำกลับ" : ""}</p>
         {item.specialInstructions && <p className="staff-kitchen__instructions"><b>คำขอเพิ่มเติม</b><br />{item.specialInstructions}</p>}
         <p className="staff-kitchen__time">รับรายการ {new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}{item.preparationStartedAt ? ` · เริ่ม ${new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.preparationStartedAt))}` : ""}</p>
+        {!isBeverage && (item.status === "accepted" || item.status === "preparing") && (reportingId === item.id
+          ? <div className="staff-kitchen__issue-form">
+            <label htmlFor={`issue-code-${item.id}`}>ประเภทปัญหา<select id={`issue-code-${item.id}`} value={issueCode} onChange={(event) => setIssueCode(KitchenIssueCodeSchema.parse(event.target.value))}>
+              <option value="delay">เตรียมล่าช้า</option><option value="equipment">อุปกรณ์</option><option value="ingredient">วัตถุดิบ</option><option value="quality">คุณภาพ</option><option value="other">อื่น ๆ</option>
+            </select></label>
+            <button className="staff-button staff-button--quiet" type="button" disabled={busyId === item.id} onClick={() => void reportIssue(item)}>ส่งรายงานให้ผู้จัดการ</button>
+            <button className="staff-button staff-button--quiet" type="button" disabled={busyId === item.id} onClick={() => setReportingId("")}>ยกเลิก</button>
+          </div>
+          : <button className="staff-button staff-button--quiet" type="button" disabled={busyId === item.id} onClick={() => { setError(""); setReportingId(item.id); }}>รายงานล่าช้าหรือปัญหา</button>)}
         {rejectingId === item.id && <label className="staff-kitchen__reason"><span>เหตุผลที่ปฏิเสธ</span><textarea rows={2} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} /></label>}
         <div className="staff-kitchen__actions">
           {item.status === "submitted" && <button className="staff-button" disabled={busyId === item.id} type="button" onClick={() => void transition(item, "accept")}>รับรายการ</button>}
@@ -270,4 +337,13 @@ async function loadPreparationStationSettings() {
 
 function kitchenStatus(status: KitchenQueueItem["status"]) {
   return ({ submitted: "รับคำสั่งใหม่", accepted: "รับเข้าคิวแล้ว", preparing: "กำลังเตรียม", ready: "พร้อมส่ง" })[status];
+}
+
+function kitchenIssueStatus(status: KitchenIssueRecord["itemStatus"]) {
+  return ({ submitted: "รับคำสั่งใหม่", accepted: "รับเข้าคิวแล้ว", preparing: "กำลังเตรียม", ready: "พร้อมส่ง",
+    rejected: "ปฏิเสธแล้ว", cancelled: "ยกเลิกแล้ว", corrected: "แก้ไขแล้ว", delivered: "ส่งมอบแล้ว" })[status];
+}
+
+function kitchenIssueLabel(code: KitchenIssueCode) {
+  return ({ delay: "เตรียมล่าช้า", equipment: "อุปกรณ์", ingredient: "วัตถุดิบ", quality: "คุณภาพ", other: "อื่น ๆ" })[code];
 }

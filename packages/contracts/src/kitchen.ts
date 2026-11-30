@@ -68,9 +68,47 @@ export const KitchenItemAvailabilityResultSchema = z.object({
   revision: z.number().int().positive(),
 }).strict();
 
+export const KitchenIssueCodeSchema = z.enum(["delay", "equipment", "ingredient", "quality", "other"]);
+
+export const KitchenIssueReportInputSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  issueCode: KitchenIssueCodeSchema,
+}).strict();
+
+export const KitchenIssueRecordSchema = z.object({
+  id: z.string().min(1),
+  itemId: z.string().min(1),
+  orderId: z.string().min(1),
+  itemName: z.string().min(1),
+  itemStatus: z.enum(["submitted", "accepted", "preparing", "ready", "rejected", "cancelled", "corrected", "delivered"]),
+  issueCode: KitchenIssueCodeSchema,
+  reportedAt: z.string().datetime(),
+});
+
+export const KitchenIssueInboxSchema = z.object({
+  issues: z.array(KitchenIssueRecordSchema).max(100),
+  synthetic: z.literal(true),
+}).strict();
+
+export const KitchenIssueReportResultSchema = z.object({
+  issue: KitchenIssueRecordSchema,
+  created: z.boolean(),
+}).strict();
+
+export const KitchenIssueAcknowledgeInputSchema = z.object({}).strict();
+
+export const KitchenIssueAcknowledgeResultSchema = z.object({
+  issueId: z.string().min(1),
+  acknowledgedAt: z.string().datetime(),
+  created: z.boolean(),
+}).strict();
+
 export type KitchenQueue = z.infer<typeof KitchenQueueSchema>;
 export type KitchenQueueItem = KitchenQueue["items"][number];
 export type KitchenTransitionInput = z.infer<typeof KitchenTransitionInputSchema>;
 export type KitchenStationOperations = z.infer<typeof KitchenStationOperationsSchema>;
 export type KitchenStationPauseInput = z.infer<typeof KitchenStationPauseInputSchema>;
 export type KitchenItemAvailabilityInput = z.infer<typeof KitchenItemAvailabilityInputSchema>;
+export type KitchenIssueCode = z.infer<typeof KitchenIssueCodeSchema>;
+export type KitchenIssueRecord = z.infer<typeof KitchenIssueRecordSchema>;
+export type KitchenIssueReportInput = z.infer<typeof KitchenIssueReportInputSchema>;

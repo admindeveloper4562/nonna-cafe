@@ -211,6 +211,13 @@ export type {
   ManagerOrderCorrectionInput, ManagerOrderCorrectionContext, OrderChangeResult,
 } from "./orders";
 export {
+  KitchenIssueAcknowledgeInputSchema,
+  KitchenIssueAcknowledgeResultSchema,
+  KitchenIssueCodeSchema,
+  KitchenIssueInboxSchema,
+  KitchenIssueRecordSchema,
+  KitchenIssueReportInputSchema,
+  KitchenIssueReportResultSchema,
   KitchenQueueSchema,
   KitchenTransitionInputSchema,
   KitchenTransitionResultSchema,
@@ -220,7 +227,7 @@ export {
   KitchenItemAvailabilityInputSchema,
   KitchenItemAvailabilityResultSchema,
 } from "./kitchen";
-export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput, KitchenStationOperations, KitchenStationPauseInput, KitchenItemAvailabilityInput } from "./kitchen";
+export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput, KitchenStationOperations, KitchenStationPauseInput, KitchenItemAvailabilityInput, KitchenIssueCode, KitchenIssueRecord, KitchenIssueReportInput } from "./kitchen";
 export { FulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
 export type { FulfillmentQueue, FulfillmentQueueItem, FulfillmentActionInput } from "./fulfillment";
 export { MediaAssetSchema, MediaManifestSchema } from "./media";
