@@ -173,7 +173,8 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
       expectedRevision: currentDay.revision,
     }, String(closeManager.csrfToken));
     return {
-      serviceDayId: serviceDay.id, managerId: serviceDay.openedBy, serviceDayOpenedAt: serviceDay.openedAt,
+      serviceDayId: serviceDay.id, paymentId: String(payment.paymentId),
+      managerId: serviceDay.openedBy, serviceDayOpenedAt: serviceDay.openedAt,
       serviceDayStatus: currentDay.status, missingCloseStatus: closeWithoutReconciliation.status,
       blockers, cashStatus: cash.status, expectedPaymentCount: cash.expectedPaymentCount, expectedSatang: cash.expectedSatang,
       initialBillTotalSatang: initialBill.totalSatang, discountedBillTotalSatang: discountedBill.totalSatang,
@@ -213,7 +214,17 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
   await page.reload();
   await page.getByRole("button", { name: "วันบริการ" }).click();
   await expect(page.getByRole("heading", { name: "วันบริการ" })).toBeVisible();
-  const recoveryTime = new Date(Date.parse(flow.serviceDayOpenedAt) + 1000);
+  const verifiedPayment = flow.paymentId;
+  const recoveryPayment = await page.evaluate(async (paymentId) => {
+    const response = await fetch("/api/v1/staff/service-days/current");
+    const body = await response.json() as { recoveryPayments: Array<{ paymentId: string; verifiedAt: string }> };
+    return body.recoveryPayments.find((payment) => payment.paymentId === paymentId) ?? null;
+  }, verifiedPayment);
+  expect(recoveryPayment).not.toBeNull();
+  const verifiedAt = Date.parse(recoveryPayment!.verifiedAt);
+  const recoveryTime = new Date(Math.floor(verifiedAt / 1000) * 1000);
+  expect(recoveryTime.getTime()).toBeGreaterThanOrEqual(Date.parse(flow.serviceDayOpenedAt));
+  expect(recoveryTime.getTime()).toBeLessThanOrEqual(verifiedAt);
   const recoveryLocal = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
@@ -225,8 +236,12 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
   await recoveryForm.getByLabel("รายการชำระที่ยืนยันแล้ว").selectOption({ index: 1 });
   await recoveryForm.getByLabel("เลขอ้างอิงใบกระดาษ").fill("E2E-RECOVERY-001");
   await recoveryForm.getByLabel("เวลาที่ระบุบนเอกสาร (Asia/Bangkok)").fill(recoveryInput);
+  const recoveryResponsePromise = page.waitForResponse((response) => response.request().method() === "POST"
+    && response.url().includes(`/api/v1/staff/service-days/${flow.serviceDayId}/recoveries`));
   await recoveryForm.getByRole("button", { name: "บันทึกข้อมูลกู้คืน" }).click();
-  await expect(page.getByRole("status")).toContainText("บันทึกที่มาการกู้คืนแล้ว");
+  const recoveryResponse = await recoveryResponsePromise;
+  expect(recoveryResponse.status(), await recoveryResponse.text()).toBe(201);
+  await expect(page.locator(".staff-success")).toContainText("บันทึกที่มาการกู้คืนแล้ว");
   await expect(recoveryRegion).toContainText("E2E-RECOVERY-001");
 
   await page.reload();
