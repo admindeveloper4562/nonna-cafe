@@ -74,30 +74,49 @@ export function ServiceRequestsDesk({ session }: { session: AdminSession }) {
       {requests.map((request) => <ServiceRequestCard key={request.id} request={request} busy={busyId === request.id}
         onAcknowledge={() => void run(request, "acknowledge")}
         onComplete={() => request.type === "bill" ? void completeBill(request) : void run(request, "complete")}
-        onReject={() => {
-          const reason = window.prompt("เหตุผลที่ไม่สามารถดำเนินการตามคำขอได้");
-          if (reason?.trim()) void run(request, "reject", reason.trim());
-        }} />)}
+        onReject={(reason) => void run(request, "reject", reason)} />)}
     </div> : <p className="staff-empty">ยังไม่มีคำขอในเซสชันโต๊ะที่เปิดอยู่</p>}
   </section>;
 }
 
 function ServiceRequestCard({ request, busy, onAcknowledge, onComplete, onReject }: {
-  request: StaffServiceRequest; busy: boolean; onAcknowledge: () => void; onComplete: () => void; onReject: () => void;
+  request: StaffServiceRequest; busy: boolean; onAcknowledge: () => void; onComplete: () => void; onReject: (reason: string) => void;
 }) {
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
   const waitingForPolicy = request.pricingState === "awaiting_policy";
+  const openRejectionForm = () => { setReason(""); setReasonError(""); setRejecting(true); };
   return <article className="staff-service-request">
     <div className="staff-service-request__top"><div><p className="staff-eyebrow">{request.tableDisplay} · {request.zoneNames || "—"}</p>
       <h2>{requestLabel(request.type)}</h2></div><span className={`staff-state staff-state--${request.status}`}>{requestStatus(request.status, waitingForPolicy)}</span></div>
     <p>{request.quantity > 1 ? `จำนวน ${request.quantity}` : "คำขอจากลูกค้าโต๊ะ"}{request.type === "bill" && request.billId ? " · ใบแจ้งยอดมีอยู่แล้ว" : ""}</p>
     {waitingForPolicy && <p className="staff-service-request__policy">รอการยืนยันนโยบายที่มี revision ก่อนตอบรับหรือให้บริการ</p>}
     <p className="staff-service-request__time">{new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" }).format(new Date(request.createdAt))}</p>
-    {request.status === "requested" && <div className="staff-service-request__actions"><button type="button" className="staff-button" disabled={busy} onClick={onAcknowledge}>รับทราบ</button><button type="button" className="staff-button staff-button--quiet" disabled={busy} onClick={onReject}>ปฏิเสธพร้อมเหตุผล</button></div>}
+    {request.status === "requested" && <div className="staff-service-request__actions"><button type="button" className="staff-button" disabled={busy} onClick={onAcknowledge}>รับทราบ</button><button type="button" className="staff-button staff-button--quiet" disabled={busy} onClick={openRejectionForm}>ปฏิเสธพร้อมเหตุผล</button></div>}
     {request.status === "acknowledged" && <div className="staff-service-request__actions">
       {waitingForPolicy ? <span className="staff-service-request__policy">ยังไม่สามารถทำเครื่องหมายว่าเสร็จได้</span>
         : <button type="button" className="staff-button" disabled={busy} onClick={onComplete}>{request.type === "bill" ? "สร้าง/เรียกใบแจ้งยอดและปิดคำขอ" : "ทำเครื่องหมายว่าเสร็จ"}</button>}
-      <button type="button" className="staff-button staff-button--quiet" disabled={busy} onClick={onReject}>ปฏิเสธพร้อมเหตุผล</button>
+      <button type="button" className="staff-button staff-button--quiet" disabled={busy} onClick={openRejectionForm}>ปฏิเสธพร้อมเหตุผล</button>
     </div>}
+    {rejecting && (request.status === "requested" || request.status === "acknowledged") && <form className="staff-actions" onSubmit={(event) => {
+      event.preventDefault();
+      const normalizedReason = reason.trim();
+      if (!normalizedReason) { setReasonError("กรุณากรอกเหตุผลก่อนยืนยัน"); return; }
+      onReject(normalizedReason);
+    }}>
+      <label htmlFor={`service-request-reason-${request.id}`}>เหตุผลที่ปฏิเสธ (จำเป็น)
+        <textarea id={`service-request-reason-${request.id}`} rows={3} maxLength={300} required disabled={busy} value={reason}
+          aria-describedby={reasonError ? `service-request-reason-error-${request.id}` : undefined}
+          onChange={(event) => { setReason(event.target.value); setReasonError(""); }}
+          style={{ width: "100%", minHeight: "5rem", border: "1px solid rgb(38 59 42 / 24%)", padding: ".55rem .7rem", color: "#263b2a", background: "#fffdf8", font: "inherit" }} />
+      </label>
+      {reasonError && <span id={`service-request-reason-error-${request.id}`} className="staff-error" role="alert">{reasonError}</span>}
+      <div className="staff-service-request__actions">
+        <button type="submit" className="staff-button" disabled={busy || !reason.trim()}>ยืนยันการปฏิเสธ</button>
+        <button type="button" className="staff-button staff-button--quiet" disabled={busy} onClick={() => { setRejecting(false); setReason(""); setReasonError(""); }}>ยกเลิก</button>
+      </div>
+    </form>}
     {request.type === "bill" && request.status === "completed" && request.billId && <p className="staff-service-request__policy">ใบแจ้งยอดอ้างอิงถูกเก็บในคิวใบแจ้งยอด (ID {request.billId.slice(0, 8)}…)</p>}
   </article>;
 }

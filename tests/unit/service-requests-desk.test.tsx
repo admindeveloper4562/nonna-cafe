@@ -52,8 +52,22 @@ test("desk persists staff acknowledgement, completion, and reasoned rejection", 
   if (!iceArticle) throw new Error("Ice request card was not rendered.");
   expect(within(iceArticle).getByText("รอยืนยันนโยบาย")).toBeTruthy();
   expect(within(iceArticle).queryByRole("button", { name: "ทำเครื่องหมายว่าเสร็จ" })).toBeNull();
-  vi.spyOn(window, "prompt").mockReturnValue("นโยบายยังไม่ผ่านการอนุมัติ");
   await fireEvent.click(within(iceArticle).getByRole("button", { name: "ปฏิเสธพร้อมเหตุผล" }));
+  let reason = within(iceArticle).getByRole("textbox", { name: "เหตุผลที่ปฏิเสธ (จำเป็น)" });
+  let submit = within(iceArticle).getByRole("button", { name: "ยืนยันการปฏิเสธ" });
+  expect((submit as HTMLButtonElement).disabled).toBe(true);
+  await fireEvent.change(reason, { target: { value: "   " } });
+  expect((submit as HTMLButtonElement).disabled).toBe(true);
+  await fireEvent.click(within(iceArticle).getByRole("button", { name: "ยกเลิก" }));
+  expect(within(iceArticle).queryByRole("textbox", { name: "เหตุผลที่ปฏิเสธ (จำเป็น)" })).toBeNull();
+  expect(api.update).toHaveBeenCalledTimes(2);
+
+  await fireEvent.click(within(iceArticle).getByRole("button", { name: "ปฏิเสธพร้อมเหตุผล" }));
+  reason = within(iceArticle).getByRole("textbox", { name: "เหตุผลที่ปฏิเสธ (จำเป็น)" });
+  submit = within(iceArticle).getByRole("button", { name: "ยืนยันการปฏิเสธ" });
+  expect((reason as HTMLTextAreaElement).value).toBe("");
+  await fireEvent.change(reason, { target: { value: "นโยบายยังไม่ผ่านการอนุมัติ" } });
+  await fireEvent.click(submit);
   await waitFor(() => expect(within(iceArticle).getByText("ปฏิเสธ")).toBeTruthy());
 
   expect(records.get(assistance.id)?.status).toBe("completed");
