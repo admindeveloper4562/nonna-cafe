@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.45
+Document version: 0.2.46
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,7 +32,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.45 contains 97 unique task IDs: 71 complete, 19 in progress and 7 not started. Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` is published in PR #16 into `develop`; exact-head hosted checks are in progress. The current workstream targets milestone 0.15.0; the milestone and application 0.1.0 remain unqualified/unreleased. Local source contains migrations 0001–0050; migration 0050 passed a fresh synthetic run and local SQLite upgrade simulation only. `npm run check` passed at the exact code SHA, but aggregate test counts were not recovered. Hosted exact-head CI is in progress.
+Registry version 0.2.46 contains 97 unique task IDs: 71 complete, 19 in progress and 7 not started. Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` is published in PR #16 into `develop`. Exact-head hosted quality runs 46419128728 and 46419120621 and baseline runs 46419128710 and 46419120585 passed. Each quality run passed 102 unit tests, 64 grouped Playwright tests, build, and local synthetic recovery; staging-preview was skipped. The current workstream targets milestone 0.15.0; the milestone and application 0.1.0 remain unqualified/unreleased. Local source contains migrations 0001–0050; migration 0050 passed a local SQLite upgrade simulation, not a D1/staging upgrade.
 
 Current partial task slices: BILL-001/PAY-001/EVID-001/DAY-001/RECON-001 are in progress; KDS-001 and CLEAN-001 remain in progress with local notification/queue evidence. No task or milestone is marked complete by these focused slices. Staging remains health-only, and no production resources were changed.
 

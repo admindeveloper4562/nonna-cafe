@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.45
+Document version: 0.2.46
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
 Target milestone: 0.15.0 (implementation in progress; not qualified)
@@ -9,9 +9,9 @@ Updated: 2026-11-30
 
 ## Current RMS billing and operations candidate
 
-Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` adds migration 0050 and focused bill-reopen, cleaning-queue, and kitchen-notification slices. It is pushed as PR #16 into `develop`; exact-head hosted checks are in progress. Application `0.1.0` is unreleased, target milestone `0.15.0` is unqualified, and registry `0.2.45` contains 97 tasks (71 complete, 19 in progress, 7 not started).
+Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` adds migration 0050 and focused bill-reopen, cleaning-queue, and kitchen-notification slices. It is pushed as PR #16 into `develop`; exact-head hosted quality and frozen-baseline checks passed. Runs 46419128728 and 46419120621 passed the quality jobs, and runs 46419128710 and 46419120585 passed baseline verification. Each quality run passed 37 Vitest files/102 tests, 64 grouped Playwright tests (49 core, 13 homepage accessibility, 1 privacy, 1 service-day), build, and local recovery verification (50 migrations, 1 R2 object, 5 backup hashes). The staging-preview jobs were skipped. Application `0.1.0` is unreleased, target milestone `0.15.0` is unqualified, and registry `0.2.46` contains 97 tasks (71 complete, 19 in progress, 7 not started).
 
-`npm run check` passed at the exact code SHA above, including frozen/effective specification checks, manifest/media validation, lint, typecheck, unit tests, grouped E2E, and production build; exact aggregate test counts were not recovered. Focused evidence: bill reopen 3/3 Chromium tests (including the receptionist BillingDesk action), 9/9 unit tests across four files, cleaning 2/2 Chromium tests, and KDS notification 1/1 Chromium test. A local SQLite simulation applying 0001–0049, all ten synthetic fixtures, then 0050 passed the duplicate-allocation preflight, `foreign_key_check`, and `integrity_check`. This is not a D1/staging upgrade qualification. No remote migration or production action occurred.
+`npm run check` passed at the exact code SHA above, including frozen/effective specification checks, manifest/media validation, lint, typecheck, unit tests, grouped E2E, and production build; aggregate counts from that local invocation were not recovered. Exact hosted suite counts are recorded above. Focused evidence: bill reopen 3/3 Chromium tests (including the receptionist BillingDesk action), 9/9 unit tests across four files, cleaning 2/2 Chromium tests, and KDS notification 1/1 Chromium test. A local SQLite simulation applying 0001–0049, all ten synthetic fixtures, then 0050 passed the duplicate-allocation preflight, `foreign_key_check`, and `integrity_check`. This is not a D1/staging upgrade qualification. No remote migration or production action occurred.
 
 ## Previous profile-readiness handover (historical)
 

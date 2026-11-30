@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.3
+Document version: 0.1.4
 Updated: 2026-11-30
 
-The local candidate contains 50 additive SQL migrations numbered consecutively from 0001 through 0050. Migrations 0001–0023 are the public platform, marketing, reservation and privacy history; 0024–0050 add RMS capabilities. The E2E harness applies the ordered set to an isolated synthetic D1 database. The last recorded staging inventory is 0001–0035; migrations 0036–0050 have not been deployed. Production was untouched. SQLite upgrade checks are not D1-specific qualification.
+The local candidate contains 50 additive SQL migrations numbered consecutively from 0001 through 0050. Migrations 0001–0023 are the public platform, marketing, reservation and privacy history; 0024–0050 add RMS capabilities. The E2E harness applies the ordered set to an isolated synthetic D1 database. Exact-head hosted recovery passed with 50 migrations, one R2 fixture object, and five hashed backup files; the staging-preview jobs were skipped. The last recorded staging inventory is 0001–0035; migrations 0036–0050 have not been deployed. Production was untouched. SQLite upgrade checks are not D1-specific qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |

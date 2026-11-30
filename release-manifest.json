@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.31",
+  "manifestVersion": "0.2.32",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.15.0",
@@ -12,51 +12,63 @@
   "source": {
     "branch": "feature/BILL-001-authoritative-shared-bills",
     "checkpointCommit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
-    "checkpointState": "Local code candidate d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a passed npm run check and is pushed as the exact head of PR #16. Exact-head hosted checks are in progress. Migration 0050 passed a local SQLite simulation; no D1 or production migration occurred.",
-    "lastHostedCiCommit": "dc8bb08a2bb65f13250c1a9b269366096f37ed72",
-    "lastHostedCiTree": "de5d324fc6f416b86ff20347ece614e2508787ef",
+    "checkpointState": "Local code candidate d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a passed npm run check and exact-head hosted qualification. Quality runs 46419128728/46419120621 and baseline runs 46419128710/46419120585 passed. Each quality run passed 37 Vitest files/102 tests, 64 grouped Playwright tests, build and synthetic recovery (50 migrations, one R2 object, five hashed backup files). Staging-preview jobs were skipped; no D1 or production migration occurred.",
+    "lastHostedCiCommit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+    "lastHostedCiTree": "fe692d7b6994284b09664ce0a9fc8e6f209d9405",
     "integrationBase": "bab7adbd4607020ea65f6c9d5b553fa0910a36ef"
   },
   "qualification": {
-    "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
+    "baselineIntegrity": "Exact candidate d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a passed hosted frozen-baseline runs 46419128710 and 46419120585; local baseline/specification verification also passed in npm run check.",
     "npmInstallPolicy": "passed; existing strict install-script allowlist retained",
     "reproducibleInstall": "Local installation remains pinned; GitHub Actions npm ci and npm audit passed on exact remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in engineering runs 46226487287 and 46226492065. Actual Codex Cloud clean checkout not executed.",
     "manifestProjection": "passed; deterministic public projection covers 60 assets and is checked in npm run check",
-    "lint": "passed in npm run check at exact local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a",
-    "typecheck": "passed in npm run check at exact local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a",
+    "lint": "passed locally in npm run check and in both hosted exact-head quality runs at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+    "typecheck": "passed locally in npm run check and in both hosted exact-head quality runs at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
     "unitTests": {
       "result": "passed",
-      "files": 20,
-      "passed": 56,
+      "files": 37,
+      "passed": 102,
       "failed": 0,
-      "source": "22164048dc1868a73a89736faabee25de9fa6f2a"
+      "source": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+      "hostedRuns": [
+        46419128728,
+        46419120621
+      ]
     },
     "browserTests": {
       "result": "passed",
-      "passed": 35,
+      "passed": 64,
       "failed": 0,
-      "chromium": 33,
-      "firefox": 1,
-      "webkit": 1,
-      "source": "22164048dc1868a73a89736faabee25de9fa6f2a",
+      "source": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+      "composition": {
+        "core": 49,
+        "homepageAccessibility": 13,
+        "privacy": 1,
+        "serviceDay": 1
+      },
+      "hostedRuns": [
+        46419128728,
+        46419120621
+      ],
       "physicalIPad": false
     },
     "accessibility": "homepage axe desktop/mobile, reduced motion, keyboard and no-JavaScript checks passed; interior navigation contrast regression passed at mobile viewport; no route-complete manual WCAG assessment or physical iPad review",
     "localMigrations": "50 additive migrations are present (0001–0050). The full npm run check and local SQLite simulation from 0049 through 0050 passed on the local candidate; migration 0050 has not been applied to D1 staging or production.",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
     "productionBuild": {
-      "result": "Historical build passed at exact code SHA 22164048dc1868a73a89736faabee25de9fa6f2a. The current code source 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 has not been built locally; recorded bundle sizes belong to the historical build.",
+      "result": "passed locally in npm run check and in both hosted exact-head quality runs at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
       "publicEntry": "340.27 kB / 97.75 kB gzip",
       "admin": "323.95 / 66.48 kB",
       "staff": "16.94 / 4.63 kB",
       "analyticsDashboardLazy": "470.89 / 129.21 kB",
       "privacyManagementLazy": "18.08 / 4.60 kB",
-      "worker": "908.81 / 170.81 kB"
+      "worker": "908.81 / 170.81 kB",
+      "bundleSizesSource": "Historical recorded sizes belong to SHA 22164048dc1868a73a89736faabee25de9fa6f2a; current candidate bundle sizes were not separately recorded."
     },
     "visualReview": "phase6 viewport and application-surface evidence reviewed under local ignored .local/evidence/phase6/; updated loaded menu screenshot and System Health tablet screenshots; viewport simulation only",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "The existing health-only Preview smoke passed after PR #13 on develop 6e809b6cefc87a686c6a82b3825355e425d37bd6 in workflow 46354069746; /healthz returned 200 and application paths returned 404. Full application staging remains unqualified; production was untouched.",
-    "githubHostedCI": "Previous candidate dc8bb08a2bb65f13250c1a9b269366096f37ed72 passed hosted PR checks. Exact-head checks for pushed candidate d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a in PR #16 are in progress.",
+    "githubHostedCI": "Passed exact-head PR #16 checks: quality 46419128728 and 46419120621; frozen-baseline 46419128710 and 46419120585. Both quality runs passed 37 Vitest files/102 tests, 64 Playwright tests, build and local recovery verification. Staging-preview was skipped.",
     "physicalIPadAcceptance": "not run; no physical device used",
     "productionDeployment": "not authorized; not performed",
     "menuCategories": "MENU-003 and end-to-end admin workflow passed in the 0.5.0 npm run check suite; drafts remain private and category ordering/revisions/archive constraints were verified",
@@ -162,10 +174,39 @@
         "migration0050SQLiteUpgradeSimulation": "passed from 0049 with ten fixtures; local SQLite only",
         "D1Upgrade": "not qualified"
       },
-      "hostedCI": "in progress on exact PR #16 head",
-      "staging": "not run; health-only Preview preserved",
+      "hostedCI": {
+        "status": "passed",
+        "qualityRuns": [
+          46419128728,
+          46419120621
+        ],
+        "baselineRuns": [
+          46419128710,
+          46419120585
+        ],
+        "stagingPreview": "skipped"
+      },
+      "staging": "not qualified; staging-preview jobs were skipped and no migration was deployed",
       "production": "untouched",
-      "migrationAdded": true
+      "migrationAdded": true,
+      "hostedRecovery": {
+        "migrations": 50,
+        "r2Objects": 1,
+        "hashedBackupFiles": 5,
+        "result": "passed"
+      }
+    },
+    "hostedRecovery": {
+      "result": "passed",
+      "source": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+      "runs": [
+        46419128728,
+        46419120621
+      ],
+      "migrations": 50,
+      "r2Objects": 1,
+      "hashedBackupFiles": 5,
+      "stagingPreview": "skipped"
     }
   },
   "localMilestones": [
@@ -225,15 +266,15 @@
     },
     {
       "path": "CHANGELOG.md",
-      "version": "0.2.45"
+      "version": "0.2.46"
     },
     {
       "path": "STATUS.md",
-      "version": "0.2.45"
+      "version": "0.2.46"
     },
     {
       "path": "TASKS.md",
-      "version": "0.2.45"
+      "version": "0.2.46"
     },
     {
       "path": "VERSION",
@@ -257,7 +298,7 @@
     },
     {
       "path": "docs/implementation/EVIDENCE.md",
-      "version": "0.2.44"
+      "version": "0.2.45"
     },
     {
       "path": "docs/implementation/FUTURE_BACKLOG.md",
@@ -273,7 +314,7 @@
     },
     {
       "path": "docs/implementation/MIGRATIONS.md",
-      "version": "0.1.3"
+      "version": "0.1.4"
     },
     {
       "path": "docs/implementation/OWNER_ACCEPTANCE.md",
@@ -297,11 +338,11 @@
     },
     {
       "path": "docs/implementation/documents-0.9.0.json",
-      "version": "0.1.5"
+      "version": "0.1.8"
     },
     {
       "path": "docs/implementation/tasks.json",
-      "version": "0.2.45"
+      "version": "0.2.46"
     }
   ],
   "artifactManifest": {
@@ -312,8 +353,8 @@
   },
   "documentationManifest": {
     "path": "docs/implementation/documents-0.9.0.json",
-    "sha256": "c5732c731d2f6b72af1dcf1f70040f4d3b1eb77b6778301cd282b7ff34bc9c4d",
-    "entries": 19,
+    "sha256": "42ec9eccaffb3f46a84860df443cd5c97136b98a073552b893c7b11643246e44",
+    "entries": 20,
     "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests."
   },
   "effectiveSpecificationBaseline": {
