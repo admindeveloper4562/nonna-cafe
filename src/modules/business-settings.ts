@@ -389,7 +389,7 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const [rows, verifications, rmsLayout] = await Promise.all([
+  const [rows, verifications, rmsLayout, employeeConfiguration] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
@@ -400,6 +400,10 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
       JOIN dining_tables ON dining_tables.zone_id = zones.id
       WHERE zones.is_synthetic = 1 AND zones.active = 1 AND dining_tables.is_synthetic = 1 LIMIT 1`)
       .first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT 1 AS configured FROM employee_records
+      WHERE employment_status NOT IN ('resigned', 'suspended')
+      AND (SELECT COUNT(DISTINCT role) FROM role_permissions WHERE role IN ('owner', 'manager', 'marketing', 'staff')) = 4
+      LIMIT 1`).first<{ configured: number }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
   const latest = new Map<string, ReadinessRevisionRow>();
@@ -410,6 +414,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   }
   const categories = emptyReadinessCategories();
   if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
+  if (employeeConfiguration) categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
   const profile = effective.get("restaurant_profile") ?? latest.get("restaurant_profile");
   if (profile) {
     const settings = parseSettings(profile.valueJson);

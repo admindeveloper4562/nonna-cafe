@@ -27,6 +27,22 @@ function emptySettings() {
   };
 }
 
+test("configuration readiness reflects employee and permission records without exposing the roster", async ({ page }) => {
+  await page.goto("/");
+  expect((await login(page, "dev-manager")).status).toBe(201);
+  const readiness = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/admin/configuration/readiness");
+    return { status: response.status, body: await response.json() as {
+      configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+    } };
+  });
+  expect(readiness.status).toBe(200);
+  expect(readiness.body.configuration.categories["employees-permissions"]).toEqual({
+    status: "configured", revision: null, lastVerifiedAt: null,
+  });
+  expect(JSON.stringify(readiness.body)).not.toContain("@nonna.test");
+});
+
 test("restaurant settings stay versioned, truthful and development-only", async ({ page }) => {
   await page.goto("/en/reservations");
   const manager = await login(page, "dev-manager");
