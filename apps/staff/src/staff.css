@@ -169,6 +169,12 @@
 .staff-billing__evidence { border-top: 1px solid rgb(38 59 42 / 10%); padding-top: .65rem; }
 .staff-billing__evidence img { width: min(100%, 24rem); max-height: 24rem; object-fit: contain; object-position: left; border-radius: .5rem; background: #f4eddf; }
 .staff-billing__empty .staff-button { min-height: 3rem; }
+.staff-service-day { width: min(100%, 70rem); margin: 0 auto; padding: clamp(1rem, 3vw, 2rem); }
+.staff-service-day__note { max-width: 48rem; color: #596451; }
+.staff-service-day__card { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 1rem; border: 1px solid rgb(38 59 42 / 14%); padding: clamp(1rem, 3vw, 2rem); background: #fffdf8; }
+.staff-service-day__card h2, .staff-service-day__card p { margin-block: .25rem; }
+.staff-service-day__blockers { grid-column: 1 / -1; border-top: 1px solid rgb(38 59 42 / 12%); padding-top: .7rem; }
+.staff-service-day__blockers ul { margin-block: .5rem; padding-inline-start: 1.25rem; color: #596451; }
 @media (max-width: 900px) {
   .staff-layout { grid-template-columns: 1fr; }
   .staff-detail { position: static; min-height: auto; }
