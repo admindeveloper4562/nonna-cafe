@@ -56,8 +56,12 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   useEffect(() => {
     if (!table) return;
     let active = true;
-    void Promise.all([fetchAllPublicMenu(apiLocale), getGuestCurrentOrders(), getGuestServiceRequests(), getPublicRestaurantSettings(thai ? "th" : "en").catch(() => null)]).then(([loadedMenu, currentOrders, requests, settings]) => {
-      if (active) { setMenu(loadedMenu); setOrders(currentOrders); setServiceRequests(requests); setRestaurantSettings(settings); }
+    void Promise.all([fetchAllPublicMenu(apiLocale), getGuestCurrentOrders(), getGuestServiceRequests().catch(() => null), getPublicRestaurantSettings(thai ? "th" : "en").catch(() => null)]).then(([loadedMenu, currentOrders, requests, settings]) => {
+      if (active) {
+        setMenu(loadedMenu); setOrders(currentOrders); setRestaurantSettings(settings);
+        if (requests) setServiceRequests(requests);
+        else setServiceError(thai ? "โหลดสถานะคำขอไม่ได้ แต่ยังดูเมนูและรายการโต๊ะได้" : "Request status could not be loaded. The menu and shared order are still available.");
+      }
     }).catch(() => { if (active) setMenuError(true); })
       .finally(() => { if (active) setMenuLoading(false); });
     return () => { active = false; };
@@ -102,15 +106,28 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     try {
       const receipt = await submitGuestServiceRequest({ type, quantity: 1 }, key);
       pendingServiceKeys.current.delete(type);
-      setServiceRequests(await getGuestServiceRequests());
+      setServiceRequests((current) => ({
+        requests: [receipt, ...(current?.requests.filter((request) => request.id !== receipt.id) ?? [])].slice(0, 100),
+        synthetic: true,
+      }));
       setServiceNotice(receipt.pricingState === "awaiting_policy"
         ? (thai ? "รับคำขอแล้ว โปรดรอพนักงานยืนยันนโยบายและการให้บริการ" : "Request received; please wait for staff to confirm availability and policy.")
         : (thai ? "ส่งคำขอให้พนักงานแล้ว" : "Your request has been sent to staff."));
+      void refreshServiceRequests();
     } catch (reason) {
       setServiceError(reason instanceof ServiceRequestError && reason.status === 404
         ? (thai ? "เซสชันโต๊ะสิ้นสุดแล้ว โปรดติดต่อพนักงาน" : "This table session has ended. Please ask staff for help.")
         : (thai ? "ส่งคำขอไม่สำเร็จ โปรดลองอีกครั้ง" : "The request could not be sent. Please retry."));
     } finally { setServiceBusy(null); }
+  }
+
+  async function refreshServiceRequests() {
+    try {
+      setServiceRequests(await getGuestServiceRequests());
+      setServiceError("");
+    } catch {
+      setServiceError(thai ? "โหลดสถานะคำขอล่าสุดไม่ได้" : "The latest request status could not be loaded.");
+    }
   }
 
   function addPolicyMenuItem(item: PublicMenuItem) {
@@ -290,7 +307,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
       <section className="guest-order__services" aria-labelledby="guest-service-title">
         <p className="guest-order__eyebrow">{thai ? "บริการที่โต๊ะ" : "TABLE SERVICE"}</p>
         <h2 id="guest-service-title">{thai ? "ต้องการความช่วยเหลือเพิ่มเติมไหม" : "Would you like anything else?"}</h2>
-        <p>{thai ? "สั่งน้ำได้เมื่อมีรายการเผยแพร่ในเมนู โดยใช้ราคาที่แสดงในเมนู" : "Order water only when it appears in the published menu; the published menu price applies."}</p>
+        <p>{thai ? "สั่งน้ำได้เมื่อมีรายการเผยแพร่ในเมนู โดยใช้ราคาที่แสดง · จานและช้อนส้อมเพิ่มเติมไม่มีค่าใช้จ่าย" : "Order water only from a published menu item at its listed price. Additional plates and utensils are free."}</p>
         <div className="guest-order__service-actions">
           {serviceTypes.map((type) => <button key={type} type="button" disabled={serviceBusy !== null}
             onClick={() => void requestService(type)}>
@@ -300,7 +317,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
           {policyAction("takeaway_packaging", restaurantSettings?.takeawayPackagingPolicy)}
         </div>
         <p id="guest-service-policy-note" className="guest-order__sample">{thai ? "คำขอน้ำแข็งและบรรจุภัณฑ์จะแสดงเมื่อเจ้าของเผยแพร่นโยบายแล้ว หากเป็นรายการคิดเงิน ระบบจะเพิ่มผ่านเมนูและคิดราคาจากเมนูที่เผยแพร่" : "Ice and takeaway packaging are available only after an owner publishes a policy. Charged items are added through the menu and priced from its published version."}</p>
-        {serviceError && <p className="guest-order__error" role="alert">{serviceError}</p>}
+        {serviceError && <div className="guest-order__error" role="alert"><span>{serviceError}</span><button className="guest-order__secondary" type="button" onClick={() => void refreshServiceRequests()}>{thai ? "โหลดสถานะคำขออีกครั้ง" : "Refresh request status"}</button></div>}
         {serviceNotice && <p className="guest-order__notice" role="status">{serviceNotice}</p>}
         {serviceRequests?.requests.length ? <ul className="guest-order__service-history" aria-label={thai ? "สถานะคำขอ" : "Request status"}>
           {serviceRequests.requests.map((request) => <li key={request.id}>

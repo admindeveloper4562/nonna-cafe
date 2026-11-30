@@ -210,6 +210,8 @@ describe("table service requests", () => {
     }), env(db));
     expect(acknowledge.status).toBe(200);
     expect(await acknowledge.json()).toMatchObject({ status: "acknowledged", revision: 2 });
+    const acknowledgedHistory = await app.request("http://localhost/api/v1/public/service-requests", guestRequest(guestToken), env(db));
+    expect(await acknowledgedHistory.json()).toMatchObject({ requests: [expect.objectContaining({ id: receipt.id, status: "acknowledged", revision: 2 })] });
     const replayAction = await app.request(actionPath, staffRequest(staffToken, "receptionist-1", {
       method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": acknowledgeKey },
       body: JSON.stringify({ action: "acknowledge", expectedRevision: 1 }),
@@ -227,6 +229,8 @@ describe("table service requests", () => {
     }), env(db));
     expect(complete.status).toBe(200);
     expect(await complete.json()).toMatchObject({ status: "completed", revision: 3 });
+    const completedHistory = await app.request("http://localhost/api/v1/public/service-requests", guestRequest(guestToken), env(db));
+    expect(await completedHistory.json()).toMatchObject({ requests: [expect.objectContaining({ id: receipt.id, status: "completed", revision: 3 })] });
     expect(sqlite.prepare("SELECT count(*) AS count FROM service_request_events WHERE service_request_id = ?").get(receipt.id)).toMatchObject({ count: 3 });
     expect(sqlite.prepare("SELECT count(*) AS count FROM audit_events WHERE entity_type = 'service_request' AND entity_id = ?").get(receipt.id)).toMatchObject({ count: 3 });
   });
