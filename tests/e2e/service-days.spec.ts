@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test("a synthetic service day settles, reconciles counted cash, and closes", async ({ page }) => {
+// A retry reuses this synthetic database and would duplicate the day’s settlements.
+test("a synthetic service day settles, reconciles counted cash, and closes", { retries: 0 }, async ({ page }) => {
   await page.goto("/staff/");
   const managerLogin = await page.evaluate(async () => {
     const response = await fetch("/api/v1/auth/dev/session", {
@@ -36,6 +37,8 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
     const opened = requireStatus(await call("/api/v1/staff/service-days/current"), 200, "read opened service day");
     const serviceDay = opened.serviceDay as { id: string; status: string; revision: number; openedBy: string; openedAt: string };
     if (serviceDay.status !== "open") throw new Error("The synthetic service day did not remain open.");
+    const firstValidPaperSecond = Math.ceil(Date.parse(serviceDay.openedAt) / 1000) * 1000;
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, firstValidPaperSecond - Date.now())));
 
     const manager = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "manager login");
     let managerCsrf = String(manager.csrfToken);
@@ -222,7 +225,7 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
   }, verifiedPayment);
   expect(recoveryPayment).not.toBeNull();
   const verifiedAt = Date.parse(recoveryPayment!.verifiedAt);
-  const recoveryTime = new Date(Math.floor(verifiedAt / 1000) * 1000);
+  const recoveryTime = new Date(Math.ceil(Date.parse(flow.serviceDayOpenedAt) / 1000) * 1000);
   expect(recoveryTime.getTime()).toBeGreaterThanOrEqual(Date.parse(flow.serviceDayOpenedAt));
   expect(recoveryTime.getTime()).toBeLessThanOrEqual(verifiedAt);
   const recoveryLocal = new Intl.DateTimeFormat("en-CA", {

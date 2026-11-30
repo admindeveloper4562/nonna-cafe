@@ -216,5 +216,21 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const finalTable = (finalLayout.zones as Array<{ tables: Array<{ id: string; status: string }> }>).flatMap((item) => item.tables).find((item) => item.id === table!.id);
   expect(finalTable?.status).toBe("available");
   const finalDay = await call(api, origin, "/api/v1/staff/service-days/current", 200);
-  expect((finalDay.serviceDay as Json).id).toBe(serviceDayId);
+  const openDay = finalDay.serviceDay as { id: string; status: string; revision: number };
+  expect(openDay).toMatchObject({ id: serviceDayId, status: "open" });
+  const cashReconciliation = (finalDay.reconciliations as Array<{
+    method: string; expectedPaymentCount: number; expectedSatang: number; status: string;
+  }>).find((item) => item.method === "cash");
+  expect(cashReconciliation).toMatchObject({
+    expectedPaymentCount: 1, expectedSatang: billDetail.totalSatang, status: "required",
+  });
+  const reconciliation = await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/reconcile`, 201, "POST", {
+    method: "cash", expectedRevision: 0, expectedPaymentCount: cashReconciliation!.expectedPaymentCount,
+    expectedSatang: cashReconciliation!.expectedSatang, countedSatang: billDetail.totalSatang, varianceReason: "",
+  }, String(managerAtClose.csrfToken), crypto.randomUUID());
+  expect(reconciliation.created).toBe(true);
+  const closedDay = await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/close`, 200, "POST", {
+    expectedRevision: openDay.revision,
+  }, String(managerAtClose.csrfToken));
+  expect((closedDay.serviceDay as Json).status).toBe("closed");
 });
