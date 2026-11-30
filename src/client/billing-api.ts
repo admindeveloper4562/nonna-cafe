@@ -5,6 +5,10 @@ import {
   BillRequestResultSchema,
   BillSplitResultSchema,
   BillTipResultSchema,
+  PaymentEvidenceDispositionResultSchema,
+  PaymentEvidenceListSchema,
+  PaymentEvidenceSchema,
+  PaymentEvidenceUploadResultSchema,
   StaffBillingSessionsSchema,
   type BillDetail,
 } from "../../packages/contracts/src";
@@ -34,6 +38,27 @@ export function verifyBillPayment(id: string, body: unknown, csrf: string) {
 }
 export function rejectBillPayment(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/payments/${encodeURIComponent(id)}/reject`, BillPaymentResultSchema,
+    { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+
+export function getPaymentEvidence(billId: string) {
+  return request(`/api/v1/staff/billing/${encodeURIComponent(billId)}/evidence`, PaymentEvidenceListSchema);
+}
+export function paymentEvidenceFileUrl(id: string) {
+  return `/api/v1/staff/payment-evidence/${encodeURIComponent(id)}/file`;
+}
+export function uploadPaymentEvidence(paymentId: string, file: File, csrf: string, key: string) {
+  const form = new FormData();
+  form.append("evidence", file);
+  return request(`/api/v1/staff/payments/${encodeURIComponent(paymentId)}/evidence`, PaymentEvidenceUploadResultSchema,
+    { method: "POST", headers: { "X-CSRF-Token": csrf, "Idempotency-Key": key }, body: form });
+}
+export function reviewPaymentEvidence(id: string, body: unknown, csrf: string) {
+  return request(`/api/v1/staff/payment-evidence/${encodeURIComponent(id)}/review`, PaymentEvidenceSchema,
+    { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function disposePaymentEvidence(id: string, body: unknown, csrf: string) {
+  return request(`/api/v1/staff/payment-evidence/${encodeURIComponent(id)}/dispose`, PaymentEvidenceDispositionResultSchema,
     { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }
 

@@ -185,7 +185,7 @@ async function sessionCapabilities(db: D1Database, account: Actor["user"]) {
     .bind(account.id).first<{ classification: "S" | "R" | "C" }>();
   const operationalCapabilities = {
     C: ["kitchen:read", "kitchen:write"],
-    R: ["beverage:read", "beverage:write", "tables:clean", "billing:read", "billing:request", "payments:submit"],
+    R: ["beverage:read", "beverage:write", "tables:clean", "billing:read", "billing:request", "payments:submit", "payments:evidence:upload"],
     S: ["fulfillment:read", "fulfillment:write", "tables:clean"],
   } as const;
   return [...new Set([...result.results.map(({ capability }) => capability), ...(employee ? operationalCapabilities[employee.classification] : [])])];

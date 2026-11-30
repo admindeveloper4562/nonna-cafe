@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import type { BillDetail } from "../../../packages/contracts/src";
 import {
-  getBill, getBillingSessions, rejectBillPayment, requestBill, setBillTip, splitBill,
-  submitBillPayment, verifyBillPayment, type BillingSession,
+  disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, paymentEvidenceFileUrl,
+  rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
+  uploadPaymentEvidence, verifyBillPayment, type BillingSession,
 } from "../../../src/client/billing-api";
 
 export function BillingDesk({ session }: { session: AdminSession }) {
   const [sessions, setSessions] = useState<BillingSession[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [detail, setDetail] = useState<BillDetail | null>(null);
+  const [evidence, setEvidence] = useState<Awaited<ReturnType<typeof getPaymentEvidence>>["evidence"]>([]);
   const [method, setMethod] = useState<"cash" | "bank_transfer">("cash");
   const [claimBaht, setClaimBaht] = useState("");
   const [reference, setReference] = useState("");
@@ -21,6 +23,10 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   const canManage = session.capabilities.includes("billing:write") || session.capabilities.includes("*");
   const canSubmitPayment = session.capabilities.includes("payments:submit") || session.capabilities.includes("*");
   const canVerify = session.capabilities.includes("payments:verify") || session.capabilities.includes("*");
+  const canUploadEvidence = session.user.role === "staff" && session.capabilities.includes("payments:evidence:upload");
+  const canReviewEvidence = session.capabilities.includes("billing:evidence:read") || session.capabilities.includes("*");
+  const canDisposeEvidence = session.capabilities.includes("billing:evidence:dispose") || session.capabilities.includes("*");
+  const canReadEvidence = canUploadEvidence || canReviewEvidence;
   const selected = sessions.find((item) => item.id === selectedSessionId) ?? null;
 
   async function refresh(sessionId = selectedSessionId) {
@@ -29,11 +35,15 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     const active = result.sessions.find((item) => item.id === sessionId) ?? result.sessions[0] ?? null;
     setSelectedSessionId(active?.id ?? "");
     if (active?.bill) {
-      const bill = await getBill(active.bill.id);
+      const [bill, evidenceResult] = await Promise.all([
+        getBill(active.bill.id),
+        canReadEvidence ? getPaymentEvidence(active.bill.id) : Promise.resolve({ evidence: [] }),
+      ]);
       setDetail(bill);
+      setEvidence(evidenceResult.evidence);
       setClaimBaht((bill.bill.outstandingSatang / 100).toFixed(2));
       setTipBaht((bill.bill.tipSatang / 100).toFixed(2));
-    } else setDetail(null);
+    } else { setDetail(null); setEvidence([]); }
   }
 
   useEffect(() => {
@@ -43,19 +53,24 @@ export function BillingDesk({ session }: { session: AdminSession }) {
       setSessions(result.sessions);
       const first = result.sessions[0] ?? null;
       setSelectedSessionId(first?.id ?? "");
-      if (first?.bill) void getBill(first.bill.id).then((bill) => { if (active) { setDetail(bill); setTipBaht((bill.bill.tipSatang / 100).toFixed(2)); } }).catch((reason: unknown) => {
+      if (first?.bill) void Promise.all([getBill(first.bill.id), canReadEvidence ? getPaymentEvidence(first.bill.id) : Promise.resolve({ evidence: [] })]).then(([bill, evidenceResult]) => { if (active) { setDetail(bill); setEvidence(evidenceResult.evidence); setTipBaht((bill.bill.tipSatang / 100).toFixed(2)); } }).catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : "โหลดใบแจ้งยอดไม่ได้");
       });
     }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "โหลดรายการไม่ได้"); });
     return () => { active = false; };
-  }, []);
+  }, [canReadEvidence]);
 
   async function select(item: BillingSession) {
     setSelectedSessionId(item.id);
     setDetail(null);
+    setEvidence([]);
     setError("");
     if (item.bill) {
-      try { setDetail(await getBill(item.bill.id)); }
+      try {
+        const [bill, evidenceResult] = await Promise.all([getBill(item.bill.id), canReadEvidence ? getPaymentEvidence(item.bill.id) : Promise.resolve({ evidence: [] })]);
+        setDetail(bill);
+        setEvidence(evidenceResult.evidence);
+      }
       catch (reason) { setError(reason instanceof Error ? reason.message : "โหลดใบแจ้งยอดไม่ได้"); }
     }
   }
@@ -82,6 +97,21 @@ export function BillingDesk({ session }: { session: AdminSession }) {
       transactionReference: method === "bank_transfer" ? reference.trim() : null,
     }, session.csrfToken, crypto.randomUUID()), "บันทึกคำขอชำระเงินเป็นรายการรอตรวจสอบ");
     setReference("");
+  }
+
+  async function uploadEvidence(paymentId: string, file: File) {
+    await run(() => uploadPaymentEvidence(paymentId, file, session.csrfToken, crypto.randomUUID()), "บันทึกหลักฐานส่วนตัวเพื่อรอผู้จัดการตรวจสอบ");
+  }
+
+  async function reviewEvidence(id: string, revision: number, decision: "accepted" | "rejected") {
+    await run(() => reviewPaymentEvidence(id, {
+      expectedRevision: revision, decision, ...(decision === "rejected" ? { reason: "other" } : {}),
+    }, session.csrfToken), decision === "accepted" ? "รับหลักฐานไว้ประกอบการตรวจสอบ" : "ปฏิเสธหลักฐานภาพนี้");
+  }
+
+  async function disposeEvidence(id: string, revision: number) {
+    if (!window.confirm("ยืนยันการลบไฟล์หลักฐานที่ครบกำหนดเก็บรักษา 360 วันแล้วหรือไม่?")) return;
+    await run(() => disposePaymentEvidence(id, { expectedRevision: revision, reason: "retention_period_complete" }, session.csrfToken), "ลบไฟล์และบันทึกการจัดการตามรอบเก็บรักษาแล้ว");
   }
 
   async function verifyPayment(paymentId: string, paymentRevision: number, portionId: string, amount: number) {
@@ -153,9 +183,19 @@ export function BillingDesk({ session }: { session: AdminSession }) {
           </form>}
           <div className="staff-billing__items"><h3>ประวัติการรับชำระ</h3>
             {detail.payments.length === 0 && <p>ยังไม่มีรายการชำระเงิน</p>}
-            {detail.payments.map((payment) => <div className="staff-billing__payment" key={payment.id}><span><b>{payment.method === "cash" ? "เงินสด" : "โอน"} · {paymentStatus(payment.status)}</b><small>แจ้ง {money(payment.claimedAmountSatang)}{payment.receivedAmountSatang !== null ? ` · รับจริง ${money(payment.receivedAmountSatang)} · เงินทอน ${money(payment.changeSatang)}` : ""}{payment.rejectionReason ? ` · ${payment.rejectionReason}` : ""}</small></span>
-              {canVerify && payment.status === "pending" && <div className="staff-billing__payment-actions"><select aria-label={`เลือกส่วนของใบแจ้งยอดสำหรับ ${payment.id}`} id={`portion-${payment.id}`} defaultValue={detail.portions.find((portion) => portion.outstandingSatang > 0)?.id ?? ""}>{detail.portions.filter((portion) => portion.outstandingSatang > 0).map((portion) => <option key={portion.id} value={portion.id}>ส่วน {portion.position} · {money(portion.outstandingSatang)}</option>)}</select><button className="staff-button" type="button" disabled={busy} onClick={() => { const id = (document.getElementById(`portion-${payment.id}`) as HTMLSelectElement | null)?.value; const portion = detail.portions.find((item) => item.id === id); if (portion) void verifyPayment(payment.id, payment.revision, portion.id, Math.min(payment.claimedAmountSatang, portion.outstandingSatang)); }}>ตรวจและยืนยัน</button><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => { const reason = window.prompt("เหตุผลที่ปฏิเสธรายการ"); if (reason?.trim()) void run(() => rejectBillPayment(payment.id, { expectedRevision: payment.revision, reason: reason.trim() }, session.csrfToken), "ปฏิเสธรายการชำระแล้ว"); }}>ปฏิเสธ</button></div>}
-            </div>)}
+            {detail.payments.map((payment) => {
+              const itemEvidence = evidence.find((entry) => entry.paymentId === payment.id);
+              return <div className="staff-billing__payment" key={payment.id}><span><b>{payment.method === "cash" ? "เงินสด" : "โอน"} · {paymentStatus(payment.status)}</b><small>แจ้ง {money(payment.claimedAmountSatang)}{payment.receivedAmountSatang !== null ? ` · รับจริง ${money(payment.receivedAmountSatang)} · เงินทอน ${money(payment.changeSatang)}` : ""}{payment.rejectionReason ? ` · ${payment.rejectionReason}` : ""}</small></span>
+                {canVerify && payment.status === "pending" && <div className="staff-billing__payment-actions"><select aria-label={`เลือกส่วนของใบแจ้งยอดสำหรับ ${payment.id}`} id={`portion-${payment.id}`} defaultValue={detail.portions.find((portion) => portion.outstandingSatang > 0)?.id ?? ""}>{detail.portions.filter((portion) => portion.outstandingSatang > 0).map((portion) => <option key={portion.id} value={portion.id}>ส่วน {portion.position} · {money(portion.outstandingSatang)}</option>)}</select><button className="staff-button" type="button" disabled={busy} onClick={() => { const id = (document.getElementById(`portion-${payment.id}`) as HTMLSelectElement | null)?.value; const portion = detail.portions.find((item) => item.id === id); if (portion) void verifyPayment(payment.id, payment.revision, portion.id, Math.min(payment.claimedAmountSatang, portion.outstandingSatang)); }}>ตรวจและยืนยัน</button><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => { const reason = window.prompt("เหตุผลที่ปฏิเสธรายการ"); if (reason?.trim()) void run(() => rejectBillPayment(payment.id, { expectedRevision: payment.revision, reason: reason.trim() }, session.csrfToken), "ปฏิเสธรายการชำระแล้ว"); }}>ปฏิเสธ</button></div>}
+                {payment.method === "bank_transfer" && payment.status === "pending" && canUploadEvidence && !itemEvidence && <label className="staff-billing__evidence-upload">แนบสลิปโอน (JPEG, PNG หรือ WebP ไม่เกิน 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void uploadEvidence(payment.id, file); }} /></label>}
+                {itemEvidence && <div className="staff-billing__evidence"><p><b>หลักฐานส่วนตัว</b> · {evidenceStatus(itemEvidence.status)} · {Math.ceil(itemEvidence.byteSize / 1024)} KB</p>
+                  {canReviewEvidence && <><a href={paymentEvidenceFileUrl(itemEvidence.id)} target="_blank" rel="noreferrer">เปิดภาพสำหรับผู้ตรวจสอบ</a><img src={paymentEvidenceFileUrl(itemEvidence.id)} alt="ภาพหลักฐานการโอนเงินส่วนตัว" loading="lazy" /></>}
+                  {canReviewEvidence && itemEvidence.status === "pending" && <div className="staff-billing__payment-actions"><button className="staff-button" type="button" disabled={busy} onClick={() => void reviewEvidence(itemEvidence.id, itemEvidence.revision, "accepted")}>รับหลักฐาน</button><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void reviewEvidence(itemEvidence.id, itemEvidence.revision, "rejected")}>ปฏิเสธภาพ</button></div>}
+                  {canDisposeEvidence && itemEvidence.retentionEligible && <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void disposeEvidence(itemEvidence.id, itemEvidence.revision)}>จัดการไฟล์ครบกำหนดเก็บรักษา</button>}
+                  {canDisposeEvidence && itemEvidence.dispositionStatus === "disposing" && <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void disposeEvidence(itemEvidence.id, itemEvidence.revision)}>ดำเนินการลบที่ค้างต่อ</button>}
+                </div>}
+              </div>;
+            })}
           </div>
         </>}
       </section>
@@ -173,3 +213,4 @@ function parseBaht(value: string) {
 function money(satang: number) { return new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB", minimumFractionDigits: 2 }).format(satang / 100); }
 function billStatus(status: string) { return ({ outstanding: "รอชำระ", partially_paid: "ชำระบางส่วน", settled: "ชำระครบ" })[status] ?? status; }
 function paymentStatus(status: string) { return ({ pending: "รอตรวจสอบ", verified: "ยืนยันแล้ว", rejected: "ปฏิเสธ" })[status] ?? status; }
+function evidenceStatus(status: string) { return ({ uploading: "กำลังบันทึก", pending: "รอตรวจสอบ", accepted: "รับหลักฐานแล้ว", rejected: "ปฏิเสธภาพ" })[status] ?? status; }
