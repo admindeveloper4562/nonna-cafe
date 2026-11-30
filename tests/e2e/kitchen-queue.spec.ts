@@ -126,6 +126,20 @@ test("food orders move through the authorized kitchen queue with an audited revi
   await expect(page.getByRole("status")).toContainText("เปิดรับออเดอร์ใหม่แล้ว");
   expect(await submitOrder(page, "item-sample-thai-dish")).toBe(201);
 
+  const rejectionLogin = await createSession(page, "dev-cook");
+  expect(rejectionLogin.status).toBe(201);
+  await page.goto("/staff/");
+  await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
+  const rejectedFood = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId })
+    .filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) })
+    .filter({ has: page.getByRole("button", { name: "รับรายการ" }) });
+  await expect(rejectedFood).toHaveCount(1);
+  await rejectedFood.getByRole("button", { name: "ปฏิเสธรายการ" }).click();
+  await rejectedFood.getByLabel("เหตุผลที่ปฏิเสธ").fill("เตรียมวัตถุดิบจำลองไม่พร้อม");
+  await rejectedFood.getByRole("button", { name: "ยืนยันปฏิเสธ" }).click();
+  await expect(page.getByRole("status")).toContainText("บันทึกสถานะครัวแล้ว");
+  await expect(rejectedFood).toHaveCount(0);
+
   const receptionistLogin = await createSession(page, "dev-staff");
   expect(receptionistLogin.status).toBe(201);
   await page.goto("/staff/");
