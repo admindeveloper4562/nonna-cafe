@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.42
+Document version: 0.2.43
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,9 +32,9 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.41 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#12 are merged; latest develop is `30d6908feb50086825a56b167ca7db92132fbd0a`. Zone/table readiness is integrated in PR #12 at merge SHA `30d6908`; exact-head engineering/frozen checks passed, and post-merge engineering, recovery and health-only staging smoke passed. The active CFG-001/CFG-002 slice is on `feature/CFG-001-employee-permissions-readiness` at code checkpoint `3790fb6928ec7bfc54dd520b4fd979be75ca1192`: the employees-permissions category reflects active roster and persisted role-permission records while returning no employee details, and the iPad settings view explains source-backed readiness. Focused settings readiness E2E, targeted ESLint and TypeScript pass locally; hosted checks for this newer slice remain pending. Migrations 0001–0035 remain; no migration was added. CLOUD-001 remains open for publisher confirmation of exact setup/start editor values. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
+Registry version 0.2.43 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#13 are merged; latest develop is `6e809b6cefc87a686c6a82b3825355e425d37bd6`. PR #13 added employee-permissions readiness and passed exact-head plus post-merge engineering/frozen checks. The active PR #14 source checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205` on `feature/CFG-001-operational-readiness-source` derives QR/order readiness from published synthetic bilingual menu entries routed to food and beverage plus a synthetic table QR. Local typecheck, targeted ESLint, one Chromium zones E2E, frozen-baseline verification and the focused homepage axe test passed. Predecessor exact-head run `46356011604` found a 4.45:1 muted-text contrast edge, corrected in this source; revised-head hosted checks are pending. No migration was added; 0001–0035 remain. CFG-001/CFG-002 remain partial and application 0.1.0 unreleased.
 
-Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness reads active synthetic zone/table records (code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`). The test-fixture correction is local commit `b72786f5cc5ac8813ac71af64a88afee69059e0e`. Broader settings categories and full iPad acceptance remain open; hosted rerun is pending.
+Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 
 ## Current evidence and owner gates
 
@@ -50,7 +50,7 @@ Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness reads active synt
 - The 0.2.0–0.8.0 targets are qualified local development milestones, not application releases. The 0.6.0 acceptance flow is covered by `tests/e2e/reservation-operations.spec.ts`. Production identity/MFA, owner approval, hosted CI, physical iPad acceptance, provider backup/restore and deployment remain separate gates.
 - The connected GitHub app verified repository-owner identity and admin/write permission. The authorized foundation PR #1 merged into `develop` with a merge commit; `main` was not changed. New RMS work remains on its own feature branch. Historical path-only references remain documented in BLK-010; no new workstation paths belong in tracked files.
 - For current state, blockers and recent checks, see [STATUS.md](STATUS.md) and [docs/implementation/EVIDENCE.md](docs/implementation/EVIDENCE.md).
-- EMP-002 is complete on develop and staging after PR #6. PRs #7–#12 integrated revisioned station labels, the 15-category readiness view, source-backed reservation-policy and zone/table readiness, station verification, and business-profile opening-hours completeness plus owner verification. CFG-001/CFG-002 remain partial; broader CMS categories and iPad acceptance remain open. PR #12 exact-head and post-merge checks passed. Staging remains health-only with migrations 0001–0035 applied.
+- EMP-002 is complete on develop and staging after PR #6. PR #13 integrated employee-permissions readiness; PR #14 continues source-backed QR/order readiness, with revised exact-head CI pending after a contrast correction.
 
 ## Phase 6 release qualification
 
@@ -67,7 +67,7 @@ Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness reads active synt
 - EMP-002 is published for review on PR #6. After hosted CI and guarded staging migration 0035 verification, the exact next development task is CFG-001: add the next dependency-ready business-settings category using the existing revisioned settings model, leave unknown restaurant facts unset, and add focused tests; proceed into CFG-002 readiness after that foundation. See `docs/handover/CURRENT_CHECKPOINT.md`.
 
 
-## Current local handover — 2026-11-30
+## Previous local handover (superseded by current checkpoint below) — 2026-11-30
 
 Local Codex is the sole active implementation authority. Codex Cloud is paused as a preserved standby. PR #10 merged its final feature head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. The docs-only handover is based on that source merge; fetch the latest origin/develop after its integration.
 
@@ -77,4 +77,12 @@ PR #10 source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4
 
 CLOUD-001 runtime network, GitHub/Cloudflare authentication, reusable setup/start guidance and the WebKit workaround are evidenced. CLOUD-001 remains open only for exact publisher confirmation of the published setup/start editor values. Production remains untouched and prohibited without explicit candidate-specific owner approval.
 
-Next dependency-ready work remains within CFG-001/CFG-002: implement the next source-backed operational readiness category and its CMS workflow using existing revisioned settings and persisted domain records. Keep the full configuration tasks in progress until all acceptance criteria pass. See docs/handover/CLOUD_TO_LOCAL.md for the current architecture and gates.
+Previous handover next task (zone/table readiness) was completed through PR #12; current continuation is recorded below.
+
+
+## Current local checkpoint — 2026-11-30
+
+- PR #13 merged into develop at `6e809b6cefc87a686c6a82b3825355e425d37bd6`; exact-head and post-merge hosted engineering/frozen checks passed. Post-merge health-only staging smoke passed; production was untouched.
+- PR #14 `feature/CFG-001-operational-readiness-source` is open from code checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205`. QR/order readiness uses persisted synthetic table QR plus published, bilingual orderable menu items routed to both stations. No migration was added.
+- Local evidence: typecheck, targeted ESLint, one Chromium zones E2E, 12 frozen baseline documents; hosted PR #14 reruns pending after the accessibility correction in `e7e516b16d41baf1928540164377eaaa8cd9e205` (the predecessor exact-head run `46356011604` failed only the existing homepage contrast check). CFG-001/CFG-002 remain in progress; target 0.10.0 remains unqualified.
+- Next: continue source-backed configuration readiness and missing iPad CMS workflows; never imply real-business approval from synthetic data.

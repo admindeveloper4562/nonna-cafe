@@ -1,8 +1,8 @@
 {
-  "documentVersion": "0.1.4",
+  "documentVersion": "0.1.6",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.9.0",
-  "sourceCodeCommit": "3790fb6928ec7bfc54dd520b4fd979be75ca1192",
+  "targetMilestone": "0.10.0",
+  "sourceCodeCommit": "e7e516b16d41baf1928540164377eaaa8cd9e205",
   "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests.",
   "documents": [
     {
@@ -12,8 +12,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "version": "0.2.42",
-      "sha256": "c05f8ad90a296a8a194d0afae244ad4d0cb04e8c4ce41881cc3a211134c99307"
+      "version": "0.2.43",
+      "sha256": "336db068a462c6c80ee24b228f9036685b84788e16b4f02c0e95e5fb089899bd"
     },
     {
       "path": "docs/baseline/0.1.0/SHA256SUMS",
@@ -27,8 +27,8 @@
     },
     {
       "path": "docs/implementation/BLOCKERS.md",
-      "version": "0.2.26",
-      "sha256": "d668d167b69509727c0ce28ea3b96f1a6284f4b9feb1e045f552ffbb09c30342"
+      "version": "0.2.27",
+      "sha256": "2c1e832cba14de452dc71678d2f450a0bde0ae9a58f0082bd2f57674b601de82"
     },
     {
       "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
@@ -42,8 +42,8 @@
     },
     {
       "path": "docs/implementation/EVIDENCE.md",
-      "version": "0.2.40",
-      "sha256": "d29939ef06720688a657e378f251901c1873205076a8a6ec545d7adbb146b2ea"
+      "version": "0.2.42",
+      "sha256": "002e608071acd55230d3e4c51a620211d96b9d66b43d83499cc11a1ec494d97d"
     },
     {
       "path": "docs/implementation/FUTURE_BACKLOG.md",
@@ -77,23 +77,23 @@
     },
     {
       "path": "docs/implementation/tasks.json",
-      "version": "0.2.41",
-      "sha256": "6bc32967a3f2ee37a4be5ab51b8ceec9f7031a891c9f2aa4096fc2851e52f30d"
+      "version": "0.2.43",
+      "sha256": "f66acfa4bb1058391d49943863093a792052f2ee3fc499221c4f5f4e57a649bf"
     },
     {
       "path": "docs/implementation/TRACEABILITY.md",
-      "version": "0.1.4",
-      "sha256": "8b7e373c03b2e311b07d35c34f5fe073b57fc65820948e5b4cee873c75f913f8"
+      "version": "0.1.5",
+      "sha256": "0fb1224ac79e6f0df8dce1bd2ae7f64cfb8355cd7d6f6c32ef3be72264a16d1b"
     },
     {
       "path": "STATUS.md",
-      "version": "0.2.42",
-      "sha256": "abf7c1cfca1084890a7753db53a65698a7062bafdb237e6c225b630fa8af4ee1"
+      "version": "0.2.43",
+      "sha256": "ab80457fa9196f130f46fe3ef403f89c5d127c852f459ec8c765406fc675fa4e"
     },
     {
       "path": "TASKS.md",
-      "version": "0.2.42",
-      "sha256": "09596a9d00b42f7f1b93fdbce3d591c388a88f46a07ee7a2dd4f71114c3a7a00"
+      "version": "0.2.43",
+      "sha256": "0103bc78c80b0ffd16db7de875aec161e6245c13fdd5801c2d4b429f1b057ac8"
     },
     {
       "path": "VERSION",

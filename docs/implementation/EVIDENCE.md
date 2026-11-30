@@ -1,7 +1,13 @@
 # Verification evidence
 
-Document version: 0.2.40
+Document version: 0.2.42
 Updated: 2026-11-30
+
+## 2026-11-30 — PR #13 integration and QR/order readiness slice
+
+- PR #13 merged into `develop` at `6e809b6cefc87a686c6a82b3825355e425d37bd6` from final head `b63aeca677304f1c50c607c0820158727e4ac234`. Exact-head engineering runs `46353520697` and `46353558048`, frozen-spec runs `46353520710` and `46353558077`, post-merge engineering/recovery/health-only staging run `46354069746`, and post-merge frozen-spec run `46354069635` passed. Preview remained health-only; production was untouched.
+- Code checkpoint `5f365e0a26d3a98f034c1cd5012f5a5c86a197c6` on `feature/CFG-001-operational-readiness-source` derives QR/order readiness from an active synthetic table locator and published synthetic food and beverage items with Thai/English published item and category translations. An invalid effective published profile is reported as invalid. The API returns category state only; it adds no migration and does not imply owner approval or full QR ordering qualification.
+- `npm run typecheck`, targeted ESLint, `npx playwright test tests/e2e/zones.spec.ts --project=chromium` (1 passed), `npm run verify:baseline` (12 frozen documents) and `git diff --check` passed locally. PR #14 is open and hosted checks are pending. Full local check/build, other browser projects, full application staging and physical iPad testing were not run for this slice. CFG-001/CFG-002 and milestone 0.10.0 remain partial/unqualified.
 
 ## 2026-11-30 — PR #12 integration and employee-readiness continuation
 
@@ -302,3 +308,9 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - `bash scripts/cloud-preflight.sh` passed; the documented Vite development command returned HTTP 200. Four auth tests, targeted ESLint, TypeScript, specification verification, frozen-baseline verification and release-manifest validation passed. `scripts/cloud-webkit-bundle-deps.sh` replayed with task-local apt configuration and the focused WebKit cross-browser test passed (1 test).
 - The previous clean-checkout result of 56 unit/35 Playwright tests, 23 migrations, and four byte-restored R2 objects remains preserved. Separate latest integrated hosted evidence at exact earlier source checkpoint `86ab2943094c3bbc28ef2748836178c4e62b76d8` records 60 unit/43 Playwright tests and 34-migration synthetic recovery with eight hashed backup files and four R2 objects. No full suite was repeated for this focused task.
 - PR #4 exact-head hosted checks and post-merge staging deployment remain pending.
+
+
+## PR #14 hosted accessibility follow-up — 2026-11-30
+
+- Exact-head engineering run `46356011604` at predecessor code source `5f365e0a26d3a98f034c1cd5012f5a5c86a197c6` failed the existing homepage axe check: muted text rendered at 4.45:1 against linen; the run reported 46 passing and 1 failing browser test. No configuration-readiness test failed.
+- Commit `e7e516b16d41baf1928540164377eaaa8cd9e205` darkens the shared muted-text token from `#656c60` to `#62695c`. The same focused local Chromium axe test passed (1 test) after the correction. Hosted engineering checks for the revised source are pending; this local result does not replace exact-head CI.

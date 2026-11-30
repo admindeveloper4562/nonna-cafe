@@ -389,7 +389,7 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const [rows, verifications, rmsLayout, employeeConfiguration] = await Promise.all([
+  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
@@ -404,6 +404,26 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
       WHERE employment_status NOT IN ('resigned', 'suspended')
       AND (SELECT COUNT(DISTINCT role) FROM role_permissions WHERE role IN ('owner', 'manager', 'marketing', 'staff')) = 4
       LIMIT 1`).first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT
+      (SELECT COUNT(DISTINCT item_revision.preparation_station) FROM menu_items item
+        JOIN menu_item_revisions item_revision ON item_revision.item_id = item.id
+          AND item_revision.revision = item.published_revision AND item_revision.state = 'published'
+        JOIN menu_categories category ON category.id = item_revision.category_id
+          AND category.is_synthetic = 1 AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+        JOIN menu_category_revisions category_revision ON category_revision.category_id = category.id
+          AND category_revision.revision = category.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
+        WHERE item.is_synthetic = 1 AND item.archived_at IS NULL
+          AND item_revision.available = 1 AND item_revision.sold_out = 0
+          AND item_revision.preparation_station IN ('food', 'beverage')
+          AND EXISTS (SELECT 1 FROM menu_translations t WHERE t.item_id = item.id AND t.revision = item_revision.revision AND t.locale = 'th-TH' AND t.state = 'published')
+          AND EXISTS (SELECT 1 FROM menu_translations t WHERE t.item_id = item.id AND t.revision = item_revision.revision AND t.locale = 'en' AND t.state = 'published')
+          AND EXISTS (SELECT 1 FROM menu_category_translations t WHERE t.category_id = category.id AND t.revision = category_revision.revision AND t.locale = 'th-TH' AND t.state = 'published')
+          AND EXISTS (SELECT 1 FROM menu_category_translations t WHERE t.category_id = category.id AND t.revision = category_revision.revision AND t.locale = 'en' AND t.state = 'published')
+      ) AS routedStations,
+      EXISTS (SELECT 1 FROM zones zone JOIN dining_tables table_row ON table_row.zone_id = zone.id
+        WHERE zone.is_synthetic = 1 AND zone.active = 1 AND table_row.is_synthetic = 1
+          AND length(table_row.qr_locator) = 48) AS hasQrTable`)
+      .first<{ routedStations: number; hasQrTable: number }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
   const latest = new Map<string, ReadinessRevisionRow>();
@@ -415,7 +435,13 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const categories = emptyReadinessCategories();
   if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (employeeConfiguration) categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
-  const profile = effective.get("restaurant_profile") ?? latest.get("restaurant_profile");
+  const effectiveProfile = effective.get("restaurant_profile");
+  if (effectiveProfile && !parseSettings(effectiveProfile.valueJson)) {
+    categories["qr-orders-service"] = { status: "invalid", revision: null, lastVerifiedAt: null };
+  } else if (qrOrderSources?.routedStations === 2 && qrOrderSources.hasQrTable) {
+    categories["qr-orders-service"] = { status: "configured", revision: null, lastVerifiedAt: null };
+  }
+  const profile = effectiveProfile ?? latest.get("restaurant_profile");
   if (profile) {
     const settings = parseSettings(profile.valueJson);
     categories["business-identity"] = readinessCategory(

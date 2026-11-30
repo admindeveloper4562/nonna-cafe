@@ -128,6 +128,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
               {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
               {key === "zones-tables-dining" && <small>สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน</small>}
+              {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองสังเคราะห์; การตั้งค่ากิจกรรมยังไม่เชื่อม</small>}
               <small>{value.revision === null ? "ยังไม่มี revision" : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>
             </article>
