@@ -21,6 +21,7 @@ test("a synthetic shared bill is split and settled only after manager verificati
     const managerLogin = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "manager login");
     let csrf = String(managerLogin.csrfToken);
     requireStatus(await call("/api/v1/staff/service-requests"), 200, "mounted service-request queue");
+    requireStatus(await call("/api/v1/admin/rms-notifications"), 200, "mounted synthetic notification outbox");
     const prefix = `B${crypto.randomUUID().replaceAll("-", "").slice(0, 5).toUpperCase()}`;
     const zone = requireStatus(await call("/api/v1/admin/zones", "POST", {
       prefix, nameTh: "โซนเรียกเก็บเงินจำลอง", nameEn: "Synthetic billing zone", capacity: 4,
