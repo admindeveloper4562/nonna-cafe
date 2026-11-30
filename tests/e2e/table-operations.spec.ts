@@ -58,6 +58,11 @@ test("manager availability and staff cleaning use guarded table transitions", as
   const staffTable = page.getByRole("heading", { name: created.displayId, exact: true }).locator("xpath=../../..");
   await expect(staffTable.getByRole("button", { name: "เริ่มทำความสะอาด" })).toBeVisible();
   const staffSession = await page.evaluate(async () => await (await fetch("/api/v1/auth/session")).json()) as { csrfToken: string };
+  const skippedCleaning = await page.evaluate(async ({ csrf, tableId, revision }) => (await fetch(`/api/v1/staff/tables/${tableId}/status`, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ expectedRevision: revision, nextStatus: "available", reasonCode: "cleaning_completed" }),
+  })).status, { csrf: staffSession.csrfToken, tableId: created.tableId, revision: created.revision + 3 });
+  expect(skippedCleaning).toBe(409);
   const denied = await page.evaluate(async ({ csrf, tableId, revision }) => {
     const response = await fetch(`/api/v1/staff/tables/${tableId}/status`, {
       method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
@@ -69,8 +74,18 @@ test("manager availability and staff cleaning use guarded table transitions", as
 
   await staffTable.getByRole("button", { name: "เริ่มทำความสะอาด" }).click();
   await expect(staffTable.getByText("กำลังทำความสะอาด")).toBeVisible();
+  const staleCompletion = await page.evaluate(async ({ csrf, tableId, revision }) => (await fetch(`/api/v1/staff/tables/${tableId}/status`, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ expectedRevision: revision, nextStatus: "available", reasonCode: "cleaning_completed" }),
+  })).status, { csrf: staffSession.csrfToken, tableId: created.tableId, revision: created.revision + 3 });
+  expect(staleCompletion).toBe(409);
   await staffTable.getByRole("button", { name: "ยืนยันทำความสะอาดเสร็จ" }).click();
   await expect(staffTable.getByText("ว่าง")).toBeVisible();
+  const repeatedCompletion = await page.evaluate(async ({ csrf, tableId, revision }) => (await fetch(`/api/v1/staff/tables/${tableId}/status`, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ expectedRevision: revision, nextStatus: "available", reasonCode: "cleaning_completed" }),
+  })).status, { csrf: staffSession.csrfToken, tableId: created.tableId, revision: created.revision + 4 });
+  expect(repeatedCompletion).toBe(409);
   const status = await page.evaluate(async () => await (await fetch("/api/v1/staff/tables/cleaning")).json()) as { tables: Array<{ id: string; status: string }> };
   expect(status.tables.find((item) => item.id === created.tableId)?.status).toBe("available");
 });
