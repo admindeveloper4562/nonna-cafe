@@ -14,6 +14,11 @@ const isolatedSpecs = new Set([
   "site.spec.ts",
 ]);
 const regularSpecs = specs.filter((file) => !isolatedSpecs.has(file)).map((file) => `tests/e2e/${file}`);
+const isolatedGroups = [...isolatedSpecs].map((file) => ({
+  name: file === "site.spec.ts" ? "homepage-a11y" : file.replace(".spec.ts", ""),
+  specs: [`tests/e2e/${file}`],
+  chromiumOnly: true,
+}));
 
 function run({ name, specs: group, chromiumOnly = false }) {
   const args = ["test", ...group, ...(chromiumOnly ? ["--project=chromium"] : []), `--output=test-results/${name}`];
@@ -24,12 +29,7 @@ function run({ name, specs: group, chromiumOnly = false }) {
 }
 
 let passed = true;
-for (const group of [
-  { name: "core", specs: regularSpecs },
-  { name: "homepage-a11y", specs: ["tests/e2e/site.spec.ts"], chromiumOnly: true },
-  { name: "privacy", specs: ["tests/e2e/privacy.spec.ts"], chromiumOnly: true },
-  { name: "service-day", specs: ["tests/e2e/service-days.spec.ts"], chromiumOnly: true },
-]) {
+for (const group of [{ name: "core", specs: regularSpecs }, ...isolatedGroups]) {
   // Global database mutations and the axe scan use a fresh synthetic D1/browser process per isolated spec.
   if (!run(group)) passed = false;
 }
