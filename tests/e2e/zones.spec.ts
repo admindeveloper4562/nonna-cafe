@@ -60,6 +60,7 @@ test("manager configures a synthetic zone, tables and compatible pair with guard
     configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   };
   expect(configuredReadiness.configuration.categories["zones-tables-dining"]).toEqual({ status: "configured", revision: null, lastVerifiedAt: null });
+  expect(configuredReadiness.configuration.categories["qr-orders-service"]).toEqual({ status: "configured", revision: null, lastVerifiedAt: null });
   const zone = layout.zones.find((item) => item.prefix === prefix)!;
   const [first, second] = zone.tables;
   expect(first.qrLocator).toMatch(/^[a-f0-9]{48}$/);
