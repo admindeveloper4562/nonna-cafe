@@ -6,7 +6,7 @@ Updated: 2026-11-30
 
 - Repository: `admindeveloper4562/nonna-cafe`; Codex Cloud is the sole active implementation environment. The local Codex CLI is retired.
 - Latest integrated `develop`: `7f865982b86cc63889f5dd6fe077c52c1a046776`; PRs #1–#6 are merged. Develop engineering run `46321830821` and frozen-spec run `46321830822` passed.
-- Active branch: `feature/CFG-001-central-settings`, based on `7f865982b86cc63889f5dd6fe077c52c1a046776`. Implementation source checkpoint: `263abc771d51d6628761741051f7ec649b2c5b80`. This is the source commit; docs follow as separate commits on the branch.
+- Active branch: `feature/CFG-001-central-settings`, based on `7f865982b86cc63889f5dd6fe077c52c1a046776`. PR #7 is open with exact-head CI pending. Implementation source checkpoint: `263abc771d51d6628761741051f7ec649b2c5b80`; docs follow as separate commits on the branch.
 - Registry: 0.2.32; 97 unique tasks, 71 complete, 14 in progress, 12 not started. EMP-002 is complete after hosted integration and staging migration 0035. RMS-01 and CFG-001/CFG-002 remain in progress; milestone 0.10.0 is not qualified.
 
 ## Current CFG implementation

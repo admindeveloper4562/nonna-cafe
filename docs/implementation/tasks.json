@@ -2833,7 +2833,7 @@
       }
     }
   ],
-  "candidateStatus": "Develop is 7f865982b86cc63889f5dd6fe077c52c1a046776 after PR #6; develop engineering run 46321830821 and frozen-spec run 46321830822 passed, and staging migrations 0001–0035 are applied with no pending migrations. Source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 on feature/CFG-001-central-settings begins the CFG-001/CFG-002 central iPad configuration foundation. It reuses settings_revisions, adds no migration, uses synthetic values, and passed focused local checks. CLOUD-001 remains open only for publisher-side owner-private/setup confirmation. The Worker remains health-only; production is untouched.",
+  "candidateStatus": "Develop is 7f865982b86cc63889f5dd6fe077c52c1a046776 after PR #6; develop engineering run 46321830821 and frozen-spec run 46321830822 passed, and staging migrations 0001–0035 are applied with no pending migrations. PR #7 is open from feature/CFG-001-central-settings; its implementation source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 begins the CFG-001/CFG-002 central iPad configuration foundation. It reuses settings_revisions, adds no migration, uses synthetic values, and passed focused local checks; exact-head hosted CI is pending. CLOUD-001 remains open only for publisher-side owner-private/setup confirmation. The Worker remains health-only; production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2985,13 +2985,13 @@
     "commit": "263abc771d51d6628761741051f7ec649b2c5b80",
     "tree": "00fb3e31dfb97d355817cfd00c5f78b491e5e7f1",
     "applicationVersion": "0.1.0",
-    "localOnly": true,
-    "pushed": false,
+    "localOnly": false,
+    "pushed": true,
     "merged": false,
     "remoteBase": "7f865982b86cc63889f5dd6fe077c52c1a046776",
-    "pullRequest": null,
-    "workingTreeDirty": false,
-    "workingTreeNote": "Implementation source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80; the current handover/evidence/registry documentation is included in the companion documentation commit. Branch is prepared but not yet published."
+    "pullRequest": 7,
+    "workingTreeDirty": true,
+    "workingTreeNote": "Implementation source 263abc771d51d6628761741051f7ec649b2c5b80 is published in PR #7. A documentation follow-up records the PR and successful setup/WebKit recovery before exact-head CI."
   },
   "blockers": [
     {
@@ -3602,8 +3602,8 @@
     "latestQualification": "Develop PR #6 merge 7f865982b86cc63889f5dd6fe077c52c1a046776 passed engineering run 46321830821 and frozen-spec run 46321830822. The staging Preview workflow applied migrations through 0035 and passed immutable health 200/application 404 smoke. Source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 adds a focused CFG-001/CFG-002 configuration foundation with no migration; local targeted verification passed.",
     "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
     "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
-    "published": false,
-    "pullRequest": "Candidate PR #7 will publish feature/CFG-001-central-settings after documentation review."
+    "published": true,
+    "pullRequest": "PR #7 open; current documentation follow-up records setup/WebKit recovery and hosted exact-head checks remain pending."
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
