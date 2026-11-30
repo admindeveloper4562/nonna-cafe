@@ -31,10 +31,15 @@ export {
   ServiceDayCurrentSchema,
   ServiceDayMutationSchema,
   ServiceDayOpenInputSchema,
+  ServiceDayReconciliationInputSchema,
+  ServiceDayReconciliationMethodSchema,
+  ServiceDayReconciliationRecordSchema,
+  ServiceDayReconciliationResultSchema,
+  ServiceDayReconciliationStatusSchema,
   ServiceDaySchema,
   ServiceDayStatusSchema,
 } from "./service-days";
-export type { ServiceDay, ServiceDayCloseBlockers } from "./service-days";
+export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayReconciliationInput } from "./service-days";
 export {
   AdminEmployeeHistorySchema,
   AdminEmployeeMutationSchema,

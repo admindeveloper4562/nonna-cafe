@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import type { ServiceDayCurrentSchema } from "../../../packages/contracts/src/service-days";
-import { closeServiceDay, getCurrentServiceDay, openServiceDay } from "../../../src/client/service-days-api";
+import { closeServiceDay, getCurrentServiceDay, openServiceDay, reconcileServiceDay } from "../../../src/client/service-days-api";
 import type { z } from "zod";
 
 type Snapshot = z.infer<typeof ServiceDayCurrentSchema>;
@@ -12,6 +12,8 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [countedBaht, setCountedBaht] = useState<Record<"cash" | "bank_transfer", string>>({ cash: "", bank_transfer: "" });
+  const [varianceReason, setVarianceReason] = useState<Record<"cash" | "bank_transfer", string>>({ cash: "", bank_transfer: "" });
 
   const load = useCallback(() => getCurrentServiceDay(), []);
 
@@ -30,16 +32,16 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
     finally { setLoading(false); }
   }, [load]);
 
-  async function run(action: () => Promise<{ serviceDay: NonNullable<Snapshot["serviceDay"]>; blockers: Snapshot["blockers"] }>, message: string) {
+  async function run(action: () => Promise<unknown>, message: string) {
     setBusy(true); setError(""); setNotice("");
-    try { setSnapshot(await action()); setNotice(message); }
+    try { await action(); setSnapshot(await load()); setNotice(message); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "บันทึกวันบริการไม่ได้"); await refresh(); }
     finally { setBusy(false); }
   }
 
   const day = snapshot?.serviceDay ?? null;
   const blockers = snapshot?.blockers;
-  const blocked = Boolean(blockers && (blockers.activeSessions || blockers.unsettledBills || blockers.pendingPaymentVerifications || blockers.financialReconciliationIssues));
+  const blocked = Boolean(blockers && (blockers.activeSessions || blockers.unsettledBills || blockers.pendingPaymentVerifications || blockers.financialReconciliationIssues || blockers.unreconciledPaymentMethods));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const canOpen = !day || (day.status === "closed" && day.businessDate < today);
 
@@ -58,8 +60,44 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
       {canOpen && <button className="staff-button" type="button" disabled={busy} onClick={() => void run(() => openServiceDay(session.csrfToken), "เปิดวันบริการตามวันที่ธุรกิจในกรุงเทพฯ แล้ว")}>เปิดวันบริการวันนี้</button>}
       {day?.status === "closed" && day.businessDate === today && <p role="status">วันบริการของวันนี้ปิดแล้ว</p>}
       {blockers && <div className="staff-service-day__blockers" aria-label="รายการที่ต้องจัดการก่อนปิดวัน">
-        <h3>ก่อนปิดวัน</h3><ul><li>รอบโต๊ะที่ยังเปิด: {blockers.activeSessions}</li><li>ใบแจ้งยอดที่ยังไม่ชำระ: {blockers.unsettledBills}</li><li>รายการชำระที่รอตรวจ: {blockers.pendingPaymentVerifications}</li><li>ยอดที่ต้องตรวจสอบความสอดคล้อง: {blockers.financialReconciliationIssues}</li></ul>
+        <h3>ก่อนปิดวัน</h3><ul><li>รอบโต๊ะที่ยังเปิด: {blockers.activeSessions}</li><li>ใบแจ้งยอดที่ยังไม่ชำระ: {blockers.unsettledBills}</li><li>รายการชำระที่รอตรวจ: {blockers.pendingPaymentVerifications}</li><li>ยอดที่ต้องตรวจสอบความสอดคล้อง: {blockers.financialReconciliationIssues}</li><li>วิธีชำระที่ยังไม่กระทบยอด: {blockers.unreconciledPaymentMethods}</li></ul>
       </div>}
+      {day?.status === "open" && snapshot?.reconciliations.map((item) => {
+        const actual = parseBahtInput(countedBaht[item.method]);
+        const hasVariance = actual !== null && actual !== item.expectedSatang;
+        const methodName = item.method === "cash" ? "เงินสด" : "โอนเงิน";
+        return <section className="staff-service-day__reconciliation" key={item.method} aria-label={`กระทบยอด${methodName}`}>
+          <h3>กระทบยอด{methodName}</h3>
+          {item.status === "not_required" ? <p>ยังไม่มีรายการรับเงินจริงที่ยืนยันแล้ว · ไม่ต้องบันทึกยอดนับ</p> : <>
+            <p>รายการยืนยันแล้ว {item.expectedPaymentCount} รายการ · ยอดสุทธิที่บันทึก {money(item.expectedSatang)} บาท</p>
+            {item.record && <p role="status">ยอดที่ตรวจนับล่าสุด {money(item.record.countedSatang)} บาท · {item.status === "stale" ? "ยอดอ้างอิงเปลี่ยน กรุณากระทบยอดใหม่" : "บันทึกแล้ว"}{item.record.varianceReason ? ` · เหตุผล: ${item.record.varianceReason}` : ""}</p>}
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (!day || actual === null) return;
+              void run(() => reconcileServiceDay(day.id, {
+                method: item.method, expectedRevision: item.record?.revision ?? 0,
+                expectedPaymentCount: item.expectedPaymentCount, expectedSatang: item.expectedSatang,
+                countedSatang: actual, varianceReason: varianceReason[item.method],
+              }, session.csrfToken), `บันทึกยอดกระทบ${methodName}แล้ว`);
+            }}>
+              <label>ยอดตรวจนับจริง (บาท)<input aria-label={`ยอดตรวจนับจริง ${methodName} (บาท)`} inputMode="decimal" value={countedBaht[item.method]} onChange={(event) => setCountedBaht((current) => ({ ...current, [item.method]: event.target.value }))} required /></label>
+              {hasVariance && <label>เหตุผลยอดต่าง<input aria-label={`เหตุผลยอดต่าง ${methodName}`} value={varianceReason[item.method]} onChange={(event) => setVarianceReason((current) => ({ ...current, [item.method]: event.target.value }))} maxLength={300} required /></label>}
+              <button className="staff-button staff-button--quiet" type="submit" disabled={busy || actual === null || (hasVariance && !varianceReason[item.method].trim())}>บันทึกกระทบยอด</button>
+            </form>
+          </>}
+        </section>;
+      })}
     </div>}
   </section>;
+}
+
+export function parseBahtInput(value: string) {
+  const match = /^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const amount = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+function money(satang: number) {
+  return new Intl.NumberFormat("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(satang / 100);
 }
