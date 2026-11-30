@@ -48,6 +48,7 @@ function database() {
     CREATE TABLE bill_portion_lines(id TEXT PRIMARY KEY,portion_id TEXT,source_order_item_id TEXT,quantity INTEGER,amount_satang INTEGER);
     CREATE TABLE bill_payment_allocations(id TEXT PRIMARY KEY,payment_id TEXT,portion_id TEXT,amount_satang INTEGER,tip_satang INTEGER,created_at TEXT);
     CREATE TABLE bill_tips(bill_id TEXT PRIMARY KEY,amount_satang INTEGER,revision INTEGER,bill_revision INTEGER,updated_by TEXT,updated_at TEXT);
+    CREATE TABLE bill_reopen_requests(bill_id TEXT,status TEXT);
     CREATE TRIGGER bill_identity_guard BEFORE UPDATE OF id ON bills BEGIN SELECT RAISE(ABORT,'old identity guard'); END;
     CREATE TRIGGER bill_revision_guard BEFORE UPDATE OF revision ON bills BEGIN SELECT RAISE(ABORT,'old revision guard'); END;
     CREATE TRIGGER bill_portion_set_guard BEFORE INSERT ON bill_portion_sets BEGIN SELECT RAISE(ABORT,'old portion guard'); END;

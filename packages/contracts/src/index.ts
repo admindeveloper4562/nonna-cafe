@@ -3,6 +3,8 @@ export type { ApiError } from "./api";
 export {
   BillAdjustmentSchema,
   BillDetailSchema,
+  BillReopenInputSchema,
+  BillReopenResultSchema,
   BillDiscountInputSchema,
   BillDiscountResultSchema,
   BillPaymentMethodSchema,

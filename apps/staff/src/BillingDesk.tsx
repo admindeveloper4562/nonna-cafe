@@ -4,7 +4,7 @@ import type { BillDetail } from "../../../packages/contracts/src";
 import {
   disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, paymentEvidenceFileUrl,
   discountBill, refundBill, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
-  uploadPaymentEvidence, verifyBillPayment, type BillingSession,
+  uploadPaymentEvidence, verifyBillPayment, reopenBill, type BillingSession,
 } from "../../../src/client/billing-api";
 
 export function BillingDesk({ session }: { session: AdminSession }) {
@@ -34,6 +34,7 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const canManage = session.capabilities.includes("billing:write") || session.capabilities.includes("*");
+  const canReopen = session.capabilities.includes("billing:reopen") || session.capabilities.includes("*");
   const canSubmitPayment = session.capabilities.includes("payments:submit") || session.capabilities.includes("*");
   const canVerify = session.capabilities.includes("payments:verify") || session.capabilities.includes("*");
   const canUploadEvidence = session.user.role === "staff" && session.capabilities.includes("payments:evidence:upload");
@@ -103,6 +104,16 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   async function createBill() {
     if (!selected) return;
     await run(() => requestBill(selected.id, session.csrfToken, crypto.randomUUID()), "สร้างใบแจ้งยอดจากรายการสั่งซื้อที่บันทึกแล้ว");
+  }
+
+  async function reopenSelectedBill() {
+    if (!selected || !detail) return;
+    const confirmed = window.confirm("เปิดโต๊ะเดิมให้ลูกค้าสั่งรายการเพิ่มเติมหรือไม่? ใบแจ้งยอดเดิมจะคงอยู่และปรับเมื่อรายการใหม่ได้รับการยอมรับแล้ว");
+    if (!confirmed) return;
+    await run(() => reopenBill(selected.id, {
+      expectedBillRevision: detail.bill.revision,
+      expectedSessionRevision: selected.revision,
+    }, session.csrfToken, crypto.randomUUID()), "เปิดโต๊ะให้สั่งเพิ่มแล้ว ใบแจ้งยอดเดิมจะปรับหลังรับรายการใหม่");
   }
 
   async function addPayment(event: React.FormEvent<HTMLFormElement>) {
@@ -273,6 +284,12 @@ export function BillingDesk({ session }: { session: AdminSession }) {
           <button className="staff-button" type="button" disabled={busy || !session.capabilities.includes("billing:request") && !session.capabilities.includes("*")} onClick={() => void createBill()}>ออกใบแจ้งยอด</button></div>}
         {detail && <>
           <div className="staff-billing__bill-heading"><div><p className="staff-eyebrow">{detail.bill.reference} · {selected?.tables.map((table) => table.displayId).join(" + ") ?? ""}</p><h2 id="bill-detail-title">{billStatus(detail.bill.status)}</h2></div><span className={`staff-state staff-state--${detail.bill.status}`}>{detail.bill.status === "settled" ? "ชำระครบแล้ว" : `ยอดคงเหลือ ${money(detail.bill.outstandingSatang)}`}</span></div>
+          {canReopen && selected && detail.bill.status === "outstanding" && detail.bill.paidSatang === 0
+            && detail.payments.length === 0 && detail.adjustments.length === 0
+            && selected.tables.every((table) => table.status === "paying") && <div className="staff-billing__reopen">
+              <p>หากต้องการรับรายการเพิ่มก่อนชำระ ให้เปิดโต๊ะเดิมอีกครั้ง ใบแจ้งยอดและรายการที่บันทึกไว้จะไม่ถูกแทนที่</p>
+              <button className="staff-button" type="button" disabled={busy} onClick={() => void reopenSelectedBill()}>เปิดโต๊ะให้สั่งเพิ่ม</button>
+            </div>}
           <dl className="staff-billing__totals"><div><dt>ยอดรายการ</dt><dd>{money(detail.bill.subtotalSatang)}</dd></div><div><dt>ส่วนลด</dt><dd>{money(detail.bill.discountSatang)}</dd></div><div><dt>ทิป (แยกจากยอดอาหาร)</dt><dd>{money(detail.bill.tipSatang)}</dd></div><div><dt>รับชำระแล้ว</dt><dd>{money(detail.bill.paidSatang)}</dd></div><div className="is-total"><dt>ยอดคงเหลือ</dt><dd>{money(detail.bill.outstandingSatang + detail.bill.tipSatang - detail.bill.tipPaidSatang)}</dd></div></dl>
           {canManage && detail.adjustments.length > 0 && <div className="staff-billing__items"><h3>ประวัติการปรับยอด</h3>{detail.adjustments.map((adjustment) => <p key={adjustment.id}><b>ส่วนลด {money(adjustment.amountSatang)}</b> · {adjustment.reason} · {adjustment.actorId} · {new Date(adjustment.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>)}</div>}
           {canVerify && <div className="staff-billing__items"><h3>ประวัติการคืนเงิน</h3>

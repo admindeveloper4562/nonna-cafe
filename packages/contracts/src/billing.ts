@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DiningTableStatusSchema } from "./zone-layout";
 
 const satang = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
@@ -21,8 +22,11 @@ export const BillRefundSchema = z.object({
 export const StaffBillingSessionsSchema = z.object({
   sessions: z.array(z.object({
     id: z.string().min(1),
+    revision: z.number().int().positive(),
     partySize: z.number().int().positive(),
-    tables: z.array(z.object({ displayId: z.string().min(1), zoneName: z.string().min(1) })).min(1).max(10),
+    tables: z.array(z.object({
+      displayId: z.string().min(1), zoneName: z.string().min(1), status: DiningTableStatusSchema,
+    })).min(1).max(10),
     bill: z.object({
       id: z.string().min(1), reference: z.string().min(1), status: BillStatusSchema,
       revision: z.number().int().positive(), totalSatang: satang, paidSatang: satang,
@@ -55,7 +59,22 @@ export const BillDetailSchema = z.object({
   refunds: z.array(BillRefundSchema).max(100),
 });
 
-export const BillRequestResultSchema = z.object({ billId: z.string().min(1), reference: z.string().min(1), created: z.boolean() });
+export const BillRequestResultSchema = z.object({
+  billId: z.string().min(1), reference: z.string().min(1), created: z.boolean(),
+  amended: z.boolean().optional(), revision: z.number().int().positive().optional(),
+  portionRevision: z.number().int().positive().optional(), totalSatang: satang.optional(),
+});
+
+export const BillReopenInputSchema = z.object({
+  expectedBillRevision: z.number().int().positive(),
+  expectedSessionRevision: z.number().int().positive(),
+}).strict();
+
+export const BillReopenResultSchema = z.object({
+  billId: z.string().min(1), sessionId: z.string().min(1),
+  state: z.enum(["open", "closed"]), billRevision: z.number().int().positive(),
+  sessionRevision: z.number().int().positive(), created: z.boolean(),
+});
 
 const expectedRevision = z.number().int().positive();
 export const BillSplitInputSchema = z.discriminatedUnion("mode", [

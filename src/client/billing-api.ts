@@ -4,6 +4,8 @@ import {
   BillDetailSchema,
   BillPaymentResultSchema,
   BillRefundResultSchema,
+  BillReopenResultSchema,
+  BillReopenInputSchema,
   BillRequestResultSchema,
   BillSplitResultSchema,
   BillTipResultSchema,
@@ -21,6 +23,11 @@ export function getBill(id: string) { return request(`/api/v1/staff/billing/${en
 export function requestBill(sessionId: string, csrf: string, key: string) {
   return request(`/api/v1/staff/billing/sessions/${encodeURIComponent(sessionId)}/request`, BillRequestResultSchema,
     { method: "POST", headers: { ...headers(csrf), "Idempotency-Key": key }, body: "{}" });
+}
+export function reopenBill(sessionId: string, body: unknown, csrf: string, key: string) {
+  const payload = BillReopenInputSchema.parse(body);
+  return request(`/api/v1/staff/billing/sessions/${encodeURIComponent(sessionId)}/reopen`, BillReopenResultSchema,
+    { method: "POST", headers: { ...headers(csrf), "Idempotency-Key": key }, body: JSON.stringify(payload) });
 }
 export function splitBill(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/billing/${encodeURIComponent(id)}/split`, BillSplitResultSchema,
