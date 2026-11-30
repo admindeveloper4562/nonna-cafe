@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import type { BillDetail } from "../../../packages/contracts/src";
 import {
   disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, paymentEvidenceFileUrl,
-  discountBill, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
+  discountBill, refundBill, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
   uploadPaymentEvidence, verifyBillPayment, type BillingSession,
 } from "../../../src/client/billing-api";
 
@@ -22,6 +22,14 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   const [discountBaht, setDiscountBaht] = useState("");
   const [discountReason, setDiscountReason] = useState("");
   const [tipBaht, setTipBaht] = useState("0.00");
+  const [refundPaymentId, setRefundPaymentId] = useState("");
+  const [refundAmountBaht, setRefundAmountBaht] = useState("");
+  const [refundTipBaht, setRefundTipBaht] = useState("0.00");
+  const [refundMethod, setRefundMethod] = useState<"cash" | "bank_transfer">("cash");
+  const [refundReference, setRefundReference] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [confirmRefundCompleted, setConfirmRefundCompleted] = useState(false);
+  const refundRetry = useRef<{ billId: string; fingerprint: string; expectedRevision: number; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -72,6 +80,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     setError("");
     setDiscountBaht("");
     setDiscountReason("");
+    setRefundPaymentId(""); setRefundAmountBaht(""); setRefundTipBaht("0.00");
+    setRefundReference(""); setRefundReason(""); setConfirmRefundCompleted(false);
+    refundRetry.current = null;
     if (item.bill) {
       try {
         const [bill, evidenceResult] = await Promise.all([getBill(item.bill.id), canReadEvidence ? getPaymentEvidence(item.bill.id) : Promise.resolve({ evidence: [] })]);
@@ -82,10 +93,10 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     }
   }
 
-  async function run(action: () => Promise<unknown>, message: string) {
+  async function run(action: () => Promise<unknown>, message: string): Promise<boolean> {
     setBusy(true); setError(""); setNotice("");
-    try { await action(); await refresh(); setNotice(message); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "บันทึกไม่สำเร็จ กรุณาโหลดข้อมูลล่าสุด"); }
+    try { await action(); await refresh(); setNotice(message); return true; }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "บันทึกไม่สำเร็จ กรุณาโหลดข้อมูลล่าสุด"); return false; }
     finally { setBusy(false); }
   }
 
@@ -205,6 +216,39 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     }, session.csrfToken), "บันทึกทิปแยกจากยอดอาหารและเครื่องดื่ม");
   }
 
+  async function submitRefund(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!detail) return;
+    const amountSatang = parseBaht(refundAmountBaht);
+    const tipSatang = parseBaht(refundTipBaht);
+    const transactionReference = refundMethod === "bank_transfer" ? refundReference.trim() : null;
+    if (!refundPaymentId || amountSatang === null || tipSatang === null || amountSatang + tipSatang < 1
+      || !refundReason.trim() || !confirmRefundCompleted || (refundMethod === "bank_transfer" && !transactionReference)) {
+      setError("ตรวจยอดคืนเงิน วิธีคืนเงิน เหตุผล และยืนยันว่าคืนเงินจริงเสร็จแล้ว");
+      return;
+    }
+    const payload = {
+      paymentId: refundPaymentId, amountSatang, tipSatang, method: refundMethod, transactionReference,
+      reason: refundReason.trim(), confirmCompleted: true as const,
+    };
+    if (await run(async () => {
+      const fingerprint = await refundFingerprint(payload);
+      const retryKey = `nonna:refund:${detail.bill.id}`;
+      const stored = readRefundRetry(retryKey);
+      const previous = stored?.fingerprint === fingerprint ? stored
+        : refundRetry.current?.billId === detail.bill.id && refundRetry.current.fingerprint === fingerprint ? refundRetry.current : null;
+      const retry = previous ?? { fingerprint, expectedRevision: detail.bill.revision, key: crypto.randomUUID() };
+      refundRetry.current = { billId: detail.bill.id, ...retry };
+      writeRefundRetry(retryKey, retry);
+      return refundBill(detail.bill.id, { ...payload, expectedRevision: retry.expectedRevision }, session.csrfToken, retry.key);
+    }, "บันทึกการคืนเงินที่ทำเสร็จแล้วและปรับยอดตามประวัติการชำระ")) {
+      refundRetry.current = null;
+      removeRefundRetry(`nonna:refund:${detail.bill.id}`);
+      setRefundPaymentId(""); setRefundAmountBaht(""); setRefundTipBaht("0.00");
+      setRefundReference(""); setRefundReason(""); setConfirmRefundCompleted(false);
+    }
+  }
+
   return <section className="staff-billing" aria-labelledby="billing-title">
     <header className="staff-heading"><div><p className="staff-eyebrow">BILLING · LOCAL SYNTHETIC</p><h1 id="billing-title">ใบแจ้งยอดและการชำระเงิน</h1></div>
       <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void refresh()}>โหลดข้อมูลล่าสุด</button></header>
@@ -231,6 +275,10 @@ export function BillingDesk({ session }: { session: AdminSession }) {
           <div className="staff-billing__bill-heading"><div><p className="staff-eyebrow">{detail.bill.reference} · {selected?.tables.map((table) => table.displayId).join(" + ") ?? ""}</p><h2 id="bill-detail-title">{billStatus(detail.bill.status)}</h2></div><span className={`staff-state staff-state--${detail.bill.status}`}>{detail.bill.status === "settled" ? "ชำระครบแล้ว" : `ยอดคงเหลือ ${money(detail.bill.outstandingSatang)}`}</span></div>
           <dl className="staff-billing__totals"><div><dt>ยอดรายการ</dt><dd>{money(detail.bill.subtotalSatang)}</dd></div><div><dt>ส่วนลด</dt><dd>{money(detail.bill.discountSatang)}</dd></div><div><dt>ทิป (แยกจากยอดอาหาร)</dt><dd>{money(detail.bill.tipSatang)}</dd></div><div><dt>รับชำระแล้ว</dt><dd>{money(detail.bill.paidSatang)}</dd></div><div className="is-total"><dt>ยอดคงเหลือ</dt><dd>{money(detail.bill.outstandingSatang + detail.bill.tipSatang - detail.bill.tipPaidSatang)}</dd></div></dl>
           {canManage && detail.adjustments.length > 0 && <div className="staff-billing__items"><h3>ประวัติการปรับยอด</h3>{detail.adjustments.map((adjustment) => <p key={adjustment.id}><b>ส่วนลด {money(adjustment.amountSatang)}</b> · {adjustment.reason} · {adjustment.actorId} · {new Date(adjustment.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>)}</div>}
+          {canVerify && <div className="staff-billing__items"><h3>ประวัติการคืนเงิน</h3>
+            {detail.refunds.length === 0 && <p>ยังไม่มีรายการคืนเงิน</p>}
+            {detail.refunds.map((refund) => <p key={refund.id}><b>{refund.method === "cash" ? "คืนเงินสด" : "คืนเงินโอน"} · {money(refund.amountSatang + refund.tipSatang)}</b> · {refund.reason} · {refund.actorId}{refund.transactionReference ? ` · อ้างอิง ${refund.transactionReference}` : ""} · {new Date(refund.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>)}
+          </div>}
           <div className="staff-billing__items"><h3>รายการในใบแจ้งยอด</h3>{detail.lines.map((line) => <div className="staff-billing__line" key={line.id}><span><b>{line.name}</b><small>{line.quantity} × {money(line.unitPriceSatang)}{line.takeaway ? " · กลับบ้าน" : ""}{line.specialInstructions ? ` · ${line.specialInstructions}` : ""}</small></span><b>{money(line.totalSatang)}</b></div>)}</div>
           {detail.portions.length > 1 && <div className="staff-billing__items"><h3>ส่วนแบ่งยอด</h3>{detail.portions.map((portion) => <p key={portion.id}>ส่วนที่ {portion.position}: {money(portion.amountSatang)} · คงเหลือ {money(portion.outstandingSatang)}</p>)}</div>}
           {canManage && detail.bill.status === "outstanding" && detail.bill.paidSatang === 0 && <div className="staff-billing__tools"><label>รูปแบบการแบ่ง<select value={splitMode} onChange={(event) => setSplitMode(event.target.value as typeof splitMode)}><option value="equal">เท่ากัน</option><option value="custom">กำหนดยอดเอง</option><option value="items">แบ่งตามรายการ</option></select></label>
@@ -246,6 +294,24 @@ export function BillingDesk({ session }: { session: AdminSession }) {
             <label>ยอดที่แจ้งชำระ (บาท)<input inputMode="decimal" value={claimBaht} onChange={(event) => setClaimBaht(event.target.value)} required /></label>
             {method === "bank_transfer" && <label>เลขอ้างอิงธุรกรรม<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} required /></label>}
             <p>รายการนี้จะรอผู้จัดการตรวจสอบยอดเงินจริงก่อนบันทึกการชำระ</p><button className="staff-button" type="submit" disabled={busy}>บันทึกรายการรอตรวจสอบ</button>
+          </form>}
+          {canVerify && detail.payments.some((payment) => payment.status === "verified") && <form className="staff-billing__payment-form" onSubmit={(event) => void submitRefund(event)}>
+            <h3>คืนเงินหลังยืนยันการคืนเงินจริงแล้วเท่านั้น</h3>
+            <p>ระบบจะบันทึกการปรับยอดเมื่อยืนยันว่าคืนเงินให้ลูกค้าเสร็จแล้วเท่านั้น การอัปโหลดสลิปไม่ถือเป็นหลักฐานว่าได้รับหรือคืนเงินแล้ว</p>
+            {detail.payments.some((payment) => payment.status === "pending") && <p role="status">จัดการรายการชำระเงินที่รอตรวจสอบก่อนคืนเงิน</p>}
+            <label>รายการชำระเงินที่คืน<select required value={refundPaymentId} onChange={(event) => {
+              const id = event.target.value;
+              setRefundPaymentId(id);
+              const payment = detail.payments.find((entry) => entry.id === id);
+              if (payment) setRefundMethod(payment.method);
+            }}><option value="">เลือกยอดที่ยืนยันแล้ว</option>{detail.payments.filter((payment) => payment.status === "verified").map((payment) => <option key={payment.id} value={payment.id}>{payment.method === "cash" ? "เงินสด" : "โอน"} · รับจริง {money(payment.receivedAmountSatang ?? 0)}</option>)}</select></label>
+            <label>คืนยอดอาหารและเครื่องดื่ม (บาท)<input inputMode="decimal" value={refundAmountBaht} onChange={(event) => setRefundAmountBaht(event.target.value)} required placeholder="0.00" /></label>
+            <label>คืนทิป (บาท)<input inputMode="decimal" value={refundTipBaht} onChange={(event) => setRefundTipBaht(event.target.value)} required /></label>
+            <label>วิธีคืนเงินจริง<select value={refundMethod} onChange={(event) => setRefundMethod(event.target.value as "cash" | "bank_transfer")}><option value="cash">เงินสด</option><option value="bank_transfer">โอน / PromptPay</option></select></label>
+            {refundMethod === "bank_transfer" && <label>เลขอ้างอิงการคืนเงิน<input value={refundReference} onChange={(event) => setRefundReference(event.target.value)} maxLength={120} required /></label>}
+            <label>เหตุผลการคืนเงิน<input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} maxLength={300} required /></label>
+            <label className="staff-billing__refund-confirm"><input type="checkbox" checked={confirmRefundCompleted} onChange={(event) => setConfirmRefundCompleted(event.target.checked)} required /><span>ยืนยันว่าคืนเงินจริงเสร็จแล้ว</span></label>
+            <button className="staff-button" type="submit" disabled={busy || detail.payments.some((payment) => payment.status === "pending")}>บันทึกการคืนเงินที่เสร็จแล้ว</button>
           </form>}
           <div className="staff-billing__items"><h3>ประวัติการรับชำระ</h3>
             {detail.payments.length === 0 && <p>ยังไม่มีรายการชำระเงิน</p>}
@@ -274,6 +340,29 @@ function parseBaht(value: string) {
   if (!match) return null;
   const amount = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0") || 0);
   return Number.isSafeInteger(amount) ? amount : null;
+}
+
+function refundFingerprint(payload: object) {
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payload)))
+    .then((hash) => Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join(""));
+}
+
+function readRefundRetry(key: string) {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (value && typeof value === "object" && "fingerprint" in value && "expectedRevision" in value && "key" in value
+      && typeof value.fingerprint === "string" && Number.isInteger(value.expectedRevision)
+      && typeof value.key === "string") return value as { fingerprint: string; expectedRevision: number; key: string };
+  } catch { /* storage may be unavailable in private browsing */ }
+  return null;
+}
+
+function writeRefundRetry(key: string, value: { fingerprint: string; expectedRevision: number; key: string }) {
+  try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* retry remains available while this view is mounted */ }
+}
+
+function removeRefundRetry(key: string) {
+  try { sessionStorage.removeItem(key); } catch { /* no persistent retry record was available */ }
 }
 
 function money(satang: number) { return new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB", minimumFractionDigits: 2 }).format(satang / 100); }

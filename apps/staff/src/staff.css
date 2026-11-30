@@ -162,6 +162,8 @@
 .staff-billing__payment-form h3, .staff-billing__payment-form p { grid-column: 1 / -1; margin: .2rem 0; }
 .staff-billing__payment-form p { color: #596451; font-size: .78rem; }
 .staff-billing__payment-form button { justify-self: start; }
+.staff-billing__refund-confirm { display: flex !important; align-items: center; gap: .6rem !important; min-height: 2.9rem; }
+.staff-billing__refund-confirm input { width: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; margin: 0; padding: 0; accent-color: #263b2a; }
 .staff-billing__payment-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .4rem; }
 .staff-billing__payment-actions select { flex: 1 1 10rem; }
 .staff-billing__payment { flex-wrap: wrap; }

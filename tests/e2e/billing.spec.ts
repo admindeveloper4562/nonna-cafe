@@ -20,6 +20,7 @@ test("a synthetic shared bill is split and settled only after manager verificati
     const anonymous = await call("/api/v1/staff/billing/sessions");
     const managerLogin = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "manager login");
     let csrf = String(managerLogin.csrfToken);
+    requireStatus(await call("/api/v1/staff/service-requests"), 200, "mounted service-request queue");
     const prefix = `B${crypto.randomUUID().replaceAll("-", "").slice(0, 5).toUpperCase()}`;
     const zone = requireStatus(await call("/api/v1/admin/zones", "POST", {
       prefix, nameTh: "โซนเรียกเก็บเงินจำลอง", nameEn: "Synthetic billing zone", capacity: 4,
@@ -187,6 +188,8 @@ test("a synthetic shared bill is split and settled only after manager verificati
       expectedRevision: 1, portionId: portions[0]!.id, amountSatang: portions[0]!.amountSatang,
       tipSatang: 0, receivedAmountSatang: portions[0]!.amountSatang,
     }, String(limitedReceptionist.csrfToken));
+    const dayManager = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "service-day manager login");
+    requireStatus(await call("/api/v1/staff/service-days/open", "POST", {}, String(dayManager.csrfToken)), 201, "open synthetic service day");
     requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "billing desk manager login");
     return {
       anonymous: anonymous.status, lateOrder: lateOrder.status,
@@ -252,7 +255,76 @@ test("a synthetic shared bill is split and settled only after manager verificati
   await page.getByRole("button", { name: "ใบแจ้งยอด" }).click();
   await expect(page.getByRole("heading", { name: "ใบแจ้งยอดและการชำระเงิน" })).toBeVisible();
   await expect(page.getByText(/ชำระครบแล้ว/).first()).toBeVisible();
+  const currentSession = page.getByRole("button", { name: new RegExp(String(result.resolvedTable)) });
+  await expect(currentSession).toBeVisible();
+  await currentSession.click();
   await expect(page.getByText(String(result.transferReference))).toBeVisible();
+  const refundPayment = page.getByLabel("รายการชำระเงินที่คืน");
+  const cashPaymentId = await refundPayment.evaluate((select) => Array.from(select.querySelectorAll("option"))
+    .find((option) => option.textContent?.includes("เงินสด"))?.value ?? "");
+  expect(cashPaymentId).not.toBe("");
+  await refundPayment.selectOption(cashPaymentId);
+  await page.getByLabel("คืนยอดอาหารและเครื่องดื่ม (บาท)").fill("0.01");
+  await page.getByLabel("คืนทิป (บาท)").fill("0.00");
+  await page.getByLabel("เหตุผลการคืนเงิน").fill("Synthetic UI refund check");
+  await page.getByRole("checkbox", { name: "ยืนยันว่าคืนเงินจริงเสร็จแล้ว" }).check();
+  let refundResponseLost = false;
+  await page.route(`**/api/v1/staff/billing/${String(result.billId)}/refunds`, async (route) => {
+    const response = await route.fetch();
+    if (!refundResponseLost && response.status() === 201) {
+      refundResponseLost = true;
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({
+        code: "SERVICE_UNAVAILABLE", message: "Synthetic response lost after refund commit.", requestId: crypto.randomUUID(),
+      }) });
+      return;
+    }
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "บันทึกการคืนเงินที่เสร็จแล้ว" }).click();
+  await expect(page.getByRole("alert")).toContainText("Synthetic response lost after refund commit.");
+  await expect.poll(() => refundResponseLost).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "ใบแจ้งยอด" })).toBeVisible();
+  await page.getByRole("button", { name: "ใบแจ้งยอด" }).click();
+  await page.getByRole("button", { name: new RegExp(String(result.resolvedTable)) }).click();
+  await page.getByLabel("รายการชำระเงินที่คืน").selectOption(cashPaymentId);
+  await page.getByLabel("คืนยอดอาหารและเครื่องดื่ม (บาท)").fill("0.01");
+  await page.getByLabel("คืนทิป (บาท)").fill("0.00");
+  await page.getByLabel("เหตุผลการคืนเงิน").fill("Synthetic UI refund check");
+  await page.getByRole("checkbox", { name: "ยืนยันว่าคืนเงินจริงเสร็จแล้ว" }).check();
+  await page.getByRole("button", { name: "บันทึกการคืนเงินที่เสร็จแล้ว" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "บันทึกการคืนเงิน" })).toBeVisible();
+  await expect(page.getByText("Synthetic UI refund check")).toBeVisible();
+  const refundCount = await page.evaluate(async (billId) => {
+    const response = await fetch(`/api/v1/staff/billing/${encodeURIComponent(billId)}`);
+    return (await response.json() as { refunds: unknown[] }).refunds.length;
+  }, String(result.billId));
+  expect(refundCount).toBe(1);
+
+  const resettlement = await page.evaluate(async (billId) => {
+    const login = await fetch("/api/v1/auth/dev/session", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: "dev-manager" }),
+    });
+    const manager = await login.json() as { csrfToken: string };
+    const detailResponse = await fetch(`/api/v1/staff/billing/${encodeURIComponent(billId)}`);
+    const detail = await detailResponse.json() as { bill: { outstandingSatang: number; revision: number }; portions: Array<{ id: string; outstandingSatang: number }> };
+    const portion = detail.portions.find((item) => item.outstandingSatang > 0);
+    if (!portion) throw new Error("Refund did not reopen the settled portion.");
+    const paymentResponse = await fetch(`/api/v1/staff/billing/${encodeURIComponent(billId)}/payments`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": manager.csrfToken, "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ method: "cash", claimedAmountSatang: portion.outstandingSatang, transactionReference: null }),
+    });
+    const payment = await paymentResponse.json() as { paymentId: string };
+    const verifyResponse = await fetch(`/api/v1/staff/payments/${encodeURIComponent(payment.paymentId)}/verify`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": manager.csrfToken },
+      body: JSON.stringify({ expectedRevision: 1, portionId: portion.id, amountSatang: portion.outstandingSatang,
+        tipSatang: 0, receivedAmountSatang: portion.outstandingSatang }),
+    });
+    return { paymentStatus: paymentResponse.status, verifyStatus: verifyResponse.status, verify: await verifyResponse.json() as { status?: string } };
+  }, String(result.billId));
+  expect(resettlement.paymentStatus).toBe(201);
+  expect(resettlement.verifyStatus).toBe(200);
+  expect(resettlement.verify.status).toBe("verified");
 
   const departure = await page.evaluate(async ({ sessionId, tableId, qrLocator }) => {
     type Json = Record<string, unknown>;

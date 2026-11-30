@@ -28,6 +28,7 @@ import { fulfillmentApi } from "./modules/fulfillment-api";
 import { billingApi } from "./modules/billing";
 import { paymentEvidenceApi } from "./modules/payment-evidence";
 import { serviceDaysApi } from "./modules/service-days";
+import { serviceRequestsApi } from "./modules/service-requests";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -100,6 +101,7 @@ app.route("/api/v1", fulfillmentApi);
 app.route("/api/v1", paymentEvidenceApi);
 app.route("/api/v1", billingApi);
 app.route("/api/v1", serviceDaysApi);
+app.route("/api/v1", serviceRequestsApi);
 
 app.get("/media/*", async (context) => {
   if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
