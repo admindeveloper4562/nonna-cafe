@@ -1,8 +1,17 @@
 # Changelog
 
-Document version: 0.2.41
+Document version: 0.2.42
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### CFG-001/CFG-002 employee-permissions readiness — 2026-11-30
+
+- Code commits `c329e530fde8ff45806137b068b6a21434f0edce` and `3790fb6928ec7bfc54dd520b4fd979be75ca1192` derive the `employees-permissions` category from an active employee record and persisted permission entries for all four application roles. The response exposes category status only, keeps `settings:read` authorization, and adds no migration. Thai admin copy distinguishes source-backed status from revision-backed status. CFG-001/CFG-002 remain partial.
+- `npx playwright test tests/e2e/settings.spec.ts --project=chromium` passed 2 tests after the new readiness test was set to the iPad portrait navigation layout; targeted ESLint and TypeScript passed locally. Hosted checks for this feature checkpoint are pending; no milestone or production qualification is claimed.
+
+### PR #12 zone and table readiness integration — 2026-11-30
+
+- PR #12 merged into develop at `30d6908feb50086825a56b167ca7db92132fbd0a` from final feature head `5fe32a8e61f16c658962477413c818044e66a2a6`. Exact-head engineering/frozen-spec runs `46350263169`/`46350263092` and post-merge runs `46350890996`/`46350891008` passed. The staging workflow only exercised the existing health-only Preview; production was untouched.
 
 ### CFG-001/CFG-002 zone and table readiness — 2026-11-30
 

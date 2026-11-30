@@ -1,7 +1,7 @@
 # Phase 7 requirement traceability
 
-Document version: 0.1.3
-Updated: 2026-11-29
+Document version: 0.1.4
+Updated: 2026-11-30
 Specification baseline: 0.1.0 at `a51150f149b158ae857364906bae95f30040082e` (immutable)
 
 This audit covers the six delivery work packages and Phase 7 P0 privacy/cloud gates. “Complete and verified” means local evidence exists for the stated scope; it does not imply hosted, staging, owner or production acceptance.

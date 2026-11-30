@@ -27,6 +27,28 @@ function emptySettings() {
   };
 }
 
+test("configuration readiness reflects employee and permission records without exposing the roster", async ({ page }) => {
+  await page.goto("/");
+  expect((await login(page, "dev-manager")).status).toBe(201);
+  const readiness = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/admin/configuration/readiness");
+    return { status: response.status, body: await response.json() as {
+      configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+    } };
+  });
+  expect(readiness.status).toBe(200);
+  expect(readiness.body.configuration.categories["employees-permissions"]).toEqual({
+    status: "configured", revision: null, lastVerifiedAt: null,
+  });
+  expect(JSON.stringify(readiness.body)).not.toContain("@nonna.test");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "สถานะการตั้งค่า 15 หมวด" })).toBeVisible();
+  await expect(page.getByText("แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล")).toBeVisible();
+});
+
 test("restaurant settings stay versioned, truthful and development-only", async ({ page }) => {
   await page.goto("/en/reservations");
   const manager = await login(page, "dev-manager");
