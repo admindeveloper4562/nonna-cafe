@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AdminSession, StaffDiningSessions, StaffTableOperations } from "../../../packages/contracts/src";
 import { closeStaffDiningSession, createWalkInDiningSession, getStaffDiningSessions, getStaffTableOperations, moveStaffDiningSession, updateStaffTableStatus } from "../../../src/client/zone-layout-api";
 
@@ -22,26 +22,40 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [queueSignal, setQueueSignal] = useState("");
+  const isMounted = useRef(false);
+  const previousNeedsCleaning = useRef<Set<string> | null>(null);
   const canManage = session.capabilities.includes("tables:manage") || session.capabilities.includes("*");
 
   const load = useCallback(async () => {
     try {
       const [operations, dining] = await Promise.all([getStaffTableOperations(), getStaffDiningSessions()]);
+      if (!isMounted.current) return;
+      const pending = operations.tables.filter((table) => table.status === "needs_cleaning");
+      const previous = previousNeedsCleaning.current;
+      if (previous) {
+        const arrived = pending.filter((table) => !previous.has(table.id)).map((table) => table.displayId);
+        setQueueSignal(arrived.length ? `แจ้งเตือนงานใหม่: ${arrived.join(", ")} รอทำความสะอาด` : "");
+      }
+      previousNeedsCleaning.current = new Set(pending.map((table) => table.id));
       setTables(operations.tables); setSessions(dining.sessions); setError("");
     }
-    catch { setError("โหลดสถานะโต๊ะไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
-    finally { setLoading(false); }
+    catch { if (isMounted.current) setError("โหลดสถานะโต๊ะไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
+    finally { if (isMounted.current) setLoading(false); }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    void Promise.all([getStaffTableOperations(), getStaffDiningSessions()]).then(([operations, dining]) => {
-      if (active) { setTables(operations.tables); setSessions(dining.sessions); setError(""); }
-    }).catch(() => {
-      if (active) setError("โหลดสถานะโต๊ะไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง");
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    isMounted.current = true;
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") void load(); };
+    void load();
+    const interval = window.setInterval(refreshWhenVisible, 30_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      isMounted.current = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [load]);
 
   async function changeStatus(id: string, revision: number, nextStatus: string, reasonCode: string) {
     setBusyId(id); setError(""); setNotice("");
@@ -106,6 +120,10 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   return <section className="staff-table-operations" aria-labelledby="table-operations-title">
     <header className="staff-heading"><div><p className="staff-eyebrow">TABLE TURNOVER · LOCAL SYNTHETIC</p><h1 id="table-operations-title">โต๊ะและการทำความสะอาด</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => void load()}>โหลดสถานะล่าสุด</button></header>
     <p>สถานะการรับแขกและชำระเงินจะเปลี่ยนผ่านขั้นตอนที่เกี่ยวข้องเท่านั้น</p>
+    <p className="staff-notice" role="status" aria-live="polite" aria-atomic="true">
+      คิวทำความสะอาด: {tables.filter((table) => table.status === "needs_cleaning").length} โต๊ะรอเริ่ม · {tables.filter((table) => table.status === "cleaning").length} โต๊ะกำลังทำความสะอาด
+      {queueSignal && <> · {queueSignal}</>}
+    </p>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {notice && <p className="staff-notice" role="status">{notice}</p>}
     {!loading && tables.length > 0 && <section className="staff-floor-maps" aria-labelledby="staff-floor-maps-title">
