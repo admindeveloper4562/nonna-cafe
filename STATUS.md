@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.40
+Document version: 0.2.41
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
 Target milestone: 0.10.0 (implementation in progress; not qualified)
@@ -9,7 +9,7 @@ Updated: 2026-11-30
 
 ## Current integrated source and handover
 
-Latest integrated source on develop is `8c13ec7bcf463a382a800965da4e02e9ca4599cc`; PRs #1–#11 are merged. The local candidate branch `feature/CFG-001-zones-tables-dining-readiness` is based on that SHA. Its code checkpoint `4a9388b18fffdb3312fe642227f9b5034c8faeb6` connects zone/table records to configuration readiness. No PR is open yet; current-branch hosted CI is pending.
+Latest integrated source on develop is `8c13ec7bcf463a382a800965da4e02e9ca4599cc`; PRs #1–#11 are merged. PR #12 is open from `feature/CFG-001-zones-tables-dining-readiness`. Code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` connects zone/table records to readiness; test correction `b72786f5cc5ac8813ac71af64a88afee69059e0e` makes the assertion fixture-order independent. Hosted run `46349259984` found 1 test assumption failure after 45 passes; the correction passes locally and hosted rerun is pending.
 
 The owner has designated local Codex as the sole active implementation authority. Codex Cloud is paused and preserved as standby; no further Cloud implementation is assigned. The local zone/table readiness slice is implemented and tested, while CFG-001/CFG-002 remain partial and broader configuration work continues.
 

@@ -1,6 +1,6 @@
 # Current project checkpoint
 
-Document version: 0.2.39
+Document version: 0.2.40
 Updated: 2026-11-30
 
 ## Authority and repository
@@ -8,8 +8,8 @@ Updated: 2026-11-30
 - Repository: admindeveloper4562/nonna-cafe.
 - Local Codex is the active implementation authority. Codex Cloud is paused as a preserved standby; do not start new Cloud implementation.
 - Latest integrated application-source develop: `8c13ec7bcf463a382a800965da4e02e9ca4599cc`; PRs #1–#11 are merged.
-- Active local branch: `feature/CFG-001-zones-tables-dining-readiness`, based on that develop checkpoint. Code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` connects zone/table records to readiness; task evidence and release records are updated in this candidate. Hosted CI and PR creation remain pending.
-- Registry version 0.2.39. Counts remain 97 unique tasks, 71 complete, 14 in progress and 12 not started. Application 0.1.0 remains unreleased; effective specification 0.2.0; target milestone 0.10.0 is not qualified.
+- Active local branch: `feature/CFG-001-zones-tables-dining-readiness`, based on that develop checkpoint. PR #12 is open. Code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` connects zone/table records to readiness; test-fixture correction is `b72786f5cc5ac8813ac71af64a88afee69059e0e`. The initial hosted run found an order-dependent test expectation; the correction passes locally and hosted rerun is pending.
+- Registry version 0.2.40. Counts remain 97 unique tasks, 71 complete, 14 in progress and 12 not started. Application 0.1.0 remains unreleased; effective specification 0.2.0; target milestone 0.10.0 is not qualified.
 
 ## Current implementation
 

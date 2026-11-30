@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.40
+Document version: 0.2.41
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,9 +32,9 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.39 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#11 are merged; latest develop is `8c13ec7bcf463a382a800965da4e02e9ca4599cc`. The active local CFG branch is based on this SHA; code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` passed focused typecheck, targeted ESLint and one isolated Chromium zone workflow. Migrations 0001–0035 remain; this slice adds none. Current-branch hosted CI and PR review are pending. CLOUD-001 remains open for publisher confirmation of exact setup/start editor values. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
+Registry version 0.2.40 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#11 are merged; latest develop is `8c13ec7bcf463a382a800965da4e02e9ca4599cc`. PR #12 is open from `feature/CFG-001-zones-tables-dining-readiness`. The readiness implementation is commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`; test-fixture correction is `b72786f5cc5ac8813ac71af64a88afee69059e0e`. Hosted run `46349259984` exposed a fixture-order assumption in the new test (45 passed, 1 failed); the test now derives its initial expectation from persisted zone/table data. Focused Chromium and targeted ESLint pass locally; hosted rerun is pending. Migrations 0001–0035 remain; this slice adds none. CLOUD-001 remains open for publisher confirmation of exact setup/start editor values. Local milestones 0.2.0–0.8.0 remain qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Application 0.1.0 remains unreleased; target milestone is 0.10.0.
 
-Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness now reads active synthetic zone/table records (local code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`). Broader settings categories and full iPad acceptance remain open; hosted CI is pending.
+Current CFG-001/CFG-002 slice: `zones-tables-dining` readiness reads active synthetic zone/table records (code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6`). The test-fixture correction is local commit `b72786f5cc5ac8813ac71af64a88afee69059e0e`. Broader settings categories and full iPad acceptance remain open; hosted rerun is pending.
 
 ## Current evidence and owner gates
 

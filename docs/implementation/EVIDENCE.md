@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.38
+Document version: 0.2.39
 Updated: 2026-11-30
 
 ## 2026-11-30 — Zone/table configuration readiness slice
@@ -8,6 +8,7 @@ Updated: 2026-11-30
 - Local code commit `4a9388b18fffdb3312fe642227f9b5034c8faeb6` on `feature/CFG-001-zones-tables-dining-readiness` connects the existing `zones-tables-dining` readiness category to active synthetic zones with synthetic tables. A fresh fixture database reports `missing`; after the existing zone/table workflow persists a table, it reports `configured`. The endpoint retains `settings:read` authorization, reports no aggregate revision or owner approval, and adds no migration.
 - `npm run typecheck`, targeted ESLint on `src/modules/business-settings.ts` and `tests/e2e/zones.spec.ts`, and `npx playwright test tests/e2e/zones.spec.ts --project=chromium` passed. The browser run passed 1 test using the isolated migration/fixture harness. `git diff --check` passed. Full suite, other browsers, build, staging and hosted CI were not run for this slice.
 - CFG-001 and CFG-002 remain partial/in progress. No application version or milestone qualification changed. The existing staging Preview remains health-only.
+- PR #12 hosted engineering run `46349259984` executed the full check and reported 45 passed, 1 failed. The failure was the test's hard-coded initial `missing` expectation: earlier tests in the full suite had already persisted a synthetic table, so the API correctly returned `configured`. Test fix `b72786f5cc5ac8813ac71af64a88afee69059e0e` derives the expected initial status from the persisted zone/table API response; targeted ESLint and the isolated Chromium zones test then passed locally. Hosted rerun is pending. This does not indicate a readiness API defect.
 
 ## 2026-11-30 — PR #10 integration and local handover
 
