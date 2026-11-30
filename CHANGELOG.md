@@ -1,16 +1,24 @@
 # Changelog
 
-Document version: 0.2.38
+Document version: 0.2.39
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### Develop PR #9 integration and CFG-001 candidate — 2026-11-30
+### PR #10 integration and local handover — 2026-11-30
+
+- PR #10 merged into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89; its final feature head was 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d. Source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add business-profile opening-hours completeness and owner-only revision-scoped verification. Existing settings/audit storage is reused; no migration or actual restaurant facts were added.
+- Exact-head engineering run 46341290727 and frozen-spec run 46341290775 passed. The engineering job passed install, audit, browser setup, npm run check and npm run ops:recovery:verify. Post-merge engineering run 46341851030 and frozen-spec run 46341850938 passed; staging qualification, migration/deploy and immutable URL smoke all succeeded.
+- The existing nonna health-only Preview remains https://staging-nonna.admin-developer4562.workers.dev; /healthz returned HTTP 200 and application routes HTTP 404. Migrations 0001–0035 remain applied. Production resources were untouched.
+- Focused branch checks passed: typecheck, targeted ESLint, one configuration-readiness unit test, one Chromium settings E2E, specification verification and build. Historical full-suite evidence was preserved; the full suite was not repeated locally for this slice.
+- Local Codex is the sole active implementation authority; Cloud is paused as standby. The exact next local task is to connect zones-tables-dining readiness to existing synthetic zone/table sources; it was not started during the handover. CLOUD-001 remains open only for publisher confirmation of exact published setup/start values.
+
+### PR #9 integration and pre-PR #10 readiness checkpoint — 2026-11-30
 
 - PR #9 merged into develop at `0519c05ef0c59044954d520c6199b33ac61e0ca2` using a merge commit. Exact-head engineering run `46335882581` passed after retry (65 unit tests, 46 Playwright tests, frozen specs, lint, TypeScript, build and recovery); frozen-spec run `46335882578` passed. The initial engineering attempt hit an unrelated analytics rate-limit boundary flake; the retry passed without changing the test or weakening the gate.
 - Develop run `46337179907` passed quality, local synthetic recovery and staging Preview deployment. Staging-only bindings validated, Wrangler reported no migrations to apply, and the immutable smoke passed health HTTP 200 plus application-route HTTP 404. Existing `nonna` Preview URL: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched.
 - Source commit `02a12330b979f6f53469abed7ef8ba9bdb4282c2` includes opening-hours completeness in the existing revisioned profile readiness. Unknown weekdays remain unknown; no restaurant hours or other facts were invented.
 - Source commit `45219835d19a4894460910ac16707d8f1d614641` adds owner-only, revision-scoped profile verification in `audit_events`, with incomplete/stale rejection, idempotent repeats and timestamp retention after publish. No migration was added.
-- Focused checks passed on the combined branch: `npm run typecheck`, targeted ESLint, `npx vitest run tests/unit/configuration-readiness.test.ts` (1 test), `env -u CI npx playwright test --project=chromium tests/e2e/settings.spec.ts` (1 test), `npm run verify:specifications` and `npm run build`. Full qualification was not repeated for the feature branch. PR #10 is being prepared.
+- Focused checks passed on the combined branch: `npm run typecheck`, targeted ESLint, `npx vitest run tests/unit/configuration-readiness.test.ts` (1 test), `env -u CI npx playwright test --project=chromium tests/e2e/settings.spec.ts` (1 test), `npm run verify:specifications` and `npm run build`. Full qualification was not repeated for the feature branch. At this checkpoint, PR #10 was being prepared.
 - CLOUD-001 remains open for exact published setup/start editor values. The owner reports private visibility; runtime tooling cannot independently inspect the publisher setting. Next local task after PR #10 integration: connect `zones-tables-dining` readiness to existing synthetic zone/table sources without adding a competing schema; this task is not started in Cloud. Keep staging health-only and production untouched.
 
 ### Previous CFG-002 revision-scoped station verification checkpoint — 2026-11-30

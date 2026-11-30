@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.1
+Document version: 0.1.2
 Updated: 2026-11-30
 
-The repository contains 35 additive SQL migrations numbered consecutively from 0001 through 0035. Migrations 0001–0023 are the existing public platform, marketing, reservation and privacy history. Migrations 0024–0035 are merged RMS additions in `develop`. The E2E harness applies the full ordered set to an isolated synthetic D1 database. PR #9 post-merge staging run `46337179907` validated the existing staging database, reported no migrations pending, and left production untouched. Upgrade-from-0023 SQLite compatibility evidence is not D1-specific qualification.
+The repository contains 35 additive SQL migrations numbered consecutively from 0001 through 0035. Migrations 0001–0023 are the existing public platform, marketing, reservation and privacy history. Migrations 0024–0035 are merged RMS additions in develop. The E2E harness applies the full ordered set to an isolated synthetic D1 database. PR #10 added no migration. Its post-merge staging run 46341851030 passed existing-binding validation, migration/deploy and the immutable Preview smoke. Production was untouched. Upgrade-from-0023 SQLite compatibility evidence is not D1-specific qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -49,4 +49,4 @@ The repository contains 35 additive SQL migrations numbered consecutively from 0
 
 ## Safety
 
-Never edit a migration already shared through `develop`; add a new numbered migration after reviewing the current maximum. The latest source migration is `0035_employee_pin_auth.sql`. Migrations 0001–0035 are present in the repository and applied in staging; the current CFG profile-readiness candidate adds none. Any upgrade verification must use an isolated synthetic database; no production migration has been applied.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. The latest source migration is 0035_employee_pin_auth.sql. Migrations 0001–0035 are present in the repository and applied in staging; PR #10's integrated profile-readiness changes add none. Any upgrade verification must use an isolated synthetic database; no production migration has been applied.

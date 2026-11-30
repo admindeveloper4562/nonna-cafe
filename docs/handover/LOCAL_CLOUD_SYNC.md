@@ -1,6 +1,6 @@
 # Local and Cloud engineering protocol
 
-Document version: 0.2.8
+Document version: 0.2.9
 Updated: 2026-11-30
 
 ## Current authority
@@ -8,7 +8,7 @@ Updated: 2026-11-30
 - By the owner's 2026-11-30 direction, local Codex is the sole active implementation authority. The active environment is LOCAL.
 - Codex Cloud is PAUSED as a standby environment. Preserve NONNA-Development, its settings, scripts, credentials, workflows and Cloudflare resources. Do not disable it or assign new Cloud implementation tasks.
 - GitHub `develop` is the canonical integrated source. Use feature branches and reviewed PRs; never force-push or rewrite published history.
-- Finish only the current CFG-001/CFG-002 business-profile readiness slice, verify its exact-head CI, integrate it under existing authorization, and complete the handover. Do not start another implementation task in the Cloud handover.
+- CFG-001/CFG-002 profile readiness is integrated through PR #10. The Cloud handover is now documentation-only; do not start another application task during it. Local Codex owns any future implementation after the handover.
 - Follow `docs/handover/CLOUD_TO_LOCAL.md` for the exact current commit, PR, verification and next local task.
 
 ## General development sequence
@@ -25,13 +25,13 @@ Updated: 2026-11-30
 
 ## Current checkpoint — 2026-11-30
 
-- Latest integrated `develop`: `0519c05ef0c59044954d520c6199b33ac61e0ca2`; PRs #1–#9 merged. PR #9 exact-head engineering/frozen runs `46335882581`/`46335882578` and post-merge run `46337179907` passed. Existing staging Preview remains health-only.
-- Current Cloud branch: `feature/CFG-001-opening-hours-readiness`, based on the develop SHA above. Source commits `02a12330b979f6f53469abed7ef8ba9bdb4282c2` and `45219835d19a4894460910ac16707d8f1d614641` implement opening-hours completeness and owner-only revision-scoped business-profile verification using existing schema/audit storage. No migration or actual business information was added. Focused typecheck, ESLint, readiness unit, Chromium settings E2E, specification verification and build passed.
-- Current cloud task: finish PR #10, exact-head CI, reviewed integration and the local handover. Do not start another module in Cloud.
-- Registry version 0.2.37: 97 task IDs; 71 complete, 14 in progress, 12 not started. EMP-002 is complete; RMS-01, CFG-001 and CFG-002 remain partial/in progress.
-- Cloud acceptance recorded restricted/enforced outbound egress, successful GitHub/Cloudflare authentication without printing credentials, reusable setup/start and the WebKit library workaround. The owner reports environment privacy; exact published setup/start editor values remain outstanding under CLOUD-001.
-- Existing staging Worker `nonna`, isolated Preview `staging`, D1/R2 resources and GitHub environments are preserved. Preview URL: `https://staging-nonna.admin-developer4562.workers.dev`; migrations 0001–0035 are applied, none pending; production untouched.
-- Preserve historical local qualification (56 unit, 35 Playwright across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte R2 restores, lint/typecheck/build) and newer hosted PR #9 evidence (65 unit, 46 Playwright, 35 migration recovery, eight hashed backups and four restored R2 objects).
+- Latest integrated application-source develop: b73d00ec57f0a33c9c26968ea0fc15df4d765f89, PR #10 merge. PRs #1–#10 are merged. PR #10 head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d; source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641.
+- PR #10 exact-head runs 46341290727/46341290775 and post-merge runs 46341851030/46341850938 passed. Post-merge staging reused the single health-only nonna Preview and existing bindings, completed the migration/deploy step, and passed health 200/application-route 404 smoke. Migrations 0001–0035 remain; no migration was added.
+- The current handover is a documentation-only closeout based on the PR #10 merge. Local Codex is the sole active authority; Cloud is paused as preserved standby. Fetch the latest origin/develop after the docs closeout is integrated.
+- Task registry version 0.2.38 contains 97 tasks: 71 complete, 14 in progress, 12 not started. EMP-002 is complete; RMS-01, CFG-001 and CFG-002 remain partial/in progress.
+- CLOUD-001 egress, GitHub/Cloudflare authentication, setup/start reproducibility and the WebKit library workaround are evidenced. Exact published setup/start editor values remain open for publisher confirmation. This does not block local work.
+- Preserved historical clean-checkout evidence: 56 unit tests; 35 Playwright tests across Chromium/Firefox/WebKit; 23 migrations; four byte-for-byte restored R2 objects; lint, TypeScript and build. PR #9 hosted qualification passed 65 unit tests, 46 Playwright tests and recovery for 35 migrations, eight hashed backups and four R2 objects.
+- Exact next local task, not started here: CFG-001 with CFG-002 coverage — connect zones-tables-dining readiness to existing synthetic zone/table sources. Keep unknown facts unset, reuse existing persistence and authorization, add focused coverage, and retain the health-only staging boundary.
 
 ## Prior cloud-only authority (retired 2026-11-30)
 

@@ -1,90 +1,88 @@
-# PROJECT NONNA cloud-to-local handover
+# PROJECT NONNA — cloud-to-local handover
 
 Updated: 2026-11-30
 
 ## Operating authority
 
-The owner has returned application implementation to local Codex. LOCAL is active and local Codex is the sole active implementation authority. Codex Cloud is paused as a preserved standby environment. Keep NONNA-Development, its network policy, configured credentials, setup/start scripts, GitHub workflows and the existing Cloudflare staging resources available for a later return.
+Local Codex is the sole active implementation authority by the owner's direction. Codex Cloud is paused as a preserved standby. Keep NONNA-Development, its network policy, configured credentials, setup/start scripts, GitHub workflows and existing Cloudflare resources available for later owner-directed use. Do not assign or start another Cloud implementation task.
 
-GitHub `develop` remains the canonical integrated source. Preserve history and use non-force pushes and reviewed PRs.
+GitHub develop is the canonical integrated source. Preserve history, use reviewed PRs and never force-push. Production remains prohibited without explicit candidate-specific owner approval.
 
-## Repository checkpoint
+## Integrated repository state
 
-- Repository: `https://github.com/admindeveloper4562/nonna-cafe`
-- Latest integrated develop before the current task: `0519c05ef0c59044954d520c6199b33ac61e0ca2`
-- Previously merged PRs: #1–#9. PR #10 is the current business-profile readiness candidate and must be updated below after creation/integration.
-- Current feature branch: `feature/CFG-001-opening-hours-readiness`
-- Current source head before task documentation commit: `45219835d19a4894460910ac16707d8f1d614641`
-- PR #10 review status, final head and merge SHA: pending publication and hosted CI.
-- Do not reset to old branch/SHA values from earlier handover files; fetch and inspect GitHub before local work.
+- Repository: https://github.com/admindeveloper4562/nonna-cafe
+- Latest integrated application-source develop at handover: b73d00ec57f0a33c9c26968ea0fc15df4d765f89, PR #10 merge.
+- PRs #1–#10 are merged, including PR #2 and PR #3. At the latest GitHub check before this documentation-only closeout was created, there were no open PRs.
+- PR #10 title: CFG-001/002 verify business profile readiness. Feature branch: feature/CFG-001-opening-hours-readiness. Final feature head: 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d. Source commits: 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641. Merge commit: b73d00ec57f0a33c9c26968ea0fc15df4d765f89.
+- A documentation-only closeout branch is based on that merge. After its reviewed integration, fetch origin/develop before beginning the next task; the integrated documentation commit will advance develop without changing application source.
+- Application version 0.1.0 remains unreleased. Effective specification is 0.2.0. Target milestone is 0.10.0, not qualified.
 
-## Current task completed in source
+## Task registry and module status
 
-CFG-001/CFG-002 profile readiness is implemented in two focused commits:
+Registry version 0.2.38: 97 unique tasks, 71 complete, 14 in progress and 12 not started. No counts were changed to make the handover look complete.
 
-1. `02a12330b979f6f53469abed7ef8ba9bdb4282c2` connects opening-hours completeness to existing profile readiness. Readiness requires a name and explicit open/closed status for each weekday. Unknown weekdays stay unknown.
-2. `45219835d19a4894460910ac16707d8f1d614641` adds owner-only revision-scoped profile verification in the existing settings/audit model. Incomplete and stale drafts reject; repeated verification returns the persisted time; publication retains the timestamp.
+- EMP-002 is complete and integrated, including stable role-prefixed identifiers, atomic allocation/history, owner/manager scope, synthetic employee PIN lifecycle, lockout, session cap, expiry and revocation.
+- RMS-01 remains partial/in progress. The employee identity foundation is present, but wider role-capability/lifecycle acceptance, full 0.10.0 qualification and independent production security/MFA gates remain.
+- RMS-02 remains partial/in progress. The central revisioned settings and iPad CMS foundation exists, including the 15-category readiness overview and integrated profile, preparation-station and reservation-policy sources. Remaining configuration categories, workflows and complete iPad acceptance are open.
+- CFG-001 and CFG-002 remain partial/in progress. PR #10 adds opening-hours completeness and owner-only revision-scoped verification to profile readiness. Unknown weekdays and unsupplied business facts remain unset. Existing settings revisions, contracts and audit_events are reused; no migration or real restaurant facts were added.
+- CLOUD-001 runtime network, authentication and guarded health-only staging evidence is present. It remains open only for exact publisher confirmation of the published setup/start editor values; owner-private visibility is owner-reported and cannot be independently inspected by the runtime tool.
 
-Existing revisions, contracts and `audit_events` are reused. No migration is added. No restaurant hours, name, provider secrets or other actual business facts are introduced. The branch is ready for PR #10; exact-head hosted CI and merge remain the current cloud task. No further implementation task is started in Cloud.
+## PR #10 CI and focused tests
 
-## Task registry and milestone state
+PR #10 exact-head engineering run 46341290727 passed the quality job, including npm install, high-severity audit, Chromium/Firefox/WebKit browser installation, npm run check and npm run ops:recovery:verify. Exact-head frozen specification run 46341290775 passed. Post-merge engineering run 46341851030 and frozen-spec run 46341850938 passed on develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. The post-merge workflow passed quality, synthetic recovery, staging qualification, binding/migration deployment and immutable URL smoke.
 
-- Registry: 97 unique task IDs; 71 complete, 14 in progress and 12 not started.
-- EMP-002 is complete on develop and staging. RMS-01 remains partial/in progress because broader role-capability, lifecycle and milestone acceptance plus independent production security/MFA gates remain.
-- CFG-001/CFG-002 remain partial/in progress. The current profile-readiness slice is implemented; remaining ordinary CMS categories, validation states and complete iPad acceptance remain.
-- Application version: 0.1.0, unreleased. Effective specification: 0.2.0. Target milestone: 0.10.0, not qualified.
+Focused source-branch commands passed:
+- npm run typecheck
+- targeted ESLint on changed source/test files
+- npx vitest run tests/unit/configuration-readiness.test.ts (1 passed)
+- env -u CI npx playwright test --project=chromium tests/e2e/settings.spec.ts (1 passed)
+- npm run verify:specifications (12 frozen v0.1.0 and 14 sanitized v0.2.0 documents)
+- npm run build
 
-## Migrations and staging
+The full historical qualification suite was not repeated locally for this profile slice. Preserve the prior clean-checkout evidence: 56 unit tests, 35 Playwright tests across Chromium, Firefox and WebKit, 23 migrations, four byte-for-byte R2 restores, lint, TypeScript and build. PR #9 separately passed hosted qualification with 65 unit tests, 46 Playwright tests and synthetic recovery for 35 migrations, eight hashed backups and four restored R2 objects.
 
-- Repository and staging inventory: 35 additive migrations, 0001–0035. Migration 0035 is `0035_employee_pin_auth.sql`. Current profile-readiness changes add no migration.
-- Existing Cloudflare resources remain: one Worker `nonna`, isolated health-only Preview `staging`, `nonna-db-staging`, and staging media/private/backup R2 buckets. Production D1/R2 remain untouched.
-- Actual Preview URL: `https://staging-nonna.admin-developer4562.workers.dev`.
-- PR #9 post-merge Actions run `46337179907` passed quality, synthetic recovery and staging qualification/deployment. It reported no pending migrations and passed `GET /healthz` HTTP 200 plus application-route HTTP 404 smoke.
-- Do not provision new resources, expose the application through staging, or deploy production.
+## Cloud egress, authentication and setup evidence
 
-## Test evidence
+The newly launched Cloud task reported outbound policy restricted and enforced. Without sending credentials, the allowed registry.npmjs.org request returned HTTP 200 and harmless unlisted example.org was denied at proxy CONNECT with HTTP 403. GitHub identity was verified using gh api user --jq .login and Wrangler 4.168.0 whoami authenticated Cloudflare; no credential values were printed. Environment status showed configured credential bindings ready.
 
-Current branch checks recorded before publication:
+Reusable setup and start steps are documented in docs/handover/CODEX_CLOUD.md. The WebKit library workaround is reproducible with scripts/cloud-webkit-bundle-deps.sh; its focused WebKit smoke passed. The setup was exercised without installing system packages. CLOUD-001 stays open until the owner/publisher confirms the exact published setup and start editor values. This gate does not block local development.
 
-- `npm run typecheck` — passed.
-- Targeted ESLint for changed contracts, client, module, CMS and test files — passed.
-- `npx vitest run tests/unit/configuration-readiness.test.ts` — 1 test passed.
-- `env -u CI npx playwright test --project=chromium tests/e2e/settings.spec.ts` — 1 Chromium test passed.
-- `npm run verify:specifications` — passed (12 frozen v0.1.0 and 14 sanitized v0.2.0 documents).
-- `npm run build` — passed.
-- Exact PR #10 hosted CI is pending until the final branch head is pushed.
+## Staging and migration status
 
-Preserved historical evidence: 56 unit tests; 35 Playwright tests across Chromium, Firefox and WebKit; 23 migrations; four R2 objects restored byte-for-byte; lint, TypeScript and application build. PR #9's newer hosted qualification passed 65 unit tests, 46 Playwright tests, and local synthetic recovery for 35 migrations, eight hashed backups and four restored R2 objects. The full suite was not repeated for the current slice.
+- One Worker: nonna. Isolated staging Preview: staging. Actual URL: https://staging-nonna.admin-developer4562.workers.dev.
+- Reused bindings/resources: nonna-db-staging, nonna-media-staging, nonna-private-staging and nonna-backup-staging. Existing GitHub staging and production environments remain.
+- PR #10 post-merge run 46341851030 passed staging qualification, existing-binding validation, migration/deploy and immutable URL smoke.
+- GET /healthz returned HTTP 200. Application routes /, /admin/, /staff/, /api/v1/auth and /api/v1/admin returned HTTP 404. Do not expose the full restaurant application until application-side staging security is qualified.
+- Migrations 0001–0035 remain the inventory and applied staging set. PR #10 added no migration. No production database, bucket, Worker or other production resource was modified. No duplicate infrastructure or paid service was created.
 
-## Cloud acceptance and remaining blockers
+## Exact next local task — identified, not started
 
-- Fresh NONNA-Development status: connected/current, restricted/enforced egress, package-manager preset and required secret/variable bindings ready.
-- Credential-free request to allowed `registry.npmjs.org`: HTTP 200. Harmless unlisted `example.org`: proxy CONNECT rejected with HTTP 403; no credentials were sent.
-- GitHub identity and project Wrangler 4.168.0 authentication passed without printing credentials.
-- Reusable setup/start guidance and the WebKit library workaround are documented and have been exercised. The owner reports owner-private visibility; runtime tools cannot inspect the exact published setup/start editor values.
-- CLOUD-001 remains open until those exact values are confirmed. This does not block local work.
-- Production deployment is prohibited without candidate-specific owner approval. Independent staging security, owner/legal privacy, production MFA, provider backup/recovery and physical iPad acceptance remain separate gates.
+Task: CFG-001 with CFG-002 readiness coverage. Connect zones-tables-dining readiness to the existing synthetic zone and table sources.
 
-## Local resume instructions
+Dependencies: effective specification 0.2.0; the existing revisioned business-settings foundation; existing zone-layout/table persistence, APIs, contracts and authorization.
 
-1. Fetch and inspect the current canonical branch and PR state:
-   `git fetch origin --prune`, then inspect `origin/develop` and PR #10.
-2. Use the latest merged `develop` after PR #10 integration. If the PR is still open, inspect its exact head and CI before beginning new work.
-3. Use Node 24 and npm 11.19.1 from `.nvmrc` and `package.json`; install with `npm ci`.
-4. Verify the immutable specs with `npm run verify:specifications`.
-5. Start with the next unfinished existing acceptance condition below; preserve current schemas and synthetic-only records.
+Inspect these affected areas on latest develop before editing:
+- src/modules/business-settings.ts and src/modules/zone-layout.ts
+- packages/contracts/src/settings.ts and packages/contracts/src/zone-layout.ts
+- src/client/business-settings-api.ts and src/client/zone-layout-api.ts
+- apps/admin/src/ConfigurationManagement.tsx
+- tests/unit/configuration-readiness.test.ts, tests/e2e/zones.spec.ts and tests/e2e/settings.spec.ts
 
-## Exact next local task (not started)
+Acceptance: derive readiness from existing persisted synthetic zone/table records; reuse revision and authorization rules; keep unknown business facts unset; expose no provider secrets; add focused API/UI checks; preserve the health-only staging boundary. Do not add a competing persistence schema.
 
-- Task ID: CFG-001, with CFG-002 readiness coverage.
-- Scope: connect `zones-tables-dining` readiness to the existing zone/table sources.
-- Dependencies: effective specification 0.2.0; existing CFG-001 settings/revision foundation; existing zone/table modules and contracts.
-- Expected affected areas: `src/modules/business-settings.ts` and its business-settings module tests; the existing zone/table API and contracts; `apps/admin/src/ConfigurationManagement.tsx`; focused unit/E2E settings tests. Confirm exact file paths after inspecting the latest merged develop rather than creating parallel modules.
-- Acceptance: derive readiness from the actual persisted synthetic zone/table sources; use optimistic revision/authorization rules already in place; leave unknown facts unset; expose no provider secrets; add focused checks; keep the public staging Preview health-only.
-- Do not start this task in the Cloud handover.
+## Local resume commands
 
-## Owner actions
+Use Node v24.22.3 and npm 11.19.1, matching .nvmrc and package.json. From the repository checkout:
+1. git fetch origin --prune
+2. git switch develop
+3. git pull --ff-only
+4. nvm use
+5. npm ci
+6. npm run verify:specifications
+7. Run focused checks for the next slice, including npm run typecheck, npx vitest run tests/unit/configuration-readiness.test.ts, and the relevant Chromium Playwright tests in tests/e2e/zones.spec.ts and tests/e2e/settings.spec.ts. Inspect package scripts and current develop before relying on these exact commands.
 
-1. Review and merge PR #10 only after its exact-head checks pass; existing owner authorization permits integration into develop.
-2. Confirm the exact published NONNA-Development setup and start editor values if CLOUD-001 must be closed.
-3. Retain production deployment prohibition until explicit candidate-specific owner approval and all separate qualification gates are complete.
+## Outstanding owner actions and safety gates
+
+- Confirm exact published NONNA-Development setup and start editor values if CLOUD-001 must be closed. The owner-reported private setting remains unverified by runtime tooling.
+- Keep production deployment prohibited until explicit candidate-specific owner approval and all production qualification gates are complete.
+- Owner/legal privacy policy, approved restaurant facts and publication, independent staging security, production MFA/security risk review, provider backup/restore and physical iPad acceptance remain separate gates.

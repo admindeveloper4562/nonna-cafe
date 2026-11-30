@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.37",
+  "registryVersion": "0.2.38",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.10.0",
   "specificationBaseline": "0.1.0",
@@ -1805,7 +1805,8 @@
         "2026-11-30: current task status reports connected/current environment and restricted/enforced egress; allowed registry returned HTTP 200 and unlisted example.org was denied with proxy HTTP 403 without credentials. GitHub identity admindeveloper4562 and scoped Cloudflare D1 access (8 databases visible) succeeded without printing values. Run 46312995663 passed the corrected staging credential guard, applied 34 migrations and deployed the one health-only Preview; health returned 200 and application routes 404. CLOUD-001 remains open only for publisher confirmation of owner-private sharing and exact setup/start editor values.",
         "Historical qualification remains preserved: 56 unit tests, 35 Playwright tests on Chromium/Firefox/WebKit, 23 migrations, four byte-restored R2 objects, lint, TypeScript and application build. Reusable setup/start and WebKit workaround are documented; the full suite was not repeated.",
         "2026-11-30 current-task recheck: environment status reported connected/current with restricted/enforced egress; credential-free registry.npmjs.org returned HTTP 200 and example.org was rejected at proxy CONNECT with HTTP 403. gh api user returned admindeveloper4562; wrangler whoami authenticated; scoped Cloudflare reads remain successful. No credential values were printed. Publisher-only owner-private/setup/start values remain unverified.",
-        "2026-11-30: fresh task environment status reports connected/running with restricted/enforced egress and package-manager preset. Credential-free allowlisted registry request returned HTTP 200; unlisted example.org was rejected at proxy CONNECT with HTTP 403 (curl HTTP 000 because the origin was not reached). GitHub identity admindeveloper4562 and project Wrangler 4.168.0 authentication succeeded without credential output. PR #9 post-merge run 46337179907 passed staging qualification/deploy and health 200/application 404 smoke on the existing Preview; no migrations pending and production untouched. Owner reports owner-private environment; exact publisher setup/start values remain unverified."
+        "2026-11-30: fresh task environment status reports connected/running with restricted/enforced egress and package-manager preset. Credential-free allowlisted registry request returned HTTP 200; unlisted example.org was rejected at proxy CONNECT with HTTP 403 (curl HTTP 000 because the origin was not reached). GitHub identity admindeveloper4562 and project Wrangler 4.168.0 authentication succeeded without credential output. PR #9 post-merge run 46337179907 passed staging qualification/deploy and health 200/application 404 smoke on the existing Preview; no migrations pending and production untouched. Owner reports owner-private environment; exact publisher setup/start values remain unverified.",
+        "2026-11-30: PR #10 merged at develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Latest post-merge engineering run 46341851030 passed staging qualification/deployment and immutable URL smoke; frozen-spec run 46341850938 passed. Fresh credential-free allowed/unlisted egress, GitHub identity and Wrangler authentication checks passed. Exact published setup/start editor values remain open for publisher confirmation."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement",
       "verification": {
@@ -2144,12 +2145,13 @@
         "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 on feature/CFG-001-central-settings reuses settings_revisions for Thai/English food and beverage station labels, manager drafts, owner approval/publication, optimistic revisions, audit and staff display. No migration was added; unknown business facts stay unset. Focused unit, Chromium Playwright, targeted ESLint, TypeScript and production build passed; hosted CI is pending publication.",
         "2026-11-30 source commit 438fcdacb47cf97236f9d2363479ba48d49ca1d4 on feature/CFG-001-integration-records continues the existing revision architecture without a migration. CFG-002 now reads the effective published synthetic reservation_policy revision into reservations-events readiness and clearly states that event settings are not connected. Focused typecheck, targeted ESLint, route-guard unit, Chromium settings E2E and build passed. Remaining ordinary settings categories are still partial.",
         "2026-11-30: PR #8 merged into develop c13d6c02c8b049dc46f5387efaaf332f7a39a23e; exact-head runs 46331756043/46331756050 and post-merge run 46332270295 passed. Staging Preview remains health-only; existing migrations 0001–0035 are applied and no new migration was added.",
-        "2026-11-30: candidate commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add profile opening-hours completeness and owner-only revision-scoped verification. Unknown weekdays/business facts remain unset; verification uses existing audit_events; no migration. TypeScript, targeted ESLint, one readiness unit test, one Chromium settings E2E, specification verification and build passed. Branch is based on develop 0519c05ef0c59044954d520c6199b33ac61e0ca2; PR #10 exact-head CI pending publication."
+        "2026-11-30: candidate commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add profile opening-hours completeness and owner-only revision-scoped verification. Unknown weekdays/business facts remain unset; verification uses existing audit_events; no migration. TypeScript, targeted ESLint, one readiness unit test, one Chromium settings E2E, specification verification and build passed. Branch is based on develop 0519c05ef0c59044954d520c6199b33ac61e0ca2; At this prepublication checkpoint, exact-head CI was pending; PR #10 later passed runs 46341290727/46341290775 and merged at b73d00ec57f0a33c9c26968ea0fc15df4d765f89.",
+        "2026-11-30: PR #10 final head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head engineering/frozen runs 46341290727/46341290775 and post-merge engineering/frozen runs 46341851030/46341850938 passed. Focused branch checks passed; opening-hours completeness and owner verification reuse existing settings/audit storage with no migration or actual facts. Tasks remain partial; next zone/table readiness task is identified but not started."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "pending",
+        "ci": "passed",
         "staging": "not-run",
         "production": "not-qualified"
       },
@@ -2180,13 +2182,14 @@
         "2026-11-30: persisted readiness, masked provider status and guided setup remain future work after the CFG-001 category foundation. Provider credentials stay in managed secret stores; only readiness state may be shown.",
         "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 adds the v0.2.0 15-category readiness contract and iPad CMS overview, deriving only connected categories from persisted effective published settings; drafts do not replace a published status. Resend and LINE report not integrated with official setup links and no credential fields. One focused Chromium settings workflow and staging-only route guard test pass; verification/validation integrations and remaining categories are still partial.",
         "2026-11-30 source commit 438fcdacb47cf97236f9d2363479ba48d49ca1d4 connects reservations-events readiness to the existing validated reservation_policy revision, selecting the effective published source and retaining explicit disclosure that event configuration is not connected. Readiness remains credential-free. Focused typecheck, targeted ESLint, one route-guard unit test, one Chromium settings E2E test and build passed. Verified/invalid evidence workflows and remaining categories are open.",
-        "2026-11-30: source commit 7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c on feature/CFG-002-verification-evidence adds owner-only revision-scoped verification evidence for complete preparation-station drafts in existing audit_events. Stale revisions reject; repeated verification is idempotent; new drafts reset readiness and publication retains the verified timestamp. No migration was added. TypeScript, targeted ESLint, one readiness unit test, one Chromium settings E2E test and production build passed. PR #9 is open at head 4e20b57dbb821c1f08811ebd3120d8cbffe46670; frozen-spec run 46335001968 passed and engineering run 46335002116 is in progress; full qualification was not repeated.",
-        "2026-11-30: CFG-001/CFG-002 profile slice commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours readiness and revision-scoped owner verification, reusing existing settings/audit storage without migration. Focused TypeScript, ESLint, readiness unit, Chromium settings E2E, specification verification and build pass. The branch is based on develop 0519c05ef0c59044954d520c6199b33ac61e0ca2; exact-head hosted CI is pending PR #10 publication."
+        "2026-11-30: source commit 7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c on feature/CFG-002-verification-evidence adds owner-only revision-scoped verification evidence for complete preparation-station drafts in existing audit_events. Stale revisions reject; repeated verification is idempotent; new drafts reset readiness and publication retains the verified timestamp. No migration was added. TypeScript, targeted ESLint, one readiness unit test, one Chromium settings E2E test and production build passed. At the recorded publication snapshot, PR #9 was open at head 4e20b57dbb821c1f08811ebd3120d8cbffe46670; frozen-spec run 46335001968 passed and engineering run 46335002116 was in progress; full qualification was not repeated.",
+        "2026-11-30: CFG-001/CFG-002 profile slice commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours readiness and revision-scoped owner verification, reusing existing settings/audit storage without migration. Focused TypeScript, ESLint, readiness unit, Chromium settings E2E, specification verification and build pass. The branch is based on develop 0519c05ef0c59044954d520c6199b33ac61e0ca2; exact-head hosted CI is pending PR #10 publication.",
+        "2026-11-30: PR #10 final head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head engineering/frozen runs 46341290727/46341290775 and post-merge engineering/frozen runs 46341851030/46341850938 passed. Focused branch checks passed; opening-hours completeness and owner verification reuse existing settings/audit storage with no migration or actual facts. Tasks remain partial; next zone/table readiness task is identified but not started."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "pending",
+        "ci": "passed",
         "staging": "not-run",
         "production": "not-qualified"
       },
@@ -2841,7 +2844,7 @@
       }
     }
   ],
-  "candidateStatus": "Owner-directed local handoff is active. Latest integrated develop is 0519c05ef0c59044954d520c6199b33ac61e0ca2 (PRs #1–#9 merged). Current bounded CFG-001/CFG-002 business-profile readiness candidate is feature/CFG-001-opening-hours-readiness at source head 45219835d19a4894460910ac16707d8f1d614641, based on that develop SHA. Opening-hours completeness and owner-only revision-scoped profile verification are implemented with no migration and no real business facts. Focused local checks passed; publish PR #10, pass exact-head CI, integrate under existing authorization and complete handover. Keep the existing health-only staging Preview and Cloud environment as standby; production remains untouched.",
+  "candidateStatus": "PR #10 business-profile readiness is integrated in develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89 from feature head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d. Opening-hours completeness and owner-only revision-scoped profile verification use existing settings/audit storage; no migration or real business fact was added. Exact-head and post-merge engineering/frozen-spec checks passed. The documentation-only closeout is based on this source merge; fetch latest origin/develop after it integrates. Cloud is paused; production remains untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2990,18 +2993,19 @@
   ],
   "checkpoint": {
     "branch": "feature/CFG-001-opening-hours-readiness",
-    "commit": "45219835d19a4894460910ac16707d8f1d614641",
-    "tree": "1d13d96eef00190182eaf8ea726d5df49ce50ae7",
+    "commit": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
+    "tree": "e30c39c2dc5debddbdab047fdeffece2b284cfd5",
     "applicationVersion": "0.1.0",
     "localOnly": false,
-    "pushed": false,
-    "merged": false,
+    "pushed": true,
+    "merged": true,
     "remoteBase": "0519c05ef0c59044954d520c6199b33ac61e0ca2",
-    "pullRequest": null,
-    "workingTreeDirty": true,
-    "workingTreeNote": "Functional source commits are complete and locally verified. Documentation reconciliation is in progress; PR #10 has not yet been published.",
+    "pullRequest": 10,
+    "workingTreeDirty": false,
+    "workingTreeNote": "PR #10 feature source and evidence are integrated into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. The remaining handover branch contains documentation-only closeout changes.",
     "sourceCommit": "45219835d19a4894460910ac16707d8f1d614641",
-    "publishedPrHeadSnapshot": null
+    "publishedPrHeadSnapshot": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
+    "mergedDevelopSha": "b73d00ec57f0a33c9c26968ea0fc15df4d765f89"
   },
   "blockers": [
     {
@@ -3092,19 +3096,19 @@
       "id": "BLK-016",
       "state": "owner-confirmation",
       "task": "CLOUD-001",
-      "summary": "The owner reports that the environment is owner-private; runtime status cannot independently inspect publisher sharing or exact setup/start editor values. Exact published setup/start values remain outstanding."
+      "summary": "The owner reports owner-private visibility; runtime tooling cannot independently inspect publisher sharing or exact setup/start editor values. Restricted egress, GitHub/Cloudflare authentication and staging health-only evidence are verified. Exact published setup/start values remain outstanding."
     },
     {
       "id": "BLK-017",
       "state": "closed",
       "task": "CLOUD-001",
-      "summary": "PR #9 post-merge run 46337179907 passed staging qualification/deployment on the existing nonna Preview, validated staging-only bindings, reported no migrations pending, and passed health HTTP 200/application-route HTTP 404 smoke. Migrations 0001–0035 remain applied; production was untouched."
+      "summary": "PR #10 post-merge run 46341851030 passed staging qualification/deployment on existing nonna Preview and immutable URL smoke; migrations 0001–0035 remain and production was untouched."
     },
     {
       "id": "BLK-018",
       "state": "in-progress",
       "task": "EMP-002/CFG-001/CFG-002",
-      "summary": "EMP-002 is integrated on develop/staging. PRs #7–#9 integrated the central settings foundation, source-backed reservation readiness and station verification. Current profile readiness commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours completeness and owner verification without migration. Focused local checks passed; exact-head CI awaits PR #10. Other CMS categories, full iPad acceptance and wider RMS qualification remain open."
+      "summary": "EMP-002 is complete. PR #10 added profile completeness and owner verification without migration; exact-head and post-merge CI passed. CFG-001/CFG-002 and RMS-01 remain partial; further CMS categories, full iPad and wider RMS qualification remain open."
     }
   ],
   "evidence": {
@@ -3617,24 +3621,40 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.38",
+  "version": "0.2.39",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-11-30",
-    "baseDevelopSha": "c13d6c02c8b049dc46f5387efaaf332f7a39a23e",
-    "localSourceCheckpoint": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
+    "baseDevelopSha": "b73d00ec57f0a33c9c26968ea0fc15df4d765f89",
+    "sourceFeatureBranch": "feature/CFG-001-opening-hours-readiness",
+    "sourceFeatureHead": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
+    "sourceFeatureMerge": "b73d00ec57f0a33c9c26968ea0fc15df4d765f89",
+    "localSourceCheckpoint": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
     "mergePolicy": "task records unioned by ID; task evidence, requirements, acceptance criteria, work packages, milestones and blockers retained from both histories",
-    "pr3": "merged at the time of fetch and inherited; no replay",
-    "integrationBranch": "feature/CFG-002-verification-evidence",
     "taskCountAfterSemanticUnion": 97,
-    "latestQualification": "PR #8 merged as c13d6c02c8b049dc46f5387efaaf332f7a39a23e; exact-head, post-merge staging and frozen-spec runs 46331756043, 46331756050, 46332270295 and 46332270185 passed. PR #9 source 7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c passed focused local checks. At published PR snapshot 4e20b57dbb821c1f08811ebd3120d8cbffe46670, frozen-spec run 46335001968 passed and engineering run 46335002116 was in progress; documentation changes trigger new checks.",
-    "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
-    "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
+    "latestQualification": "PR #10 exact-head engineering/frozen runs 46341290727/46341290775 passed; post-merge engineering/frozen runs 46341851030/46341850938 passed on develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89, including synthetic recovery and health-only staging Preview smoke.",
     "published": true,
-    "pullRequest": "PR #9 open; published snapshot 4e20b57dbb821c1f08811ebd3120d8cbffe46670 passed frozen-spec and had engineering checks in progress; this docs update triggers new exact-head runs.",
+    "pullRequest": "PR #10 merged at b73d00ec57f0a33c9c26968ea0fc15df4d765f89; a documentation-only local handover closeout is based on this source state.",
     "activeImplementationEnvironment": "LOCAL",
     "cloudEnvironmentStatus": "PAUSED_STANDBY",
-    "handoverDocument": "docs/handover/CLOUD_TO_LOCAL.md"
+    "handoverDocument": "docs/handover/CLOUD_TO_LOCAL.md",
+    "priorSemanticUnion": {
+      "date": "2026-11-30",
+      "baseDevelopSha": "c13d6c02c8b049dc46f5387efaaf332f7a39a23e",
+      "localSourceCheckpoint": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
+      "mergePolicy": "task records unioned by ID; task evidence, requirements, acceptance criteria, work packages, milestones and blockers retained from both histories",
+      "pr3": "merged at the time of fetch and inherited; no replay",
+      "integrationBranch": "feature/CFG-002-verification-evidence",
+      "taskCountAfterSemanticUnion": 97,
+      "latestQualification": "PR #8 merged as c13d6c02c8b049dc46f5387efaaf332f7a39a23e; exact-head, post-merge staging and frozen-spec runs 46331756043, 46331756050, 46332270295 and 46332270185 passed. PR #9 source 7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c passed focused local checks. At published PR snapshot 4e20b57dbb821c1f08811ebd3120d8cbffe46670, frozen-spec run 46335001968 passed and engineering run 46335002116 was in progress; documentation changes trigger new checks.",
+      "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
+      "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
+      "published": true,
+      "pullRequest": "PR #9 open; published snapshot 4e20b57dbb821c1f08811ebd3120d8cbffe46670 passed frozen-spec and had engineering checks in progress; this docs update triggers new exact-head runs.",
+      "activeImplementationEnvironment": "LOCAL",
+      "cloudEnvironmentStatus": "PAUSED_STANDBY",
+      "handoverDocument": "docs/handover/CLOUD_TO_LOCAL.md"
+    }
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3678,8 +3698,8 @@
       "credentialLikeFindings": 0,
       "frozenV010Modified": false
     },
-    "hostedCi": "pending",
-    "staging": "not run"
+    "hostedCi": "Pending at this historical Phase 8 local checkpoint; later hosted qualification is recorded in the current handoff.",
+    "staging": "Not run at this historical Phase 8 local checkpoint; current staging status is recorded in the current handoff."
   },
   "statusSummary": {
     "complete": 71,
@@ -3690,10 +3710,10 @@
     {
       "taskId": "CLOUD-001",
       "status": "in_progress",
-      "environment": "CLOUD",
+      "environment": "OWNER_ACTION",
       "branch": "feature/CFG-001-opening-hours-readiness",
       "baseDevelopSha": "0519c05ef0c59044954d520c6199b33ac61e0ca2",
-      "assignedCloudAgent": "Codex Cloud primary — current handover only; no new Cloud task",
+      "assignedCloudAgent": "Owner/publisher confirmation; no Cloud implementation assigned",
       "affectedModules": [
         "cloud environment acceptance",
         "GitHub Actions staging workflow",
@@ -3701,8 +3721,8 @@
         "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md"
       ],
       "reservedMigrations": [],
-      "latestCommit": "45219835d19a4894460910ac16707d8f1d614641",
-      "evidence": "Fresh environment status is connected/current with restricted/enforced egress and package-manager preset. Credential-free allowed registry returned HTTP 200; unlisted example.org was blocked at proxy CONNECT with HTTP 403. GitHub identity and project Wrangler 4.168.0 authentication passed without exposing credential values. Existing post-merge run 46337179907 verified the protected staging deployment and health 200/application 404 Preview. Owner reports private visibility; exact publisher setup/start values remain outstanding.",
+      "latestCommit": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
+      "evidence": "Fresh environment status is connected/current with restricted/enforced egress and package-manager preset. Credential-free allowed registry returned HTTP 200; unlisted example.org was blocked at proxy CONNECT with HTTP 403. GitHub identity and project Wrangler 4.168.0 authentication passed without exposing credential values. Existing post-merge run 46337179907 verified the protected staging deployment and health 200/application 404 Preview. Owner reports private visibility; exact publisher setup/start values remain outstanding. PR #10 post-merge run 46341851030 passed staging qualification/deployment and smoke; exact published setup/start editor values remain the only acceptance item.",
       "remainingAcceptance": [
         "Owner/publisher confirmation of exact published setup/start editor values"
       ]
@@ -3710,10 +3730,10 @@
     {
       "taskId": "CFG-001",
       "status": "in_progress",
-      "environment": "CLOUD",
+      "environment": "LOCAL",
       "branch": "feature/CFG-001-opening-hours-readiness",
       "baseDevelopSha": "0519c05ef0c59044954d520c6199b33ac61e0ca2",
-      "assignedCloudAgent": "Codex Cloud primary — current PR handover only",
+      "assignedCloudAgent": "Local Codex after handover; next slice not started in this task",
       "affectedModules": [
         "apps/admin",
         "apps/admin/src/ConfigurationManagement.tsx",
@@ -3726,20 +3746,20 @@
         "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "45219835d19a4894460910ac16707d8f1d614641",
-      "evidence": "Current profile source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours completeness and owner verification using existing settings/audit storage. Unknown facts remain unset; no migration was added. Focused TypeScript, targeted ESLint, one readiness unit, one Chromium E2E, specification verification and build passed. PR #10 exact-head CI pending publication.",
+      "latestCommit": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
+      "evidence": "PR #10 source head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head and post-merge engineering/frozen-spec runs passed. Profile readiness remains partial; next zone/table readiness task is for local continuation and was not started here.",
       "remainingAcceptance": [
-        "Pass exact-head hosted CI for PR #10 and integrate the current candidate",
-        "Transfer follow-on acceptance to local Codex; no additional Cloud implementation"
+        "Continue incomplete CFG-001/CFG-002 acceptance in local Codex after handover",
+        "Connect zones-tables-dining readiness to existing synthetic zone/table sources using focused API/UI coverage"
       ]
     },
     {
       "taskId": "CFG-002",
       "status": "in_progress",
-      "environment": "CLOUD",
+      "environment": "LOCAL",
       "branch": "feature/CFG-001-opening-hours-readiness",
       "baseDevelopSha": "0519c05ef0c59044954d520c6199b33ac61e0ca2",
-      "assignedCloudAgent": "Codex Cloud primary — current PR handover only",
+      "assignedCloudAgent": "Local Codex after handover; next slice not started in this task",
       "affectedModules": [
         "apps/admin",
         "apps/admin/src/ConfigurationManagement.tsx",
@@ -3750,11 +3770,11 @@
         "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "45219835d19a4894460910ac16707d8f1d614641",
-      "evidence": "Current profile source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours completeness and owner verification using existing settings/audit storage. Unknown facts remain unset; no migration was added. Focused TypeScript, targeted ESLint, one readiness unit, one Chromium E2E, specification verification and build passed. PR #10 exact-head CI pending publication.",
+      "latestCommit": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
+      "evidence": "PR #10 source head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d merged into develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Exact-head and post-merge engineering/frozen-spec runs passed. Profile readiness remains partial; next zone/table readiness task is for local continuation and was not started here.",
       "remainingAcceptance": [
-        "Pass exact-head hosted CI for PR #10 and integrate the current candidate",
-        "Transfer follow-on acceptance to local Codex; no additional Cloud implementation"
+        "Continue incomplete CFG-001/CFG-002 acceptance in local Codex after handover",
+        "Connect zones-tables-dining readiness to existing synthetic zone/table sources using focused API/UI coverage"
       ]
     }
   ],
@@ -3774,6 +3794,32 @@
     "ownerDirectionDate": "2026-11-30",
     "canonicalIntegratedBranch": "develop",
     "handoverDocument": "docs/handover/CLOUD_TO_LOCAL.md",
-    "instruction": "Finish and integrate the current profile-readiness PR, then stop Cloud implementation. Do not start the identified follow-on task in Cloud."
+    "instruction": "PR #10 is integrated. Finish this documentation-only local handover; do not start a new application task during the handover."
+  },
+  "handoff": {
+    "prepared": true,
+    "date": "2026-11-30",
+    "activeEnvironment": "LOCAL",
+    "cloudEnvironment": "PAUSED_STANDBY",
+    "sourceDevelopSha": "b73d00ec57f0a33c9c26968ea0fc15df4d765f89",
+    "sourcePullRequest": 10,
+    "sourcePullRequestHead": "625ceb19bc87d7194e3b4cc428cb7c38ea4a111d",
+    "sourcePullRequestMerge": "b73d00ec57f0a33c9c26968ea0fc15df4d765f89",
+    "sourceCommits": [
+      "02a12330b979f6f53469abed7ef8ba9bdb4282c2",
+      "45219835d19a4894460910ac16707d8f1d614641"
+    ],
+    "exactHeadEngineeringRun": 46341290727,
+    "exactHeadFrozenSpecRun": 46341290775,
+    "postMergeEngineeringRun": 46341851030,
+    "postMergeFrozenSpecRun": 46341850938,
+    "taskRegistryVersion": "0.2.38",
+    "taskCounts": {
+      "total": 97,
+      "complete": 71,
+      "inProgress": 14,
+      "notStarted": 12
+    },
+    "nextDevelopmentTask": "CFG-001 with CFG-002 coverage: connect zones-tables-dining readiness to existing synthetic zone/table sources; identified, not started."
   }
 }
