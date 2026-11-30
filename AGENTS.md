@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.11
+Document version: 0.1.13
 
 ## Authority and scope
 
@@ -22,28 +22,14 @@ Document version: 0.1.11
 - Application versions and specification versions are independent. The package remains at 0.1.0 until the application release process authorizes a version change; specification 0.2.0 does not itself bump the application.
 - Keep local D1 and R2 changes local. Additive migrations and deterministic synthetic fixtures must work without private media or Cloudflare credentials.
 
-## Cloud-only engineering authority
+## Current implementation authority — LOCAL
 
-- Codex Cloud is the sole active development environment for PROJECT NONNA. Do not require a local Codex CLI agent or access to the owner's computer.
-- GitHub `develop` is canonical; persist completed Cloud work as focused commits on a feature branch and reviewed PR. Never force-push.
-- The local Codex CLI is retired as an active implementation agent. Keep old local test/recovery evidence as historical provenance and label it accurately.
-- Read [the cloud-only engineering protocol](docs/handover/LOCAL_CLOUD_SYNC.md), current checkpoint and task registry at each task start.
+- By the owner's 2026-11-30 direction, LOCAL is the active implementation environment and local Codex is the sole active implementation authority. Codex Cloud is paused as a standby environment; do not assign or begin new Cloud implementation tasks. Preserve NONNA-Development for later use.
+- GitHub `develop` remains the canonical integrated source. Preserve commit history; never force-push. Continue work on focused branches and reviewed pull requests.
+- Keep the current business-profile readiness task bounded to its existing acceptance criteria and hand it off after integration. Do not start a follow-on implementation task as part of this cloud handover.
+- Read [the current handover](docs/handover/CLOUD_TO_LOCAL.md), current checkpoint, task registry and blockers before continuing locally. The historically named [sync protocol](docs/handover/LOCAL_CLOUD_SYNC.md) records the current local authority and prior Cloud provenance.
+## Current implementation handoff — 2026-11-30
 
-## Cloud workflow
+The active task is CFG-001/CFG-002 business-profile readiness on `feature/CFG-001-opening-hours-readiness`, based on develop `0519c05ef0c59044954d520c6199b33ac61e0ca2`. Source commits `02a12330b979f6f53469abed7ef8ba9bdb4282c2` and `45219835d19a4894460910ac16707d8f1d614641` implement opening-hours completeness and owner-only revision-scoped verification using existing settings/audit storage. No migration or actual restaurant fact was added. Focused local checks passed; exact-head CI and reviewed PR integration remain to be completed before handover.
 
-- Use the [Codex Cloud handover](docs/handover/CODEX_CLOUD.md) for portable setup and acceptance.
-- Use [the cloud-only engineering protocol](docs/handover/LOCAL_CLOUD_SYNC.md) for task ownership and handoff; fetch `develop` and inspect open PRs before claiming work.
-- Use Node 24 and npm 11.19.1 as pinned in **.nvmrc** and **package.json**.
-- **npm ci** performs the reproducible install. **npm run dev** starts the local Vite and Worker environment.
-- **npm run lint**, **npm run typecheck**, **npm test**, **npm run test:e2e**, **npm run build**, and **npm run verify:baseline** are the supported qualification checks.
-- **npm run verify:specifications** verifies the immutable v0.1.0 baseline using the original verifier and the v0.2.0 sanitized baseline using its manifest.
-- Use available RTK command wrappers when present; repository records, not machine-specific caches or context tooling, are the persistent project memory.
-- Do not treat a successful local build as owner acceptance, a production release, or proof that external facts and rights are approved.
-
-## Current cloud task handoff — 2026-11-30
-
-Latest integrated `develop` is `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`; PRs #1–#8 are merged. PR #6 integrated the protected synthetic employee PIN lifecycle and migration 0035. PR #8's exact-head engineering/frozen-spec runs `46331756043` and `46331756050`, post-merge engineering/staging run `46332270295`, and frozen-spec run `46332270185` passed. The post-merge staging job reused the single health-only `nonna` Preview, validated existing bindings, applied no new migration, and passed the immutable health/404 smoke. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
-
-The active branch `feature/CFG-002-verification-evidence` is based on develop `c13d6c02c8b049dc46f5387efaaf332f7a39a23e`. PR #9 is open. At published snapshot `4e20b57dbb821c1f08811ebd3120d8cbffe46670`, the frozen-spec check passed and engineering checks were in progress; documentation changes in this PR trigger a new exact-head run. Source commit `7eb58edbdda6ebf6fb321e17f2a5913d44aabf1c` adds owner-only, revision-scoped verification evidence for configured preparation stations using existing audit storage. The latest draft must be complete; stale revisions are rejected, and repeated verification is idempotent. No migration was added. Focused local checks pass. Continue CFG-001/CFG-002 without waiting for publisher-side CLOUD-001 confirmation.
-
-CLOUD-001 remains in progress only for owner-private visibility and the exact published setup/start editor values that runtime status cannot expose. The current task verified restricted/enforced egress, allowlisted registry HTTP 200, unlisted-host proxy HTTP 403, GitHub identity and scoped Cloudflare authentication without printing credentials. Direct requests to `workers.dev` are blocked by this task's restricted egress; the successful staging workflow smoke is the remote health/404 evidence. If Vite reports a project lock, verify the named process is no longer live before using `npm run dev -- --bypass-lock`. See `docs/handover/CURRENT_CHECKPOINT.md` and `docs/implementation/CODEX_CLOUD_ACCEPTANCE.md`.
+The health-only staging Preview remains `https://staging-nonna.admin-developer4562.workers.dev`; no production resource was modified. For current PR, commit, staging and local-resume instructions, read `docs/handover/CLOUD_TO_LOCAL.md`.
