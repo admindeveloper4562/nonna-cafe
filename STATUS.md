@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.42
+Document version: 0.2.43
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
 Target milestone: 0.10.0 (implementation in progress; not qualified)
@@ -9,13 +9,13 @@ Updated: 2026-11-30
 
 ## Current integrated source and handover
 
-Latest integrated source on develop is `30d6908feb50086825a56b167ca7db92132fbd0a`; PRs #1–#12 are merged. PR #12's final head `5fe32a8e61f16c658962477413c818044e66a2a6` passed exact-head engineering and frozen-spec checks, and post-merge run `46350890996` passed engineering, synthetic recovery and the existing health-only staging smoke. Its first full-suite run exposed an order-dependent test expectation; that fixture-aware correction passed on the final head. Active local work is on `feature/CFG-001-employee-permissions-readiness`, code checkpoint `3790fb6928ec7bfc54dd520b4fd979be75ca1192`, which derives employee-permissions readiness from active employee and persisted role-permission records without exposing roster data, and explains source-backed statuses in Thai. Hosted checks for this newer slice remain pending.
+Latest integrated source on `develop` is `6e809b6cefc87a686c6a82b3825355e425d37bd6` after PR #13 merged. PR #13 final head `b63aeca677304f1c50c607c0820158727e4ac234` passed exact-head engineering runs `46353520697`/`46353558048` and frozen-spec runs `46353520710`/`46353558077`; post-merge engineering/recovery/health-only staging run `46354069746` and frozen-spec run `46354069635` passed. Current local branch `feature/CFG-001-operational-readiness-source` is based on that commit; code checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205` adds source-backed QR/order readiness. PR #14 is open and includes the code checkpoint; hosted checks are pending on the current PR head.
 
-The owner has designated local Codex as the sole active implementation authority. Codex Cloud is paused and preserved as standby; no further Cloud implementation is assigned. Zone/table and employee-permissions readiness sources are implemented and locally tested, while CFG-001/CFG-002 remain partial and broader configuration work continues.
+The owner designated local Codex as the sole active implementation authority. Codex Cloud remains paused as standby. Profile, preparation-station, reservation-policy, zone/table and employee-permissions readiness sources are integrated; QR/order readiness is under review on PR #14. CFG-001/CFG-002 remain partial.
 
 ## Task and module state
 
-The registry contains 97 tasks: 71 complete, 14 in progress and 12 not started. EMP-002 is complete. RMS-01 remains partial/in progress despite the integrated employee foundation; wider role-capability and lifecycle acceptance and full milestone qualification remain. CFG-001 and CFG-002 remain partial/in progress: profile readiness, station labels and review, the 15-category overview, source-backed reservation and zone/table readiness, and the employee-permissions readiness source are implemented. Broader settings editors, provider readiness and full iPad acceptance remain unfinished.
+The registry contains 97 tasks: 71 complete, 14 in progress and 12 not started. EMP-002 is complete. RMS-01 remains partial; CFG-001/CFG-002 remain in progress. The new QR readiness source reports configured only when published synthetic bilingual food and beverage items and an active synthetic table QR exist; an invalid effective published profile reports invalid. This is configuration status, not full QR ordering qualification.
 
 Application version 0.1.0 remains unreleased. Milestones 0.2.0–0.8.0 are locally qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Specification 0.2.0 is effective; target milestone 0.10.0 is not qualified.
 
@@ -27,13 +27,13 @@ CLOUD-001 remains open only for exact publisher confirmation of the published se
 
 ## Staging and migrations
 
-The one existing Worker nonna uses the health-only staging Preview https://staging-nonna.admin-developer4562.workers.dev and existing staging D1/R2 resources. PR #10 post-merge staging deployment and immutable URL smoke succeeded: GET /healthz returned HTTP 200 and application routes returned HTTP 404. Migrations 0001–0035 remain the repository/staging inventory; PR #10 added none. Production resources were not modified, no duplicate infrastructure was created, and the full restaurant application remains unavailable on staging.
+The existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. PR #13 post-merge run `46354069746` passed quality, recovery, existing binding checks and health-only Preview deployment/smoke; `/healthz` returned 200 and application paths returned 404. Migrations 0001–0035 remain; no migration was added. Production remains untouched.
 
 ## Verification evidence
 
 PR #10 exact-head engineering run 46341290727 passed npm ci, audit, browser install, npm run check and npm run ops:recovery:verify; frozen-spec run 46341290775 passed. Post-merge engineering run 46341851030 passed quality, recovery, staging qualification, migration/deploy and immutable URL smoke; frozen-spec run 46341850938 passed.
 
-Focused local checks on the combined source branch passed: npm run typecheck, targeted ESLint, npx vitest run tests/unit/configuration-readiness.test.ts (1 test), env -u CI npx playwright test --project=chromium tests/e2e/settings.spec.ts (1 test), npm run verify:specifications, and npm run build. The complete historical qualification suite was not repeated for this slice.
+For revised PR #14 source `e7e516b16d41baf1928540164377eaaa8cd9e205`, the earlier exact-head run `46356011604` on `5f365e0a26d3a98f034c1cd5012f5a5c86a197c6` exposed a 4.45:1 muted-text contrast edge, corrected in the shared text token; the focused local homepage axe test passes and exact-head hosted reruns are pending. For code checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205`, local `npm run typecheck`, targeted ESLint, `npx playwright test tests/e2e/zones.spec.ts --project=chromium` (1 passed), `npm run verify:baseline` (12 documents) and `git diff --check` passed. Full feature-branch `npm run check` is pending hosted CI; no build or full suite was run locally for this slice.
 
 Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four R2 objects restored byte-for-byte, lint, TypeScript and application build. PR #9 hosted qualification also passed 65 unit tests, 46 Playwright tests, and synthetic recovery for 35 migrations, eight hashed backups and four R2 objects. These historical counts are not claimed as new PR #10 runs.
 
@@ -45,6 +45,6 @@ Open gates include approved restaurant facts and publication acceptance, owner/l
 
 ## Exact next local task
 
-Continue CFG-001/CFG-002 with the next genuinely missing operational category and editor workflow. The completed local slice uses the existing settings-read capability and synthetic `zones`/`dining_tables` records; it adds no schema, does not imply owner approval, and keeps the staging Preview health-only. Broader configuration categories and iPad acceptance remain incomplete.
+After PR #14 checks, continue CFG-001/CFG-002 with the next supported configuration source and its iPad editor workflow. Keep unconfigured categories missing, reuse revisioned settings and persisted domain records, and do not mark milestone 0.10.0 qualified until all acceptance criteria pass.
 
 For the full local handover and commands, read docs/handover/CLOUD_TO_LOCAL.md.

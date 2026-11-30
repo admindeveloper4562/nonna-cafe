@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.2.28",
+  "manifestVersion": "0.2.29",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
   "targetMilestone": "0.10.0",
@@ -10,12 +10,12 @@
     "immutable": true
   },
   "source": {
-    "branch": "feature/CFG-001-employee-permissions-readiness",
-    "checkpointCommit": "3790fb6928ec7bfc54dd520b4fd979be75ca1192",
-    "checkpointState": "Local employee-permissions readiness and Thai admin explanation are implemented at the feature code checkpoint. The settings browser workflow, targeted ESLint and TypeScript pass locally. The feature branch hosted checks are pending; no migration was added. Application 0.1.0 remains unreleased and milestone 0.10.0 remains unqualified.",
-    "lastHostedCiCommit": "30d6908feb50086825a56b167ca7db92132fbd0a",
-    "lastHostedCiTree": "bd16b8b69af2ab05e3257e8ece631ab300c6528a",
-    "integrationBase": "30d6908feb50086825a56b167ca7db92132fbd0a"
+    "branch": "feature/CFG-001-operational-readiness-source",
+    "checkpointCommit": "e7e516b16d41baf1928540164377eaaa8cd9e205",
+    "checkpointState": "QR/order configuration readiness and the shared muted-text contrast correction are locally verified at e7e516b16d41baf1928540164377eaaa8cd9e205. PR #14 is open; its predecessor exact-head engineering run 46356011604 exposed the contrast edge, fixed locally, and revised-head hosted checks are pending. No migration or production operation was added.",
+    "lastHostedCiCommit": "5f365e0a26d3a98f034c1cd5012f5a5c86a197c6",
+    "lastHostedCiTree": "70023c4660ccdf751126de57156b1d394791a123",
+    "integrationBase": "6e809b6cefc87a686c6a82b3825355e425d37bd6"
   },
   "qualification": {
     "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
@@ -42,10 +42,10 @@
       "physicalIPad": false
     },
     "accessibility": "homepage axe desktop/mobile, reduced motion, keyboard and no-JavaScript checks passed; interior navigation contrast regression passed at mobile viewport; no route-complete manual WCAG assessment or physical iPad review",
-    "localMigrations": "23 additive migrations applied and integrity-checked in isolated local synthetic D1; no remote database accessed",
+    "localMigrations": "35 additive migrations are present (0001–0035); the isolated E2E harness and existing synthetic setup use the ordered migration/fixture set. PR #13 and PR #14 add no migration. No production database was accessed.",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
     "productionBuild": {
-      "result": "Historical build passed at exact code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; current CFG code checkpoint 3790fb6928ec7bfc54dd520b4fd979be75ca1192 has not been built locally. Recorded bundle sizes belong to the historical build.",
+      "result": "Historical build passed at exact code SHA 22164048dc1868a73a89736faabee25de9fa6f2a. The current code source 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 has not been built locally; recorded bundle sizes belong to the historical build.",
       "publicEntry": "340.27 kB / 97.75 kB gzip",
       "admin": "323.95 / 66.48 kB",
       "staff": "16.94 / 4.63 kB",
@@ -55,8 +55,8 @@
     },
     "visualReview": "phase6 viewport and application-surface evidence reviewed under local ignored .local/evidence/phase6/; updated loaded menu screenshot and System Health tablet screenshots; viewport simulation only",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
-    "stagingQualification": "The existing health-only Preview qualification and smoke passed on develop 30d6908feb50086825a56b167ca7db92132fbd0a in workflow 46350890996. Full application staging remains unqualified.",
-    "githubHostedCI": "PR #12 final head 5fe32a8e61f16c658962477413c818044e66a2a6 passed exact-head engineering/frozen runs 46350263169/46350263092; post-merge engineering/staging health-only smoke run 46350890996 and frozen run 46350891008 passed on develop 30d6908feb50086825a56b167ca7db92132fbd0a. Current code checkpoint 3790fb6928ec7bfc54dd520b4fd979be75ca1192 has local focused verification only; its hosted checks remain pending. Actual Codex Cloud execution remains unverified.",
+    "stagingQualification": "The existing health-only Preview smoke passed after PR #13 on develop 6e809b6cefc87a686c6a82b3825355e425d37bd6 in workflow 46354069746; /healthz returned 200 and application paths returned 404. Full application staging remains unqualified; production was untouched.",
+    "githubHostedCI": "PR #13 final head b63aeca677304f1c50c607c0820158727e4ac234 passed exact-head engineering runs 46353520697/46353558048 and frozen-spec runs 46353520710/46353558077; post-merge engineering/recovery/health-only Preview run 46354069746 and frozen-spec run 46354069635 passed on develop 6e809b6cefc87a686c6a82b3825355e425d37bd6. PR #14 code source 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 is pushed; exact-head checks are pending.",
     "physicalIPadAcceptance": "not run; no physical device used",
     "productionDeployment": "not authorized; not performed",
     "menuCategories": "MENU-003 and end-to-end admin workflow passed in the 0.5.0 npm run check suite; drafts remain private and category ordering/revisions/archive constraints were verified",
@@ -148,6 +148,23 @@
       "baseline": "passed: npm run verify:baseline (12 documents)",
       "recovery": "passed: npm run ops:recovery:verify (34 local synthetic migrations; 8 hashed backups; 4 R2 fixtures)",
       "publication": "local-only; PR and hosted CI pending"
+    },
+    "currentFeatureSlice": {
+      "sourceCommit": "e7e516b16d41baf1928540164377eaaa8cd9e205",
+      "branch": "feature/CFG-001-operational-readiness-source",
+      "pullRequest": 14,
+      "localChecks": {
+        "typecheck": "passed",
+        "targetedEslint": "passed",
+        "chromiumZonesE2E": "1 passed",
+        "frozenBaseline": "12 documents passed",
+        "diffCheck": "passed",
+        "chromiumHomepageAxe": "1 passed after shared muted-text contrast correction"
+      },
+      "hostedCI": "pending revised exact head; predecessor 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 run 46356011604 failed only homepage color-contrast (4.45:1)",
+      "localFullCheck": "not-run",
+      "localBuild": "not-run",
+      "migrationAdded": false
     }
   },
   "localMilestones": [
@@ -203,11 +220,11 @@
   "documentManifest": [
     {
       "path": "AGENTS.md",
-      "version": "0.1.2"
+      "version": "0.1.14"
     },
     {
       "path": "CHANGELOG.md",
-      "version": "0.2.23"
+      "version": "0.2.43"
     },
     {
       "path": "docs/baseline/0.1.0/SHA256SUMS",
@@ -219,11 +236,11 @@
     },
     {
       "path": "docs/implementation/BLOCKERS.md",
-      "version": "0.2.14"
+      "version": "0.2.27"
     },
     {
       "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
-      "version": "0.1.0"
+      "version": "0.2.12"
     },
     {
       "path": "docs/implementation/CODEX_CLOUD.md",
@@ -231,11 +248,11 @@
     },
     {
       "path": "docs/implementation/documents-0.9.0.json",
-      "version": "0.1.3"
+      "version": "0.1.5"
     },
     {
       "path": "docs/implementation/EVIDENCE.md",
-      "version": "0.2.25"
+      "version": "0.2.41"
     },
     {
       "path": "docs/implementation/FUTURE_BACKLOG.md",
@@ -255,27 +272,27 @@
     },
     {
       "path": "docs/implementation/PRIVACY_POLICY_DECISIONS.md",
-      "version": "0.1.0"
-    },
-    {
-      "path": "docs/implementation/STAGING_PROVISIONING.md",
       "version": "0.1.1"
     },
     {
+      "path": "docs/implementation/STAGING_PROVISIONING.md",
+      "version": "0.1.2"
+    },
+    {
       "path": "docs/implementation/tasks.json",
-      "version": "0.2.25"
+      "version": "0.2.42"
     },
     {
       "path": "docs/implementation/TRACEABILITY.md",
-      "version": "0.1.3"
+      "version": "0.1.5"
     },
     {
       "path": "STATUS.md",
-      "version": "0.2.25"
+      "version": "0.2.43"
     },
     {
       "path": "TASKS.md",
-      "version": "0.2.25"
+      "version": "0.2.43"
     },
     {
       "path": "VERSION",
@@ -290,7 +307,7 @@
   },
   "documentationManifest": {
     "path": "docs/implementation/documents-0.9.0.json",
-    "sha256": "eeddde45b64a10c450edf6d5efac8a8a0868eab011d53df254e06b2ae86fbc9a",
+    "sha256": "c5732c731d2f6b72af1dcf1f70040f4d3b1eb77b6778301cd282b7ff34bc9c4d",
     "entries": 19,
     "scope": "Maintained candidate documents and immutable baseline checksum manifest; bound to the candidate code checkpoint. The root release manifest and this self-manifest are excluded to avoid circular digests."
   },
