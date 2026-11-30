@@ -46,7 +46,7 @@ function createDatabase() {
       party_size INTEGER, business_date TEXT, requested_time_local TEXT, starts_at_utc TEXT, updated_at TEXT,
       guest_name TEXT, contact_value TEXT);
     CREATE TABLE reservation_allocations(id TEXT PRIMARY KEY, reservation_id TEXT REFERENCES reservation_requests(id),
-      zone_id TEXT, released_at TEXT, release_reason TEXT);
+      zone_id TEXT, released_at TEXT, release_reason TEXT, allocated_at TEXT);
     CREATE TABLE dining_sessions(id TEXT PRIMARY KEY, status TEXT, party_size INTEGER, revision INTEGER, is_synthetic INTEGER,
       opened_by TEXT REFERENCES users(id), opened_at TEXT, closed_by TEXT, closed_at TEXT, last_operation_id TEXT,
       reservation_id TEXT UNIQUE REFERENCES reservation_requests(id));
@@ -86,7 +86,7 @@ function createDatabase() {
   sqlite.prepare(`INSERT INTO reservation_requests VALUES (?, 'confirmed', 2, 1, 3, '2026-12-01', '18:00',
       '2026-12-01T11:00:00.000Z', ?, 'Private guest contact', 'private-contact@example.test')`)
     .run(reservationId, now);
-  sqlite.prepare("INSERT INTO reservation_allocations VALUES ('allocation-1', ?, 'zone-synthetic', NULL, NULL)").run(reservationId);
+  sqlite.prepare("INSERT INTO reservation_allocations VALUES ('allocation-1', ?, 'zone-synthetic', NULL, NULL, ?)").run(reservationId, now);
   sqlite.prepare("INSERT INTO menu_categories VALUES ('category-1',1,1,'published',NULL)").run();
   sqlite.prepare("INSERT INTO menu_items VALUES ('item-noodle',1,NULL,1)").run();
   sqlite.prepare("INSERT INTO menu_item_revisions VALUES ('item-noodle',1,'published',1,0,'category-1')").run();
@@ -127,6 +127,8 @@ describe("private event reservation integration", () => {
     const fixture = createDatabase();
     currentApp = fixture.app;
     currentDb = fixture.db;
+    fixture.sqlite.prepare("INSERT INTO reservation_allocations VALUES ('allocation-2', ?, 'zone-synthetic', NULL, NULL, ?)")
+      .run(reservationId, new Date(Date.now() + 1_000).toISOString());
     expect(fixture.sqlite.prepare(`SELECT 1 AS found FROM sessions WHERE token_hash = ? AND expires_at > ?
       AND EXISTS (SELECT 1 FROM users WHERE users.id = sessions.user_id AND status = 'active' AND auth_provider = 'development')`)
       .get(hash(managerToken), new Date().toISOString())).toEqual({ found: 1 });
@@ -167,6 +169,8 @@ describe("private event reservation integration", () => {
     const listText = await listed.text();
     expect(listText).not.toContain("Private guest contact");
     expect(listText).not.toContain("private-contact@example.test");
+    expect(JSON.parse(listText)).toMatchObject({ events: [{ id: event.id, zoneId: "zone-synthetic" }] });
+    expect((JSON.parse(listText) as { events: unknown[] }).events).toHaveLength(1);
 
     fixture.sqlite.exec("BEGIN IMMEDIATE");
     fixture.sqlite.prepare(`INSERT INTO dining_sessions

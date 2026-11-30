@@ -64,8 +64,9 @@ privateEventsApi.post("/admin/private-events", async (context) => {
          is_synthetic, created_by, created_at, updated_at)
         SELECT ?, request.id, ?, 'scheduled', 1, 0, 'none', 1, ?, ?, ?
         FROM reservation_requests request
-        JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
-        WHERE request.id = ? AND request.revision = ? AND request.status = 'confirmed' AND request.is_synthetic = 1`)
+        WHERE request.id = ? AND request.revision = ? AND request.status = 'confirmed' AND request.is_synthetic = 1
+          AND EXISTS (SELECT 1 FROM reservation_allocations allocation
+            WHERE allocation.reservation_id = request.id AND allocation.released_at IS NULL)`)
         .bind(id, eventLabel, access.user.id, now, now, reservationId, expectedReservationRevision),
       db.prepare(`INSERT INTO audit_events
         (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
@@ -248,13 +249,16 @@ function eventProjection() {
   return `SELECT event.id, event.reservation_id AS reservationId, event.event_label AS eventLabel,
       event.status, event.revision, request.business_date AS businessDate,
       request.requested_time_local AS requestedTimeLocal, request.party_size AS partySize,
-      allocation.zone_id AS zoneId, event.dining_session_id AS diningSessionId,
+      (SELECT allocation.zone_id FROM reservation_allocations allocation
+        WHERE allocation.reservation_id = request.id
+          AND (allocation.released_at IS NULL OR allocation.release_reason = 'guest_arrived')
+        ORDER BY CASE WHEN allocation.released_at IS NULL THEN 0 ELSE 1 END,
+          allocation.allocated_at DESC, allocation.id DESC LIMIT 1) AS zoneId,
+      event.dining_session_id AS diningSessionId,
       event.preorder_status AS preorderStatus, event.preorder_revision AS preorderRevision,
       event.created_at AS createdAt, event.updated_at AS updatedAt
     FROM private_events event
     JOIN reservation_requests request ON request.id = event.reservation_id
-    LEFT JOIN reservation_allocations allocation ON allocation.reservation_id = request.id
-      AND (allocation.released_at IS NULL OR allocation.release_reason = 'guest_arrived')
     WHERE event.is_synthetic = 1`;
 }
 
