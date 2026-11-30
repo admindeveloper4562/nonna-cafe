@@ -4,7 +4,15 @@ import { resolve } from "node:path";
 
 const playwright = resolve("node_modules/.bin/playwright");
 const specs = readdirSync("tests/e2e").filter((file) => file.endsWith(".spec.ts")).sort();
-const isolatedSpecs = new Set(["privacy.spec.ts", "service-days.spec.ts", "site.spec.ts"]);
+const isolatedSpecs = new Set([
+  "privacy.spec.ts",
+  "reservation-operations.spec.ts",
+  "reservations.spec.ts",
+  "restaurant-day.integration.spec.ts",
+  "service-days.spec.ts",
+  "settings.spec.ts",
+  "site.spec.ts",
+]);
 const regularSpecs = specs.filter((file) => !isolatedSpecs.has(file)).map((file) => `tests/e2e/${file}`);
 
 function run({ name, specs: group, chromiumOnly = false }) {
