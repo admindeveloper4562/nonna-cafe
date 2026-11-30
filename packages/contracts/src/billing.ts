@@ -35,7 +35,8 @@ export const BillDetailSchema = z.object({
     amountSatang: satang, paidSatang: satang, outstandingSatang: satang })).max(20),
   payments: z.array(z.object({ id: z.string().min(1), method: BillPaymentMethodSchema,
     status: z.enum(["pending", "verified", "rejected"]), revision: z.number().int().positive(),
-    claimedAmountSatang: satang, receivedAmountSatang: satang.nullable(), changeSatang: satang,
+    claimedAmountSatang: satang, transactionReference: z.string().max(120).nullable(),
+    receivedAmountSatang: satang.nullable(), changeSatang: satang,
     createdAt: z.string().datetime(), rejectionReason: z.string().nullable() })).max(100),
 });
 

@@ -248,6 +248,12 @@ async function transitionItem(context: RequestContext, path: string) {
         : action === "reject" ? current.status === "submitted" || current.status === "accepted"
           : station.key === "beverage" && current.status === "ready";
   if (!allowed) return apiFailure(context, "CONFLICT", "That preparation transition is not available from the current state.", 409);
+  if (action === "reject") {
+    const bill = await access.db.prepare(`SELECT 1 AS present FROM bills bill
+      JOIN orders order_row ON order_row.session_id = bill.session_id
+      WHERE order_row.id = ? AND bill.is_synthetic = 1 LIMIT 1`).bind(current.orderId).first();
+    if (bill) return apiFailure(context, "CONFLICT", "The item is part of a requested bill; ask a manager to resolve the bill before rejecting it.", 409);
+  }
 
   const now = new Date().toISOString();
   try {

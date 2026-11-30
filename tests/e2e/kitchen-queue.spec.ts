@@ -133,7 +133,10 @@ test("food orders move through the authorized kitchen queue with an audited revi
   const receptionistCapabilities = await page.evaluate(async () => ((await (await fetch("/api/v1/auth/session")).json()) as { capabilities: string[] }).capabilities);
   expect(receptionistCapabilities).toContain("beverage:write");
   expect(receptionistCapabilities).not.toContain("menu:write");
-  expect(receptionistCapabilities.some((capability) => /^(?:bill|billing|payment|payments|finance):/.test(capability))).toBe(false);
+  expect(receptionistCapabilities).toContain("billing:read");
+  expect(receptionistCapabilities).toContain("billing:request");
+  expect(receptionistCapabilities).toContain("payments:submit");
+  expect(receptionistCapabilities).not.toContain("billing:write");
   const menuWrite = await page.evaluate(async (csrf) => (await fetch("/api/v1/admin/menu/items", {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: "{}",
   })).status, receptionistLogin.body.csrfToken!);

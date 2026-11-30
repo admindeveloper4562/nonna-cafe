@@ -103,8 +103,9 @@ CREATE TABLE bill_payments (
   verified_at TEXT,
   UNIQUE (bill_id, idempotency_key),
   CHECK ((method = 'cash' AND transaction_reference IS NULL) OR method = 'bank_transfer'),
-  CHECK ((status = 'verified' AND received_amount_satang IS NOT NULL AND verified_by IS NOT NULL AND verified_at IS NOT NULL)
-      OR (status <> 'verified' AND verified_by IS NULL AND verified_at IS NULL))
+  CHECK ((status = 'pending' AND received_amount_satang IS NULL AND verified_by IS NULL AND verified_at IS NULL AND rejection_reason IS NULL)
+      OR (status = 'verified' AND received_amount_satang IS NOT NULL AND verified_by IS NOT NULL AND verified_at IS NOT NULL AND rejection_reason IS NULL)
+      OR (status = 'rejected' AND received_amount_satang IS NULL AND verified_by IS NOT NULL AND verified_at IS NOT NULL AND rejection_reason IS NOT NULL))
 );
 
 CREATE UNIQUE INDEX bill_payment_reference_unique ON bill_payments (transaction_reference)

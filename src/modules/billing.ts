@@ -67,6 +67,11 @@ billingApi.post("/staff/billing/sessions/:sessionId/request", async (context) =>
   const existing = await access.db.prepare("SELECT id AS billId, bill_reference AS reference FROM bills WHERE session_id = ? AND is_synthetic = 1 LIMIT 1")
     .bind(sessionId).first<{ billId: string; reference: string }>();
   if (existing) return context.json(BillRequestResultSchema.parse({ ...existing, created: false }));
+  const unaccepted = await access.db.prepare(`SELECT 1 AS present FROM orders order_row
+    JOIN order_items item ON item.order_id = order_row.id
+    WHERE order_row.session_id = ? AND order_row.is_synthetic = 1 AND item.is_synthetic = 1
+      AND item.status = 'submitted' LIMIT 1`).bind(sessionId).first();
+  if (unaccepted) return apiFailure(context, "CONFLICT", "Accept or resolve new order items before requesting the bill.", 409);
 
   const now = new Date().toISOString();
   const businessDate = bangkokDate(now);
@@ -111,7 +116,7 @@ billingApi.get("/staff/billing/:billId", async (context) => {
   const access = await authorize(context, "billing:read");
   if (access instanceof Response) return access;
   try {
-    const detail = await loadBillDetail(access.db, context.req.param("billId"));
+    const detail = await loadBillDetail(access.db, context.req.param("billId"), hasCapability(access.actor, "payments:verify"));
     if (!detail) return apiFailure(context, "NOT_FOUND", "The local bill was not found.", 404);
     return context.json(BillDetailSchema.parse(detail));
   } catch {
@@ -341,12 +346,35 @@ billingApi.post("/staff/payments/:paymentId/reject", async (context) => {
   const parsed = BillPaymentRejectInputSchema.safeParse(body.kind === "valid" ? body.value : null);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide the current revision and a reason.", 422, fieldErrors(parsed.error));
   const paymentId = context.req.param("paymentId");
-  const result = await access.db.prepare(`UPDATE bill_payments SET status = 'rejected', revision = revision + 1,
+  const before = await access.db.prepare(`SELECT status, revision, rejection_reason AS reason, verified_by AS actorId
+    FROM bill_payments WHERE id = ? AND bill_id IN (SELECT id FROM bills WHERE is_synthetic = 1)`)
+    .bind(paymentId).first<{ status: string; revision: number; reason: string | null; actorId: string | null }>();
+  if (!before) return apiFailure(context, "NOT_FOUND", "The local payment was not found.", 404);
+  if (before.status === "rejected" && before.revision === parsed.data.expectedRevision + 1
+    && before.reason === parsed.data.reason && before.actorId === access.actor.user.id) {
+    return context.json(BillPaymentResultSchema.parse({ paymentId, status: "rejected", revision: before.revision, created: false }));
+  }
+  if (before.status !== "pending" || before.revision !== parsed.data.expectedRevision) {
+    return apiFailure(context, "CONFLICT", "The payment changed. Reload before rejecting it.", 409);
+  }
+  const transitionedAt = new Date().toISOString();
+  await access.db.prepare(`UPDATE bill_payments SET status = 'rejected', revision = revision + 1,
       verified_by = ?, verified_at = ?, rejection_reason = ?
-    WHERE id = ? AND status = 'pending' AND revision = ? AND bill_id IN (SELECT id FROM bills WHERE is_synthetic = 1)`)
-    .bind(access.actor.user.id, new Date().toISOString(), parsed.data.reason, paymentId, parsed.data.expectedRevision).run();
-  if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The payment changed. Reload before rejecting it.", 409);
-  return context.json(BillPaymentResultSchema.parse({ paymentId, status: "rejected", revision: parsed.data.expectedRevision + 1, created: true }));
+    WHERE id = ? AND status = 'pending' AND revision = ? AND bill_id IN (SELECT id FROM bills WHERE is_synthetic = 1)
+    `).bind(access.actor.user.id, transitionedAt, parsed.data.reason, paymentId, parsed.data.expectedRevision).run();
+  const transitioned = await access.db.prepare(`SELECT status, revision, rejection_reason AS reason, verified_by AS actorId,
+      verified_at AS verifiedAt FROM bill_payments WHERE id = ? AND bill_id IN (SELECT id FROM bills WHERE is_synthetic = 1)`)
+    .bind(paymentId).first<{ status: string; revision: number; reason: string | null; actorId: string | null; verifiedAt: string | null }>();
+  if (transitioned?.status !== "rejected" || transitioned.revision !== parsed.data.expectedRevision + 1
+    || transitioned.reason !== parsed.data.reason || transitioned.actorId !== access.actor.user.id
+    || transitioned.verifiedAt !== transitionedAt) {
+    if (transitioned?.status === "rejected" && transitioned.revision === parsed.data.expectedRevision + 1
+      && transitioned.reason === parsed.data.reason && transitioned.actorId === access.actor.user.id) {
+      return context.json(BillPaymentResultSchema.parse({ paymentId, status: "rejected", revision: transitioned.revision, created: false }));
+    }
+    return apiFailure(context, "CONFLICT", "The payment changed. Reload before rejecting it.", 409);
+  }
+  return context.json(BillPaymentResultSchema.parse({ paymentId, status: "rejected", revision: transitioned.revision, created: true }));
 });
 
 async function authorize(context: RequestContext, capability: string, write = false) {
@@ -359,7 +387,7 @@ async function authorize(context: RequestContext, capability: string, write = fa
   return { db: context.env.DB, actor };
 }
 
-async function loadBillDetail(db: D1Database, billId: string) {
+async function loadBillDetail(db: D1Database, billId: string, exposePaymentReference: boolean) {
   const bill = await db.prepare(`SELECT bill.id, bill.session_id AS sessionId, bill.bill_reference AS reference, bill.status, bill.revision,
       bill.portion_revision AS portionRevision, bill.subtotal_satang AS subtotalSatang, bill.discount_satang AS discountSatang,
       bill.total_satang AS totalSatang, bill.currency, bill.is_synthetic AS synthetic, tip.revision AS tipRevision
@@ -378,6 +406,7 @@ async function loadBillDetail(db: D1Database, billId: string) {
       LEFT JOIN bill_payments payment ON payment.id = allocation.payment_id
       WHERE bill.id = ? GROUP BY portion.id ORDER BY portion.position`).bind(billId).all<BillPortionRow>(),
     db.prepare(`SELECT id, method, status, revision, claimed_amount_satang AS claimedAmountSatang,
+        transaction_reference AS transactionReference,
         received_amount_satang AS receivedAmountSatang, change_satang AS changeSatang,
         created_at AS createdAt, rejection_reason AS rejectionReason
       FROM bill_payments WHERE bill_id = ? ORDER BY created_at DESC LIMIT 100`).bind(billId).all<BillPaymentRow>(),
@@ -395,7 +424,8 @@ async function loadBillDetail(db: D1Database, billId: string) {
     lines: lines.results.map((line) => ({ ...line, takeaway: Boolean(line.takeaway) })),
     portions: portions.results.map((portion) => ({ ...portion, paidSatang: Number(portion.paidSatang),
       outstandingSatang: Math.max(0, portion.amountSatang - Number(portion.paidSatang)) })),
-    payments: payments.results,
+    payments: payments.results.map((payment) => ({ ...payment,
+      transactionReference: exposePaymentReference ? payment.transactionReference : null })),
   };
 }
 
@@ -415,7 +445,7 @@ type BillLineForSplit = { id: string; quantity: number; unitPriceSatang: number;
 type BillRow = { id: string; sessionId: string; reference: string; status: "outstanding" | "partially_paid" | "settled"; revision: number; portionRevision: number; subtotalSatang: number; discountSatang: number; totalSatang: number; currency: "THB"; synthetic: number; tipRevision: number };
 type BillLineRow = { id: string; name: string; locale: "th-TH" | "en"; station: "food" | "beverage"; quantity: number; unitPriceSatang: number; totalSatang: number; specialInstructions: string; takeaway: number; sourceStatus: string };
 type BillPortionRow = { id: string; position: number; amountSatang: number; paidSatang: number };
-type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; receivedAmountSatang: number | null; changeSatang: number; createdAt: string; rejectionReason: string | null };
+type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number; createdAt: string; rejectionReason: string | null };
 type BillTotalsRow = { paidSatang: number; tipPaidSatang: number };
 type PaymentResultRow = { paymentId: string; status: "pending" | "verified" | "rejected"; revision: number; requestHash: string };
 type PaymentForVerification = { id: string; billId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; billStatus: string };

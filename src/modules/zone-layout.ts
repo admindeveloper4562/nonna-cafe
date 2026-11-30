@@ -196,11 +196,20 @@ zoneLayoutApi.post("/staff/dining-sessions/:id/close", async (context) => {
   const unfulfilled = await access.db.prepare(`SELECT 1 AS pending FROM orders
     WHERE session_id = ? AND status NOT IN ('delivered', 'rejected', 'cancelled', 'corrected') LIMIT 1`).bind(id).first();
   if (unfulfilled) return apiFailure(context, "CONFLICT", "Finish or resolve the active food orders before closing this table session.", 409);
-  const allocations = await access.db.prepare(`SELECT allocation.table_id AS tableId, table_row.revision
+  const financial = await access.db.prepare(`SELECT
+      EXISTS (SELECT 1 FROM orders WHERE session_id = ? AND status NOT IN ('rejected', 'cancelled', 'corrected')) AS hasOrders,
+      (SELECT status FROM bills WHERE session_id = ? AND is_synthetic = 1 LIMIT 1) AS billStatus`)
+    .bind(id, id).first<{ hasOrders: number; billStatus: string | null }>();
+  if (financial?.hasOrders && financial.billStatus !== "settled") {
+    return apiFailure(context, "CONFLICT", "Settle the shared bill before recording guest departure.", 409);
+  }
+  const allocations = await access.db.prepare(`SELECT allocation.table_id AS tableId, table_row.revision,
+      table_row.operational_status AS status
     FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
     WHERE allocation.session_id = ? AND allocation.released_at IS NULL AND allocation.is_synthetic = 1
-      AND allocation.operation_id = ? AND table_row.operational_status = 'occupied'
-    ORDER BY table_row.display_id LIMIT 10`).bind(id, session.lastOperationId).all<{ tableId: string; revision: number }>();
+      AND allocation.operation_id = ? AND table_row.operational_status IN ('occupied', 'paid')
+    ORDER BY table_row.display_id LIMIT 10`).bind(id, session.lastOperationId)
+    .all<{ tableId: string; revision: number; status: "occupied" | "paid" }>();
   if (!allocations.results.length) return apiFailure(context, "CONFLICT", "The active session has no tables ready for departure.", 409);
 
   const operationId = crypto.randomUUID();
@@ -209,7 +218,12 @@ zoneLayoutApi.post("/staff/dining-sessions/:id/close", async (context) => {
     access.db.prepare(`UPDATE dining_sessions SET status = 'closed', closed_by = ?, closed_at = ?, revision = revision + 1, last_operation_id = ?
       WHERE id = ? AND status = 'active' AND is_synthetic = 1 AND revision = ? AND last_operation_id = ?`)
       .bind(access.actor.user.id, now, operationId, id, input.expectedRevision, session.lastOperationId),
-    audit(access.db, access.actor.user.id, context.get("requestId"), "dining_session.closed", id, now, { revision: input.expectedRevision + 1, tableCount: allocations.results.length }),
+    access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'dining_session.closed', 'dining_session', ?, ?, ?, ? WHERE EXISTS (
+        SELECT 1 FROM dining_sessions WHERE id = ? AND status = 'closed' AND closed_by = ? AND closed_at = ? AND last_operation_id = ?) `)
+      .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+        JSON.stringify({ revision: input.expectedRevision + 1, tableCount: allocations.results.length }),
+        id, access.actor.user.id, now, operationId),
     access.db.prepare(`UPDATE table_allocations SET released_by = ?, released_at = ?, release_reason = 'session_closed', released_by_operation_id = ?
       WHERE session_id = ? AND released_at IS NULL AND is_synthetic = 1 AND operation_id = ?
         AND EXISTS (SELECT 1 FROM dining_sessions WHERE id = ? AND status = 'closed' AND closed_by = ? AND closed_at = ? AND last_operation_id = ?)`)
@@ -217,20 +231,40 @@ zoneLayoutApi.post("/staff/dining-sessions/:id/close", async (context) => {
   ];
   for (const table of allocations.results) statements.push(
     access.db.prepare(`UPDATE dining_tables SET operational_status = 'needs_cleaning', revision = revision + 1, updated_at = ?
-      WHERE id = ? AND is_synthetic = 1 AND operational_status = 'occupied' AND revision = ? AND EXISTS (
+      WHERE id = ? AND is_synthetic = 1 AND operational_status = ? AND revision = ? AND EXISTS (
         SELECT 1 FROM table_allocations WHERE table_id = ? AND session_id = ? AND release_reason = 'session_closed'
           AND released_by_operation_id = ? AND released_at = ?)`)
-      .bind(now, table.tableId, table.revision, table.tableId, id, operationId, now),
-    audit(access.db, access.actor.user.id, context.get("requestId"), "dining_session.table_vacated", table.tableId, now, { sessionId: id, reasonCode: "guest_departure" }),
+      .bind(now, table.tableId, table.status, table.revision, table.tableId, id, operationId, now),
+    access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'dining_session.table_vacated', 'dining_table', ?, ?, ?, ? WHERE EXISTS (
+        SELECT 1 FROM dining_tables table_row WHERE table_row.id = ? AND table_row.operational_status = 'needs_cleaning'
+          AND EXISTS (SELECT 1 FROM table_allocations allocation WHERE allocation.table_id = table_row.id
+            AND allocation.session_id = ? AND allocation.released_by_operation_id = ? AND allocation.release_reason = 'session_closed'))`)
+      .bind(crypto.randomUUID(), access.actor.user.id, table.tableId, context.get("requestId"), now,
+        JSON.stringify({ sessionId: id, reasonCode: "guest_departure" }), table.tableId, id, operationId),
   );
   statements.push(access.db.prepare(`UPDATE guest_device_sessions SET revoked_at = ? WHERE session_id = ? AND revoked_at IS NULL
     AND EXISTS (SELECT 1 FROM dining_sessions WHERE id = ? AND status = 'closed' AND last_operation_id = ?)`)
     .bind(now, id, id, operationId));
   try {
-    const result = await access.db.batch(statements);
-    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The dining session changed. Reload and try again.", 409);
+    await access.db.batch(statements);
   } catch {
     return apiFailure(context, "CONFLICT", "Departure could not be recorded. Reload and try again.", 409);
+  }
+  const committed = await access.db.prepare(`SELECT session.status, session.revision, session.last_operation_id AS operationId,
+      (SELECT COUNT(*) FROM table_allocations WHERE session_id = session.id AND released_at IS NULL) AS activeAllocations,
+      (SELECT COUNT(*) FROM table_allocations WHERE session_id = session.id AND released_by_operation_id = ? AND release_reason = 'session_closed') AS releasedAllocations,
+      (SELECT COUNT(*) FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
+        WHERE allocation.session_id = session.id AND allocation.released_by_operation_id = ?
+          AND table_row.operational_status = 'needs_cleaning') AS cleaningTables,
+      (SELECT COUNT(*) FROM guest_device_sessions WHERE session_id = session.id AND revoked_at IS NULL) AS activeGuestTokens
+    FROM dining_sessions session WHERE session.id = ? AND session.is_synthetic = 1`)
+    .bind(operationId, operationId, id).first<{ status: string; revision: number; operationId: string; activeAllocations: number;
+      releasedAllocations: number; cleaningTables: number; activeGuestTokens: number }>();
+  if (committed?.status !== "closed" || committed.revision !== input.expectedRevision + 1 || committed.operationId !== operationId
+    || committed.activeAllocations !== 0 || committed.releasedAllocations !== allocations.results.length
+    || committed.cleaningTables !== allocations.results.length || committed.activeGuestTokens !== 0) {
+    return apiFailure(context, "CONFLICT", "The dining session changed. Reload and try again.", 409);
   }
   context.header("Cache-Control", "no-store");
   return context.json(DiningSessionCloseResultSchema.parse({ id, revision: input.expectedRevision + 1, status: "closed", cleaningTableCount: allocations.results.length }));
