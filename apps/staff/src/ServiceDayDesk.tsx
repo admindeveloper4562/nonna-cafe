@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import type { ServiceDayCurrentSchema } from "../../../packages/contracts/src/service-days";
-import { closeServiceDay, getCurrentServiceDay, openServiceDay, reconcileServiceDay } from "../../../src/client/service-days-api";
+import { closeServiceDay, getCurrentServiceDay, openServiceDay, reconcileServiceDay, recordServiceDayRecovery } from "../../../src/client/service-days-api";
 import type { z } from "zod";
 
 type Snapshot = z.infer<typeof ServiceDayCurrentSchema>;
@@ -14,6 +14,9 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
   const [notice, setNotice] = useState("");
   const [countedBaht, setCountedBaht] = useState<Record<"cash" | "bank_transfer", string>>({ cash: "", bank_transfer: "" });
   const [varianceReason, setVarianceReason] = useState<Record<"cash" | "bank_transfer", string>>({ cash: "", bank_transfer: "" });
+  const [recoveryPaymentId, setRecoveryPaymentId] = useState("");
+  const [paperReference, setPaperReference] = useState("");
+  const [originalOccurredAt, setOriginalOccurredAt] = useState("");
 
   const load = useCallback(() => getCurrentServiceDay(), []);
 
@@ -87,8 +90,53 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
           </>}
         </section>;
       })}
+      {day?.status === "open" && <section className="staff-service-day__recovery" aria-labelledby="paper-recovery-title">
+        <h3 id="paper-recovery-title">บันทึกที่มาการกู้คืนจากเอกสารกระดาษ</h3>
+        <p>แนบหลักฐานอ้างอิงกับรายการรับชำระที่ยืนยันแล้ว รายการนี้ไม่เพิ่มหรือลดยอดเงิน และไม่แทนการตรวจรับเงินจริง</p>
+        {snapshot?.recoveryPayments.length ? <ul className="staff-service-day__recovery-list">
+          {snapshot.recoveryPayments.map((payment) => <li key={payment.paymentId}>
+            <strong>{payment.billReference}</strong> · {payment.method === "cash" ? "เงินสด" : "โอนเงิน"} · {money(payment.receivedSatang - payment.changeSatang)} บาท · {new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" }).format(new Date(payment.verifiedAt))}
+            {payment.recovery ? <span> · กระดาษ {payment.recovery.paperReference} · เวลาต้นฉบับ {new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" }).format(new Date(payment.recovery.originalOccurredAt))}</span> : <span> · ยังไม่มีข้อมูลกู้คืน</span>}
+          </li>)}
+        </ul> : <p>ยังไม่มีรายการรับเงินจริงที่ยืนยันแล้วสำหรับวันบริการนี้</p>}
+        {snapshot?.recoveryPayments.some((payment) => !payment.recovery) && <form onSubmit={(event) => {
+          event.preventDefault();
+          if (!day || !recoveryPaymentId || !paperReference.trim() || !originalOccurredAt) return;
+          const timestamp = bangkokLocalToUtc(originalOccurredAt);
+          if (!timestamp) { setError("กรุณาระบุเวลา Asia/Bangkok ที่ถูกต้อง"); return; }
+          void run(() => recordServiceDayRecovery(day.id, {
+            paymentId: recoveryPaymentId, paperReference: paperReference.trim(), originalOccurredAt: timestamp,
+          }, session.csrfToken), "บันทึกที่มาการกู้คืนแล้ว โดยไม่เปลี่ยนยอดชำระ");
+        }}>
+          <label>รายการชำระที่ยืนยันแล้ว<select value={recoveryPaymentId} onChange={(event) => setRecoveryPaymentId(event.target.value)} required>
+            <option value="">เลือกรายการ</option>
+            {snapshot.recoveryPayments.filter((payment) => !payment.recovery).map((payment) => <option key={payment.paymentId} value={payment.paymentId}>
+              {payment.billReference} · {payment.method === "cash" ? "เงินสด" : "โอนเงิน"} · {money(payment.receivedSatang - payment.changeSatang)} บาท
+            </option>)}
+          </select></label>
+          <label>เลขอ้างอิงใบกระดาษ<input value={paperReference} onChange={(event) => setPaperReference(event.target.value)} minLength={3} maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9._/-]{2,79}" autoComplete="off" required /></label>
+          <label>เวลาที่ระบุบนเอกสาร (Asia/Bangkok)<input type="datetime-local" step={1} value={originalOccurredAt} onChange={(event) => setOriginalOccurredAt(event.target.value)} required /></label>
+          <button className="staff-button staff-button--quiet" type="submit" disabled={busy || !recoveryPaymentId || !paperReference.trim() || !originalOccurredAt}>บันทึกข้อมูลกู้คืน</button>
+        </form>}
+      </section>}
     </div>}
   </section>;
+}
+
+export function bangkokLocalToUtc(value: string) {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2}))?$/.exec(value);
+  if (!match) return null;
+  const seconds = match[2] ?? "00";
+  const parsed = new Date(`${match[1]}:${seconds}+07:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(parsed);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
+  const roundTrip = `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:${part("second")}`;
+  if (roundTrip !== `${match[1]}:${seconds}`) return null;
+  return parsed.toISOString();
 }
 
 export function parseBahtInput(value: string) {

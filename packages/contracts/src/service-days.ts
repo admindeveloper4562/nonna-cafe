@@ -41,10 +41,31 @@ export const ServiceDayReconciliationStatusSchema = z.object({
   record: ServiceDayReconciliationRecordSchema.nullable(),
 });
 
+export const ServiceDayRecoverySchema = z.object({
+  id: z.string().min(1),
+  serviceDayId: z.string().min(1),
+  paymentId: z.string().min(1),
+  paperReference: z.string().min(3).max(80),
+  originalOccurredAt: z.string().datetime(),
+  actorId: z.string().min(1),
+  createdAt: z.string().datetime(),
+});
+
+export const ServiceDayRecoveryPaymentSchema = z.object({
+  paymentId: z.string().min(1),
+  billReference: z.string().min(1),
+  method: ServiceDayReconciliationMethodSchema,
+  receivedSatang: satang,
+  changeSatang: satang,
+  verifiedAt: z.string().datetime(),
+  recovery: ServiceDayRecoverySchema.nullable(),
+});
+
 export const ServiceDayCurrentSchema = z.object({
   serviceDay: ServiceDaySchema.nullable(),
   blockers: ServiceDayCloseBlockersSchema,
   reconciliations: z.array(ServiceDayReconciliationStatusSchema).length(2),
+  recoveryPayments: z.array(ServiceDayRecoveryPaymentSchema).default([]),
 });
 
 export const ServiceDayOpenInputSchema = z.object({}).strict();
@@ -67,6 +88,17 @@ export const ServiceDayReconciliationResultSchema = z.object({
   created: z.boolean(),
 });
 
+export const ServiceDayRecoveryInputSchema = z.object({
+  paymentId: z.string().min(1).max(100),
+  paperReference: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{2,79}$/),
+  originalOccurredAt: z.string().datetime(),
+}).strict();
+
+export const ServiceDayRecoveryResultSchema = z.object({
+  record: ServiceDayRecoverySchema,
+  created: z.boolean(),
+});
+
 export const ServiceDayMutationSchema = z.object({
   serviceDay: ServiceDaySchema,
   blockers: ServiceDayCloseBlockersSchema,
@@ -75,3 +107,5 @@ export const ServiceDayMutationSchema = z.object({
 export type ServiceDay = z.infer<typeof ServiceDaySchema>;
 export type ServiceDayCloseBlockers = z.infer<typeof ServiceDayCloseBlockersSchema>;
 export type ServiceDayReconciliationInput = z.infer<typeof ServiceDayReconciliationInputSchema>;
+export type ServiceDayRecovery = z.infer<typeof ServiceDayRecoverySchema>;
+export type ServiceDayRecoveryInput = z.infer<typeof ServiceDayRecoveryInputSchema>;

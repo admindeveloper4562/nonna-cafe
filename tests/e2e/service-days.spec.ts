@@ -34,7 +34,7 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
     };
 
     const opened = requireStatus(await call("/api/v1/staff/service-days/current"), 200, "read opened service day");
-    const serviceDay = opened.serviceDay as { id: string; status: string; revision: number; openedBy: string };
+    const serviceDay = opened.serviceDay as { id: string; status: string; revision: number; openedBy: string; openedAt: string };
     if (serviceDay.status !== "open") throw new Error("The synthetic service day did not remain open.");
 
     const manager = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "manager login");
@@ -173,7 +173,7 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
       expectedRevision: currentDay.revision,
     }, String(closeManager.csrfToken));
     return {
-      serviceDayId: serviceDay.id, managerId: serviceDay.openedBy,
+      serviceDayId: serviceDay.id, managerId: serviceDay.openedBy, serviceDayOpenedAt: serviceDay.openedAt,
       serviceDayStatus: currentDay.status, missingCloseStatus: closeWithoutReconciliation.status,
       blockers, cashStatus: cash.status, expectedPaymentCount: cash.expectedPaymentCount, expectedSatang: cash.expectedSatang,
       initialBillTotalSatang: initialBill.totalSatang, discountedBillTotalSatang: discountedBill.totalSatang,
@@ -204,6 +204,30 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
   expect(flow.paymentStatus).toBe("verified");
   expect(flow.sessionStatus).toBe("closed");
   expect(flow.tableStatus).toBe("available");
+
+  await page.evaluate(async () => {
+    await fetch("/api/v1/auth/dev/session", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: "dev-manager" }),
+    });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "วันบริการ" }).click();
+  await expect(page.getByRole("heading", { name: "วันบริการ" })).toBeVisible();
+  const recoveryTime = new Date(Date.parse(flow.serviceDayOpenedAt) + 1000);
+  const recoveryLocal = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(recoveryTime);
+  const part = (type: Intl.DateTimeFormatPartTypes) => recoveryLocal.find((value) => value.type === type)?.value;
+  const recoveryInput = `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:${part("second")}`;
+  const recoveryRegion = page.getByRole("region", { name: "บันทึกที่มาการกู้คืนจากเอกสารกระดาษ" });
+  const recoveryForm = recoveryRegion;
+  await recoveryForm.getByLabel("รายการชำระที่ยืนยันแล้ว").selectOption({ index: 1 });
+  await recoveryForm.getByLabel("เลขอ้างอิงใบกระดาษ").fill("E2E-RECOVERY-001");
+  await recoveryForm.getByLabel("เวลาที่ระบุบนเอกสาร (Asia/Bangkok)").fill(recoveryInput);
+  await recoveryForm.getByRole("button", { name: "บันทึกข้อมูลกู้คืน" }).click();
+  await expect(page.getByRole("status")).toContainText("บันทึกที่มาการกู้คืนแล้ว");
+  await expect(recoveryRegion).toContainText("E2E-RECOVERY-001");
 
   await page.reload();
   await page.getByRole("button", { name: "วันบริการ" }).click();

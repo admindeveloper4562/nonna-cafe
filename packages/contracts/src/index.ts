@@ -47,10 +47,14 @@ export {
   ServiceDayReconciliationRecordSchema,
   ServiceDayReconciliationResultSchema,
   ServiceDayReconciliationStatusSchema,
+  ServiceDayRecoveryInputSchema,
+  ServiceDayRecoveryPaymentSchema,
+  ServiceDayRecoveryResultSchema,
+  ServiceDayRecoverySchema,
   ServiceDaySchema,
   ServiceDayStatusSchema,
 } from "./service-days";
-export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayReconciliationInput } from "./service-days";
+export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
 export {
   GuestServiceRequestInputSchema,
   GuestServiceRequestReceiptSchema,

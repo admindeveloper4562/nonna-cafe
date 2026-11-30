@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ServiceDayCloseInputSchema, ServiceDayReconciliationInputSchema, ServiceDaySchema } from "../../packages/contracts/src/service-days";
 import { bangkokServiceDate, getCloseBlockers, getReconciliationStatuses } from "../../src/modules/service-days";
-import { parseBahtInput } from "../../apps/staff/src/ServiceDayDesk";
+import { bangkokLocalToUtc, parseBahtInput } from "../../apps/staff/src/ServiceDayDesk";
 
 const databases: DatabaseSync[] = [];
 function database() {
@@ -27,6 +27,7 @@ function database() {
   db.exec(readFileSync(resolve(process.cwd(), "migrations/0043_service_day_reconciliation.sql"), "utf8"));
   db.exec("CREATE TABLE bill_refunds (id TEXT PRIMARY KEY, method TEXT, amount_satang INTEGER, tip_satang INTEGER, created_at TEXT)");
   db.exec(readFileSync(resolve(process.cwd(), "migrations/0046_service_day_refund_reconciliation.sql"), "utf8"));
+  db.exec(readFileSync(resolve(process.cwd(), "migrations/0054_service_day_recovery_provenance.sql"), "utf8"));
   db.prepare("INSERT INTO users (id) VALUES (?)").run("manager-1");
   return db;
 }
@@ -201,5 +202,12 @@ describe("service-day foundations", () => {
     expect(parseBahtInput("0.01")).toBe(1);
     expect(parseBahtInput("1.234")).toBeNull();
     expect(parseBahtInput("1e3")).toBeNull();
+  });
+
+  it("interprets paper recovery form times as Bangkok time regardless of browser timezone", () => {
+    expect(bangkokLocalToUtc("2026-11-30T20:15")).toBe("2026-11-30T13:15:00.000Z");
+    expect(bangkokLocalToUtc("2026-11-30T20:15:09")).toBe("2026-11-30T13:15:09.000Z");
+    expect(bangkokLocalToUtc("2026-02-30T20:15")).toBeNull();
+    expect(bangkokLocalToUtc("not-a-time")).toBeNull();
   });
 });

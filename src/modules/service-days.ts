@@ -4,6 +4,8 @@ import {
   ServiceDayCurrentSchema,
   ServiceDayMutationSchema,
   ServiceDayOpenInputSchema,
+  ServiceDayRecoveryInputSchema,
+  ServiceDayRecoveryResultSchema,
   ServiceDayReconciliationInputSchema,
   ServiceDayReconciliationResultSchema,
 } from "../../packages/contracts/src";
@@ -26,11 +28,116 @@ serviceDaysApi.get("/staff/service-days/current", async (context) => {
       getCloseBlockers(access.db),
     ]);
     const reconciliations = day ? await getReconciliationStatuses(access.db, day.id) : emptyReconciliationStatuses();
+    const recoveryPayments = day ? (await access.db.prepare(`SELECT payment.id AS paymentId,
+        bill.bill_reference AS billReference, payment.method, payment.received_amount_satang AS receivedSatang,
+        payment.change_satang AS changeSatang, payment.verified_at AS verifiedAt,
+        recovery.id AS recoveryId, recovery.paper_reference AS paperReference,
+        recovery.original_occurred_at AS originalOccurredAt, recovery.actor_id AS actorId,
+        recovery.created_at AS recoveryCreatedAt
+      FROM service_day_attributions attribution
+      JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.status = 'verified'
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+      LEFT JOIN service_day_recoveries recovery ON recovery.payment_id = payment.id
+      WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+      ORDER BY payment.verified_at DESC, payment.id LIMIT 100`)
+      .bind(day.id).all<RecoveryPaymentRow>()).results.map((row) => ({
+        paymentId: row.paymentId, billReference: row.billReference, method: row.method,
+        receivedSatang: Number(row.receivedSatang), changeSatang: Number(row.changeSatang), verifiedAt: row.verifiedAt,
+        recovery: row.recoveryId ? {
+          id: row.recoveryId, serviceDayId: day.id, paymentId: row.paymentId,
+          paperReference: row.paperReference!, originalOccurredAt: row.originalOccurredAt!,
+          actorId: row.actorId!, createdAt: row.recoveryCreatedAt!,
+        } : null,
+      })) : [];
     context.header("Cache-Control", "no-store");
-    return context.json(ServiceDayCurrentSchema.parse({ serviceDay: day ?? null, blockers, reconciliations }));
+    return context.json(ServiceDayCurrentSchema.parse({ serviceDay: day ?? null, blockers, reconciliations, recoveryPayments }));
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The synthetic service-day status is unavailable.", 503);
   }
+});
+
+serviceDaysApi.post("/staff/service-days/:id/recoveries", async (context) => {
+  const access = await authorize(context, true);
+  if (access instanceof Response) return access;
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!/^[A-Za-z0-9._:-]{16,100}$/.test(idempotencyKey)) {
+    return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The paper-recovery record is too large.", 413);
+  const parsed = ServiceDayRecoveryInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide a verified payment, paper reference, and original transaction time.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "body", [issue.message]])));
+
+  const serviceDayId = context.req.param("id");
+  const originalOccurredAt = new Date(parsed.data.originalOccurredAt).toISOString();
+  const requestHash = await digest(JSON.stringify({ ...parsed.data, originalOccurredAt, serviceDayId, actorId: access.actor.user.id }));
+  const byKey = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, payment_id AS paymentId,
+      paper_reference AS paperReference, original_occurred_at AS originalOccurredAt,
+      actor_id AS actorId, created_at AS createdAt, request_hash AS requestHash
+    FROM service_day_recoveries WHERE idempotency_key = ?`).bind(idempotencyKey)
+    .first<RecoveryRow & { requestHash: string }>();
+  if (byKey) {
+    if (!sameRecoveryRequest(byKey, serviceDayId, parsed.data.paymentId, parsed.data.paperReference, originalOccurredAt, requestHash)) {
+      return apiFailure(context, "CONFLICT", "This retry key was already used for another recovery record.", 409);
+    }
+    return context.json(ServiceDayRecoveryResultSchema.parse({ record: byKey, created: false }));
+  }
+
+  const payment = await access.db.prepare(`SELECT day.opened_at AS openedAt, payment.verified_at AS verifiedAt
+    FROM service_days day
+    JOIN service_day_attributions attribution ON attribution.service_day_id = day.id
+      AND attribution.event_type = 'payment.verified'
+    JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.id = ? AND payment.status = 'verified'
+    JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+    WHERE day.id = ? AND day.is_synthetic = 1 AND day.status = 'open'`)
+    .bind(parsed.data.paymentId, serviceDayId).first<{ openedAt: string; verifiedAt: string }>();
+  if (!payment) return apiFailure(context, "CONFLICT", "Only a verified synthetic payment attributed to the open service day can be recovered.", 409);
+  if (originalOccurredAt < payment.openedAt || originalOccurredAt > payment.verifiedAt || originalOccurredAt > new Date().toISOString()) {
+    return apiFailure(context, "INVALID_REQUEST", "The original transaction time must fall after the service opened and no later than payment verification.", 422);
+  }
+  const duplicate = await access.db.prepare(`SELECT payment_id AS paymentId FROM service_day_recoveries
+    WHERE service_day_id = ? AND (payment_id = ? OR paper_reference = ? COLLATE NOCASE) LIMIT 1`)
+    .bind(serviceDayId, parsed.data.paymentId, parsed.data.paperReference).first<{ paymentId: string }>();
+  if (duplicate) return apiFailure(context, "CONFLICT", "This verified payment or paper reference already has a recovery record.", 409);
+
+  const now = new Date().toISOString();
+  const recoveryId = crypto.randomUUID();
+  const requestId = context.get("requestId");
+  try {
+    await access.db.batch([
+      access.db.prepare(`INSERT INTO service_day_recoveries
+        (id, service_day_id, payment_id, paper_reference, original_occurred_at,
+         actor_id, request_id, idempotency_key, request_hash, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(recoveryId, serviceDayId, parsed.data.paymentId, parsed.data.paperReference,
+          originalOccurredAt, access.actor.user.id, requestId, idempotencyKey, requestHash, now),
+      access.db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'service_day.paper_recovery_recorded', 'service_day_recovery', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM service_day_recoveries WHERE id = ? AND idempotency_key = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, recoveryId, requestId, now,
+          JSON.stringify({ serviceDayId, paymentId: parsed.data.paymentId, originalOccurredAt }), recoveryId, idempotencyKey),
+    ]);
+  } catch {
+    const raced = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, payment_id AS paymentId,
+        paper_reference AS paperReference, original_occurred_at AS originalOccurredAt,
+        actor_id AS actorId, created_at AS createdAt, request_hash AS requestHash
+      FROM service_day_recoveries WHERE idempotency_key = ?`).bind(idempotencyKey)
+      .first<RecoveryRow & { requestHash: string }>();
+    if (raced && sameRecoveryRequest(raced, serviceDayId, parsed.data.paymentId, parsed.data.paperReference, originalOccurredAt, requestHash)) {
+      return context.json(ServiceDayRecoveryResultSchema.parse({ record: raced, created: false }));
+    }
+    return apiFailure(context, "CONFLICT", "This payment or paper reference already has a recovery record, or the service day changed.", 409);
+  }
+
+  const record = await access.db.prepare(`SELECT id, service_day_id AS serviceDayId, payment_id AS paymentId,
+      paper_reference AS paperReference, original_occurred_at AS originalOccurredAt,
+      actor_id AS actorId, created_at AS createdAt
+    FROM service_day_recoveries WHERE id = ?`).bind(recoveryId).first<RecoveryRow>();
+  if (!record) return apiFailure(context, "SERVICE_UNAVAILABLE", "The recovery record was not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(ServiceDayRecoveryResultSchema.parse({ record, created: true }), 201);
 });
 
 serviceDaysApi.post("/staff/service-days/:id/reconcile", async (context) => {
@@ -362,6 +469,25 @@ type ReconciliationRow = {
   expectedPaymentCount: number; expectedSatang: number; countedSatang: number;
   varianceReason: string | null; actorId: string; createdAt: string;
 };
+type RecoveryRow = {
+  id: string; serviceDayId: string; paymentId: string; paperReference: string;
+  originalOccurredAt: string; actorId: string; createdAt: string;
+};
+type RecoveryPaymentRow = {
+  paymentId: string; billReference: string; method: "cash" | "bank_transfer";
+  receivedSatang: number; changeSatang: number; verifiedAt: string;
+  recoveryId: string | null; paperReference: string | null; originalOccurredAt: string | null;
+  actorId: string | null; recoveryCreatedAt: string | null;
+};
+
+function sameRecoveryRequest(
+  row: RecoveryRow & { requestHash: string }, serviceDayId: string, paymentId: string,
+  paperReference: string, originalOccurredAt: string, requestHash: string,
+) {
+  return row.serviceDayId === serviceDayId && row.paymentId === paymentId
+    && row.paperReference === paperReference && row.originalOccurredAt === originalOccurredAt
+    && row.requestHash === requestHash;
+}
 
 async function digest(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));

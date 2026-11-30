@@ -184,6 +184,13 @@
 .staff-service-day__card h2, .staff-service-day__card p { margin-block: .25rem; }
 .staff-service-day__blockers { grid-column: 1 / -1; border-top: 1px solid rgb(38 59 42 / 12%); padding-top: .7rem; }
 .staff-service-day__blockers ul { margin-block: .5rem; padding-inline-start: 1.25rem; color: #596451; }
+.staff-service-day__recovery { grid-column: 1 / -1; border-top: 1px solid rgb(38 59 42 / 12%); padding-top: .7rem; }
+.staff-service-day__recovery p { color: #596451; }
+.staff-service-day__recovery-list { display: grid; gap: .45rem; margin: .7rem 0; padding-inline-start: 1.25rem; }
+.staff-service-day__recovery form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); align-items: end; gap: .7rem; }
+.staff-service-day__recovery label { display: grid; min-width: 0; gap: .25rem; color: #536048; font-size: .75rem; }
+.staff-service-day__recovery input, .staff-service-day__recovery select { min-height: 2.9rem; min-width: 0; border: 1px solid rgb(38 59 42 / 24%); border-radius: 0; padding: .55rem .7rem; color: #263b2a; background: #fffdf8; font: inherit; }
+.staff-service-day__recovery button { min-height: 2.9rem; }
 @media (max-width: 900px) {
   .staff-layout { grid-template-columns: 1fr; }
   .staff-detail { position: static; min-height: auto; }

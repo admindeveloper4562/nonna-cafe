@@ -2,8 +2,11 @@ import {
   ApiErrorSchema,
   ServiceDayCurrentSchema,
   ServiceDayMutationSchema,
+  ServiceDayRecoveryInputSchema,
+  ServiceDayRecoveryResultSchema,
   ServiceDayReconciliationInputSchema,
   ServiceDayReconciliationResultSchema,
+  type ServiceDayRecoveryInput,
   type ServiceDayReconciliationInput,
 } from "../../packages/contracts/src";
 
@@ -29,6 +32,14 @@ export function reconcileServiceDay(id: string, input: ServiceDayReconciliationI
     method: "POST", headers: {
       "Content-Type": "application/json", "X-CSRF-Token": csrfToken, "Idempotency-Key": idempotencyKey,
     }, body: JSON.stringify(ServiceDayReconciliationInputSchema.parse(input)),
+  });
+}
+
+export function recordServiceDayRecovery(id: string, input: ServiceDayRecoveryInput, csrfToken: string, idempotencyKey = crypto.randomUUID()) {
+  return request(`/api/v1/staff/service-days/${encodeURIComponent(id)}/recoveries`, ServiceDayRecoveryResultSchema, {
+    method: "POST", headers: {
+      "Content-Type": "application/json", "X-CSRF-Token": csrfToken, "Idempotency-Key": idempotencyKey,
+    }, body: JSON.stringify(ServiceDayRecoveryInputSchema.parse(input)),
   });
 }
 
