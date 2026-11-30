@@ -126,6 +126,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               <h3>{categoryLabels[key]}</h3>
               <p className={`admin-configuration-status status-${value.status}`}><span>{statusLabels[value.status]}</span></p>
               {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
+              {key === "privacy-lifecycle" && <small>อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย</small>}
               {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
               {key === "zones-tables-dining" && <small>สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน</small>}
               {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}

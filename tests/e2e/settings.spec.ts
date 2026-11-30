@@ -40,12 +40,16 @@ test("configuration readiness reflects employee and permission records without e
   expect(readiness.body.configuration.categories["employees-permissions"]).toEqual({
     status: "configured", revision: null, lastVerifiedAt: null,
   });
+  expect(readiness.body.configuration.categories["privacy-lifecycle"]).toEqual({
+    status: "configured", revision: null, lastVerifiedAt: null,
+  });
   expect(JSON.stringify(readiness.body)).not.toContain("@nonna.test");
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "สถานะการตั้งค่า 15 หมวด" })).toBeVisible();
+  await expect(page.getByText("อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย")).toBeVisible();
   await expect(page.getByText("แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล")).toBeVisible();
 });
 

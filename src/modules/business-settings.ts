@@ -389,7 +389,7 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources] = await Promise.all([
+  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
@@ -424,6 +424,17 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
         WHERE zone.is_synthetic = 1 AND zone.active = 1 AND table_row.is_synthetic = 1
           AND length(table_row.qr_locator) = 48) AS hasQrTable`)
       .first<{ routedStations: number; hasQrTable: number }>(),
+    context.env.DB!.prepare(`SELECT
+      EXISTS (SELECT 1 FROM privacy_data_inventory WHERE contains_personal_data = 1)
+      AND NOT EXISTS (
+        SELECT 1 FROM privacy_data_inventory inventory
+        WHERE inventory.contains_personal_data = 1 AND NOT EXISTS (
+          SELECT 1 FROM retention_policies policy
+          WHERE policy.record_type = inventory.record_type AND policy.is_synthetic = 1
+            AND policy.state = 'active' AND policy.retention_days IS NOT NULL
+        )
+      ) AS configured`)
+      .first<{ configured: number }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
   const latest = new Map<string, ReadinessRevisionRow>();
@@ -433,6 +444,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     if (row.state === "published" && !effective.has(row.settingKey)) effective.set(row.settingKey, row);
   }
   const categories = emptyReadinessCategories();
+  if (privacyLifecycle?.configured) categories["privacy-lifecycle"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (employeeConfiguration) categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
   const effectiveProfile = effective.get("restaurant_profile");
