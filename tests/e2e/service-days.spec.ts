@@ -13,6 +13,7 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
 
   await page.getByRole("button", { name: "วันบริการ" }).click();
   await expect(page.getByRole("heading", { name: "วันบริการ" })).toBeVisible();
+  await expect(page.getByText("กำลังโหลดสถานะวันบริการ…")).toBeHidden();
   const openDay = page.getByRole("button", { name: "เปิดวันบริการวันนี้" });
   if (await openDay.isVisible()) await openDay.click();
   await expect(page.getByRole("heading", { name: "เปิดให้บริการ" })).toBeVisible();

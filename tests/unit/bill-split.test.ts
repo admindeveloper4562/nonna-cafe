@@ -13,6 +13,13 @@ describe("bill split conservation", () => {
     expect(buildBillPortions(input, lines, 4_501).map(({ amountSatang }) => amountSatang)).toEqual([1_501, 1_500, 1_500]);
   });
 
+  it("keeps the largest supported equal split exact and safe", () => {
+    const input = BillSplitInputSchema.parse({ mode: "equal", expectedRevision: 1, parts: 20 });
+    const amounts = buildBillPortions(input, lines, Number.MAX_SAFE_INTEGER).map(({ amountSatang }) => amountSatang);
+    expect(amounts.every(Number.isSafeInteger)).toBe(true);
+    expect(amounts.reduce((sum, amount) => sum + BigInt(amount), 0n)).toBe(BigInt(Number.MAX_SAFE_INTEGER));
+  });
+
   it("rejects custom parts that do not sum exactly", () => {
     const input = BillSplitInputSchema.parse({ mode: "custom", expectedRevision: 1, amountsSatang: [2_000, 2_500] });
     expect(() => buildBillPortions(input, lines, 4_501)).toThrow(/exact outstanding bill/);
