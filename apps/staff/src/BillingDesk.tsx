@@ -14,6 +14,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   const [claimBaht, setClaimBaht] = useState("");
   const [reference, setReference] = useState("");
   const [splitCount, setSplitCount] = useState("2");
+  const [splitMode, setSplitMode] = useState<"equal" | "custom" | "items">("equal");
+  const [customSplit, setCustomSplit] = useState("");
+  const [firstPortionQuantities, setFirstPortionQuantities] = useState<Record<string, string>>({});
   const [tipBaht, setTipBaht] = useState("0.00");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -99,10 +102,42 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     }, session.csrfToken), "ยืนยันยอดที่รับแล้ว ระบบปรับยอดคงเหลือจากฐานข้อมูล");
   }
 
-  async function splitEqually() {
+  async function splitSelected() {
     if (!detail) return;
-    const parts = Number(splitCount);
-    await run(() => splitBill(detail.bill.id, { mode: "equal", expectedRevision: detail.bill.revision, parts }, session.csrfToken), "แบ่งยอดเท่ากันโดยคงยอดรวมทุกสตางค์");
+    if (splitMode === "equal") {
+      const parts = Number(splitCount);
+      await run(() => splitBill(detail.bill.id, { mode: "equal", expectedRevision: detail.bill.revision, parts }, session.csrfToken), "แบ่งยอดเท่ากันโดยคงยอดรวมทุกสตางค์");
+      return;
+    }
+    if (splitMode === "custom") {
+      const amountsSatang = customSplit.split(",").map(parseBaht);
+      if (amountsSatang.length < 2 || amountsSatang.some((amount) => amount === null)) {
+        setError("กรอกยอดอย่างน้อย 2 ส่วน คั่นด้วยเครื่องหมายจุลภาค และไม่เกิน 2 ตำแหน่งทศนิยม");
+        return;
+      }
+      await run(() => splitBill(detail.bill.id, {
+        mode: "custom", expectedRevision: detail.bill.revision, amountsSatang: amountsSatang as number[],
+      }, session.csrfToken), "บันทึกยอดแบ่งเองโดยคงยอดรวมทุกสตางค์");
+      return;
+    }
+    const portions: Array<{ label: string; lines: Array<{ lineId: string; quantity: number }> }> = [
+      { label: "ส่วนที่ 1", lines: [] }, { label: "ส่วนที่ 2", lines: [] },
+    ];
+    for (const [index, line] of detail.lines.entries()) {
+      const firstQuantity = Number(firstPortionQuantities[line.id] ?? (index === 0 ? String(line.quantity) : "0"));
+      if (!Number.isInteger(firstQuantity) || firstQuantity < 0 || firstQuantity > line.quantity) {
+        setError("ตรวจจำนวนรายการในส่วนที่ 1 อีกครั้ง");
+        return;
+      }
+      if (firstQuantity > 0) portions[0]!.lines.push({ lineId: line.id, quantity: firstQuantity });
+      const secondQuantity = line.quantity - firstQuantity;
+      if (secondQuantity > 0) portions[1]!.lines.push({ lineId: line.id, quantity: secondQuantity });
+    }
+    if (!portions[0]!.lines.length || !portions[1]!.lines.length) {
+      setError("การแบ่งตามรายการต้องมีอย่างน้อยหนึ่งชิ้นในแต่ละส่วน");
+      return;
+    }
+    await run(() => splitBill(detail.bill.id, { mode: "items", expectedRevision: detail.bill.revision, portions }, session.csrfToken), "แบ่งรายการเป็นสองส่วนโดยคงจำนวนและยอดรวม");
   }
 
   async function updateTip() {
@@ -143,7 +178,11 @@ export function BillingDesk({ session }: { session: AdminSession }) {
           <dl className="staff-billing__totals"><div><dt>ยอดรายการ</dt><dd>{money(detail.bill.subtotalSatang)}</dd></div><div><dt>ส่วนลด</dt><dd>{money(detail.bill.discountSatang)}</dd></div><div><dt>ทิป (แยกจากยอดอาหาร)</dt><dd>{money(detail.bill.tipSatang)}</dd></div><div><dt>รับชำระแล้ว</dt><dd>{money(detail.bill.paidSatang)}</dd></div><div className="is-total"><dt>ยอดคงเหลือ</dt><dd>{money(detail.bill.outstandingSatang + detail.bill.tipSatang - detail.bill.tipPaidSatang)}</dd></div></dl>
           <div className="staff-billing__items"><h3>รายการในใบแจ้งยอด</h3>{detail.lines.map((line) => <div className="staff-billing__line" key={line.id}><span><b>{line.name}</b><small>{line.quantity} × {money(line.unitPriceSatang)}{line.takeaway ? " · กลับบ้าน" : ""}{line.specialInstructions ? ` · ${line.specialInstructions}` : ""}</small></span><b>{money(line.totalSatang)}</b></div>)}</div>
           {detail.portions.length > 1 && <div className="staff-billing__items"><h3>ส่วนแบ่งยอด</h3>{detail.portions.map((portion) => <p key={portion.id}>ส่วนที่ {portion.position}: {money(portion.amountSatang)} · คงเหลือ {money(portion.outstandingSatang)}</p>)}</div>}
-          {canManage && detail.bill.status === "outstanding" && detail.bill.paidSatang === 0 && <div className="staff-billing__tools"><label>แบ่งยอดเท่ากัน<select value={splitCount} onChange={(event) => setSplitCount(event.target.value)}><option value="2">2 ส่วน</option><option value="3">3 ส่วน</option><option value="4">4 ส่วน</option><option value="5">5 ส่วน</option></select></label><button className="staff-button staff-button--quiet" type="button" disabled={busy || detail.payments.length > 0} onClick={() => void splitEqually()}>บันทึกการแบ่งยอด</button>
+          {canManage && detail.bill.status === "outstanding" && detail.bill.paidSatang === 0 && <div className="staff-billing__tools"><label>รูปแบบการแบ่ง<select value={splitMode} onChange={(event) => setSplitMode(event.target.value as typeof splitMode)}><option value="equal">เท่ากัน</option><option value="custom">กำหนดยอดเอง</option><option value="items">แบ่งตามรายการ</option></select></label>
+            {splitMode === "equal" && <label>จำนวนส่วน<select value={splitCount} onChange={(event) => setSplitCount(event.target.value)}><option value="2">2 ส่วน</option><option value="3">3 ส่วน</option><option value="4">4 ส่วน</option><option value="5">5 ส่วน</option></select></label>}
+            {splitMode === "custom" && <label>ยอดต่อส่วน (บาท คั่นด้วย ,)<input inputMode="decimal" value={customSplit} onChange={(event) => setCustomSplit(event.target.value)} placeholder="120.00, 85.50" /></label>}
+            {splitMode === "items" && <fieldset className="staff-billing__item-split"><legend>จำนวนในส่วนที่ 1 · ที่เหลืออยู่ส่วนที่ 2</legend>{detail.lines.map((line, index) => <label key={line.id}>{line.name} · {line.quantity} ชิ้น<input aria-label={`จำนวน ${line.name} ในส่วนที่ 1`} type="number" inputMode="numeric" min="0" max={line.quantity} value={firstPortionQuantities[line.id] ?? (index === 0 ? String(line.quantity) : "0")} onChange={(event) => setFirstPortionQuantities((current) => ({ ...current, [line.id]: event.target.value }))} /></label>)}</fieldset>}
+            <button className="staff-button staff-button--quiet" type="button" disabled={busy || detail.payments.length > 0} onClick={() => void splitSelected()}>บันทึกการแบ่งยอด</button>
             <label>ทิป (บาท)<input inputMode="decimal" value={tipBaht} onChange={(event) => setTipBaht(event.target.value)} /></label><button className="staff-button staff-button--quiet" type="button" disabled={busy || detail.payments.some((payment) => payment.status === "verified")} onClick={() => void updateTip()}>บันทึกทิป</button></div>}
           {canSubmitPayment && detail.bill.status !== "settled" && <form className="staff-billing__payment-form" onSubmit={(event) => void addPayment(event)}>
             <h3>บันทึกวิธีชำระ</h3><label>วิธีชำระ<select value={method} onChange={(event) => setMethod(event.target.value as "cash" | "bank_transfer")}><option value="cash">เงินสด</option><option value="bank_transfer">โอน / PromptPay</option></select></label>

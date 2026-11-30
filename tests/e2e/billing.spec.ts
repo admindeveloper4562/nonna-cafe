@@ -180,6 +180,14 @@ test("a synthetic shared bill is split and settled only after manager verificati
     const zones = layout.zones as Array<{ tables: Array<{ id: string; status: string }> }>;
     const settledTable = zones.flatMap((entry) => entry.tables).find((entry) => entry.id === table.id);
     const staff = requireStatus(await call("/api/v1/staff/billing/sessions"), 200, "read billing queue");
+    const limitedReceptionist = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-staff" }), 201, "limited billing reader login");
+    const restrictedPaymentRead = await call(`/api/v1/staff/billing/${String(bill.billId)}`);
+    const restrictedPayment = (restrictedPaymentRead.body.payments as Array<Json>).find((item) => item.id === transfer.paymentId);
+    const restrictedVerification = await call(`/api/v1/staff/payments/${String(transfer.paymentId)}/verify`, "POST", {
+      expectedRevision: 1, portionId: portions[0]!.id, amountSatang: portions[0]!.amountSatang,
+      tipSatang: 0, receivedAmountSatang: portions[0]!.amountSatang,
+    }, String(limitedReceptionist.csrfToken));
+    requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "billing desk manager login");
     return {
       anonymous: anonymous.status, lateOrder: lateOrder.status,
       earlyBill: earlyBill.status,
@@ -195,6 +203,9 @@ test("a synthetic shared bill is split and settled only after manager verificati
       duplicateReference: duplicateReference.status, verifiedTransfer: verifiedTransfer.status,
       rejectionStatus: rejection.status, rejectionReplayCreated: rejectionReplay.created,
       transferReference: transferPayment?.transactionReference,
+      receptionistReadStatus: restrictedPaymentRead.status,
+      receptionistReferenceHidden: restrictedPayment?.transactionReference === null,
+      receptionistVerifyStatus: restrictedVerification.status,
       verifiedFinalTransfer: verifiedFinalTransfer.status,
       finalStatus: (detailAfter.bill as Json).status, finalPaid: (detailAfter.bill as Json).paidSatang,
       finalOutstanding: (detailAfter.bill as Json).outstandingSatang, finalTipPaid: (detailAfter.bill as Json).tipPaidSatang,
@@ -225,6 +236,9 @@ test("a synthetic shared bill is split and settled only after manager verificati
   expect(result.rejectionStatus).toBe("rejected");
   expect(result.rejectionReplayCreated).toBe(false);
   expect(result.transferReference).toBeTruthy();
+  expect(result.receptionistReadStatus).toBe(200);
+  expect(result.receptionistReferenceHidden).toBe(true);
+  expect(result.receptionistVerifyStatus).toBe(403);
   expect(result.verifiedTransfer).toBe("verified");
   expect(result.verifiedFinalTransfer).toBe("verified");
   expect(result.finalStatus).toBe("settled");
@@ -238,6 +252,7 @@ test("a synthetic shared bill is split and settled only after manager verificati
   await page.getByRole("button", { name: "ใบแจ้งยอด" }).click();
   await expect(page.getByRole("heading", { name: "ใบแจ้งยอดและการชำระเงิน" })).toBeVisible();
   await expect(page.getByText(/ชำระครบแล้ว/).first()).toBeVisible();
+  await expect(page.getByText(String(result.transferReference))).toBeVisible();
 
   const departure = await page.evaluate(async ({ sessionId, tableId, qrLocator }) => {
     type Json = Record<string, unknown>;

@@ -154,6 +154,9 @@
 .staff-billing__line > b, .staff-billing__payment > span b { font-variant-numeric: tabular-nums; }
 .staff-billing__tools, .staff-billing__payment-form { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; border-top: 1px solid rgb(38 59 42 / 12%); padding-top: .9rem; }
 .staff-billing__tools label, .staff-billing__payment-form label { display: grid; min-width: min(100%, 12rem); flex: 1 1 10rem; gap: .25rem; color: #536048; font-size: .75rem; }
+.staff-billing__item-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); flex: 1 0 100%; min-width: 0; gap: .6rem; margin: 0; border: 1px solid rgb(38 59 42 / 16%); padding: .7rem; }
+.staff-billing__item-split legend { padding-inline: .35rem; color: #536048; font-size: .75rem; }
+.staff-billing__item-split label { display: grid; min-width: 0; gap: .25rem; }
 .staff-billing__tools input, .staff-billing__tools select, .staff-billing__payment-form input, .staff-billing__payment-form select, .staff-billing__payment-actions select { min-height: 2.9rem; min-width: 0; border: 1px solid rgb(38 59 42 / 24%); border-radius: 0; padding: .55rem .7rem; color: #263b2a; background: #fffdf8; font: inherit; }
 .staff-billing__payment-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .staff-billing__payment-form h3, .staff-billing__payment-form p { grid-column: 1 / -1; margin: .2rem 0; }
