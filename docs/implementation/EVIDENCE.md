@@ -1,7 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.43
+Document version: 0.2.44
 Updated: 2026-11-30
+
+## 2026-11-30 — Local billing, cleaning, and kitchen integration slices
+
+- Code candidate: `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills`; it is pushed as PR #16 targeting `develop`, with exact-head hosted checks in progress. `npm run check` passed at that exact code SHA, including frozen/effective specifications, manifest/media validation, lint, typecheck, unit tests, grouped E2E, and production build. Aggregate unit/E2E counts were not recovered; none are inferred here.
+- BILL-001: fresh synthetic migrations through 0050 and `tests/e2e/bill-reopen.spec.ts` passed 3/3 in Chromium. The flow created the initial bill, used the receptionist BillingDesk reopen action on a combined table session, protected payment/discount changes during reopening, and verified guarded amendment/reclose and replay/conflict behavior. Focused units passed 9/9 across four files. Typecheck and targeted ESLint passed.
+- Migration 0050 was also exercised in a local SQLite simulation applying migrations 0001–0049, all ten synthetic fixtures, and then 0050. Duplicate-allocation preflight returned no rows; `foreign_key_check` was clean; `integrity_check` returned `ok`. This is not D1-specific upgrade qualification. Migration 0050 drops/recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`; no remote D1 migration was performed. Before any future upgrade, verify migrations 0001–0049, confirm those expected trigger names, and run `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. Any returned rows require investigation; do not delete financial history to force the migration through.
+- CLEAN-001: `tests/e2e/cleaning-carrier.spec.ts` and `tests/e2e/cleaning-live-signal.spec.ts` passed 2/2 in Chromium. The visible cleaning queue refreshes every 30 seconds, refreshes on foreground, and announces newly pending tables through a polite live region. Background notifications while the screen is closed remain unimplemented.
+- KDS-001: `tests/e2e/kitchen-notifications.spec.ts` passed 1/1 in Chromium. The food queue refreshes every 10 seconds while visible, announces new order IDs accessibly, and keeps local sound opt-in. Delay/issue controls, manager notifications, and remaining station-management acceptance remain incomplete.
+- An independent read-only review found no concrete reopen authorization/idempotency/atomicity defect. Hosted checks were still in progress when this evidence was written. No staging deployment, remote migration, or production action occurred.
 
 ## 2026-11-30 — PR #13 integration and QR/order readiness slice
 

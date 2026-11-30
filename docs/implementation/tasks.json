@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.2.44",
+  "registryVersion": "0.2.45",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.10.0",
+  "targetMilestone": "0.15.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-11-30",
   "workPackages": [
@@ -2473,7 +2473,8 @@
       "affectedModules": "migrations; src/modules; apps/staff; tests",
       "targetMilestone": "0.13.0",
       "evidence": [
-        "2026-11-29: local integration slice verified by tests/e2e/kitchen-queue.spec.ts; hosted CI and staging remain separate. Cook-scoped food queue and audited accepted/preparing/ready transitions are implemented. Partial readiness, delayed/issue management, sold-out controls, station suspension and manager notifications remain."
+        "2026-11-29: local integration slice verified by tests/e2e/kitchen-queue.spec.ts; hosted CI and staging remain separate. Cook-scoped food queue and audited accepted/preparing/ready transitions are implemented. Partial readiness, delayed/issue management, sold-out controls, station suspension and manager notifications remain.",
+        "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: food queue now refreshes every 10 seconds while visible, announces new order IDs through a polite live region, and keeps sound opt-in. tests/e2e/kitchen-notifications.spec.ts passed 1/1 Chromium; targeted ESLint, typecheck and diff checks passed. Delays/issues, manager notifications and remaining station acceptance are still open."
       ],
       "verification": {
         "implementation": "partial",
@@ -2482,7 +2483,7 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Cook-scoped food queue and audited accepted/preparing/ready transitions are implemented. Partial readiness, delayed/issue management, sold-out controls, station suspension and manager notifications remain."
+      "coverageNote": "Cook-scoped food queue and audited accepted/preparing/ready transitions are implemented. New-order polling, accessible announcements and opt-in sound have local evidence. Partial readiness, delayed/issue management, sold-out controls, station suspension and manager notifications remain."
     },
     {
       "id": "BEV-001",
@@ -2565,7 +2566,8 @@
       "affectedModules": "migrations; src/modules; apps/staff; tests",
       "targetMilestone": "0.14.0",
       "evidence": [
-        "2026-11-29: local integration slice verified by tests/e2e/table-operations.spec.ts; tests/e2e/dining-sessions.spec.ts; hosted CI and staging remain separate. Cleaning transitions are guarded and a table returns to available only after completion; departure and moved-table paths are covered. Durable cleaner notification and integrated service-day checks remain."
+        "2026-11-29: local integration slice verified by tests/e2e/table-operations.spec.ts; tests/e2e/dining-sessions.spec.ts; hosted CI and staging remain separate. Cleaning transitions are guarded and a table returns to available only after completion; departure and moved-table paths are covered. Durable cleaner notification and integrated service-day checks remain.",
+        "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: visible queue refreshes every 30 seconds, refreshes on foreground, and politely announces new pending table IDs. tests/e2e/cleaning-carrier.spec.ts and tests/e2e/cleaning-live-signal.spec.ts passed 2/2 Chromium; targeted ESLint, typecheck and diff checks passed. Background notification while the screen is closed remains unimplemented."
       ],
       "verification": {
         "implementation": "partial",
@@ -2574,13 +2576,13 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Cleaning transitions are guarded and a table returns to available only after completion; departure and moved-table paths are covered. Durable cleaner notification and integrated service-day checks remain."
+      "coverageNote": "Authorized cleaning transitions and table return remain guarded. The visible queue refresh/live announcement and carrier turnover flows have local E2E evidence. Background/off-screen notification and integrated staging remain open."
     },
     {
       "id": "BILL-001",
       "workPackage": "WP-13",
       "title": "Implement one authoritative bill per dining session",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "ORDER-002",
         "DINE-001"
@@ -2596,10 +2598,12 @@
       ],
       "affectedModules": "migrations; src/modules; packages/contracts; apps/staff; tests",
       "targetMilestone": "0.15.0",
-      "evidence": [],
+      "evidence": [
+        "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: migration 0050 adds guarded pre-settlement reopen/amend/reclose and a receptionist BillingDesk action. tests/e2e/bill-reopen.spec.ts passed 3/3 Chromium; focused bill tests passed 9/9 across four files. npm run check passed at this code SHA. Migration 0050 passed fresh synthetic setup and a local SQLite simulation from 0049 with ten fixtures; D1 upgrade and staging remain unqualified."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
+        "implementation": "partial",
+        "local": "passed",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
@@ -2609,7 +2613,7 @@
       "id": "PAY-001",
       "workPackage": "WP-13",
       "title": "Implement cash and manual transfer verification",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "BILL-001"
       ],
@@ -2625,10 +2629,12 @@
       ],
       "affectedModules": "migrations; src/modules; apps/staff; apps/admin; tests",
       "targetMilestone": "0.15.0",
-      "evidence": [],
+      "evidence": [
+        "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: authoritative payment, allocation and settlement paths remain partial; npm run check passed with the integrated billing E2E suite. This does not qualify staging or production settlement."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
+        "implementation": "partial",
+        "local": "passed",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
@@ -2638,7 +2644,7 @@
       "id": "EVID-001",
       "workPackage": "WP-14",
       "title": "Implement private payment evidence review and retention",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "PAY-001",
         "PRIV-005"
@@ -2654,10 +2660,12 @@
       ],
       "affectedModules": "migrations; src/modules; R2 adapter; apps/staff; apps/admin; tests",
       "targetMilestone": "0.15.0",
-      "evidence": [],
+      "evidence": [
+        "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: private payment evidence upload/review is present in the integrated candidate; npm run check passed with the payment-evidence browser workflow. Owner retention policy activation and staging remain separate gates."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
+        "implementation": "partial",
+        "local": "passed",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
@@ -2695,7 +2703,7 @@
       "id": "DAY-001",
       "workPackage": "WP-15",
       "title": "Implement Asia/Bangkok service-day open and close",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "PAY-001"
       ],
@@ -2710,10 +2718,12 @@
       ],
       "affectedModules": "migrations; src/modules; apps/admin; apps/staff; tests",
       "targetMilestone": "0.16.0",
-      "evidence": [],
+      "evidence": [
+        "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: persisted service-day open/close remains partial; npm run check passed with the restaurant-day integration workflow. No staging or production service day was modified."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
+        "implementation": "partial",
+        "local": "passed",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
@@ -2723,7 +2733,7 @@
       "id": "RECON-001",
       "workPackage": "WP-15",
       "title": "Implement cash, transfer and outage recovery reconciliation",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "DAY-001"
       ],
@@ -2738,10 +2748,12 @@
       ],
       "affectedModules": "migrations; src/modules; apps/admin; tests",
       "targetMilestone": "0.16.0",
-      "evidence": [],
+      "evidence": [
+        "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: persisted reconciliation and recovery flows remain partial; npm run check passed with the restaurant-day integration workflow. No production records were used."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
+        "implementation": "partial",
+        "local": "passed",
         "ci": "not-run",
         "staging": "not-run",
         "production": "not-qualified"
@@ -3002,19 +3014,19 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/CFG-001-privacy-readiness-source",
-    "commit": "17b5b586ee3bcbeba52a5b1d38679abb915f19c1",
-    "tree": "96fc22f61ebd8174d8fe62de68de22673b232d91",
+    "branch": "feature/BILL-001-authoritative-shared-bills",
+    "commit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+    "tree": "fe692d7b6994284b09664ce0a9fc8e6f209d9405",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": false,
-    "remoteBase": "8c0d21bbe2ddd1291d67b453f8056d71e36d7320",
-    "pullRequest": 15,
+    "remoteBase": "bab7adbd4607020ea65f6c9d5b553fa0910a36ef",
+    "pullRequest": 16,
     "workingTreeDirty": false,
-    "workingTreeNote": "PR #15 is published from 17b5b586ee3bcbeba52a5b1d38679abb915f19c1; versioned task/evidence records are part of the same PR. Hosted checks are pending.",
-    "sourceCommit": "17b5b586ee3bcbeba52a5b1d38679abb915f19c1",
-    "integratedDevelopSha": "8c0d21bbe2ddd1291d67b453f8056d71e36d7320"
+    "workingTreeNote": "At the code checkpoint, the complete npm run check passed and the exact candidate was pushed to PR #16. Hosted exact-head checks are in progress; migrations 0036–0050 remain undeployed.",
+    "sourceCommit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+    "integratedDevelopSha": "bab7adbd4607020ea65f6c9d5b553fa0910a36ef"
   },
   "blockers": [
     {
@@ -3630,7 +3642,7 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.40",
+  "version": "0.2.45",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-11-30",
@@ -3712,8 +3724,8 @@
   },
   "statusSummary": {
     "complete": 71,
-    "inProgress": 14,
-    "notStarted": 12
+    "inProgress": 19,
+    "notStarted": 7
   },
   "activeTaskClaims": [
     {
@@ -3787,15 +3799,34 @@
         "Verify all applicable states, provider masking and tablet acceptance without inventing business values."
       ],
       "pullRequest": 14
+    },
+    {
+      "taskId": "BILL-001",
+      "status": "in_progress",
+      "environment": "LOCAL",
+      "branch": "feature/BILL-001-authoritative-shared-bills",
+      "baseDevelopSha": "bab7adbd4607020ea65f6c9d5b553fa0910a36ef",
+      "assignedLocalAgent": "Local Codex integration owner",
+      "affectedModules": [
+        "migrations",
+        "src/modules/billing.ts",
+        "apps/staff",
+        "tests"
+      ],
+      "reservedMigrations": [
+        "0050_pre_settlement_bill_reopen.sql"
+      ],
+      "latestCommit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+      "evidence": "Focused bill reopen and unit verification passed; full npm run check passed at the candidate code SHA; exact-head hosted checks are in progress."
     }
   ],
   "nextDevelopmentTask": {
-    "taskId": "CFG-001",
-    "title": "Continue CFG-001/CFG-002 with the next source-backed readiness category and iPad configuration workflow",
+    "taskId": "BILL-001",
+    "title": "Finish BILL-001 and integrate the current RMS financial workstream",
     "acceptanceNotes": [
-      "Inspect current persisted source and effective v0.2.0 requirements.",
-      "Reuse existing revisioned settings and domain records; add no duplicate config store.",
-      "Keep actual values unset and synthetic status distinct from owner/legal approval."
+      "Review exact-head hosted checks after the candidate is pushed.",
+      "Keep bill, settlement, evidence, service-day, and reconciliation tasks in progress until their complete criteria are independently demonstrated.",
+      "Do not deploy migrations 0036–0050 to staging or production from this local-only evidence."
     ]
   },
   "operatingAuthority": {
@@ -3805,7 +3836,7 @@
     "ownerDirectionDate": "2026-11-30",
     "canonicalIntegratedBranch": "develop",
     "handoverDocument": "docs/handover/CLOUD_TO_LOCAL.md",
-    "instruction": "PR #10 is integrated. Finish this documentation-only local handover; do not start a new application task during the handover."
+    "instruction": "Accelerated local RMS implementation is active. The local Codex integration owner coordinates shared contracts, migrations, browser-test serialization, evidence, and PR #16; Codex Cloud remains standby."
   },
   "handoff": {
     "prepared": true,
@@ -3832,5 +3863,37 @@
       "notStarted": 12
     },
     "nextDevelopmentTask": "CFG-001 with CFG-002 coverage: connect zones-tables-dining readiness to existing synthetic zone/table sources; identified, not started."
+  },
+  "currentIntegrationEvidence": {
+    "sourceCommit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+    "composite": {
+      "command": "npm run check",
+      "exitCode": 0,
+      "result": "passed",
+      "unitAndBrowserAggregateCounts": "not recovered"
+    },
+    "focused": {
+      "billReopenChromium": "3 passed",
+      "billUnit": {
+        "files": 4,
+        "passed": 9
+      },
+      "cleaningChromium": "2 passed",
+      "kitchenNotificationsChromium": "1 passed",
+      "targetedEslint": "passed",
+      "typecheck": "passed",
+      "diffCheck": "passed"
+    },
+    "migration0050": {
+      "freshSyntheticDatabase": "passed",
+      "sqliteSimulationFrom0049WithTenFixtures": "passed; local SQLite simulation only",
+      "duplicateAllocationPreflight": "no rows",
+      "foreignKeyCheck": "clean",
+      "integrityCheck": "ok",
+      "d1Upgrade": "not qualified",
+      "remoteMigration": "not performed"
+    },
+    "independentReadOnlyReview": "no concrete reopen authorization, idempotency, or atomicity defect found",
+    "hostedCi": "in progress on exact candidate head"
   }
 }

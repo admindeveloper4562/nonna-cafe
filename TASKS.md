@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.44
+Document version: 0.2.45
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -32,7 +32,9 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.44 contains 97 unique task IDs: 71 complete, 14 in progress and 12 not started. PRs #1–#14 are merged; latest `develop` is `8c0d21bbe2ddd1291d67b453f8056d71e36d7320`. PR #14 integrated synthetic QR/order readiness and its exact-head plus post-merge engineering/frozen checks passed. Current PR #15 source `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` derives privacy-lifecycle readiness from existing synthetic data-inventory and retention-policy records. Local typecheck, targeted ESLint, one Chromium settings E2E and frozen-baseline verification passed; PR #15 hosted checks are pending. No migration was added; 0001–0035 remain. CFG-001/CFG-002 remain partial and application 0.1.0 unreleased.
+Registry version 0.2.45 contains 97 unique task IDs: 71 complete, 19 in progress and 7 not started. Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` is published in PR #16 into `develop`; exact-head hosted checks are in progress. The current workstream targets milestone 0.15.0; the milestone and application 0.1.0 remain unqualified/unreleased. Local source contains migrations 0001–0050; migration 0050 passed a fresh synthetic run and local SQLite upgrade simulation only. `npm run check` passed at the exact code SHA, but aggregate test counts were not recovered. Hosted exact-head CI is in progress.
+
+Current partial task slices: BILL-001/PAY-001/EVID-001/DAY-001/RECON-001 are in progress; KDS-001 and CLEAN-001 remain in progress with local notification/queue evidence. No task or milestone is marked complete by these focused slices. Staging remains health-only, and no production resources were changed.
 
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 

@@ -1,8 +1,8 @@
 {
-  "manifestVersion": "0.2.30",
+  "manifestVersion": "0.2.31",
   "applicationVersion": "0.1.0",
   "status": "unreleased-candidate",
-  "targetMilestone": "0.10.0",
+  "targetMilestone": "0.15.0",
   "specificationBaseline": {
     "version": "0.1.0",
     "commit": "a51150f149b158ae857364906bae95f30040082e",
@@ -10,12 +10,12 @@
     "immutable": true
   },
   "source": {
-    "branch": "feature/CFG-001-privacy-readiness-source",
-    "checkpointCommit": "17b5b586ee3bcbeba52a5b1d38679abb915f19c1",
-    "checkpointState": "PR #15 adds synthetic-only privacy-lifecycle readiness from existing inventory and retention sources at 17b5b586ee3bcbeba52a5b1d38679abb915f19c1; local focused verification passed, hosted exact-head checks pending. No migration or production operation was added.",
-    "lastHostedCiCommit": "8c0d21bbe2ddd1291d67b453f8056d71e36d7320",
-    "lastHostedCiTree": "8c58fe830cee6750e6247eb2a6fa3764d3b5f726",
-    "integrationBase": "8c0d21bbe2ddd1291d67b453f8056d71e36d7320"
+    "branch": "feature/BILL-001-authoritative-shared-bills",
+    "checkpointCommit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+    "checkpointState": "Local code candidate d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a passed npm run check and is pushed as the exact head of PR #16. Exact-head hosted checks are in progress. Migration 0050 passed a local SQLite simulation; no D1 or production migration occurred.",
+    "lastHostedCiCommit": "dc8bb08a2bb65f13250c1a9b269366096f37ed72",
+    "lastHostedCiTree": "de5d324fc6f416b86ff20347ece614e2508787ef",
+    "integrationBase": "bab7adbd4607020ea65f6c9d5b553fa0910a36ef"
   },
   "qualification": {
     "baselineIntegrity": "Passed at local code SHA 22164048dc1868a73a89736faabee25de9fa6f2a; hosted baseline verification passed on remote head c5e206be1f0146ff7c1b2237baf425c9c6483338 in runs 46226487307 and 46226492107.",
@@ -42,7 +42,7 @@
       "physicalIPad": false
     },
     "accessibility": "homepage axe desktop/mobile, reduced motion, keyboard and no-JavaScript checks passed; interior navigation contrast regression passed at mobile viewport; no route-complete manual WCAG assessment or physical iPad review",
-    "localMigrations": "35 additive migrations are present (0001–0035); the isolated E2E harness and existing synthetic setup use the ordered migration/fixture set. PR #13 and PR #14 add no migration. No production database was accessed.",
+    "localMigrations": "50 additive migrations are present (0001–0050). The full npm run check and local SQLite simulation from 0049 through 0050 passed on the local candidate; migration 0050 has not been applied to D1 staging or production.",
     "media": "60 selected assets; 291 responsive AVIF/WebP derivatives; 374 archive checksums verified; 291 derivatives imported to local R2",
     "productionBuild": {
       "result": "Historical build passed at exact code SHA 22164048dc1868a73a89736faabee25de9fa6f2a. The current code source 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 has not been built locally; recorded bundle sizes belong to the historical build.",
@@ -56,7 +56,7 @@
     "visualReview": "phase6 viewport and application-surface evidence reviewed under local ignored .local/evidence/phase6/; updated loaded menu screenshot and System Health tablet screenshots; viewport simulation only",
     "ownerAcceptance": "pending; restaurant-owner copy, menu, media and publication decisions are separate gates",
     "stagingQualification": "The existing health-only Preview smoke passed after PR #13 on develop 6e809b6cefc87a686c6a82b3825355e425d37bd6 in workflow 46354069746; /healthz returned 200 and application paths returned 404. Full application staging remains unqualified; production was untouched.",
-    "githubHostedCI": "PR #13 final head b63aeca677304f1c50c607c0820158727e4ac234 passed exact-head engineering runs 46353520697/46353558048 and frozen-spec runs 46353520710/46353558077; post-merge engineering/recovery/health-only Preview run 46354069746 and frozen-spec run 46354069635 passed on develop 6e809b6cefc87a686c6a82b3825355e425d37bd6. PR #14 code source 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 is pushed; exact-head checks are pending.",
+    "githubHostedCI": "Previous candidate dc8bb08a2bb65f13250c1a9b269366096f37ed72 passed hosted PR checks. Exact-head checks for pushed candidate d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a in PR #16 are in progress.",
     "physicalIPadAcceptance": "not run; no physical device used",
     "productionDeployment": "not authorized; not performed",
     "menuCategories": "MENU-003 and end-to-end admin workflow passed in the 0.5.0 npm run check suite; drafts remain private and category ordering/revisions/archive constraints were verified",
@@ -150,20 +150,22 @@
       "publication": "local-only; PR and hosted CI pending"
     },
     "currentFeatureSlice": {
-      "sourceCommit": "17b5b586ee3bcbeba52a5b1d38679abb915f19c1",
-      "branch": "feature/CFG-001-privacy-readiness-source",
-      "pullRequest": 15,
+      "sourceCommit": "d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a",
+      "branch": "feature/BILL-001-authoritative-shared-bills",
+      "pullRequest": 16,
       "localChecks": {
-        "typecheck": "passed",
-        "targetedEslint": "passed",
-        "chromiumSettingsReadinessE2E": "1 passed",
-        "frozenBaseline": "12 documents passed",
-        "migrationAdded": false
+        "npmRunCheck": "passed; exact code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a; aggregate test counts not recovered",
+        "billReopenChromium": "3 passed; includes BillingDesk receptionist action",
+        "billUnit": "9 passed across four files",
+        "cleaningChromium": "2 passed",
+        "kitchenNotificationChromium": "1 passed",
+        "migration0050SQLiteUpgradeSimulation": "passed from 0049 with ten fixtures; local SQLite only",
+        "D1Upgrade": "not qualified"
       },
-      "hostedCI": "pending exact-head PR #15",
-      "localFullCheck": "not-run",
-      "localBuild": "not-run",
-      "migrationAdded": false
+      "hostedCI": "in progress on exact PR #16 head",
+      "staging": "not run; health-only Preview preserved",
+      "production": "untouched",
+      "migrationAdded": true
     }
   },
   "localMilestones": [
@@ -223,35 +225,39 @@
     },
     {
       "path": "CHANGELOG.md",
-      "version": "0.2.43"
+      "version": "0.2.45"
+    },
+    {
+      "path": "STATUS.md",
+      "version": "0.2.45"
+    },
+    {
+      "path": "TASKS.md",
+      "version": "0.2.45"
+    },
+    {
+      "path": "VERSION",
+      "version": "0.1.0"
     },
     {
       "path": "docs/baseline/0.1.0/SHA256SUMS",
       "version": "0.1.0"
     },
     {
-      "path": "docs/implementation/artifacts-0.9.0.json",
-      "version": "0.1.1"
-    },
-    {
       "path": "docs/implementation/BLOCKERS.md",
       "version": "0.2.27"
-    },
-    {
-      "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
-      "version": "0.2.12"
     },
     {
       "path": "docs/implementation/CODEX_CLOUD.md",
       "version": "0.2.7"
     },
     {
-      "path": "docs/implementation/documents-0.9.0.json",
-      "version": "0.1.5"
+      "path": "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md",
+      "version": "0.2.12"
     },
     {
       "path": "docs/implementation/EVIDENCE.md",
-      "version": "0.2.41"
+      "version": "0.2.44"
     },
     {
       "path": "docs/implementation/FUTURE_BACKLOG.md",
@@ -266,6 +272,10 @@
       "version": "0.1.0"
     },
     {
+      "path": "docs/implementation/MIGRATIONS.md",
+      "version": "0.1.3"
+    },
+    {
       "path": "docs/implementation/OWNER_ACCEPTANCE.md",
       "version": "0.1.2"
     },
@@ -278,24 +288,20 @@
       "version": "0.1.2"
     },
     {
-      "path": "docs/implementation/tasks.json",
-      "version": "0.2.42"
-    },
-    {
       "path": "docs/implementation/TRACEABILITY.md",
       "version": "0.1.5"
     },
     {
-      "path": "STATUS.md",
-      "version": "0.2.43"
+      "path": "docs/implementation/artifacts-0.9.0.json",
+      "version": "0.1.1"
     },
     {
-      "path": "TASKS.md",
-      "version": "0.2.43"
+      "path": "docs/implementation/documents-0.9.0.json",
+      "version": "0.1.5"
     },
     {
-      "path": "VERSION",
-      "version": "0.1.0"
+      "path": "docs/implementation/tasks.json",
+      "version": "0.2.45"
     }
   ],
   "artifactManifest": {

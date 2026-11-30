@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.44
+Document version: 0.2.45
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Local RMS billing and operations slices — 2026-11-30
+
+- Candidate code SHA `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` adds migration 0050 for guarded pre-settlement bill reopen/amend/reclose, a receptionist BillingDesk control, visible cleaning-queue updates, and kitchen-order announcements with opt-in sound.
+- `npm run check` passed at that exact code SHA. Focused local evidence: bill reopen 3/3 Chromium tests and 9/9 unit tests across four files; cleaning 2/2 Chromium tests; KDS notification 1/1 Chromium test; targeted ESLint, typecheck, and diff checks passed.
+- A local SQLite simulation applied 0001–0049, all ten synthetic fixtures, then 0050; duplicate-allocation preflight, `foreign_key_check`, and `integrity_check` passed. This is not a D1/staging upgrade qualification. No staging or production migration was performed.
 
 ### PR #13 integration and QR/order readiness — 2026-11-30
 
