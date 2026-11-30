@@ -8,6 +8,7 @@ import {
   PublicRestaurantSettingsSchema,
   PreparationStationsDraftInputSchema,
   PreparationStationsSettingsSchema,
+  ReservationPolicySchema,
   RestaurantSettingsDraftInputSchema,
   RestaurantSettingsSchema,
   RestaurantSettingsWorkflowInputSchema,
@@ -279,7 +280,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
   const rows = await context.env.DB!.prepare(`SELECT setting_key AS settingKey, revision, state, value_json AS valueJson
-    FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations') ORDER BY revision DESC`)
+    FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
     .all<ReadinessRevisionRow>();
   const latest = new Map<string, ReadinessRevisionRow>();
   const effective = new Map<string, ReadinessRevisionRow>();
@@ -301,6 +302,11 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     categories["preparation-delivery-cleaning"] = readinessCategory(
       stations, settings !== null, settings !== null && isPreparationStationsConfigured(settings),
     );
+  }
+  const reservations = effective.get("reservation_policy") ?? latest.get("reservation_policy");
+  if (reservations) {
+    const policy = parseReservationPolicy(reservations.valueJson);
+    categories["reservations-events"] = readinessCategory(reservations, policy !== null, policy !== null);
   }
   context.header("Cache-Control", "no-store");
   return context.json(AdminConfigurationReadinessSchema.parse({
@@ -358,6 +364,11 @@ function parseSettings(json: string): RestaurantSettings | null {
 
 function parsePreparationStations(json: string): PreparationStationsSettings | null {
   try { return PreparationStationsSettingsSchema.parse(JSON.parse(json)); }
+  catch { return null; }
+}
+
+function parseReservationPolicy(json: string) {
+  try { return ReservationPolicySchema.parse(JSON.parse(json)); }
   catch { return null; }
 }
 

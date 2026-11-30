@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.32",
+  "registryVersion": "0.2.33",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.10.0",
   "specificationBaseline": "0.1.0",
@@ -1803,7 +1803,8 @@
         "2026-11-30: current task refreshed restricted/enforced network verification, GitHub identity and scoped Cloudflare reads without credential output. Staging D1/R2 inventory and 34 pending migrations confirmed; no nonna Worker/Preview exists. Cloud preflight and documented dev start passed; focused WebKit smoke passed after apt-hook isolation. Candidate tip 51c15984410c7b419085a7a7c84503600a2f1cda is ready for exact-head CI; not deployed.",
         "2026-11-30: exact commit objects for preserved auth history and candidate were published to the existing PR #4 branch using a non-force expected-SHA update from bf72aa185da61ab3d3c869f2f674f5a2322f049d to e8bf91126e96e72fd4521ff8eac3362ac23df08a. Exact-head CI and staging deploy remain pending.",
         "2026-11-30: current task status reports connected/current environment and restricted/enforced egress; allowed registry returned HTTP 200 and unlisted example.org was denied with proxy HTTP 403 without credentials. GitHub identity admindeveloper4562 and scoped Cloudflare D1 access (8 databases visible) succeeded without printing values. Run 46312995663 passed the corrected staging credential guard, applied 34 migrations and deployed the one health-only Preview; health returned 200 and application routes 404. CLOUD-001 remains open only for publisher confirmation of owner-private sharing and exact setup/start editor values.",
-        "Historical qualification remains preserved: 56 unit tests, 35 Playwright tests on Chromium/Firefox/WebKit, 23 migrations, four byte-restored R2 objects, lint, TypeScript and application build. Reusable setup/start and WebKit workaround are documented; the full suite was not repeated."
+        "Historical qualification remains preserved: 56 unit tests, 35 Playwright tests on Chromium/Firefox/WebKit, 23 migrations, four byte-restored R2 objects, lint, TypeScript and application build. Reusable setup/start and WebKit workaround are documented; the full suite was not repeated.",
+        "2026-11-30 current-task recheck: environment status reported connected/current with restricted/enforced egress; credential-free registry.npmjs.org returned HTTP 200 and example.org was rejected at proxy CONNECT with HTTP 403. gh api user returned admindeveloper4562; wrangler whoami authenticated; scoped Cloudflare reads remain successful. No credential values were printed. Publisher-only owner-private/setup/start values remain unverified."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement",
       "verification": {
@@ -2139,12 +2140,13 @@
       "evidence": [
         "2026-11-29: local integration slice verified by tests/e2e/settings.spec.ts; hosted CI and staging remain separate. Existing settings_revisions and manager/owner approval/revision workflow is reused; the full operational configuration category set and CMS coverage remain incomplete.",
         "2026-11-30: existing revisioned settings model remains the base for the next dependency-ready implementation after PR #6. The next slice will extend an approved configuration category without inventing restaurant facts; full categories and hosted/staging verification remain open.",
-        "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 on feature/CFG-001-central-settings reuses settings_revisions for Thai/English food and beverage station labels, manager drafts, owner approval/publication, optimistic revisions, audit and staff display. No migration was added; unknown business facts stay unset. Focused unit, Chromium Playwright, targeted ESLint, TypeScript and production build passed; hosted CI is pending publication."
+        "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 on feature/CFG-001-central-settings reuses settings_revisions for Thai/English food and beverage station labels, manager drafts, owner approval/publication, optimistic revisions, audit and staff display. No migration was added; unknown business facts stay unset. Focused unit, Chromium Playwright, targeted ESLint, TypeScript and production build passed; hosted CI is pending publication.",
+        "2026-11-30 source commit 438fcdacb47cf97236f9d2363479ba48d49ca1d4 on feature/CFG-001-integration-records continues the existing revision architecture without a migration. CFG-002 now reads the effective published synthetic reservation_policy revision into reservations-events readiness and clearly states that event settings are not connected. Focused typecheck, targeted ESLint, route-guard unit, Chromium settings E2E and build passed. Remaining ordinary settings categories are still partial."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "not-run",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
@@ -2173,12 +2175,13 @@
       "targetMilestone": "0.10.0",
       "evidence": [
         "2026-11-30: persisted readiness, masked provider status and guided setup remain future work after the CFG-001 category foundation. Provider credentials stay in managed secret stores; only readiness state may be shown.",
-        "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 adds the v0.2.0 15-category readiness contract and iPad CMS overview, deriving only connected categories from persisted effective published settings; drafts do not replace a published status. Resend and LINE report not integrated with official setup links and no credential fields. One focused Chromium settings workflow and staging-only route guard test pass; verification/validation integrations and remaining categories are still partial."
+        "2026-11-30: source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 adds the v0.2.0 15-category readiness contract and iPad CMS overview, deriving only connected categories from persisted effective published settings; drafts do not replace a published status. Resend and LINE report not integrated with official setup links and no credential fields. One focused Chromium settings workflow and staging-only route guard test pass; verification/validation integrations and remaining categories are still partial.",
+        "2026-11-30 source commit 438fcdacb47cf97236f9d2363479ba48d49ca1d4 connects reservations-events readiness to the existing validated reservation_policy revision, selecting the effective published source and retaining explicit disclosure that event configuration is not connected. Readiness remains credential-free. Focused typecheck, targeted ESLint, one route-guard unit test, one Chromium settings E2E test and build passed. Verified/invalid evidence workflows and remaining categories are open."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "not-run",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
@@ -2833,7 +2836,7 @@
       }
     }
   ],
-  "candidateStatus": "Develop is 7f865982b86cc63889f5dd6fe077c52c1a046776 after PR #6; develop engineering run 46321830821 and frozen-spec run 46321830822 passed, and staging migrations 0001–0035 are applied with no pending migrations. PR #7 is open from feature/CFG-001-central-settings; its implementation source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 begins the CFG-001/CFG-002 central iPad configuration foundation. It reuses settings_revisions, adds no migration, uses synthetic values, and passed focused local checks; exact-head hosted CI is pending. CLOUD-001 remains open only for publisher-side owner-private/setup confirmation. The Worker remains health-only; production is untouched.",
+  "candidateStatus": "Latest integrated develop is 1af1ca3ab6947b07458f82e2b649011900dc84e9; PRs #1–#7 are merged and their exact-head/post-merge engineering, staging and frozen-spec checks passed. PR #8 is open from feature/CFG-001-integration-records with exact-head hosted checks pending. Source 438fcdacb47cf97236f9d2363479ba48d49ca1d4 connects the existing synthetic reservation_policy revision to reservations-events readiness using the shared schema and effective published revision; event settings remain explicitly unconnected. No migration was added. Focused TypeScript, targeted ESLint, route-guard unit, Chromium settings E2E, production build and specification/release-manifest checks passed. CLOUD-001 remains open only for owner-private and exact published setup/start confirmation. The Worker remains health-only; production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -2981,17 +2984,17 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/CFG-001-central-settings",
-    "commit": "263abc771d51d6628761741051f7ec649b2c5b80",
-    "tree": "00fb3e31dfb97d355817cfd00c5f78b491e5e7f1",
+    "branch": "feature/CFG-001-integration-records",
+    "commit": "438fcdacb47cf97236f9d2363479ba48d49ca1d4",
+    "tree": "1cf13c47bfa01a7e457108ba034c157dfd6aac53",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": false,
-    "remoteBase": "7f865982b86cc63889f5dd6fe077c52c1a046776",
-    "pullRequest": 7,
-    "workingTreeDirty": true,
-    "workingTreeNote": "Implementation source 263abc771d51d6628761741051f7ec649b2c5b80 is published in PR #7. A documentation follow-up records the PR and successful setup/WebKit recovery before exact-head CI."
+    "remoteBase": "1af1ca3ab6947b07458f82e2b649011900dc84e9",
+    "pullRequest": 8,
+    "workingTreeDirty": false,
+    "workingTreeNote": "Source checkpoint is pushed on the feature branch and under review in PR #8; exact-head hosted checks are pending."
   },
   "blockers": [
     {
@@ -3589,21 +3592,21 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.33",
+  "version": "0.2.34",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-11-30",
-    "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
+    "baseDevelopSha": "1af1ca3ab6947b07458f82e2b649011900dc84e9",
     "localSourceCheckpoint": "8f544dfd6c4a2e9c98e7a5ebd53e1c7f00325330",
     "mergePolicy": "task records unioned by ID; task evidence, requirements, acceptance criteria, work packages, milestones and blockers retained from both histories",
     "pr3": "merged at the time of fetch and inherited; no replay",
-    "integrationBranch": "feature/CFG-001-central-settings",
+    "integrationBranch": "feature/CFG-001-integration-records",
     "taskCountAfterSemanticUnion": 97,
-    "latestQualification": "Develop PR #6 merge 7f865982b86cc63889f5dd6fe077c52c1a046776 passed engineering run 46321830821 and frozen-spec run 46321830822. The staging Preview workflow applied migrations through 0035 and passed immutable health 200/application 404 smoke. Source checkpoint 263abc771d51d6628761741051f7ec649b2c5b80 adds a focused CFG-001/CFG-002 configuration foundation with no migration; local targeted verification passed.",
+    "latestQualification": "PR #7 merge 1af1ca3ab6947b07458f82e2b649011900dc84e9 passed exact-head and post-merge engineering/staging checks; frozen-spec runs 46328226019, 46328218609 and 46328825033 passed. Staging migrations 0001–0035 are applied with none pending and the health-only Preview smoke passed. Source 438fcdacb47cf97236f9d2363479ba48d49ca1d4 adds source-backed readiness for the existing synthetic reservation policy, no migration, and passed focused local verification.",
     "localIntegrationCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
     "localIntegrationTree": "fe0823aea888b26841e9c3b81c81336d974c71b9",
     "published": true,
-    "pullRequest": "PR #7 open; current documentation follow-up records setup/WebKit recovery and hosted exact-head checks remain pending."
+    "pullRequest": "PR #8 open from feature/CFG-001-integration-records; exact-head hosted checks are pending."
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3660,8 +3663,8 @@
       "taskId": "CLOUD-001",
       "status": "in_progress",
       "environment": "CLOUD",
-      "branch": "feature/CFG-001-central-settings",
-      "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
+      "branch": "feature/CFG-001-integration-records",
+      "baseDevelopSha": "1af1ca3ab6947b07458f82e2b649011900dc84e9",
       "assignedCloudAgent": "Codex Cloud primary",
       "affectedModules": [
         "cloud environment acceptance",
@@ -3670,8 +3673,8 @@
         "docs/implementation/CODEX_CLOUD_ACCEPTANCE.md"
       ],
       "reservedMigrations": [],
-      "latestCommit": "263abc771d51d6628761741051f7ec649b2c5b80",
-      "evidence": "Current task status is restricted/enforced; allowed registry HTTP 200 and harmless unlisted example.org proxy denial HTTP 403, without credentials. GitHub identity and scoped Cloudflare D1/R2 reads succeeded without printing credential values. Develop PR #6 staging run 46321830821 passed secret guard, migration/deploy and immutable health 200/application 404 smoke; remote Wrangler listing shows migrations 0001–0035 applied, zero pending. cloud-setup recovery after the WebKit bundle helper and focused WebKit smoke passed; a stale Vite lock was confirmed defunct before the start check. The stable workers.dev endpoint is blocked by this task egress policy.",
+      "latestCommit": "438fcdacb47cf97236f9d2363479ba48d49ca1d4",
+      "evidence": "Current runtime status is connected/current with restricted/enforced egress. This task verified allowlisted npm HTTP 200, harmless unlisted example.org proxy CONNECT denial 403, GitHub identity and Cloudflare token authentication without printing credentials. Develop staging run 46328825068 passed health 200/application 404 and no-pending-migration checks through 0035; Preview URL is https://staging-nonna.admin-developer4562.workers.dev. CLOUD-001 remains open only for publisher-side owner-private visibility and exact published setup/start editor values.",
       "remainingAcceptance": [
         "Owner/publisher confirmation of owner-private environment visibility",
         "Owner/publisher confirmation of exact published setup/start editor values"
@@ -3681,46 +3684,52 @@
       "taskId": "CFG-001",
       "status": "in_progress",
       "environment": "CLOUD",
-      "branch": "feature/CFG-001-central-settings",
-      "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
+      "branch": "feature/CFG-001-integration-records",
+      "baseDevelopSha": "1af1ca3ab6947b07458f82e2b649011900dc84e9",
       "assignedCloudAgent": "Codex Cloud primary",
       "affectedModules": [
+        "apps/admin",
+        "apps/admin/src/ConfigurationManagement.tsx",
+        "apps/staff",
         "packages/contracts",
         "src/modules/business-settings",
+        "src/modules/business-settings.ts",
         "src/modules/kitchen-api",
-        "apps/admin",
-        "apps/staff",
-        "tests"
+        "tests",
+        "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "263abc771d51d6628761741051f7ec649b2c5b80",
-      "evidence": "Revisioned food/beverage station settings with manager drafts, owner approval/publication, role and CSRF checks, optimistic revision conflict handling, audit events and local-synthetic staff labels. No schema migration.",
+      "latestCommit": "438fcdacb47cf97236f9d2363479ba48d49ca1d4",
+      "evidence": "PR #7 implementation remains integrated. Source 438fcdacb47cf97236f9d2363479ba48d49ca1d4 connects the existing synthetic reservation policy to central readiness without a schema migration; the Settings card discloses that event configuration remains unconnected. Focused local verification passed; the remaining v0.2.0 CMS categories are open.",
       "remainingAcceptance": [
         "Implement the remaining ordinary operational categories required by v0.2.0",
         "Keep unsupplied business values unset and preserve role/revision approval rules",
-        "Run exact-head hosted CI and review the staging-only deployment result"
+        "Pass exact-head hosted CI for PR #8 and record the guarded staging job result; keep application routes unavailable outside synthetic development."
       ]
     },
     {
       "taskId": "CFG-002",
       "status": "in_progress",
       "environment": "CLOUD",
-      "branch": "feature/CFG-001-central-settings",
-      "baseDevelopSha": "7f865982b86cc63889f5dd6fe077c52c1a046776",
+      "branch": "feature/CFG-001-integration-records",
+      "baseDevelopSha": "1af1ca3ab6947b07458f82e2b649011900dc84e9",
       "assignedCloudAgent": "Codex Cloud primary",
       "affectedModules": [
+        "apps/admin",
+        "apps/admin/src/ConfigurationManagement.tsx",
         "packages/contracts",
         "src/modules/business-settings",
-        "apps/admin",
-        "tests"
+        "src/modules/business-settings.ts",
+        "tests",
+        "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "263abc771d51d6628761741051f7ec649b2c5b80",
-      "evidence": "15-category iPad readiness overview reads effective persisted revisions for connected settings; Resend/LINE return status/setup URLs only. Provider secrets are not returned. Focused test, typecheck, lint and build passed.",
+      "latestCommit": "438fcdacb47cf97236f9d2363479ba48d49ca1d4",
+      "evidence": "The 15-category readiness overview now reads persisted effective revisions for business identity, preparation stations and the synthetic reservation policy. Provider readiness returns only status/setup links. Source 438fcdacb47cf97236f9d2363479ba48d49ca1d4 passed focused tests and clearly identifies that event configuration is not connected; full verified/invalid evidence and other categories remain open.",
       "remainingAcceptance": [
         "Connect remaining categories to validated persisted sources",
         "Add verified/invalid evidence workflows and finish iPad orientation/accessibility coverage",
-        "Run exact-head hosted CI; keep app routes unpublished outside synthetic development"
+        "Pass exact-head hosted CI for PR #8 and record the guarded staging job result; keep application routes unavailable outside synthetic development."
       ]
     }
   ]

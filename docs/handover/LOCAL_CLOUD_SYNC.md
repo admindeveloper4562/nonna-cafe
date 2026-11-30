@@ -1,6 +1,6 @@
 # Cloud-only engineering protocol
 
-Document version: 0.2.3
+Document version: 0.2.4
 Updated: 2026-11-30
 
 ## Authority
@@ -30,12 +30,12 @@ Record each active claim in the task registry with its task ID, status, Cloud br
 
 ## Current checkpoint — 2026-11-30
 
-- GitHub `develop` is canonical at `7f865982b86cc63889f5dd6fe077c52c1a046776`; PRs #1–#6 are merged. Develop engineering run `46321830821` and frozen-spec run `46321830822` passed. EMP-002 and staging migration 0035 are integrated.
-- Active Cloud branch `feature/CFG-001-central-settings` is based on that develop SHA; PR #7 is open and exact-head hosted CI is pending. Source checkpoint `263abc771d51d6628761741051f7ec649b2c5b80` adds Thai/English preparation-station CMS settings, manager draft/owner approval, published staff labels, and a 15-category readiness overview. It uses the existing `settings_revisions` table and adds no migration. Focused test, TypeScript, lint and build passed.
-- The post-merge staging job in run `46321830821` passed binding checks, migration/deploy and the immutable health 200/application 404 smoke. A fresh read-only Wrangler migration listing reports migrations 0001–0035 applied with none pending. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Direct `workers.dev` access from the current task is blocked by restricted egress; the successful workflow smoke verifies the live Preview.
-- Current task egress is restricted/enforced; allowlisted npm returned 200, harmless unlisted `example.org` was blocked with proxy 403, and GitHub/Cloudflare scoped authentication succeeded without credential output. Setup/preflight/start and the WebKit workaround remain reproducible. The first setup reported missing host `libGLESv2.so.2`; the task-local helper and focused WebKit smoke passed, and setup then completed with the Playwright host-check flag, launching all three browsers and seeding local fixtures. Vite's one stale lock belonged to a defunct process; after confirming it was dead, start with `--bypass-lock` returned HTTP 200.
+- GitHub `develop` is canonical at `1af1ca3ab6947b07458f82e2b649011900dc84e9`; PRs #1–#7 are merged. PR #7 exact-head engineering runs `46328226117` and `46328218601`, post-merge engineering/staging run `46328825068`, and frozen-spec runs `46328226019`, `46328218609` and `46328825033` passed. EMP-002 and staging migration 0035 are integrated.
+- Active Cloud branch `feature/CFG-001-integration-records` is based on that develop SHA. PR #8 is open with exact-head hosted checks pending. Source checkpoint `438fcdacb47cf97236f9d2363479ba48d49ca1d4` connects the existing synthetic reservation-policy revision to the `reservations-events` readiness card; the card notes that event configuration is not connected. It uses the shared contract and existing `settings_revisions`, with no migration. TypeScript, targeted lint, route-guard unit test, Chromium settings workflow and build passed.
+- Develop staging run `46328825068` passed binding checks, migrations/deploy and the immutable health 200/application 404 smoke. A fresh read-only Wrangler migration listing reports migrations 0001–0035 applied with none pending. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Direct `workers.dev` access from the current task is blocked by restricted egress; the successful workflow smoke verifies the live Preview.
+- Current task egress is restricted/enforced; allowlisted npm returned 200, harmless unlisted `example.org` was blocked by proxy CONNECT with HTTP 403, and `gh api user --jq .login` plus `wrangler whoami` authenticated without credential output. Setup/preflight/start and the WebKit workaround remain reproducible; no system packages were installed. Production remains untouched.
 - CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. Keep development moving independently. Production remains prohibited absent candidate-specific owner approval.
-- Exact next task: continue CFG-001 with another dependency-ready ordinary settings category and source-backed CFG-002 verification, using synthetic data and the existing revision workflow.
+- Exact next task: add revision-scoped verification evidence for connected settings and test it against stale revisions, then continue the next unimplemented v0.2.0 CMS category using synthetic data.
 
 ## Historical provenance
 
@@ -45,4 +45,4 @@ This file replaces the former local/cloud synchronization protocol. Earlier loca
 
 Keep credentials, `.env` files, local databases, R2 state, backups, private media and Codex transcripts out of Git. The private recovery bundle remains outside the public repository. Keep `node_modules` and `.local` ignored. Preserve `docs/baseline/0.1.0/` and `docs/baseline/0.2.0/` unchanged and verify both before publication.
 
-PR #4 remains part of develop's preserved history and contains the employee-session commits and verified staging-secret workflow fix. PR #6 is merged; PR #7 is open from `feature/CFG-001-central-settings`, based on develop `7f865982b86cc63889f5dd6fe077c52c1a046776`, with source checkpoint `263abc771d51d6628761741051f7ec649b2c5b80`. Continue the existing protected staging workflow, preserve Git history, and proceed through CFG-001/CFG-002 regardless of the separate CLOUD-001 publisher confirmation.
+PR #4 remains part of develop's preserved history and contains the employee-session commits and verified staging-secret workflow fix. PRs #6 and #7 are merged; the current feature branch is based on develop `1af1ca3ab6947b07458f82e2b649011900dc84e9`. Continue the existing protected staging workflow, preserve Git history, and proceed through CFG-001/CFG-002 regardless of the separate CLOUD-001 publisher confirmation.

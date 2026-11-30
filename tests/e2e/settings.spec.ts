@@ -109,6 +109,8 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   expect(Object.keys(initialReadiness.body.configuration.categories)).toHaveLength(15);
   expect(initialReadiness.body.configuration.categories["business-identity"]).toMatchObject({ status: "missing", revision: 1 });
   expect(initialReadiness.body.configuration.categories["preparation-delivery-cleaning"]).toEqual({ status: "missing", revision: null, lastVerifiedAt: null });
+  expect(initialReadiness.body.configuration.categories["reservations-events"].status).toBe("approved");
+  expect(initialReadiness.body.configuration.categories["reservations-events"].revision).toBeGreaterThan(0);
   expect(Object.keys(initialReadiness.body.providers[0] ?? {}).sort()).toEqual(["provider", "setupUrl", "status"]);
 
   await expect(page.getByRole("heading", { name: "ความพร้อมและสถานีปฏิบัติงาน" })).toBeVisible();

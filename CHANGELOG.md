@@ -1,17 +1,24 @@
 # Changelog
 
-Document version: 0.2.33
+Document version: 0.2.34
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### CFG-002 reservation-policy readiness continuation — 2026-11-30
+
+- Source commit `438fcdacb47cf97236f9d2363479ba48d49ca1d4` on `feature/CFG-001-integration-records` connects the existing synthetic `reservation_policy` revision to the `reservations-events` readiness card. The stored policy is parsed with the shared contract and readiness uses the effective published revision; event configuration remains explicitly unconnected. No migration was added, no restaurant facts were invented, and all new application routes remain development-only.
+- Focused verification passed: TypeScript, targeted ESLint, one route-guard unit test, one Chromium settings workflow, and production build. The full qualification suite was not repeated. PR #8 is open; exact-head hosted checks are pending.
+- Current `develop` remains `1af1ca3ab6947b07458f82e2b649011900dc84e9`; PR #7 is merged and its post-merge engineering/staging and frozen-spec checks passed. Staging remains health-only with migrations 0001–0035 applied and no pending migrations.
+- CLOUD-001 remains open only for publisher-side confirmation of owner-private visibility and exact published setup/start editor values. Continue with persisted revision-scoped verification evidence, then the next unimplemented v0.2.0 CMS category. Production remains untouched.
 
 ### CFG-001/CFG-002 central configuration foundation — 2026-11-30
 
 - Source checkpoint `263abc771d51d6628761741051f7ec649b2c5b80` on `feature/CFG-001-central-settings` reuses `settings_revisions` for revisioned Thai/English food and beverage station labels. Managers can draft; only the owner can approve and publish. Synthetic staff queues read published labels. No migration was added and unsupplied business facts remain unset.
 - Added a 15-category readiness contract and Settings overview. It reads effective published revisions for connected categories, keeps newer drafts from replacing current published status, and shows Resend/LINE as not integrated with official setup links. Provider credential values are never returned. Routes remain local synthetic development only.
-- Verification passed: TypeScript; targeted ESLint; one readiness unit test; one focused Chromium Playwright settings flow (manager draft, owner approval/publication, staff labels, iPad portrait/landscape viewport simulations and no horizontal overflow); and production build. The full qualification suite was not repeated. PR #7 is open and exact-head hosted CI is pending.
+- Verification passed: TypeScript; targeted ESLint; one readiness unit test; one focused Chromium Playwright settings flow (manager draft, owner approval/publication, staff labels, iPad portrait/landscape viewport simulations and no horizontal overflow); and production build. The full qualification suite was not repeated. At this candidate checkpoint PR #7 was still open; it later merged after exact-head and post-merge checks passed.
 - Reproduced Cloud setup recovery: the initial setup exposed missing host `libGLESv2.so.2`; the task-local WebKit bundle helper and one focused WebKit smoke passed, then setup completed with Playwright's host requirements precheck skipped. Chromium, Firefox and WebKit launched; local synthetic fixtures were seeded, and no system packages were installed. The stale Vite lock was confirmed to be a defunct process before using `--bypass-lock` for the local HTTP 200 start check.
-- Latest develop is `7f865982b86cc63889f5dd6fe077c52c1a046776` after PR #6. Develop engineering run `46321830821` and frozen-spec run `46321830822` passed; staging migrations 0001–0035 are applied and the health-only Preview smoke passed health 200/application 404. Current task egress blocks direct `workers.dev` requests; a fresh read-only Wrangler migration listing reports none pending.
-- CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. The next task is another dependency-ready CFG-001 category plus persisted CFG-002 verification. Production remains untouched.
+- At that candidate checkpoint, latest develop was `7f865982b86cc63889f5dd6fe077c52c1a046776` after PR #6. PR #7 later merged at `1af1ca3ab6947b07458f82e2b649011900dc84e9`; its post-merge engineering/staging and frozen-spec checks passed. Current task egress blocks direct `workers.dev` requests; the hosted smoke and a fresh read-only Wrangler migration listing report health 200/application 404 and no pending migrations.
+- CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. At this candidate checkpoint the next task was another dependency-ready CFG-001 category plus persisted CFG-002 verification; the current continuation is recorded at the top of this changelog. Production remains untouched.
 
 ### EMP-002 protected synthetic PIN lifecycle — initial candidate checkpoint
 
