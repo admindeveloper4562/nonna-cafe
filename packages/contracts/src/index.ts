@@ -133,8 +133,17 @@ export {
 export type { ApiLocale, ContentBlock, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
 export { GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema } from "./orders";
 export type { GuestCurrentOrders, GuestOrderInput, GuestOrderReceipt } from "./orders";
-export { KitchenQueueSchema, KitchenTransitionInputSchema, KitchenTransitionResultSchema } from "./kitchen";
-export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput } from "./kitchen";
+export {
+  KitchenQueueSchema,
+  KitchenTransitionInputSchema,
+  KitchenTransitionResultSchema,
+  KitchenStationOperationsSchema,
+  KitchenStationPauseInputSchema,
+  KitchenStationPauseResultSchema,
+  KitchenItemAvailabilityInputSchema,
+  KitchenItemAvailabilityResultSchema,
+} from "./kitchen";
+export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput, KitchenStationOperations, KitchenStationPauseInput, KitchenItemAvailabilityInput } from "./kitchen";
 export { FulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
 export type { FulfillmentQueue, FulfillmentQueueItem, FulfillmentActionInput } from "./fulfillment";
 export { MediaAssetSchema, MediaManifestSchema } from "./media";

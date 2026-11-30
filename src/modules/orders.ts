@@ -54,7 +54,12 @@ guestOrdersApi.post("/public/orders", async (context) => {
         AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
       WHERE item.id IN (${placeholders}) AND item.is_synthetic = 1 AND item.archived_at IS NULL
         AND item.published_revision = revision.revision AND revision.available = 1 AND revision.sold_out = 0
-        AND revision.preparation_station IN ('food', 'beverage')`)
+        AND revision.preparation_station IN ('food', 'beverage')
+        AND NOT EXISTS (SELECT 1 FROM preparation_station_controls control
+          WHERE control.station = revision.preparation_station AND control.is_synthetic = 1 AND control.is_paused = 1)
+        AND NOT EXISTS (SELECT 1 FROM preparation_item_availability availability
+          WHERE availability.menu_item_id = item.id AND availability.station = revision.preparation_station
+            AND availability.is_synthetic = 1 AND availability.is_sold_out = 1)`)
       .bind(input.locale, ...ids).all<MenuRow>();
     const rows = new Map(menu.results.map((row) => [row.id, row]));
     if (rows.size !== ids.length) return apiFailure(context, "INVALID_REQUEST", "One or more items are unavailable for ordering.", 422);
@@ -84,12 +89,15 @@ guestOrdersApi.post("/public/orders", async (context) => {
         .bind(crypto.randomUUID(), id, context.get("requestId"), now, JSON.stringify({ lineCount: ids.length, totalSatang })),
     ]);
     return context.json(receipt, 201);
-  } catch {
+  } catch (error) {
     const raced = await db.prepare(`SELECT id, request_hash AS requestHash, total_satang AS totalSatang,
         (SELECT count(*) FROM order_items item WHERE item.order_id = orders.id) AS lineCount
       FROM orders WHERE session_id = ? AND idempotency_key = ? LIMIT 1`)
       .bind(guest.sessionId, idempotencyKey).first<OrderRow>();
     if (raced) return replay(context, raced, requestHash);
+    if (String(error).includes("preparation_station_unavailable")) {
+      return apiFailure(context, "INVALID_REQUEST", "One or more items are no longer available for ordering.", 422);
+    }
     return apiFailure(context, "CONFLICT", "The table session or menu changed. Reload and try again.", 409);
   }
 });

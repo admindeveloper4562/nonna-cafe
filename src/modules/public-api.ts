@@ -159,7 +159,10 @@ publicApi.get("/menu", async (context) => {
       SELECT item.id, item.slug, revision.category_id AS categoryId,
              translation.name, translation.description, translation.allergen_note AS allergenNote,
              revision.price_satang AS priceSatang, revision.currency,
-             revision.available, revision.sold_out AS soldOut,
+             CASE WHEN revision.available = 1 AND COALESCE(station_control.is_paused, 0) = 1
+               THEN 0 ELSE revision.available END AS available,
+             CASE WHEN revision.sold_out = 1 OR COALESCE(item_availability.is_sold_out, 0) = 1
+               THEN 1 ELSE 0 END AS soldOut,
              CASE WHEN revision.preparation_station IN ('food', 'beverage') THEN 1 ELSE 0 END AS orderable,
              CASE WHEN media.asset_id IS NOT NULL AND ? = 1
                THEN COALESCE((SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id)
@@ -170,6 +173,10 @@ publicApi.get("/menu", async (context) => {
       JOIN menu_categories c ON c.id = revision.category_id
       JOIN menu_category_revisions category_revision ON category_revision.category_id = c.id AND category_revision.revision = c.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
       JOIN menu_translations translation ON translation.item_id = item.id AND translation.revision = revision.revision AND translation.locale = ?
+      LEFT JOIN preparation_station_controls station_control ON station_control.station = revision.preparation_station
+        AND station_control.is_synthetic = item.is_synthetic
+      LEFT JOIN preparation_item_availability item_availability ON item_availability.menu_item_id = item.id
+        AND item_availability.station = revision.preparation_station AND item_availability.is_synthetic = item.is_synthetic
       LEFT JOIN media_asset_records media ON media.asset_id = COALESCE(
         (SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id)
         AND media.rights_state = 'approved' AND media.archived_at IS NULL
