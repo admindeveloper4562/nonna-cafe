@@ -413,7 +413,7 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle] = await Promise.all([
+  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle, brandWebsite] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy', 'private_event_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
@@ -459,6 +459,11 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
         )
       ) AS configured`)
       .first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT 1 AS configured FROM pages page
+      JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = 'th'
+      JOIN content_page_revisions revision ON revision.id = publication.revision_id AND revision.page_id = page.id
+      WHERE page.kind = 'page' AND page.archived_at IS NULL AND revision.state = 'published'
+      LIMIT 1`).first<{ configured: number }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
   const latest = new Map<string, ReadinessRevisionRow>();
@@ -468,6 +473,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     if (row.state === "published" && !effective.has(row.settingKey)) effective.set(row.settingKey, row);
   }
   const categories = emptyReadinessCategories();
+  if (brandWebsite) categories["brand-media-website"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (privacyLifecycle?.configured) categories["privacy-lifecycle"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (employeeConfiguration) categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
