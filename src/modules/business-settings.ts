@@ -482,6 +482,10 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     categories["business-identity"] = readinessCategory(
       profile, settings !== null, settings !== null && isRestaurantProfileConfigured(settings), verificationTimes.get(profile.id) ?? null,
     );
+    categories["billing-settlement-evidence"] = readinessCategory(
+      profile, settings !== null, settings !== null && settings.paymentPolicy.acceptedMethods.length > 0,
+      verificationTimes.get(profile.id) ?? null,
+    );
   }
   const stations = effective.get("preparation_stations") ?? latest.get("preparation_stations");
   if (stations) {

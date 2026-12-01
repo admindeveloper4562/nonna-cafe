@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.6
+Document version: 0.1.7
 Updated: 2026-12-01
 
-Canonical `develop` contains migrations 0001–0058 after PR #18. Staging run `46653897146` passed deployment and a fresh read-only Wrangler listing returned no migrations to apply. PR #19 adds no migration. Production D1 is untouched. PR #17 exact hosted recovery passed 55 migrations, 5 R2 objects and 10 hashed backup files; SQLite compatibility checks are not D1-specific qualification.
+Canonical `develop` contains migrations 0001–0058 after PR #19. Staging run `46663611901` passed exact candidate provenance and health-only deployment; no migration was added by PR #19. The PR #20 readiness slice also adds no migration. Staging remains through 0058 and production D1 is untouched. PR #17 exact hosted recovery passed 55 migrations, 5 R2 objects and 10 hashed backup files; SQLite compatibility checks are not D1-specific qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |

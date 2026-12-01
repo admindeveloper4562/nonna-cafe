@@ -1,16 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.53
+Document version: 0.2.54
 Updated: 2026-12-01
 
-## 2026-12-01 — PR #18 integration and PR #19 focused RMS follow-up
+## 2026-12-01 — PR #19 integration and PR #20 CMS readiness candidate
 
-- PR #18 exact head `d53adae79d26b3c52401208a53c92f921c331d8d` passed engineering run `46652554176` and frozen-spec run `46652553809`. Merge commit `d77a4910775a8e101cac3ff24d711f985d7b7d98` has the same tree as the qualified candidate. The exact required job groups and frozen-spec workflow passed.
-- PR #18 engineering wall time was 406 seconds; approximate summed runner time was 14.4 minutes. The read-only GitHub connector did not return job logs or test counts, so none are reported for this run. Previous measured full-workflow duration remains 655 seconds; PR #17's warm run was 351 seconds wall / 12.25 runner-minutes. Actions quota accounting was unavailable and no billing was activated.
-- Post-merge staging run `46653897146` passed exact provenance, staging binding validation, deployment and immutable-URL smoke. It reused Worker `nonna`; `/healthz` returned HTTP 200 and application routes HTTP 404. A read-only Wrangler migration listing reported no pending migrations through 0058. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. The run-specific immutable URL was not returned by the read-only job-log tool. Production was untouched.
-- PR #19 code commit `f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0` is a draft based on develop `d77a491…`. It includes employee lifecycle/revocation acceptance, iPad landscape settings navigation, exact bank-transfer reference matching, a transactional existing-bill revision/zero-tip/prior-payment guard, and persisted private-event deposit-policy restoration and display. It adds no migration.
-- Focused local verification on the PR #19 branch: two unit files, 8 passed; employee-auth Chromium E2E, 4 passed; settings readiness Chromium E2E, 1 passed with portrait and landscape assertions; owner deposit-policy reload Chromium E2E, 1 passed; targeted ESLint, TypeScript and `git diff --check` passed. The full suite has not been repeated. PR #19 is not remotely qualified yet.
-- Exact next task: continue `CFG-001`/`CFG-002` source-backed central iPad CMS readiness after marking PR #19 ready and starting exact remote qualification. Keep unknown restaurant facts unset.
+- PR #19 exact head `ab35563eebaa5e3eceeb43c6ab9b071d396df8ab`, base `d77a4910775a8e101cac3ff24d711f985d7b7d98`, passed frozen-spec run `46661005284` and engineering run `46661005778` attempt 2. All required groups and the `quality` aggregator passed. The first attempt's restaurant-day job failed before tests started because Playwright's Ubuntu dependency install could not fetch two font packages; rerunning only failed jobs passed.
+- Run elapsed time from first attempt start to successful completion was 766 seconds (12m46s). Unique runner use across the initial and failed-job rerun was approximately 18.16 minutes; the initial attempt used 14.38 runner-minutes and the rerun added 3.78. The previous measured full workflow was 655 seconds; no Actions quota accounting was available and no billing was activated.
+- PR #19 merged at `fd50fd3c7f5a7f3bcf171941cf827d87203131c8`; its tree `113c1ff73cc0800eebf1c7f94668f285e2564739` matches the qualified head tree. Staging run `46663611901` accepted exact qualification provenance, deployed the health-only Preview and passed smoke: `/healthz` returned HTTP 200 and application routes HTTP 404. Worker `nonna`, staging D1 and existing R2 bindings were reused; migrations remain through 0058. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched.
+- PR #20 code source `db6abb7eb5a7ea342651591df2d192fa352507b1` connects the billing readiness category to saved payment methods in the existing revisioned restaurant settings and owner verification/publication state. Its CMS description explicitly excludes actual payment, reconciliation, tax and evidence-retention qualification. No migration is added.
+- PR #20 focused local verification: one Chromium `settings.spec.ts` test passed; `npm run typecheck`, targeted ESLint and `git diff --check` passed. The full suite has not been repeated; exact remote checks are pending.
+- Exact next task: qualify/integrate PR #20, then continue the remaining source-backed central iPad CMS categories while keeping unknown restaurant facts unset.
 
 ## 2026-12-01 — PR #17 integration and optimized CI timing
 
