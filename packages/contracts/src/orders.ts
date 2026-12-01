@@ -1,16 +1,22 @@
 import { z } from "zod";
-import { ApiLocaleSchema } from "./public";
+import { ApiLocaleSchema, PublicMenuOptionChoiceSchema } from "./public";
 
 const GuestOrderItemInputSchema = z.object({
   itemId: z.string().min(1).max(80),
   quantity: z.number().int().min(1).max(20),
   specialInstructions: z.string().trim().max(300).default(""),
   takeaway: z.boolean().default(false),
+  optionChoiceIds: z.array(z.string().min(1).max(40)).max(12).default([]),
 }).strict();
 
 const GuestOrderItemsInputSchema = z.array(GuestOrderItemInputSchema).min(1).max(30).superRefine((items, context) => {
   if (new Set(items.map(({ itemId }) => itemId)).size !== items.length) {
     context.addIssue({ code: "custom", message: "Add each menu item once and adjust its quantity." });
+  }
+  for (const [index, item] of items.entries()) {
+    if (new Set(item.optionChoiceIds).size !== item.optionChoiceIds.length) {
+      context.addIssue({ code: "custom", path: [index, "optionChoiceIds"], message: "Choose each menu option once." });
+    }
   }
 });
 
@@ -42,6 +48,7 @@ export const ManagerOrderCorrectionContextSchema = z.object({
     lineTotalSatang: z.number().int().nonnegative(),
     specialInstructions: z.string(),
     takeaway: z.boolean(),
+    optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]),
     status: z.enum(["submitted", "accepted", "preparing", "ready", "delivered"]),
   }).strict()).min(1).max(30),
   totalSatang: z.number().int().nonnegative(),
@@ -85,6 +92,7 @@ export const GuestCurrentOrdersSchema = z.object({
       lineTotalSatang: z.number().int().nonnegative(),
       specialInstructions: z.string(),
       takeaway: z.boolean(),
+      optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]),
     })),
     totalSatang: z.number().int().nonnegative(),
   })),

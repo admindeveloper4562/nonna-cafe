@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PublicMenuOptionChoiceSchema } from "./public";
 
 export const FulfillmentQueueSchema = z.object({
   items: z.array(z.object({
@@ -7,6 +8,7 @@ export const FulfillmentQueueSchema = z.object({
     quantity: z.number().int().positive().max(20),
     specialInstructions: z.string(),
     takeaway: z.boolean(),
+    optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]),
     tableDisplay: z.string().min(1),
     zoneNames: z.string(),
     status: z.enum(["ready", "delivered"]),

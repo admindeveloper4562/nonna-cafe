@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PublicMenuOptionChoiceSchema } from "./public";
 
 export const KitchenQueueSchema = z.object({
   items: z.array(z.object({
@@ -7,6 +8,7 @@ export const KitchenQueueSchema = z.object({
     tableDisplay: z.string().min(1),
     zoneNames: z.string(),
     itemName: z.string().min(1),
+    optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]),
     quantity: z.number().int().positive(),
     specialInstructions: z.string(),
     takeaway: z.boolean(),

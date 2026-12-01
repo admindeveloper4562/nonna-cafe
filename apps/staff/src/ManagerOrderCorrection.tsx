@@ -8,7 +8,7 @@ import {
 } from "../../../packages/contracts/src";
 import "./manager-order-correction.css";
 
-type DraftLine = { include: boolean; quantity: number; specialInstructions: string; takeaway: boolean };
+type DraftLine = { include: boolean; quantity: number; specialInstructions: string; takeaway: boolean; optionChoiceIds: string[] };
 
 export function ManagerOrderCorrection({ orderId, session, onCancel, onSaved }: {
   orderId: string; session: AdminSession; onCancel: () => void; onSaved: () => void;
@@ -34,7 +34,8 @@ export function ManagerOrderCorrection({ orderId, session, onCancel, onSaved }: 
       const parsed = ManagerOrderCorrectionContextSchema.parse(body);
       setContext(parsed);
       setDraft(Object.fromEntries(parsed.items.map((line, index) => [
-        `${line.itemId}:${index}`, { include: true, quantity: line.quantity, specialInstructions: line.specialInstructions, takeaway: line.takeaway },
+        `${line.itemId}:${index}`, { include: true, quantity: line.quantity, specialInstructions: line.specialInstructions,
+          takeaway: line.takeaway, optionChoiceIds: line.optionChoices.map(({ id }) => id) },
       ])));
       setConfirmed(false); setNotice(""); retry.current = null;
     } catch (cause) { setError(cause instanceof Error ? cause.message : "โหลดรายการสำหรับแก้ไขไม่ได้"); }
@@ -51,14 +52,18 @@ export function ManagerOrderCorrection({ orderId, session, onCancel, onSaved }: 
     const value = draft[key];
     return value?.include ? [{ ...line, key, ...value }] : [];
   }) ?? [];
-  const previewSatang = activeLines.reduce((sum, line) => sum + line.unitPriceSatang * line.quantity, 0);
+  const previewSatang = activeLines.reduce((sum, line) => {
+    const basePrice = line.unitPriceSatang - line.optionChoices.reduce((amount, choice) => amount + choice.addPriceSatang, 0);
+    const selectedPrice = line.optionChoices.reduce((amount, choice) => amount + (line.optionChoiceIds.includes(choice.id) ? choice.addPriceSatang : 0), 0);
+    return sum + (basePrice + selectedPrice) * line.quantity;
+  }, 0);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!context || !reason.trim() || !confirmed || !activeLines.length || !Number.isSafeInteger(previewSatang)) return;
     const body = {
       expectedRevision: context.revision,
-      items: activeLines.map(({ itemId, quantity, specialInstructions, takeaway }) => ({ itemId, quantity, specialInstructions, takeaway })),
+      items: activeLines.map(({ itemId, quantity, specialInstructions, takeaway, optionChoiceIds }) => ({ itemId, quantity, specialInstructions, takeaway, optionChoiceIds })),
       reason: reason.trim(),
     };
     const fingerprint = JSON.stringify(body);
@@ -94,7 +99,8 @@ export function ManagerOrderCorrection({ orderId, session, onCancel, onSaved }: 
         <legend>รายการที่ยังมีผลในคำสั่งนี้</legend>
         {context.items.map((line, index) => {
           const key = `${line.itemId}:${index}`;
-          const value = draft[key] ?? { include: true, quantity: line.quantity, specialInstructions: line.specialInstructions, takeaway: line.takeaway };
+          const value = draft[key] ?? { include: true, quantity: line.quantity, specialInstructions: line.specialInstructions,
+            takeaway: line.takeaway, optionChoiceIds: line.optionChoices.map(({ id }) => id) };
           return <div className="staff-order-correction__line" key={key}>
             <label><input type="checkbox" checked={value.include} onChange={(event) => setDraft((current) => ({ ...current, [key]: { ...value, include: event.target.checked } }))} />
               <span><b>{line.name}</b><small>{line.status} · เดิม {formatBaht(line.lineTotalSatang)}</small></span></label>
@@ -102,6 +108,9 @@ export function ManagerOrderCorrection({ orderId, session, onCancel, onSaved }: 
               onChange={(event) => setDraft((current) => ({ ...current, [key]: { ...value, quantity: Number(event.target.value) } }))} /></label>
             <label>คำขอ<textarea rows={2} maxLength={300} disabled={!value.include} value={value.specialInstructions}
               onChange={(event) => setDraft((current) => ({ ...current, [key]: { ...value, specialInstructions: event.target.value } }))} /></label>
+            {line.optionChoices.map((choice) => <label key={choice.id}><input type="checkbox" disabled={!value.include} checked={value.optionChoiceIds.includes(choice.id)}
+              onChange={(event) => setDraft((current) => ({ ...current, [key]: { ...value, optionChoiceIds: event.target.checked ? [...value.optionChoiceIds, choice.id] : value.optionChoiceIds.filter((id) => id !== choice.id) } }))} />
+              {choice.name} · เพิ่ม {formatBaht(choice.addPriceSatang)}</label>)}
             <label><input type="checkbox" disabled={!value.include} checked={value.takeaway} onChange={(event) => setDraft((current) => ({ ...current, [key]: { ...value, takeaway: event.target.checked } }))} /> นำกลับ</label>
           </div>;
         })}
