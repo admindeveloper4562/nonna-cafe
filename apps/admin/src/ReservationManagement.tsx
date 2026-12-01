@@ -341,6 +341,7 @@ function NotificationPanel({ session }: { session: AdminSession }) {
   const [error, setError] = useState("");
   const [rmsError, setRmsError] = useState("");
   const [notice, setNotice] = useState("");
+  const [rmsNotice, setRmsNotice] = useState("");
   const canProcess = session.capabilities.includes("notifications:write") || session.capabilities.includes("*");
   const canManageRms = (session.user.role === "owner" || session.user.role === "manager")
     && (session.capabilities.includes("rms:notifications:manage") || session.capabilities.includes("*"));
@@ -391,10 +392,10 @@ function NotificationPanel({ session }: { session: AdminSession }) {
     finally { setRmsLoading(false); }
   }
   async function processRms(item: RmsNotificationQueue["items"][number], outcome: "delivered" | "transient_failure") {
-    setRmsBusyId(item.id); setRmsError(""); setNotice("");
+    setRmsBusyId(item.id); setRmsError(""); setRmsNotice("");
     try {
       await processRmsNotification(item.id, item.revision, outcome, session.csrfToken, crypto.randomUUID());
-      setNotice(outcome === "delivered" ? "บันทึกผลส่งสังเคราะห์แล้ว" : "บันทึกผลขัดข้องสังเคราะห์แล้ว");
+      setRmsNotice(outcome === "delivered" ? "บันทึกผลส่งสังเคราะห์แล้ว" : "บันทึกผลขัดข้องสังเคราะห์แล้ว");
       await refreshRms();
     } catch { setRmsError("ประมวลผลคิวไม่ได้ รายการอาจเปลี่ยนหรือถึงจำนวนครั้งสูงสุดแล้ว"); }
     finally { setRmsBusyId(""); }
@@ -414,6 +415,7 @@ function NotificationPanel({ session }: { session: AdminSession }) {
     <header><div><p className="admin-kicker">LINE · SYNTHETIC OUTBOX</p><h2 id="admin-rms-notifications-title">คิวแจ้งเตือนการชำระเงิน</h2></div><button type="button" className="admin-secondary-button" onClick={() => void refreshRms()} disabled={rmsLoading}>โหลดใหม่</button></header>
     <p className="admin-form-warning">แสดงเฉพาะเลขอ้างอิงบิลและสถานะ · การส่ง LINE จริงปิดอยู่ · ผลสังเคราะห์ไม่เปลี่ยนสถานะการชำระเงิน</p>
     {rmsError && <p className="admin-alert" role="alert">{rmsError}</p>}
+    {rmsNotice && <p className="admin-success" role="status">{rmsNotice}</p>}
     {rmsLoading ? <p className="admin-inline-loading" role="status">กำลังโหลดคิวการชำระเงิน…</p> : rmsQueue && <div className="admin-notification-list admin-rms-notification-list">
       {rmsQueue.items.map((item) => <article key={item.id} data-rms-notification-id={item.id}>
         <div><strong>{item.billReference} · {item.eventType}</strong><small>{item.state} · attempts {item.attempts}/{item.maxAttempts}{item.errorCode ? ` · ${item.errorCode}` : ""}</small></div>

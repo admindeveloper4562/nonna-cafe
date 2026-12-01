@@ -112,6 +112,7 @@ test("receptionist uploads private transfer evidence and manager reviews then ve
   await expect(paymentOutbox).not.toContainText(setup.transactionReference);
   await verifiedNotification.getByRole("button", { name: "จำลองส่งสำเร็จ" }).click();
   await expect(verifiedNotification).toContainText("delivered");
+  await expect(paymentOutbox.getByRole("status")).toContainText("บันทึกผลส่งสังเคราะห์แล้ว");
   const afterNotification = await page.evaluate(async (billId) => {
     const response = await fetch(`/api/v1/staff/billing/${billId}`);
     return { status: response.status, body: await response.json() as { bill: { status: string } } };
