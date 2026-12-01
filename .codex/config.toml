@@ -1,0 +1,11 @@
+[mcp_servers.context_mode]
+command = "bash"
+args = ["scripts/run-ai-mcp.sh", "context-mode"]
+startup_timeout_sec = 30
+tool_timeout_sec = 60
+
+[mcp_servers.serena]
+command = "bash"
+args = ["scripts/run-ai-mcp.sh", "serena"]
+startup_timeout_sec = 90
+tool_timeout_sec = 120
