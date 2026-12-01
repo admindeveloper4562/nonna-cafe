@@ -2828,12 +2828,13 @@
       "targetMilestone": "0.16.0",
       "evidence": [
         "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: persisted service-day open/close remains partial; npm run check passed with the restaurant-day integration workflow. No staging or production service day was modified.",
-        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed."
+        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed.",
+        "2026-12-01: Focused service-days Chromium regression seeds an open synthetic day with the prior Bangkok business date, keeps it active through a later-date verified payment, asserts the payment event remains on that day with exact UTC verified_at, and verifies unresolved reconciliation blocks close before the existing reconciliation/close path completes. 1 Playwright test passed in 48.3s; targeted ESLint and diff check passed. Exact hosted checks pending."
       ],
       "verification": {
-        "implementation": "partial",
+        "implementation": "passed",
         "local": "passed",
-        "ci": "passed",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       }
