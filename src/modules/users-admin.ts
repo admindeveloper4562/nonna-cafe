@@ -27,8 +27,12 @@ usersAdminApi.patch("/admin/users/:id", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a supported role and account state.", 422);
   const id = context.req.param("id");
   const { expectedRevision, role, status } = parsed.data;
-  const employeeIdentity = await context.env.DB!.prepare(`SELECT employee.classification FROM employee_records employee
-    WHERE employee.user_id = ? LIMIT 1`).bind(id).first<{ classification: string }>();
+  const current = await context.env.DB!.prepare(`SELECT user.role, user.status, employee.classification
+    FROM users user LEFT JOIN employee_records employee ON employee.user_id = user.id
+    WHERE user.id = ? AND user.auth_provider = 'development' LIMIT 1`)
+    .bind(id).first<{ role: string; status: string; classification: string | null }>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The development account was not found.", 404);
+  const employeeIdentity = current.classification ? { classification: current.classification } : null;
   if (employeeIdentity) {
     const expectedRole = employeeIdentity.classification === "M" ? "manager"
       : employeeIdentity.classification === "O" ? "owner" : "staff";
@@ -45,13 +49,14 @@ usersAdminApi.patch("/admin/users/:id", async (context) => {
               AND other.role = 'owner' AND other.status = 'active'))`)
         .bind(role, status, now, id, expectedRevision, role, status),
       context.env.DB!.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
-        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND revision = ? AND status <> 'active')`)
-        .bind(now, id, id, expectedRevision + 1),
+        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND revision = ? AND (status <> 'active' OR role <> ?))`)
+        .bind(now, id, id, expectedRevision + 1, current.role),
       context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
         SELECT ?, ?, 'user.development-account.updated', 'user', ?, ?, ?, ? WHERE EXISTS
           (SELECT 1 FROM users WHERE id = ? AND revision = ? AND role = ? AND status = ? AND auth_provider = 'development')`)
         .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
-          JSON.stringify({ role, status, revision: expectedRevision + 1 }), id, expectedRevision + 1, role, status),
+          JSON.stringify({ previousRole: current.role, role, previousStatus: current.status, status, revision: expectedRevision + 1 }),
+          id, expectedRevision + 1, role, status),
     ]);
   } catch { return apiFailure(context, "CONFLICT", "The account changed or the last active owner must remain enabled.", 409); }
   if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The account changed or the last active owner must remain enabled.", 409);
