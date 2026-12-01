@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.50
+Document version: 0.2.51
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #18 integration and PR #19 RMS follow-up — 2026-12-01
+
+- PR #18 exact candidate `d53adae79d26b3c52401208a53c92f921c331d8d` passed engineering run `46652554176` and frozen-spec run `46652553809`, then merged at `d77a4910775a8e101cac3ff24d711f985d7b7d98` with an identical tree. Staging run `46653897146` applied migrations 0056–0058 and passed health 200/application-route 404 smoke; production was untouched.
+- PR #19 draft (`feature/RMS-employee-lifecycle`) adds lifecycle/revocation acceptance and iPad landscape coverage, fixes payment-reference matching and existing-bill race guards, and restores persisted deposit-policy terms in the owner UI. Local focused unit, Chromium E2E, lint and TypeScript checks passed. Full remote qualification is pending; no migration is added.
+- Registry remains 98 tasks: 72 complete, 25 in progress, 1 not started. RMS milestones and application 0.1.0 remain unqualified/unreleased. Next work is the remaining central iPad CMS/readiness acceptance.
 
 ### PR #17 integration, optimized CI, and RMS photo slice — 2026-12-01
 
