@@ -53,6 +53,11 @@ test("configuration readiness reflects employee and permission records without e
   await expect(page.getByRole("heading", { name: "สถานะการตั้งค่า 15 หมวด" })).toBeVisible();
   await expect(page.getByText("อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย")).toBeVisible();
   await expect(page.getByText("แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล")).toBeVisible();
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const landscapeSettingsLink = page.getByRole("navigation", { name: "เมนูจัดการ" }).getByRole("button", { name: "Settings" });
+  await expect(landscapeSettingsLink).toBeVisible();
+  await expect(landscapeSettingsLink).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test("restaurant settings stay versioned, truthful and development-only", async ({ page }) => {
