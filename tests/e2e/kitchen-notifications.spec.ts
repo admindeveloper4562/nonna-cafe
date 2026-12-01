@@ -78,6 +78,14 @@ test("food queue refresh announces newly arrived synthetic orders and sound stay
   const queue = await call(api, origin, "/api/v1/staff/kitchen/orders", 200);
   expect((queue.items as Array<{ orderId: string }>).some((item) => item.orderId === order.id)).toBe(true);
 
+  const receptionistApi = await request.newContext();
+  try {
+    await call(receptionistApi, origin, "/api/v1/auth/dev/session", 201, "POST", { userId: "dev-staff" });
+    await call(receptionistApi, origin, "/api/v1/admin/kitchen/issues", 403);
+  } finally {
+    await receptionistApi.dispose();
+  }
+
   const managerApi = await request.newContext();
   try {
     const manager = await call(managerApi, origin, "/api/v1/auth/dev/session", 201, "POST", { userId: "dev-manager" });
