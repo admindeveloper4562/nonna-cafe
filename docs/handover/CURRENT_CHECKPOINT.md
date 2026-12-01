@@ -8,7 +8,7 @@ Updated: 2026-12-01
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
 - Canonical branch: `develop` at `82823411a76715479585d046798c0939e078be8f`; PRs #1–#17 are integrated. Application version 0.1.0 remains unreleased; effective specification 0.2.0 is immutable.
 - AI toolkit PR #17 exact head `8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981` passed engineering `46584254396` and frozen-spec `46584254378`; merge commit `82823411…` passed health-only staging workflow `46642355680`.
-- Current RMS PR #18 is a draft from `feature/RMS-acceptance-gap-batch`; its implementation commit is `be353d19a2dcb811cbf32521a918c6dc5ddc306c`, based on the latest `develop`. It preserves the earlier branch commits and adds employee profile photos through migration 0058. Exact full candidate qualification is pending.
+- Current RMS PR #18 is open from `feature/RMS-acceptance-gap-batch`; its implementation commit is `be353d19a2dcb811cbf32521a918c6dc5ddc306c`, based on the latest `develop`. It preserves the earlier branch commits and adds employee profile photos through migration 0058. Exact full candidate qualification is pending before integration.
 
 ## Evidence and boundaries
 
