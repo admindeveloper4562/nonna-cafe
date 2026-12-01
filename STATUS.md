@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.63
+Document version: 0.2.64
 Updated: 2026-12-01
 
 Application version: 0.1.0 (unreleased)
@@ -12,7 +12,7 @@ Current target: final 0.18.0 engineering candidate; not qualified
 - Canonical `develop`: `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f`; PRs #1–#27 are merged. PR #27 head `47267f450a9a19375bcea640fc8a3a887e1dd78d` passed engineering run `46723308501` and frozen-spec run `46723308471`. The merge commit's parents are base `877377b93757d8ef5472aab36126d7889d7b2cbf` and candidate head; tree `0c5a117dee9dd1a88b31bb90cfd4bfae7063ef2d` matches the qualified tree.
 - Staging run `46725335699` passed exact PR provenance and the existing smoke workflow. The stable Preview `https://staging-nonna.admin-developer4562.workers.dev` remains health-only (`/healthz` 200, application routes 404). Migration 0060 is applied to staging; production is untouched.
 - PR #26 employee session revocation passed engineering run `46725387066` and frozen-spec run `46725387360`; its merge `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f` has the exact candidate tree. Staging run `46728058671` passed the health-only smoke; no migration was added.
-- ORDER-001, ORDER-002 and EVT-001 are implemented, exact-CI verified and integrated. ORDER-002 fixes the D1 trigger change-count issue by checking `RETURNING id`. QR-001/DINE-001/SERV-001 follow-up coverage is on `feature/QR-001-state-matrix`; the guest-to-staff service-request UI test passed locally (1/1, 45.4s) with targeted ESLint. The branch needs current develop plus exact remote qualification.
+- ORDER-001, ORDER-002 and EVT-001 are implemented, exact-CI verified and integrated. ORDER-002 fixes the D1 trigger change-count issue by checking `RETURNING id`. QR-001/DINE-001/SERV-001 follow-up coverage is on `feature/QR-001-state-matrix`; the guest-to-staff service-request UI test passed locally (1/1, 45.4s) with targeted ESLint. The branch now merges current develop in candidate merge `08e2a46`; publish a ready PR and require exact remote qualification.
 
 ## Task inventory and remaining gaps
 

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.61",
+  "registryVersion": "0.2.62",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -2993,7 +2993,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is dca47d9acad7b8203bd00f8708d9b4d2f6794d8f after PR #26. Exact engineering/frozen checks and post-merge health-only staging passed. The published QR-001/DINE-001/SERV-001 branch now includes the passing focused service UI journey but needs current develop and exact remote qualification. Production is untouched.",
+  "candidateStatus": "Canonical develop is dca47d9acad7b8203bd00f8708d9b4d2f6794d8f after PR #26. The QR-001/DINE-001/SERV-001 branch now merges that develop state in candidate merge 08e2a46 and contains the focused locally passing tests. Exact remote qualification is pending a ready PR. Production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3828,7 +3828,7 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.63",
+  "version": "0.2.64",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
@@ -3839,7 +3839,7 @@
     "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify the exact PR head/base/tree; run staging only through the guarded health-only workflow; never use unqualified migration or production resources",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #26 integrated at develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f with exact matching qualified tree; QR/DINE/SERV candidate remains to be updated and qualified.",
+    "pullRequest": "PR #26 integrated at develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f with exact matching qualified tree. QR/DINE/SERV candidate merge 08e2a46 includes that develop state; ready PR and exact qualification are pending.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
@@ -4007,8 +4007,8 @@
     "taskId": "QR-001",
     "title": "Qualify the combined QR, dining-session and service-request candidate",
     "acceptanceNotes": [
-      "Merge current develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f into feature/QR-001-state-matrix without rewriting history.",
-      "The SERV focused Chromium UI/API journey passed locally (1/1, 45.4s); verify the latest branch state, merge current develop, publish and require exact engineering/frozen checks for QR-001/DINE-001/SERV-001.",
+      "Current develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f is merged into feature/QR-001-state-matrix by candidate merge 08e2a46; push the refreshed branch and open a ready PR.",
+      "The SERV focused Chromium UI/API journey passed locally (1/1, 45.4s), as did the QR forbidden-state and DINE order-identity cases; require exact engineering/frozen checks on the refreshed candidate.",
       "Continue remaining RMS acceptance after this coherent candidate; keep the reserved-table assignment gap explicit until the appropriate temporal workflow is implemented.",
       "Keep Preview health-only and preserve owner/legal, physical iPad, privileged MFA, independent security, provider recovery and production gates."
     ]
@@ -4034,7 +4034,7 @@
     "exactHeadEngineeringRun": 46725387066,
     "exactHeadFrozenSpecRun": 46725387360,
     "postMergeStagingRun": 46728058671,
-    "taskRegistryVersion": "0.2.61",
+    "taskRegistryVersion": "0.2.62",
     "taskCounts": {
       "total": 98,
       "complete": 75,
@@ -4067,12 +4067,12 @@
   "activeCandidateEvidence": {
     "pr": null,
     "url": null,
-    "state": "published QR/DINE/SERV feature branch; not yet updated against latest develop or opened as a PR",
-    "base": "877377b93757d8ef5472aab36126d7889d7b2cbf",
-    "sourceCommit": "309bb32ae29d89de7ca6b619d046fe96a568ece7",
+    "state": "feature/QR-001-state-matrix has merged current develop dca47d9 into candidate merge 08e2a46; PR not open yet; exact remote qualification pending",
+    "base": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
+    "sourceCommit": "08e2a46",
     "headRef": "feature/QR-001-state-matrix",
     "baseRef": "develop",
-    "qualification": "Focused local QR/DINE checks passed earlier. The new SERV-001 Chromium UI/API journey passed 1/1 in 45.4s with targeted ESLint. Exact hosted checks are required after latest develop is merged.",
+    "qualification": "Focused QR-001, DINE-001 and SERV-001 checks passed on the feature source before the latest develop merge. The branch now includes PR #27/#26 integrations. Open a ready PR and require exact engineering and frozen-spec checks.",
     "scope": "QR forbidden-state behavior, old-session isolation, preservation of order ID across a whole-group move, and service request guest/staff lifecycle.",
     "migrations": {
       "develop": "0001–0060",
@@ -4080,17 +4080,17 @@
       "remoteApplied": "staging through 0060; production untouched"
     },
     "stagingBoundary": "health-only; application routes return 404.",
-    "focusedLocal": "The forbidden-state matrix and old-session isolation passed focused local runs; DINE order identity across whole-group move passed; SERV lifecycle passed focused Chromium 1/1 in 45.4s. Eight SQLite unit cases and targeted lint/typecheck were previously verified."
+    "focusedLocal": "QR forbidden-state matrix and prior-session isolation passed focused Chromium and eight SQLite unit cases; DINE order identity across whole-group move passed focused Chromium; SERV guest/staff journey passed focused Chromium 1/1 in 45.4s. Targeted lint/typecheck passed before merge; no full qualification was repeated."
   },
   "parallelCandidateEvidence": {
     "pr": null,
     "url": null,
-    "state": "same published QR/DINE/SERV feature branch; focused service UI journey now passes locally; latest develop merge and remote qualification remain.",
-    "base": "877377b93757d8ef5472aab36126d7889d7b2cbf",
-    "sourceCommit": "309bb32ae29d89de7ca6b619d046fe96a568ece7",
+    "state": "candidate merged with current develop; ready PR opening and exact qualification pending.",
+    "base": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
+    "sourceCommit": "08e2a46",
     "headRef": "feature/QR-001-state-matrix",
     "baseRef": "develop",
-    "focusedLocal": "SERV focused Chromium E2E passed 1/1 in 45.4s after final account sequencing fix; targeted ESLint passed. QR forbidden-state and prior-session isolation plus DINE order identity evidence are recorded above; exact hosted CI pending.",
+    "focusedLocal": "Focused QR/DINE/SERV tests passed before the base merge; full engineering/frozen checks are pending for the exact updated branch.",
     "scope": "QR-001, DINE-001 and SERV-001 integration coverage."
   }
 }

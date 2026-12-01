@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.63
+Document version: 0.2.64
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -39,7 +39,7 @@ PR #27 completes ORDER-001 and ORDER-002 and verifies EVT-001: the customer edit
 
 PR #26 (RMS-01 employee session revocation) passed exact engineering run `46725387066` and frozen-spec run `46725387360`, merged as `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f` with a matching candidate tree, then passed health-only staging run `46728058671`. No migration was added.
 
-QR-001's forbidden-state matrix and DINE-001's order identity across whole-session moves are on `feature/QR-001-state-matrix`. Focused Chromium E2Es, eight SQLite unit tests, targeted lint and typecheck passed locally. A SERV-001 extension exercises plates, utensils and included packaging in the staff UI. The focused Chromium scenario passed 1/1 in 45.4s after the account sequencing fixes; targeted ESLint passed. Exact hosted qualification is pending after the branch merges current develop. The branch needs latest develop and exact hosted checks before integration. The reserved-table assignment lifecycle remains an actual TABLE-001 gap; do not claim it complete without an approved operational flow.
+QR-001's forbidden-state matrix and DINE-001's order identity across whole-session moves are on `feature/QR-001-state-matrix`. Focused Chromium E2Es, eight SQLite unit tests, targeted lint and typecheck passed locally. A SERV-001 extension exercises plates, utensils and included packaging in the staff UI. The focused Chromium scenario passed 1/1 in 45.4s after the account sequencing fixes; targeted ESLint passed. Exact hosted qualification is pending after the branch merges current develop. The branch now merges current develop in candidate merge `08e2a46`; push it, open a ready PR and require exact hosted checks before integration. The reserved-table assignment lifecycle remains an actual TABLE-001 gap; do not claim it complete without an approved operational flow.
 
 Existing service-request, private-event, payment-evidence, kitchen, LINE, billing and reconciliation modules are present; stale absence claims are being reconciled against exact acceptance evidence. RMS-01, CFG-001/CFG-002 and remaining operational, financial and privacy criteria remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):

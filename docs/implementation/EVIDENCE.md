@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.63
+Document version: 0.2.64
 Updated: 2026-12-01
 
 ## 2026-12-01 — PR #23 integrated; ORDER-001 options candidate
@@ -461,3 +461,10 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 
 - `tests/e2e/restaurant-day.integration.spec.ts` now follows the published owner settings workflow to exercise an included packaging policy after first verifying the menu-priced service-item path. Guest requests cover assistance, plates, utensils, included ice, included packaging and a bill; the receptionist acknowledges/completes plates, utensils and packaging in the staff UI, while existing API assertions cover ice, assistance and bill status.
 - Focused Chromium run passed `1/1` in `45.4s` after correcting the synthetic owner/receptionist session ordering; targeted ESLint passed. No business setting or real menu fact was added. Exact hosted candidate qualification remains pending after merging current develop.
+
+
+## 2026-12-01 — QR/DINE/SERV candidate refreshed against develop
+
+- `feature/QR-001-state-matrix` now includes latest develop `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f` by merge commit `08e2a46`; history is preserved. It includes the QR forbidden-state matrix and old-session isolation, the DINE assertion that a whole-session move retains its order ID, and the SERV configured guest-to-staff request lifecycle.
+- Focused local evidence: QR forbidden-state Chromium cases and eight SQLite unit cases passed; the DINE order-identity Chromium test passed; the SERV integration Chromium test passed 1/1 in 45.4 seconds. Targeted lint, TypeScript and the immutable specification verifier passed on this task's local changes. The exact updated candidate has not yet run hosted engineering/frozen checks.
+- No source implementation change or migration was added in this acceptance-coverage slice. Staging remains through 0060, health-only; production remains untouched.
