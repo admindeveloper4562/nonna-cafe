@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const ApiLocaleSchema = z.enum(["th-TH", "en"]);
 export type ApiLocale = z.infer<typeof ApiLocaleSchema>;
+export type MenuOptionChoice = z.infer<typeof MenuOptionChoiceSchema>;
+export type PublicMenuOptionChoice = z.infer<typeof PublicMenuOptionChoiceSchema>;
 
 export const PublicMenuQuerySchema = z.object({
   locale: ApiLocaleSchema.default("th-TH"),
@@ -19,6 +21,25 @@ export const PublicMenuCategorySchema = z.object({
   sortOrder: z.number().int(),
 });
 
+export const MenuOptionChoiceSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(40),
+  nameTh: z.string().trim().min(1).max(100),
+  nameEn: z.string().trim().min(1).max(100),
+  addPriceSatang: z.number().int().min(0).max(99_999_999),
+}).strict();
+
+export const MenuOptionChoicesSchema = z.array(MenuOptionChoiceSchema).max(12).superRefine((choices, context) => {
+  if (new Set(choices.map(({ id }) => id)).size !== choices.length) {
+    context.addIssue({ code: "custom", message: "Menu option IDs must be unique." });
+  }
+});
+
+export const PublicMenuOptionChoiceSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(100),
+  addPriceSatang: z.number().int().nonnegative(),
+}).strict();
+
 export const PublicMenuItemSchema = z.object({
   id: z.string().min(1),
   slug: z.string().min(1),
@@ -27,6 +48,7 @@ export const PublicMenuItemSchema = z.object({
   description: z.string(),
   allergenNote: z.string().nullable(),
   priceSatang: z.number().int().nonnegative(),
+  optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]),
   currency: z.literal("THB"),
   orderable: z.boolean(),
   available: z.boolean(),

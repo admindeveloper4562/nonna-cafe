@@ -87,6 +87,7 @@ export function FoodFulfillment({ session }: { session: AdminSession }) {
         return <article className="staff-kitchen__card" data-item-id={item.id} key={item.id}>
           <header><div><p className="staff-eyebrow">{item.tableDisplay} · {item.zoneNames || "ไม่ระบุโซน"}</p><h2>{item.itemName}</h2></div><span className="staff-kitchen__status staff-kitchen__status--ready">พร้อมนำส่ง</span></header>
           <p className="staff-kitchen__quantity">× {item.quantity}{item.takeaway ? " · นำกลับ" : ""}</p>
+          {item.optionChoices.length > 0 && <p className="staff-kitchen__instructions"><b>ตัวเลือก</b><br />{item.optionChoices.map((choice) => choice.name).join(", ")}</p>}
           {item.specialInstructions && <p className="staff-kitchen__instructions"><b>คำแนะนำ</b><br />{item.specialInstructions}</p>}
           <p className="staff-kitchen__time">รับจากครัว {item.pickedUpQuantity}/{item.quantity} · ส่งแล้ว {item.deliveredQuantity}/{item.quantity}</p>
           <label className="staff-fulfillment-quantity">จำนวน
