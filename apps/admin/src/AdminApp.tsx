@@ -441,6 +441,7 @@ function MenuManagement({ session }: { session: AdminSession }) {
     available: selected.available,
     soldOut: selected.soldOut,
     imageId: selected.imageId ?? "",
+    optionChoices: selected.optionChoices.map(({ addPriceSatang, ...choice }) => ({ ...choice, addPrice: (addPriceSatang / 100).toFixed(2) })),
     translations: selected.translations.map((translation) => ({ ...translation, allergenNote: translation.allergenNote ?? "" })),
   } : blankDraft(data?.categories[0]?.id ?? "");
   const [draftEdit, setDraftEdit] = useState<{ key: string; value: typeof initialDraft } | null>(null);
@@ -473,7 +474,9 @@ function MenuManagement({ session }: { session: AdminSession }) {
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
-    const payload = { ...draft, imageId: draft.imageId || null, translations: draft.translations.map((translation) => ({ ...translation, allergenNote: translation.allergenNote || null })) };
+    const payload = { ...draft, imageId: draft.imageId || null,
+      optionChoices: draft.optionChoices.map(({ addPrice, ...choice }) => ({ ...choice, addPriceSatang: priceToSatang(addPrice) })),
+      translations: draft.translations.map((translation) => ({ ...translation, allergenNote: translation.allergenNote || null })) };
     try {
       if (selected) {
         const result = await editAdminMenuItem(selected.id, { ...payload, expectedRevision: selected.revision }, session.csrfToken);
@@ -550,6 +553,22 @@ function MenuManagement({ session }: { session: AdminSession }) {
               <label><input type="checkbox" checked={draft.available} onChange={(event) => setDraft({ ...draft, available: event.target.checked })} /> พร้อมจำหน่าย</label>
               <label><input type="checkbox" checked={draft.soldOut} onChange={(event) => setDraft({ ...draft, soldOut: event.target.checked })} /> หมดชั่วคราว</label>
             </div>
+            <fieldset className="admin-locale-fieldset">
+              <legend>ตัวเลือกเพิ่มเติม · เว้นว่างหากไม่มี</legend>
+              <p>เพิ่มเฉพาะตัวเลือกและราคาที่ร้านยืนยันแล้ว ลูกค้าสามารถเลือกหลายรายการได้</p>
+              {draft.optionChoices.map((choice, index) => <div className="admin-form-grid" key={index}>
+                <label><span>รหัสตัวเลือก</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={40} value={choice.id}
+                  onChange={(event) => setDraft({ ...draft, optionChoices: draft.optionChoices.map((item, slot) => slot === index ? { ...item, id: event.target.value } : item) })} /></label>
+                <label><span>ชื่อภาษาไทย</span><input required maxLength={100} value={choice.nameTh}
+                  onChange={(event) => setDraft({ ...draft, optionChoices: draft.optionChoices.map((item, slot) => slot === index ? { ...item, nameTh: event.target.value } : item) })} /></label>
+                <label><span>English label</span><input required maxLength={100} value={choice.nameEn}
+                  onChange={(event) => setDraft({ ...draft, optionChoices: draft.optionChoices.map((item, slot) => slot === index ? { ...item, nameEn: event.target.value } : item) })} /></label>
+                <label><span>ราคาเพิ่ม THB</span><input required inputMode="decimal" pattern="(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?" value={choice.addPrice}
+                  onChange={(event) => setDraft({ ...draft, optionChoices: draft.optionChoices.map((item, slot) => slot === index ? { ...item, addPrice: event.target.value } : item) })} /></label>
+                <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => setDraft({ ...draft, optionChoices: draft.optionChoices.filter((_, slot) => slot !== index) })}>นำตัวเลือกออก</button>
+              </div>)}
+              {draft.optionChoices.length < 12 && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => setDraft({ ...draft, optionChoices: [...draft.optionChoices, { id: "", nameTh: "", nameEn: "", addPrice: "" }] })}>＋ เพิ่มตัวเลือก</button>}
+            </fieldset>
             {draft.translations.map((translation, index) => (
               <fieldset className="admin-locale-fieldset" key={translation.locale}>
                 <legend>{translation.locale === "th-TH" ? "ภาษาไทย · ต้นฉบับ" : "English"}</legend>
@@ -945,6 +964,13 @@ function selectableMedia(asset: AdminMediaResponse["assets"][number]) {
 
 const roleName: Record<AdminSession["user"]["role"], string> = { owner: "เจ้าของ · สังเคราะห์", manager: "ผู้จัดการ · สังเคราะห์", marketing: "การตลาด · สังเคราะห์", staff: "พนักงาน · สังเคราะห์" };
 
+type MenuOptionDraft = { id: string; nameTh: string; nameEn: string; addPrice: string };
+
+function priceToSatang(value: string) {
+  const [baht, fraction = ""] = value.split(".");
+  return Number(baht) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
 function blankDraft(categoryId = "") {
   return {
     slug: "",
@@ -954,6 +980,7 @@ function blankDraft(categoryId = "") {
     available: true,
     soldOut: false,
     imageId: "",
+    optionChoices: [] as MenuOptionDraft[],
     translations: [
       { locale: "th-TH" as const, name: "", description: "", allergenNote: "" },
       { locale: "en" as const, name: "", description: "", allergenNote: "" },

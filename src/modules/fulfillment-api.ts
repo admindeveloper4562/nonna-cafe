@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { FulfillmentActionInputSchema, FulfillmentActionResultSchema, FulfillmentQueueSchema } from "../../packages/contracts/src";
+import { FulfillmentActionInputSchema, FulfillmentActionResultSchema, FulfillmentQueueSchema, MenuOptionChoicesSchema } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestEnvironment } from "./auth";
 import { aggregateOrderStatus } from "./order-state";
 import { readBoundedJsonBody } from "./request-body";
@@ -12,7 +12,8 @@ fulfillmentApi.get("/staff/fulfillment/orders", async (context) => {
   context.header("Cache-Control", "no-store");
   try {
     const rows = await access.db.prepare(`SELECT item.id, item.item_name_snapshot AS itemName, item.quantity,
-        item.special_instructions AS specialInstructions, item.takeaway, item.status,
+        item.special_instructions AS specialInstructions, item.takeaway, item.option_snapshot_json AS optionSnapshotJson,
+        item.locale AS locale, item.status,
         state.picked_up_quantity AS pickedUpQuantity, state.delivered_quantity AS deliveredQuantity,
         state.revision, item.created_at AS createdAt,
         COALESCE((SELECT group_concat(table_row.display_id, ' + ') FROM table_allocations allocation
@@ -36,7 +37,10 @@ fulfillmentApi.get("/staff/fulfillment/orders", async (context) => {
             AND allocation.operation_id = session.last_operation_id AND table_row.operational_status NOT IN ('occupied', 'paying', 'paid'))
       ORDER BY item.created_at, item.id LIMIT 200`).all<FulfillmentRow>();
     return context.json(FulfillmentQueueSchema.parse({
-      items: rows.results.map((row) => ({ ...row, takeaway: Boolean(row.takeaway) })), synthetic: true,
+      items: rows.results.map(({ optionSnapshotJson, locale, ...row }) => ({ ...row, takeaway: Boolean(row.takeaway),
+        optionChoices: MenuOptionChoicesSchema.parse(JSON.parse(optionSnapshotJson)).map(({ id, nameTh, nameEn, addPriceSatang }) => ({
+          id, name: locale === "th-TH" ? nameTh : nameEn, addPriceSatang,
+        })) })), synthetic: true,
     }));
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The local fulfillment queue is unavailable.", 503);
@@ -130,7 +134,8 @@ fulfillmentApi.post("/staff/fulfillment/items/:id/action", async (context) => {
 
 type Access = { db: D1Database; actor: NonNullable<Awaited<ReturnType<typeof getActor>>> };
 type FulfillmentRow = {
-  id: string; itemName: string; quantity: number; specialInstructions: string; takeaway: number; tableDisplay: string;
+  id: string; itemName: string; quantity: number; specialInstructions: string; takeaway: number;
+  optionSnapshotJson: string; locale: "th-TH" | "en"; tableDisplay: string;
   zoneNames: string; status: "ready" | "delivered"; pickedUpQuantity: number; deliveredQuantity: number; revision: number; createdAt: string;
 };
 type FulfillmentCurrent = {

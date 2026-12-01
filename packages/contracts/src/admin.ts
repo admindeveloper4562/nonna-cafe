@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ContentBlockSchema } from "./public";
+import { ContentBlockSchema, MenuOptionChoicesSchema } from "./public";
 
 export const AdminRoleSchema = z.enum(["owner", "manager", "marketing", "staff"]);
 
@@ -37,6 +37,7 @@ export const MenuItemDraftInputSchema = z.object({
   available: z.boolean(),
   soldOut: z.boolean(),
   imageId: z.string().min(1).max(100).nullable(),
+  optionChoices: MenuOptionChoicesSchema.default([]),
   translations: z.array(MenuTranslationInputSchema).length(2),
 }).superRefine((item, context) => {
   if (new Set(item.translations.map(({ locale }) => locale)).size !== 2) {
@@ -93,6 +94,7 @@ export const AdminMenuItemSchema = z.object({
   description: z.string(),
   allergenNote: z.string().nullable(),
   priceSatang: z.number().int().nonnegative(),
+  optionChoices: MenuOptionChoicesSchema.default([]),
   preparationStation: z.enum(["food", "beverage"]).nullable(),
   available: z.boolean(),
   soldOut: z.boolean(),

@@ -10,9 +10,9 @@ import { getGuestServiceRequests, ServiceRequestError, submitGuestServiceRequest
 import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 const photos = new Map(publicMediaAssets.map((asset) => [asset.id, asset]));
-type CartLine = { item: PublicMenuItem; quantity: number; specialInstructions: string; takeaway: boolean };
+type CartLine = { item: PublicMenuItem; quantity: number; specialInstructions: string; takeaway: boolean; optionChoiceIds: string[] };
 type GuestOrderSummary = GuestCurrentOrders["orders"][number];
-type OrderEditDraftLine = { itemId: string; name: string; quantity: number; specialInstructions: string; takeaway: boolean };
+type OrderEditDraftLine = { itemId: string; name: string; quantity: number; specialInstructions: string; takeaway: boolean; optionChoiceIds: string[] };
 
 export function OrderPage({ locator, locale }: { locator: string; locale: Locale }) {
   const thai = locale === "th";
@@ -71,7 +71,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     (!category || menu?.categories.find((candidate) => candidate.id === item.categoryId)?.slug === category)
     && `${item.name} ${item.description}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())), [menu, category, search]);
   const cartLines = Object.values(cart);
-  const totalSatang = cartLines.reduce((sum, line) => sum + line.item.priceSatang * line.quantity, 0);
+  const totalSatang = cartLines.reduce((sum, line) => sum + menuItemUnitPrice(line.item, line.optionChoiceIds) * line.quantity, 0);
   const changeCart = (update: (current: Record<string, CartLine>) => Record<string, CartLine>) => {
     pendingKey.current = null;
     setNotice(""); setError("");
@@ -83,7 +83,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     setBusy(true); setNotice(""); setError("");
     pendingKey.current ??= crypto.randomUUID();
     try {
-      const receipt = await submitGuestOrder({ locale: apiLocale, items: cartLines.map(({ item, quantity, specialInstructions, takeaway }) => ({ itemId: item.id, quantity, specialInstructions, takeaway })) }, pendingKey.current);
+      const receipt = await submitGuestOrder({ locale: apiLocale, items: cartLines.map(({ item, quantity, specialInstructions, takeaway, optionChoiceIds }) => ({ itemId: item.id, quantity, specialInstructions, takeaway, optionChoiceIds })) }, pendingKey.current);
       setCart({}); pendingKey.current = null;
       setNotice(thai ? `ส่งรายการแล้ว · ${receipt.lineCount} รายการ · ${formatPrice(receipt.totalSatang, locale)}` : `Order received · ${receipt.lineCount} items · ${formatPrice(receipt.totalSatang, locale)}`);
       setOrders(await getGuestCurrentOrders());
@@ -134,7 +134,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     if (!item.orderable || !item.available || item.soldOut) return;
     changeCart((current) => {
       const line = current[item.id];
-      if (!line) return { ...current, [item.id]: { item, quantity: 1, specialInstructions: "", takeaway: false } };
+      if (!line) return { ...current, [item.id]: { item, quantity: 1, specialInstructions: "", takeaway: false, optionChoiceIds: [] } };
       if (line.quantity >= 20) return current;
       return { ...current, [item.id]: { ...line, quantity: line.quantity + 1 } };
     });
@@ -172,7 +172,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     if (!order.canChange || busy) return;
     setEditingOrderId(order.orderId);
     setEditDraft(order.items.map((line) => ({ itemId: line.menuItemId, name: line.name, quantity: line.quantity,
-      specialInstructions: line.specialInstructions, takeaway: line.takeaway })));
+      specialInstructions: line.specialInstructions, takeaway: line.takeaway, optionChoiceIds: line.optionChoices.map(({ id }) => id) })));
     setNewEditItemId(""); setConfirmCancelOrderId(""); setNotice(""); setError("");
   }
 
@@ -183,7 +183,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
 
   async function saveOrderEdit(order: GuestOrderSummary) {
     if (busy || !order.canChange || editDraft.length === 0) return;
-    const items = editDraft.map(({ itemId, quantity, specialInstructions, takeaway }) => ({ itemId, quantity, specialInstructions, takeaway }));
+    const items = editDraft.map(({ itemId, quantity, specialInstructions, takeaway, optionChoiceIds }) => ({ itemId, quantity, specialInstructions, takeaway, optionChoiceIds }));
     const fingerprint = JSON.stringify({ operation: "edit", orderId: order.orderId, expectedRevision: order.revision, items });
     setBusy(true); setNotice(""); setError("");
     try {
@@ -254,9 +254,13 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
               {!item.available || item.soldOut ? <span className="guest-order__unavailable">{thai ? "หมดหรือไม่พร้อมจำหน่าย" : "Sold out or unavailable"}</span>
                 : !item.orderable ? <span className="guest-order__unavailable">{thai ? "ยังไม่ได้กำหนดจุดเตรียม" : "Preparation station not configured"}</span>
                   : line ? <div className="guest-order__quantity"><button type="button" aria-label={`${thai ? "ลดจำนวน" : "Decrease"} ${item.name}`} onClick={() => changeCart((current) => line.quantity === 1 ? Object.fromEntries(Object.entries(current).filter(([id]) => id !== item.id)) : { ...current, [item.id]: { ...line, quantity: line.quantity - 1 } })}>−</button><span>{line.quantity}</span><button type="button" aria-label={`${thai ? "เพิ่มจำนวน" : "Increase"} ${item.name}`} onClick={() => changeCart((current) => ({ ...current, [item.id]: { ...line, quantity: Math.min(20, line.quantity + 1) } }))} disabled={line.quantity >= 20}>＋</button></div>
-                    : <button className="guest-order__add" type="button" onClick={() => changeCart((current) => ({ ...current, [item.id]: { item, quantity: 1, specialInstructions: "", takeaway: false } }))}>{thai ? "เพิ่มรายการ" : "Add"}</button>}
+                    : <button className="guest-order__add" type="button" onClick={() => changeCart((current) => ({ ...current, [item.id]: { item, quantity: 1, specialInstructions: "", takeaway: false, optionChoiceIds: [] } }))}>{thai ? "เพิ่มรายการ" : "Add"}</button>}
             </div>
-            {line && <div className="guest-order__item-options"><label><span>{thai ? "คำขอเพิ่มเติม" : "Special request"}</span><textarea rows={2} maxLength={300} value={line.specialInstructions} onChange={(event) => changeCart((current) => ({ ...current, [item.id]: { ...line, specialInstructions: event.target.value } }))} /></label><label><input type="checkbox" checked={line.takeaway} onChange={(event) => changeCart((current) => ({ ...current, [item.id]: { ...line, takeaway: event.target.checked } }))} /> {thai ? "นำกลับ" : "Takeaway"}</label></div>}
+            {line && <div className="guest-order__item-options">
+              {item.optionChoices.length > 0 && <fieldset><legend>{thai ? "เลือกตัวเลือกเพิ่มเติม" : "Choose optional additions"}</legend>{item.optionChoices.map((choice) => <label key={choice.id}><input type="checkbox" checked={line.optionChoiceIds.includes(choice.id)}
+                onChange={(event) => changeCart((current) => ({ ...current, [item.id]: { ...line, optionChoiceIds: event.target.checked ? [...line.optionChoiceIds, choice.id] : line.optionChoiceIds.filter((id) => id !== choice.id) } }))} />
+                {choice.name} · {formatPrice(choice.addPriceSatang, locale)}</label>)}</fieldset>}
+              <label><span>{thai ? "คำขอเพิ่มเติม" : "Special request"}</span><textarea rows={2} maxLength={300} value={line.specialInstructions} onChange={(event) => changeCart((current) => ({ ...current, [item.id]: { ...line, specialInstructions: event.target.value } }))} /></label><label><input type="checkbox" checked={line.takeaway} onChange={(event) => changeCart((current) => ({ ...current, [item.id]: { ...line, takeaway: event.target.checked } }))} /> {thai ? "นำกลับ" : "Takeaway"}</label></div>}
           </article>;
         })}</div>
       </div>
@@ -264,7 +268,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
         {orders && orders.orders.length > 0 ? <>
           <div className="guest-order__submitted-orders">{orders.orders.map((order, orderIndex) => <article className="guest-order__submitted-order" data-order-id={order.orderId} key={order.orderId}>
             <header><h3>{thai ? `รายการที่ส่งแล้ว ${orderIndex + 1}` : `Submitted order ${orderIndex + 1}`}</h3><span>{orderStatusLabel(order.status, thai)}</span></header>
-            <ul>{order.items.map((line, index) => <li key={`${order.orderId}-${line.menuItemId}-${index}`}><span>{line.quantity} × {line.name}{line.takeaway ? ` · ${thai ? "นำกลับ" : "Takeaway"}` : ""}</span><strong>{formatPrice(line.lineTotalSatang, locale)}</strong></li>)}</ul>
+            <ul>{order.items.map((line, index) => <li key={`${order.orderId}-${line.menuItemId}-${index}`}><span>{line.quantity} × {line.name}{line.optionChoices.length ? ` · ${line.optionChoices.map((choice) => choice.name).join(", ")}` : ""}{line.takeaway ? ` · ${thai ? "นำกลับ" : "Takeaway"}` : ""}</span><strong>{formatPrice(line.lineTotalSatang, locale)}</strong></li>)}</ul>
             {order.canChange && <div className="guest-order__submitted-actions">
               <button className="guest-order__secondary" type="button" disabled={busy} onClick={() => beginOrderEdit(order)}>{thai ? "แก้ไขรายการ" : "Edit order"}</button>
               {confirmCancelOrderId === order.orderId ? <div role="group" aria-label={thai ? "ยืนยันยกเลิกรายการ" : "Confirm order cancellation"}>
@@ -280,6 +284,9 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
                 <div className="guest-order__edit-line-heading"><strong>{line.name}</strong><button className="guest-order__secondary" type="button" disabled={busy || editDraft.length <= 1} aria-label={`${thai ? "นำออก" : "Remove"} ${line.name}`} onClick={() => setEditDraft((current) => current.filter((_, row) => row !== index))}>{thai ? "นำออก" : "Remove"}</button></div>
                 <div className="guest-order__quantity"><button type="button" aria-label={`${thai ? "ลดจำนวน" : "Decrease"} ${line.name}`} disabled={busy || line.quantity <= 1} onClick={() => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, quantity: item.quantity - 1 } : item))}>−</button><span>{line.quantity}</span><button type="button" aria-label={`${thai ? "เพิ่มจำนวน" : "Increase"} ${line.name}`} disabled={busy || line.quantity >= 20} onClick={() => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, quantity: item.quantity + 1 } : item))}>＋</button></div>
                 <label><span>{thai ? "คำขอเพิ่มเติม" : "Special request"}</span><textarea rows={2} maxLength={300} value={line.specialInstructions} onChange={(event) => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, specialInstructions: event.target.value } : item))} /></label>
+                {menu?.items.find((item) => item.id === line.itemId)?.optionChoices.map((choice) => <label key={choice.id} className="guest-order__edit-takeaway"><input type="checkbox" checked={line.optionChoiceIds.includes(choice.id)} disabled={busy}
+                  onChange={(event) => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, optionChoiceIds: event.target.checked ? [...item.optionChoiceIds, choice.id] : item.optionChoiceIds.filter((id) => id !== choice.id) } : item))} />
+                  {choice.name} · {formatPrice(choice.addPriceSatang, locale)}</label>)}
                 <label className="guest-order__edit-takeaway"><input type="checkbox" checked={line.takeaway} onChange={(event) => setEditDraft((current) => current.map((item, row) => row === index ? { ...item, takeaway: event.target.checked } : item))} /> {thai ? "นำกลับ" : "Takeaway"}</label>
               </div>)}
               <div className="guest-order__edit-add">
@@ -290,7 +297,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
                 <button className="guest-order__secondary" type="button" disabled={busy || !newEditItemId || editDraft.length >= 30} onClick={() => {
                   const item = menu?.items.find((candidate) => candidate.id === newEditItemId);
                   if (!item) return;
-                  setEditDraft((current) => [...current, { itemId: item.id, name: item.name, quantity: 1, specialInstructions: "", takeaway: false }]);
+                  setEditDraft((current) => [...current, { itemId: item.id, name: item.name, quantity: 1, specialInstructions: "", takeaway: false, optionChoiceIds: [] }]);
                   setNewEditItemId("");
                 }}>{thai ? "เพิ่ม" : "Add"}</button>
               </div>
@@ -335,6 +342,11 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
 
 const serviceTypes = ["assistance", "plates", "utensils", "bill"] as const;
 type GuestServiceType = "assistance" | "ice" | "plates" | "utensils" | "takeaway_packaging" | "bill";
+
+function menuItemUnitPrice(item: PublicMenuItem, selectedIds: string[]) {
+  const selected = new Set(selectedIds);
+  return item.priceSatang + item.optionChoices.reduce((sum, choice) => sum + (selected.has(choice.id) ? choice.addPriceSatang : 0), 0);
+}
 
 function serviceLabel(type: GuestServiceType, locale: Locale) {
   const labels: Record<GuestServiceType, { th: string; en: string }> = {

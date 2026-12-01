@@ -197,6 +197,9 @@ export {
 export type { AdminMediaResponse, AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMenuRevisions, AdminOverview, AdminPageDraftInput, AdminPageEditInput, AdminPageRecord, AdminPageRevisions, AdminPagesResponse, AdminRole, AdminSession, DevelopmentAccount, MenuItemDraftInput } from "./admin";
 export {
   ApiLocaleSchema,
+  MenuOptionChoiceSchema,
+  MenuOptionChoicesSchema,
+  PublicMenuOptionChoiceSchema,
   PublicExperiencesResponseSchema,
   PublicMenuCategorySchema,
   PublicMenuItemSchema,
@@ -205,7 +208,7 @@ export {
   PublicPageSchema,
   ContentBlockSchema,
 } from "./public";
-export type { ApiLocale, ContentBlock, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
+export type { ApiLocale, ContentBlock, MenuOptionChoice, PublicMenuOptionChoice, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
 export {
   GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema,
   GuestOrderEditInputSchema, GuestOrderCancelInputSchema, ManagerOrderCorrectionInputSchema,
