@@ -94,6 +94,10 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const serviceArea = page.locator(".guest-order__services");
   await serviceArea.getByRole("button", { name: "ขอความช่วยเหลือ" }).click();
   await expect(serviceArea.getByRole("status")).toContainText("ส่งคำขอให้พนักงานแล้ว");
+  await serviceArea.getByRole("button", { name: "ขอจานเพิ่ม" }).click();
+  await expect(serviceArea.getByRole("status")).toContainText("ส่งคำขอให้พนักงานแล้ว");
+  await serviceArea.getByRole("button", { name: "ขอช้อนส้อมเพิ่ม" }).click();
+  await expect(serviceArea.getByRole("status")).toContainText("ส่งคำขอให้พนักงานแล้ว");
   await expect(serviceArea.getByRole("button", { name: "ขอน้ำแข็ง · รวมแล้ว" })).toBeEnabled();
   await serviceArea.getByRole("button", { name: "ขอน้ำแข็ง · รวมแล้ว" }).click();
   await expect(serviceArea.getByRole("status")).toContainText("ส่งคำขอให้พนักงานแล้ว");
@@ -105,15 +109,52 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const policyOrder = (currentAfterPolicyOrder.orders as Array<{ orderId: string; items: Array<{ menuItemId: string; lineTotalSatang: number }> }>).find((candidate) =>
     candidate.orderId !== String(order.id) && candidate.items.some((line) => line.menuItemId === coffee!.id));
   expect(policyOrder?.items.find((line) => line.menuItemId === coffee!.id)?.lineTotalSatang).toBe(coffee!.priceSatang);
+
+  const packagingOwner = await login("dev-owner");
+  const includedPackaging = await call(api, origin, "/api/v1/admin/restaurant-settings/drafts", 201, "POST", {
+    expectedRevision: profileRevision,
+    settings: { ...serviceProfile, takeawayPackagingPolicy: { mode: "included" } },
+  }, String(packagingOwner.csrfToken));
+  const includedPackagingRevision = Number(includedPackaging.revision);
+  await call(api, origin, `/api/v1/admin/restaurant-settings/${includedPackagingRevision}/verify`, 200, "POST",
+    { expectedRevision: includedPackagingRevision }, String(packagingOwner.csrfToken));
+  await call(api, origin, `/api/v1/admin/restaurant-settings/${includedPackagingRevision}/approve`, 200, "POST",
+    { expectedRevision: includedPackagingRevision }, String(packagingOwner.csrfToken));
+  await call(api, origin, `/api/v1/admin/restaurant-settings/${includedPackagingRevision}/publish`, 200, "POST",
+    { expectedRevision: includedPackagingRevision }, String(packagingOwner.csrfToken));
+  await page.reload();
+  await serviceArea.getByRole("button", { name: "ขอบรรจุภัณฑ์กลับบ้าน · รวมแล้ว" }).click();
+  await expect(serviceArea.getByRole("status")).toContainText("ส่งคำขอให้พนักงานแล้ว");
   await serviceArea.getByRole("button", { name: "ขอเรียกเก็บเงิน" }).click();
   await expect(serviceArea.getByRole("status")).toContainText("ส่งคำขอให้พนักงานแล้ว");
   const guestRequests = await call(api, origin, "/api/v1/public/service-requests", 200);
   const guestRequestRows = guestRequests.requests as Array<{ id: string; type: string; pricingState: string }>;
   const assistance = guestRequestRows.find((item) => item.type === "assistance")!;
+  const plates = guestRequestRows.find((item) => item.type === "plates")!;
+  const utensils = guestRequestRows.find((item) => item.type === "utensils")!;
   const iceRequest = guestRequestRows.find((item) => item.type === "ice")!;
+  const packaging = guestRequestRows.find((item) => item.type === "takeaway_packaging")!;
   const billRequest = guestRequestRows.find((item) => item.type === "bill")!;
   expect(iceRequest.pricingState).toBe("no_charge");
-  expect(guestRequestRows.some((item) => item.type === "takeaway_packaging")).toBe(false);
+  expect(packaging.pricingState).toBe("no_charge");
+
+  await page.evaluate(async () => {
+    const response = await fetch("/api/v1/auth/dev/session", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: "dev-staff" }),
+    });
+    if (!response.ok) throw new Error(`Could not sign in the synthetic receptionist (${response.status}).`);
+  });
+  await page.goto("/staff/");
+  await page.getByRole("button", { name: "คำขอที่โต๊ะ" }).click();
+  await expect(page.getByRole("heading", { name: "คำขอบริการที่โต๊ะ" })).toBeVisible();
+  for (const label of ["ขอจานเพิ่ม", "ขอช้อนส้อมเพิ่ม", "ขอบรรจุภัณฑ์กลับบ้าน"]) {
+    const card = page.locator(".staff-service-request").filter({ has: page.getByRole("heading", { name: label, exact: true }) });
+    await expect(card).toHaveCount(1);
+    await card.getByRole("button", { name: "รับทราบ", exact: true }).click();
+    await expect(card).toContainText("รับทราบแล้ว");
+    await card.getByRole("button", { name: "ทำเครื่องหมายว่าเสร็จ", exact: true }).click();
+    await expect(card).toContainText("เสร็จแล้ว");
+  }
 
   const cook = await login("dev-cook");
   const kitchen = await call(api, origin, "/api/v1/staff/kitchen/orders", 200);
@@ -198,8 +239,10 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 404, "POST");
   expect((settled.payments as Array<{ id: string; status: string }>).find((item) => item.id === payment.paymentId)?.status).toBe("verified");
   const requestHistory = await call(api, origin, "/api/v1/staff/service-requests", 200);
-  expect((requestHistory.requests as Array<{ id: string; status: string }>).find((item) => item.id === assistance.id)?.status).toBe("completed");
-  expect((requestHistory.requests as Array<{ id: string; status: string }>).find((item) => item.id === billRequest.id)?.status).toBe("completed");
+  const completedRequests = requestHistory.requests as Array<{ id: string; status: string }>;
+  for (const request of [assistance, plates, utensils, iceRequest, packaging, billRequest]) {
+    expect(completedRequests.find((item) => item.id === request.id)?.status).toBe("completed");
+  }
 
   const departureStaff = await login("dev-staff");
   await call(api, origin, `/api/v1/staff/dining-sessions/${String(session.id)}/close`, 200, "POST",
