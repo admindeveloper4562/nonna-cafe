@@ -177,6 +177,7 @@ test("guest departure notifies eligible cleaners and keeps table return guarded"
   const session = opened.body as { id: string };
 
   const cleanerPage = await browser.newPage();
+  await cleanerPage.clock.install();
   await cleanerPage.goto("/staff/");
   const cleaner = await login(cleanerPage, "dev-staff");
   expect(cleaner.status).toBe(201);
@@ -187,7 +188,7 @@ test("guest departure notifies eligible cleaners and keeps table return guarded"
 
   const closed = await apiMutation(page, `/api/v1/staff/dining-sessions/${session.id}/close`, "POST", { expectedRevision: 1 }, csrf);
   expect(closed.status).toBe(200);
-  await cleanerPage.getByRole("button", { name: "โหลดสถานะล่าสุด" }).click();
+  await cleanerPage.clock.fastForward(30_000);
   const notice = cleanerPage.locator('.staff-notice[role="status"]').first();
   await expect(notice).toContainText(`แจ้งเตือนงานใหม่: ${table.displayId} รอทำความสะอาด`);
   await expect(cleanerTable.getByText("รอทำความสะอาด")).toBeVisible();

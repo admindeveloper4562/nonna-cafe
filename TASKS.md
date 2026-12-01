@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.68
+Document version: 0.2.69
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -16,13 +16,13 @@ Effective specification: 0.2.0 (sanitized and immutable)
 | WP-01 | Governance, architecture, CI, environments | FOUNDATION-001–006 |
 | WP-02 | Public UI, design system, multilingual content, APIs and menu | DESIGN-001–003, WEB-001–006, MENU-001, API-001, I18N-001, SEO-001 |
 | WP-03 | Persistent content, CMS, menu administration and rights-managed media | DATA-001, ADMIN-001, CMS-001, MENU-002–003, MEDIA-001–006; local browser upload/replacement is qualified, owner publication remains gated |
-| WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002; `PRIV-001` remains open, so the package is still in progress |
+| WP-04 | Reservations, staff roles, feedback and authorization | Complete synthetic acceptance for AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002 and PRIV-001; owner/legal privacy approval remains external |
 | WP-05 | Campaigns, content planning/production, promotions, attribution, analytics, BI and reporting | Complete; 0.7.0–0.8.0 qualified locally; owner/data gates remain separate |
 | WP-06 | Hardening, QA, cloud handover, backup/restore, deployment and iPad runbook | PERF-002, OPS-001, SEC-001 and OPS-002 have local evidence; candidate qualification, actual Codex Cloud acceptance, staging security, provider backup and physical iPad acceptance remain open |
 | WP-07 | Employee management and access | EMP-001–003; roster, stable IDs, synthetic PIN lifecycle and private employee-photo slice; RMS-01 and retention policy remain partial |
 | WP-08 | Central iPad configuration | CFG-001–002, PRIV-005; operational CMS and readiness foundation |
 | WP-09 | Restaurant layout and table operations | ZONE-001, TABLE-001, DINE-001, EVT-001 |
-| WP-10 | Customer ordering | QR-001, ORDER-001–002, SERV-001 |
+| WP-10 | Customer ordering | QR-001, ORDER-001–002 and SERV-001 engineering acceptance complete; actual restaurant values and production exposure remain owner-gated |
 | WP-11 | Kitchen and beverages | KDS-001, BEV-001 |
 | WP-12 | Reception and fulfillment | FUL-001, CLEAN-001 |
 | WP-13 | Billing and payments | BILL-001, PAY-001 |
@@ -33,15 +33,13 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry 0.2.68 contains 98 task IDs: 75 complete, 22 in progress and 1 not started (76.5% complete). Canonical `develop` is `1179251afabb460879ef185198d288d83ede856b`; PRs #1–#33 are integrated. PR #29 exact engineering/frozen-spec runs `46743421089`/`46743421262` passed for head `49c8382d12fe5f159ccc016dae45db3ce304d3ea`; the integrated tree matches the qualified candidate. Staging run `46745373591` passed provenance, deployment and health-only smoke.
+Registry 0.2.69 contains 98 task IDs: 79 complete, 18 in progress and 1 not started (80.6% complete). Canonical `develop` is `4fded8847fac04354a46912391f2ee0ef1b6ed69`; PRs #1–#34 are integrated. PR #34 exact engineering/frozen-spec runs `46750081567`/`46750081904` passed for head `014ae14f18e2037116d4f0a17fec6c306f338f77` and tested tree `c3ea54ff98a706c56926efeca54da7613180fd7a`; the merged tree is identical. Staging run `46751476082` passed guarded provenance, deployment and the health-only smoke.
 
-PR #29 integrated KDS partial-readiness/delay, employee leave, active-session merge, carrier projection privacy and priced-water regressions. CLEAN-001 PR #34 contains the focused Chromium regression for guest-departure notice and guarded cleaning completion (1/1, 41.5s). Its frozen-spec draft run passed; the engineering draft guard correctly rejected qualification and skipped full jobs. Update the checkpoint, mark PR #34 ready and qualify its exact final head. Do not close broader CLEAN-001 from this regression alone.
+PR #34's engineering run took 351 seconds wall time and about 16.77 summed runner-minutes; PR #32 took 971 seconds and about 26.18 runner-minutes. Cache and quota data are unavailable. Synthetic acceptance for PRIV-001, DINE-001, QR-001 and SERV-001 is complete and integrated. The reserved-table assignment lifecycle remains a TABLE-001 gap.
 
-PR #28 integrated the QR forbidden-state matrix, DINE whole-session order-identity follow-up and configured guest-to-staff service request UI path. PR #29 adds focused regressions for active-session merge rejection (DINE-001), configured priced-water ordering (SERV-001), and financial-field exclusion from carrier projections (FUL-001). The reserved-table assignment lifecycle remains a TABLE-001 gap; do not infer an unapproved workflow.
+Follow-up branch `feature/RMS-acceptance-reconcile` adds a clock-controlled regression of the existing 30-second cleaning poll. Focused Chromium passed 1/1 in 42.1 seconds; exact hosted checks are pending. No application source or migration changed. CLEAN-001 remains open until this exact candidate qualifies; off-screen push delivery is not in the declared acceptance. LINE-001 remains in progress because there is no approved live LINE adapter.
 
-The AI toolkit is already integrated through PR #17 and its exact checks/staging evidence; the remote `chore/ai-development-toolkit` commit is an ancestor of `develop`. The optimized CI uses independent isolated E2E groups, a stable `quality` aggregator and exact candidate provenance. PR #32 wall time was 971s with approximately 26.18 runner-minutes; warm/cold cache comparison and quota accounting are unavailable.
-
-Existing service-request, private-event, payment-evidence, kitchen, LINE, billing and reconciliation modules are present. RMS-01, CFG-001/CFG-002 and remaining operational, financial and privacy criteria remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
+The AI toolkit is integrated through PR #17. Optimized CI retains independent isolated E2E groups, the stable `quality` aggregator, exact candidate provenance and frozen-spec verification. Continue remaining RMS-01 and CFG-001/CFG-002 acceptance while keeping physical iPad, owner/legal, security, provider recovery, production and CLOUD-001 publisher gates separate. Application 0.1.0 is unreleased; production remains untouched.
 
 ## Current evidence and owner gates
 
