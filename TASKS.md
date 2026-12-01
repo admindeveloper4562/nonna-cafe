@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.66
+Document version: 0.2.68
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,9 +33,9 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry 0.2.64 contains 98 task IDs: 75 complete, 22 in progress and 1 not started (76.5% complete). Canonical `develop` is `04033041eb380aa7ab4d7e8e3872ccf35e33dfc7`; PRs #1–#28 and #32 are integrated. PR #32 exact engineering run `46737620458` and frozen-spec run `46737619878` passed; its merge tree matches the qualified candidate. Staging run `46740986652` passed the guarded health-only Preview workflow.
+Registry 0.2.68 contains 98 task IDs: 75 complete, 22 in progress and 1 not started (76.5% complete). Canonical `develop` is `1179251afabb460879ef185198d288d83ede856b`; PRs #1–#33 are integrated. PR #29 exact engineering/frozen-spec runs `46743421089`/`46743421262` passed for head `49c8382d12fe5f159ccc016dae45db3ce304d3ea`; the integrated tree matches the qualified candidate. Staging run `46745373591` passed provenance, deployment and health-only smoke.
 
-PR #29 (`feature/KDS-001-partial-readiness`) is the consolidated RMS regression candidate refreshed to current develop. It includes partial kitchen readiness and manager-acknowledged delay, approved-leave access, active dining-session merge rejection, carrier projection privacy and configured priced water. Focused local Chromium tests passed per scenario; exact combined remote qualification is pending. Keep it unqualified until ready-candidate engineering and frozen-spec checks pass.
+PR #29 integrated KDS partial-readiness/delay, employee leave, active-session merge, carrier projection privacy and priced-water regressions. CLEAN-001 PR #34 contains the focused Chromium regression for guest-departure notice and guarded cleaning completion (1/1, 41.5s). Its frozen-spec draft run passed; the engineering draft guard correctly rejected qualification and skipped full jobs. Update the checkpoint, mark PR #34 ready and qualify its exact final head. Do not close broader CLEAN-001 from this regression alone.
 
 PR #28 integrated the QR forbidden-state matrix, DINE whole-session order-identity follow-up and configured guest-to-staff service request UI path. PR #29 adds focused regressions for active-session merge rejection (DINE-001), configured priced-water ordering (SERV-001), and financial-field exclusion from carrier projections (FUL-001). The reserved-table assignment lifecycle remains a TABLE-001 gap; do not infer an unapproved workflow.
 

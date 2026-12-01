@@ -1,14 +1,15 @@
 # Verification evidence
 
-Document version: 0.2.65
+Document version: 0.2.67
 Updated: 2026-12-01
 
-## 2026-12-01 — PR #23 integrated; ORDER-001 options candidate
+## 2026-12-01 — PR #29 integrated; CLEAN-001 follow-up
 
-- PR #23 head `34b28418411d922deed77f3d9e8ef0162d5729d0` passed exact engineering run `46700235130` and frozen-spec run `46700234870`. Develop merge `038e23d149604e566861947deef8f316b540b259` has tree `ca3cd11e7e673c3c796f8f0d7690a72ee2e6ccb5`, matching the qualified candidate. Engineering jobs `static-and-unit`, `e2e-core`, `e2e-privacy-settings`, `e2e-restaurant-day`, and `quality` all passed.
-- Staging run `46705917870` verified candidate provenance, reused Worker `nonna` and existing staging bindings, applied `0059_privacy_rms_inventory.sql`, then passed `/healthz` and application-route 404 checks. Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Staging remains health-only; production was untouched.
-- PR #25 source commit `8a8dbe5` plus a merge of current `develop` is published at `d05b163ce59e2a3ff688c0023e97b92133879c6d`. Candidate migration 0060 adds optional bilingual menu choices, server-derived add-on pricing and immutable order snapshots. After merging develop (including 0059), `tests/e2e/menu-options.spec.ts --project=chromium --retries=0` passed 1/1 in 46.7 seconds against fresh synthetic D1 migrations through 0060. Before that merge, the focused `admin-workflow.spec.ts` passed 1/1, `order-change-contract.test.ts` passed 3/3, `npm run typecheck` passed and `git diff --check` passed. No full suite was rerun.
-- PR #25 is a draft pending task/migration registry reconciliation and exact-head qualification. Migration 0060 remains local-only. PR #24 remains a draft with two focused authorization tests; its branch still needs current develop.
+- PR #29 head `49c8382d12fe5f159ccc016dae45db3ce304d3ea` passed engineering run `46743421089` and frozen-spec run `46743421262`. Merge `1179251afabb460879ef185198d288d83ede856b` has tree `5f70280ba7677a0f00aeaaaf8f746d611288862e`, identical to the qualified candidate. The five merged regression slices remain partial acceptance evidence for KDS, RMS-01, DINE, FUL and SERV.
+- PR #29 engineering wall time was 423s (7m03s), with approximately 15.08 summed runner-minutes: candidate 5s, static/unit 40s, privacy/settings 151s, restaurant-day 308s, core 395s, and quality aggregation 6s. PR #32 took 971s/26.18 runner-minutes. Cache hit/miss and Actions quota data were not available; no additional billing was activated.
+- Staging run `46745373591` passed exact merge provenance, reused the existing `nonna` Worker and staging bindings, deployed the smoke Preview, and passed `/healthz` HTTP 200 plus application-route HTTP 404 checks. Preview: `https://staging-nonna.admin-developer4562.workers.dev`. No migration was added; production was untouched. Direct Preview requests from this restricted-egress task were denied at CONNECT with HTTP 403, so the successful hosted smoke is the remote endpoint evidence.
+- CLEAN-001 focused Chromium E2E passed 1/1 in 41.5 seconds on the feature worktree: a cleaner sees the new guest-departure queue notice, cannot skip the cleaning transition (HTTP 409), and can return the table only after authorized completion. The test adds no production code or migration. Exact CI for this updated test is pending; off-screen notification remains unimplemented.
+- Initial draft source commit `709efc4117cb2c21d4a3179bf703c8e263ead14a` for PR #34 was based on `1179251afabb460879ef185198d288d83ede856b`. Frozen-spec run `46748631421` passed. Engineering draft run `46748632040` completed candidate validation, rejected qualification because the PR was still a draft, and skipped `static-and-unit`, all E2E groups and required `quality`. This is expected draft behavior, not candidate qualification. Mark the updated PR head ready after the registry checkpoint is committed.
 
 ## 2026-12-01 — PR #22 integrated; PR #23/#24 checkpoints
 
