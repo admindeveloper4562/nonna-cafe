@@ -18,6 +18,10 @@ test("customer order changes serialize with KDS and manager correction preserves
     };
     const manager = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-manager" }), 201, "manager login");
     const csrf = String(manager.csrfToken);
+    const day = requireStatus(await call("/api/v1/staff/service-days/current"), 200, "service-day status");
+    if ((day.serviceDay as { status?: string } | null)?.status !== "open") {
+      requireStatus(await call("/api/v1/staff/service-days/open", "POST", {}, csrf), 201, "open service day for order attribution");
+    }
     const prefix = `E${crypto.randomUUID().replaceAll("-", "").slice(0, 5).toUpperCase()}`;
     const zone = requireStatus(await call("/api/v1/admin/zones", "POST", {
       prefix, nameTh: "โซนแก้รายการจำลอง", nameEn: "Synthetic order-edit zone", capacity: 4,

@@ -275,25 +275,39 @@ async function cancelCustomerOrder(
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   try {
-    await db.batch([
+    const result = await db.batch([
       db.prepare(`INSERT INTO order_change_history
         (id, source_order_id, replacement_order_id, session_id, action, result_status,
          expected_revision, result_revision, previous_total_satang, result_total_satang,
          idempotency_key, request_hash, reason, actor_id, request_id, created_at)
-        VALUES (?, ?, NULL, ?, 'customer_cancel', 'cancelled', ?, ?, ?, 0, ?, ?, NULL, NULL, ?, ?)`)
-        .bind(id, source.id, source.sessionId, expectedRevision, expectedRevision + 1, source.totalSatang, key, requestHash, context.get("requestId"), now),
+        SELECT ?, order_row.id, NULL, order_row.session_id, 'customer_cancel', 'cancelled',
+          ?, ?, order_row.total_satang, 0, ?, ?, NULL, NULL, ?, ?
+        FROM orders order_row
+        WHERE order_row.id = ? AND order_row.session_id = ? AND order_row.is_synthetic = 1
+          AND order_row.revision = ? AND order_row.status IN ('submitted', 'accepted')
+          AND NOT EXISTS (SELECT 1 FROM bills WHERE session_id = order_row.session_id AND is_synthetic = 1)
+          AND EXISTS (SELECT 1 FROM order_items WHERE order_id = order_row.id AND is_synthetic = 1 AND status IN ('submitted', 'accepted'))
+          AND NOT EXISTS (SELECT 1 FROM order_items WHERE order_id = order_row.id AND is_synthetic = 1 AND status IN ('preparing', 'ready', 'delivered'))`)
+        .bind(id, expectedRevision, expectedRevision + 1, key, requestHash, context.get("requestId"), now,
+          source.id, source.sessionId, expectedRevision),
       db.prepare(`UPDATE order_items SET status = 'cancelled', revision = revision + 1
-        WHERE order_id = ? AND is_synthetic = 1 AND status IN ('submitted', 'accepted')`)
-        .bind(source.id),
+        WHERE order_id = ? AND is_synthetic = 1 AND status IN ('submitted', 'accepted')
+          AND EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
+        .bind(source.id, id),
       db.prepare(`UPDATE orders SET status = 'cancelled', revision = revision + 1
-        WHERE id = ? AND is_synthetic = 1 AND revision = ? AND status IN ('submitted', 'accepted')`)
-        .bind(source.id, expectedRevision),
+        WHERE id = ? AND is_synthetic = 1 AND revision = ? AND status IN ('submitted', 'accepted')
+          AND EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
+        .bind(source.id, expectedRevision, id),
       db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
         SELECT ?, NULL, 'guest.order.cancelled', 'order', ?, ?, ?, ?
         WHERE EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
         .bind(crypto.randomUUID(), source.id, context.get("requestId"), now,
           JSON.stringify({ revision: expectedRevision + 1, previousTotalSatang: source.totalSatang }), id),
     ]);
+    if (result[0]?.meta.changes !== 1) {
+      const raced = await replayOrderChange(context, db, source, key, requestHash);
+      return raced ?? apiFailure(context, "CONFLICT", "The order changed. Refresh the shared summary before cancelling.", 409);
+    }
   } catch {
     const raced = await replayOrderChange(context, db, source, key, requestHash);
     return raced ?? apiFailure(context, "CONFLICT", "The order changed. Refresh the shared summary before cancelling.", 409);
@@ -350,44 +364,74 @@ async function replaceOrder(
   const changeId = crypto.randomUUID();
   const now = new Date().toISOString();
   const resultStatus = action === "manager_correction" ? "corrected" : "cancelled";
+  const sourceStatuses = action === "manager_correction"
+    ? "'submitted', 'accepted', 'preparing', 'partially_ready', 'ready', 'delivered'"
+    : "'submitted', 'accepted'";
+  const itemEligibility = action === "manager_correction"
+    ? "EXISTS (SELECT 1 FROM order_items WHERE order_id = source.id AND is_synthetic = 1 AND status IN ('preparing', 'ready', 'delivered'))"
+    : `EXISTS (SELECT 1 FROM order_items WHERE order_id = source.id AND is_synthetic = 1 AND status IN ('submitted', 'accepted'))
+       AND NOT EXISTS (SELECT 1 FROM order_items WHERE order_id = source.id AND is_synthetic = 1 AND status IN ('preparing', 'ready', 'delivered'))`;
   const statements = [db.prepare(`INSERT INTO orders
       (id, session_id, guest_device_session_id, idempotency_key, request_hash, status, revision,
        total_satang, currency, locale, is_synthetic, created_at)
-      VALUES (?, ?, ?, ?, ?, 'building', 0, ?, 'THB', ?, 1, ?)`)
-    .bind(replacementId, source.sessionId, source.guestDeviceSessionId, key, requestHash, totalSatang, source.locale, now)];
+      SELECT ?, source.session_id, source.guest_device_session_id, ?, ?, 'building', 0, ?, 'THB', ?, 1, ?
+      FROM orders source
+      WHERE source.id = ? AND source.session_id = ? AND source.is_synthetic = 1
+        AND source.revision = ? AND source.status IN (${sourceStatuses})
+        AND NOT EXISTS (SELECT 1 FROM bills WHERE session_id = source.session_id AND is_synthetic = 1)
+        AND ${itemEligibility}
+      RETURNING id`)
+    .bind(replacementId, key, requestHash, totalSatang, source.locale, now,
+      source.id, source.sessionId, expectedRevision)];
   for (const { input: line, menuItem: row, optionChoices, unitPriceSatang } of pricedLines) {
     statements.push(db.prepare(`INSERT INTO order_items
       (id, order_id, menu_item_id, menu_revision, item_name_snapshot, locale, preparation_station,
        unit_price_satang, quantity, line_total_satang, special_instructions, takeaway, option_snapshot_json, is_synthetic, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
+      WHERE EXISTS (SELECT 1 FROM orders WHERE id = ? AND request_hash = ?)`)
       .bind(crypto.randomUUID(), replacementId, row.id, row.revision, row.name, source.locale, row.preparationStation,
-        unitPriceSatang, line.quantity, unitPriceSatang * line.quantity, line.specialInstructions, Number(line.takeaway), JSON.stringify(optionChoices), now));
+        unitPriceSatang, line.quantity, unitPriceSatang * line.quantity, line.specialInstructions, Number(line.takeaway),
+        JSON.stringify(optionChoices), now, replacementId, requestHash));
   }
   statements.push(
-    db.prepare("UPDATE orders SET status = 'submitted', revision = 1 WHERE id = ? AND status = 'building' AND revision = 0").bind(replacementId),
+    db.prepare("UPDATE orders SET status = 'submitted', revision = 1 WHERE id = ? AND status = 'building' AND revision = 0 AND request_hash = ?")
+      .bind(replacementId, requestHash),
     db.prepare(`INSERT INTO order_change_history
       (id, source_order_id, replacement_order_id, session_id, action, result_status,
        expected_revision, result_revision, previous_total_satang, result_total_satang,
        idempotency_key, request_hash, reason, actor_id, request_id, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(changeId, source.id, replacementId, source.sessionId, action, resultStatus,
-        expectedRevision, expectedRevision + 1, source.totalSatang, totalSatang,
-        key, requestHash, reason, actorId, context.get("requestId"), now),
+      SELECT ?, source.id, replacement.id, source.session_id, ?, ?, ?, ?, source.total_satang, ?, ?, ?, ?, ?, ?, ?
+      FROM orders source JOIN orders replacement ON replacement.id = ? AND replacement.session_id = source.session_id
+      WHERE source.id = ? AND source.session_id = ? AND source.is_synthetic = 1
+        AND source.revision = ? AND source.status IN (${sourceStatuses})
+        AND NOT EXISTS (SELECT 1 FROM bills WHERE session_id = source.session_id AND is_synthetic = 1)
+        AND ${itemEligibility}`)
+      .bind(changeId, action, resultStatus, expectedRevision, expectedRevision + 1, totalSatang,
+        key, requestHash, reason, actorId, context.get("requestId"), now,
+        replacementId, source.id, source.sessionId, expectedRevision),
     db.prepare(`UPDATE order_items SET status = ?, revision = revision + 1
       WHERE order_id = ? AND is_synthetic = 1 AND status IN (${action === "manager_correction"
-        ? "'submitted', 'accepted', 'preparing', 'ready', 'delivered'" : "'submitted', 'accepted'"})`)
-      .bind(resultStatus, source.id),
+        ? "'submitted', 'accepted', 'preparing', 'ready', 'delivered'" : "'submitted', 'accepted'"})
+        AND EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
+      .bind(resultStatus, source.id, changeId),
     db.prepare(`UPDATE orders SET status = ?, revision = revision + 1
       WHERE id = ? AND is_synthetic = 1 AND revision = ? AND status IN (${action === "manager_correction"
-        ? "'submitted', 'accepted', 'preparing', 'partially_ready', 'ready', 'delivered'" : "'submitted', 'accepted'"})`)
-      .bind(resultStatus, source.id, expectedRevision),
+        ? "'submitted', 'accepted', 'preparing', 'partially_ready', 'ready', 'delivered'" : "'submitted', 'accepted'"})
+        AND EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
+      .bind(resultStatus, source.id, expectedRevision, changeId),
     db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
       SELECT ?, ?, ?, 'order', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM order_change_history WHERE id = ?)`)
       .bind(crypto.randomUUID(), actorId, action === "manager_correction" ? "manager.order.corrected" : "guest.order.edited",
         source.id, context.get("requestId"), now,
         JSON.stringify({ replacementOrderId: replacementId, revision: expectedRevision + 1, totalSatang, reason }), changeId),
   );
-  try { await db.batch(statements); }
+  try {
+    const result = await db.batch<{ id: string }>(statements);
+    if (result[0]?.results[0]?.id !== replacementId) {
+      const raced = await replayOrderChange(context, db, source, key, requestHash);
+      return raced ?? apiFailure(context, "CONFLICT", "The order changed or a replacement item became unavailable. Refresh and try again.", 409);
+    }
+  }
   catch {
     const raced = await replayOrderChange(context, db, source, key, requestHash);
     return raced ?? apiFailure(context, "CONFLICT", "The order changed or a replacement item became unavailable. Refresh and try again.", 409);
