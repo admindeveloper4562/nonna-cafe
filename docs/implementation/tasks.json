@@ -2950,7 +2950,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is 82823411a76715479585d046798c0939e078be8f after PR #17. The AI toolkit is integrated and exact-head qualified. RMS PR #18 is based on this develop; implementation commit be353d19a2dcb811cbf32521a918c6dc5ddc306c adds private employee-photo migration 0058 on top of existing candidate migrations 0056–0057. Focused local verification passed; exact full PR qualification is pending; skipped draft checks are not evidence. No migration 0056–0058 or application deployment has been made remotely.",
+  "candidateStatus": "Canonical develop is 82823411a76715479585d046798c0939e078be8f after PR #17. The AI toolkit is integrated and exact-head qualified. RMS PR #18 remains open and unqualified on this base; the prior exact engineering run 46649437492 failed only the core E2E employee-ID ordering assertion, while frozen-spec run 46649437504 and completed static/unit/build, privacy/settings, and restaurant-day jobs passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 removes fixed R002/C002 assumptions and passes focused Chromium E2E. Exact remote qualification of the corrected candidate is pending; migrations 0056–0058 remain unapplied remotely.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3112,7 +3112,7 @@
     "remoteBase": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
     "pullRequest": 17,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical integrated checkpoint after PR #17. Exact candidate and frozen-spec checks passed, merge tree matched the qualified candidate, and post-merge health-only staging run 46642355680 passed. RMS candidate PR #18 is separate and remains draft; migrations 0056–0058 are not remotely applied.",
+    "workingTreeNote": "Canonical develop after PR #17 remains 82823411a76715479585d046798c0939e078be8f. RMS PR #18 is open and unqualified. Previous exact checks exposed a fixed-ID core E2E assertion; fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium E2E. The corrected candidate awaits exact remote checks; migrations 0056–0058 are not remotely applied.",
     "sourceCommit": "8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981",
     "integratedDevelopSha": "82823411a76715479585d046798c0939e078be8f"
   },
@@ -3217,7 +3217,7 @@
       "id": "BLK-018",
       "state": "in-progress",
       "task": "EMP-002/CFG-001/CFG-002",
-      "summary": "PRs #1–#17 are integrated at develop 82823411a76715479585d046798c0939e078be8f; exact PR #17 checks and post-merge health-only staging passed. Draft PR #18 adds the existing RMS batch plus EMP-003 migration 0058 at be353d19a2dcb811cbf32521a918c6dc5ddc306c. Focused local checks passed; exact remote qualification is pending; migrations 0056–0058 remain unapplied. Employee capability/lifecycle, CMS, financial edge cases and integrated RMS acceptance remain open."
+      "summary": "PRs #1–#17 are integrated at develop 82823411a76715479585d046798c0939e078be8f; PR #17 exact checks and post-merge health-only staging passed. PR #18 exact engineering run 46649437492 failed on hard-coded employee IDs; frozen-spec run 46649437504 passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium E2E, targeted ESLint, and diff check locally; the corrected exact candidate must pass remote checks before integration. Migrations 0056–0058 are not applied remotely. Remaining role/lifecycle, CMS, financial edge cases, and integrated RMS qualification are open."
     },
     {
       "id": "BLK-019",
@@ -3743,16 +3743,16 @@
     "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
     "sourceFeatureBranch": "feature/RMS-acceptance-gap-batch",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "be353d19a2dcb811cbf32521a918c6dc5ddc306c",
+    "localSourceCheckpoint": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
     "mergePolicy": "preserve Git history; fast-forward the existing branch only; qualify exact PR head/base/tree; require staging provenance before any guarded staging migration; never force-push",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #18 is open: https://github.com/admindeveloper4562/nonna-cafe/pull/18. Exact candidate qualification is pending.",
+    "pullRequest": "PR #18 is open and ready for review: https://github.com/admindeveloper4562/nonna-cafe/pull/18. Previous exact engineering run 46649437492 failed one order-dependent E2E; fixed candidate is locally verified and awaits remote qualification.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #17 head 8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981 passed engineering run 46584254396 and frozen-spec run 46584254378; merge 82823411a76715479585d046798c0939e078be8f passed health-only staging run 46642355680. PR #18 remains draft and unqualified.",
-    "sourceImplementationCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c"
+    "latestQualification": "PR #17 head 8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981 passed engineering 46584254396 and frozen-spec 46584254378; merge 82823411a76715479585d046798c0939e078be8f passed health-only staging 46642355680. PR #18 exact engineering run 46649437492 failed only core E2E fixed-ID assertions; frozen spec 46649437504 passed. Local fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passes focused Chromium E2E; exact rerun is pending.",
+    "sourceImplementationCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3840,8 +3840,8 @@
         "0056",
         "0057"
       ],
-      "latestCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c",
-      "evidence": "Draft PR #18 is updated from latest develop and contains the existing synthetic private-event deposit policy. Earlier exact branch engineering/frozen checks passed; the merged-base exact candidate is not yet qualified. Migrations 0056–0058 remain unapplied remotely.",
+      "latestCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
+      "evidence": "PR #18 is open and ready for review. Prior exact engineering run 46649437492 failed only the order-dependent employee roster E2E; frozen-spec 46649437504 and other completed groups passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium roster E2E; exact remote rerun is pending. Migrations 0056–0058 remain unapplied and no app deploy occurred.",
       "remainingAcceptance": [
         "Complete owner-approved event deposit acceptance with exact PR checks; do not invent values or integrate production policy without owner approval."
       ]
@@ -3862,8 +3862,8 @@
       "reservedMigrations": [
         "0058"
       ],
-      "latestCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c",
-      "evidence": "PR #18 open. Focused Chromium E2E 1/1, request-body unit 2/2, ESLint, TypeScript and diff checks passed. No remote migration or app deployment.",
+      "latestCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
+      "evidence": "PR #18 is open and ready for review. Prior exact engineering run 46649437492 failed only the order-dependent employee roster E2E; frozen-spec 46649437504 and other completed groups passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium roster E2E; exact remote rerun is pending. Migrations 0056–0058 remain unapplied and no app deploy occurred.",
       "remainingAcceptance": [
         "Exact PR full qualification; owner/legal retention policy; broader RMS-01/PRIV-005 acceptance."
       ]
@@ -3936,11 +3936,11 @@
     "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/18",
     "state": "open",
     "base": "82823411a76715479585d046798c0939e078be8f",
-    "sourceCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c",
+    "sourceCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
     "headRef": "feature/RMS-acceptance-gap-batch",
     "baseRef": "develop",
-    "qualification": "not-run; full exact-head engineering and frozen-spec checks are pending; skipped draft jobs do not qualify the candidate",
-    "focusedLocal": "employee photo Chromium E2E 1/1; request-body unit tests 2/2; targeted ESLint, TypeScript and diff check passed",
+    "qualification": "prior exact engineering run 46649437492 failed only the core employees E2E due fixed R002/C002 assumptions; frozen-spec 46649437504 passed and completed static/unit/build, privacy/settings, restaurant-day jobs passed. Corrected candidate exact remote checks pending.",
+    "focusedLocal": "employee profile photo Chromium E2E 1/1, request-body unit 2/2, employee roster Chromium E2E 1/1 after c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42, targeted ESLint, TypeScript, and diff check passed",
     "migrations": {
       "develop": "0001–0055",
       "candidate": "0056–0058",
@@ -3952,7 +3952,7 @@
       "complete central CMS acceptance",
       "financial and integrated RMS edge cases",
       "owner/legal retention policy and lifecycle",
-      "exact full PR verification"
+      "corrected exact full PR verification after publication"
     ]
   }
 }

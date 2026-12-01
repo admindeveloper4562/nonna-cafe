@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.51
+Document version: 0.2.52
 Updated: 2026-12-01
 
 Application version: 0.1.0 (unreleased)
@@ -16,7 +16,7 @@ Current target: final 0.18.0 engineering candidate; not qualified
 ## Qualification and CI performance
 
 - Exact PR #17 checks passed 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript, build, both frozen specs and synthetic recovery of 55 migrations, 5 R2 objects and 10 backup files. The optimized run took 5m51s wall time / 12.25 runner-minutes with an npm cache hit; the measured previous full workflow took 10m55s. Per-group timings and quota accounting are recorded in `docs/implementation/EVIDENCE.md`; no additional billing was activated.
-- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. The current RMS branch has only focused local verification; full exact-head PR checks have not run yet.
+- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. PR #18's previous exact candidate failed the core E2E employee roster assertion; the focused fix passed locally, and full exact-head checks must rerun on the published fix.
 
 ## Cloud and staging
 
@@ -27,9 +27,9 @@ Current target: final 0.18.0 engineering candidate; not qualified
 
 ## Current RMS slice
 
-- PR #18 draft implementation commit is `be353d19a2dcb811cbf32521a918c6dc5ddc306c`, based on `develop` `82823411a76715479585d046798c0939e078be8f`. Migration 0058 adds private employee photo metadata, audited consent attestation, scope-limited reads/replacement, and history. Focused Chromium E2E passed 1/1; request-body unit tests passed 2/2; targeted ESLint, TypeScript and `git diff --check` passed. The exact full candidate checks are pending; the PR is not yet qualified.
+- PR #18 is ready for review and based on `develop` `82823411a76715479585d046798c0939e078be8f`. It adds the RMS acceptance batch and migration 0058 private employee photo support. Exact engineering run `46649437492` failed the core E2E because `employees.spec.ts` hard-coded `R002`/`C002` while a preceding photo test allocates an `R` ID. Frozen-spec run `46649437504` passed; static/unit/build, privacy/settings and restaurant-day jobs passed. Commit `c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42` removes the order-dependent IDs; focused Chromium E2E passed 1/1, targeted ESLint and `git diff --check` passed. The corrected exact remote candidate is not yet qualified.
 - Photo retention/deletion remains disabled until owner/legal policy approval. No production deployment or production resource action is authorized.
 
 ## Exact next development task
 
-Continue RMS-01: finish owner-scoped role-capability changes, employment lifecycle transitions and immediate revocation acceptance with synthetic tests. Then continue central iPad CMS readiness. Synchronize the draft PR checkpoint and run full remote qualification only when the candidate is ready for review; keep the Preview health-only.
+Publish the employee-ID-order fix and synchronized evidence to PR #18, then verify its exact-head CI. Continue RMS-01: finish owner-scoped role-capability changes, employment lifecycle transitions and immediate revocation acceptance with synthetic tests; then continue central iPad CMS readiness. Keep the Preview health-only.
