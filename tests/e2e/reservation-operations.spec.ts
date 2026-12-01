@@ -246,23 +246,38 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   }, csrf)).status).toBe(200);
   const freedZone = await transition(page, collidingRow!.id, csrf, { expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-a" });
   expect(freedZone).toMatchObject({ status: 200, body: { status: "confirmed", revision: 2 } });
-  const reservedForCancellation = await apiMutation(page, `/api/v1/staff/reservations/${collidingRow!.id}/tables`, "POST", {
-    expectedRevision: 2, tableIds: [tableId],
-  }, csrf);
-  expect(reservedForCancellation).toMatchObject({ status: 200, body: { revision: 3, tableIds: [tableId] } });
+  const assignmentRace = await Promise.all([
+    apiMutation(page, `/api/v1/staff/reservations/${collidingRow!.id}/tables`, "POST", { expectedRevision: 2, tableIds: [tableId] }, csrf),
+    apiMutation(page, `/api/v1/staff/reservations/${collidingRow!.id}/tables`, "POST", { expectedRevision: 2, tableIds: [alternateTableId] }, csrf),
+  ]);
+  expect(assignmentRace.map(({ status }) => status).sort()).toEqual([200, 409]);
+  const winningAssignment = assignmentRace.find(({ status }) => status === 200)!;
+  expect(winningAssignment.body).toMatchObject({ revision: 3 });
+  const assignedBeforeReassignment = await page.evaluate(async (reservationId) => {
+    const response = await fetch(`/api/v1/staff/reservations/${reservationId}/arrival-options`);
+    return await response.json() as { assignedTableIds: string[] };
+  }, collidingRow!.id);
+  const raceWinnerTableId = (winningAssignment.body as { tableIds: string[] }).tableIds[0]!;
+  const raceLoserTableId = [tableId, alternateTableId].find((id) => id !== raceWinnerTableId)!;
+  expect(assignedBeforeReassignment.assignedTableIds).toEqual([raceWinnerTableId]);
+  const raceTableStates = await page.evaluate(async (ids) => {
+    const body = await (await fetch("/api/v1/staff/tables/cleaning")).json() as { tables: Array<{ id: string; status: string }> };
+    return ids.map((id) => body.tables.find((table) => table.id === id)?.status);
+  }, [raceWinnerTableId, raceLoserTableId]);
+  expect(raceTableStates).toEqual(["reserved", "available"]);
   const reassigned = await apiMutation(page, `/api/v1/staff/reservations/${collidingRow!.id}/tables`, "POST", {
-    expectedRevision: 3, tableIds: [alternateTableId],
+    expectedRevision: 3, tableIds: [raceLoserTableId],
   }, csrf);
-  expect(reassigned).toMatchObject({ status: 200, body: { revision: 4, tableIds: [alternateTableId] } });
+  expect(reassigned).toMatchObject({ status: 200, body: { revision: 4, tableIds: [raceLoserTableId] } });
   const reservedBeforeCancellation = await page.evaluate(async (id) => {
     const body = await (await fetch("/api/v1/staff/tables/cleaning")).json() as { tables: Array<{ id: string; status: string }> };
     return body.tables.find((table) => table.id === id)?.status;
-  }, alternateTableId);
+  }, raceLoserTableId);
   expect(reservedBeforeCancellation).toBe("reserved");
   const releasedAfterReassignment = await page.evaluate(async (id) => {
     const body = await (await fetch("/api/v1/staff/tables/cleaning")).json() as { tables: Array<{ id: string; status: string }> };
     return body.tables.find((table) => table.id === id)?.status;
-  }, tableId);
+  }, raceWinnerTableId);
   expect(releasedAfterReassignment).toBe("available");
   const cancelled = await transition(page, collidingRow!.id, csrf, { expectedRevision: 4, action: "cancel", reasonCode: "staff_cancelled", zoneId: null });
   expect(cancelled).toMatchObject({ status: 200, body: { status: "cancelled", revision: 5 } });

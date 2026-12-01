@@ -366,43 +366,47 @@ reservationApi.post("/staff/reservations/:id/tables", async (context) => {
 
   const now = new Date().toISOString();
   const nextRevision = booking.revision + 1;
+  const operationId = crypto.randomUUID();
   const nextSet = new Set(input.tableIds);
   const previousSet = new Set(previousIds);
-  const statements = [environment.db.prepare(`UPDATE reservation_requests SET revision = ?, updated_at = ?
+  const statements = [environment.db.prepare(`UPDATE reservation_requests SET revision = ?, updated_at = ?, table_assignment_operation_id = ?
     WHERE id = ? AND status = 'confirmed' AND revision = ? AND is_synthetic = 1`)
-    .bind(nextRevision, now, id, input.expectedRevision)];
+    .bind(nextRevision, now, operationId, id, input.expectedRevision)];
   for (const assignment of previous.results.filter(({ tableId }) => !nextSet.has(tableId))) {
     statements.push(
       environment.db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?, release_reason = 'reassigned'
         WHERE id = ? AND released_at IS NULL AND EXISTS (SELECT 1 FROM reservation_requests
-          WHERE id = ? AND status = 'confirmed' AND revision = ?)`)
-        .bind(actor.user.id, now, assignment.id, id, nextRevision),
+          WHERE id = ? AND status = 'confirmed' AND revision = ? AND table_assignment_operation_id = ?)`)
+        .bind(actor.user.id, now, assignment.id, id, nextRevision, operationId),
       environment.db.prepare(`UPDATE dining_tables SET operational_status = 'available', revision = revision + 1, updated_at = ?
         WHERE id = ? AND operational_status = 'reserved' AND revision = ? AND EXISTS (
-          SELECT 1 FROM reservation_table_allocations WHERE id = ? AND released_at = ? AND release_reason = 'reassigned')`)
-        .bind(now, assignment.tableId, assignment.currentRevision, assignment.id, now),
+          SELECT 1 FROM reservation_table_allocations WHERE id = ? AND released_at = ? AND release_reason = 'reassigned')
+        AND EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'confirmed'
+          AND revision = ? AND table_assignment_operation_id = ?)`)
+        .bind(now, assignment.tableId, assignment.currentRevision, assignment.id, now, id, nextRevision, operationId),
     );
   }
   for (const table of selection.tables.filter(({ id: tableId }) => !previousSet.has(tableId))) {
     const allocationId = crypto.randomUUID();
     statements.push(
       environment.db.prepare(`INSERT INTO reservation_table_allocations
-        (id, reservation_id, table_id, table_revision, allocated_by, allocated_at)
-        SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM reservation_requests
-          WHERE id = ? AND status = 'confirmed' AND revision = ?)`)
-        .bind(allocationId, id, table.id, table.revision, actor.user.id, now, id, nextRevision),
+        (id, reservation_id, table_id, operation_id, table_revision, allocated_by, allocated_at)
+        SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM reservation_requests
+          WHERE id = ? AND status = 'confirmed' AND revision = ? AND table_assignment_operation_id = ?)`)
+        .bind(allocationId, id, table.id, operationId, table.revision, actor.user.id, now, id, nextRevision, operationId),
       environment.db.prepare(`UPDATE dining_tables SET operational_status = 'reserved', revision = revision + 1, updated_at = ?
         WHERE id = ? AND operational_status = 'available' AND revision = ? AND EXISTS (
-          SELECT 1 FROM reservation_table_allocations WHERE id = ? AND released_at IS NULL)`)
-        .bind(now, table.id, table.revision, allocationId),
+          SELECT 1 FROM reservation_table_allocations WHERE id = ? AND operation_id = ? AND released_at IS NULL)`)
+        .bind(now, table.id, table.revision, allocationId, operationId),
     );
   }
   statements.push(environment.db.prepare(`INSERT INTO audit_events
     (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
     SELECT ?, ?, 'reservation.tables_assigned', 'reservation', ?, ?, ?, ?
-    WHERE EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'confirmed' AND revision = ?)`)
+    WHERE EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'confirmed'
+      AND revision = ? AND table_assignment_operation_id = ?)`)
     .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
-      JSON.stringify({ tableIds: nextIds, revision: nextRevision }), id, nextRevision));
+      JSON.stringify({ tableIds: nextIds, revision: nextRevision }), id, nextRevision, operationId));
   try {
     const result = await environment.db.batch(statements);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The reservation changed. Reload it and try again.", 409);

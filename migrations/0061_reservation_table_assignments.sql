@@ -1,7 +1,19 @@
+ALTER TABLE reservation_requests ADD COLUMN table_assignment_operation_id TEXT NOT NULL DEFAULT '';
+
+CREATE TRIGGER reservation_table_assignment_operation_guard
+BEFORE UPDATE OF table_assignment_operation_id ON reservation_requests
+WHEN NEW.table_assignment_operation_id <> OLD.table_assignment_operation_id
+  AND (NEW.status <> 'confirmed' OR NEW.is_synthetic <> 1 OR NEW.revision <> OLD.revision + 1
+    OR length(NEW.table_assignment_operation_id) NOT BETWEEN 1 AND 80)
+BEGIN
+  SELECT RAISE(ABORT, 'invalid_reservation_table_assignment_operation');
+END;
+
 CREATE TABLE reservation_table_allocations (
   id TEXT PRIMARY KEY,
   reservation_id TEXT NOT NULL REFERENCES reservation_requests(id) ON DELETE RESTRICT,
   table_id TEXT NOT NULL REFERENCES dining_tables(id) ON DELETE RESTRICT,
+  operation_id TEXT NOT NULL CHECK (length(operation_id) BETWEEN 1 AND 80),
   table_revision INTEGER NOT NULL CHECK (table_revision > 0),
   allocated_by TEXT NOT NULL REFERENCES users(id),
   allocated_at TEXT NOT NULL,
@@ -29,14 +41,17 @@ BEGIN
       JOIN reservation_allocations booking ON booking.reservation_id = request.id AND booking.released_at IS NULL
       JOIN dining_tables table_row ON table_row.id = NEW.table_id
       WHERE request.id = NEW.reservation_id AND request.status = 'confirmed'
+        AND request.table_assignment_operation_id = NEW.operation_id
         AND request.is_synthetic = table_row.is_synthetic AND booking.zone_id = table_row.zone_id
         AND table_row.operational_status = 'available' AND table_row.revision = NEW.table_revision
+        AND EXISTS (SELECT 1 FROM zones WHERE id = table_row.zone_id AND active = 1)
     );
 END;
 
 CREATE TRIGGER reservation_table_allocation_identity_guard
-BEFORE UPDATE OF id, reservation_id, table_id, table_revision, allocated_by, allocated_at ON reservation_table_allocations
+BEFORE UPDATE OF id, reservation_id, table_id, operation_id, table_revision, allocated_by, allocated_at ON reservation_table_allocations
 WHEN NEW.id <> OLD.id OR NEW.reservation_id <> OLD.reservation_id OR NEW.table_id <> OLD.table_id
+  OR NEW.operation_id <> OLD.operation_id
   OR NEW.table_revision <> OLD.table_revision OR NEW.allocated_by <> OLD.allocated_by OR NEW.allocated_at <> OLD.allocated_at
 BEGIN
   SELECT RAISE(ABORT, 'immutable_reservation_table_allocation');
