@@ -1,7 +1,14 @@
 # Verification evidence
 
-Document version: 0.2.49
+Document version: 0.2.50
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #17 first qualification and multi-R2 recovery correction
+
+- PR #17 first tested head `278a120453e7ea790b7c30a1748e29d41401011c` used merge commit `384db6867d28418b9dac20356e6438e23f776e94`; engineering run `46577931113` and frozen-spec run `46577931174` failed. Static/unit/build passed (116 Vitest tests); core E2E passed 45 tests in 246 seconds; privacy/settings passed 4 tests (42 and 38 seconds); operations failed before Playwright because `restaurant-day` did not match runner group `restaurant-day.integration`; recovery rejected two Miniflare R2 stores; baseline protection included the workflow file being intentionally edited.
+- Root fixes: inventory and restore every local `_mf_objects` SQLite store, verify each object through configured local R2 bucket bindings, select `restaurant-day.integration`, and exclude the self-edited specification workflow from the frozen-content diff while retaining the frozen documents and verifier.
+- Focused recovery passed against the existing synthetic state (55 migrations, 1 R2 object, 6 hashed backup files). A separate synthetic empty second-store case also passed (55 migrations, 1 object, 7 files). Python compilation and `git diff --check` passed. No remote state or credentials were accessed. Full application tests were not rerun locally. Revised hosted checks are pending publication.
+- The first parallel attempt took 319 seconds wall time and about 9.3 runner-minutes; this was a failed candidate, not a passing performance result. Logs showed an npm cache hit and `npm ci` at 12 seconds. Cold/warm browser comparisons and quota treatment remain unknown.
 
 ## 2026-12-01 — CI qualification design and registry reconciliation (local checks only)
 

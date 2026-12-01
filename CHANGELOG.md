@@ -1,8 +1,13 @@
 # Changelog
 
-Document version: 0.2.47
+Document version: 0.2.48
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #17 first remote qualification — 2026-12-01
+
+- Initial engineering run `46577931113` and frozen-spec run `46577931174` failed at head `278a120453e7ea790b7c30a1748e29d41401011c`. Static/unit/build and 49 browser tests passed; recovery exposed both configured R2 stores, the operations group name was wrong, and baseline diff guard included its own workflow file.
+- The working tree now includes focused multi-store recovery verification and the two workflow corrections. Local recovery passed with 55 migrations and a synthetic object; exact hosted rerun is pending.
 
 ### Cloud toolkit integration and qualification strategy — 2026-12-01
 

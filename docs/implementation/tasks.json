@@ -2939,7 +2939,7 @@
       ]
     }
   ],
-  "candidateStatus": "Develop is 6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d after PR #16; PRs #1–#16 are merged. The AI toolkit branch chore/ai-development-toolkit is published at c216c8a4a765259bb22077682d9e5eba1bad7ed8; CI optimization and PR integration are pending. feature/RMS-acceptance-gap-batch is published at d0410ef4e0c5b31f7e147b614fc54f21bab6660d with passing push engineering/frozen checks, but no PR is open and its migrations 0056–0057 are not integrated or deployed. Application 0.1.0 and milestones 0.10.0–0.18.0 remain unqualified.",
+  "candidateStatus": "Develop is 6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d after PRs #1–#16. AI toolkit PR #17 is open from head 278a120453e7ea790b7c30a1748e29d41401011c; its first exact-head engineering/baseline runs failed. Static/unit/build checks, 45 core Playwright tests and 4 privacy/settings Playwright tests passed; recovery found the two-binding R2 inventory assumption, the operations E2E group name was invalid, and the frozen-spec workflow rejected its own intended edit. Local fixes are implemented and focused recovery passes with multiple local R2 stores. Revised hosted checks are pending. RMS batch d0410ef4e0c5b31f7e147b614fc54f21bab6660d remains separate and branch-only with migrations 0056–0057. Application 0.1.0 and milestones 0.10.0–0.18.0 remain unqualified.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3725,20 +3725,20 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.47",
+  "version": "0.2.48",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
     "baseDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
     "sourceFeatureBranch": "chore/ai-development-toolkit",
-    "sourceFeatureHead": "c216c8a4a765259bb22077682d9e5eba1bad7ed8",
+    "sourceFeatureHead": "278a120453e7ea790b7c30a1748e29d41401011c",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "c216c8a4a765259bb22077682d9e5eba1bad7ed8",
+    "localSourceCheckpoint": "278a120453e7ea790b7c30a1748e29d41401011c",
     "mergePolicy": "preserve Git history; update the existing dedicated branch by a fast-forward only, qualify exact PR head/base/tree, merge through the existing authorization, and verify staging provenance before deployment",
     "taskCountAfterSemanticUnion": 98,
-    "latestQualification": "The previously published toolkit branch passed its exact-head quality/spec workflows at c216c8a4a765259bb22077682d9e5eba1bad7ed8. The revised CI workflow on the current task branch has only local YAML/script validation; hosted qualification is pending publication.",
+    "latestQualification": "PR #17 first exact-head run used head 278a120453e7ea790b7c30a1748e29d41401011c and synthetic merge commit 384db6867d28418b9dac20356e6438e23f776e94. Static/unit/build and 45 core plus 4 privacy/settings browser tests passed; recovery, the operations group selection, and frozen-spec self-file guard failed. The local R2 recovery inventory and workflow fixes are implemented; the next exact-head hosted runs are pending publication.",
     "published": true,
-    "pullRequest": "No PR exists yet for the toolkit branch. The published feature/RMS-acceptance-gap-batch branch at d0410ef4e0c5b31f7e147b614fc54f21bab6660d has passing push engineering/frozen checks but no PR.",
+    "pullRequest": "PR #17 is open: https://github.com/admindeveloper4562/nonna-cafe/pull/17. First engineering run 46577931113 and frozen-spec run 46577931174 failed; follow-up fixes are local. feature/RMS-acceptance-gap-batch at d0410ef4e0c5b31f7e147b614fc54f21bab6660d has passing branch engineering/frozen checks and no PR.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md"
@@ -3827,10 +3827,10 @@
         "toolkit docs and registry"
       ],
       "reservedMigrations": [],
-      "latestCommit": "c216c8a4a765259bb22077682d9e5eba1bad7ed8",
-      "evidence": "Published reviewed toolkit branch has passing prior checks. Current CI optimization passes local YAML, node syntax, registry JSON, invalid E2E group rejection and diff checks; revised hosted workflows have not run.",
+      "latestCommit": "278a120453e7ea790b7c30a1748e29d41401011c",
+      "evidence": "PR #17 is open from published head 278a120453e7ea790b7c30a1748e29d41401011c. First exact-head run 46577931113: static/unit/build passed (116 unit tests), core Playwright passed 45/45 but recovery failed because two local R2 stores matched; privacy/settings passed 4/4; operations E2E failed before tests on a mismatched group name; required quality failed. Frozen-spec run 46577931174 failed because the protected-file diff included its own intended workflow edit. Local fixes now inventory all R2 stores/bindings; normal and two-store local recovery checks pass (55 migrations, 1 object, 6/7 hashed backup files). Revised hosted checks are pending publication.",
       "remainingAcceptance": [
-        "Publish the current update by fast-forward, create PR to develop, verify exact required checks and timing/runner-minute evidence, and integrate under the existing authorization."
+        "Publish the follow-up by fast-forward, pass exact-head quality and verify-baseline checks, inspect timings and runner-minutes, merge after candidate provenance is verified, then update the RMS branch against latest develop."
       ]
     },
     {
@@ -3854,7 +3854,7 @@
       "latestCommit": "d0410ef4e0c5b31f7e147b614fc54f21bab6660d",
       "evidence": "Published branch push engineering run 46532680879 and frozen-spec run 46532680774 passed. No PR is open; migrations remain branch-only and are not remotely applied.",
       "remainingAcceptance": [
-        "Update branch against latest develop without rewriting history; review and open PR after toolkit integration; preserve confirmed-arrival seating and owner-reviewed deposit semantics."
+        "Update branch against latest develop without rewriting history; open PR after toolkit integration; preserve confirmed-arrival seating and owner-reviewed deposit semantics."
       ]
     }
   ],
@@ -3959,5 +3959,34 @@
         "baseHead": "e11f6bfb10f9b41c5574e14e475eaabc25f9f185"
       }
     }
+  },
+  "activeCandidateEvidence": {
+    "pr": 17,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/17",
+    "base": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
+    "firstHead": "278a120453e7ea790b7c30a1748e29d41401011c",
+    "testedMergeCommit": "384db6867d28418b9dac20356e6438e23f776e94",
+    "engineeringRun": 46577931113,
+    "frozenSpecificationRun": 46577931174,
+    "firstQualification": "failed; fixes are uncommitted locally",
+    "checks": {
+      "staticUnitBuild": "passed: 116 unit tests, lint, TypeScript and build",
+      "e2eCore": "45 passed across the configured cross-browser core group; recovery failed on two R2 database stores",
+      "e2ePrivacySettings": "4 passed: privacy 1, settings 3",
+      "e2eOperations": "failed before tests: configured group name did not match restaurant-day.integration",
+      "qualityAggregate": "failed because recovery and operations jobs failed",
+      "verifyBaseline": "failed because the protected-file diff included its own intended workflow edit"
+    },
+    "firstAttemptTimings": {
+      "wallSeconds": 319,
+      "approxRunnerMinutes": 9.28,
+      "e2eCoreSeconds": 302,
+      "e2ePrivacySettingsSeconds": 140,
+      "e2eOperationsStartupSeconds": 45,
+      "staticUnitBuildSeconds": 62,
+      "note": "Failed qualification; not a passing performance baseline"
+    },
+    "localRecovery": "passed with the source's two Miniflare R2 stores: 55 migrations, 1 synthetic R2 object, 6 hashed backup files. A separate empty-second-store case passed with 7 files.",
+    "followUp": "workflow group, frozen-spec guard and multi-R2 recovery fixes are present locally; exact hosted requalification pending publication"
   }
 }
