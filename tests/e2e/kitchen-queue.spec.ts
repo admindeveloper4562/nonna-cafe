@@ -97,6 +97,12 @@ test("food orders move through the authorized kitchen queue with an audited revi
   await food.getByRole("button", { name: "รับรายการ" }).click();
   await expect(food.getByText("รับเข้าคิวแล้ว")).toBeVisible();
   await expect(secondFood.getByText("รับคำสั่งใหม่")).toBeVisible();
+  await food.getByRole("button", { name: "รายงานล่าช้าหรือปัญหา" }).click();
+  await page.getByLabel("ประเภทปัญหา").selectOption("delay");
+  await page.getByRole("button", { name: "ส่งรายงานให้ผู้จัดการ" }).click();
+  await expect(page.getByRole("status")).toContainText("ส่งรายงานให้ผู้จัดการแล้ว");
+  await expect(food).toHaveAttribute("data-delay-reported", "true");
+  expect(await page.evaluate(async () => (await fetch("/api/v1/admin/kitchen/issues")).status)).toBe(403);
 
   const cookControlDenials = await page.evaluate(async ({ csrf }) => {
     const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
@@ -110,6 +116,12 @@ test("food orders move through the authorized kitchen queue with an audited revi
   expect(managerControlLogin.status).toBe(201);
   await page.goto("/staff/");
   await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
+  const pendingIssue = page.locator(".staff-kitchen__issues li").filter({ hasText: "ตัวอย่างจานอาหารไทย" });
+  await expect(pendingIssue).toBeVisible();
+  await pendingIssue.getByRole("button", { name: "รับทราบแล้ว" }).click();
+  await expect(page.getByRole("status")).toContainText("รับทราบรายงานครัวแล้ว");
+  await expect(pendingIssue).toHaveCount(0);
+  await expect(food).toHaveAttribute("data-delay-reported", "false");
   const pauseButton = page.getByRole("button", { name: "พักรับออเดอร์ใหม่" });
   await expect(pauseButton).toBeVisible();
   await pauseButton.click();
