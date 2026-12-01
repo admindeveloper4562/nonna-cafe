@@ -181,6 +181,49 @@ test("employee PIN setup, cooldown, reset revocation, role and three-session lim
   await employeeContext.close();
 });
 
+test("approved employee leave keeps authentication available", async ({ page, browser }) => {
+  await page.goto("/admin/");
+  const owner = await login(page, "dev-owner");
+  expect(owner.status).toBe(201);
+  const csrf = owner.body.csrfToken as string;
+  const created = await createEmployee(page, csrf, "R", "synthetic.employee.leave@nonna.test");
+  expect(created.status).toBe(201);
+  const employee = created.body as { id: string; employeeId: string };
+
+  const employeeContext = await browser.newContext();
+  const employeePage = await employeeContext.newPage();
+  await employeePage.goto("/admin/");
+  expect((await api(employeePage, "/api/v1/auth/employee/setup", {
+    employeeId: employee.employeeId, initialPin: "000000", pin: "246810", pinConfirmation: "246810",
+  })).status).toBe(201);
+
+  try {
+    for (const [index, employmentStatus] of ["sick_leave", "vacation_leave"] .entries()) {
+      const changed = await patch(page, `/api/v1/admin/employees/${employee.id}`, {
+        classification: "R", fullName: "Synthetic R PIN Test", nickname: null,
+        email: "synthetic.employee.leave@nonna.test", phone: null, position: "Synthetic test record",
+        employmentStartedOn: null, internalNotes: null, employmentStatus, expectedRevision: index + 2,
+      }, csrf);
+      expect(changed.status, `${employmentStatus} can be set by the owner`).toBe(200);
+      expect((await api(employeePage, "/api/v1/auth/session")).status,
+        `existing session stays active during ${employmentStatus}`).toBe(200);
+
+      const reauthentication = await browser.newContext();
+      try {
+        const signInPage = await reauthentication.newPage();
+        await signInPage.goto("/admin/");
+        expect((await api(signInPage, "/api/v1/auth/employee/session", {
+          employeeId: employee.employeeId, pin: "246810",
+        })).status, `employee can sign in during ${employmentStatus}`).toBe(201);
+      } finally {
+        await reauthentication.close();
+      }
+    }
+  } finally {
+    await employeeContext.close();
+  }
+});
+
 test("employee PIN sessions receive only their job capabilities", async ({ page, browser }) => {
   await page.goto("/admin/");
   const owner = await login(page, "dev-owner");

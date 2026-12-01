@@ -62,13 +62,18 @@ test("food orders move through the authorized kitchen queue with an audited revi
   expect(setup.status).toBe(201);
   const origin = new URL(page.url()).origin;
   expect((await page.request.post(`${origin}/api/v1/public/tables/${setup.locator}/resolve`, { headers: { Origin: origin } })).status()).toBe(200);
-  const orders = await page.evaluate(async () => Promise.all(["item-sample-thai-dish", "item-sample-coffee"].map(async (itemId) => {
-    const response = await fetch("/api/v1/public/orders", {
+  const orders = await page.evaluate(async () => Promise.all([
+    fetch("/api/v1/public/orders", {
       method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ locale: "th-TH", items: [{ itemId, quantity: 1 }] }),
-    });
-    return response.status;
-  })));
+      body: JSON.stringify({ locale: "th-TH", items: [
+        { itemId: "item-sample-thai-dish", quantity: 1 }, { itemId: "item-sample-isaan-dish", quantity: 1 },
+      ] }),
+    }).then((response) => response.status),
+    fetch("/api/v1/public/orders", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ locale: "th-TH", items: [{ itemId: "item-sample-coffee", quantity: 1 }] }),
+    }).then((response) => response.status),
+  ]));
   expect(orders).toEqual([201, 201]);
   const prematureClose = await page.evaluate(async ({ csrf, sessionId }) => (await fetch(`/api/v1/staff/dining-sessions/${sessionId}/close`, {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ expectedRevision: 1 }),
@@ -80,9 +85,24 @@ test("food orders move through the authorized kitchen queue with an audited revi
   await page.goto("/staff/");
   await expect(page.getByRole("heading", { name: "คิวครัวอาหาร" })).toBeVisible();
   const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
+  const secondFood = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารอีสาน" }) });
+  const readCourseStatus = () => page.evaluate(async () => {
+    const response = await fetch("/api/v1/public/dining/current");
+    const body = await response.json() as { orders: Array<{ status: string; items: Array<{ name: string }> }> };
+    return body.orders.find((order) => order.items.some((item) => item.name === "ตัวอย่างจานอาหารไทย")
+      && order.items.some((item) => item.name === "ตัวอย่างจานอาหารอีสาน"))?.status;
+  });
   await expect(food).toBeVisible();
+  await expect(secondFood).toBeVisible();
   await food.getByRole("button", { name: "รับรายการ" }).click();
   await expect(food.getByText("รับเข้าคิวแล้ว")).toBeVisible();
+  await expect(secondFood.getByText("รับคำสั่งใหม่")).toBeVisible();
+  await food.getByRole("button", { name: "รายงานล่าช้าหรือปัญหา" }).click();
+  await page.getByLabel("ประเภทปัญหา").selectOption("delay");
+  await page.getByRole("button", { name: "ส่งรายงานให้ผู้จัดการ" }).click();
+  await expect(page.getByRole("status")).toContainText("ส่งรายงานให้ผู้จัดการแล้ว");
+  await expect(food).toHaveAttribute("data-delay-reported", "true");
+  expect(await page.evaluate(async () => (await fetch("/api/v1/admin/kitchen/issues")).status)).toBe(403);
 
   const cookControlDenials = await page.evaluate(async ({ csrf }) => {
     const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
@@ -96,6 +116,12 @@ test("food orders move through the authorized kitchen queue with an audited revi
   expect(managerControlLogin.status).toBe(201);
   await page.goto("/staff/");
   await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
+  const pendingIssue = page.locator(".staff-kitchen__issues li").filter({ hasText: "ตัวอย่างจานอาหารไทย" });
+  await expect(pendingIssue).toBeVisible();
+  await pendingIssue.getByRole("button", { name: "รับทราบแล้ว" }).click();
+  await expect(page.getByRole("status")).toContainText("รับทราบรายงานครัวแล้ว");
+  await expect(pendingIssue).toHaveCount(0);
+  await expect(food).toHaveAttribute("data-delay-reported", "false");
   const pauseButton = page.getByRole("button", { name: "พักรับออเดอร์ใหม่" });
   await expect(pauseButton).toBeVisible();
   await pauseButton.click();
@@ -116,6 +142,11 @@ test("food orders move through the authorized kitchen queue with an audited revi
   await expect(pausedFood.getByText("กำลังเตรียม")).toBeVisible();
   await pausedFood.getByRole("button", { name: "อาหารพร้อม" }).click();
   await expect(pausedFood.getByText("พร้อมส่ง")).toBeVisible();
+  expect(await readCourseStatus()).toBe("partially_ready");
+  await secondFood.getByRole("button", { name: "รับรายการ" }).click();
+  await secondFood.getByRole("button", { name: "เริ่มเตรียม" }).click();
+  await secondFood.getByRole("button", { name: "อาหารพร้อม" }).click();
+  expect(await readCourseStatus()).toBe("ready");
 
   const resumeLogin = await createSession(page, "dev-manager");
   expect(resumeLogin.status).toBe(201);

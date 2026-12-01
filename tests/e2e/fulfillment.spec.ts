@@ -77,6 +77,16 @@ test("food carrier receives ready-food alerts and records partial pickup/deliver
     await carrierPage.reload();
     await carrierPage.getByRole("button", { name: "คิวนำส่งอาหาร" }).click();
     await expect(carrierCard).toBeVisible();
+    const carrierQueue = await carrierPage.evaluate(async () => (await fetch("/api/v1/staff/fulfillment/orders")).json()) as {
+      items: Array<Record<string, unknown>>;
+    };
+    const projectedItem = carrierQueue.items.find((item) => item["itemName"] === "ตัวอย่างจานอาหารไทย"
+      && setup.displayIds.every((id) => String(item["tableDisplay"]).includes(id)));
+    if (!projectedItem) throw new Error("The carrier API omitted the ready combined-table item.");
+    expect(Object.keys(projectedItem).sort()).toEqual([
+      "createdAt", "deliveredQuantity", "id", "itemName", "optionChoices", "pickedUpQuantity", "quantity",
+      "revision", "specialInstructions", "status", "tableDisplay", "takeaway", "zoneNames",
+    ].sort());
     await expect(carrierCard).toContainText("ไม่เผ็ด แยกน้ำจิ้ม");
     await expect(carrierCard).toContainText("นำกลับ");
   } finally {

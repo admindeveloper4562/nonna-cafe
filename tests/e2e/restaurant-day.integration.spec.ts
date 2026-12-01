@@ -20,6 +20,21 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const api = page.request;
   const login = async (userId: string) => call(api, origin, "/api/v1/auth/dev/session", 201, "POST", { userId });
   const owner = await login("dev-owner");
+  const waterSuffix = crypto.randomUUID().replaceAll("-", "").slice(0, 8);
+  const waterNameTh = `น้ำดื่มจำลอง ${waterSuffix}`;
+  const waterNameEn = `Synthetic bottled water ${waterSuffix}`;
+  const waterDraft = await call(api, origin, "/api/v1/admin/menu/items", 201, "POST", {
+    slug: `synthetic-water-${waterSuffix}`, categoryId: "cat-non-coffee", price: "38.00", preparationStation: "beverage",
+    available: true, soldOut: false, imageId: null, optionChoices: [],
+    translations: [
+      { locale: "th-TH", name: waterNameTh, description: "รายการน้ำดื่มสังเคราะห์", allergenNote: null },
+      { locale: "en", name: waterNameEn, description: "Synthetic water menu item", allergenNote: null },
+    ],
+  }, String(owner.csrfToken));
+  for (const action of ["review", "approve", "publish"]) {
+    await call(api, origin, `/api/v1/admin/menu/items/${String(waterDraft.id)}/${action}`, 200, "POST",
+      { expectedRevision: 1 }, String(owner.csrfToken));
+  }
   const settingsSnapshot = await call(api, origin, "/api/v1/admin/restaurant-settings", 200);
   const latestSettings = (settingsSnapshot.latest as { settings: Json } | null)?.settings ?? {
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null, directionsUrl: null,
@@ -103,12 +118,16 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   await expect(serviceArea.getByRole("status")).toContainText("ส่งคำขอให้พนักงานแล้ว");
   await serviceArea.getByRole("button", { name: new RegExp(`เพิ่ม ${coffee!.name}`) }).click();
   await expect(serviceArea.getByRole("status")).toContainText("เพิ่มรายการแล้ว");
+  const waterItem = page.locator(".guest-order__item").filter({ has: page.getByRole("heading", { name: waterNameTh }) });
+  await waterItem.getByRole("button", { name: "เพิ่มรายการ" }).click();
+  await expect(page.locator(".guest-order__checkout")).toContainText("133.00");
   await page.getByRole("button", { name: "ส่งรายการให้พนักงาน" }).click();
   await expect(page.getByRole("status").filter({ hasText: /ส่งรายการแล้ว/ })).toBeVisible();
   const currentAfterPolicyOrder = await call(api, origin, "/api/v1/public/dining/current", 200);
   const policyOrder = (currentAfterPolicyOrder.orders as Array<{ orderId: string; items: Array<{ menuItemId: string; lineTotalSatang: number }> }>).find((candidate) =>
     candidate.orderId !== String(order.id) && candidate.items.some((line) => line.menuItemId === coffee!.id));
   expect(policyOrder?.items.find((line) => line.menuItemId === coffee!.id)?.lineTotalSatang).toBe(coffee!.priceSatang);
+  expect(policyOrder?.items.find((line) => line.menuItemId === waterDraft.id)?.lineTotalSatang).toBe(3800);
 
   const packagingOwner = await login("dev-owner");
   const includedPackaging = await call(api, origin, "/api/v1/admin/restaurant-settings/drafts", 201, "POST", {
@@ -186,13 +205,16 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
     beverageRevision = Number(updated.revision);
   }
   const policyBeverageQueue = await call(api, origin, "/api/v1/staff/beverages/orders", 200);
-  const policyBeverage = (policyBeverageQueue.items as Array<{ id: string; orderId: string; revision: number }>).find((item) => item.orderId === policyOrder!.orderId);
-  expect(policyBeverage).toBeTruthy();
-  let policyBeverageRevision = policyBeverage!.revision;
-  for (const action of ["accept", "start", "ready", "delivered"] as const) {
-    const updated = await call(api, origin, `/api/v1/staff/beverages/items/${policyBeverage!.id}/transition`, 200, "POST",
-      { expectedRevision: policyBeverageRevision, action }, String(receptionist.csrfToken));
-    policyBeverageRevision = Number(updated.revision);
+  const policyBeverages = (policyBeverageQueue.items as Array<{ id: string; orderId: string; revision: number }>)
+    .filter((item) => item.orderId === policyOrder!.orderId);
+  expect(policyBeverages).toHaveLength(2);
+  for (const policyBeverage of policyBeverages) {
+    let revision = policyBeverage.revision;
+    for (const action of ["accept", "start", "ready", "delivered"] as const) {
+      const updated = await call(api, origin, `/api/v1/staff/beverages/items/${policyBeverage.id}/transition`, 200, "POST",
+        { expectedRevision: revision, action }, String(receptionist.csrfToken));
+      revision = Number(updated.revision);
+    }
   }
 
   const queue = await call(api, origin, "/api/v1/staff/service-requests", 200);
