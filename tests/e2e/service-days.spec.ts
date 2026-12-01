@@ -1,9 +1,32 @@
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+const require = createRequire(import.meta.url);
+const wrangler = require.resolve("wrangler");
+
+function localSql(sql: string) {
+  const output = execFileSync(process.execPath, [wrangler, "d1", "execute", "nonna-local", "--local", "--persist-to", ".local/e2e-state", `--command=${sql}`, "--json"], {
+    cwd: process.cwd(), encoding: "utf8", stdio: "pipe", timeout: 20_000,
+  });
+  return JSON.parse(output) as Array<{ results?: Array<Record<string, unknown>> }>;
+}
 
 // A retry reuses this synthetic database and would duplicate the day’s settlements.
 test.describe.configure({ retries: 0 });
 
-test("a synthetic service day settles, reconciles counted cash, and closes", async ({ page }) => {
+test("an open service day spans Bangkok midnight and attributes late payments with their UTC time", async ({ page }) => {
+  const openedAt = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const businessDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(openedAt));
+  const dayId = randomUUID();
+  const operationId = randomUUID();
+  localSql(`INSERT INTO service_days
+    (id,business_date,status,revision,is_synthetic,opened_by,opened_at,closing_started_by,closing_started_at,
+      closed_by,closed_at,last_operation_id,created_at,updated_at)
+    VALUES ('${dayId}','${businessDate}','open',1,1,'dev-manager','${openedAt}',NULL,NULL,NULL,NULL,
+      '${operationId}','${openedAt}','${openedAt}')`);
+
   await page.goto("/staff/");
   const managerLogin = await page.evaluate(async () => {
     const response = await fetch("/api/v1/auth/dev/session", {
@@ -37,7 +60,7 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
     };
 
     const opened = requireStatus(await call("/api/v1/staff/service-days/current"), 200, "read opened service day");
-    const serviceDay = opened.serviceDay as { id: string; status: string; revision: number; openedBy: string; openedAt: string };
+    const serviceDay = opened.serviceDay as { id: string; businessDate: string; status: string; revision: number; openedBy: string; openedAt: string };
     if (serviceDay.status !== "open") throw new Error("The synthetic service day did not remain open.");
     const firstValidPaperSecond = Math.ceil(Date.parse(serviceDay.openedAt) / 1000) * 1000;
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, firstValidPaperSecond - Date.now())));
@@ -179,6 +202,7 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
     }, String(closeManager.csrfToken));
     return {
       serviceDayId: serviceDay.id, paymentId: String(payment.paymentId),
+      serviceDayBusinessDate: serviceDay.businessDate,
       managerId: serviceDay.openedBy, serviceDayOpenedAt: serviceDay.openedAt,
       serviceDayStatus: currentDay.status, missingCloseStatus: closeWithoutReconciliation.status,
       blockers, cashStatus: cash.status, expectedPaymentCount: cash.expectedPaymentCount, expectedSatang: cash.expectedSatang,
@@ -191,6 +215,19 @@ test("a synthetic service day settles, reconciles counted cash, and closes", asy
       tableId: String(table.id),
     };
   });
+
+  expect(flow.serviceDayId).toBe(dayId);
+  expect(flow.serviceDayBusinessDate).toBe(businessDate);
+  const paymentEvent = localSql(`SELECT attribution.service_day_id AS serviceDayId,
+      attribution.occurred_at AS occurredAt, payment.verified_at AS verifiedAt
+    FROM service_day_attributions attribution
+    JOIN bill_payments payment ON payment.id = attribution.entity_id
+    WHERE attribution.event_type = 'payment.verified' AND payment.id = '${flow.paymentId}'`)[0]?.results?.[0] as
+    { serviceDayId: string; occurredAt: string; verifiedAt: string } | undefined;
+  expect(paymentEvent).toMatchObject({ serviceDayId: dayId });
+  expect(paymentEvent?.occurredAt).toBe(paymentEvent?.verifiedAt);
+  expect(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(paymentEvent!.occurredAt))).not.toBe(businessDate);
+  expect(Date.parse(paymentEvent!.occurredAt)).toBeGreaterThan(Date.parse(openedAt));
 
   expect(flow.serviceDayStatus).toBe("open");
   expect(flow.missingCloseStatus).toBe(409);
