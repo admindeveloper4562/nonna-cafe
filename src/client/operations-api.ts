@@ -4,6 +4,8 @@ import {
   AdminSystemHealthSchema,
   NotificationProcessResultSchema,
   NotificationQueueSchema,
+  RmsNotificationQueueSchema,
+  RmsNotificationProcessResultSchema,
 } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
@@ -11,6 +13,7 @@ type DateRange = { from?: string; to?: string };
 export type AdminFeedbackList = ReturnType<typeof AdminFeedbackListSchema.parse>;
 export type AdminFeedbackSummary = ReturnType<typeof AdminFeedbackSummarySchema.parse>;
 export type NotificationQueue = ReturnType<typeof NotificationQueueSchema.parse>;
+export type RmsNotificationQueue = ReturnType<typeof RmsNotificationQueueSchema.parse>;
 export type AdminSystemHealth = ReturnType<typeof AdminSystemHealthSchema.parse>;
 
 export async function getAdminSystemHealth() {
@@ -53,6 +56,24 @@ export async function retrySyntheticNotification(id: string, expectedAttempts: n
   return request(`/api/v1/admin/notifications/${encodeURIComponent(id)}/retry`, undefined, {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
     body: JSON.stringify({ expectedAttempts }),
+  });
+}
+
+export async function getRmsNotificationQueue() {
+  return request("/api/v1/admin/rms-notifications", RmsNotificationQueueSchema);
+}
+
+export async function processRmsNotification(
+  id: string,
+  expectedRevision: number,
+  syntheticOutcome: "delivered" | "transient_failure",
+  csrf: string,
+  idempotencyKey: string,
+) {
+  return request(`/api/v1/admin/rms-notifications/${encodeURIComponent(id)}/process`, RmsNotificationProcessResultSchema, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ expectedRevision, syntheticOutcome }),
   });
 }
 

@@ -14,7 +14,15 @@ import {
   updateReservationBlackout,
   updateStaffReservation,
 } from "../../../src/client/staff-reservation-api";
-import { getNotificationQueue, processSyntheticNotifications, retrySyntheticNotification, type NotificationQueue } from "../../../src/client/operations-api";
+import {
+  getNotificationQueue,
+  getRmsNotificationQueue,
+  processRmsNotification,
+  processSyntheticNotifications,
+  retrySyntheticNotification,
+  type NotificationQueue,
+  type RmsNotificationQueue,
+} from "../../../src/client/operations-api";
 import { PrivateEventManagement } from "./PrivateEventManagement";
 
 type Configuration = Awaited<ReturnType<typeof getReservationConfiguration>>;
@@ -325,17 +333,33 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
 
 function NotificationPanel({ session }: { session: AdminSession }) {
   const [queue, setQueue] = useState<NotificationQueue | null>(null);
+  const [rmsQueue, setRmsQueue] = useState<RmsNotificationQueue | null>(null);
   const [loading, setLoading] = useState(true);
+  const [rmsLoading, setRmsLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [rmsBusyId, setRmsBusyId] = useState("");
   const [error, setError] = useState("");
+  const [rmsError, setRmsError] = useState("");
   const [notice, setNotice] = useState("");
   const canProcess = session.capabilities.includes("notifications:write") || session.capabilities.includes("*");
+  const canManageRms = (session.user.role === "owner" || session.user.role === "manager")
+    && (session.capabilities.includes("rms:notifications:manage") || session.capabilities.includes("*"));
   useEffect(() => {
     let active = true;
     void getNotificationQueue().then((result) => { if (active) { setQueue(result); setError(""); setLoading(false); } })
       .catch(() => { if (active) { setError("โหลดคิวสังเคราะห์ไม่ได้"); setLoading(false); } });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    if (!canManageRms) return;
+    let active = true;
+    void getRmsNotificationQueue().then((result) => {
+      if (active) { setRmsQueue(result); setRmsError(""); setRmsLoading(false); }
+    }).catch(() => {
+      if (active) { setRmsError("โหลดคิวการชำระเงินสังเคราะห์ไม่ได้"); setRmsLoading(false); }
+    });
+    return () => { active = false; };
+  }, [canManageRms]);
   async function refresh() {
     setLoading(true); setError("");
     try { setQueue(await getNotificationQueue()); }
@@ -360,7 +384,23 @@ function NotificationPanel({ session }: { session: AdminSession }) {
     } catch { setError("ลองใหม่ไม่ได้ รายการอาจเปลี่ยนหรือถึงจำนวนครั้งสูงสุดแล้ว"); }
     finally { setBusy(false); }
   }
-  return <section className="admin-notification-panel" aria-labelledby="admin-notifications-title">
+  async function refreshRms() {
+    setRmsLoading(true); setRmsError("");
+    try { setRmsQueue(await getRmsNotificationQueue()); }
+    catch { setRmsError("โหลดคิวการชำระเงินสังเคราะห์ไม่ได้"); }
+    finally { setRmsLoading(false); }
+  }
+  async function processRms(item: RmsNotificationQueue["items"][number], outcome: "delivered" | "transient_failure") {
+    setRmsBusyId(item.id); setRmsError(""); setNotice("");
+    try {
+      await processRmsNotification(item.id, item.revision, outcome, session.csrfToken, crypto.randomUUID());
+      setNotice(outcome === "delivered" ? "บันทึกผลส่งสังเคราะห์แล้ว" : "บันทึกผลขัดข้องสังเคราะห์แล้ว");
+      await refreshRms();
+    } catch { setRmsError("ประมวลผลคิวไม่ได้ รายการอาจเปลี่ยนหรือถึงจำนวนครั้งสูงสุดแล้ว"); }
+    finally { setRmsBusyId(""); }
+  }
+  return <>
+  <section className="admin-notification-panel" aria-labelledby="admin-notifications-title">
     <header><div><p className="admin-kicker">ช่องทางจำลองในเครื่อง</p><h2 id="admin-notifications-title">คิวการแจ้งเตือน</h2></div><button type="button" className="admin-secondary-button" onClick={() => void refresh()} disabled={loading}>โหลดใหม่</button></header>
     <p className="admin-form-warning">ไม่มีอีเมลหรือ LINE ถูกส่งจริง สถานะการแจ้งเตือนไม่เปลี่ยนสถานะการสำรองที่นั่ง</p>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
@@ -369,7 +409,23 @@ function NotificationPanel({ session }: { session: AdminSession }) {
       {canProcess && <div className="admin-form-actions"><button type="button" className="admin-primary-button" disabled={busy || (!queue.totals.pending && !queue.totals.retry)} onClick={() => void process("delivered")}>ประมวลผลตัวอย่าง</button><button type="button" className="admin-secondary-button" disabled={busy || (!queue.totals.pending && !queue.totals.retry)} onClick={() => void process("transient_failure")}>จำลองการขัดข้องชั่วคราว</button></div>}
       <div className="admin-notification-list">{queue.items.map((item) => <article key={item.id}><div><strong>{item.reference} · {item.eventType}</strong><small>{item.state} · attempts {item.attempts}{item.errorCode ? ` · ${item.errorCode}` : ""}</small></div>{canProcess && ["retry", "failed"].includes(item.state) && item.attempts < 4 && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void retry(item)}>กำหนดลองใหม่</button>}</article>)}{!queue.items.length && <p className="admin-empty-note">ยังไม่มีการแจ้งเตือนสังเคราะห์</p>}</div>
     </>}
-  </section>;
+  </section>
+  {canManageRms && <section className="admin-notification-panel" aria-labelledby="admin-rms-notifications-title">
+    <header><div><p className="admin-kicker">LINE · SYNTHETIC OUTBOX</p><h2 id="admin-rms-notifications-title">คิวแจ้งเตือนการชำระเงิน</h2></div><button type="button" className="admin-secondary-button" onClick={() => void refreshRms()} disabled={rmsLoading}>โหลดใหม่</button></header>
+    <p className="admin-form-warning">แสดงเฉพาะเลขอ้างอิงบิลและสถานะ · การส่ง LINE จริงปิดอยู่ · ผลสังเคราะห์ไม่เปลี่ยนสถานะการชำระเงิน</p>
+    {rmsError && <p className="admin-alert" role="alert">{rmsError}</p>}
+    {rmsLoading ? <p className="admin-inline-loading" role="status">กำลังโหลดคิวการชำระเงิน…</p> : rmsQueue && <div className="admin-notification-list admin-rms-notification-list">
+      {rmsQueue.items.map((item) => <article key={item.id} data-rms-notification-id={item.id}>
+        <div><strong>{item.billReference} · {item.eventType}</strong><small>{item.state} · attempts {item.attempts}/{item.maxAttempts}{item.errorCode ? ` · ${item.errorCode}` : ""}</small></div>
+        {canManageRms && ["pending", "retry"].includes(item.state) && item.attempts < item.maxAttempts && <div className="admin-form-actions">
+          <button type="button" className="admin-primary-button" disabled={Boolean(rmsBusyId)} onClick={() => void processRms(item, "delivered")}>จำลองส่งสำเร็จ</button>
+          <button type="button" className="admin-secondary-button" disabled={Boolean(rmsBusyId)} onClick={() => void processRms(item, "transient_failure")}>จำลองขัดข้องชั่วคราว</button>
+        </div>}
+      </article>)}
+      {!rmsQueue.items.length && <p className="admin-empty-note">ยังไม่มีแจ้งเตือนการชำระเงิน</p>}
+    </div>}
+  </section>}
+  </>;
 }
 
 function ReservationSettingsPanel({ configuration, canConfigure, busy, session, onSaveZone, onSaveWindow, onAddWindow, onAddBlackout, onToggleBlackout, onSavePolicy, onTransition }: {
