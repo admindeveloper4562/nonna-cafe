@@ -50,10 +50,13 @@ test.afterEach(async ({ page }) => {
   }
 });
 
-test("owner controls only synthetic accounts, with last-owner and session safeguards", async ({ page }) => {
+test("owner controls only synthetic accounts, revoking sessions when role or access changes", async ({ page, browser }) => {
   await page.goto("/en/reservations");
-  expect((await login(page, "dev-manager")).status).toBe(201);
-  expect(await page.evaluate(async () => (await fetch("/api/v1/admin/users")).status)).toBe(403);
+  const managerContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const managerPage = await managerContext.newPage();
+  await managerPage.goto("/en/reservations");
+  expect((await login(managerPage, "dev-manager")).status).toBe(201);
+  expect(await managerPage.evaluate(async () => (await fetch("/api/v1/admin/users")).status)).toBe(403);
   const owner = await login(page, "dev-owner");
   expect(owner.status).toBe(201);
   const list = await page.evaluate(async () => await (await fetch("/api/v1/admin/users")).json() as { users: Array<{ id: string; role: string; status: string; revision: number; activeSessions: number }> });
@@ -65,13 +68,18 @@ test("owner controls only synthetic accounts, with last-owner and session safegu
 
   expect((await edit(page, ownerRow.id, ownerRow.revision, "manager", "active", owner.body.csrfToken!)).status).toBe(409);
   expect((await edit(page, managerRow.id, managerRow.revision, "owner", "active", owner.body.csrfToken!)).status).toBe(200);
+  expect(await managerPage.evaluate(async () => (await fetch("/api/v1/auth/session")).status)).toBe(401);
   expect((await edit(page, ownerRow.id, ownerRow.revision, "manager", "active", owner.body.csrfToken!)).status).toBe(200);
+  expect(await page.evaluate(async () => (await fetch("/api/v1/auth/session")).status)).toBe(401);
 
   const nextOwner = await login(page, "dev-manager");
   expect(nextOwner.body.user?.role).toBe("owner");
+  expect((await login(managerPage, "dev-marketing")).status).toBe(201);
   const marketingState = await edit(page, marketingRow.id, marketingRow.revision, "marketing", "disabled", nextOwner.body.csrfToken!);
   expect(marketingState).toMatchObject({ status: 200, body: { status: "disabled", revision: 2 } });
+  expect(await managerPage.evaluate(async () => (await fetch("/api/v1/auth/session")).status)).toBe(401);
   expect((await login(page, "dev-marketing")).status).toBe(401);
+  await managerContext.close();
 
   expect((await login(page, "dev-staff")).status).toBe(201);
   const restoredOwner = await login(page, "dev-manager");
