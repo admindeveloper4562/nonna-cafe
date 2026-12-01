@@ -195,8 +195,30 @@ test("only the owner can promote an employee role, and promotion revokes old cap
   expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: managerEmployeeId, pin: "246810" })).status).toBe(201);
   const promotedSession = await api(employeePage, "/api/v1/auth/session");
   expect(promotedSession.body).toMatchObject({ user: { role: "manager" }, capabilities: expect.arrayContaining(["employees:read"]) });
-  expect(queryLocalD1(`SELECT action FROM audit_events WHERE entity_id = '${employee.id}'`).map((row) => row.action))
-    .toContain("employee.classification.changed");
+
+  const demoted = await patch(ownerPage, `/api/v1/admin/employees/${employee.id}`, {
+    ...promotion, classification: "C", expectedRevision: 3,
+  }, owner.body.csrfToken as string);
+  expect(demoted).toMatchObject({ status: 200, body: { classification: "C", revision: 4 } });
+  const receptionistEmployeeId = demoted.body.employeeId as string;
+  expect(receptionistEmployeeId).toMatch(/^C\d{3,}$/);
+  expect([employee.employeeId, managerEmployeeId]).not.toContain(receptionistEmployeeId);
+  expect((await api(employeePage, "/api/v1/auth/session")).status).toBe(401);
+  expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: managerEmployeeId, pin: "246810" })).status).toBe(401);
+  expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: receptionistEmployeeId, pin: "246810" })).status).toBe(201);
+  const receptionistSession = await api(employeePage, "/api/v1/auth/session");
+  expect(receptionistSession.body).toMatchObject({ user: { role: "staff" }, capabilities: expect.arrayContaining(["kitchen:write"]) });
+  expect((receptionistSession.body.capabilities as string[])).not.toContain("employees:read");
+
+  const history = await api(ownerPage, `/api/v1/admin/employees/${employee.id}/history`);
+  expect(history.body.history).toEqual(expect.arrayContaining([
+    expect.objectContaining({ displayId: employee.employeeId, retiredReason: "classification_changed", retiredAt: expect.any(String) }),
+    expect.objectContaining({ displayId: managerEmployeeId, retiredReason: "classification_changed", retiredAt: expect.any(String) }),
+    expect.objectContaining({ displayId: receptionistEmployeeId, retiredAt: null }),
+  ]));
+  expect(queryLocalD1(`SELECT action FROM audit_events WHERE entity_id = '${employee.id}'`)
+    .map((row) => row.action).filter((action) => action === "employee.classification.changed"))
+    .toHaveLength(2);
 
   await Promise.all([employeeContext.close(), ownerContext.close()]);
 });
