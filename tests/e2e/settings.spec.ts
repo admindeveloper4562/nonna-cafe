@@ -202,6 +202,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   expect(Object.keys(initialReadiness.body.configuration.categories)).toHaveLength(15);
   expect(initialReadiness.body.configuration.categories["business-identity"]).toMatchObject({ status: "approved", revision: 5 });
   expect(initialReadiness.body.configuration.categories["business-identity"].lastVerifiedAt).not.toBeNull();
+  expect(initialReadiness.body.configuration.categories["billing-settlement-evidence"]).toMatchObject({ status: "missing", revision: 5 });
   expect(initialReadiness.body.configuration.categories["preparation-delivery-cleaning"]).toEqual({ status: "missing", revision: null, lastVerifiedAt: null });
   expect(initialReadiness.body.configuration.categories["reservations-events"].status).toBe("approved");
   expect(initialReadiness.body.configuration.categories["reservations-events"].revision).toBeGreaterThan(0);
@@ -280,6 +281,30 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await expect(page.getByRole("heading", { level: 1, name: "ครัวทดสอบ" })).toBeVisible();
   await page.getByRole("button", { name: "คิวเครื่องดื่ม" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "เครื่องดื่มทดสอบ" })).toBeVisible();
+
+  const paymentOwner = await login(page, "dev-owner");
+  expect(paymentOwner.status).toBe(201);
+  const paymentProfile = await page.evaluate(async () => await (await fetch("/api/v1/admin/restaurant-settings")).json() as {
+    latestRevision: number; latest: { settings: ReturnType<typeof emptySettings> };
+  });
+  const paymentSettings = {
+    ...paymentProfile.latest.settings,
+    paymentPolicy: { ...paymentProfile.latest.settings.paymentPolicy, acceptedMethods: ["cash"] },
+  };
+  const paymentDraft = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", {
+    expectedRevision: paymentProfile.latestRevision, settings: paymentSettings,
+  }, paymentOwner.body.csrfToken!);
+  expect(paymentDraft.status).toBe(201);
+  const paymentRevision = (paymentDraft.body as { revision: number }).revision;
+  expect((await mutate(page, `/api/v1/admin/restaurant-settings/${paymentRevision}/verify`, { expectedRevision: paymentRevision }, paymentOwner.body.csrfToken!)).status).toBe(200);
+  expect((await mutate(page, `/api/v1/admin/restaurant-settings/${paymentRevision}/approve`, { expectedRevision: paymentRevision }, paymentOwner.body.csrfToken!)).status).toBe(200);
+  expect((await mutate(page, `/api/v1/admin/restaurant-settings/${paymentRevision}/publish`, { expectedRevision: paymentRevision }, paymentOwner.body.csrfToken!)).status).toBe(200);
+  const paymentReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+  });
+  expect(paymentReadiness.configuration.categories["billing-settlement-evidence"]).toMatchObject({
+    status: "approved", revision: paymentRevision, lastVerifiedAt: expect.any(String),
+  });
 });
 
 test("owner cannot verify a service policy that references a non-published menu item", async ({ page }) => {
