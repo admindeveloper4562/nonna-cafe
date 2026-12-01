@@ -1,7 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.67
+Document version: 0.2.68
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #34 integration and RMS acceptance reconciliation
+
+- PR #34 exact head `014ae14f18e2037116d4f0a17fec6c306f338f77` passed engineering run `46750081567` and frozen-spec run `46750081904` on base `1179251afabb460879ef185198d288d83ede856b`, tested tree `c3ea54ff98a706c56926efeca54da7613180fd7a`. Develop merge `4fded8847fac04354a46912391f2ee0ef1b6ed69` has the identical tree.
+- Engineering elapsed 351 seconds wall time. Job durations were candidate 6s, core 324s, static/unit 56s, privacy/settings 331s, restaurant-day 285s and quality aggregation 4s; total summed runner use was approximately 16.77 minutes. Cache hit/miss and Actions quota data were unavailable.
+- Staging run `46751476082` verified exact provenance, reused Worker `nonna` and existing staging bindings, deployed the health-only Preview and passed `/healthz` HTTP 200/application-route HTTP 404 smoke at `https://staging-nonna.admin-developer4562.workers.dev`. No migration was added; production was untouched.
+- Exact PR #34 qualification includes the DINE-001 active-session merge/split, concurrency, group move and shared-bill tests; QR-001 disallowed-state/device-cap/session-isolation tests; SERV-001 synthetic service-request and priced-water paths; and PRIV-001 synthetic request, retention and restore workflows. These four task records are now complete for their declared engineering acceptance; owner/legal policy activation and production remain separate gates.
+- The current follow-up branch changes only the CLEAN-001 E2E to advance the page clock by 30 seconds and verify the existing visible-view automatic poll announces the departure task. The focused Chromium test passed 1/1 in 42.1s. Exact remote qualification is pending. This follow-up adds no application source or migration; off-screen push delivery remains unimplemented and is outside the declared acceptance.
+- Preserved historical clean-checkout evidence (56 unit, 35 Playwright across Chromium/Firefox/WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build) was not repeated locally.
 
 ## 2026-12-01 — PR #29 integrated; CLEAN-001 follow-up
 

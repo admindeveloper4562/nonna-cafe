@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.61
+Document version: 0.2.62
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #34 integration and RMS acceptance reconciliation — 2026-12-01
+
+- PR #34 merged as `4fded8847fac04354a46912391f2ee0ef1b6ed69` with the same tested tree as head `014ae14f18e2037116d4f0a17fec6c306f338f77`. Engineering run `46750081567` and frozen-spec run `46750081904` passed. Staging run `46751476082` passed guarded provenance and health-only smoke on the existing Preview; no migration or production change.
+- Synthetic engineering acceptance for PRIV-001, DINE-001, QR-001 and SERV-001 is integrated. Registry 0.2.69 now has 79 complete, 18 in progress and 1 not started.
+- The follow-up CLEAN-001 E2E advances Playwright time through the existing 30-second poll instead of manually refreshing. Focused Chromium passed 1/1 in 42.1s; exact remote checks are pending. No application source or migration changed.
+- PR #34 engineering elapsed 351s wall time and approximately 16.77 runner-minutes. Cache hit/miss and Actions quota accounting were unavailable. The application remains 0.1.0 unreleased and production remains untouched.
 
 ### PR #29 integrated; CLEAN-001 continuation — 2026-12-01
 
