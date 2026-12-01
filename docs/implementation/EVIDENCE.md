@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.51
+Document version: 0.2.52
 Updated: 2026-12-01
 
 ## 2026-12-01 — PR #17 integration and optimized CI timing
@@ -15,6 +15,11 @@ Updated: 2026-12-01
 - Added migration 0058 for private employee-photo metadata, owner/manager-scoped history and current-photo indexing. Development-only endpoints bound reads/writes to `PRIVATE_MEDIA`, require CSRF plus explicit consent attestation, stream-limit uploads to 5 MB, inspect JPEG/PNG/WebP content, hash bytes, return private no-store headers and keep object keys out of API responses. Replacement metadata is auditable; old R2 objects are not deleted until an approved retention policy exists. The CMS exposes optional photo upload and resets the consent checkbox after success.
 - Focused `tests/e2e/employee-profile-photo.spec.ts` passed 1/1 Chromium after the iPad viewport navigation was opened explicitly and a React event-currentTarget bug was corrected. It checks consent-required response, byte-for-byte private retrieval, no public media route, history/replacement, manager scope for history/read/write, unauthenticated denial, and UI consent reset. `tests/unit/request-body.test.ts` passed 2/2; targeted ESLint, `npm run typecheck -- --pretty false`, and `git diff --check` passed. One earlier test attempt timed out while the mobile drawer was closed; the final targeted run passed. No full local suite was run.
 - Source commit `be353d19a2dcb811cbf32521a918c6dc5ddc306c` is on the RMS feature branch and PR #18 is open; remote full checks are pending. Migrations 0056–0058 are not applied remotely. The task remains partial pending full retention policy and other employee lifecycle acceptance.
+
+## 2026-12-01 — PR #18 employee ID order-dependent test fix
+
+- Exact engineering run `46649437492` failed `e2e-core` at `tests/e2e/employees.spec.ts`: the roster test assumed `R002` and `C002`, but another core test created an `R` employee first. Static/unit/build, privacy/settings and restaurant-day jobs passed; frozen-spec run `46649437504` passed. The PR remains unqualified.
+- Commit `c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42` locates the synthetic receptionist by email and verifies generated prefixes, classification history, current ID and revision without assuming sequence values. Focused Chromium E2E passed 1/1; targeted ESLint and `git diff --check` passed. Exact full remote checks after publication remain pending.
 
 ## 2026-12-01 — PR #17 first qualification and multi-R2 recovery correction
 
