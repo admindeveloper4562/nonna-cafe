@@ -11,7 +11,7 @@ Target: 0.18.0 engineering candidate; not qualified
 
 - Canonical `develop`: `fc51098704b6530f34c50389738fc6fe34269b82`; PRs #1–#35 are merged. PR #35 head `ebd8d6da73e02d9bbbd5e23dca1dffea160e0b82` passed engineering run `46755594197` and frozen-spec run `46755594134`; merge tree `394802abc008631a7d236ea1fd4b911d9c8107f5` matches the candidate tree.
 - Post-merge staging run `46757145508` passed provenance, deployed the existing `nonna` health-only Preview and passed the immutable smoke check at `https://staging-nonna.admin-developer4562.workers.dev`: `/healthz` HTTP 200; application routes HTTP 404. No migration was added; production was untouched.
-- Branch `feature/CFG-001-brand-readiness` is published at source commit `af79e6c3c0260c1e11a0cf902f03784275b62025`, based on this develop. It derives brand/media/website readiness from existing published Thai CMS pages and labels the status as synthetic configuration, not owner acceptance. TypeScript, targeted ESLint, diff check, and focused Chromium passed (1/1 in 48.3s). Exact hosted checks are pending; no migration was added.
+- PR #36 is open from `feature/CFG-001-brand-readiness` on this develop base. Its implementation source `af79e6c3c0260c1e11a0cf902f03784275b62025` derives brand/media/website readiness from published Thai CMS pages and labels it synthetic, not owner acceptance. TypeScript, targeted ESLint, diff check, and focused Chromium passed (1/1 in 48.3s). Exact ready-head hosted checks are pending; no migration was added.
 
 ## Acceptance and verification
 

@@ -14,7 +14,7 @@ Updated: 2026-12-01
 
 ## Current work
 
-- Branch `feature/CFG-001-brand-readiness` is published at code source `af79e6c3c0260c1e11a0cf902f03784275b62025` based on the canonical SHA above. It derives brand/media/website readiness from published Thai CMS pages. TypeScript, targeted ESLint, diff check and focused Chromium passed 1/1 in 48.3 seconds; exact remote qualification is pending. No migration was added.
+- PR #36 is open from `feature/CFG-001-brand-readiness` on the canonical SHA above. Implementation source `af79e6c3c0260c1e11a0cf902f03784275b62025` derives brand/media/website readiness from published Thai CMS pages. TypeScript, targeted ESLint, diff check and focused Chromium passed 1/1 in 48.3 seconds; exact ready-head hosted qualification is pending. No migration was added.
 - Registry 0.2.70 records 98 tasks: 81 complete, 16 in progress, 1 not started. PRIV-001, DINE-001, QR-001, SERV-001, CLEAN-001 and RMS-01 declared synthetic acceptance is complete; LINE-001 and broader RMS qualification remain open.
 - PR #34 engineering elapsed 351 seconds (5m51s) and used about 16.77 summed runner-minutes. Cache hit/miss and Actions quota data were unavailable. The preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium, Firefox and WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build; it was not rerun locally.
 

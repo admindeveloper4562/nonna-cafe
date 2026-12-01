@@ -3023,7 +3023,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is fc51098704b6530f34c50389738fc6fe34269b82 after PR #35 exact engineering/frozen qualification and guarded staging smoke. PR #35 merged with the tested tree; staging run 46757145508 passed. RMS-01 and CLEAN-001 declared synthetic acceptance are complete. Feature branch feature/CFG-001-brand-readiness at af79e6c3c0260c1e11a0cf902f03784275b62025 adds source-backed published-Thai-page readiness; focused local checks passed and exact hosted qualification is pending.",
+  "candidateStatus": "Canonical develop is fc51098704b6530f34c50389738fc6fe34269b82 after PR #35 exact engineering/frozen qualification and guarded staging smoke. RMS-01 and CLEAN-001 declared synthetic acceptance are complete. PR #36 is open from feature/CFG-001-brand-readiness; implementation source af79e6c3c0260c1e11a0cf902f03784275b62025 adds source-backed published-Thai-page readiness. Focused local checks passed; exact ready-head qualification is pending.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3182,7 +3182,7 @@
     "remoteBase": "4fded8847fac04354a46912391f2ee0ef1b6ed69",
     "pullRequest": 35,
     "workingTreeDirty": false,
-    "workingTreeNote": "PR #35 and its staging smoke are complete. The published feature/CFG-001-brand-readiness branch contains source commit af79e6c3c0260c1e11a0cf902f03784275b62025; local focused checks pass and exact remote qualification is pending.",
+    "workingTreeNote": "PR #35 and its staging smoke are complete. PR #36 is open from feature/CFG-001-brand-readiness; implementation source af79e6c3c0260c1e11a0cf902f03784275b62025 passed focused local checks and exact hosted qualification is pending.",
     "sourceCommit": "ebd8d6da73e02d9bbbd5e23dca1dffea160e0b82",
     "integratedDevelopSha": "fc51098704b6530f34c50389738fc6fe34269b82"
   },
@@ -3866,7 +3866,7 @@
     "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify the exact PR head/base/tree; run staging only through the guarded health-only workflow; never use unqualified migration or production resources",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "Published branch feature/CFG-001-brand-readiness adds the brand-media-website readiness projection from existing published Thai CMS records. Typecheck, targeted lint, diff check and one focused Chromium settings test passed; exact hosted candidate qualification is pending.",
+    "pullRequest": "PR #36 is open from feature/CFG-001-brand-readiness. It derives published Thai CMS page readiness and documents that this synthetic status does not establish owner publication acceptance. Local focused checks pass; exact ready-head hosted qualification pending.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
@@ -4027,11 +4027,11 @@
   ],
   "nextDevelopmentTask": {
     "taskId": "CFG-001",
-    "title": "Qualify and integrate the published-Thai-page readiness projection",
+    "title": "Verify and integrate exact PR #36 candidate",
     "acceptanceNotes": [
-      "The published feature branch is based on develop fc51098704b6530f34c50389738fc6fe34269b82; source commit af79e6c3c0260c1e11a0cf902f03784275b62025 has focused Chromium, typecheck, targeted ESLint and diff checks passed.",
-      "Create the ready PR, verify exact-head engineering and frozen-spec checks, and merge with history preserved only after they pass.",
-      "Then inspect the next concrete source-backed iPad CMS gap and continue using the existing revisioned model; leave all unsupplied business facts unset."
+      "PR #36 targets canonical develop fc51098704b6530f34c50389738fc6fe34269b82; implementation source af79e6c3c0260c1e11a0cf902f03784275b62025 passed focused Chromium, typecheck, targeted ESLint and diff checks.",
+      "Ensure the final ready PR head passes required engineering and frozen-spec checks before merging; preserve history.",
+      "Then inspect the next concrete source-backed iPad CMS gap and continue using the existing revisioned model; leave unsupplied business facts unset."
     ]
   },
   "operatingAuthority": {
@@ -4062,9 +4062,9 @@
       "inProgress": 16,
       "notStarted": 1
     },
-    "activePullRequest": null,
-    "activePullRequestState": "Published feature/CFG-001-brand-readiness code commit af79e6c3c0260c1e11a0cf902f03784275b62025 is based on develop fc51098704b6530f34c50389738fc6fe34269b82. Focused Chromium, typecheck, targeted ESLint and diff check passed; exact hosted checks pending.",
-    "nextDevelopmentTask": "Qualify and integrate the CFG-001 published-Thai-page readiness candidate, then continue missing source-backed iPad CMS acceptance.",
+    "activePullRequest": 36,
+    "activePullRequestState": "PR #36 is open from feature/CFG-001-brand-readiness on develop fc51098704b6530f34c50389738fc6fe34269b82. Implementation source af79e6c3c0260c1e11a0cf902f03784275b62025 passed focused Chromium, typecheck, targeted ESLint and diff check; exact ready-head checks pending.",
+    "nextDevelopmentTask": "Verify exact PR #36 engineering and frozen-spec checks, then integrate if they pass; continue remaining CFG-001/CFG-002 acceptance.",
     "activePullRequestSourceCommit": "af79e6c3c0260c1e11a0cf902f03784275b62025"
   },
   "currentIntegrationEvidence": {
@@ -4102,9 +4102,9 @@
     }
   },
   "activeCandidateEvidence": {
-    "pr": null,
-    "url": null,
-    "state": "published feature branch; PR creation pending",
+    "pr": 36,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/36",
+    "state": "PR #36 open; exact ready-head qualification pending",
     "base": "develop",
     "baseSha": "fc51098704b6530f34c50389738fc6fe34269b82",
     "sourceCommit": "af79e6c3c0260c1e11a0cf902f03784275b62025",
