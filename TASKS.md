@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.64
+Document version: 0.2.65
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,16 +33,15 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry 0.2.59 contains 98 task IDs: 75 complete, 22 in progress and 1 not started (76.5% complete). Canonical `develop` is `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f`; PRs #1–#27 are integrated. PR #27's exact head passed engineering run `46723308501` and frozen-spec run `46723308471`; its merge tree matches the qualified candidate. Staging run `46725335699` passed the guarded health-only Preview workflow. Migration 0060 is applied to staging; production remains untouched.
+Registry 0.2.63 contains 98 task IDs: 75 complete, 22 in progress and 1 not started (76.5% complete). Canonical `develop` is `28fdff0718783c308198ad32a0006f5a90d53d1d`; PRs #1–#28 are integrated. PR #28's exact head passed engineering run `46729700712` and frozen-spec run `46729700723`; merge tree `e22e080ced666c35609d3cac66679920dc7fce91` matches the qualified candidate. Staging run `46731481717` passed the guarded health-only Preview workflow.
 
-PR #27 completes ORDER-001 and ORDER-002 and verifies EVT-001: the customer edit/cancel and manager correction paths serialize against kitchen state, replay safely, preserve a session-scoped guest summary and retain the bill snapshot. The exact passing candidate also covers menu options, additional orders, notes/takeaway, service requests, reservation/private-event arrival and owner deposit-policy publication. D1 trigger 0041 can write service-day attribution rows within the same batch, so order-change success now uses the guarded insert's `RETURNING id` result rather than aggregate `meta.changes`.
+PR #29 (`feature/KDS-001-partial-readiness`) tests guest-visible `partially_ready` while one food item remains submitted, then `ready` after both finish. Its focused Chromium test passed 1/1 in 46.7s; exact remote qualification is pending. Keep the exact PR head unqualified until ready-candidate engineering and frozen-spec checks pass.
 
-PR #26 (RMS-01 employee session revocation) passed exact engineering run `46725387066` and frozen-spec run `46725387360`, merged as `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f` with a matching candidate tree, then passed health-only staging run `46728058671`. No migration was added.
+PR #28 integrated the QR forbidden-state matrix, DINE whole-session order-identity follow-up and configured guest-to-staff service request UI path. Existing combined-table billing, fulfillment and service workflows passed within its full remote E2E groups. Remaining explicit gaps are recorded in `tasks.json`: active-session merge rejection (DINE-001), configured priced-water ordering (SERV-001), and an explicit financial-field privacy assertion for carrier projections (FUL-001). The reserved-table assignment lifecycle remains a TABLE-001 gap; do not infer an unapproved workflow.
 
-QR-001's forbidden-state matrix and DINE-001's order identity across whole-session moves are on `feature/QR-001-state-matrix`. Focused Chromium E2Es, eight SQLite unit tests, targeted lint and typecheck passed locally. A SERV-001 extension exercises plates, utensils and included packaging in the staff UI. The focused Chromium scenario passed 1/1 in 45.4s after the account sequencing fixes; targeted ESLint passed. Exact hosted qualification is pending after the branch merges current develop. The branch now merges current develop in candidate merge `08e2a46`; push it, open a ready PR and require exact hosted checks before integration. The reserved-table assignment lifecycle remains an actual TABLE-001 gap; do not claim it complete without an approved operational flow.
+The AI toolkit is already integrated through PR #17 and its exact checks/staging evidence; the remote `chore/ai-development-toolkit` commit is an ancestor of `develop`. The optimized CI uses independent isolated E2E groups, a stable `quality` aggregator and exact candidate provenance. Current PR #28 wall time was 439s with approximately 17.27 runner-minutes; warm/cold cache comparison and quota accounting are unavailable.
 
-Existing service-request, private-event, payment-evidence, kitchen, LINE, billing and reconciliation modules are present; stale absence claims are being reconciled against exact acceptance evidence. RMS-01, CFG-001/CFG-002 and remaining operational, financial and privacy criteria remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
-Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
+Existing service-request, private-event, payment-evidence, kitchen, LINE, billing and reconciliation modules are present. RMS-01, CFG-001/CFG-002 and remaining operational, financial and privacy criteria remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
 
 ## Current evidence and owner gates
 

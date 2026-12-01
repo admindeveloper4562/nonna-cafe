@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.57
+Document version: 0.2.58
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #28 integration and KDS partial-readiness checkpoint — 2026-12-01
+
+- PR #28 passed exact engineering/frozen-spec runs `46729700712`/`46729700723`, merged with identical candidate tree as `28fdff0718783c308198ad32a0006f5a90d53d1d`, and passed health-only staging run `46731481717`. No migration or production change.
+- PR #29 candidate is at `6b18ac8d7e066154f5149e8ca7e9c71b176ec184`; Chromium 1/1, targeted ESLint and diff check passed locally. Exact remote qualification remains pending.
+- Registry 0.2.63 remains 98 tasks: 75 complete, 22 in progress and 1 not started. The workflow took 439s wall/approximately 17.27 runner-minutes on PR #28; cache state and quota accounting were unavailable.
 
 ### PR #23 integration and ORDER-001 menu-options candidate — 2026-12-01
 

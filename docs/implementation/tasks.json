@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.62",
+  "registryVersion": "0.2.63",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -2330,7 +2330,8 @@
       "targetMilestone": "0.11.0",
       "evidence": [
         "2026-11-29: local integration slice verified by tests/e2e/dining-sessions.spec.ts; hosted CI and staging remain separate. Synthetic walk-in allocation, compatible combining, conflict protection and whole-group moves preserving session identity are implemented. Authoritative shared bills and reservation/private-event integration are not implemented.",
-        "2026-12-01: The local follow-up E2E now creates an order on a combined table before moving the whole session and asserts the same order remains in the guest summary after the move. Focused Chromium test, targeted lint and typecheck passed; hosted qualification is pending."
+        "2026-12-01: The local follow-up E2E now creates an order on a combined table before moving the whole session and asserts the same order remains in the guest summary after the move. Focused Chromium test, targeted lint and typecheck passed; hosted qualification is pending.",
+        "2026-12-01: PR #28 passed exact engineering/frozen-spec checks and integrated as 28fdff0718783c308198ad32a0006f5a90d53d1d. Its DINE order-identity scenario passed; existing dining-session and combined-table-billing E2Es cover concurrent allocation, contact-free headcount, split rejection and settlement across both tables. Active-session merge rejection still lacks an explicit regression."
       ],
       "verification": {
         "implementation": "partial",
@@ -2339,7 +2340,10 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Synthetic walk-in allocation, compatible combining, conflict protection and whole-group moves preserving session identity are implemented. Authoritative shared bills and reservation/private-event integration are not implemented."
+      "coverageNote": "Atomic walk-in allocation, compatible combined tables, contact-free headcount, whole-group move, stable session/order identity and a single bill settling all allocated tables are implemented and covered by integrated browser tests. Keep DINE-001 in progress until an explicit active-session merge rejection regression is added; the existing split rejection is covered.",
+      "remainingAcceptance": [
+        "Add an explicit regression asserting an active session cannot be merged into another occupied session/table group; retain the existing split rejection, atomic allocation and shared-bill checks."
+      ]
     },
     {
       "id": "EVT-001",
@@ -2501,7 +2505,8 @@
       "targetMilestone": "0.12.0",
       "evidence": [
         "2026-12-01: Develop already contains src/modules/service-requests.ts, persisted request/event history, staff acknowledgement/completion, public session-scoped requests, contract/unit tests and the staff desk. The implementation rejects unconfigured service policies and routes priced water through the published menu rather than inventing a request price.",
-        "2026-12-01: Extended tests/e2e/restaurant-day.integration.spec.ts to cover guest requests for assistance, plates, utensils, included ice, included takeaway packaging, chargeable packaging through a published synthetic menu item, and bill; receptionist acknowledges/completes plates, utensils and packaging through the staff UI. The focused Chromium scenario passed 1/1 in 45.4s after signing the owner back in for policy publication and the receptionist back in after cook/carrier transitions. Targeted ESLint passed. Exact hosted candidate checks are pending after merging current develop."
+        "2026-12-01: Extended tests/e2e/restaurant-day.integration.spec.ts to cover guest requests for assistance, plates, utensils, included ice, included takeaway packaging, chargeable packaging through a published synthetic menu item, and bill; receptionist acknowledges/completes plates, utensils and packaging through the staff UI. The focused Chromium scenario passed 1/1 in 45.4s after signing the owner back in for policy publication and the receptionist back in after cook/carrier transitions. Targeted ESLint passed. Exact hosted candidate checks are pending after merging current develop.",
+        "2026-12-01: PR #28 passed exact engineering/frozen-spec checks and integrated at 28fdff0718783c308198ad32a0006f5a90d53d1d; its restaurant-day E2E group passed. The priced packaging path is covered; priced water remains an explicit acceptance gap."
       ],
       "verification": {
         "implementation": "partial",
@@ -2511,9 +2516,9 @@
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Pass exact engineering and frozen-spec checks after updating this branch to current develop; integrate only after those checks pass."
+        "Add focused coverage proving a configured priced water item is ordered through the published menu and appears in the expected guest/staff workflow, without inventing a business price."
       ],
-      "coverageNote": "Local synthetic coverage exercises menu-priced packaging, no-charge included policies, guest history and status, staff UI acknowledge/complete, plus assistance, ice and bill. Exact remote verification with the QR/DINE candidate is pending; no real menu values or policy were introduced."
+      "coverageNote": "PR #28 integrates exact-qualified request lifecycle coverage for assistance, plates, utensils, included ice, included packaging, bill requests, configured priced packaging through a published menu item and staff acknowledgement/completion. The explicit configured-water priced path still lacks an end-to-end regression; no water price is fabricated."
     },
     {
       "id": "KDS-001",
@@ -2539,7 +2544,8 @@
         "2026-11-29: local integration slice verified by tests/e2e/kitchen-queue.spec.ts; hosted CI and staging remain separate. Cook-scoped food queue and audited accepted/preparing/ready transitions are implemented. Partial readiness, delayed/issue management, sold-out controls, station suspension and manager notifications remain.",
         "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: food queue now refreshes every 10 seconds while visible, announces new order IDs through a polite live region, and keeps sound opt-in. tests/e2e/kitchen-notifications.spec.ts passed 1/1 Chromium; targeted ESLint, typecheck and diff checks passed. Delays/issues, manager notifications and remaining station acceptance are still open.",
         "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed.",
-        "2026-12-01: Draft PR #24 adds explicit authorization regression assertions: receptionist cannot write menu, discount bills or verify payments; receptionist cannot access manager-only kitchen issues. Focused kitchen queue and notification Chromium E2E tests passed 2/2 locally, with targeted ESLint and diff check. Exact-head remote qualification is pending."
+        "2026-12-01: Draft PR #24 adds explicit authorization regression assertions: receptionist cannot write menu, discount bills or verify payments; receptionist cannot access manager-only kitchen issues. Focused kitchen queue and notification Chromium E2E tests passed 2/2 locally, with targeted ESLint and diff check. Exact-head remote qualification is pending.",
+        "2026-12-01: PR #29 at 6b18ac8 adds a synthetic order with Thai and Isan food items, verifies one ready plus one submitted yields guest status partially_ready, then both ready yields ready. Focused Chromium passed 1/1 in 46.7s; targeted ESLint and git diff --check passed. Exact remote qualification pending."
       ],
       "verification": {
         "implementation": "partial",
@@ -2548,7 +2554,7 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Cook-scoped queue transitions, partial operations and new-order announcements exist; manager-only issue controls are explicitly denied to receptionist in draft PR #24. KDS partial readiness, station suspension, issue/delay handling and full notification acceptance remain."
+      "coverageNote": "Integrated tests cover cook-scoped accepted/preparing/ready transitions, manager queue pause, sold-out availability, delay reporting and manager acknowledgement. PR #29 adds a focused guest-visible partial-readiness aggregate regression; exact remote qualification is pending. Do not close the task from this one test."
     },
     {
       "id": "BEV-001",
@@ -2601,7 +2607,8 @@
       "affectedModules": "migrations; src/modules; apps/staff; tests",
       "targetMilestone": "0.14.0",
       "evidence": [
-        "2026-11-29: local integration slice verified by tests/e2e/fulfillment.spec.ts; hosted CI and staging remain separate. Food carrier ready queue, role scope, revision guards, issue reporting, partial pickup and delivery are implemented. Combined-table destination and notification integration need full acceptance coverage."
+        "2026-11-29: local integration slice verified by tests/e2e/fulfillment.spec.ts; hosted CI and staging remain separate. Food carrier ready queue, role scope, revision guards, issue reporting, partial pickup and delivery are implemented. Combined-table destination and notification integration need full acceptance coverage.",
+        "2026-12-01: PR #28 exact engineering qualification passed its full E2E groups, including fulfillment. Combined-table context and partial delivery are covered; explicit financial-field projection assertions remain open."
       ],
       "verification": {
         "implementation": "partial",
@@ -2610,7 +2617,10 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Food carrier ready queue, role scope, revision guards, issue reporting, partial pickup and delivery are implemented. Combined-table destination and notification integration need full acceptance coverage."
+      "coverageNote": "Existing fulfillment E2E covers ready-only food, both combined-table destination IDs, item instructions, partial pickup/delivery, issue reporting, employee-scoped access and absence of guest email. Financial-field exclusion is not asserted explicitly yet.",
+      "remainingAcceptance": [
+        "Add a focused assertion that carrier queue/API projections omit bill totals, payment details and guest contact fields."
+      ]
     },
     {
       "id": "CLEAN-001",
@@ -2993,7 +3003,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is dca47d9acad7b8203bd00f8708d9b4d2f6794d8f after PR #26. The QR-001/DINE-001/SERV-001 branch now merges that develop state in candidate merge 08e2a46 and contains the focused locally passing tests. Exact remote qualification is pending a ready PR. Production is untouched.",
+  "candidateStatus": "Canonical develop is 28fdff0718783c308198ad32a0006f5a90d53d1d after PR #28. PR #29 is open with a KDS partial-readiness regression at 6b18ac8; exact full qualification is pending. Staging remains health-only and production untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3146,18 +3156,18 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
-    "tree": "9b9d5e9018bfadd336bcb15dea16d033627d4228",
+    "commit": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+    "tree": "e22e080ced666c35609d3cac66679920dc7fce91",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": true,
-    "remoteBase": "63b13e5683f2b1801b3885f57d00e43ccffee005",
-    "pullRequest": 26,
+    "remoteBase": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
+    "pullRequest": 28,
     "workingTreeDirty": false,
-    "workingTreeNote": "PR #26 passed exact engineering/frozen-spec checks, merged with an identical candidate tree and passed the guarded health-only staging workflow. QR-001/DINE-001/SERV-001 acceptance coverage is on a separate feature branch; latest local service-request UI follow-up is pending its focused rerun and exact hosted qualification.",
-    "sourceCommit": "7c6eca81bf4402601a71b227a1d592dd500957f4",
-    "integratedDevelopSha": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f"
+    "workingTreeNote": "PR #28 is integrated and passed exact engineering, frozen-spec and health-only staging workflows. The active PR #29 candidate adds a focused KDS partial-readiness regression; exact candidate qualification is pending.",
+    "sourceCommit": "b7ed8a9e3c446b63684d76ace8abb4f1771b1f97",
+    "integratedDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d"
   },
   "blockers": [
     {
@@ -3828,23 +3838,23 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.64",
+  "version": "0.2.65",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
-    "baseDevelopSha": "63b13e5683f2b1801b3885f57d00e43ccffee005",
-    "sourceFeatureBranch": "feature/RMS-01-employment-revocation",
-    "sourceFeatureMerge": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
-    "localSourceCheckpoint": "df05e4b5ac59763220149f1afcaae0fa602453f9",
+    "baseDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+    "sourceFeatureBranch": "feature/KDS-001-partial-readiness",
+    "sourceFeatureMerge": null,
+    "localSourceCheckpoint": "6b18ac8d7e066154f5149e8ca7e9c71b176ec184",
     "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify the exact PR head/base/tree; run staging only through the guarded health-only workflow; never use unqualified migration or production resources",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #26 integrated at develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f with exact matching qualified tree. QR/DINE/SERV candidate merge 08e2a46 includes that develop state; ready PR and exact qualification are pending.",
+    "pullRequest": "PR #28 is integrated at develop 28fdff0718783c308198ad32a0006f5a90d53d1d. PR #29 is open against that base at 6b18ac8d7e066154f5149e8ca7e9c71b176ec184; exact full qualification is pending.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #26 exact head 7c6eca81bf4402601a71b227a1d592dd500957f4 passed engineering 46725387066 and frozen-spec 46725387360; staging run 46728058671 passed health-only smoke.",
-    "sourceImplementationCommit": "7c6eca81bf4402601a71b227a1d592dd500957f4"
+    "latestQualification": "PR #28 head b7ed8a9e3c446b63684d76ace8abb4f1771b1f97 passed engineering run 46729700712 and frozen-spec run 46729700723; merge 28fdff0718783c308198ad32a0006f5a90d53d1d passed health-only staging run 46731481717.",
+    "sourceImplementationCommit": "6b18ac8d7e066154f5149e8ca7e9c71b176ec184"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3902,14 +3912,14 @@
       "status": "in_progress",
       "environment": "OWNER_PUBLISHER_ACTION",
       "branch": "develop",
-      "baseDevelopSha": "fd50fd3c7f5a7f3bcf171941cf827d87203131c8",
+      "baseDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
       "assignedCloudAgent": "Owner/publisher confirmation only",
       "affectedModules": [
         "Codex Cloud published setup/start settings"
       ],
       "reservedMigrations": [],
-      "latestCommit": "fd50fd3c7f5a7f3bcf171941cf827d87203131c8",
-      "evidence": "Restricted/enforced egress, credential-free allowed/unlisted requests, GitHub identity and Wrangler authentication were verified without printing credentials. Owner-private visibility and exact published editor values remain unobservable to the task agent.",
+      "latestCommit": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+      "evidence": "Restricted/enforced egress, credential-free allowed/unlisted requests, GitHub identity and Cloudflare authentication were verified without printing credentials. Owner-private visibility and exact published setup/start editor values remain publisher-only confirmation.",
       "remainingAcceptance": [
         "Owner/publisher confirmation of owner-private visibility and exact setup/start editor values."
       ]
@@ -3919,7 +3929,7 @@
       "status": "in_progress",
       "environment": "CODEX_CLOUD",
       "branch": "develop",
-      "baseDevelopSha": "fd50fd3c7f5a7f3bcf171941cf827d87203131c8",
+      "baseDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
       "assignedCloudAgent": "Current Codex Cloud integration owner",
       "affectedModules": [
         "src/modules/private-events.ts",
@@ -3932,8 +3942,8 @@
         "0056",
         "0057"
       ],
-      "latestCommit": "fd50fd3c7f5a7f3bcf171941cf827d87203131c8",
-      "evidence": "PR #19 integrated at fd50fd3c7f5a7f3bcf171941cf827d87203131c8; exact engineering/frozen runs 46661005778/46661005284 and staging run 46663611901 passed. Transfer-reference matching, transactional bill guards and persisted deposit-policy display are verified; remaining synthetic event and financial cases are partial.",
+      "latestCommit": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+      "evidence": "PR #19 is integrated and exact-qualified; PR #27/28 follow-up is also integrated. Existing reservation/private-event and deposit workflows are present. Remaining synthetic event/deposit and financial edge cases are tracked; owner policy and production gates remain.",
       "remainingAcceptance": [
         "Complete remaining synthetic event/deposit workflow and financial edge cases; retain owner policy and production gates."
       ]
@@ -3943,7 +3953,7 @@
       "status": "in_progress",
       "environment": "CODEX_CLOUD",
       "branch": "develop",
-      "baseDevelopSha": "fd50fd3c7f5a7f3bcf171941cf827d87203131c8",
+      "baseDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
       "assignedCloudAgent": "Current Codex Cloud integration owner",
       "affectedModules": [
         "migrations/0058_employee_profile_photos.sql",
@@ -3954,8 +3964,8 @@
       "reservedMigrations": [
         "0058"
       ],
-      "latestCommit": "fd50fd3c7f5a7f3bcf171941cf827d87203131c8",
-      "evidence": "Private employee-photo migration 0058 remains staging-applied. PR #19 lifecycle/revocation acceptance is integrated at fd50fd3c7f5a7f3bcf171941cf827d87203131c8 after exact engineering/frozen checks; staging remains health-only. Owner/legal retention/deletion policy is open.",
+      "latestCommit": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+      "evidence": "Private employee-photo migration 0058 is staging-applied. PR #19 lifecycle/revocation and subsequent employee-capability work are integrated; owner/legal retention/deletion approval remains open.",
       "remainingAcceptance": [
         "Keep photo retention/deletion disabled until owner/legal policy approval; finish RMS/privacy acceptance."
       ]
@@ -3965,7 +3975,7 @@
       "status": "in_progress",
       "environment": "CODEX_CLOUD",
       "branch": "develop",
-      "baseDevelopSha": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
+      "baseDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
       "assignedCloudAgent": "Current Codex Cloud integration owner",
       "affectedModules": [
         "src/modules/auth.ts",
@@ -3975,8 +3985,8 @@
         "tests/e2e/zz-employee-auth.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
-      "evidence": "PR #21 integrated at develop 44e906b7542ae2dac0d9c51258c5b86fd73ca24f after exact engineering/frozen checks and health-only staging. Classification-specific employee PIN capabilities are implemented and qualified; broader RMS identity/lifecycle criteria remain partial.",
+      "latestCommit": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+      "evidence": "Stable ID allocation, employee lifecycle, protected synthetic PIN enrollment and session revocation are implemented across integrated PRs. Exact PR #26 qualification and staging evidence are retained; broader identity/capability and integrated RMS acceptance remain partial.",
       "remainingAcceptance": [
         "Continue remaining RMS identity, lifecycle and integrated acceptance.",
         "Keep owner/legal, privileged MFA, independent security and production gates open until verified."
@@ -3986,8 +3996,8 @@
       "taskId": "CFG-001",
       "status": "in_progress",
       "environment": "CODEX_CLOUD",
-      "branch": "feature/CFG-001-central-readiness-continuation",
-      "baseDevelopSha": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
+      "branch": "develop",
+      "baseDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
       "assignedCloudAgent": "Current Codex Cloud implementation owner",
       "affectedModules": [
         "src/modules/business-settings.ts",
@@ -3995,22 +4005,39 @@
         "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "a73a6cd5741934581d07663075078f3ee7b5bfa4",
-      "evidence": "PR #22 combines reservation and private-event deposit readiness from existing revisioned settings; focused settings/event E2E each passed 1/1, with typecheck, targeted ESLint and diff check. No migration. Current branch head has not yet been published/qualified.",
+      "latestCommit": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+      "evidence": "Earlier readiness branches and PR #22 are integrated. Central revisioned settings and source-backed readiness remain partial; continue from develop without adding a competing settings subsystem or inventing business values.",
       "remainingAcceptance": [
-        "Publish and exactly qualify PR #22 before integration.",
-        "Continue remaining source-backed CMS readiness; preserve unknown business values as unset."
+        "Continue missing source-backed readiness categories and owner iPad CMS workflows; preserve revision conflicts, publication authorization and audit history."
+      ]
+    },
+    {
+      "taskId": "KDS-001",
+      "status": "in_progress",
+      "environment": "CODEX_CLOUD",
+      "branch": "feature/KDS-001-partial-readiness",
+      "baseDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+      "assignedCloudAgent": "Current Codex Cloud implementation owner",
+      "affectedModules": [
+        "tests/e2e/kitchen-queue.spec.ts"
+      ],
+      "reservedMigrations": [],
+      "latestCommit": "6b18ac8d7e066154f5149e8ca7e9c71b176ec184",
+      "evidence": "PR #29 adds a two-item regression for guest-visible partially_ready then ready status. Focused Chromium passed 1/1 in 46.7s; targeted ESLint and git diff --check passed. Full exact candidate checks are pending.",
+      "remainingAcceptance": [
+        "Run exact engineering and frozen-spec checks on PR #29 after it is ready.",
+        "Continue the remaining KDS acceptance criteria; this test alone does not close KDS-001."
       ]
     }
   ],
   "nextDevelopmentTask": {
-    "taskId": "QR-001",
-    "title": "Qualify the combined QR, dining-session and service-request candidate",
+    "taskId": "KDS-001",
+    "title": "Qualify partial readiness and continue remaining RMS acceptance",
     "acceptanceNotes": [
-      "Current develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f is merged into feature/QR-001-state-matrix by candidate merge 08e2a46; push the refreshed branch and open a ready PR.",
-      "The SERV focused Chromium UI/API journey passed locally (1/1, 45.4s), as did the QR forbidden-state and DINE order-identity cases; require exact engineering/frozen checks on the refreshed candidate.",
-      "Continue remaining RMS acceptance after this coherent candidate; keep the reserved-table assignment gap explicit until the appropriate temporal workflow is implemented.",
-      "Keep Preview health-only and preserve owner/legal, physical iPad, privileged MFA, independent security, provider recovery and production gates."
+      "PR #29 is based on develop 28fdff0718783c308198ad32a0006f5a90d53d1d. Run exact engineering and frozen-spec checks for the current ready candidate before integration.",
+      "Focused Chromium KDS E2E passed 1/1 in 46.7s; targeted ESLint and git diff --check passed. The test verifies partially_ready while one course remains submitted and ready when both finish.",
+      "Keep other KDS controls and authorization acceptance distinct; do not close KDS-001 based on this focused regression alone.",
+      "After this candidate, continue explicit DINE active-session merge, SERV priced-water and FUL financial-projection assertions; keep staging health-only and production prohibited."
     ]
   },
   "operatingAuthority": {
@@ -4020,77 +4047,79 @@
     "ownerDirectionDate": "2026-12-01",
     "canonicalIntegratedBranch": "develop",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "instruction": "Continue authorized implementation in Cloud from the live develop state. Use dedicated branches and reviewed PRs, preserve history, keep the health-only staging boundary, and do not deploy production."
+    "instruction": "Continue authorized implementation in Cloud from live develop. Use dedicated branches and reviewed PRs, preserve history, keep the health-only staging boundary, and do not deploy production."
   },
   "handoff": {
     "prepared": true,
     "date": "2026-12-01",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironment": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
-    "sourceDevelopSha": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
-    "sourcePullRequest": 26,
-    "sourcePullRequestHead": "7c6eca81bf4402601a71b227a1d592dd500957f4",
-    "sourcePullRequestMerge": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
-    "exactHeadEngineeringRun": 46725387066,
-    "exactHeadFrozenSpecRun": 46725387360,
-    "postMergeStagingRun": 46728058671,
-    "taskRegistryVersion": "0.2.62",
+    "sourceDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+    "sourcePullRequest": 28,
+    "sourcePullRequestHead": "b7ed8a9e3c446b63684d76ace8abb4f1771b1f97",
+    "sourcePullRequestMerge": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+    "exactHeadEngineeringRun": 46729700712,
+    "exactHeadFrozenSpecRun": 46729700723,
+    "postMergeStagingRun": 46731481717,
+    "taskRegistryVersion": "0.2.63",
     "taskCounts": {
       "total": 98,
       "complete": 75,
       "inProgress": 22,
       "notStarted": 1
     },
-    "activePullRequest": null,
-    "activePullRequestState": "No open PR for the current QR/DINE/SERV feature branch; exact qualification pending after merge with current develop.",
-    "nextDevelopmentTask": "Publish and qualify the QR-001/DINE-001/SERV-001 acceptance branch against current develop.",
-    "activePullRequestSourceCommit": "d05b163ce59e2a3ff688c0023e97b92133879c6d"
+    "activePullRequest": 29,
+    "activePullRequestState": "PR #29 is open; exact full engineering and frozen-spec qualification is pending for its current checkpoint.",
+    "nextDevelopmentTask": "Run exact full engineering and frozen-spec qualification for PR #29; if it passes, verify head/base/tree, integrate and verify staging provenance.",
+    "activePullRequestSourceCommit": "6b18ac8d7e066154f5149e8ca7e9c71b176ec184"
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "7c6eca81bf4402601a71b227a1d592dd500957f4",
-    "integratedDevelopSha": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
-    "pullRequest": 26,
-    "exactHeadEngineeringRun": 46725387066,
-    "exactHeadFrozenSpecRun": 46725387360,
-    "postMergeStagingRun": 46728058671,
-    "treeIdentity": "PR #26 merge has parents 63b13e5683f2b1801b3885f57d00e43ccffee005 and 7c6eca81bf4402601a71b227a1d592dd500957f4. Its tree 9b9d5e9018bfadd336bcb15dea16d033627d4228 is identical to the exact qualified candidate.",
-    "engineering": "passed: static-and-unit, e2e-core, e2e-privacy-settings, e2e-restaurant-day, required quality aggregator; frozen-specification verification passed.",
+    "sourceCommit": "b7ed8a9e3c446b63684d76ace8abb4f1771b1f97",
+    "integratedDevelopSha": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+    "pullRequest": 28,
+    "exactHeadEngineeringRun": 46729700712,
+    "exactHeadFrozenSpecRun": 46729700723,
+    "postMergeStagingRun": 46731481717,
+    "treeIdentity": "PR #28 merge 28fdff0718783c308198ad32a0006f5a90d53d1d has parents dca47d9acad7b8203bd00f8708d9b4d2f6794d8f and b7ed8a9e3c446b63684d76ace8abb4f1771b1f97; merge tree e22e080ced666c35609d3cac66679920dc7fce91 matches the qualified candidate tree.",
+    "engineering": "passed: candidate, static-and-unit, e2e-core, e2e-privacy-settings, e2e-restaurant-day and required quality aggregation. Frozen-specification verification passed.",
     "performance": {
-      "wallSeconds": null,
-      "runnerMinutesApprox": null,
-      "cache": "Not measured in retained PR #26 evidence.",
-      "quota": "GitHub Actions quota accounting unavailable; no additional billing activated."
+      "wallSeconds": 439,
+      "runnerMinutesApprox": 17.27,
+      "cache": "Per-job cache hit/miss state was not retained; no cold-versus-warm comparison is available for this run.",
+      "quota": "GitHub Actions quota accounting was not available; no additional billing was activated.",
+      "previousComparisons": [
+        {
+          "run": 46723308501,
+          "wallSeconds": 429,
+          "runnerMinutesApprox": 15.1
+        },
+        {
+          "run": 46725387066,
+          "wallSeconds": 759,
+          "runnerMinutesApprox": 24.0
+        }
+      ]
     },
-    "staging": "Run 46728058671 verified exact merged PR provenance and passed deployment plus smoke. No migration was added. Existing Preview remains health-only: /healthz 200 and application routes 404. Preview: https://staging-nonna.admin-developer4562.workers.dev.",
+    "staging": "Run 46731481717 verified exact PR provenance and passed deploy plus smoke. No migration was added. Existing Preview remains health-only: /healthz 200 and application routes 404. Preview: https://staging-nonna.admin-developer4562.workers.dev.",
     "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pr": null,
-    "url": null,
-    "state": "feature/QR-001-state-matrix has merged current develop dca47d9 into candidate merge 08e2a46; PR not open yet; exact remote qualification pending",
-    "base": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
-    "sourceCommit": "08e2a46",
-    "headRef": "feature/QR-001-state-matrix",
+    "pr": 29,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/29",
+    "state": "open; exact full remote qualification is pending",
+    "base": "28fdff0718783c308198ad32a0006f5a90d53d1d",
+    "sourceCommit": "6b18ac8d7e066154f5149e8ca7e9c71b176ec184",
+    "headRef": "feature/KDS-001-partial-readiness",
     "baseRef": "develop",
-    "qualification": "Focused QR-001, DINE-001 and SERV-001 checks passed on the feature source before the latest develop merge. The branch now includes PR #27/#26 integrations. Open a ready PR and require exact engineering and frozen-spec checks.",
-    "scope": "QR forbidden-state behavior, old-session isolation, preservation of order ID across a whole-group move, and service request guest/staff lifecycle.",
+    "qualification": "Focused Chromium KDS E2E passed 1/1 in 46.7s; targeted ESLint and git diff --check passed. Full engineering and frozen-spec checks have not yet passed for the current candidate head.",
+    "scope": "Verify guest-visible order status changes from partially_ready to ready as independent food items finish.",
     "migrations": {
       "develop": "0001–0060",
       "candidate": "none",
       "remoteApplied": "staging through 0060; production untouched"
     },
-    "stagingBoundary": "health-only; application routes return 404.",
-    "focusedLocal": "QR forbidden-state matrix and prior-session isolation passed focused Chromium and eight SQLite unit cases; DINE order identity across whole-group move passed focused Chromium; SERV guest/staff journey passed focused Chromium 1/1 in 45.4s. Targeted lint/typecheck passed before merge; no full qualification was repeated."
+    "stagingBoundary": "health-only; /healthz 200 and application routes 404.",
+    "focusedLocal": "One synthetic two-food-item order; first item ready while the second remains submitted returns partially_ready, then returns ready after second item completes."
   },
-  "parallelCandidateEvidence": {
-    "pr": null,
-    "url": null,
-    "state": "candidate merged with current develop; ready PR opening and exact qualification pending.",
-    "base": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
-    "sourceCommit": "08e2a46",
-    "headRef": "feature/QR-001-state-matrix",
-    "baseRef": "develop",
-    "focusedLocal": "Focused QR/DINE/SERV tests passed before the base merge; full engineering/frozen checks are pending for the exact updated branch.",
-    "scope": "QR-001, DINE-001 and SERV-001 integration coverage."
-  }
+  "parallelCandidateEvidence": null
 }
