@@ -27,7 +27,7 @@ The owner designated local Codex as the sole active implementation authority. Co
 
 ## Task and module state
 
-The registry contains 97 tasks: 71 complete, 14 in progress and 12 not started. EMP-002 is complete. RMS-01 remains partial; CFG-001/CFG-002 remain in progress. The new QR readiness source reports configured only when published synthetic bilingual food and beverage items and an active synthetic table QR exist; an invalid effective published profile reports invalid. This is configuration status, not full QR ordering qualification.
+The registry contains 98 tasks: 72 complete, 19 in progress and 7 not started. EMP-002 is complete. RMS-01 remains partial; CFG-001/CFG-002 remain in progress. The new QR readiness source reports configured only when published synthetic bilingual food and beverage items and an active synthetic table QR exist; an invalid effective published profile reports invalid. This is configuration status, not full QR ordering qualification.
 
 Application version 0.1.0 remains unreleased. Milestones 0.2.0–0.8.0 are locally qualified; 0.9.0 and 0.10.0–0.14.0 remain unqualified. Specification 0.2.0 is effective; target milestone 0.10.0 is not qualified.
 
