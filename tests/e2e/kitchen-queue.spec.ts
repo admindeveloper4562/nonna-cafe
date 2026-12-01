@@ -155,6 +155,15 @@ test("food orders move through the authorized kitchen queue with an audited revi
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: "{}",
   })).status, receptionistLogin.body.csrfToken!);
   expect(menuWrite).toBe(403);
+  const financeWrites = await page.evaluate(async (csrf) => {
+    const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
+    const [discount, verification] = await Promise.all([
+      fetch("/api/v1/staff/billing/not-a-bill/discount", { method: "POST", headers, body: "{}" }),
+      fetch("/api/v1/staff/payments/not-a-payment/verify", { method: "POST", headers, body: "{}" }),
+    ]);
+    return [discount.status, verification.status];
+  }, receptionistLogin.body.csrfToken!);
+  expect(financeWrites).toEqual([403, 403]);
   await page.getByRole("button", { name: "คิวเครื่องดื่ม" }).click();
   const receptionistPause = await page.evaluate(async ({ csrf }) => (await fetch("/api/v1/staff/beverages/pause", {
     method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ expectedRevision: 0, paused: true }),
