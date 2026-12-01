@@ -1,0 +1,213 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { afterEach, describe, expect, it } from "vitest";
+import worker from "../../src/worker";
+
+const databases: DatabaseSync[] = [];
+const managerToken = "paper-payment-manager-token";
+const staffToken = "paper-payment-staff-token";
+const csrfManager = "paper-payment-manager-csrf";
+const csrfStaff = "paper-payment-staff-csrf";
+
+class SqliteStatement {
+  constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly values: SQLInputValue[] = []) {}
+  bind(...values: SQLInputValue[]) { return new SqliteStatement(this.db, this.sql, values); }
+  async first<T>() { return (this.db.prepare(this.sql).get(...this.values) as T | undefined) ?? null; }
+  async all<T>() { return { results: this.db.prepare(this.sql).all(...this.values) as T[], success: true }; }
+  async run() {
+    const result = this.db.prepare(this.sql).run(...this.values);
+    return { success: true, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+  }
+}
+
+function database() {
+  const sqlite = new DatabaseSync(":memory:");
+  databases.push(sqlite);
+  sqlite.exec("PRAGMA foreign_keys = ON;");
+  const migrationFiles = readdirSync(resolve(process.cwd(), "migrations"))
+    .filter((file) => /^\d{4}_.+\.sql$/.test(file)).sort();
+  for (const file of migrationFiles) sqlite.exec(readFileSync(resolve(process.cwd(), "migrations", file), "utf8"));
+  const fixtureFiles = readdirSync(resolve(process.cwd(), "migrations/fixtures"))
+    .filter((file) => /^\d{4}-.+\.sql$/.test(file)).sort();
+  for (const file of fixtureFiles) sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/fixtures", file), "utf8"));
+
+  const now = new Date();
+  const openedAt = new Date(now.getTime() - 3 * 60 * 60_000).toISOString();
+  const originalAt = new Date(now.getTime() - 90 * 60_000).toISOString();
+  const recordedAt = now.toISOString();
+  sqlite.prepare(`INSERT INTO service_days
+    (id,business_date,status,revision,is_synthetic,opened_by,opened_at,last_operation_id,created_at,updated_at)
+    VALUES ('paper-day','2026-12-01','open',1,1,'dev-manager',?,'paper-day-open',?,?)`)
+    .run(openedAt, openedAt, openedAt);
+
+  for (const [userId, token, csrf] of [
+    ["dev-manager", managerToken, csrfManager], ["dev-staff", staffToken, csrfStaff],
+  ]) {
+    sqlite.prepare(`INSERT INTO sessions
+      (id,user_id,token_hash,csrf_token,issued_at,expires_at,last_seen_at,revoked_at,auth_method)
+      VALUES (?,?,?,?,?,?,?,NULL,'development')`)
+      .run(`session-${userId}`, userId, createHash("sha256").update(token).digest("hex"), csrf,
+        openedAt, new Date(now.getTime() + 60 * 60_000).toISOString(), recordedAt);
+  }
+
+  const db = {
+    prepare: (sql: string) => new SqliteStatement(sqlite, sql),
+    async batch(statements: D1PreparedStatement[]) {
+      sqlite.exec("BEGIN IMMEDIATE");
+      try {
+        const results = [];
+        for (const statement of statements as unknown as SqliteStatement[]) results.push(await statement.run());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  } as unknown as D1Database;
+  return { db, sqlite, openedAt, originalAt, recordedAt };
+}
+
+function request(db: D1Database, token: string, csrf: string, key: string, value: Record<string, unknown>) {
+  return worker.request("http://localhost/api/v1/staff/service-days/paper-day/paper-payments", {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost", Cookie: `nonna_session=${token}`, "X-CSRF-Token": csrf,
+      "Content-Type": "application/json", "Idempotency-Key": key,
+    },
+    body: JSON.stringify(value),
+  }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+}
+
+function paperInput(originalOccurredAt: string, overrides: Record<string, unknown> = {}) {
+  return {
+    paperReference: "PAPER-DAY-2026-001", totalSatang: 24500,
+    method: "bank_transfer", receivedSatang: 24500,
+    transactionReference: "BANK-PAPER-2026-001", originalOccurredAt,
+    confirmReceived: true, ...overrides,
+  };
+}
+
+function seedExistingSettledBill(sqlite: DatabaseSync, openedAt: string, originalAt: string, recordedAt: string) {
+  sqlite.prepare(`INSERT INTO dining_tables
+    (id,zone_id,table_number,display_id,capacity,layout_x,layout_y,qr_locator,operational_status,revision,is_synthetic,created_at,updated_at)
+    VALUES ('paper-existing-table','zone-test-a',81,'ZA-81',4,40,40,'qr-paper-existing-table','available',1,1,?,?)`)
+    .run(openedAt, openedAt);
+  sqlite.prepare(`INSERT INTO dining_sessions
+    (id,status,party_size,revision,is_synthetic,opened_by,opened_at,last_operation_id)
+    VALUES ('paper-existing-session','active',2,1,1,'dev-manager',?,'paper-existing-session-open')`).run(originalAt);
+  sqlite.prepare(`INSERT INTO table_allocations
+    (id,session_id,table_id,table_revision,allocated_by,allocated_at,is_synthetic,operation_id)
+    VALUES ('paper-existing-allocation','paper-existing-session','paper-existing-table',1,'dev-manager',?,1,'paper-existing-session-open')`).run(originalAt);
+  sqlite.prepare(`UPDATE dining_tables SET operational_status='occupied',revision=revision+1,updated_at=?
+    WHERE id='paper-existing-table'`).run(originalAt);
+  const guestTokenHash = createHash("sha256").update("paper-existing-guest").digest("hex");
+  sqlite.prepare(`INSERT INTO guest_device_sessions
+    (id,session_id,table_id,token_hash,device_limit,created_at,last_seen_at,is_synthetic)
+    VALUES ('paper-existing-guest-session','paper-existing-session','paper-existing-table',?,20,?,?,1)`)
+    .run(guestTokenHash, originalAt, originalAt);
+  sqlite.prepare(`INSERT INTO orders
+    (id,session_id,guest_device_session_id,idempotency_key,request_hash,status,revision,total_satang,currency,locale,is_synthetic,created_at)
+    VALUES ('paper-existing-order','paper-existing-session','paper-existing-guest-session','paper-existing-order-key-01',
+      lower(hex(zeroblob(32))),'building',0,18500,'THB','en',1,?)`).run(originalAt);
+  sqlite.prepare(`INSERT INTO order_items
+    (id,order_id,menu_item_id,menu_revision,item_name_snapshot,locale,preparation_station,unit_price_satang,
+     quantity,line_total_satang,special_instructions,takeaway,status,revision,is_synthetic,created_at)
+    VALUES ('paper-existing-item','paper-existing-order','item-sample-recommended',1,'Sample recommendation','en','food',18500,
+      1,18500,'',0,'submitted',1,1,?)`).run(originalAt);
+  sqlite.prepare(`UPDATE orders SET status='submitted',revision=1 WHERE id='paper-existing-order'`).run();
+  sqlite.prepare(`UPDATE order_items SET status='accepted',revision=2 WHERE id='paper-existing-item'`).run();
+  sqlite.prepare(`INSERT INTO bills
+    (id,session_id,bill_reference,status,revision,portion_revision,subtotal_satang,discount_satang,total_satang,
+     currency,is_synthetic,idempotency_key,request_hash,requested_by,request_id,requested_at,created_at,updated_at)
+    VALUES ('paper-existing-bill','paper-existing-session','BILL-20261201-0801','outstanding',1,1,18500,0,18500,
+      'THB',1,'paper-existing-bill-key-01',lower(hex(zeroblob(32))),'dev-manager','request-existing-bill',?,?,?)`)
+    .run(originalAt, recordedAt, recordedAt);
+  sqlite.prepare(`INSERT INTO bill_payments
+    (id,bill_id,method,status,revision,idempotency_key,request_hash,transaction_reference,claimed_amount_satang,
+     submitted_by,created_at)
+    VALUES ('paper-existing-payment','paper-existing-bill','bank_transfer','pending',1,'paper-existing-pay-key-01',
+      lower(hex(zeroblob(32))),'BANK-EXISTING-2026-001',18500,'dev-manager',?)`).run(originalAt);
+  sqlite.prepare(`UPDATE bill_payments SET status='verified',revision=revision+1,received_amount_satang=18500,
+    change_satang=0,verified_by='dev-manager',verified_at=? WHERE id='paper-existing-payment'`).run(recordedAt);
+  sqlite.prepare(`INSERT INTO bill_payment_allocations
+    (id,payment_id,portion_id,amount_satang,tip_satang,created_at)
+    VALUES ('paper-existing-allocation-payment','paper-existing-payment','portion-paper-existing-bill',18500,0,?)`).run(recordedAt);
+}
+
+afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+
+describe("paper bill and payment recovery API", () => {
+  it("creates one canonical settled bill/payment with auditable source and idempotent retry", async () => {
+    const { db, sqlite, originalAt } = database();
+    const first = await request(db, managerToken, csrfManager, "paper-payment-idempotency-0001", paperInput(originalAt));
+    expect(first.status).toBe(201);
+    const result = await first.json() as { billId: string; paymentId: string; [key: string]: unknown };
+    expect(result).toMatchObject({
+      serviceDayId: "paper-day", paperReference: "PAPER-DAY-2026-001",
+      method: "bank_transfer", totalSatang: 24500, receivedSatang: 24500,
+      actorId: "dev-manager", originalOccurredAt: originalAt, created: true, linkedExisting: false,
+    });
+    const bill = sqlite.prepare(`SELECT bill.id, bill.status, bill.subtotal_satang AS subtotal,
+        bill.total_satang AS total, bill.requested_at AS originalAt, bill.created_at AS recordedAt,
+        session.source AS source, session.status AS sessionStatus
+      FROM bills bill JOIN dining_sessions session ON session.id = bill.session_id
+      WHERE bill.id = ?`).get(result.billId) as Record<string, unknown>;
+    expect(bill).toMatchObject({ status: "settled", subtotal: 24500, total: 24500,
+      originalAt, source: "paper_recovery", sessionStatus: "closed" });
+    expect(Date.parse(String(bill.recordedAt))).toBeGreaterThan(Date.parse(originalAt));
+    expect(sqlite.prepare(`SELECT method,status,claimed_amount_satang AS claimed,received_amount_satang AS received,
+        change_satang AS change,verified_by FROM bill_payments WHERE id=?`).get(result.paymentId))
+      .toEqual({ method: "bank_transfer", status: "verified", claimed: 24500, received: 24500, change: 0, verified_by: "dev-manager" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_allocations").get()).toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM service_day_recoveries WHERE payment_id=? AND actor_id='dev-manager'").get(result.paymentId))
+      .toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM table_allocations").get()).toEqual({ count: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM service_day_paper_recovery_intents").get()).toEqual({ count: 0 });
+    expect(sqlite.prepare(`SELECT COUNT(*) AS count FROM service_day_attributions
+      WHERE entity_id=(SELECT session_id FROM bills WHERE id=?) AND event_type LIKE 'dining_session.%'`).get(result.billId))
+      .toEqual({ count: 0 });
+
+    const replay = await request(db, managerToken, csrfManager, "paper-payment-idempotency-0001", paperInput(originalAt));
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ billId: result.billId, paymentId: result.paymentId, created: false });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bills WHERE id=?").get(result.billId)).toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments").get()).toEqual({ count: 1 });
+
+    expect((await request(db, managerToken, csrfManager, "paper-payment-idempotency-0002",
+      paperInput(originalAt, { paperReference: "PAPER-DAY-2026-002" }))).status).toBe(409);
+    expect((await request(db, staffToken, csrfStaff, "paper-payment-idempotency-0003",
+      paperInput(originalAt, { paperReference: "PAPER-DAY-2026-003" }))).status).toBe(403);
+    expect((await request(db, managerToken, "wrong-csrf", "paper-payment-idempotency-0004",
+      paperInput(originalAt, { paperReference: "PAPER-DAY-2026-004" }))).status).toBe(403);
+    expect((await request(db, managerToken, csrfManager, "paper-payment-idempotency-0005",
+      paperInput(originalAt, { paperReference: "PAPER-DAY-2026-005", receivedSatang: 24000 }))).status).toBe(422);
+  });
+
+  it("links an already settled canonical transaction without creating another bill or payment", async () => {
+    const { db, sqlite, openedAt, originalAt, recordedAt } = database();
+    seedExistingSettledBill(sqlite, openedAt, originalAt, recordedAt);
+    const response = await request(db, managerToken, csrfManager, "paper-payment-existing-link-01", paperInput(originalAt, {
+      paperReference: "PAPER-LINK-2026-001", existingBillReference: "BILL-20261201-0801",
+      totalSatang: 18500, receivedSatang: 18500, transactionReference: "BANK-EXISTING-2026-001",
+    }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      billId: "paper-existing-bill", paymentId: "paper-existing-payment", linkedExisting: true, created: true,
+    });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bills").get()).toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments").get()).toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_allocations").get()).toEqual({ count: 1 });
+
+    const duplicate = await request(db, managerToken, csrfManager, "paper-payment-existing-link-02", paperInput(originalAt, {
+      paperReference: "PAPER-LINK-2026-002", existingBillReference: "BILL-20261201-0801",
+      totalSatang: 18500, receivedSatang: 18500, transactionReference: "BANK-EXISTING-2026-001",
+    }));
+    expect(duplicate.status).toBe(409);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments").get()).toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM service_day_recoveries").get()).toEqual({ count: 1 });
+  });
+});

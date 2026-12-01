@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.50
+Document version: 0.2.51
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -19,7 +19,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 | WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002; `PRIV-001` remains open, so the package is still in progress |
 | WP-05 | Campaigns, content planning/production, promotions, attribution, analytics, BI and reporting | Complete; 0.7.0–0.8.0 qualified locally; owner/data gates remain separate |
 | WP-06 | Hardening, QA, cloud handover, backup/restore, deployment and iPad runbook | PERF-002, OPS-001, SEC-001 and OPS-002 have local evidence; candidate qualification, actual Codex Cloud acceptance, staging security, provider backup and physical iPad acceptance remain open |
-| WP-07 | Employee management and access | EMP-001–002; roster, stable IDs and synthetic PIN lifecycle implemented; wider RMS-01 remains in progress |
+| WP-07 | Employee management and access | EMP-001–003; roster, stable IDs, synthetic PIN lifecycle and private employee-photo slice; RMS-01 and retention policy remain partial |
 | WP-08 | Central iPad configuration | CFG-001–002, PRIV-005; operational CMS and readiness foundation |
 | WP-09 | Restaurant layout and table operations | ZONE-001, TABLE-001, DINE-001, EVT-001 |
 | WP-10 | Customer ordering | QR-001, ORDER-001–002, SERV-001 |
@@ -29,13 +29,13 @@ Effective specification: 0.2.0 (sanitized and immutable)
 | WP-14 | Financial evidence and messaging | EVID-001, LINE-001 |
 | WP-15 | Service-day management | DAY-001, RECON-001 |
 | WP-16 | Integrated RMS qualification | RMSQA-001; QA-RMS-01–18 |
-| WP-17 | AI development tooling | AI-001; repository skills, project MCP and reviewed hook configuration, pinned language servers, and reusable Cloud setup |
+| WP-17 | AI development tooling | AI-001 complete; repository skills, project MCP declarations and fallbacks, reviewed hooks, pinned language servers, reusable Cloud setup and exact PR qualification |
 
 ## Active execution order
 
-Registry version 0.2.48 contains 98 unique task IDs: 71 complete, 25 in progress and 2 not started (72.4% complete). PRs #1–#16 are merged; `develop` is `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`. PR #17 carries the toolkit branch, first tested at `278a120453e7ea790b7c30a1748e29d41401011c`; corrective code commit `8cc572d9a7f0275c218ff38a150a16e970ddb7a8` fixes the recovered causes and is ready for hosted requalification. The separate `feature/RMS-acceptance-gap-batch` branch is published at `d0410ef4e0c5b31f7e147b614fc54f21bab6660d`; push engineering and frozen-spec checks passed, but no PR exists and migrations 0056–0057 are not integrated or deployed. PR #16 exact-head quality `46455657196` and frozen-spec `46455657214` passed; post-merge quality/recovery/staging `46459222114` and frozen-spec `46459220295` passed at develop `6d3377c`. The earlier toolkit check passed 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript and build; first PR #17 qualification details are in the current evidence record. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased. Develop contains migrations 0001–0055; migration 0050 passed a local SQLite upgrade simulation, not a D1/staging upgrade.
+Registry version 0.2.49 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `82823411a76715479585d046798c0939e078be8f`; PRs #1–#17 are integrated. PR #18 is open and ready for review from `feature/RMS-acceptance-gap-batch`; it includes migrations 0056–0058. Its first exact engineering run failed only the order-dependent employee-ID E2E; frozen-spec verification and other completed groups passed. Fix `c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42` passed focused Chromium E2E, targeted ESLint and diff check locally; exact full PR qualification after publication is pending. Migrations 0056–0058 have not been applied remotely. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
 
-Current partial slices include RMS-01, CFG-001/CFG-002, EVT-001, ORDER-002, SERV-001, LINE-001, PRIV-005, AI-001, BILL-001, PAY-001, EVID-001, DAY-001 and RECON-001. Source modules and focused tests for events, order corrections, service requests, employee records and the synthetic notification outbox already exist; those tasks are in progress, not “not started,” and their open acceptance is recorded in `docs/implementation/tasks.json`. No task or milestone is marked complete by partial slices. Staging remains health-only; production resources were not changed.
+The repository already contains synthetic service requests, manager order corrections, private events/preorders, payment evidence, kitchen controls, a disabled LINE notification outbox, billing and service-day reconciliation. These remain partial acceptance slices, not absent modules or complete milestones. Current work includes RMS-01, EMP-003, CFG-001/CFG-002, EVT-001, ORDER-002, SERV-001, PRIV-005, BILL-001, PAY-001, EVID-001, DAY-001 and RECON-001. Staging remains health-only; production resources are unchanged.
 
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 

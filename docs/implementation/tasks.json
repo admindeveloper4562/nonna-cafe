@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.47",
+  "registryVersion": "0.2.49",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -156,7 +156,7 @@
         "EMP-003"
       ],
       "residualScope": [
-        "EMP-002 PIN enrollment/recovery and EMP-003 profile-photo lifecycle remain."
+        "RMS-01 role-capability and employment-lifecycle acceptance remains; EMP-003 retention and PRIV-005 policy activation require owner/legal approval."
       ]
     },
     {
@@ -276,13 +276,11 @@
       "id": "WP-17",
       "name": "AI development tooling",
       "scope": "Persistent repository-scoped skills, MCP tooling, language servers and Cloud onboarding",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "AI-001"
       ],
-      "residualScope": [
-        "Hosted Codex MCP availability and lifecycle-hook event traces are not exposed by the current host; repository fallbacks are documented and verified."
-      ]
+      "residualScope": []
     }
   ],
   "tasks": [
@@ -1819,7 +1817,8 @@
         "2026-11-30 current-task recheck: environment status reported connected/current with restricted/enforced egress; credential-free registry.npmjs.org returned HTTP 200 and example.org was rejected at proxy CONNECT with HTTP 403. gh api user returned admindeveloper4562; wrangler whoami authenticated; scoped Cloudflare reads remain successful. No credential values were printed. Publisher-only owner-private/setup/start values remain unverified.",
         "2026-11-30: fresh task environment status reports connected/running with restricted/enforced egress and package-manager preset. Credential-free allowlisted registry request returned HTTP 200; unlisted example.org was rejected at proxy CONNECT with HTTP 403 (curl HTTP 000 because the origin was not reached). GitHub identity admindeveloper4562 and project Wrangler 4.168.0 authentication succeeded without credential output. PR #9 post-merge run 46337179907 passed staging qualification/deploy and health 200/application 404 smoke on the existing Preview; no migrations pending and production untouched. Owner reports owner-private environment; exact publisher setup/start values remain unverified.",
         "2026-11-30: PR #10 merged at develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Latest post-merge engineering run 46341851030 passed staging qualification/deployment and immutable URL smoke; frozen-spec run 46341850938 passed. Fresh credential-free allowed/unlisted egress, GitHub identity and Wrangler authentication checks passed. Exact published setup/start editor values remain open for publisher confirmation.",
-        "2026-12-01 current task: managed environment status was connected/running at spec revision 1 with restricted/enforced egress; credential-free registry.npmjs.org returned HTTP 200 and unlisted example.org was denied by the proxy with HTTP 403. Read-only gh api user and Wrangler whoami checks passed with outputs suppressed; no credential values were printed. Status showed GH_TOKEN and CLOUDFLARE_API_TOKEN ready with API-domain scopes only; publisher sharing and exact published editor values remain unobservable."
+        "2026-12-01 current task: managed environment status was connected/running at spec revision 1 with restricted/enforced egress; credential-free registry.npmjs.org returned HTTP 200 and unlisted example.org was denied by the proxy with HTTP 403. Read-only gh api user and Wrangler whoami checks passed with outputs suppressed; no credential values were printed. Status showed GH_TOKEN and CLOUDFLARE_API_TOKEN ready with API-domain scopes only; publisher sharing and exact published editor values remain unobservable.",
+        "2026-12-01: newly launched managed environment status confirmed connected/current and restricted/enforced. Credential-free allowlisted registry request returned HTTP 200; harmless unlisted example.org CONNECT was denied HTTP 403. GitHub identity and Cloudflare authentication were checked without printing values. Owner-private sharing and exact publisher setup/start fields remain unobservable and open."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement",
       "verification": {
@@ -1828,7 +1827,10 @@
         "ci": "passed",
         "staging": "passed",
         "production": "not-qualified"
-      }
+      },
+      "remainingAcceptance": [
+        "Publisher-only confirmation of owner-private visibility and exact published setup/start editor values."
+      ]
     },
     {
       "id": "SEC-001",
@@ -2027,7 +2029,8 @@
         "2026-11-29: EMP-002 session boundary and access-revocation slice started on develop daa16f8f99abd68d42791b0ea27f4adb8ad97d82; auth unit test, TypeScript and lint passed. Enrollment, PIN lifecycle and full acceptance remain open.",
         "2026-11-30: unpublished EMP-002 implementation commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 are preserved and being published in PR #4. Local auth unit test, TypeScript, lint and WebKit smoke passed on the source commit; PIN enrollment/lockout/session-cap and full RMS qualification remain open.",
         "2026-11-30: EMP-002 source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 adds protected synthetic employee enrollment/PIN lifecycle and focused local verification. RMS-01 remains in progress pending hosted integration, remaining role-capability acceptance and separate production risk/MFA gates.",
-        "2026-11-30: EMP-002 is integrated and staging-qualified through PR #6; session boundaries, access-change revocation, local synthetic PIN lifecycle, role-scoped reset and stable employee ID lifecycle are present in develop. RMS-01 remains in progress while the wider milestone is incomplete and independent production security/MFA remains not-qualified."
+        "2026-11-30: EMP-002 is integrated and staging-qualified through PR #6; session boundaries, access-change revocation, local synthetic PIN lifecycle, role-scoped reset and stable employee ID lifecycle are present in develop. RMS-01 remains in progress while the wider milestone is incomplete and independent production security/MFA remains not-qualified.",
+        "2026-12-01: RMS branch adds owner-only employee promotion and demotion acceptance tests plus the EMP-003 private photo workflow; focused employee-photo browser, request-body unit, lint and typecheck checks passed. Owner/manager privacy scope and consent are covered; broader role-capability/lifecycle gaps and hosted candidate qualification remain open."
       ],
       "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications.",
       "verification": {
@@ -2822,18 +2825,19 @@
       "affectedModules": "migrations; src/modules/privacy; apps/admin; tests",
       "targetMilestone": "0.10.0",
       "evidence": [
-        "2026-12-01: Existing privacy foundations partially cover RMS data: migration 0024 expands staff inventory to users and employee_records; migration 0053 adds audited legal holds for bill_payment_evidence; privacy.ts reuses the shared requests/holds/tombstones model. The inventory type constraint still only recognizes reservation, feedback and staff; financial-evidence purpose/access/retention classification and full lifecycle wiring remain incomplete. No purge or production policy activation is claimed."
+        "2026-12-01: Existing privacy foundations partially cover RMS data: migration 0024 expands staff inventory to users and employee_records; migration 0053 adds audited legal holds for bill_payment_evidence; privacy.ts reuses the shared requests/holds/tombstones model. The inventory type constraint still only recognizes reservation, feedback and staff; financial-evidence purpose/access/retention classification and full lifecycle wiring remain incomplete. No purge or production policy activation is claimed.",
+        "2026-12-01: migration 0058 adds employee_profile_photos to the existing staff inventory source. The photo API/history is owner/manager scoped, audited and private; synthetic focused E2E passed. Upload replacement deliberately retains old R2 objects and purge remains disabled pending legal/owner policy. Full financial-evidence purpose/access/retention mapping and request/hold/recovery verification remain open."
       ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
-        "ci": "not-run",
+        "implementation": "partial",
+        "local": "partial",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "The privacy foundation exists, but employee, anonymous guest-session and RMS financial-evidence inventory/purpose/retention extensions are not implemented.",
+      "coverageNote": "The existing requests/holds/tombstones model and employee photo inventory are partially extended. Financial-evidence purpose/access/retention mapping and full employee/evidence lifecycle paths remain incomplete; destructive actions remain disabled pending owner/legal approval.",
       "remainingAcceptance": [
-        "Add a complete source-backed financial-evidence inventory and approved purpose/access/retention mapping through the existing privacy model; verify employee and evidence request/hold/recovery paths with synthetic tests; keep destructive actions disabled pending owner/legal policy approval."
+        "Complete source-backed employee and financial-evidence inventory and approved purpose/access/retention mapping through the shared privacy model; verify request/hold/recovery paths with synthetic tests; keep deletion and production policy activation disabled until owner/legal approval."
       ]
     },
     {
@@ -2883,7 +2887,7 @@
       "id": "EMP-003",
       "workPackage": "WP-07",
       "title": "Add private employee profile photography workflow",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "EMP-001",
         "MEDIA-006",
@@ -2901,20 +2905,26 @@
       ],
       "affectedModules": "migrations; src/modules media provider; apps/admin; private R2 adapter; tests",
       "targetMilestone": "0.10.0",
-      "evidence": [],
+      "evidence": [
+        "2026-12-01: source commit be353d19a2dcb811cbf32521a918c6dc5ddc306c adds private employee-photo metadata migration 0058, development-only bounded/validated R2 upload/read APIs, manager/owner scope, explicit consent attestation, audit/history metadata, private no-store responses and iPad CMS upload. Old objects remain stored pending approved retention rules.",
+        "2026-12-01: tests/e2e/employee-profile-photo.spec.ts passed 1/1 in Chromium, including consent requirement, byte-identical private read, replacement history, no public route, history/read/write scope, anonymous denial and iPad consent reset. Request-body unit tests passed 2/2; targeted ESLint, TypeScript and diff check passed. Full remote PR #18 qualification is pending; migration 0058 is not deployed."
+      ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
-        "ci": "not-run",
+        "implementation": "partial",
+        "local": "passed",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
-      }
+      },
+      "remainingAcceptance": [
+        "Apply only an owner/legal-approved retention and deletion policy; preserve history until approved. Complete remaining RMS-01 and privacy lifecycle acceptance before marking the milestone complete."
+      ]
     },
     {
       "id": "AI-001",
       "workPackage": "WP-17",
       "title": "Configure and verify the repository-scoped AI development toolkit",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [],
       "requirements": [
         "Owner directive: Persistent AI Development Toolkit"
@@ -2934,14 +2944,13 @@
         "The documented Cloud setup and WebKit library workaround passed without system package installation. npm run check passed 116 unit tests, 67 grouped Playwright tests across Chromium/Firefox/WebKit, lint, typecheck, project validations and production build. No source migration or remote resource change occurred.",
         "2026-12-01: The dedicated toolkit branch is published at c216c8a4a765259bb22077682d9e5eba1bad7ed8 with the reviewed Ponytail snapshot, pinned context-mode/Serena setup, MCP declarations, secret-stripping wrappers, approved hooks, fallback skills and reusable Cloud setup. Local package/MCP/search/hook checks and the earlier 116-unit/67-Playwright application check passed. Hosted tools are not exposed in this agent. Integration PR and the optimized CI qualification are pending.",
         "2026-12-01: PR #17 exact head 1dc82ea11aa5050e0178f0411c750338d27d07c9, run 46582003156: candidate and frozen-spec passed; privacy/settings passed 4 tests; static job failed before unit/build due critical cross-spawn advisory; core and operations were running at last observation. Lockfile upgrade to 7.1.2 is audit-clean locally. Also corrected duplicate staging concurrency lock and ensured integrated fallback verifies both frozen specs. New remote qualification pending.",
-        "2026-12-01: exact PR #17 head b7d35137f5e72aead74c55dcdac9f206de0d9075 passed engineering run 46582815413 and frozen-spec run 46582815300. Remote evidence: 116 unit tests, 67 Playwright tests across three browsers, 55 synthetic migrations, 5 R2 objects, 10 hashed backup files, 23.18s recovery, lint/typecheck/build; 5m23s wall/12.3 runner-minutes. Cold npm cache; next run will provide warm comparison if available. A final local workflow change removes unused GH_TOKEN and the redundant pull-requests read permission; this exact new candidate remains unqualified until hosted checks pass."
+        "2026-12-01: exact PR #17 head b7d35137f5e72aead74c55dcdac9f206de0d9075 passed engineering run 46582815413 and frozen-spec run 46582815300. Remote evidence: 116 unit tests, 67 Playwright tests across three browsers, 55 synthetic migrations, 5 R2 objects, 10 hashed backup files, 23.18s recovery, lint/typecheck/build; 5m23s wall/12.3 runner-minutes. Cold npm cache; next run will provide warm comparison if available. A final local workflow change removes unused GH_TOKEN and the redundant pull-requests read permission; this exact new candidate remains unqualified until hosted checks pass.",
+        "2026-12-01: PR #17 integrated into develop at 82823411a76715479585d046798c0939e078be8f. Exact candidate 8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981 passed engineering run 46584254396 and frozen-spec run 46584254378; merged tree matched the qualified candidate and post-merge health-only staging run 46642355680 passed. Hosted tool absence and fallback behavior remain accurately documented."
       ],
-      "remainingAcceptance": [
-        "Publish the final credential-scope cleanup by fast-forward; pass exact-head quality and verify-baseline, record warm-cache timings where available and runner minutes, verify exact candidate provenance, then integrate into develop."
-      ]
+      "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Develop remains 6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d after PRs #1–#16. AI toolkit PR #17 head b7d35137f5e72aead74c55dcdac9f206de0d9075 passed exact engineering run 46582815413 and frozen-spec run 46582815300. The candidate passed 116 unit tests, 67 browser tests across Chromium/Firefox/WebKit, lint, TypeScript, build, both frozen specs, and local synthetic recovery for 55 migrations, 5 R2 objects and 10 hashed backup files. It took 5m23s wall time and about 12.3 runner-minutes with cold npm cache. A local workflow-only cleanup removes the candidate job's unused GH_TOKEN and pull-requests read permission; publish and rerun exact qualification. RMS branch codex/rms-final-sprint remains separate with acceptance-test commits and migrations 0056–0057 on its base. Application 0.1.0 and milestones 0.10.0–0.18.0 remain unqualified.",
+  "candidateStatus": "Canonical develop is 82823411a76715479585d046798c0939e078be8f after PR #17. The AI toolkit is integrated and exact-head qualified. RMS PR #18 remains open and unqualified on this base; the prior exact engineering run 46649437492 failed only the core E2E employee-ID ordering assertion, while frozen-spec run 46649437504 and completed static/unit/build, privacy/settings, and restaurant-day jobs passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 removes fixed R002/C002 assumptions and passes focused Chromium E2E. Exact remote qualification of the corrected candidate is pending; migrations 0056–0058 remain unapplied remotely.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3094,18 +3103,18 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-    "tree": "253b6a24a1db796134091df5f81dfc6950155334",
+    "commit": "82823411a76715479585d046798c0939e078be8f",
+    "tree": "cd28e7b18b1f2b4f59a226b566468c37585e5d31",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": true,
-    "remoteBase": "bab7adbd4607020ea65f6c9d5b553fa0910a36ef",
-    "pullRequest": 16,
+    "remoteBase": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
+    "pullRequest": 17,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical integrated checkpoint after PR #16. Exact-head engineering/frozen checks and post-merge engineering, recovery, staging health-only deployment/smoke and frozen-spec checks passed. The active AI toolkit and RMS acceptance branches remain separate; see candidateStatus and synchronization.",
-    "sourceCommit": "e11f6bfb10f9b41c5574e14e475eaabc25f9f185",
-    "integratedDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d"
+    "workingTreeNote": "Canonical develop after PR #17 remains 82823411a76715479585d046798c0939e078be8f. RMS PR #18 is open and unqualified. Previous exact checks exposed a fixed-ID core E2E assertion; fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium E2E. The corrected candidate awaits exact remote checks; migrations 0056–0058 are not remotely applied.",
+    "sourceCommit": "8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981",
+    "integratedDevelopSha": "82823411a76715479585d046798c0939e078be8f"
   },
   "blockers": [
     {
@@ -3196,7 +3205,7 @@
       "id": "BLK-016",
       "state": "owner-confirmation",
       "task": "CLOUD-001",
-      "summary": "The current managed Cloud task reports connected/running with restricted/enforced egress. Credential-free allowlisted/unlisted checks returned HTTP 200/403; GitHub and Wrangler authentication succeeded without outputting credential values. Reusable setup/start and WebKit workaround are evidenced. Publisher sharing and exact setup/start editor values remain owner-only and unverified."
+      "summary": "In the current managed task, restricted/enforced egress was confirmed using credential-free allowlisted HTTP 200 and unlisted CONNECT denial 403; GitHub identity and Cloudflare authentication succeeded without credential output. Publisher-only visibility and exact setup/start editor values remain unobservable."
     },
     {
       "id": "BLK-017",
@@ -3208,7 +3217,7 @@
       "id": "BLK-018",
       "state": "in-progress",
       "task": "EMP-002/CFG-001/CFG-002",
-      "summary": "The integrated repository contains substantial synthetic RMS workflows: service requests, manager order correction, private events/preorders, payment evidence, kitchen controls, LINE notification outbox, billing and service-day reconciliation. These remain partial acceptance slices. PRs #1–#16 are merged at develop 6d3377c; feature/RMS-acceptance-gap-batch (d0410ef) adds service-day paper recovery and private-event deposit policy but remains unmerged. Employee lifecycle gaps, central CMS coverage, financial edge cases and integrated RMS qualification remain open."
+      "summary": "PRs #1–#17 are integrated at develop 82823411a76715479585d046798c0939e078be8f; PR #17 exact checks and post-merge health-only staging passed. PR #18 exact engineering run 46649437492 failed on hard-coded employee IDs; frozen-spec run 46649437504 passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium E2E, targeted ESLint, and diff check locally; the corrected exact candidate must pass remote checks before integration. Migrations 0056–0058 are not applied remotely. Remaining role/lifecycle, CMS, financial edge cases, and integrated RMS qualification are open."
     },
     {
       "id": "BLK-019",
@@ -3731,19 +3740,19 @@
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
-    "baseDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-    "sourceFeatureBranch": "chore/ai-development-toolkit",
-    "sourceFeatureHead": "8cc572d9a7f0275c218ff38a150a16e970ddb7a8",
+    "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
+    "sourceFeatureBranch": "feature/RMS-acceptance-gap-batch",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "8cc572d9a7f0275c218ff38a150a16e970ddb7a8",
-    "mergePolicy": "preserve Git history; update the existing dedicated branch by a fast-forward only, qualify exact PR head/base/tree, merge through the existing authorization, and verify staging provenance before deployment",
+    "localSourceCheckpoint": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
+    "mergePolicy": "preserve Git history; fast-forward the existing branch only; qualify exact PR head/base/tree; require staging provenance before any guarded staging migration; never force-push",
     "taskCountAfterSemanticUnion": 98,
-    "latestQualification": "PR #17 first exact-head run used head 278a120453e7ea790b7c30a1748e29d41401011c and synthetic merge commit 384db6867d28418b9dac20356e6438e23f776e94. Static/unit/build and 45 core plus 4 privacy/settings browser tests passed; recovery, the operations group selection, and frozen-spec self-file guard failed. Corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 contains the R2 recovery and workflow fixes; focused checks passed locally and exact hosted runs are pending publication.",
     "published": true,
-    "pullRequest": "PR #17 is open: https://github.com/admindeveloper4562/nonna-cafe/pull/17. First engineering run 46577931113 and frozen-spec run 46577931174 failed; corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 is committed locally and publication is pending. feature/RMS-acceptance-gap-batch at d0410ef4e0c5b31f7e147b614fc54f21bab6660d has passing branch engineering/frozen checks and no PR.",
+    "pullRequest": "PR #18 is open and ready for review: https://github.com/admindeveloper4562/nonna-cafe/pull/18. Previous exact engineering run 46649437492 failed one order-dependent E2E; fixed candidate is locally verified and awaits remote qualification.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
-    "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md"
+    "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
+    "latestQualification": "PR #17 head 8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981 passed engineering 46584254396 and frozen-spec 46584254378; merge 82823411a76715479585d046798c0939e078be8f passed health-only staging 46642355680. PR #18 exact engineering run 46649437492 failed only core E2E fixed-ID assertions; frozen spec 46649437504 passed. Local fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passes focused Chromium E2E; exact rerun is pending.",
+    "sourceImplementationCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3791,9 +3800,9 @@
     "staging": "Not run at this historical Phase 8 local checkpoint; current staging status is recorded in the current handoff."
   },
   "statusSummary": {
-    "complete": 71,
+    "complete": 72,
     "inProgress": 25,
-    "notStarted": 2
+    "notStarted": 1
   },
   "activeTaskClaims": [
     {
@@ -3801,38 +3810,16 @@
       "status": "in_progress",
       "environment": "OWNER_PUBLISHER_ACTION",
       "branch": "develop",
-      "baseDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
+      "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
       "assignedCloudAgent": "Owner/publisher confirmation only",
       "affectedModules": [
         "Codex Cloud published setup/start settings"
       ],
       "reservedMigrations": [],
-      "latestCommit": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
+      "latestCommit": "82823411a76715479585d046798c0939e078be8f",
       "evidence": "Restricted/enforced egress, credential-free allowed/unlisted requests, GitHub identity and Wrangler authentication were verified without printing credentials. Owner-private visibility and exact published editor values remain unobservable to the task agent.",
       "remainingAcceptance": [
         "Owner/publisher confirmation of owner-private visibility and exact setup/start editor values."
-      ]
-    },
-    {
-      "taskId": "AI-001",
-      "status": "in_progress",
-      "environment": "CODEX_CLOUD",
-      "branch": "chore/ai-development-toolkit",
-      "baseDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-      "assignedCloudAgent": "Current Codex Cloud integration owner",
-      "affectedModules": [
-        ".github/workflows/ci.yml",
-        ".github/workflows/staging-preview.yml",
-        ".github/workflows/staging-preview-trigger.yml",
-        ".github/workflows/verify-specification.yml",
-        "scripts/run-e2e.mjs",
-        "toolkit docs and registry"
-      ],
-      "reservedMigrations": [],
-      "latestCommit": "8cc572d9a7f0275c218ff38a150a16e970ddb7a8",
-      "evidence": "PR #17 is open from published head 278a120453e7ea790b7c30a1748e29d41401011c. First exact-head run 46577931113: static/unit/build passed (116 unit tests), core Playwright passed 45/45 but recovery failed because two local R2 stores matched; privacy/settings passed 4/4; operations E2E failed before tests on a mismatched group name; required quality failed. Frozen-spec run 46577931174 failed because the protected-file diff included its own intended workflow edit. Corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 now inventories all R2 stores/bindings; normal and two-store local recovery checks pass (55 migrations, 1 object, 6/7 hashed backup files). Revised hosted checks are pending publication.",
-      "remainingAcceptance": [
-        "Publish the follow-up by fast-forward, pass exact-head quality and verify-baseline checks, inspect timings and runner-minutes, merge after candidate provenance is verified, then update the RMS branch against latest develop."
       ]
     },
     {
@@ -3840,7 +3827,7 @@
       "status": "in_progress",
       "environment": "CODEX_CLOUD",
       "branch": "feature/RMS-acceptance-gap-batch",
-      "baseDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
+      "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
       "assignedCloudAgent": "Current Codex Cloud integration owner",
       "affectedModules": [
         "src/modules/private-events.ts",
@@ -3853,22 +3840,43 @@
         "0056",
         "0057"
       ],
-      "latestCommit": "d0410ef4e0c5b31f7e147b614fc54f21bab6660d",
-      "evidence": "Published branch push engineering run 46532680879 and frozen-spec run 46532680774 passed. No PR is open; migrations remain branch-only and are not remotely applied.",
+      "latestCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
+      "evidence": "PR #18 is open and ready for review. Prior exact engineering run 46649437492 failed only the order-dependent employee roster E2E; frozen-spec 46649437504 and other completed groups passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium roster E2E; exact remote rerun is pending. Migrations 0056–0058 remain unapplied and no app deploy occurred.",
       "remainingAcceptance": [
-        "Update branch against latest develop without rewriting history; open PR after toolkit integration; preserve confirmed-arrival seating and owner-reviewed deposit semantics."
+        "Complete owner-approved event deposit acceptance with exact PR checks; do not invent values or integrate production policy without owner approval."
+      ]
+    },
+    {
+      "taskId": "EMP-003",
+      "status": "in_progress",
+      "environment": "CODEX_CLOUD",
+      "branch": "feature/RMS-acceptance-gap-batch",
+      "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
+      "assignedCloudAgent": "Current Codex Cloud integration owner",
+      "affectedModules": [
+        "migrations/0058_employee_profile_photos.sql",
+        "src/modules/employees-admin.ts",
+        "apps/admin/src/EmployeeManagement.tsx",
+        "tests/e2e/employee-profile-photo.spec.ts"
+      ],
+      "reservedMigrations": [
+        "0058"
+      ],
+      "latestCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
+      "evidence": "PR #18 is open and ready for review. Prior exact engineering run 46649437492 failed only the order-dependent employee roster E2E; frozen-spec 46649437504 and other completed groups passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium roster E2E; exact remote rerun is pending. Migrations 0056–0058 remain unapplied and no app deploy occurred.",
+      "remainingAcceptance": [
+        "Exact PR full qualification; owner/legal retention policy; broader RMS-01/PRIV-005 acceptance."
       ]
     }
   ],
   "nextDevelopmentTask": {
-    "taskId": "AI-001",
-    "title": "Qualify and integrate the toolkit branch with the optimized remote engineering workflow",
+    "taskId": "RMS-01",
+    "title": "Finish owner-scoped employee capabilities, lifecycle and revocation acceptance",
     "acceptanceNotes": [
-      "Preserve the stable quality and verify-baseline check names; full qualification runs for ready PRs, not each feature push.",
-      "Verify exact candidate head, base and tree provenance before staging; fallback to full integrated qualification when provenance is uncertain.",
-      "Measure the new wall time, each Playwright group, cold/warm setup and runner minutes from actual GitHub Actions results.",
-      "After toolkit integration, update the RMS acceptance candidate against the new develop without rewriting history; continue RMS-01 role capability/lifecycle and remaining dependency-ready slices.",
-      "After the toolkit is integrated, take PRIV-005 alongside RMS-01/CFG readiness: inventory the existing staff and private payment-evidence controls before adding schema, then add focused retention/hold tests."
+      "Inspect existing capability-change and employee lifecycle callers; add only missing synthetic acceptance coverage and fix root defects.",
+      "Preserve role authorization, immediate session revocation, stable IDs and atomic allocation.",
+      "Continue the shared iPad CMS source-backed readiness after the employee slice; do not set unknown business values.",
+      "Keep production gated on MFA/security review and retain owner/legal privacy policy blockers."
     ]
   },
   "operatingAuthority": {
@@ -3885,141 +3893,66 @@
     "date": "2026-12-01",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironment": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
-    "sourceDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-    "sourcePullRequest": 16,
-    "sourcePullRequestHead": "e11f6bfb10f9b41c5574e14e475eaabc25f9f185",
-    "sourcePullRequestMerge": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-    "sourceCommits": [
-      "e11f6bfb10f9b41c5574e14e475eaabc25f9f185"
-    ],
-    "exactHeadEngineeringRun": 46455657196,
-    "exactHeadFrozenSpecRun": 46455657214,
-    "postMergeEngineeringRun": 46459222114,
-    "postMergeFrozenSpecRun": 46459220295,
-    "taskRegistryVersion": "0.2.47",
+    "sourceDevelopSha": "82823411a76715479585d046798c0939e078be8f",
+    "sourcePullRequest": 17,
+    "sourcePullRequestHead": "8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981",
+    "sourcePullRequestMerge": "82823411a76715479585d046798c0939e078be8f",
+    "exactHeadEngineeringRun": 46584254396,
+    "exactHeadFrozenSpecRun": 46584254378,
+    "postMergeStagingRun": 46642355680,
+    "taskRegistryVersion": "0.2.49",
     "taskCounts": {
       "total": 98,
-      "complete": 71,
+      "complete": 72,
       "inProgress": 25,
-      "notStarted": 2
+      "notStarted": 1
     },
-    "nextDevelopmentTask": "Qualify and integrate the AI toolkit/CI branch, then update the RMS acceptance batch against latest develop and continue RMS-01 role-capability, employment lifecycle and revocation requirements."
+    "activePullRequest": 18,
+    "activePullRequestState": "open; exact remote checks pending",
+    "nextDevelopmentTask": "Finish remaining RMS-01 owner-scoped capability, employment lifecycle and revocation acceptance; then continue central iPad CMS readiness.",
+    "activePullRequestSourceCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c"
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "e11f6bfb10f9b41c5574e14e475eaabc25f9f185",
-    "integratedDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-    "composite": {
-      "command": "NONNA engineering checks (hosted GitHub Actions)",
-      "exitCode": 0,
-      "result": "passed",
-      "unitAndBrowserAggregateCounts": "102 unit tests and 64 Playwright tests on the exact PR head; prior local toolkit full check separately passed 116 unit and 67 Playwright tests"
+    "sourceCommit": "8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981",
+    "integratedDevelopSha": "82823411a76715479585d046798c0939e078be8f",
+    "pullRequest": 17,
+    "exactHeadEngineeringRun": 46584254396,
+    "exactHeadFrozenSpecRun": 46584254378,
+    "postMergeStagingRun": 46642355680,
+    "treeIdentity": "merge tree matches the qualified PR candidate tree",
+    "engineering": "passed: 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript, build, both frozen specifications, and synthetic recovery for 55 migrations, 5 R2 objects and 10 hashed backup files",
+    "performance": {
+      "wallSeconds": 351,
+      "runnerSeconds": 735,
+      "runnerMinutes": 12.25,
+      "cache": "npm hit",
+      "previousWallSeconds": 655
     },
-    "focused": {
-      "sourceReview": "PR #16 synthetic billing, payment verification, service-day, kitchen, private evidence/event, LINE outbox and reconciliation paths are present; individual acceptance remains partial as recorded by task ID",
-      "newCiChange": "No full application suite was run for this current workflow/docs change; local validation only"
-    },
-    "hostedCi": {
-      "status": "passed",
-      "sourceCommit": "e11f6bfb10f9b41c5574e14e475eaabc25f9f185",
-      "integratedDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-      "qualityRuns": [
-        46455657196
-      ],
-      "baselineRuns": [
-        46455657214
-      ],
-      "unitTests": {
-        "passed": 102,
-        "failed": 0
-      },
-      "playwright": {
-        "total": 64,
-        "failed": 0,
-        "coverage": "hosted exact-head suite; existing cross-browser coverage retained"
-      },
-      "build": "passed",
-      "recovery": {
-        "result": "passed",
-        "details": "local synthetic recovery step passed; detailed inventory not reproduced here"
-      },
-      "stagingPreview": "post-merge health-only deployment/smoke passed in run 46459222114; frozen-spec run 46459220295 passed; production untouched"
-    },
-    "ciOptimizationEvidence": {
-      "oldWallSeconds": 655,
-      "oldStepSeconds": {
-        "npmPin": 4,
-        "npmCi": 12,
-        "browserInstallation": 43,
-        "npmRunCheck": 585,
-        "recovery": 4
-      },
-      "newWorkflow": "local syntax and selection validation only; hosted timing and runner-minute evidence pending",
-      "duplicateSameHeadQualityRunnerMinutesApprox": 25.97,
-      "duplicateSameHeadRuns": {
-        "push": 46455644038,
-        "pullRequest": 46455657196,
-        "baseHead": "e11f6bfb10f9b41c5574e14e475eaabc25f9f185"
-      }
-    }
+    "staging": "reused Worker nonna and existing staging D1/R2; no migrations pending; health 200; application routes 404; stable Preview https://staging-nonna.admin-developer4562.workers.dev; immutable Preview https://14fad9cb-nonna.admin-developer4562.workers.dev",
+    "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pr": 17,
-    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/17",
-    "base": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-    "firstHead": "278a120453e7ea790b7c30a1748e29d41401011c",
-    "testedMergeCommit": "384db6867d28418b9dac20356e6438e23f776e94",
-    "engineeringRun": 46577931113,
-    "frozenSpecificationRun": 46577931174,
-    "firstQualification": "failed; fixes are uncommitted locally",
-    "checks": {
-      "staticUnitBuild": "passed: 116 unit tests, lint, TypeScript and build",
-      "e2eCore": "45 passed across the configured cross-browser core group; recovery failed on two R2 database stores",
-      "e2ePrivacySettings": "4 passed: privacy 1, settings 3",
-      "e2eOperations": "failed before tests: configured group name did not match restaurant-day.integration",
-      "qualityAggregate": "failed because recovery and operations jobs failed",
-      "verifyBaseline": "failed because the protected-file diff included its own intended workflow edit"
+    "pr": 18,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/18",
+    "state": "open",
+    "base": "82823411a76715479585d046798c0939e078be8f",
+    "sourceCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
+    "headRef": "feature/RMS-acceptance-gap-batch",
+    "baseRef": "develop",
+    "qualification": "prior exact engineering run 46649437492 failed only the core employees E2E due fixed R002/C002 assumptions; frozen-spec 46649437504 passed and completed static/unit/build, privacy/settings, restaurant-day jobs passed. Corrected candidate exact remote checks pending.",
+    "focusedLocal": "employee profile photo Chromium E2E 1/1, request-body unit 2/2, employee roster Chromium E2E 1/1 after c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42, targeted ESLint, TypeScript, and diff check passed",
+    "migrations": {
+      "develop": "0001–0055",
+      "candidate": "0056–0058",
+      "remoteApplied": "0001–0055 only"
     },
-    "firstAttemptTimings": {
-      "wallSeconds": 319,
-      "approxRunnerMinutes": 9.28,
-      "e2eCoreSeconds": 302,
-      "e2ePrivacySettingsSeconds": 140,
-      "e2eOperationsStartupSeconds": 45,
-      "staticUnitBuildSeconds": 62,
-      "note": "Failed qualification; not a passing performance baseline"
-    },
-    "localRecovery": "passed with the source's two Miniflare R2 stores: 55 migrations, 1 synthetic R2 object, 6 hashed backup files. A separate empty-second-store case passed with 7 files.",
-    "followUp": "Corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 addressed recovery, E2E group and verifier scope. Lockfile and workflow safety fixes passed exact PR head b7d35137f5e72aead74c55dcdac9f206de0d9075 in run 46582815413 and frozen-spec run 46582815300. The optimized workflow took 5m23s wall time/12.3 runner-minutes, passed 116 unit and 67 browser tests, 55-migration synthetic recovery, lint, typecheck and build. Final token-scope cleanup awaits exact requalification.",
-    "latestTestedHead": "b7d35137f5e72aead74c55dcdac9f206de0d9075",
-    "followUpEngineeringRun": 46582003156,
-    "followUpQualification": "failed: critical cross-spawn audit finding; exact hosted verification after correction pending",
-    "followUpChecks": {
-      "candidate": "passed",
-      "verifyBaseline": "passed",
-      "staticUnitBuild": "passed: 116 unit tests, lint, TypeScript and build",
-      "e2eCore": "passed: 45 Playwright tests across Chromium, Firefox and WebKit; 3.8 minutes",
-      "e2ePrivacySettings": "passed: 4 Playwright tests (41.7s + 38.8s)",
-      "e2eOperations": "passed: 18 Playwright tests across five groups; 225.1s aggregate group time",
-      "recovery": "passed: 55 migrations, 5 local R2 objects, 10 backup files hashed, 23.18s",
-      "qualityAggregate": "passed"
-    },
-    "followUpLocalFixes": "Lockfile-only upgrade to cross-spawn 7.1.2; audit reported zero vulnerabilities. CI fallback verifies both frozen specifications and staging serialization lives only in the called workflow. The final local change removes unused GH_TOKEN and pull-requests read permission from the candidate workflow; exact final-head run is pending publication.",
-    "passingEngineeringRun": 46582815413,
-    "passingFrozenSpecificationRun": 46582815300,
-    "passingTestMergeCommit": "6ecc547e5d1ee693bde2b3ce1628b8e9c4097b8b",
-    "passingQualification": {
-      "status": "passed on exact PR head; local workflow-only credential-scope cleanup is pending requalification",
-      "unitTests": 116,
-      "playwrightTests": 67,
-      "playwrightCoverage": "Chromium, Firefox and WebKit; core 45, privacy/settings 4, operations/accessibility 18",
-      "migrationsApplied": 55,
-      "r2Objects": 5,
-      "hashedBackupFiles": 10,
-      "recoverySeconds": 23.18,
-      "wallSeconds": 324,
-      "runnerMinutes": 12.3,
-      "cache": "cold npm cache; setup-node saved lockfile-keyed cache",
-      "checks": "audit, both specifications, release/media manifests, lint, typecheck, tests, build and synthetic recovery passed"
-    }
+    "stagingBoundary": "health-only; no remote migration or application deploy from PR #18",
+    "remainingAcceptance": [
+      "RMS-01 role-capability and employment lifecycle closure",
+      "complete central CMS acceptance",
+      "financial and integrated RMS edge cases",
+      "owner/legal retention policy and lifecycle",
+      "corrected exact full PR verification after publication"
+    ]
   }
 }

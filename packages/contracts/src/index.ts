@@ -42,6 +42,8 @@ export {
   ServiceDayCurrentSchema,
   ServiceDayMutationSchema,
   ServiceDayOpenInputSchema,
+  ServiceDayPaperPaymentInputSchema,
+  ServiceDayPaperPaymentResultSchema,
   ServiceDayReconciliationInputSchema,
   ServiceDayReconciliationMethodSchema,
   ServiceDayReconciliationRecordSchema,
@@ -54,7 +56,7 @@ export {
   ServiceDaySchema,
   ServiceDayStatusSchema,
 } from "./service-days";
-export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
+export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayPaperPaymentInput, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
 export {
   GuestServiceRequestInputSchema,
   GuestServiceRequestReceiptSchema,
@@ -86,6 +88,7 @@ export {
   EmployeePinSchema,
   EmployeePinSetupInputSchema,
   EmployeePinSetupMutationSchema,
+  EmployeeProfilePhotoMutationSchema,
 } from "./employees";
 export type { AdminEmployee, EmployeeClassification, EmployeeCreateInput, EmployeeEditInput } from "./employees";
 export {
@@ -257,7 +260,15 @@ export {
 } from "./reservations";
 export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ReservationPolicy, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
 export {
+  AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositPolicyDraftInputSchema,
+  PrivateEventDepositPolicyDraftResultSchema,
+  PrivateEventDepositPolicyInputSchema,
+  PrivateEventDepositPolicySchema,
+  PrivateEventDepositPolicyTransitionResultSchema,
+  PrivateEventDepositPolicyVerificationResultSchema,
+  PrivateEventDepositPolicyWorkflowInputSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
   PrivateEventPreorderLineInputSchema,
@@ -268,7 +279,7 @@ export {
   PrivateEventStatusSchema,
   PrivateEventSchema,
 } from "./private-events";
-export type { PrivateEvent, PrivateEventPreorderLine } from "./private-events";
+export type { PrivateEvent, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,
@@ -293,6 +304,7 @@ export {
 export type { RmsNotification, RmsNotificationProcessInput } from "./rms-notifications";
 export {
   ServiceItemPolicySchema,
+  PaymentPolicySchema,
   RestaurantSettingsSchema,
   RestaurantSettingsDraftInputSchema,
   RestaurantSettingsWorkflowInputSchema,
@@ -309,7 +321,7 @@ export {
   EffectiveConfigurationReadinessSchema,
   AdminConfigurationReadinessSchema,
 } from "./settings";
-export type { RestaurantSettings, ServiceItemPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

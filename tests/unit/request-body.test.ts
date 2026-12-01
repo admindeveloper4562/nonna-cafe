@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readBoundedJsonBody } from "../../src/modules/request-body";
+import { readBoundedBytes, readBoundedJsonBody } from "../../src/modules/request-body";
 
 describe("bounded JSON request bodies", () => {
   it("counts streamed bytes when Content-Length is absent", async () => {
@@ -24,5 +24,17 @@ describe("bounded JSON request bodies", () => {
     } as RequestInit & { duplex: "half" });
     expect(oversized.headers.has("content-length")).toBe(false);
     await expect(readBoundedJsonBody(oversized, 16)).resolves.toEqual({ kind: "too-large" });
+  });
+
+  it("returns bounded raw bytes for private file uploads", async () => {
+    const request = new Request("http://localhost/api", {
+      method: "PUT", body: new Uint8Array([1, 2, 3]),
+    });
+    await expect(readBoundedBytes(request, 3)).resolves.toEqual({ kind: "valid", bytes: new Uint8Array([1, 2, 3]) });
+
+    const oversized = new Request("http://localhost/api", {
+      method: "PUT", body: new Uint8Array([1, 2, 3, 4]),
+    });
+    await expect(readBoundedBytes(oversized, 3)).resolves.toEqual({ kind: "too-large" });
   });
 });

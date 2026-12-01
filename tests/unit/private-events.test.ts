@@ -10,6 +10,7 @@ import { privateEventsApi } from "../../src/modules/private-events";
 const databases: DatabaseSync[] = [];
 const managerToken = "private-event-manager-session-token";
 const staffToken = "private-event-staff-session-token";
+const ownerToken = "private-event-owner-session-token";
 const csrf = "private-event-csrf-token";
 const now = new Date().toISOString();
 const reservationId = "00000000-0000-4000-8000-000000000501";
@@ -39,7 +40,8 @@ function createDatabase() {
     CREATE TABLE employee_records(id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), classification TEXT, employment_status TEXT);
     CREATE TABLE employee_auth_credentials(employee_record_id TEXT PRIMARY KEY REFERENCES employee_records(id), activated_at TEXT, pin_hash TEXT);
     CREATE TABLE role_permissions(role TEXT, capability TEXT, PRIMARY KEY(role, capability));
-    CREATE TABLE settings_revisions(setting_key TEXT, revision INTEGER, UNIQUE(setting_key, revision));
+    CREATE TABLE settings_revisions(id TEXT PRIMARY KEY, setting_key TEXT, revision INTEGER, value_json TEXT, state TEXT,
+      author_id TEXT, created_at TEXT, published_at TEXT, UNIQUE(setting_key, revision));
     CREATE TABLE audit_events(id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), action TEXT, entity_type TEXT,
       entity_id TEXT, request_id TEXT, occurred_at TEXT, details_json TEXT);
     CREATE TABLE reservation_requests(id TEXT PRIMARY KEY, status TEXT, revision INTEGER, is_synthetic INTEGER,
@@ -60,6 +62,7 @@ function createDatabase() {
     CREATE TABLE bills(id TEXT PRIMARY KEY, session_id TEXT, total_satang INTEGER);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0055_private_events_and_preorders.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0057_private_event_deposit_policy.sql"), "utf8"));
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
     async batch(statements: D1PreparedStatement[]) {
@@ -79,10 +82,11 @@ function createDatabase() {
   const expiry = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
   sqlite.prepare("INSERT INTO users VALUES ('manager-1','manager@example.test','Synthetic Manager','manager','active','development')").run();
   sqlite.prepare("INSERT INTO users VALUES ('staff-1','staff@example.test','Synthetic Staff','staff','active','development')").run();
-  for (const [id, userId, token] of [["manager-session", "manager-1", managerToken], ["staff-session", "staff-1", staffToken]]) {
+  sqlite.prepare("INSERT INTO users VALUES ('owner-1','owner@example.test','Synthetic Owner','owner','active','development')").run();
+  for (const [id, userId, token] of [["manager-session", "manager-1", managerToken], ["staff-session", "staff-1", staffToken], ["owner-session", "owner-1", ownerToken]]) {
     sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'development')").run(id, userId, hash(token), csrf, now, expiry, now);
   }
-  sqlite.prepare("INSERT INTO role_permissions VALUES ('manager','reservations:read'),('manager','reservations:write'),('staff','reservations:read'),('staff','reservations:write')").run();
+  sqlite.prepare("INSERT INTO role_permissions VALUES ('manager','reservations:read'),('manager','reservations:write'),('staff','reservations:read'),('staff','reservations:write'),('owner','*')").run();
   sqlite.prepare(`INSERT INTO reservation_requests VALUES (?, 'confirmed', 2, 1, 3, '2026-12-01', '18:00',
       '2026-12-01T11:00:00.000Z', ?, 'Private guest contact', 'private-contact@example.test')`)
     .run(reservationId, now);
@@ -198,6 +202,89 @@ describe("private event reservation integration", () => {
     const persisted = fixture.sqlite.prepare("SELECT status, dining_session_id AS sessionId, preorder_status AS preorderStatus FROM private_events WHERE id = ?")
       .get(event.id) as { status: string; sessionId: string; preorderStatus: string };
     expect(persisted).toEqual({ status: "arrived", sessionId: "00000000-0000-4000-8000-000000000503", preorderStatus: "pending_conversion" });
+  });
+
+  it("captures only an owner-published deposit policy revision and keeps it through arrival", async () => {
+    const fixture = createDatabase();
+    currentApp = fixture.app;
+    currentDb = fixture.db;
+    const unset = await request(managerToken, "/api/v1/admin/private-event-policy");
+    expect(await unset.json()).toMatchObject({ current: null, latest: null, latestRevision: 0 });
+
+    const managerDraft = await request(managerToken, "/api/v1/admin/private-event-policy/drafts", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 0, policy: { mode: "no_deposit" } }),
+    });
+    expect(managerDraft.status).toBe(403);
+    const explicitUnset = await request(ownerToken, "/api/v1/admin/private-event-policy/drafts", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 0, policy: { mode: "unconfigured" } }),
+    });
+    expect(explicitUnset.status).toBe(422);
+    const invalidAmount = await request(ownerToken, "/api/v1/admin/private-event-policy/drafts", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 0, policy: { mode: "fixed", amountSatang: 0 } }),
+    });
+    expect(invalidAmount.status).toBe(422);
+
+    const draft = await request(ownerToken, "/api/v1/admin/private-event-policy/drafts", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 0, policy: { mode: "fixed", amountSatang: 12500 } }),
+    });
+    expect(draft.status).toBe(201);
+    expect(await draft.json()).toMatchObject({ revision: 1, state: "draft" });
+    const managerView = await request(managerToken, "/api/v1/admin/private-event-policy");
+    expect(await managerView.json()).toMatchObject({ current: null, latest: null, latestRevision: 0 });
+
+    const stale = await request(ownerToken, "/api/v1/admin/private-event-policy/drafts", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 0, policy: { mode: "no_deposit" } }),
+    });
+    expect(stale.status).toBe(409);
+    const prematurePublish = await request(ownerToken, "/api/v1/admin/private-event-policy/1/publish", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 1 }),
+    });
+    expect(prematurePublish.status).toBe(409);
+
+    const verify = () => request(ownerToken, "/api/v1/admin/private-event-policy/1/verify", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 1 }),
+    });
+    const firstVerification = await verify();
+    const repeatedVerification = await verify();
+    expect(firstVerification.status).toBe(200);
+    expect(await firstVerification.json()).toEqual(await repeatedVerification.json());
+    for (const action of ["approve", "publish"]) {
+      const response = await request(ownerToken, `/api/v1/admin/private-event-policy/1/${action}`, {
+        method: "POST", body: JSON.stringify({ expectedRevision: 1 }),
+      });
+      expect(response.status, await response.clone().text()).toBe(200);
+    }
+
+    const created = await request(managerToken, "/api/v1/admin/private-events", {
+      method: "POST", body: JSON.stringify({ reservationId, expectedReservationRevision: 2, eventLabel: "Synthetic deposit policy event" }),
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const event = await created.json() as { id: string; depositPolicyRevision: number; depositPolicy: unknown };
+    expect(event).toMatchObject({ depositPolicyRevision: 1, depositPolicy: { mode: "fixed", amountSatang: 12500 } });
+
+    const secondDraft = await request(ownerToken, "/api/v1/admin/private-event-policy/drafts", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 1, policy: { mode: "no_deposit" } }),
+    });
+    expect(secondDraft.status).toBe(201);
+    await request(ownerToken, "/api/v1/admin/private-event-policy/2/verify", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 2 }),
+    });
+    await request(ownerToken, "/api/v1/admin/private-event-policy/2/approve", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 2 }),
+    });
+    const secondPublish = await request(ownerToken, "/api/v1/admin/private-event-policy/2/publish", {
+      method: "POST", body: JSON.stringify({ expectedRevision: 2 }),
+    });
+    expect(secondPublish.status).toBe(200);
+
+    fixture.sqlite.prepare(`INSERT INTO dining_sessions
+      (id,status,party_size,revision,is_synthetic,opened_by,opened_at,last_operation_id,reservation_id)
+      VALUES ('00000000-0000-4000-8000-000000000505','active',3,1,1,'manager-1',?,'policy-arrival',?)`).run(now, reservationId);
+    const loaded = await request(managerToken, `/api/v1/admin/private-events/${event.id}/preorders`);
+    expect(loaded.status).toBe(200);
+    expect(await loaded.json()).toMatchObject({ event: { status: "arrived", depositPolicyRevision: 1, depositPolicy: { mode: "fixed", amountSatang: 12500 } } });
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM bills").get()).toEqual({ count: 0 });
   });
 
   it("rejects unauthorized event access and client-supplied prices", async () => {

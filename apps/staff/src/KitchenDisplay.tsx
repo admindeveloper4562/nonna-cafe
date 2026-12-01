@@ -19,6 +19,7 @@ import {
   type PreparationStationsSettings,
 } from "../../../packages/contracts/src";
 import { ManagerOrderCorrection } from "./ManagerOrderCorrection";
+import { elapsedPreparationSeconds, formatPreparationElapsed } from "./kitchen-timing";
 import "./kitchen-display.css";
 
 type Action = "accept" | "start" | "ready" | "reject" | "delivered";
@@ -44,6 +45,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const [newOrderAnnouncement, setNewOrderAnnouncement] = useState("");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundNotice, setSoundNotice] = useState("");
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const canPauseStation = session.capabilities.includes("*") || session.capabilities.includes("settings:write");
   const canReviewIssues = (session.user.role === "owner" || session.user.role === "manager") && canPauseStation;
   const canManageAvailability = session.capabilities.includes("*") || session.capabilities.includes(isBeverage ? "beverage:write" : "kitchen:write");
@@ -125,6 +127,13 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     const context = audioContext.current;
     audioContext.current = null;
     if (context && context.state !== "closed") void context.close().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") setClockNow(Date.now());
+    }, 5_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   async function toggleSound() {
@@ -279,11 +288,13 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       </div>
     </section>}
     {loading ? <p className="staff-empty" role="status">กำลังโหลดคิว…</p> : items.length ? <div className="staff-kitchen__grid">
-      {items.map((item, index) => <article className="staff-kitchen__card" key={item.id}>
+      {items.map((item, index) => <article className={`staff-kitchen__card${item.delayReportedAt ? " staff-kitchen__card--delay-reported" : ""}`} data-delay-reported={item.delayReportedAt ? "true" : "false"} key={item.id}>
         <header><div><p className="staff-eyebrow">{item.tableDisplay} · {item.zoneNames}</p><h2>{item.itemName}</h2></div><span className={`staff-kitchen__status staff-kitchen__status--${item.status}`}>{kitchenStatus(item.status)}</span></header>
         <p className="staff-kitchen__quantity">× {item.quantity}{item.takeaway ? " · นำกลับ" : ""}</p>
         {item.specialInstructions && <p className="staff-kitchen__instructions"><b>คำขอเพิ่มเติม</b><br />{item.specialInstructions}</p>}
         <p className="staff-kitchen__time">รับรายการ {new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}{item.preparationStartedAt ? ` · เริ่ม ${new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.preparationStartedAt))}` : ""}</p>
+        {item.preparationStartedAt && <p className="staff-kitchen__elapsed"><span>เวลาเตรียมที่ผ่านไป</span><strong aria-label={`เวลาเตรียม ${formatPreparationElapsed(elapsedPreparationSeconds(item.preparationStartedAt, clockNow))}`}>{formatPreparationElapsed(elapsedPreparationSeconds(item.preparationStartedAt, clockNow))}</strong></p>}
+        {item.delayReportedAt && <p className="staff-kitchen__delay-reported"><strong>รายงานล่าช้า · รอผู้จัดการรับทราบ</strong><span>{new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.delayReportedAt))}</span></p>}
         {!isBeverage && (item.status === "accepted" || item.status === "preparing") && (reportingId === item.id
           ? <div className="staff-kitchen__issue-form">
             <label htmlFor={`issue-code-${item.id}`}>ประเภทปัญหา<select id={`issue-code-${item.id}`} value={issueCode} onChange={(event) => setIssueCode(KitchenIssueCodeSchema.parse(event.target.value))}>

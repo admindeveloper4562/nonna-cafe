@@ -6,6 +6,8 @@ import worker from "../../src/worker";
 const databases: DatabaseSync[] = [];
 const managerToken = "kitchen-issue-manager-token";
 const cookToken = "kitchen-issue-cook-token";
+const submittedItemId = "4e7f9b89-9c48-4451-9075-402c4f04de31";
+const billedItemId = "ad5d15b6-53de-49c3-b8f5-16a0a82a5581";
 
 class SqliteStatement {
   constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly values: SQLInputValue[] = []) {}
@@ -30,8 +32,12 @@ function database() {
     CREATE TABLE role_permissions(role TEXT,capability TEXT,PRIMARY KEY(role,capability));
     CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT,entity_type TEXT,entity_id TEXT,
       request_id TEXT,occurred_at TEXT,details_json TEXT);
+    CREATE TABLE orders(id TEXT PRIMARY KEY,session_id TEXT,status TEXT,revision INTEGER);
+    CREATE TABLE bills(id TEXT PRIMARY KEY,session_id TEXT,is_synthetic INTEGER);
     CREATE TABLE order_items(id TEXT PRIMARY KEY,order_id TEXT,item_name_snapshot TEXT,status TEXT,revision INTEGER,
       preparation_station TEXT,is_synthetic INTEGER);
+    CREATE TABLE order_item_events(id TEXT PRIMARY KEY,order_item_id TEXT,revision INTEGER,from_status TEXT,to_status TEXT,
+      actor_id TEXT,reason TEXT,request_id TEXT,occurred_at TEXT,UNIQUE(order_item_id,revision));
   `);
   const now = new Date();
   const issuedAt = new Date(now.getTime() - 60_000).toISOString();
@@ -53,9 +59,22 @@ function database() {
       issuedAt, expiresAt, now.toISOString());
   }
   sqlite.prepare("INSERT INTO order_items VALUES ('item-1','order-1','Synthetic soup','preparing',2,'food',1)").run();
-  sqlite.prepare("INSERT INTO order_items VALUES ('item-submitted','order-2','Synthetic tea','submitted',1,'food',1)").run();
+  sqlite.prepare("INSERT INTO order_items VALUES (?,?,?,'submitted',1,'food',1)").run(submittedItemId, "order-2", "Synthetic tea");
+  sqlite.prepare("INSERT INTO orders VALUES ('order-1','session-1','preparing',1),('order-2','session-2','submitted',1)").run();
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
+    batch: async (statements: SqliteStatement[]) => {
+      sqlite.exec("BEGIN IMMEDIATE");
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
   } as unknown as D1Database;
   return { db, sqlite };
 }
@@ -85,7 +104,7 @@ describe("kitchen issue report and manager acknowledgement", () => {
     expect(await replay.json()).toMatchObject({ issue: { id: firstBody.issue.id }, created: false });
     expect((await report(cookToken, "csrf-cook", "kitchen-issue-report-0001", "item-1", 2, "equipment")).status).toBe(409);
     expect((await report(cookToken, "csrf-cook", "kitchen-issue-report-0002")).status).toBe(409);
-    expect((await report(cookToken, "csrf-cook", "kitchen-issue-report-0003", "item-submitted", 1)).status).toBe(409);
+    expect((await report(cookToken, "csrf-cook", "kitchen-issue-report-0003", submittedItemId, 1)).status).toBe(409);
     expect((await report("invalid-token", "csrf-cook", "kitchen-issue-report-0004")).status).toBe(401);
     expect((sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='kitchen.issue.reported'").get() as { count: number }).count).toBe(1);
 
@@ -112,5 +131,34 @@ describe("kitchen issue report and manager acknowledgement", () => {
     const emptyInbox = await worker.request("http://localhost/api/v1/admin/kitchen/issues", { headers: { Cookie: managerCookie } }, env as never);
     expect(await emptyInbox.json()).toMatchObject({ issues: [], synthetic: true });
     expect((sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events").get() as { count: number }).count).toBe(2);
+  });
+
+  it("persists a reasoned rejection once and protects items on a requested bill", async () => {
+    const { db, sqlite } = database();
+    const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db };
+    const transition = (itemId: string, expectedRevision: number, body: Record<string, unknown>) => worker.request(
+      `http://localhost/api/v1/staff/kitchen/items/${itemId}/transition`,
+      { method: "POST", headers: {
+        Origin: "http://localhost", Cookie: `nonna_session=${cookToken}`, "X-CSRF-Token": "csrf-cook",
+        "Content-Type": "application/json",
+      }, body: JSON.stringify({ expectedRevision, ...body }) }, env as never,
+    );
+
+    expect((await transition(submittedItemId, 1, { action: "reject" })).status).toBe(422);
+    const rejected = await transition(submittedItemId, 1, { action: "reject", reason: "Synthetic ingredient unavailable" });
+    const rejectedBody = await rejected.json();
+    expect(rejected.status, JSON.stringify(rejectedBody)).toBe(200);
+    expect(rejectedBody).toMatchObject({ id: submittedItemId, status: "rejected", revision: 2 });
+    expect((sqlite.prepare("SELECT status FROM order_items WHERE id = ?").get(submittedItemId) as { status: string }).status).toBe("rejected");
+    expect(sqlite.prepare("SELECT from_status,to_status,actor_id,reason FROM order_item_events WHERE order_item_id=?").get(submittedItemId))
+      .toMatchObject({ from_status: "submitted", to_status: "rejected", actor_id: "cook-1", reason: "Synthetic ingredient unavailable" });
+    expect((await transition(submittedItemId, 1, { action: "reject", reason: "retry" })).status).toBe(409);
+    expect((sqlite.prepare("SELECT COUNT(*) AS count FROM order_item_events WHERE order_item_id=?").get(submittedItemId) as { count: number }).count).toBe(1);
+
+    sqlite.prepare("INSERT INTO order_items VALUES (?,?,?,'submitted',1,'food',1)").run(billedItemId, "order-3", "Synthetic rice");
+    sqlite.prepare("INSERT INTO orders VALUES ('order-3','session-3','submitted',1)").run();
+    sqlite.prepare("INSERT INTO bills VALUES ('bill-3','session-3',1)").run();
+    expect((await transition(billedItemId, 1, { action: "reject", reason: "Synthetic issue" })).status).toBe(409);
+    expect((sqlite.prepare("SELECT status FROM order_items WHERE id=?").get(billedItemId) as { status: string }).status).toBe("submitted");
   });
 });

@@ -99,6 +99,42 @@ export const ServiceDayRecoveryResultSchema = z.object({
   created: z.boolean(),
 });
 
+export const ServiceDayPaperPaymentInputSchema = z.object({
+  paperReference: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{2,79}$/),
+  existingBillReference: z.string().trim().min(1).max(80).optional(),
+  totalSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  method: ServiceDayReconciliationMethodSchema,
+  receivedSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  transactionReference: z.string().trim().min(1).max(120).optional(),
+  originalOccurredAt: z.string().datetime(),
+  confirmReceived: z.literal(true),
+}).strict().superRefine((value, context) => {
+  if (value.method === "bank_transfer") {
+    if (!value.transactionReference) context.addIssue({ code: "custom", path: ["transactionReference"], message: "A bank transfer reference is required." });
+    if (value.receivedSatang !== value.totalSatang) context.addIssue({ code: "custom", path: ["receivedSatang"], message: "A recovered transfer must match the recorded bill amount." });
+  } else {
+    if (value.transactionReference) context.addIssue({ code: "custom", path: ["transactionReference"], message: "Cash payments do not use a transfer reference." });
+    if (value.receivedSatang < value.totalSatang) context.addIssue({ code: "custom", path: ["receivedSatang"], message: "Cash received cannot be less than the recovered bill amount." });
+  }
+});
+
+export const ServiceDayPaperPaymentResultSchema = z.object({
+  serviceDayId: z.string().min(1),
+  paperReference: z.string().min(3).max(80),
+  billId: z.string().min(1),
+  billReference: z.string().min(1),
+  paymentId: z.string().min(1),
+  method: ServiceDayReconciliationMethodSchema,
+  totalSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  receivedSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  changeSatang: satang,
+  originalOccurredAt: z.string().datetime(),
+  recordedAt: z.string().datetime(),
+  actorId: z.string().min(1),
+  created: z.boolean(),
+  linkedExisting: z.boolean(),
+});
+
 export const ServiceDayMutationSchema = z.object({
   serviceDay: ServiceDaySchema,
   blockers: ServiceDayCloseBlockersSchema,
@@ -109,3 +145,4 @@ export type ServiceDayCloseBlockers = z.infer<typeof ServiceDayCloseBlockersSche
 export type ServiceDayReconciliationInput = z.infer<typeof ServiceDayReconciliationInputSchema>;
 export type ServiceDayRecovery = z.infer<typeof ServiceDayRecoverySchema>;
 export type ServiceDayRecoveryInput = z.infer<typeof ServiceDayRecoveryInputSchema>;
+export type ServiceDayPaperPaymentInput = z.infer<typeof ServiceDayPaperPaymentInputSchema>;

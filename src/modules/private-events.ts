@@ -1,20 +1,25 @@
 import { Hono } from "hono";
 import {
+  AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositPolicyDraftInputSchema,
+  PrivateEventDepositPolicyInputSchema,
+  PrivateEventDepositPolicyVerificationResultSchema,
+  PrivateEventDepositPolicyWorkflowInputSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
   PrivateEventPreordersDraftInputSchema,
   PrivateEventPreordersSchema,
   PrivateEventSchema,
   type PrivateEvent,
+  type PrivateEventDepositPolicyInput,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const privateEventsApi = new Hono<RequestEnvironment>();
 
-const privateEventRowSchema = PrivateEventSchema;
-type EventRow = PrivateEvent;
+type EventRow = Omit<PrivateEvent, "depositPolicy" | "depositPolicyStatus"> & { depositPolicyJson: string | null };
 type PreorderRow = {
   id: string;
   itemId: string;
@@ -26,6 +31,163 @@ type PreorderRow = {
   takeaway: number;
 };
 
+type PolicyRow = { id: string; revision: number; state: "draft" | "approved" | "published" | "archived"; valueJson: string; publishedAt: string | null };
+
+privateEventsApi.get("/admin/private-event-policy", async (context) => {
+  const actor = await authorize(context, "read");
+  if (actor instanceof Response) return actor;
+  try {
+    const current = await context.env.DB!.prepare(`SELECT id, revision, state, value_json AS valueJson, published_at AS publishedAt
+      FROM settings_revisions WHERE setting_key = 'private_event_policy' AND state = 'published'
+      ORDER BY revision DESC LIMIT 1`).first<PolicyRow>();
+    const owner = actor.user.role === "owner";
+    const latest = owner ? await context.env.DB!.prepare(`SELECT id, revision, state, value_json AS valueJson, published_at AS publishedAt
+      FROM settings_revisions WHERE setting_key = 'private_event_policy' ORDER BY revision DESC LIMIT 1`).first<PolicyRow>() : current;
+    const latestRevision = owner
+      ? await context.env.DB!.prepare("SELECT COALESCE(MAX(revision), 0) AS revision FROM settings_revisions WHERE setting_key = 'private_event_policy'").first<{ revision: number }>()
+      : { revision: current?.revision ?? 0 };
+    const [currentRecord, latestRecord] = await Promise.all([
+      current ? policyRevision(context, current) : null,
+      latest ? policyRevision(context, latest) : null,
+    ]);
+    context.header("Cache-Control", "no-store, private");
+    return context.json(AdminPrivateEventDepositPolicySchema.parse({
+      current: currentRecord, latest: latestRecord, latestRevision: latestRevision?.revision ?? 0,
+    }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The private event deposit policy is unavailable.", 503);
+  }
+});
+
+privateEventsApi.post("/admin/private-event-policy/drafts", async (context) => {
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the policy as JSON.", 415);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The policy is too large.", 413);
+  const parsed = PrivateEventDepositPolicyDraftInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid deposit policy.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "policy", [issue.message]])));
+  const db = context.env.DB!;
+  const max = await db.prepare("SELECT COALESCE(MAX(revision), 0) AS revision FROM settings_revisions WHERE setting_key = 'private_event_policy'")
+    .first<{ revision: number }>();
+  if ((max?.revision ?? 0) !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The deposit policy changed. Reload it before saving.", 409);
+  const revision = (max?.revision ?? 0) + 1;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const result = await db.batch([
+      db.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+        SELECT ?, 'private_event_policy', ?, ?, 'draft', ?, ?
+        WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'private_event_policy'), 0) = ?`)
+        .bind(id, revision, JSON.stringify(parsed.data.policy), actor.user.id, now, parsed.data.expectedRevision),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'settings.private_event_policy.drafted', 'setting', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM settings_revisions WHERE id = ? AND state = 'draft')`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ revision, mode: parsed.data.policy.mode }), id),
+    ]);
+    if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
+      return apiFailure(context, "CONFLICT", "The deposit policy changed. Reload it before saving.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "The deposit policy changed. Reload it before saving.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision, state: "draft" }, 201);
+});
+
+privateEventsApi.post("/admin/private-event-policy/:revision/verify", async (context) => {
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  const revision = Number(context.req.param("revision"));
+  if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid policy revision.", 400);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the verification request as JSON.", 415);
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the policy verification request.", body.kind === "too-large" ? 413 : 400);
+  const parsed = PrivateEventDepositPolicyWorkflowInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the policy verification request.", 422);
+  if (parsed.data.expectedRevision !== revision) return apiFailure(context, "CONFLICT", "The policy revision changed. Reload it before verifying.", 409);
+  const db = context.env.DB!;
+  const row = await db.prepare(`SELECT id, value_json AS valueJson FROM settings_revisions
+    WHERE setting_key = 'private_event_policy' AND revision = ? AND state = 'draft'
+      AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'private_event_policy') LIMIT 1`)
+    .bind(revision).first<{ id: string; valueJson: string }>();
+  const policy = row && parsePolicy(row.valueJson);
+  if (!row || !policy) return apiFailure(context, "CONFLICT", "Only the latest valid draft deposit policy can be verified.", 409);
+  const now = new Date().toISOString();
+  if (!await verificationTime(db, row.id)) {
+    try {
+      await db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'settings.private_event_policy.verified', 'setting', ?, ?, ?, ? WHERE EXISTS
+          (SELECT 1 FROM settings_revisions WHERE id = ? AND state = 'draft' AND revision = ?)
+          AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = ?
+            AND action = 'settings.private_event_policy.verified')`)
+        .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now,
+          JSON.stringify({ revision, mode: policy.mode }), row.id, revision, row.id).run();
+    } catch {
+      return apiFailure(context, "CONFLICT", "The policy changed before verification was recorded.", 409);
+    }
+  }
+  const verifiedAt = await verificationTime(db, row.id);
+  if (!verifiedAt) return apiFailure(context, "CONFLICT", "The policy changed before verification was recorded.", 409);
+  context.header("Cache-Control", "no-store");
+  return context.json(PrivateEventDepositPolicyVerificationResultSchema.parse({ revision, status: "verified", verifiedAt }));
+});
+
+privateEventsApi.post("/admin/private-event-policy/:revision/:action", async (context) => {
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  const revision = Number(context.req.param("revision"));
+  const action = context.req.param("action");
+  if (!Number.isSafeInteger(revision) || revision < 1 || !["approve", "publish"].includes(action)) {
+    return apiFailure(context, "INVALID_REQUEST", "The policy action is invalid.", 400);
+  }
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the policy action as JSON.", 415);
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the policy workflow request.", body.kind === "too-large" ? 413 : 400);
+  const parsed = PrivateEventDepositPolicyWorkflowInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the policy workflow request.", 422);
+  if (parsed.data.expectedRevision !== revision) return apiFailure(context, "CONFLICT", "The policy revision changed. Reload it before continuing.", 409);
+  const db = context.env.DB!;
+  const previousState = action === "approve" ? "draft" : "approved";
+  const nextState = action === "approve" ? "approved" : "published";
+  const row = await db.prepare(`SELECT id FROM settings_revisions WHERE setting_key = 'private_event_policy'
+    AND revision = ? AND state = ? AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'private_event_policy')
+    AND EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = settings_revisions.id
+      AND action = 'settings.private_event_policy.verified') LIMIT 1`)
+    .bind(revision, previousState).first<{ id: string }>();
+  if (!row) return apiFailure(context, "CONFLICT", "Only a verified latest policy revision can be approved or published.", 409);
+  const now = new Date().toISOString();
+  const statements = [db.prepare(`UPDATE settings_revisions SET state = ?, published_at = CASE WHEN ? = 'published' THEN ? ELSE published_at END
+    WHERE setting_key = 'private_event_policy' AND revision = ? AND state = ? AND revision =
+      (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'private_event_policy')
+      AND EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = settings_revisions.id
+        AND action = 'settings.private_event_policy.verified')`)
+    .bind(nextState, nextState, now, revision, previousState)];
+  if (action === "publish") statements.push(db.prepare(`UPDATE settings_revisions SET state = 'archived'
+    WHERE setting_key = 'private_event_policy' AND state = 'published' AND revision <> ?
+      AND EXISTS (SELECT 1 FROM settings_revisions WHERE setting_key = 'private_event_policy' AND revision = ? AND state = 'published')`)
+    .bind(revision, revision));
+  statements.push(db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    SELECT ?, ?, ?, 'setting', ?, ?, ?, ? WHERE EXISTS
+      (SELECT 1 FROM settings_revisions WHERE setting_key = 'private_event_policy' AND revision = ? AND state = ?)`)
+    .bind(crypto.randomUUID(), actor.user.id, `settings.private_event_policy.${nextState}`, row.id, context.get("requestId"), now,
+      JSON.stringify({ revision }), revision, nextState));
+  try {
+    const result = await db.batch(statements);
+    if (result[0]?.meta.changes !== 1 || result[statements.length - 1]?.meta.changes !== 1) {
+      return apiFailure(context, "CONFLICT", "The policy changed or cannot make that transition.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "The policy changed or cannot make that transition.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json({ revision, state: nextState });
+});
+
 privateEventsApi.get("/admin/private-events", async (context) => {
   const access = await authorize(context, "read");
   if (access instanceof Response) return access;
@@ -34,7 +196,7 @@ privateEventsApi.get("/admin/private-events", async (context) => {
       ORDER BY request.starts_at_utc DESC, event.id DESC LIMIT 100`).all<EventRow>();
     context.header("Cache-Control", "no-store, private");
     return context.json(PrivateEventListSchema.parse({
-      events: rows.results.map((row) => ({ ...row, depositPolicyStatus: "unconfigured", synthetic: true })),
+      events: rows.results.map(toPrivateEvent),
       synthetic: true,
     }));
   } catch {
@@ -61,9 +223,11 @@ privateEventsApi.post("/admin/private-events", async (context) => {
   try {
     const result = await db.batch([
       db.prepare(`INSERT INTO private_events
-        (id, reservation_id, event_label, status, revision, preorder_revision, preorder_status,
+        (id, reservation_id, event_label, status, revision, preorder_revision, preorder_status, deposit_policy_revision,
          is_synthetic, created_by, created_at, updated_at)
-        SELECT ?, request.id, ?, 'scheduled', 1, 0, 'none', 1, ?, ?, ?
+        SELECT ?, request.id, ?, 'scheduled', 1, 0, 'none',
+          (SELECT revision FROM settings_revisions WHERE setting_key = 'private_event_policy' AND state = 'published'
+            ORDER BY revision DESC LIMIT 1), 1, ?, ?, ?
         FROM reservation_requests request
         WHERE request.id = ? AND request.revision = ? AND request.status = 'confirmed' AND request.is_synthetic = 1
           AND EXISTS (SELECT 1 FROM reservation_allocations allocation
@@ -71,12 +235,12 @@ privateEventsApi.post("/admin/private-events", async (context) => {
         .bind(id, eventLabel, access.user.id, now, now, reservationId, expectedReservationRevision),
       db.prepare(`INSERT INTO audit_events
         (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-        SELECT ?, ?, 'private_event.created', 'private_event', ?, ?, ?, ?
-        WHERE EXISTS (SELECT 1 FROM private_events WHERE id = ?)`)
-        .bind(crypto.randomUUID(), access.user.id, id, context.get("requestId"), now,
-          JSON.stringify({ reservationId, depositPolicyStatus: "unconfigured" }), id),
+        SELECT ?, ?, 'private_event.created', 'private_event', ?, ?, ?,
+          json_object('reservationId', event.reservation_id, 'depositPolicyRevision', event.deposit_policy_revision)
+        FROM private_events event WHERE event.id = ?`)
+        .bind(crypto.randomUUID(), access.user.id, id, context.get("requestId"), now, id),
     ]);
-    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The reservation changed or is not confirmed with an active allocation.", 409);
+    if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The reservation changed or is not confirmed with an active allocation.", 409);
     const event = await findEvent(db, id);
     if (!event) return apiFailure(context, "SERVICE_UNAVAILABLE", "The event record could not be loaded.", 503);
     context.header("Cache-Control", "no-store");
@@ -245,7 +409,7 @@ async function loadPreorders(context: RequestContext, id: string) {
 async function findEvent(db: D1Database, id: string) {
   const row = await db.prepare(eventProjection() + " AND event.id = ? LIMIT 1").bind(id).first<EventRow>();
   if (!row) return null;
-  return privateEventRowSchema.parse({ ...row, depositPolicyStatus: "unconfigured", synthetic: true });
+  return toPrivateEvent(row);
 }
 
 function eventProjection() {
@@ -259,10 +423,59 @@ function eventProjection() {
           allocation.allocated_at DESC, allocation.id DESC LIMIT 1) AS zoneId,
       event.dining_session_id AS diningSessionId,
       event.preorder_status AS preorderStatus, event.preorder_revision AS preorderRevision,
+      event.deposit_policy_revision AS depositPolicyRevision, policy.value_json AS depositPolicyJson,
       event.created_at AS createdAt, event.updated_at AS updatedAt
     FROM private_events event
     JOIN reservation_requests request ON request.id = event.reservation_id
+    LEFT JOIN settings_revisions policy ON policy.setting_key = event.deposit_policy_key AND policy.revision = event.deposit_policy_revision
     WHERE event.is_synthetic = 1`;
+}
+
+function toPrivateEvent(row: EventRow): PrivateEvent {
+  const policy = row.depositPolicyRevision === null
+    ? { mode: "unconfigured" as const }
+    : parsePolicy(row.depositPolicyJson ?? "");
+  if (!policy) throw new Error("Invalid private event deposit policy snapshot.");
+  return PrivateEventSchema.parse({
+    ...row,
+    depositPolicy: policy,
+    depositPolicyStatus: policy.mode === "unconfigured" ? "unconfigured" : policy.mode === "no_deposit" ? "no_deposit" : "fixed_amount",
+    synthetic: true,
+  });
+}
+
+function parsePolicy(valueJson: string): PrivateEventDepositPolicyInput | null {
+  try {
+    const parsed = PrivateEventDepositPolicyInputSchema.safeParse(JSON.parse(valueJson));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function policyRevision(context: RequestContext, row: PolicyRow) {
+  const policy = parsePolicy(row.valueJson);
+  if (!policy) throw new Error("Invalid private event deposit policy revision.");
+  return {
+    revision: row.revision,
+    state: row.state,
+    policy,
+    verifiedAt: await verificationTime(context.env.DB!, row.id),
+    publishedAt: row.publishedAt,
+  };
+}
+
+async function verificationTime(db: D1Database, id: string) {
+  return (await db.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
+    WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.private_event_policy.verified'
+    ORDER BY occurred_at LIMIT 1`).bind(id).first<{ verifiedAt: string }>())?.verifiedAt ?? null;
+}
+
+async function owner(context: RequestContext, mutation = false) {
+  const actor = await authorize(context, mutation ? "write" : "read");
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can change the private event deposit policy.", 403);
+  return actor;
 }
 
 async function authorize(context: RequestContext, action: "read" | "write") {

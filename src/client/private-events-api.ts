@@ -1,10 +1,16 @@
 import {
+  AdminPrivateEventDepositPolicySchema,
   ApiErrorSchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositPolicyDraftInputSchema,
+  PrivateEventDepositPolicyDraftResultSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
   PrivateEventPreordersDraftInputSchema,
   PrivateEventPreordersSchema,
+  PrivateEventDepositPolicyTransitionResultSchema,
+  PrivateEventDepositPolicyVerificationResultSchema,
+  PrivateEventDepositPolicyWorkflowInputSchema,
   PrivateEventSchema,
   type AdminSession,
   type PrivateEvent,
@@ -13,6 +19,26 @@ import type { z } from "zod";
 import { PublicApiError } from "./public-api";
 
 const basePath = "/api/v1/admin/private-events";
+const policyPath = "/api/v1/admin/private-event-policy";
+
+export function getPrivateEventDepositPolicy() {
+  return request(policyPath, undefined, AdminPrivateEventDepositPolicySchema);
+}
+
+export function createPrivateEventDepositPolicyDraft(input: unknown, session: AdminSession) {
+  const body = PrivateEventDepositPolicyDraftInputSchema.parse(input);
+  return mutate(`${policyPath}/drafts`, "POST", body, session, PrivateEventDepositPolicyDraftResultSchema);
+}
+
+export function verifyPrivateEventDepositPolicy(revision: number, session: AdminSession) {
+  const body = PrivateEventDepositPolicyWorkflowInputSchema.parse({ expectedRevision: revision });
+  return mutate(`${policyPath}/${revision}/verify`, "POST", body, session, PrivateEventDepositPolicyVerificationResultSchema);
+}
+
+export function transitionPrivateEventDepositPolicy(revision: number, action: "approve" | "publish", session: AdminSession) {
+  const body = PrivateEventDepositPolicyWorkflowInputSchema.parse({ expectedRevision: revision });
+  return mutate(`${policyPath}/${revision}/${action}`, "POST", body, session, PrivateEventDepositPolicyTransitionResultSchema);
+}
 
 export function getPrivateEvents() {
   return request(basePath, undefined, PrivateEventListSchema);

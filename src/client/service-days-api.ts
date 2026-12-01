@@ -6,8 +6,11 @@ import {
   ServiceDayRecoveryResultSchema,
   ServiceDayReconciliationInputSchema,
   ServiceDayReconciliationResultSchema,
+  ServiceDayPaperPaymentInputSchema,
+  ServiceDayPaperPaymentResultSchema,
   type ServiceDayRecoveryInput,
   type ServiceDayReconciliationInput,
+  type ServiceDayPaperPaymentInput,
 } from "../../packages/contracts/src";
 
 export function getCurrentServiceDay() {
@@ -40,6 +43,14 @@ export function recordServiceDayRecovery(id: string, input: ServiceDayRecoveryIn
     method: "POST", headers: {
       "Content-Type": "application/json", "X-CSRF-Token": csrfToken, "Idempotency-Key": idempotencyKey,
     }, body: JSON.stringify(ServiceDayRecoveryInputSchema.parse(input)),
+  });
+}
+
+export function recordServiceDayPaperPayment(id: string, input: ServiceDayPaperPaymentInput, csrfToken: string, idempotencyKey = crypto.randomUUID()) {
+  return request(`/api/v1/staff/service-days/${encodeURIComponent(id)}/paper-payments`, ServiceDayPaperPaymentResultSchema, {
+    method: "POST", headers: {
+      "Content-Type": "application/json", "X-CSRF-Token": csrfToken, "Idempotency-Key": idempotencyKey,
+    }, body: JSON.stringify(ServiceDayPaperPaymentInputSchema.parse(input)),
   });
 }
 

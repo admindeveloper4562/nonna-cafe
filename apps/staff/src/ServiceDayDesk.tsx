@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import type { ServiceDayCurrentSchema } from "../../../packages/contracts/src/service-days";
-import { closeServiceDay, getCurrentServiceDay, openServiceDay, reconcileServiceDay, recordServiceDayRecovery } from "../../../src/client/service-days-api";
+import { closeServiceDay, getCurrentServiceDay, openServiceDay, reconcileServiceDay, recordServiceDayPaperPayment, recordServiceDayRecovery } from "../../../src/client/service-days-api";
 import type { z } from "zod";
 
 type Snapshot = z.infer<typeof ServiceDayCurrentSchema>;
@@ -17,6 +17,14 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
   const [recoveryPaymentId, setRecoveryPaymentId] = useState("");
   const [paperReference, setPaperReference] = useState("");
   const [originalOccurredAt, setOriginalOccurredAt] = useState("");
+  const [existingBillReference, setExistingBillReference] = useState("");
+  const [newPaperReference, setNewPaperReference] = useState("");
+  const [newOriginalOccurredAt, setNewOriginalOccurredAt] = useState("");
+  const [paperTotalBaht, setPaperTotalBaht] = useState("");
+  const [paperReceivedBaht, setPaperReceivedBaht] = useState("");
+  const [paperMethod, setPaperMethod] = useState<"cash" | "bank_transfer">("cash");
+  const [paperTransactionReference, setPaperTransactionReference] = useState("");
+  const [confirmPaperReceived, setConfirmPaperReceived] = useState(false);
 
   const load = useCallback(() => getCurrentServiceDay(), []);
 
@@ -117,6 +125,35 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
           <label>เลขอ้างอิงใบกระดาษ<input value={paperReference} onChange={(event) => setPaperReference(event.target.value)} minLength={3} maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9._/-]{2,79}" autoComplete="off" required /></label>
           <label>เวลาที่ระบุบนเอกสาร (Asia/Bangkok)<input type="datetime-local" step={1} value={originalOccurredAt} onChange={(event) => setOriginalOccurredAt(event.target.value)} required /></label>
           <button className="staff-button staff-button--quiet" type="submit" disabled={busy || !recoveryPaymentId || !paperReference.trim() || !originalOccurredAt}>บันทึกข้อมูลกู้คืน</button>
+        </form>}
+        {(session.capabilities.includes("service-days:manage") || session.capabilities.includes("*")) && <form onSubmit={(event) => {
+          event.preventDefault();
+          if (!day || !newPaperReference.trim() || !newOriginalOccurredAt || !confirmPaperReceived) return;
+          const totalSatang = parseBahtInput(paperTotalBaht);
+          const receivedSatang = parseBahtInput(paperReceivedBaht);
+          const occurredAt = bangkokLocalToUtc(newOriginalOccurredAt);
+          if (totalSatang === null || receivedSatang === null || !occurredAt) {
+            setError("กรุณาตรวจสอบยอดเงินและเวลาตามเวลา Asia/Bangkok"); return;
+          }
+          void run(() => recordServiceDayPaperPayment(day.id, {
+            paperReference: newPaperReference.trim(),
+            existingBillReference: existingBillReference.trim() || undefined,
+            totalSatang, method: paperMethod, receivedSatang,
+            transactionReference: paperMethod === "bank_transfer" ? paperTransactionReference.trim() : undefined,
+            originalOccurredAt: occurredAt, confirmReceived: true,
+          }, session.csrfToken), "บันทึกใบกระดาษและรายการรับชำระแล้ว บัญชีรายรับอ้างอิงใบแจ้งยอดและการชำระชุดเดียว");
+        }}>
+          <h4>บันทึกใบกระดาษที่ยังไม่มีในระบบ</h4>
+          <p>สำหรับยอดกระดาษที่ไม่พบในฐานข้อมูล ระบบจะสร้างใบแจ้งยอดและรายการชำระมาตรฐานพร้อมข้อมูลที่มา การบันทึกนี้ไม่ใช่การยืนยันสลิปจากภาพ</p>
+          <label>เลขอ้างอิงเอกสารกระดาษ<input value={newPaperReference} onChange={(event) => setNewPaperReference(event.target.value)} minLength={3} maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9._/-]{2,79}" autoComplete="off" required /></label>
+          <label>อ้างอิงใบแจ้งยอดในระบบ (ถ้ามี)<input value={existingBillReference} onChange={(event) => setExistingBillReference(event.target.value)} maxLength={80} autoComplete="off" /></label>
+          <label>ยอดใบแจ้งยอด (บาท)<input inputMode="decimal" value={paperTotalBaht} onChange={(event) => setPaperTotalBaht(event.target.value)} placeholder="เช่น 245.00" required /></label>
+          <label>วิธีชำระ<select value={paperMethod} onChange={(event) => setPaperMethod(event.target.value as "cash" | "bank_transfer")}><option value="cash">เงินสด</option><option value="bank_transfer">โอนเงิน</option></select></label>
+          <label>รับเงินจริงแล้ว (บาท)<input inputMode="decimal" value={paperReceivedBaht} onChange={(event) => setPaperReceivedBaht(event.target.value)} required /></label>
+          {paperMethod === "bank_transfer" && <label>เลขอ้างอิงธุรกรรม<input value={paperTransactionReference} onChange={(event) => setPaperTransactionReference(event.target.value)} maxLength={120} required /></label>}
+          <label>เวลาบนเอกสาร (Asia/Bangkok)<input type="datetime-local" step={1} value={newOriginalOccurredAt} onChange={(event) => setNewOriginalOccurredAt(event.target.value)} required /></label>
+          <label><span><input type="checkbox" checked={confirmPaperReceived} onChange={(event) => setConfirmPaperReceived(event.target.checked)} required /> ยืนยันว่าผู้จัดการตรวจสอบการรับเงินจริงแล้ว</span></label>
+          <button className="staff-button staff-button--quiet" type="submit" disabled={busy || !confirmPaperReceived || !newPaperReference.trim() || !paperTotalBaht.trim() || !paperReceivedBaht.trim() || !newOriginalOccurredAt}>บันทึกใบกระดาษและรับชำระ</button>
         </form>}
       </section>}
     </div>}

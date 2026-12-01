@@ -14,6 +14,7 @@ export const KitchenQueueSchema = z.object({
     revision: z.number().int().positive(),
     createdAt: z.string().datetime(),
     preparationStartedAt: z.string().datetime().nullable(),
+    delayReportedAt: z.string().datetime().nullable(),
   })),
   synthetic: z.literal(true),
 });

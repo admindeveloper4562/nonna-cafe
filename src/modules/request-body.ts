@@ -3,7 +3,12 @@ export type BoundedJsonResult =
   | { kind: "invalid" }
   | { kind: "too-large" };
 
-export async function readBoundedJsonBody(request: Request, maxBytes: number): Promise<BoundedJsonResult> {
+export type BoundedBytesResult =
+  | { kind: "valid"; bytes: Uint8Array }
+  | { kind: "invalid" }
+  | { kind: "too-large" };
+
+export async function readBoundedBytes(request: Request, maxBytes: number): Promise<BoundedBytesResult> {
   const declaredLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return { kind: "too-large" };
   const reader = request.body?.getReader();
@@ -32,8 +37,14 @@ export async function readBoundedJsonBody(request: Request, maxBytes: number): P
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  return { kind: "valid", bytes };
+}
+
+export async function readBoundedJsonBody(request: Request, maxBytes: number): Promise<BoundedJsonResult> {
+  const result = await readBoundedBytes(request, maxBytes);
+  if (result.kind !== "valid") return result;
   try {
-    return { kind: "valid", value: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
+    return { kind: "valid", value: JSON.parse(new TextDecoder().decode(result.bytes)) as unknown };
   } catch {
     return { kind: "invalid" };
   }

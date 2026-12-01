@@ -5,6 +5,38 @@ export const PrivateEventStatusSchema = z.enum(["scheduled", "arrived", "cancell
 export const PrivateEventPreorderStatusSchema = z.enum([
   "none", "draft", "approved", "pending_conversion", "requires_review", "converted", "cancelled",
 ]);
+export const PrivateEventDepositPolicySchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("unconfigured") }).strict(),
+  z.object({ mode: z.literal("no_deposit") }).strict(),
+  z.object({ mode: z.literal("fixed"), amountSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).strict(),
+]);
+export const PrivateEventDepositPolicyInputSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("no_deposit") }).strict(),
+  z.object({ mode: z.literal("fixed"), amountSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).strict(),
+]);
+export const PrivateEventDepositPolicyDraftInputSchema = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+  policy: PrivateEventDepositPolicyInputSchema,
+}).strict();
+export const PrivateEventDepositPolicyWorkflowInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
+const PrivateEventDepositPolicyRevisionSchema = z.object({
+  revision: z.number().int().positive(),
+  state: z.enum(["draft", "approved", "published", "archived"]),
+  policy: PrivateEventDepositPolicyInputSchema,
+  verifiedAt: z.string().datetime().nullable(),
+  publishedAt: z.string().datetime().nullable(),
+}).strict();
+export const AdminPrivateEventDepositPolicySchema = z.object({
+  current: PrivateEventDepositPolicyRevisionSchema.nullable(),
+  latest: PrivateEventDepositPolicyRevisionSchema.nullable(),
+  latestRevision: z.number().int().nonnegative(),
+}).strict();
+export const PrivateEventDepositPolicyDraftResultSchema = z.object({
+  id: z.string().uuid(), revision: z.number().int().positive(), state: z.literal("draft"),
+}).strict();
+export const PrivateEventDepositPolicyTransitionResultSchema = z.object({
+  revision: z.number().int().positive(), state: z.enum(["approved", "published"]),
+}).strict();
 
 /** A contact-free projection. Reservation contact fields are deliberately absent. */
 export const PrivateEventSchema = z.object({
@@ -20,7 +52,9 @@ export const PrivateEventSchema = z.object({
   diningSessionId: z.string().uuid().nullable(),
   preorderStatus: PrivateEventPreorderStatusSchema,
   preorderRevision: z.number().int().nonnegative(),
-  depositPolicyStatus: z.literal("unconfigured"),
+  depositPolicyRevision: z.number().int().positive().nullable(),
+  depositPolicy: PrivateEventDepositPolicySchema,
+  depositPolicyStatus: z.enum(["unconfigured", "no_deposit", "fixed_amount"]),
   synthetic: z.literal(true),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -52,6 +86,9 @@ export const PrivateEventPreordersDraftInputSchema = z.object({
 });
 
 export const PrivateEventPreorderApprovalInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
+export const PrivateEventDepositPolicyVerificationResultSchema = z.object({
+  revision: z.number().int().positive(), status: z.literal("verified"), verifiedAt: z.string().datetime(),
+}).strict();
 
 export const PrivateEventPreorderLineSchema = z.object({
   id: z.string().uuid(),
@@ -74,3 +111,5 @@ export const PrivateEventPreordersSchema = z.object({
 
 export type PrivateEvent = z.infer<typeof PrivateEventSchema>;
 export type PrivateEventPreorderLine = z.infer<typeof PrivateEventPreorderLineSchema>;
+export type PrivateEventDepositPolicy = z.infer<typeof PrivateEventDepositPolicySchema>;
+export type PrivateEventDepositPolicyInput = z.infer<typeof PrivateEventDepositPolicyInputSchema>;

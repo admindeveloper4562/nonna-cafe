@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.48
+Document version: 0.2.50
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #17 integration, optimized CI, and RMS photo slice — 2026-12-01
+
+- PR #17 merged into `develop` at `82823411a76715479585d046798c0939e078be8f`. Exact candidate `8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981` passed engineering run `46584254396` and frozen-spec run `46584254378`; post-merge health-only staging run `46642355680` passed at the merge commit.
+- The optimized full engineering run took 5m51s wall time and 12.25 runner-minutes with an npm cache hit, compared with the measured 10m55s previous full workflow. It passed 116 unit tests, 67 cross-browser tests, lint, typecheck, build, both frozen specifications and 55-migration synthetic recovery. No cost/quota benefit is claimed beyond eliminating the duplicate same-head run.
+- RMS branch source commit `be353d19a2dcb811cbf32521a918c6dc5ddc306c` adds migration 0058 and an EMP-003 private employee photo slice. PR #18's first exact engineering run exposed hard-coded generated employee IDs in a core E2E test; focused fix `c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42` passed Chromium E2E (1), targeted ESLint and diff checks. The corrected exact-head remote qualification is pending publication; no remote migration or application deployment occurred.
+- Retention deletion remains disabled pending owner/legal policy approval. Application version 0.1.0 and all RMS milestones remain unchanged and unqualified.
 
 ### PR #17 first remote qualification — 2026-12-01
 

@@ -4,6 +4,8 @@ import {
   ServiceDayCurrentSchema,
   ServiceDayMutationSchema,
   ServiceDayOpenInputSchema,
+  ServiceDayPaperPaymentInputSchema,
+  ServiceDayPaperPaymentResultSchema,
   ServiceDayRecoveryInputSchema,
   ServiceDayRecoveryResultSchema,
   ServiceDayReconciliationInputSchema,
@@ -138,6 +140,136 @@ serviceDaysApi.post("/staff/service-days/:id/recoveries", async (context) => {
   if (!record) return apiFailure(context, "SERVICE_UNAVAILABLE", "The recovery record was not persisted.", 503);
   context.header("Cache-Control", "no-store");
   return context.json(ServiceDayRecoveryResultSchema.parse({ record, created: true }), 201);
+});
+
+serviceDaysApi.post("/staff/service-days/:id/paper-payments", async (context) => {
+  const access = await authorize(context, true);
+  if (access instanceof Response) return access;
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!/^[A-Za-z0-9._:-]{16,100}$/.test(idempotencyKey)) {
+    return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 3072);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The paper-payment record is too large.", 413);
+  const parsed = ServiceDayPaperPaymentInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide the paper reference, exact bill amount, verified payment details and confirmation.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "body", [issue.message]])));
+
+  const serviceDayId = context.req.param("id");
+  const originalOccurredAt = new Date(parsed.data.originalOccurredAt).toISOString();
+  const normalized = { ...parsed.data, originalOccurredAt, transactionReference: parsed.data.transactionReference ?? null,
+    existingBillReference: parsed.data.existingBillReference ?? null };
+  const requestHash = await digest(JSON.stringify({ ...normalized, serviceDayId, actorId: access.actor.user.id }));
+  const byKey = await loadPaperRecovery(access.db, idempotencyKey);
+  if (byKey) {
+    if (!samePaperRecoveryRequest(byKey, serviceDayId, normalized.paperReference, originalOccurredAt, requestHash)) {
+      return apiFailure(context, "CONFLICT", "This retry key was already used for another paper record.", 409);
+    }
+    context.header("Cache-Control", "no-store");
+    return context.json(paperRecoveryResponse(byKey, false, byKey.sessionSource !== "paper_recovery"));
+  }
+
+  const now = new Date().toISOString();
+  const day = await access.db.prepare(`SELECT status, opened_at AS openedAt FROM service_days
+    WHERE id = ? AND is_synthetic = 1`).bind(serviceDayId).first<{ status: string; openedAt: string }>();
+  if (!day) return apiFailure(context, "NOT_FOUND", "The local service day was not found.", 404);
+  if (day.status !== "open") return apiFailure(context, "CONFLICT", "Paper records can only be recovered before the service day is closed.", 409);
+  if (originalOccurredAt < day.openedAt || originalOccurredAt > now) {
+    return apiFailure(context, "INVALID_REQUEST", "The original transaction time must fall during the open service day and cannot be in the future.", 422);
+  }
+  const duplicateReference = await access.db.prepare(`SELECT 1 AS present FROM service_day_recoveries
+    WHERE service_day_id = ? AND paper_reference = ? COLLATE NOCASE`).bind(serviceDayId, normalized.paperReference).first();
+  if (duplicateReference) return apiFailure(context, "CONFLICT", "This paper reference is already recorded for the service day.", 409);
+
+  const requestedBillReference = normalized.existingBillReference ?? normalized.paperReference;
+  const candidateBill = await access.db.prepare(`SELECT bill.id AS billId, bill.bill_reference AS billReference,
+      bill.session_id AS sessionId, bill.status, bill.revision, bill.portion_revision AS portionRevision,
+      bill.total_satang AS totalSatang, session.source AS sessionSource,
+      tip.amount_satang AS tipSatang
+    FROM bills bill JOIN dining_sessions session ON session.id = bill.session_id
+    JOIN bill_tips tip ON tip.bill_id = bill.id
+    WHERE bill.bill_reference = ? AND bill.is_synthetic = 1`).bind(requestedBillReference).first<PaperRecoveryBillRow>();
+  if (normalized.existingBillReference && !candidateBill) {
+    return apiFailure(context, "NOT_FOUND", "The referenced local bill was not found.", 404);
+  }
+  if (candidateBill && candidateBill.totalSatang !== normalized.totalSatang) {
+    return apiFailure(context, "CONFLICT", "The paper amount does not match the canonical bill.", 409);
+  }
+
+  const referencePayment = normalized.transactionReference
+    ? await loadPaymentByReference(access.db, normalized.transactionReference) : null;
+  if (referencePayment) {
+    if (referencePayment.method !== normalized.method || referencePayment.status !== "verified"
+      || referencePayment.billStatus !== "settled" || referencePayment.totalSatang !== normalized.totalSatang
+      || referencePayment.receivedSatang !== normalized.receivedSatang || referencePayment.changeSatang !== normalized.receivedSatang - normalized.totalSatang
+      || referencePayment.allocatedSatang !== normalized.totalSatang || referencePayment.tipSatang !== 0
+      || !referencePayment.verifiedAt || referencePayment.verifiedAt < originalOccurredAt
+      || referencePayment.attributedServiceDayId !== serviceDayId
+      || (candidateBill && candidateBill.billId !== referencePayment.billId)) {
+      return apiFailure(context, "CONFLICT", "The payment reference already belongs to a different or unreconciled transaction.", 409);
+    }
+    return recordPaperRecoveryLink(context, access.db, {
+      serviceDayId, paymentId: referencePayment.paymentId, paperReference: normalized.paperReference,
+      originalOccurredAt, method: normalized.method, totalSatang: normalized.totalSatang,
+      receivedSatang: normalized.receivedSatang, transactionReference: normalized.transactionReference,
+      actorId: access.actor.user.id, requestId: context.get("requestId"),
+      idempotencyKey, requestHash, recordedAt: now,
+    });
+  }
+
+  if (candidateBill) {
+    const priorPayments = await access.db.prepare(`SELECT payment.id AS paymentId, payment.method, payment.status,
+        payment.received_amount_satang AS receivedSatang, payment.change_satang AS changeSatang,
+        payment.verified_at AS verifiedAt,
+        COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
+          WHERE allocation.payment_id = payment.id), 0) AS allocatedSatang,
+        EXISTS (SELECT 1 FROM service_day_attributions attribution
+          WHERE attribution.entity_id = payment.id AND attribution.event_type = 'payment.verified'
+            AND attribution.service_day_id = ?) AS attributedToDay
+      FROM bill_payments payment WHERE payment.bill_id = ? ORDER BY payment.created_at, payment.id`)
+      .bind(serviceDayId, candidateBill.billId).all<ExistingPaperPaymentRow>();
+    const matched = priorPayments.results.find((payment) => payment.status === "verified"
+      && payment.method === normalized.method && payment.receivedSatang === normalized.receivedSatang
+      && payment.changeSatang === normalized.receivedSatang - normalized.totalSatang
+      && payment.allocatedSatang === normalized.totalSatang && Boolean(payment.attributedToDay)
+      && payment.verifiedAt !== null && payment.verifiedAt >= originalOccurredAt);
+    if (matched && candidateBill.status === "settled" && candidateBill.tipSatang === 0) {
+      return recordPaperRecoveryLink(context, access.db, {
+        serviceDayId, paymentId: matched.paymentId, paperReference: normalized.paperReference,
+        originalOccurredAt, method: normalized.method, totalSatang: normalized.totalSatang,
+        receivedSatang: normalized.receivedSatang, transactionReference: normalized.transactionReference,
+        actorId: access.actor.user.id, requestId: context.get("requestId"),
+        idempotencyKey, requestHash, recordedAt: now,
+      });
+    }
+    if (priorPayments.results.length) {
+      return apiFailure(context, "CONFLICT", "The referenced bill already has a different payment history; no new payment was recorded.", 409);
+    }
+    if (candidateBill.status !== "outstanding" || candidateBill.tipSatang !== 0) {
+      return apiFailure(context, "CONFLICT", "Only an outstanding bill with a recorded zero tip can receive this paper payment.", 409);
+    }
+    const portion = await access.db.prepare(`SELECT portion.id AS portionId, portion.amount_satang AS amountSatang
+      FROM bill_portion_sets set_row JOIN bill_portions portion ON portion.portion_set_id = set_row.id
+      WHERE set_row.bill_id = ? AND set_row.revision = ? ORDER BY portion.position`)
+      .bind(candidateBill.billId, candidateBill.portionRevision).all<{ portionId: string; amountSatang: number }>();
+    if (portion.results.length !== 1 || portion.results[0]!.amountSatang !== normalized.totalSatang) {
+      return apiFailure(context, "CONFLICT", "Only an unsplit outstanding bill can be matched by this recovery entry.", 409);
+    }
+    return createPaperPaymentOnExistingBill(context, access.db, {
+      bill: candidateBill, portionId: portion.results[0]!.portionId, serviceDayId,
+      paperReference: normalized.paperReference, originalOccurredAt, method: normalized.method,
+      totalSatang: normalized.totalSatang, receivedSatang: normalized.receivedSatang,
+      transactionReference: normalized.transactionReference, actorId: access.actor.user.id,
+      requestId: context.get("requestId"), idempotencyKey, requestHash, recordedAt: now,
+    });
+  }
+
+  return createPaperBillAndPayment(context, access.db, {
+    serviceDayId, paperReference: normalized.paperReference, originalOccurredAt,
+    method: normalized.method, totalSatang: normalized.totalSatang, receivedSatang: normalized.receivedSatang,
+    transactionReference: normalized.transactionReference, actorId: access.actor.user.id,
+    requestId: context.get("requestId"), idempotencyKey, requestHash, recordedAt: now,
+  });
 });
 
 serviceDaysApi.post("/staff/service-days/:id/reconcile", async (context) => {
@@ -456,6 +588,237 @@ async function authorize(context: RequestContext, mutation = false) {
   return { db: context.env.DB, actor };
 }
 
+async function createPaperBillAndPayment(
+  context: RequestContext,
+  db: D1Database,
+  input: PaperRecoveryCreateInput,
+) {
+  const businessDate = bangkokServiceDate(input.originalOccurredAt);
+  const sequence = await db.prepare(`INSERT INTO bill_reference_sequences (business_date, last_number) VALUES (?, 1)
+    ON CONFLICT (business_date) DO UPDATE SET last_number = last_number + 1 RETURNING last_number`)
+    .bind(businessDate).first<{ last_number: number }>();
+  if (!sequence || !Number.isSafeInteger(sequence.last_number)) {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "A bill reference could not be allocated.", 503);
+  }
+  const billId = crypto.randomUUID();
+  const sessionId = crypto.randomUUID();
+  const paymentId = crypto.randomUUID();
+  const recoveryId = crypto.randomUUID();
+  const intentId = crypto.randomUUID();
+  const billReference = `BILL-${businessDate.replaceAll("-", "")}-${String(sequence.last_number).padStart(4, "0")}`;
+  const changeSatang = input.receivedSatang - input.totalSatang;
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO dining_sessions
+        (id,status,party_size,revision,is_synthetic,opened_by,opened_at,closed_by,closed_at,last_operation_id,source)
+        VALUES (?, 'closed', 1, 1, 1, ?, ?, ?, ?, ?, 'paper_recovery')`)
+        .bind(sessionId, input.actorId, input.originalOccurredAt, input.actorId, input.recordedAt, crypto.randomUUID()),
+      db.prepare(`INSERT INTO service_day_paper_recovery_intents
+        (id,service_day_id,session_id,paper_reference,total_satang,original_occurred_at,actor_id,
+         request_id,idempotency_key,request_hash,recorded_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+        .bind(intentId, input.serviceDayId, sessionId, input.paperReference, input.totalSatang,
+          input.originalOccurredAt, input.actorId, input.requestId, input.idempotencyKey,
+          input.requestHash, input.recordedAt),
+      db.prepare(`INSERT INTO bills
+        (id,session_id,bill_reference,status,revision,portion_revision,subtotal_satang,discount_satang,
+         total_satang,currency,is_synthetic,idempotency_key,request_hash,requested_by,request_id,
+         requested_at,created_at,updated_at)
+        VALUES (?,?,?,'outstanding',1,1,?,0,?,'THB',1,?,?,?,?,?,?,?)`)
+        .bind(billId, sessionId, billReference, input.totalSatang, input.totalSatang,
+          input.idempotencyKey, input.requestHash, input.actorId, input.requestId,
+          input.originalOccurredAt, input.recordedAt, input.recordedAt),
+      ...paperPaymentStatements(db, {
+        billId, portionId: `portion-${billId}`, paymentId, method: input.method,
+        totalSatang: input.totalSatang, receivedSatang: input.receivedSatang,
+        changeSatang, transactionReference: input.transactionReference,
+        actorId: input.actorId, idempotencyKey: input.idempotencyKey,
+        requestHash: input.requestHash, occurredAt: input.originalOccurredAt,
+        recordedAt: input.recordedAt,
+      }),
+      db.prepare(`INSERT INTO service_day_recoveries
+        (id,service_day_id,payment_id,paper_reference,original_occurred_at,actor_id,request_id,
+         idempotency_key,request_hash,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .bind(recoveryId, input.serviceDayId, paymentId, input.paperReference, input.originalOccurredAt,
+          input.actorId, input.requestId, input.idempotencyKey, input.requestHash, input.recordedAt),
+      paperRecoveryAudit(db, recoveryId, input, billId, paymentId),
+      db.prepare("DELETE FROM service_day_paper_recovery_intents WHERE id = ?").bind(intentId),
+    ]);
+  } catch {
+    const raced = await loadPaperRecovery(db, input.idempotencyKey);
+    if (raced && samePaperRecoveryRequest(raced, input.serviceDayId, input.paperReference,
+      input.originalOccurredAt, input.requestHash)) {
+      context.header("Cache-Control", "no-store");
+      return context.json(paperRecoveryResponse(raced, false, false));
+    }
+    return apiFailure(context, "CONFLICT", "The paper bill could not be committed. Refresh the service day and check for an existing paper reference before retrying.", 409);
+  }
+  const committed = await loadPaperRecovery(db, input.idempotencyKey);
+  if (!committed) return apiFailure(context, "SERVICE_UNAVAILABLE", "The recovered bill and payment were not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(paperRecoveryResponse(committed, true, false), 201);
+}
+
+async function createPaperPaymentOnExistingBill(
+  context: RequestContext,
+  db: D1Database,
+  input: PaperRecoveryCreateInput & { bill: PaperRecoveryBillRow; portionId: string },
+) {
+  const paymentId = crypto.randomUUID();
+  const recoveryId = crypto.randomUUID();
+  try {
+    await db.batch([
+      ...paperPaymentStatements(db, {
+        billId: input.bill.billId, portionId: input.portionId, paymentId, method: input.method,
+        totalSatang: input.totalSatang, receivedSatang: input.receivedSatang,
+        changeSatang: input.receivedSatang - input.totalSatang, transactionReference: input.transactionReference,
+        actorId: input.actorId, idempotencyKey: input.idempotencyKey, requestHash: input.requestHash,
+        occurredAt: input.originalOccurredAt, recordedAt: input.recordedAt,
+      }),
+      db.prepare(`INSERT INTO service_day_recoveries
+        (id,service_day_id,payment_id,paper_reference,original_occurred_at,actor_id,request_id,
+         idempotency_key,request_hash,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .bind(recoveryId, input.serviceDayId, paymentId, input.paperReference, input.originalOccurredAt,
+          input.actorId, input.requestId, input.idempotencyKey, input.requestHash, input.recordedAt),
+      paperRecoveryAudit(db, recoveryId, input, input.bill.billId, paymentId),
+    ]);
+  } catch {
+    const raced = await loadPaperRecovery(db, input.idempotencyKey);
+    if (raced && samePaperRecoveryRequest(raced, input.serviceDayId, input.paperReference,
+      input.originalOccurredAt, input.requestHash)) {
+      context.header("Cache-Control", "no-store");
+      return context.json(paperRecoveryResponse(raced, false, true));
+    }
+    return apiFailure(context, "CONFLICT", "The referenced bill changed or the payment could not be committed. Reload and inspect its balance before retrying.", 409);
+  }
+  const committed = await loadPaperRecovery(db, input.idempotencyKey);
+  if (!committed) return apiFailure(context, "SERVICE_UNAVAILABLE", "The recovered payment was not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(paperRecoveryResponse(committed, true, true), 201);
+}
+
+async function recordPaperRecoveryLink(
+  context: RequestContext,
+  db: D1Database,
+  input: PaperRecoveryCreateInput & { paymentId: string },
+) {
+  const recoveryId = crypto.randomUUID();
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO service_day_recoveries
+        (id,service_day_id,payment_id,paper_reference,original_occurred_at,actor_id,request_id,
+         idempotency_key,request_hash,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .bind(recoveryId, input.serviceDayId, input.paymentId, input.paperReference, input.originalOccurredAt,
+          input.actorId, input.requestId, input.idempotencyKey, input.requestHash, input.recordedAt),
+      paperRecoveryAudit(db, recoveryId, input, null, input.paymentId),
+    ]);
+  } catch {
+    const raced = await loadPaperRecovery(db, input.idempotencyKey);
+    if (raced && samePaperRecoveryRequest(raced, input.serviceDayId, input.paperReference,
+      input.originalOccurredAt, input.requestHash)) {
+      context.header("Cache-Control", "no-store");
+      return context.json(paperRecoveryResponse(raced, false, true));
+    }
+    return apiFailure(context, "CONFLICT", "The payment or paper reference already has a recovery record.", 409);
+  }
+  const committed = await loadPaperRecovery(db, input.idempotencyKey);
+  if (!committed) return apiFailure(context, "SERVICE_UNAVAILABLE", "The recovery link was not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(paperRecoveryResponse(committed, true, true), 201);
+}
+
+function paperPaymentStatements(db: D1Database, input: {
+  billId: string; portionId: string; paymentId: string; method: "cash" | "bank_transfer";
+  totalSatang: number; receivedSatang: number; changeSatang: number; transactionReference: string | null;
+  actorId: string; idempotencyKey: string; requestHash: string; occurredAt: string; recordedAt: string;
+}) {
+  return [
+    db.prepare(`INSERT INTO bill_payments
+      (id,bill_id,method,status,revision,idempotency_key,request_hash,transaction_reference,
+       claimed_amount_satang,received_amount_satang,change_satang,submitted_by,verified_by,
+       rejection_reason,created_at,verified_at)
+      VALUES (?,?,?,'pending',1,?,?,?,?,NULL,0,?,NULL,NULL,?,NULL)`)
+      .bind(input.paymentId, input.billId, input.method, input.idempotencyKey, input.requestHash,
+        input.transactionReference, input.totalSatang, input.actorId, input.occurredAt),
+    db.prepare(`UPDATE bill_payments SET status='verified',revision=revision+1,
+        received_amount_satang=?,change_satang=?,verified_by=?,verified_at=?
+      WHERE id=? AND status='pending' AND revision=1`)
+      .bind(input.receivedSatang, input.changeSatang, input.actorId, input.recordedAt, input.paymentId),
+    db.prepare(`INSERT INTO bill_payment_allocations
+      (id,payment_id,portion_id,amount_satang,tip_satang,created_at)
+      VALUES (?,?,?,?,0,?)`)
+      .bind(crypto.randomUUID(), input.paymentId, input.portionId, input.totalSatang, input.recordedAt),
+  ];
+}
+
+function paperRecoveryAudit(
+  db: D1Database,
+  recoveryId: string,
+  input: PaperRecoveryCreateInput,
+  billId: string | null,
+  paymentId: string,
+) {
+  return db.prepare(`INSERT INTO audit_events
+    (id,actor_id,action,entity_type,entity_id,request_id,occurred_at,details_json)
+    VALUES (?,?, 'service_day.paper_recovery_recorded','service_day_recovery',?,?,?,?)`)
+    .bind(crypto.randomUUID(), input.actorId, recoveryId, input.requestId, input.recordedAt,
+      JSON.stringify({ serviceDayId: input.serviceDayId, paperReference: input.paperReference,
+        billId, paymentId, originalOccurredAt: input.originalOccurredAt, totalSatang: input.totalSatang,
+        method: input.method }));
+}
+
+async function loadPaperRecovery(db: D1Database, idempotencyKey: string) {
+  return db.prepare(`SELECT recovery.service_day_id AS serviceDayId, recovery.paper_reference AS paperReference,
+      recovery.payment_id AS paymentId, recovery.original_occurred_at AS originalOccurredAt,
+      recovery.actor_id AS actorId, recovery.created_at AS recordedAt,
+      recovery.request_hash AS requestHash, bill.id AS billId, bill.bill_reference AS billReference,
+      bill.total_satang AS totalSatang, bill.session_id AS sessionId, session.source AS sessionSource,
+      payment.method, payment.received_amount_satang AS receivedSatang, payment.change_satang AS changeSatang
+    FROM service_day_recoveries recovery JOIN bill_payments payment ON payment.id = recovery.payment_id
+    JOIN bills bill ON bill.id = payment.bill_id JOIN dining_sessions session ON session.id = bill.session_id
+    WHERE recovery.idempotency_key = ?`).bind(idempotencyKey).first<PaperRecoveryResultRow>();
+}
+
+async function loadPaymentByReference(db: D1Database, reference: string) {
+  return db.prepare(`SELECT payment.id AS paymentId, payment.bill_id AS billId, bill.bill_reference AS billReference,
+      payment.method, payment.status, payment.received_amount_satang AS receivedSatang,
+      payment.change_satang AS changeSatang, payment.verified_at AS verifiedAt,
+      bill.status AS billStatus, bill.total_satang AS totalSatang,
+      COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
+        WHERE allocation.payment_id = payment.id), 0) AS allocatedSatang,
+      COALESCE((SELECT SUM(allocation.tip_satang) FROM bill_payment_allocations allocation
+        WHERE allocation.payment_id = payment.id), 0) AS tipSatang,
+      (SELECT service_day_id FROM service_day_attributions attribution
+        WHERE attribution.entity_id = payment.id AND attribution.event_type = 'payment.verified' LIMIT 1) AS attributedServiceDayId
+    FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
+    WHERE payment.transaction_reference = ? AND bill.is_synthetic = 1`)
+    .bind(reference).first<PaperReferencePaymentRow>();
+}
+
+function samePaperRecoveryRequest(
+  row: PaperRecoveryResultRow,
+  serviceDayId: string,
+  paperReference: string,
+  originalOccurredAt: string,
+  requestHash: string,
+) {
+  return row.serviceDayId === serviceDayId && row.paperReference === paperReference
+    && row.originalOccurredAt === originalOccurredAt && row.requestHash === requestHash;
+}
+
+function paperRecoveryResponse(row: PaperRecoveryResultRow, created: boolean, linkedExisting: boolean) {
+  return ServiceDayPaperPaymentResultSchema.parse({
+    serviceDayId: row.serviceDayId, paperReference: row.paperReference, billId: row.billId,
+    billReference: row.billReference, paymentId: row.paymentId, method: row.method,
+    totalSatang: Number(row.totalSatang), receivedSatang: Number(row.receivedSatang),
+    changeSatang: Number(row.changeSatang), originalOccurredAt: row.originalOccurredAt,
+    recordedAt: row.recordedAt, actorId: row.actorId, created, linkedExisting,
+  });
+}
+
 type ServiceDayRow = {
   id: string; businessDate: string; status: "open" | "closing" | "closed"; revision: number;
   openedBy: string; openedAt: string; closingStartedBy: string | null; closingStartedAt: string | null;
@@ -478,6 +841,33 @@ type RecoveryPaymentRow = {
   receivedSatang: number; changeSatang: number; verifiedAt: string;
   recoveryId: string | null; paperReference: string | null; originalOccurredAt: string | null;
   actorId: string | null; recoveryCreatedAt: string | null;
+};
+type PaperRecoveryCreateInput = {
+  serviceDayId: string; paperReference: string; originalOccurredAt: string;
+  method: "cash" | "bank_transfer"; totalSatang: number; receivedSatang: number;
+  transactionReference: string | null; actorId: string; requestId: string;
+  idempotencyKey: string; requestHash: string; recordedAt: string;
+};
+type PaperRecoveryBillRow = {
+  billId: string; billReference: string; sessionId: string; status: "outstanding" | "partially_paid" | "settled";
+  revision: number; portionRevision: number; totalSatang: number; sessionSource: string; tipSatang: number;
+};
+type PaperRecoveryResultRow = {
+  serviceDayId: string; paperReference: string; paymentId: string; originalOccurredAt: string;
+  actorId: string; recordedAt: string; requestHash: string; billId: string; billReference: string;
+  totalSatang: number; sessionId: string; sessionSource: string; method: "cash" | "bank_transfer";
+  receivedSatang: number; changeSatang: number;
+};
+type PaperReferencePaymentRow = {
+  paymentId: string; billId: string; billReference: string; method: "cash" | "bank_transfer";
+  status: "pending" | "verified" | "rejected"; receivedSatang: number | null; changeSatang: number;
+  verifiedAt: string | null; billStatus: "outstanding" | "partially_paid" | "settled"; totalSatang: number;
+  allocatedSatang: number; tipSatang: number; attributedServiceDayId: string | null;
+};
+type ExistingPaperPaymentRow = {
+  paymentId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected";
+  receivedSatang: number | null; changeSatang: number; verifiedAt: string | null; allocatedSatang: number;
+  attributedToDay: number;
 };
 
 function sameRecoveryRequest(
