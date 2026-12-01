@@ -157,6 +157,50 @@ test("employee PIN setup, cooldown, reset revocation, role and three-session lim
   await employeeContext.close();
 });
 
+test("only the owner can promote an employee role, and promotion revokes old capabilities", async ({ page, browser }) => {
+  await page.goto("/admin/");
+  const manager = await login(page, "dev-manager");
+  expect(manager.status).toBe(201);
+  const created = await createEmployee(page, manager.body.csrfToken as string, "C", "synthetic.role.promotion@nonna.test");
+  expect(created.status).toBe(201);
+  const employee = created.body as { id: string; employeeId: string };
+
+  const employeeContext = await browser.newContext();
+  const employeePage = await employeeContext.newPage();
+  await employeePage.goto("/admin/");
+  expect((await api(employeePage, "/api/v1/auth/employee/setup", {
+    employeeId: employee.employeeId, initialPin: "000000", pin: "246810", pinConfirmation: "246810",
+  })).status).toBe(201);
+  const originalSession = await api(employeePage, "/api/v1/auth/session");
+  expect(originalSession.body).toMatchObject({ user: { role: "staff" }, capabilities: expect.arrayContaining(["kitchen:write"]) });
+
+  const promotion = {
+    classification: "M", fullName: "Synthetic C PIN Test", nickname: null,
+    email: "synthetic.role.promotion@nonna.test", phone: null, position: "Synthetic test record",
+    employmentStartedOn: null, internalNotes: null, employmentStatus: "active", expectedRevision: 2,
+  };
+  expect((await patch(page, `/api/v1/admin/employees/${employee.id}`, promotion, manager.body.csrfToken as string)).status).toBe(403);
+
+  const ownerContext = await browser.newContext();
+  const ownerPage = await ownerContext.newPage();
+  await ownerPage.goto("/admin/");
+  const owner = await login(ownerPage, "dev-owner");
+  expect(owner.status).toBe(201);
+  const promoted = await patch(ownerPage, `/api/v1/admin/employees/${employee.id}`, promotion, owner.body.csrfToken as string);
+  expect(promoted).toMatchObject({ status: 200, body: { classification: "M", revision: 3 } });
+  const managerEmployeeId = promoted.body.employeeId as string;
+  expect(managerEmployeeId).toMatch(/^M\d{3,}$/);
+  expect((await api(employeePage, "/api/v1/auth/session")).status).toBe(401);
+  expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: employee.employeeId, pin: "246810" })).status).toBe(401);
+  expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: managerEmployeeId, pin: "246810" })).status).toBe(201);
+  const promotedSession = await api(employeePage, "/api/v1/auth/session");
+  expect(promotedSession.body).toMatchObject({ user: { role: "manager" }, capabilities: expect.arrayContaining(["employees:read"]) });
+  expect(queryLocalD1(`SELECT action FROM audit_events WHERE entity_id = '${employee.id}'`).map((row) => row.action))
+    .toContain("employee.classification.changed");
+
+  await Promise.all([employeeContext.close(), ownerContext.close()]);
+});
+
 test("manager reset hierarchy and expired never-activated ID reuse", async ({ page, browser }) => {
   await page.goto("/admin/");
   const owner = await login(page, "dev-owner");
