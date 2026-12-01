@@ -1,7 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.68
+Document version: 0.2.69
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #35 integration and CFG-001 readiness continuation
+
+- PR #35 head `ebd8d6da73e02d9bbbd5e23dca1dffea160e0b82` passed exact engineering run `46755594197` and frozen-spec run `46755594134` on base `4fded8847fac04354a46912391f2ee0ef1b6ed69`. It merged as `fc51098704b6530f34c50389738fc6fe34269b82` with candidate tree `394802abc008631a7d236ea1fd4b911d9c8107f5` preserved.
+- Staging run `46757145508` passed exact provenance, deployed the existing health-only Preview and completed its smoke step on `https://staging-nonna.admin-developer4562.workers.dev`. The smoke workflow asserts `/healthz` returns HTTP 200 and `/`, `/admin/`, `/staff/`, and API route roots return HTTP 404. No migration was added; production was untouched.
+- CLEAN-001's Playwright-clock regression advances the existing 30-second visible-view queue poll; the exact PR #35 engineering suite and frozen-spec check passed. Its declared acceptance (eligible visible staff notification and guarded table return) is complete; off-screen push delivery remains outside scope.
+- RMS-01 is complete for declared synthetic engineering acceptance. Integrated source and E2E coverage includes independent S/R/C/M/O numbering, atomic same-class allocation, historical ID preservation, owner-scoped role changes, PIN setup/expiry, cooldown/session limits, leave handling, suspension/resignation and server-side revocation. PR #34 exact engineering run `46750081567` covered these integrated cases. Production privileged MFA, residual-risk acceptance and independent security gates remain open.
+- CFG-001 candidate source `af79e6c3c0260c1e11a0cf902f03784275b62025` derives the brand/media/website readiness card from an active published Thai CMS page. The endpoint returns only status and null revision metadata; it does not return page identifiers, titles or media data, and the CMS copy separates configuration state from owner publication acceptance. No migration was added.
+- Local verification for that candidate: `npm run typecheck`, targeted ESLint on the three changed files, `git diff --check`, and Chromium settings test `configuration readiness reflects employee and permission records without exposing the roster` passed 1/1 in 48.3s. Exact hosted checks for this branch are pending. No full local suite was rerun.
 
 ## 2026-12-01 — PR #34 integration and RMS acceptance reconciliation
 

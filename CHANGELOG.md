@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.62
+Document version: 0.2.63
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #35 integration and employee/configuration checkpoint — 2026-12-01
+
+- PR #35 merged to `develop` as `fc51098704b6530f34c50389738fc6fe34269b82`. Its exact head `ebd8d6da73e02d9bbbd5e23dca1dffea160e0b82` passed engineering run `46755594197` and frozen-spec run `46755594134`; merge tree `394802abc008631a7d236ea1fd4b911d9c8107f5` matches the candidate.
+- Staging run `46757145508` verified provenance, reused Worker `nonna`, deployed the health-only Preview and passed the immutable endpoint smoke. `/healthz` returned HTTP 200 and application routes HTTP 404 at `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
+- CLEAN-001's 30-second polling regression passed exact hosted qualification. RMS-01 synthetic identity, role-capability, PIN expiry, employment lifecycle and server-side revocation acceptance is complete; production MFA and residual-risk gates remain separate.
+- Branch `feature/CFG-001-brand-readiness`, source commit `af79e6c3c0260c1e11a0cf902f03784275b62025`, adds published Thai CMS page readiness without another settings subsystem or migration. Focused Chromium passed 1/1 in 48.3s, typecheck and targeted ESLint passed; exact remote checks are pending.
 
 ### PR #34 integration and RMS acceptance reconciliation — 2026-12-01
 
