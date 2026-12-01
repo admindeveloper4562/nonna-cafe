@@ -3731,14 +3731,14 @@
     "date": "2026-12-01",
     "baseDevelopSha": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
     "sourceFeatureBranch": "chore/ai-development-toolkit",
-    "sourceFeatureHead": "278a120453e7ea790b7c30a1748e29d41401011c",
+    "sourceFeatureHead": "8cc572d9a7f0275c218ff38a150a16e970ddb7a8",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "278a120453e7ea790b7c30a1748e29d41401011c",
+    "localSourceCheckpoint": "8cc572d9a7f0275c218ff38a150a16e970ddb7a8",
     "mergePolicy": "preserve Git history; update the existing dedicated branch by a fast-forward only, qualify exact PR head/base/tree, merge through the existing authorization, and verify staging provenance before deployment",
     "taskCountAfterSemanticUnion": 98,
-    "latestQualification": "PR #17 first exact-head run used head 278a120453e7ea790b7c30a1748e29d41401011c and synthetic merge commit 384db6867d28418b9dac20356e6438e23f776e94. Static/unit/build and 45 core plus 4 privacy/settings browser tests passed; recovery, the operations group selection, and frozen-spec self-file guard failed. The local R2 recovery inventory and workflow fixes are implemented; the next exact-head hosted runs are pending publication.",
+    "latestQualification": "PR #17 first exact-head run used head 278a120453e7ea790b7c30a1748e29d41401011c and synthetic merge commit 384db6867d28418b9dac20356e6438e23f776e94. Static/unit/build and 45 core plus 4 privacy/settings browser tests passed; recovery, the operations group selection, and frozen-spec self-file guard failed. Corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 contains the R2 recovery and workflow fixes; focused checks passed locally and exact hosted runs are pending publication.",
     "published": true,
-    "pullRequest": "PR #17 is open: https://github.com/admindeveloper4562/nonna-cafe/pull/17. First engineering run 46577931113 and frozen-spec run 46577931174 failed; follow-up fixes are local. feature/RMS-acceptance-gap-batch at d0410ef4e0c5b31f7e147b614fc54f21bab6660d has passing branch engineering/frozen checks and no PR.",
+    "pullRequest": "PR #17 is open: https://github.com/admindeveloper4562/nonna-cafe/pull/17. First engineering run 46577931113 and frozen-spec run 46577931174 failed; corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 is committed locally and publication is pending. feature/RMS-acceptance-gap-batch at d0410ef4e0c5b31f7e147b614fc54f21bab6660d has passing branch engineering/frozen checks and no PR.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md"
@@ -3827,8 +3827,8 @@
         "toolkit docs and registry"
       ],
       "reservedMigrations": [],
-      "latestCommit": "278a120453e7ea790b7c30a1748e29d41401011c",
-      "evidence": "PR #17 is open from published head 278a120453e7ea790b7c30a1748e29d41401011c. First exact-head run 46577931113: static/unit/build passed (116 unit tests), core Playwright passed 45/45 but recovery failed because two local R2 stores matched; privacy/settings passed 4/4; operations E2E failed before tests on a mismatched group name; required quality failed. Frozen-spec run 46577931174 failed because the protected-file diff included its own intended workflow edit. Local fixes now inventory all R2 stores/bindings; normal and two-store local recovery checks pass (55 migrations, 1 object, 6/7 hashed backup files). Revised hosted checks are pending publication.",
+      "latestCommit": "8cc572d9a7f0275c218ff38a150a16e970ddb7a8",
+      "evidence": "PR #17 is open from published head 278a120453e7ea790b7c30a1748e29d41401011c. First exact-head run 46577931113: static/unit/build passed (116 unit tests), core Playwright passed 45/45 but recovery failed because two local R2 stores matched; privacy/settings passed 4/4; operations E2E failed before tests on a mismatched group name; required quality failed. Frozen-spec run 46577931174 failed because the protected-file diff included its own intended workflow edit. Corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 now inventories all R2 stores/bindings; normal and two-store local recovery checks pass (55 migrations, 1 object, 6/7 hashed backup files). Revised hosted checks are pending publication.",
       "remainingAcceptance": [
         "Publish the follow-up by fast-forward, pass exact-head quality and verify-baseline checks, inspect timings and runner-minutes, merge after candidate provenance is verified, then update the RMS branch against latest develop."
       ]
@@ -3987,6 +3987,6 @@
       "note": "Failed qualification; not a passing performance baseline"
     },
     "localRecovery": "passed with the source's two Miniflare R2 stores: 55 migrations, 1 synthetic R2 object, 6 hashed backup files. A separate empty-second-store case passed with 7 files.",
-    "followUp": "workflow group, frozen-spec guard and multi-R2 recovery fixes are present locally; exact hosted requalification pending publication"
+    "followUp": "Corrective code commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 contains the workflow group, frozen-spec guard and multi-R2 recovery fixes; focused local checks passed. Fast-forward push and exact hosted requalification are pending."
   }
 }

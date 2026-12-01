@@ -7,14 +7,14 @@ Updated: 2026-12-01
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
 - Canonical branch: `develop` at `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`; PRs #1–#16 are merged.
-- Toolkit PR #17: open from `chore/ai-development-toolkit`; first-tested head `278a120453e7ea790b7c30a1748e29d41401011c`, base develop `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`. First engineering/baseline runs failed; local fixes are in progress.
+- Toolkit PR #17: open from `chore/ai-development-toolkit`; first-tested head `278a120453e7ea790b7c30a1748e29d41401011c`; corrective commit `8cc572d9a7f0275c218ff38a150a16e970ddb7a8` is ready for publication, base develop `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`. First engineering/baseline runs failed; local fixes are in progress.
 - RMS acceptance branch: `feature/RMS-acceptance-gap-batch` at `d0410ef4e0c5b31f7e147b614fc54f21bab6660d`; push engineering and frozen-spec runs passed. No PR exists; migrations 0056–0057 remain unintegrated and undeployed.
 - PR #17 is open; inspect its live head and checks again before merging.
 
 ## Current work and evidence
 
 - The toolkit branch contains the reviewed Ponytail snapshot, pinned context-mode/Serena tools, repository fallback skills, secret-stripping wrappers, owner-approved context-mode hooks and reusable Cloud setup. Local toolkit verification and the earlier app check passed; hosted MCP tools are unavailable in this agent, and hosted hook event execution is not observable.
-- PR #17 first qualification: static/unit/build passed (116 unit tests); core Playwright passed 45 tests before local R2 recovery rejected two stores; privacy/settings passed 4; operations did not launch because its group name was wrong; frozen-spec rejected its own edited workflow. Fixes are local; exact hosted requalification is pending.
+- PR #17 first qualification: static/unit/build passed (116 unit tests); core Playwright passed 45 tests before local R2 recovery rejected two stores; privacy/settings passed 4; operations did not launch because its group name was wrong; frozen-spec rejected its own edited workflow. Corrective commit `8cc572d9a7f0275c218ff38a150a16e970ddb7a8` contains the fixes; exact hosted requalification is pending publication.
 - The measured previous engineering run took 10m58s; per-group old E2E timings and cold/warm setup comparisons are unavailable. Do not claim the 8–15 minute goal until new Action timing evidence exists.
 - Latest integrated PR #16 check evidence: exact head `e11f6bfb10f9b41c5574e14e475eaabc25f9f185`, quality `46455657196`, frozen spec `46455657214`; merge `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`, post-merge quality/staging `46459222114`, frozen spec `46459220295`.
 - Preserved prior clean-checkout result: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. Earlier toolkit check: 116 unit tests and 67 browser tests across three engines. This task has not repeated the full application suite.
