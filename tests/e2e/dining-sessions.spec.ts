@@ -44,6 +44,7 @@ test("walk-in sessions allocate compatible tables atomically without customer co
     const combinedResponse = await create(4, [tables[1]!.id, tables[2]!.id]);
     const combined = await combinedResponse.json() as { id?: string };
     const attempts = await Promise.all([create(2, [tables[0]!.id]), create(2, [tables[0]!.id])]);
+    const activeSessionMerge = await create(2, [tables[0]!.id, tables[1]!.id]);
     const layout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ tables: Array<{ id: string; status: string; revision: number; qrLocator: string }> }> };
     const current = layout.zones.flatMap((zone) => zone.tables).find((table) => table.id === tables[1]!.id)!;
     const resolution = await fetch(`/api/v1/public/tables/${current.qrLocator}/resolve`, { method: "POST" });
@@ -88,6 +89,7 @@ test("walk-in sessions allocate compatible tables atomically without customer co
       combined: combinedResponse.status,
       combinedId: combined.id,
       concurrent: attempts.map((item) => item.status).sort(),
+      activeSessionMerge: activeSessionMerge.status,
       occupiedStatus: current.status,
       bypass: bypass.status,
       movePair: movePair.status,
@@ -110,6 +112,7 @@ test("walk-in sessions allocate compatible tables atomically without customer co
   expect(outcomes.unpaired).toBe(422);
   expect(outcomes.pairing).toBe(201);
   expect(outcomes.combined).toBe(201);
+  expect(outcomes.activeSessionMerge).toBe(409);
   expect(outcomes.movePair).toBe(201);
   expect(outcomes.move).toBe(200);
   expect(outcomes.moveId).toBe(outcomes.combinedId);
