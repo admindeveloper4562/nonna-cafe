@@ -85,8 +85,13 @@ export function PrivacyManagement({ session }: Props) {
         <div><h2 id="privacy-inventory-title">Data inventory &amp; purpose</h2><p>Retention values shown here are synthetic test values and are not a legal or owner policy.</p></div>
         <div className="privacy-policy-list">{data.inventory.map((item) => {
           const policy = data.policies.find((candidate) => candidate.recordType === item.recordType && candidate.state === "active");
-          return <article key={item.id}><strong>{item.recordType}</strong><span>{item.purpose}</span><span>{item.containsPersonalData ? "มีข้อมูลส่วนบุคคล" : "ไม่มีข้อมูลส่วนบุคคล"}</span>
-            <span>{policy ? `${policy.retentionDays ?? "ไม่กำหนด"} วัน${policy.isSynthetic ? " · สังเคราะห์" : ""}` : "ยังไม่มี policy ที่ active"}</span></article>;
+          const retention = item.retentionClass === "manual_owner_disposition"
+            ? "Manual owner disposition; an active legal hold blocks disposal."
+            : policy ? `${policy.retentionDays ?? "ยังไม่กำหนด"} days${policy.isSynthetic ? " · synthetic" : ""}` : "Owner/legal-approved retention policy required; no duration is set.";
+          return <article key={item.id} data-record-type={item.recordType}><strong>{item.recordType}</strong><span>{item.purpose}</span>
+            <span>Access class: {accessClassLabel[item.accessClass]}</span>
+            <span>Retention class: {retention}</span>
+            <span>{item.containsPersonalData ? "มีข้อมูลส่วนบุคคล" : "ไม่มีข้อมูลส่วนบุคคล"}</span></article>;
         })}</div>
         <form className="admin-form-grid" onSubmit={(event) => { event.preventDefault(); void run(async () => {
           const drafted = await draftRetentionPolicy({ recordType: policyType, purpose, retentionDays: policyDays ? Number(policyDays) : null }, session.csrfToken);
@@ -165,4 +170,11 @@ export function PrivacyManagement({ session }: Props) {
 
 const requestName: Record<RequestType, string> = {
   access: "Data access", correction: "Correction", delete: "Deletion", anonymize: "Anonymization", offboard: "Staff offboarding", revoke_token: "Status token revocation",
+};
+
+const accessClassLabel: Record<PrivacyAdminResponse["inventory"][number]["accessClass"], string> = {
+  reservation_roles: "Role-scoped reservation access",
+  feedback_roles: "Role-scoped feedback review",
+  employee_owner_manager: "Owner/manager employee access",
+  reception_upload_owner_manager_review: "Reception upload; owner/manager review; private storage",
 };

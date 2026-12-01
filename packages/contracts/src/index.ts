@@ -120,6 +120,9 @@ export { AdminSystemHealthSchema } from "./system-health";
 export type { AdminSystemHealth } from "./system-health";
 export {
   PrivacyRecordTypeSchema,
+  PrivacyInventoryRecordTypeSchema,
+  PrivacyAccessClassSchema,
+  PrivacyRetentionClassSchema,
   PrivacyRequestTypeSchema,
   PrivacyRequestInputSchema,
   PrivacyVerifyInputSchema,
