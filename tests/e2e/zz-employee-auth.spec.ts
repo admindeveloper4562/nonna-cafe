@@ -228,6 +228,12 @@ test("employee PIN sessions receive only their job capabilities", async ({ page,
       for (const path of entry.denied) {
         expect((await api(employeePage, path)).status, `${entry.classification} must not access ${path}`).toBe(403);
       }
+      if (entry.classification === "R") {
+        const voucher = await api(employeePage, "/api/v1/staff/vouchers/verify", {
+          code: "NONNA-0000-0000-0000-0000-0000-0000-0000-0000",
+        }, session.body.csrfToken as string);
+        expect(voucher.status, "reception can validate an otherwise unknown voucher code").toBe(404);
+      }
       const tableWrite = await api(employeePage, "/api/v1/staff/tables/not-a-table/status", {
         expectedRevision: 1, nextStatus: "needs_cleaning", reasonCode: "table_marked_dirty",
       }, session.body.csrfToken as string);
