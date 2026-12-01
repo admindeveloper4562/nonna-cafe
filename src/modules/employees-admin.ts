@@ -3,6 +3,7 @@ import {
   AdminEmployeeHistorySchema,
   AdminEmployeeMutationSchema,
   AdminEmployeesSchema,
+  EmployeeProfilePhotoMutationSchema,
   EmployeeIdReleaseInputSchema,
   EmployeeIdReleaseMutationSchema,
   EmployeePinResetInputSchema,
@@ -13,7 +14,10 @@ import {
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { formatEmployeeId } from "./employee-id";
-import { readBoundedJsonBody } from "./request-body";
+import { inspectImage } from "../media/inspect-image";
+import { readBoundedBytes, readBoundedJsonBody } from "./request-body";
+
+const maxEmployeePhotoBytes = 5 * 1024 * 1024;
 
 export const employeesAdminApi = new Hono<RequestEnvironment>();
 
@@ -30,6 +34,8 @@ employeesAdminApi.get("/admin/employees", async (context) => {
         WHEN credential.activated_at IS NOT NULL THEN 'active'
         WHEN credential.setup_expires_at <= ? THEN 'expired' ELSE 'pending' END AS pinSetupStatus,
       credential.setup_expires_at AS pinSetupExpiresAt,
+      (SELECT photo.uploaded_at FROM employee_profile_photos photo
+        WHERE photo.employee_record_id = e.id AND photo.replaced_at IS NULL LIMIT 1) AS profilePhotoUploadedAt,
       e.revision
     FROM employee_records e LEFT JOIN users u ON u.id = e.user_id
     LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id
@@ -120,15 +126,114 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
   const actor = await authorize(context, "employees:read");
   if (actor instanceof Response) return actor;
   const access = await context.env.DB!.prepare(`SELECT employee_id AS employeeId FROM employee_records
-    WHERE id = ? AND (? = 'owner' OR supervisor_user_id = ?)`)
-    .bind(context.req.param("id"), actor.user.role, actor.user.id).first<{ employeeId: string }>();
+    WHERE id = ? AND (? = 'owner' OR supervisor_user_id = ?)
+      AND (? = 'owner' OR classification IN ('S', 'R', 'C'))`)
+    .bind(context.req.param("id"), actor.user.role, actor.user.id, actor.user.role).first<{ employeeId: string }>();
   if (!access) return apiFailure(context, "NOT_FOUND", "The employee record was not found.", 404);
   const result = await context.env.DB!.prepare(`SELECT display_id AS displayId, classification, assigned_at AS assignedAt,
       retired_at AS retiredAt, retired_reason AS retiredReason
     FROM employee_id_history WHERE employee_record_id = ? ORDER BY assigned_at DESC`)
     .bind(context.req.param("id")).all();
+  const profilePhotos = await context.env.DB!.prepare(`SELECT content_type AS contentType, byte_size AS byteSize,
+      uploaded_at AS uploadedAt, replaced_at AS replacedAt
+    FROM employee_profile_photos WHERE employee_record_id = ? ORDER BY uploaded_at DESC LIMIT 100`)
+    .bind(context.req.param("id")).all();
   context.header("Cache-Control", "no-store");
-  return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results }));
+  return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results, profilePhotos: profilePhotos.results }));
+});
+
+employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
+  const actor = await authorize(context, "employees:write", true);
+  if (actor instanceof Response) return actor;
+  if (context.req.header("x-employee-photo-consent") !== "confirmed") {
+    return apiFailure(context, "INVALID_REQUEST", "Confirm the employee's permission before uploading a profile photo.", 422);
+  }
+  const contentType = context.req.header("content-type")?.split(";")[0]?.trim() ?? "";
+  if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Use a JPEG, PNG, or WebP profile photo.", 415);
+  }
+  const body = await readBoundedBytes(context.req.raw, maxEmployeePhotoBytes);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The profile photo exceeds the 5 MB limit.", 413);
+  if (body.kind !== "valid" || !body.bytes.length) return apiFailure(context, "INVALID_REQUEST", "Attach one profile photo.", 400);
+  const image = await inspectImage(body.bytes, contentType);
+  if (!image) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Use a valid JPEG, PNG, or WebP image.", 415);
+  const bucket = context.env.PRIVATE_MEDIA;
+  if (!bucket) return apiFailure(context, "SERVICE_UNAVAILABLE", "Private employee photo storage is unavailable.", 503);
+  const id = context.req.param("id");
+  const employee = await context.env.DB!.prepare(`SELECT 1 AS allowed FROM employee_records employee
+    WHERE employee.id = ? AND (? = 'owner' OR employee.supervisor_user_id = ?)
+      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
+      AND employee.employment_status NOT IN ('resigned', 'suspended')`)
+    .bind(id, actor.user.role, actor.user.id, actor.user.role).first<{ allowed: number }>();
+  if (!employee) return apiFailure(context, "NOT_FOUND", "The employee record was not found or is not in your scope.", 404);
+
+  const now = new Date().toISOString();
+  const photoId = crypto.randomUUID();
+  const extension = image.mime === "image/jpeg" ? "jpg" : image.mime.slice("image/".length);
+  const objectKey = `private/employee-media/v1/${photoId}/${crypto.randomUUID()}.${extension}`;
+  const sha256 = await hashPhoto(body.bytes);
+  try {
+    await bucket.put(objectKey, body.bytes, { httpMetadata: {
+      contentType: image.mime, contentDisposition: `inline; filename="employee-photo-${photoId}.${extension}"`, cacheControl: "private, no-store",
+    }, customMetadata: { photoId, sha256 } });
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Private employee photo storage could not save the image.", 503);
+  }
+  try {
+    const result = await context.env.DB!.batch([
+      context.env.DB!.prepare(`UPDATE employee_profile_photos SET replaced_by = ?, replaced_at = ?
+        WHERE employee_record_id = ? AND replaced_at IS NULL AND EXISTS (
+          SELECT 1 FROM employee_records employee WHERE employee.id = ?
+            AND (? = 'owner' OR employee.supervisor_user_id = ?)
+            AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
+            AND employee.employment_status NOT IN ('resigned', 'suspended'))`)
+        .bind(actor.user.id, now, id, id, actor.user.role, actor.user.id, actor.user.role),
+      context.env.DB!.prepare(`INSERT INTO employee_profile_photos
+        (id, employee_record_id, object_key, content_type, byte_size, sha256, uploaded_by, uploaded_at, is_synthetic)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
+          SELECT 1 FROM employee_records employee WHERE employee.id = ?
+            AND (? = 'owner' OR employee.supervisor_user_id = ?)
+            AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
+            AND employee.employment_status NOT IN ('resigned', 'suspended'))`)
+        .bind(photoId, id, objectKey, image.mime, body.bytes.byteLength, sha256, actor.user.id, now, Number(context.env.APP_ENV !== "production"),
+          id, actor.user.role, actor.user.id, actor.user.role),
+      context.env.DB!.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'employee.profile-photo.uploaded', 'employee_record', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM employee_profile_photos WHERE id = ?)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ contentType: image.mime, byteSize: body.bytes.byteLength, consentConfirmed: true }), photoId),
+    ]);
+    if (result[1]?.meta.changes !== 1 || result[2]?.meta.changes !== 1) {
+      await bucket.delete(objectKey).catch(() => undefined);
+      return apiFailure(context, "CONFLICT", "The employee or profile photo changed. Reload and try again.", 409);
+    }
+  } catch {
+    await bucket.delete(objectKey).catch(() => undefined);
+    return apiFailure(context, "CONFLICT", "The profile photo could not be recorded. Reload and try again.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json(EmployeeProfilePhotoMutationSchema.parse({ contentType: image.mime, byteSize: body.bytes.byteLength, uploadedAt: now }), 201);
+});
+
+employeesAdminApi.get("/admin/employees/:id/photo", async (context) => {
+  const actor = await authorize(context, "employees:read");
+  if (actor instanceof Response) return actor;
+  const photo = await context.env.DB!.prepare(`SELECT photo.object_key AS objectKey, photo.content_type AS contentType,
+      photo.byte_size AS byteSize FROM employee_profile_photos photo
+    JOIN employee_records employee ON employee.id = photo.employee_record_id
+    WHERE employee.id = ? AND photo.replaced_at IS NULL
+      AND (? = 'owner' OR employee.supervisor_user_id = ?)
+      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) LIMIT 1`)
+    .bind(context.req.param("id"), actor.user.role, actor.user.id, actor.user.role)
+    .first<{ objectKey: string; contentType: string; byteSize: number }>();
+  if (!photo) return apiFailure(context, "NOT_FOUND", "The employee photo was not found or is not in your scope.", 404);
+  const object = await context.env.PRIVATE_MEDIA?.get(photo.objectKey);
+  if (!object) return apiFailure(context, "SERVICE_UNAVAILABLE", "Private employee photo storage is unavailable.", 503);
+  return context.body(object.body, 200, {
+    "Cache-Control": "private, no-store", "Content-Disposition": "inline", "Content-Length": String(photo.byteSize),
+    "Content-Type": photo.contentType, "X-Content-Type-Options": "nosniff",
+  });
 });
 
 employeesAdminApi.post("/admin/employees/:id/pin-reset", async (context) => {
@@ -380,4 +485,11 @@ async function authorize(context: RequestContext, capability: string, mutation =
   if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "You cannot access employee records.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return actor;
+}
+
+async function hashPhoto(bytes: Uint8Array) {
+  const input = new Uint8Array(bytes.byteLength);
+  input.set(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", input.buffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

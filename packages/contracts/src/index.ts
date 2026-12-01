@@ -88,6 +88,7 @@ export {
   EmployeePinSchema,
   EmployeePinSetupInputSchema,
   EmployeePinSetupMutationSchema,
+  EmployeeProfilePhotoMutationSchema,
 } from "./employees";
 export type { AdminEmployee, EmployeeClassification, EmployeeCreateInput, EmployeeEditInput } from "./employees";
 export {
