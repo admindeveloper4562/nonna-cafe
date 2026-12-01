@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.66
+Document version: 0.2.67
 Updated: 2026-12-01
 
 ## 2026-12-01 — PR #29 integrated; CLEAN-001 follow-up
@@ -9,6 +9,7 @@ Updated: 2026-12-01
 - PR #29 engineering wall time was 423s (7m03s), with approximately 15.08 summed runner-minutes: candidate 5s, static/unit 40s, privacy/settings 151s, restaurant-day 308s, core 395s, and quality aggregation 6s. PR #32 took 971s/26.18 runner-minutes. Cache hit/miss and Actions quota data were not available; no additional billing was activated.
 - Staging run `46745373591` passed exact merge provenance, reused the existing `nonna` Worker and staging bindings, deployed the smoke Preview, and passed `/healthz` HTTP 200 plus application-route HTTP 404 checks. Preview: `https://staging-nonna.admin-developer4562.workers.dev`. No migration was added; production was untouched. Direct Preview requests from this restricted-egress task were denied at CONNECT with HTTP 403, so the successful hosted smoke is the remote endpoint evidence.
 - CLEAN-001 focused Chromium E2E passed 1/1 in 41.5 seconds on the feature worktree: a cleaner sees the new guest-departure queue notice, cannot skip the cleaning transition (HTTP 409), and can return the table only after authorized completion. The test adds no production code or migration. Exact CI for this updated test is pending; off-screen notification remains unimplemented.
+- Initial draft source commit `709efc4117cb2c21d4a3179bf703c8e263ead14a` for PR #34 was based on `1179251afabb460879ef185198d288d83ede856b`. Frozen-spec run `46748631421` passed. Engineering draft run `46748632040` completed candidate validation, rejected qualification because the PR was still a draft, and skipped `static-and-unit`, all E2E groups and required `quality`. This is expected draft behavior, not candidate qualification. Mark the updated PR head ready after the registry checkpoint is committed.
 
 ## 2026-12-01 — PR #22 integrated; PR #23/#24 checkpoints
 

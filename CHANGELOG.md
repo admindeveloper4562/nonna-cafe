@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.60
+Document version: 0.2.61
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
@@ -9,7 +9,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 - PR #29 exact head `49c8382d12fe5f159ccc016dae45db3ce304d3ea` passed engineering run `46743421089` and frozen-spec run `46743421262`, then merged as `1179251afabb460879ef185198d288d83ede856b` with matching candidate tree `5f70280ba7677a0f00aeaaaf8f746d611288862e`. It integrated KDS partial readiness/delay, RMS-01 approved-leave, DINE active-session merge rejection, FUL carrier privacy and SERV priced-water regressions.
 - Staging run `46745373591` verified exact PR provenance and passed deployment and health-only smoke at `https://staging-nonna.admin-developer4562.workers.dev`: `/healthz` HTTP 200; application routes HTTP 404. No migration was added and production was untouched. Direct Preview requests from this task were denied at the restricted-egress proxy; the hosted workflow is the endpoint evidence.
 - PR #29's engineering workflow took 423s wall time (7m03s) and approximately 15.08 summed runner-minutes, versus PR #32's 971s/26.18 runner-minutes. Cache hit/miss state and quota accounting were unavailable, so no warm/cold comparison or billing change is claimed.
-- CLEAN-001 adds a focused test-only regression for guest-departure notice and guarded cleaning completion; its focused Chromium run passed 1/1 in 41.5s. The feature worktree is now based on `1179251`; exact remote qualification is pending.
+- CLEAN-001 PR #34 is a draft based on `1179251`, opened from test-source commit `709efc4117cb2c21d4a3179bf703c8e263ead14a`. Frozen-spec run `46748631421` passed; engineering draft run `46748632040` intentionally rejected qualification and skipped full jobs. The focused Chromium test passed 1/1 in 41.5s. Exact ready-head qualification is pending.
 - Registry remains 98 tasks: 75 complete, 22 in progress and 1 not started. Migration inventory remains 0001–0060. No full suite was rerun locally; exact remote candidate checks are the qualification boundary.
 - PR #32 CI took 971s wall time and approximately 26.18 runner-minutes. Cache state and quota accounting were unavailable; no additional billing was activated.
 

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.66",
+  "registryVersion": "0.2.68",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -3016,7 +3016,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is 1179251afabb460879ef185198d288d83ede856b after PR #29. PR #29 exact head 49c8382d12fe5f159ccc016dae45db3ce304d3ea passed engineering/frozen-spec runs 46743421089/46743421262, merged with matching tree 5f70280ba7677a0f00aeaaaf8f746d611288862e, and passed health-only staging run 46745373591. The CLEAN-001 departure-notice regression is a local test-only candidate on feature/CLEAN-001-departure-notification; exact hosted checks are pending. Staging stays health-only and production untouched.",
+  "candidateStatus": "Canonical develop is 1179251afabb460879ef185198d288d83ede856b after PR #29 exact-head engineering/frozen qualification and health-only staging. CLEAN-001 PR #34 is a draft based on this develop; its initial test-source commit 709efc4117cb2c21d4a3179bf703c8e263ead14a received focused local and draft workflow checks. Frozen-spec run 46748631421 passed; engineering draft run 46748632040 correctly rejected qualification and skipped full jobs. Exact ready-head checks remain pending; staging stays health-only and production untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3168,18 +3168,18 @@
     }
   ],
   "checkpoint": {
-    "branch": "feature/CLEAN-001-departure-notification",
+    "branch": "develop",
     "commit": "1179251afabb460879ef185198d288d83ede856b",
     "tree": "5f70280ba7677a0f00aeaaaf8f746d611288862e",
     "applicationVersion": "0.1.0",
     "localOnly": false,
-    "pushed": false,
-    "merged": false,
-    "remoteBase": "1179251afabb460879ef185198d288d83ede856b",
-    "pullRequest": null,
-    "workingTreeDirty": true,
-    "workingTreeNote": "Canonical develop is clean at PR #29 merge 1179251. The CLEAN-001 worktree is fast-forwarded to this base and contains an uncommitted focused E2E plus checkpoint updates; exact hosted checks are pending.",
-    "sourceCommit": "1179251afabb460879ef185198d288d83ede856b",
+    "pushed": true,
+    "merged": true,
+    "remoteBase": "04033041eb380aa7ab4d7e8e3872ccf35e33dfc7",
+    "pullRequest": 29,
+    "workingTreeDirty": false,
+    "workingTreeNote": "Canonical develop is clean at 1179251afabb460879ef185198d288d83ede856b. Draft PR #34 on feature/CLEAN-001-departure-notification is based on this commit; initial test-source commit 709efc4117cb2c21d4a3179bf703c8e263ead14a has focused local evidence, and the task-registry checkpoint is being finalized before the PR is marked ready.",
+    "sourceCommit": "49c8382d12fe5f159ccc016dae45db3ce304d3ea",
     "integratedDevelopSha": "1179251afabb460879ef185198d288d83ede856b"
   },
   "blockers": [
@@ -3283,8 +3283,8 @@
       "id": "BLK-018",
       "state": "in-progress",
       "task": "RMS-01/CFG-001/CFG-002",
-      "summary": "PR #29 is integrated at develop 1179251afabb460879ef185198d288d83ede856b. Exact engineering/frozen runs 46743421089/46743421262 passed for head 49c8382d12fe5f159ccc016dae45db3ce304d3ea; tree 5f70280ba7677a0f00aeaaaf8f746d611288862e matches. Staging run 46745373591 passed exact provenance, deployment and health-only smoke at https://staging-nonna.admin-developer4562.workers.dev. No migration was added; staging remains through 0060. CLEAN-001 local regression passed 1/1 Chromium; current exact hosted qualification is pending. Reserved-table assignment, wider operational/financial/privacy work and external owner/device gates remain.",
-      "ownerAction": "Publish and qualify the CLEAN-001 regression candidate, then continue dependency-ready employee authorization/lifecycle and central-CMS acceptance. Keep staging health-only and production untouched."
+      "summary": "PR #29 is integrated at develop 1179251afabb460879ef185198d288d83ede856b. Exact engineering/frozen runs 46743421089/46743421262 passed for head 49c8382d12fe5f159ccc016dae45db3ce304d3ea; tree matches. Staging 46745373591 passed exact provenance, deployment and health-only smoke at https://staging-nonna.admin-developer4562.workers.dev. CLEAN-001 PR #34 is draft at 709efc4117cb2c21d4a3179bf703c8e263ead14a; frozen-spec run 46748631421 passed, while draft run 46748632040 correctly rejected qualification and skipped full engineering. Reserved-table assignment, broader operational/financial/privacy work and owner gates remain.",
+      "ownerAction": "Finalize the PR #34 checkpoint metadata, mark it ready and qualify its exact head. Then continue dependency-ready employee authorization/lifecycle and central-CMS acceptance. Keep staging health-only and production untouched."
     },
     {
       "id": "BLK-019",
@@ -3851,23 +3851,23 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.66",
+  "version": "0.2.68",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
     "baseDevelopSha": "1179251afabb460879ef185198d288d83ede856b",
     "sourceFeatureBranch": "feature/CLEAN-001-departure-notification",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "1179251afabb460879ef185198d288d83ede856b",
+    "localSourceCheckpoint": "709efc4117cb2c21d4a3179bf703c8e263ead14a",
     "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify the exact PR head/base/tree; run staging only through the guarded health-only workflow; never use unqualified migration or production resources",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #29 is integrated at develop 1179251afabb460879ef185198d288d83ede856b; exact engineering/frozen-spec runs 46743421089/46743421262 passed for head 49c8382d12fe5f159ccc016dae45db3ce304d3ea with matching candidate tree. Staging run 46745373591 passed. The CLEAN-001 test-only candidate is in a local branch based on this develop; no PR is open yet.",
+    "pullRequest": "PR #29 is integrated at 1179251afabb460879ef185198d288d83ede856b; exact candidate checks and staging passed. Draft PR #34 is open from test-source commit 709efc4117cb2c21d4a3179bf703c8e263ead14a, based on this develop; frozen check 46748631421 passed, while draft engineering run 46748632040 rejected qualification and skipped full jobs.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #29 head 49c8382d12fe5f159ccc016dae45db3ce304d3ea passed engineering run 46743421089 and frozen-spec run 46743421262; merge 1179251afabb460879ef185198d288d83ede856b has matching tree 5f70280ba7677a0f00aeaaaf8f746d611288862e and passed guarded staging run 46745373591.",
-    "sourceImplementationCommit": "1179251afabb460879ef185198d288d83ede856b"
+    "latestQualification": "PR #29 head 49c8382d12fe5f159ccc016dae45db3ce304d3ea passed engineering 46743421089 and frozen-spec 46743421262; merge 1179251afabb460879ef185198d288d83ede856b has matching tree 5f70280ba7677a0f00aeaaaf8f746d611288862e and passed staging 46745373591.",
+    "sourceImplementationCommit": "709efc4117cb2c21d4a3179bf703c8e263ead14a"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -4059,11 +4059,11 @@
         "docs/implementation/BLOCKERS.md"
       ],
       "reservedMigrations": [],
-      "latestCommit": "1179251afabb460879ef185198d288d83ede856b",
-      "evidence": "Focused guest-departure notice and guarded cleaning completion E2E passed 1/1 Chromium in 41.5s before the branch fast-forward to 1179251afabb460879ef185198d288d83ede856b. No application code or migration changes; exact hosted qualification is pending.",
+      "latestCommit": "709efc4117cb2c21d4a3179bf703c8e263ead14a",
+      "evidence": "PR #34 draft was opened from test-source commit 709efc4117cb2c21d4a3179bf703c8e263ead14a; focused Chromium passed 1/1 in 41.5s. Frozen-spec run 46748631421 passed; draft engineering run 46748632040 correctly rejected qualification and skipped full jobs. No application code or migration was added.",
       "remainingAcceptance": [
-        "Commit and publish the current checkpoint branch, then qualify the exact ready PR head.",
-        "Do not mark all CLEAN-001 acceptance complete; background/off-screen notification and integrated acceptance remain open."
+        "Commit the registry checkpoint, update PR #34 metadata and mark its current head ready for exact engineering/frozen qualification.",
+        "Do not close CLEAN-001 from this focused regression alone; off-screen notification and integrated acceptance remain open."
       ]
     }
   ],
@@ -4071,9 +4071,10 @@
     "taskId": "CLEAN-001",
     "title": "Qualify the guest-departure cleaning regression",
     "acceptanceNotes": [
-      "Publish the focused CLEAN-001 E2E on a dedicated branch based on develop 1179251afabb460879ef185198d288d83ede856b.",
-      "Run exact engineering and frozen-spec checks on the ready PR head; prove head, base, tested tree and required quality aggregation before merge.",
-      "After merge, verify guarded staging provenance and health-only smoke. Do not close CLEAN-001 from this focused test alone; off-screen notification remains unimplemented.",
+      "PR #34 is draft on feature/CLEAN-001-departure-notification, based on canonical develop 1179251afabb460879ef185198d288d83ede856b; initial test-source commit 709efc4117cb2c21d4a3179bf703c8e263ead14a.",
+      "Frozen-spec draft check 46748631421 passed; engineering draft run 46748632040 intentionally rejected draft qualification and skipped required engineering jobs.",
+      "Commit this registry checkpoint, update the PR description to the actual current head, mark ready and verify exact head/base/tree plus engineering and frozen-spec checks.",
+      "After merge, verify guarded staging provenance and health-only smoke. Do not close CLEAN-001 from this focused test alone; off-screen notification remains open.",
       "Continue dependency-ready employee authorization/lifecycle and central-CMS acceptance; keep production prohibited."
     ]
   },
@@ -4098,17 +4099,17 @@
     "exactHeadEngineeringRun": 46743421089,
     "exactHeadFrozenSpecRun": 46743421262,
     "postMergeStagingRun": 46745373591,
-    "taskRegistryVersion": "0.2.66",
+    "taskRegistryVersion": "0.2.68",
     "taskCounts": {
       "total": 98,
       "complete": 75,
       "inProgress": 22,
       "notStarted": 1
     },
-    "activePullRequest": null,
-    "activePullRequestState": "No PR is open yet for CLEAN-001. The focused test branch is based on 1179251afabb460879ef185198d288d83ede856b; publish it and run exact candidate qualification.",
-    "nextDevelopmentTask": "Publish and exactly qualify the CLEAN-001 guest-departure cleaning regression; then continue dependency-ready employee authorization/lifecycle and central-CMS acceptance.",
-    "activePullRequestSourceCommit": null
+    "activePullRequest": 34,
+    "activePullRequestState": "Draft PR #34 is open on feature/CLEAN-001-departure-notification, based on 1179251afabb460879ef185198d288d83ede856b, from test-source commit 709efc4117cb2c21d4a3179bf703c8e263ead14a. Frozen-spec run 46748631421 passed; draft engineering run 46748632040 rejected qualification and skipped full checks. Commit this registry checkpoint and update PR metadata before marking the current head ready.",
+    "nextDevelopmentTask": "Commit the registry checkpoint, update PR #34 to the actual current head, mark it ready and qualify its exact head; then continue dependency-ready employee authorization/lifecycle and central-CMS acceptance.",
+    "activePullRequestSourceCommit": "709efc4117cb2c21d4a3179bf703c8e263ead14a"
   },
   "currentIntegrationEvidence": {
     "sourceCommit": "49c8382d12fe5f159ccc016dae45db3ce304d3ea",
@@ -4142,15 +4143,18 @@
     }
   },
   "activeCandidateEvidence": {
-    "pr": null,
-    "url": null,
-    "state": "local feature branch; not committed or published yet",
+    "pr": 34,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/34",
+    "state": "open draft; full candidate qualification intentionally not run",
     "base": "1179251afabb460879ef185198d288d83ede856b",
-    "sourceCommit": "1179251afabb460879ef185198d288d83ede856b",
+    "baseSha": "1179251afabb460879ef185198d288d83ede856b",
+    "draftTestedCommit": "709efc4117cb2c21d4a3179bf703c8e263ead14a",
+    "draftTestedTree": "bdb99f4b554d04b6e91232cf2d0a0e99339f6cb9",
+    "sourceCommit": "709efc4117cb2c21d4a3179bf703c8e263ead14a",
     "headRef": "feature/CLEAN-001-departure-notification",
     "baseRef": "develop",
-    "qualification": "Focused Chromium test passed 1/1 in 41.5s on the branch before fast-forward. The app code is unchanged by the fast-forward; exact candidate engineering and frozen-spec checks have not run.",
-    "scope": "Guest departure makes a new cleaning task visible to an eligible cleaner; skip-cleaning mutation returns HTTP 409; authorized start and completion return the table to available.",
+    "qualification": "Focused Chromium test passed 1/1 in 41.5s. Frozen-spec draft run 46748631421 passed. Engineering draft run 46748632040 correctly rejected qualification and skipped static/unit, all E2E groups and required quality. Full checks for a ready PR head are pending.",
+    "scope": "Eligible cleaner sees the cleaning task after guest departure, cannot skip the cleaning transition (HTTP 409), and returns the table to available only after authorized completion.",
     "migrations": {
       "develop": "0001–0060",
       "candidate": "none",
