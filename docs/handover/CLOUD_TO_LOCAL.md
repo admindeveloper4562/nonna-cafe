@@ -1,6 +1,13 @@
 # PROJECT NONNA — cloud-to-local handover
 
-Updated: 2026-11-30
+Updated: 2026-12-01
+
+## Latest task handover — persistent AI toolkit
+
+- Dedicated configuration branch: `chore/ai-development-toolkit`, based on latest fetched `origin/develop` SHA `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`. The AI-001 implementation is complete; its final commit is recorded in Git history. No application source or migration was added.
+- The pinned context-mode/Serena packages, local MCP checks, Ponytail source pin, reviewed context-mode hooks and reusable setup are documented in `docs/development/AI_TOOLKIT.md`. The current hosted Codex tool inventory exposes neither context-mode nor Serena and does not expose hook event traces; use the repository skills and report those runtime limits accurately.
+- On this task image, the WebKit library workaround was reproduced without installing system packages. `npm run check` passed 116 unit tests, 67 grouped Playwright tests across Chromium/Firefox/WebKit, lint, typecheck, validations and production build. Setup seeded only local D1 migrations/fixtures 0001–0055. No remote D1, R2, Worker, staging or production resource was changed.
+- Exact next application task: continue RMS-01 role-capability, employment lifecycle and revocation acceptance using synthetic cases, then advance the remaining RMS-02 configuration categories and iPad workflows. Start a separate feature branch from current `develop`; preserve production identity/MFA gates.
 
 ## Operating authority
 

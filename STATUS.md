@@ -1,11 +1,17 @@
 # Project status
 
-Document version: 0.2.46
+Document version: 0.2.48
 Application version: 0.1.0 (unreleased)
 Qualified local milestones: 0.2.0–0.8.0
 Target milestone: 0.15.0 (implementation in progress; not qualified)
 Specification baseline: 0.1.0 (immutable); effective sanitized specification: 0.2.0
-Updated: 2026-11-30
+Updated: 2026-12-01
+
+## AI development toolkit branch
+
+`chore/ai-development-toolkit` is based on latest fetched `origin/develop` at `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`. AI-001 configures the upstream Ponytail repository skill, context-mode and Serena MCP entries, pinned dependencies and language servers, approved context-mode hooks, and reusable Cloud setup. The local verifier passed for both MCP servers, context-efficient execution, secret isolation, Serena symbol search and all four hook events. The current hosted Codex tool inventory exposes neither MCP server, so documented repository skills remain the fallback; hosted hook execution is not observable in this agent. The Ponytail skill is pinned to official commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10` (BLK-019 closed).
+
+Registry 0.2.48 contains 98 tasks: 72 complete, 19 in progress, 7 not started. The application remains at 0.1.0 unreleased, and milestone 0.15.0 remains unqualified. `npm run check` passed: specifications/release/media checks, lint, typecheck, 116 unit tests across 43 files, 67 Playwright tests (45 core, 1 privacy, 1 reservation-operations, 2 reservations, 1 restaurant-day, 1 service-day, 3 settings, 13 homepage accessibility), and production build. The documented WebKit workaround passed a focused smoke and the three browser engines launched after task-local dependency setup; no system packages were installed. No source migration was added and no staging or production deployment or resource change was made.
 
 ## Current RMS billing and operations candidate
 
@@ -27,7 +33,7 @@ Application version 0.1.0 remains unreleased. Milestones 0.2.0–0.8.0 are local
 
 ## CLOUD-001 and environment acceptance
 
-The fresh Cloud task verified restricted/enforced outbound policy without sending credentials: allowlisted registry.npmjs.org returned HTTP 200, and harmless unlisted example.org was rejected at proxy CONNECT with HTTP 403. GitHub identity and project Wrangler authentication succeeded without printing credential values. Reusable setup/start instructions and the WebKit library workaround are documented and reproducible.
+The current managed task reports connected/running state at spec revision 1 with egress `restricted`/`enforced`. Credential-free requests returned HTTP 200 from allowlisted `registry.npmjs.org` and were denied by the proxy with HTTP 403 at unlisted `example.org`; read-only GitHub and Wrangler authentication checks passed with output suppressed. The environment reports the GitHub and Cloudflare secrets ready and restricted to their respective API domains without revealing values. Reusable setup/start instructions and the WebKit library workaround are documented and reproducible.
 
 CLOUD-001 remains open only for exact publisher confirmation of the published setup/start editor values. The owner reports owner-private visibility; runtime tooling cannot independently inspect that publisher setting. This external item does not block local development.
 
@@ -51,6 +57,6 @@ Open gates include approved restaurant facts and publication acceptance, owner/l
 
 ## Exact next local task
 
-After PR #15 checks, continue CFG-001/CFG-002 from another persisted readiness source and the iPad editing workflow. Keep unconfigured values missing; do not mark milestone 0.10.0 qualified until all acceptance criteria pass.
+Continue RMS-01 in a separate application branch from latest `develop`: close the remaining owner-scoped role-capability, employment lifecycle and session-revocation acceptance with auditable synthetic cases. Then continue RMS-02/CFG-001/CFG-002 for the remaining revisioned configuration categories, guided editors, persisted readiness states and full iPad workflows. Keep production identity disabled pending independent security and privileged MFA review; do not qualify milestone 0.10.0 until all acceptance criteria pass.
 
 For the full local handover and commands, read docs/handover/CLOUD_TO_LOCAL.md.

@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.46
+Document version: 0.2.48
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -29,10 +29,11 @@ Effective specification: 0.2.0 (sanitized and immutable)
 | WP-14 | Financial evidence and messaging | EVID-001, LINE-001 |
 | WP-15 | Service-day management | DAY-001, RECON-001 |
 | WP-16 | Integrated RMS qualification | RMSQA-001; QA-RMS-01–18 |
+| WP-17 | AI development tooling | AI-001; repository skills, project MCP and reviewed hook configuration, pinned language servers, and reusable Cloud setup |
 
 ## Active execution order
 
-Registry version 0.2.46 contains 97 unique task IDs: 71 complete, 19 in progress and 7 not started. Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` is published in PR #16 into `develop`. Exact-head hosted quality runs 46419128728 and 46419120621 and baseline runs 46419128710 and 46419120585 passed. Each quality run passed 102 unit tests, 64 grouped Playwright tests, build, and local synthetic recovery; staging-preview was skipped. The current workstream targets milestone 0.15.0; the milestone and application 0.1.0 remain unqualified/unreleased. Local source contains migrations 0001–0050; migration 0050 passed a local SQLite upgrade simulation, not a D1/staging upgrade.
+Registry version 0.2.48 contains 98 unique task IDs: 72 complete, 19 in progress and 7 not started. Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` is published in PR #16 into `develop`; the toolkit configuration is tracked separately as AI-001 on `chore/ai-development-toolkit`. AI-001 passed the requested setup, tool/hook checks and `npm run check`: 116 unit tests, 67 grouped Playwright tests across Chromium/Firefox/WebKit, and build. Exact-head hosted quality runs 46419128728 and 46419120621 and baseline runs 46419128710 and 46419120585 passed for PR #16; each quality run passed 102 unit tests, 64 grouped Playwright tests, build, and local synthetic recovery; staging-preview was skipped. The current workstream targets milestone 0.15.0; the milestone and application 0.1.0 remain unqualified/unreleased. Local source contains migrations 0001–0055; no toolkit migration was added, and migration 0050 passed a local SQLite upgrade simulation, not a D1/staging upgrade.
 
 Current partial task slices: BILL-001/PAY-001/EVID-001/DAY-001/RECON-001 are in progress; KDS-001 and CLEAN-001 remain in progress with local notification/queue evidence. No task or milestone is marked complete by these focused slices. Staging remains health-only, and no production resources were changed.
 

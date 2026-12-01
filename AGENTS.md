@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.14
+Document version: 0.1.15
 
 ## Authority and scope
 
@@ -21,6 +21,16 @@ Document version: 0.1.14
 - Keep application release status, local milestone qualification, owner publication approval, staging qualification and production authorization distinct in `VERSION`, `STATUS.md`, `CHANGELOG.md` and `release-manifest.json`.
 - Application versions and specification versions are independent. The package remains at 0.1.0 until the application release process authorizes a version change; specification 0.2.0 does not itself bump the application.
 - Keep local D1 and R2 changes local. Additive migrations and deterministic synthetic fixtures must work without private media or Cloudflare credentials.
+
+## AI development toolkit
+
+- Use the repository skills under `.agents/skills/` when available. Check the active tool inventory before claiming a native MCP integration is available; a package install or `.codex/config.toml` entry alone is not proof.
+- The Ponytail repository skill is pinned to the reviewed official snapshot recorded in `docs/development/AI_TOOLKIT.md`; no Ponytail lifecycle hooks are installed.
+- For the reusable Cloud setup, run `bash scripts/codex-cloud-setup.sh`; use `bash scripts/setup-ai-tools.sh` for toolkit-only installation and `bash scripts/verify-ai-tools.sh` for MCP and hook checks.
+- Keep toolkit packages, Serena data, language servers and caches in ignored `.local/cloud/ai-tools/`. Do not add local runtime data, credentials, or generated Serena state to commits; `.serena/project.yml` is the tracked project configuration.
+- The owner approved the reviewed context-mode 2.2.4 Codex hooks in `.codex/hooks.json`; they run through `scripts/run-ai-hook.sh`, which strips inherited environment variables. Do not enable other third-party lifecycle hooks without reviewing them. Keep npm package lifecycle scripts disabled during toolkit installation.
+- Do not index `.env*`, `.dev.vars*`, `.local/`, private media, customer records or credentials. Context-mode command execution runs with the task user's access and is not an OS security boundary.
+- Preserve the active application implementation authority recorded below. AI-tool configuration does not change application release, staging or production gates.
 
 ## Current implementation authority — LOCAL
 

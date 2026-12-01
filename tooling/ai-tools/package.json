@@ -1,0 +1,10 @@
+{
+  "name": "nonna-ai-development-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned project-scoped context-mode MCP package.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "context-mode": "2.2.4"
+  }
+}

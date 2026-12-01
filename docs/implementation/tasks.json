@@ -1,9 +1,9 @@
 {
-  "registryVersion": "0.2.46",
+  "registryVersion": "0.2.48",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.15.0",
   "specificationBaseline": "0.1.0",
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "workPackages": [
     {
       "id": "WP-01",
@@ -73,7 +73,7 @@
       "id": "WP-04",
       "name": "Reservations and feedback",
       "scope": "Reservations, staff roles and feedback; requires owner policy and identity decisions",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "AUTH-001",
         "RES-001",
@@ -271,6 +271,18 @@
       ],
       "status": "not_started",
       "residualScope": []
+    },
+    {
+      "id": "WP-17",
+      "name": "AI development tooling",
+      "scope": "Persistent repository-scoped skills, MCP tooling, language servers and Cloud onboarding",
+      "status": "complete",
+      "tasks": [
+        "AI-001"
+      ],
+      "residualScope": [
+        "Hosted Codex MCP availability and lifecycle-hook event traces are not exposed by the current host; repository fallbacks are documented and verified."
+      ]
     }
   ],
   "tasks": [
@@ -1806,7 +1818,8 @@
         "Historical qualification remains preserved: 56 unit tests, 35 Playwright tests on Chromium/Firefox/WebKit, 23 migrations, four byte-restored R2 objects, lint, TypeScript and application build. Reusable setup/start and WebKit workaround are documented; the full suite was not repeated.",
         "2026-11-30 current-task recheck: environment status reported connected/current with restricted/enforced egress; credential-free registry.npmjs.org returned HTTP 200 and example.org was rejected at proxy CONNECT with HTTP 403. gh api user returned admindeveloper4562; wrangler whoami authenticated; scoped Cloudflare reads remain successful. No credential values were printed. Publisher-only owner-private/setup/start values remain unverified.",
         "2026-11-30: fresh task environment status reports connected/running with restricted/enforced egress and package-manager preset. Credential-free allowlisted registry request returned HTTP 200; unlisted example.org was rejected at proxy CONNECT with HTTP 403 (curl HTTP 000 because the origin was not reached). GitHub identity admindeveloper4562 and project Wrangler 4.168.0 authentication succeeded without credential output. PR #9 post-merge run 46337179907 passed staging qualification/deploy and health 200/application 404 smoke on the existing Preview; no migrations pending and production untouched. Owner reports owner-private environment; exact publisher setup/start values remain unverified.",
-        "2026-11-30: PR #10 merged at develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Latest post-merge engineering run 46341851030 passed staging qualification/deployment and immutable URL smoke; frozen-spec run 46341850938 passed. Fresh credential-free allowed/unlisted egress, GitHub identity and Wrangler authentication checks passed. Exact published setup/start editor values remain open for publisher confirmation."
+        "2026-11-30: PR #10 merged at develop b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Latest post-merge engineering run 46341851030 passed staging qualification/deployment and immutable URL smoke; frozen-spec run 46341850938 passed. Fresh credential-free allowed/unlisted egress, GitHub identity and Wrangler authentication checks passed. Exact published setup/start editor values remain open for publisher confirmation.",
+        "2026-12-01 current task: managed environment status was connected/running at spec revision 1 with restricted/enforced egress; credential-free registry.npmjs.org returned HTTP 200 and unlisted example.org was denied by the proxy with HTTP 403. Read-only gh api user and Wrangler whoami checks passed with outputs suppressed; no credential values were printed. Status showed GH_TOKEN and CLOUDFLARE_API_TOKEN ready with API-domain scopes only; publisher sharing and exact published editor values remain unobservable."
       ],
       "scopeAuthority": "Phase 5 operational directive; not a frozen product requirement",
       "verification": {
@@ -2871,6 +2884,31 @@
         "staging": "not-run",
         "production": "not-qualified"
       }
+    },
+    {
+      "id": "AI-001",
+      "workPackage": "WP-17",
+      "title": "Configure and verify the repository-scoped AI development toolkit",
+      "status": "complete",
+      "dependsOn": [],
+      "requirements": [
+        "Owner directive: Persistent AI Development Toolkit"
+      ],
+      "acceptance": [
+        "Install pinned Ponytail, context-mode and Serena tooling with project-level MCP configuration and repository fallbacks where native integrations are unavailable.",
+        "Verify packages, language servers, actual local MCP tools, semantic symbol search, context-efficient execution, secret isolation, and hook status independently.",
+        "Integrate setup with the reusable Cloud installation script, document iPad/Cloud onboarding, and run the requested application checks.",
+        "Review the exact official Ponytail repository skill snapshot before placing a repository-scoped copy under .agents/skills/ponytail/."
+      ],
+      "evidence": [
+        "2026-12-01: dedicated branch chore/ai-development-toolkit is based on origin/develop 6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d.",
+        "context-mode 2.2.4 and serena-agent 2.1.0 with Python 3.13.5 installed through pinned scripts; Serena downloaded TypeScript, BasedPyright, Bash and ShellCheck dependencies.",
+        "Local MCP initialize/tools/list passed for context-mode and Serena. ctx_execute passed an environment-isolation probe; Serena find_symbol resolved formatEmployeeId in src/modules/employee-id.ts. Hosted Codex tool inventory does not expose either server.",
+        "Owner-approved context-mode 2.2.4 hooks are configured in .codex/hooks.json. All four events passed direct payload checks through the env -i runner; the current hosted agent does not expose a hook event trace. Serena's separate hook executable is not registered as a Codex hook.",
+        "The repository Ponytail skill matches the MIT-licensed official source at signed commit ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 (Git blob d64edd32265ba21cbf5270158f04e97d96925f27); no Ponytail hooks were copied.",
+        "The documented Cloud setup and WebKit library workaround passed without system package installation. npm run check passed 116 unit tests, 67 grouped Playwright tests across Chromium/Firefox/WebKit, lint, typecheck, project validations and production build. No source migration or remote resource change occurred."
+      ],
+      "remainingAcceptance": []
     }
   ],
   "candidateStatus": "PR #10 business-profile readiness is integrated in develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89 from feature head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d. Opening-hours completeness and owner-only revision-scoped profile verification use existing settings/audit storage; no migration or real business fact was added. Exact-head and post-merge engineering/frozen-spec checks passed. The documentation-only closeout is based on this source merge; fetch latest origin/develop after it integrates. Cloud is paused; production remains untouched.",
@@ -3137,6 +3175,12 @@
       "state": "in-progress",
       "task": "EMP-002/CFG-001/CFG-002",
       "summary": "EMP-002 is complete. PR #14 integrated synthetic QR/order readiness at 8c0d21bbe2ddd1291d67b453f8056d71e36d7320 with exact-head and post-merge checks passed. PR #15 adds a partial synthetic privacy-lifecycle readiness source; local checks pass and hosted checks are pending. CFG-001/CFG-002 and RMS-01 remain partial; broader CMS categories, full iPad acceptance and wider RMS qualification remain open."
+    },
+    {
+      "id": "BLK-019",
+      "state": "owner-input",
+      "task": "AI-001",
+      "summary": "The reviewed Ponytail plugin can be used in the current task, but the repository-scoped skill from DietrichGebert/ponytail remains gated on the owner-provided review snapshot and upstream commit verification."
     }
   ],
   "evidence": {
@@ -3731,7 +3775,7 @@
   },
   "statusSummary": {
     "complete": 71,
-    "inProgress": 19,
+    "inProgress": 20,
     "notStarted": 7
   },
   "activeTaskClaims": [
