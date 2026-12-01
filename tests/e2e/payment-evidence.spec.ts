@@ -77,8 +77,15 @@ test("synthetic transfer evidence stays private and retention deletion is owner-
     }, csrf);
     const finalMetadata = requireStatus(await call(`/api/v1/staff/billing/${String(bill.billId)}/evidence`), 200, "read retention metadata");
     const owner = requireStatus(await call("/api/v1/auth/dev/session", "POST", { userId: "dev-owner" }), 201, "owner login");
+    const currentEvidence = ((finalMetadata.evidence as Json[])[0] ?? {}) as Json;
     const tooEarly = await call(`/api/v1/staff/payment-evidence/${evidenceId}/dispose`, "POST", {
-      expectedRevision: reviewed.status === 200 ? (reviewed.body as Json).revision : evidence.revision,
+      expectedRevision: Number(currentEvidence.revision), reason: "retention_period_complete",
+    }, String(owner.csrfToken));
+    const hold = await call(`/api/v1/staff/payment-evidence/${evidenceId}/holds`, "POST", {
+      reasonCode: "legal_review",
+    }, String(owner.csrfToken), crypto.randomUUID());
+    const heldDispose = await call(`/api/v1/staff/payment-evidence/${evidenceId}/dispose`, "POST", {
+      expectedRevision: Number(currentEvidence.revision),
       reason: "retention_period_complete",
     }, String(owner.csrfToken));
     return {
@@ -89,7 +96,9 @@ test("synthetic transfer evidence stays private and retention deletion is owner-
       fileType: evidenceFile.headers.get("content-type"), fileCache: evidenceFile.headers.get("cache-control"),
       publicFile: publicFile.status, reviewed: reviewed.status, staleReview: staleReview.status,
       verified: verified.status, verifiedBody: verified.body, retentionEligibleAt: ((finalMetadata.evidence as Json[])[0] ?? {}).retentionEligibleAt,
-      tooEarly: tooEarly.status,
+      tooEarly: tooEarly.status, tooEarlyMessage: tooEarly.body.message,
+      holdStatus: hold.status, holdActive: hold.body.active, heldDispose: heldDispose.status,
+      heldDisposeMessage: heldDispose.body.message,
     };
 
     async function upload(paymentId: string, image: Uint8Array, token: string, key: string) {
@@ -126,4 +135,9 @@ test("synthetic transfer evidence stays private and retention deletion is owner-
   expect(result.verified, JSON.stringify(result.verifiedBody)).toBe(200);
   expect(result.retentionEligibleAt).not.toBeNull();
   expect(result.tooEarly).toBe(409);
+  expect(result.tooEarlyMessage).toContain("360 days after the payment decision");
+  expect(result.holdStatus).toBe(201);
+  expect(result.holdActive).toBe(true);
+  expect(result.heldDispose).toBe(409);
+  expect(result.heldDisposeMessage).toContain("active legal hold");
 });
