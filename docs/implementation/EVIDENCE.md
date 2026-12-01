@@ -1,7 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.56
+Document version: 0.2.57
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #22 integrated; PR #23/#24 checkpoints
+
+- PR #22 exact head `ba18ff68843ac651a8eb3c763b9d93197a0dbe23` passed engineering run `46687283132` (static/unit, core, privacy/settings, restaurant-day and `quality`) and frozen-spec run `46687283212`. Develop merge `5dd1ab185e5dd547ae3f9c824d47b41adb927116` has tree `1aaa8e693f691e83ee3c346a4cf979654df57de4`, identical to the qualified candidate. Staging run `46690945219` reused Worker `nonna` and existing D1/R2, applied no migrations through 0058, returned `/healthz` 200 and application routes 404. Production was untouched.
+- PR #23 local candidate source `df05e4b5ac59763220149f1afcaae0fa602453f9` adds migration 0059 to classify employee, employee-photo and private payment-evidence inventory. `tests/e2e/privacy.spec.ts --project=chromium` passed 1/1 and the focused `tests/e2e/payment-evidence.spec.ts --project=chromium` passed 1/1. The latter verifies both the existing 360-day disposition gate and the active-legal-hold denial. TypeScript, targeted ESLint and diff checks passed. Migration 0059 has not been applied to staging; no automatic purge or actual owner/legal retention policy was introduced. Exact candidate CI is pending.
+- One wrapper invocation passed a file argument that `scripts/run-e2e.mjs` does not consume and began the full 49-test core group. It was interrupted intentionally after 2 tests passed; 1 test was interrupted and 46 did not run. This is not counted as qualification. The direct Playwright file-filter invocation then completed the intended evidence test, 1/1.
+- PR #24 local source branch adds manager-only kitchen issue denial and receptionist denial of menu, discount and payment-verification writes. The focused kitchen queue and kitchen notification Chromium E2E tests passed 2/2, and targeted ESLint/diff checks passed. The draft has not had exact-head remote qualification.
+- This task's fresh egress check used no credentials: allowed `api.github.com` returned HTTP 200; unlisted `example.org` CONNECT was denied HTTP 403. `gh api /user` and `wrangler whoami` succeeded with outputs suppressed. A generic Cloudflare verification endpoint returned 401 and is not counted as authentication evidence.
+
 
 ## 2026-12-01 — PR #21 integration and PR #22 CMS candidate
 

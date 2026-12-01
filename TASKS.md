@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.56
+Document version: 0.2.57
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,11 +33,11 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry 0.2.54 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `44e906b7542ae2dac0d9c51258c5b86fd73ca24f`; PRs #1–#21 are integrated. PR #21 exact engineering/frozen runs `46680074570`/`46680074605` passed with identical candidate and merge trees; staging run `46682693432` reused the existing Worker/resources, applied no migrations and passed health-only smoke through `https://staging-nonna.admin-developer4562.workers.dev`.
+Registry 0.2.55 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `5dd1ab185e5dd547ae3f9c824d47b41adb927116`; PRs #1–#22 are integrated. PR #22 exact engineering/frozen runs `46687283132`/`46687283212` passed with merge-tree identity; staging run `46690945219` reused the existing Worker/resources, applied no migrations through 0058, and passed the health-only smoke at `https://staging-nonna.admin-developer4562.workers.dev`.
 
-PR #22 is the only open PR and remains a draft. It joins readiness from existing revisioned reservation and private-event deposit policies. Focused local E2E tests (one settings test and one event-readiness test), typecheck, targeted ESLint and diff check passed. The remote draft head predates the local develop merge/checkpoint; its full qualification was skipped because it was a draft. Publish the updated branch, mark ready, and qualify the exact head before merge. No migration is added.
+PR #23 is a draft for PRIV-005. It extends the existing privacy inventory with RMS access/retention classes and migration 0059; the migration is only in the candidate and has not been applied to staging. Focused privacy and payment-evidence E2E tests each passed 1/1 locally, together with typecheck, targeted ESLint and diff check. Exact-head remote qualification is pending. PR #24 is a separate draft with two focused authorization regressions; its remote qualification is pending.
 
-Existing synthetic modules for service requests, order corrections, private events, payment evidence, kitchen controls, LINE outbox, billing and reconciliation are present; their remaining acceptance is tracked as partial rather than absent. RMS-01, CFG-001/CFG-002, financial, privacy and operational requirements remain in progress. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
+Existing synthetic modules for service requests, order corrections, private events, payment evidence, kitchen controls, LINE outbox, billing and reconciliation are present; remaining criteria are tracked as partial rather than absent. RMS-01, CFG-001/CFG-002, financial, privacy and operational requirements remain in progress. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
 
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.54",
+  "registryVersion": "0.2.55",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -213,7 +213,7 @@
       ],
       "status": "in_progress",
       "residualScope": [
-        "KDS station management, partial readiness, sold-out and suspension workflows remain; beverage capability coverage remains."
+        "KDS partial readiness, station suspension, issue/delay handling and full notification acceptance remain; beverage queue/transitions and sold-out/restore controls exist, with explicit role-boundary regressions pending PR #24 exact checks."
       ]
     },
     {
@@ -237,8 +237,10 @@
         "BILL-001",
         "PAY-001"
       ],
-      "status": "not_started",
-      "residualScope": []
+      "status": "in_progress",
+      "residualScope": [
+        "Shared bills, bill corrections, allocations, manual settlement and refund/recovery paths exist as synthetic modules; remaining financial edge-case acceptance and exact integrated qualification remain."
+      ]
     },
     {
       "id": "WP-14",
@@ -248,8 +250,10 @@
         "EVID-001",
         "LINE-001"
       ],
-      "status": "not_started",
-      "residualScope": []
+      "status": "in_progress",
+      "residualScope": [
+        "Private evidence review and the disabled LINE outbox exist; RMS privacy inventory/lifecycle criteria and approved retention remain open, and external LINE delivery is not qualified."
+      ]
     },
     {
       "id": "WP-15",
@@ -259,8 +263,10 @@
         "DAY-001",
         "RECON-001"
       ],
-      "status": "not_started",
-      "residualScope": []
+      "status": "in_progress",
+      "residualScope": [
+        "Service-day records, close and reconciliation/recovery workflows exist as synthetic modules; remaining outage, evidence and integrated qualification criteria remain."
+      ]
     },
     {
       "id": "WP-16",
@@ -2178,16 +2184,17 @@
         "2026-12-01: ready PR #20 head 0285c82166b51f63dc0265f4a5878b314c8b9677 failed engineering run 46666300697 because the settings E2E assumed an empty initial payment policy after an earlier scenario had saved synthetic cash readiness; core and restaurant-day jobs failed during Ubuntu font installation before tests. Static/unit and frozen-spec checks passed. Correction 214560a254897a2d0c66ac24d5d7e9dd87418dfc derives expected UI state from the persisted baseline; the complete isolated settings group passed 4/4 locally.",
         "2026-12-01: PR #20 head 7ef6dc0ab70b766eb1833ee77f5d8a3f1d01bb78 passed exact engineering 46670933969 and frozen-spec 46670934426; merge 8e7d602fea6e82c74a6929f827a23bf6653d2560 has matching tree. Staging run 46672678425 found no pending migrations and passed health-only Preview smoke through migration 0058. PR #21 adds classification-specific synthetic employee capabilities; exact ready-head qualification remains pending.",
         "2026-12-01: PR #20 integrated exact qualified head 7ef6dc0ab70b766eb1833ee77f5d8a3f1d01bb78 at develop 8e7d602fea6e82c74a6929f827a23bf6653d2560, with identical tree ae90d72985148c394651d7b66331e68dbb4e9d5c. Engineering 46670933969 and frozen-spec 46670934426 passed; staging 46672678425 found no migrations pending and preserved health-only smoke. The full candidate passed 126 unit tests, 71 cross-browser Playwright tests, lint, typecheck, build and synthetic recovery over 58 migrations. Remaining CMS categories and readiness criteria remain open.",
-        "2026-12-01: PR #22 source 574b9773692c7ddf6d4cbf6e125599a175366f62 adds reservation and private-event deposit sources to central readiness using existing revisioned settings. Focused settings and event-readiness E2E passed 1/1 each; typecheck, targeted ESLint and diff check passed. No migration or business facts added. PR #22 is draft and the current branch head requires exact remote qualification."
+        "2026-12-01: PR #22 source 574b9773692c7ddf6d4cbf6e125599a175366f62 adds reservation and private-event deposit sources to central readiness using existing revisioned settings. Focused settings and event-readiness E2E passed 1/1 each; typecheck, targeted ESLint and diff check passed. No migration or business facts added. PR #22 is draft and the current branch head requires exact remote qualification.",
+        "2026-12-01: PR #22 exact head ba18ff68843ac651a8eb3c763b9d93197a0dbe23 passed engineering 46687283132 and frozen-spec 46687283212; merge 5dd1ab185e5dd547ae3f9c824d47b41adb927116 has identical tree 1aaa8e693f691e83ee3c346a4cf979654df57de4. The revisioned reservation/private-event readiness projection is integrated. Staging 46690945219 passed the existing health-only smoke with no migrations pending through 0058; production was untouched."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "pending",
+        "ci": "passed",
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Readiness includes source-backed profile, station, reservation-policy, synthetic zone/table, active employee/permission, and QR/order prerequisites. The latest QR slice requires published bilingual food and beverage items plus a synthetic table locator; broader settings categories, editor workflows, provider state, full QR/service behavior and iPad acceptance remain incomplete."
+      "coverageNote": "Current readiness covers source-backed profile/station, reservation and private-event deposit policy, synthetic zones/tables, employee permissions, QR/order and payment-method prerequisites. Remaining configuration categories and workflows, external provider readiness and physical iPad acceptance remain incomplete."
     },
     {
       "id": "CFG-002",
@@ -2224,16 +2231,17 @@
         "2026-11-30: PR #14 integrated QR/order synthetic readiness at 8c0d21bbe2ddd1291d67b453f8056d71e36d7320; exact-head engineering/frozen runs and post-merge runs 46358446392/46358446323 passed. PR #15 source 17b5b586ee3bcbeba52a5b1d38679abb915f19c1 adds partial privacy-lifecycle readiness from the existing personal-data inventory and active synthetic retention policies; no migration. Typecheck, targeted ESLint, one Chromium settings E2E and frozen baseline passed locally; hosted PR #15 checks pending. Task remains in progress; production/legal policy approval is not implied.",
         "2026-12-01: PR #19 adds landscape iPad settings navigation acceptance; focused Chromium settings readiness test passed across 820×1180 and 1180×820. Remaining categories, verified/approved state sources and physical iPad acceptance remain open.",
         "2026-12-01: PR #20 code source db6abb7eb5a7ea342651591df2d192fa352507b1 connects the billing-settlement-evidence readiness category to saved payment methods in the effective revisioned restaurant settings and owner verification/publication state. The iPad CMS discloses that this is not payment, reconciliation, tax or evidence-retention qualification. No migration; focused Chromium settings E2E 1/1, npm run typecheck, targeted ESLint and diff check passed. Exact remote checks pending.",
-        "2026-12-01: PR #22 connects readiness to existing reservation-policy and private-event-deposit-policy revisions and reports least-ready combined state plus verification audit evidence. Focused settings and private-event E2E passed 1/1 each; no migration. Exact remote qualification for the current branch head is pending."
+        "2026-12-01: PR #22 connects readiness to existing reservation-policy and private-event-deposit-policy revisions and reports least-ready combined state plus verification audit evidence. Focused settings and private-event E2E passed 1/1 each; no migration. Exact remote qualification for the current branch head is pending.",
+        "2026-12-01: PR #22 exact head ba18ff68843ac651a8eb3c763b9d93197a0dbe23 passed engineering 46687283132 and frozen-spec 46687283212; merge 5dd1ab185e5dd547ae3f9c824d47b41adb927116 has identical tree 1aaa8e693f691e83ee3c346a4cf979654df57de4. The revisioned reservation/private-event readiness projection is integrated. Staging 46690945219 passed the existing health-only smoke with no migrations pending through 0058; production was untouched."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "pending",
+        "ci": "passed",
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Readiness includes source-backed profile, station, reservation-policy, synthetic zone/table, active employee/permission, and QR/order prerequisites. The latest QR slice requires published bilingual food and beverage items plus a synthetic table locator; broader settings categories, editor workflows, provider state, full QR/service behavior and iPad acceptance remain incomplete."
+      "coverageNote": "Current readiness covers source-backed profile/station, reservation and private-event deposit policy, synthetic zones/tables, employee permissions, QR/order and payment-method prerequisites. Remaining configuration categories and workflows, external provider readiness and physical iPad acceptance remain incomplete."
     },
     {
       "id": "ZONE-001",
@@ -2522,16 +2530,17 @@
       "evidence": [
         "2026-11-29: local integration slice verified by tests/e2e/kitchen-queue.spec.ts; hosted CI and staging remain separate. Cook-scoped food queue and audited accepted/preparing/ready transitions are implemented. Partial readiness, delayed/issue management, sold-out controls, station suspension and manager notifications remain.",
         "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: food queue now refreshes every 10 seconds while visible, announces new order IDs through a polite live region, and keeps sound opt-in. tests/e2e/kitchen-notifications.spec.ts passed 1/1 Chromium; targeted ESLint, typecheck and diff checks passed. Delays/issues, manager notifications and remaining station acceptance are still open.",
-        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed."
+        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed.",
+        "2026-12-01: Draft PR #24 adds explicit authorization regression assertions: receptionist cannot write menu, discount bills or verify payments; receptionist cannot access manager-only kitchen issues. Focused kitchen queue and notification Chromium E2E tests passed 2/2 locally, with targeted ESLint and diff check. Exact-head remote qualification is pending."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "passed",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Cook-scoped food queue and audited accepted/preparing/ready transitions are implemented. New-order polling, accessible announcements and opt-in sound have local evidence. Partial readiness, delayed/issue management, sold-out controls, station suspension and manager notifications remain."
+      "coverageNote": "Cook-scoped queue transitions, partial operations and new-order announcements exist; manager-only issue controls are explicitly denied to receptionist in draft PR #24. KDS partial readiness, station suspension, issue/delay handling and full notification acceptance remain."
     },
     {
       "id": "BEV-001",
@@ -2553,16 +2562,17 @@
       "affectedModules": "src/modules; apps/staff; tests",
       "targetMilestone": "0.13.0",
       "evidence": [
-        "2026-11-29: local integration slice verified by tests/e2e/kitchen-queue.spec.ts; hosted CI and staging remain separate. Separate receptionist beverage queue and accept/preparing/ready/delivery transitions are implemented with employee-classification permissions. Sold-out/restore controls and explicit finance/menu privilege denial coverage remain."
+        "2026-11-29: local integration slice verified by tests/e2e/kitchen-queue.spec.ts; hosted CI and staging remain separate. Separate receptionist beverage queue and accept/preparing/ready/delivery transitions are implemented with employee-classification permissions. Sold-out/restore controls and explicit finance/menu privilege denial coverage remain.",
+        "2026-12-01: Draft PR #24 adds explicit authorization regression assertions: receptionist cannot write menu, discount bills or verify payments; receptionist cannot access manager-only kitchen issues. Focused kitchen queue and notification Chromium E2E tests passed 2/2 locally, with targeted ESLint and diff check. Exact-head remote qualification is pending."
       ],
       "verification": {
         "implementation": "partial",
         "local": "passed",
-        "ci": "not-run",
+        "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Separate receptionist beverage queue and accept/preparing/ready/delivery transitions are implemented with employee-classification permissions. Sold-out/restore controls and explicit finance/menu privilege denial coverage remain."
+      "coverageNote": "Receptionist-only beverage queue and audited transitions, sold-out/restore controls, cook-side beverage control denial, menu-write denial and financial write denial are covered in the existing queue workflow plus draft PR #24. Exact ready-head CI/integration remains pending."
     },
     {
       "id": "FUL-001",
@@ -2845,18 +2855,21 @@
       "targetMilestone": "0.10.0",
       "evidence": [
         "2026-12-01: Existing privacy foundations partially cover RMS data: migration 0024 expands staff inventory to users and employee_records; migration 0053 adds audited legal holds for bill_payment_evidence; privacy.ts reuses the shared requests/holds/tombstones model. The inventory type constraint still only recognizes reservation, feedback and staff; financial-evidence purpose/access/retention classification and full lifecycle wiring remain incomplete. No purge or production policy activation is claimed.",
-        "2026-12-01: migration 0058 adds employee_profile_photos to the existing staff inventory source. The photo API/history is owner/manager scoped, audited and private; synthetic focused E2E passed. Upload replacement deliberately retains old R2 objects and purge remains disabled pending legal/owner policy. Full financial-evidence purpose/access/retention mapping and request/hold/recovery verification remain open."
+        "2026-12-01: migration 0058 adds employee_profile_photos to the existing staff inventory source. The photo API/history is owner/manager scoped, audited and private; synthetic focused E2E passed. Upload replacement deliberately retains old R2 objects and purge remains disabled pending legal/owner policy. Full financial-evidence purpose/access/retention mapping and request/hold/recovery verification remain open.",
+        "2026-12-01: PR #23 code source df05e4b5ac59763220149f1afcaae0fa602453f9 adds migration 0059 with explicit purpose, access and retention classes for the employee/photo inventory and private payment evidence. It reuses the existing privacy management endpoint and payment-evidence legal-hold records; payment evidence remains outside the current data-subject request enum pending policy review. Synthetic fresh-D1 browser verification passed privacy E2E 1/1 and payment-evidence E2E 1/1; the latter checks the existing 360-day time gate and active legal-hold denial. TypeScript, targeted ESLint and diff check passed. This is a draft candidate; no remote migration, purge, real retention period or production policy activation is claimed."
       ],
       "verification": {
         "implementation": "partial",
-        "local": "partial",
+        "local": "passed",
         "ci": "pending",
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "The existing requests/holds/tombstones model and employee photo inventory are partially extended. Financial-evidence purpose/access/retention mapping and full employee/evidence lifecycle paths remain incomplete; destructive actions remain disabled pending owner/legal approval.",
+      "coverageNote": "The inventory now maps employee records/photos and private payment evidence to purpose, access and retention classes. Payment evidence reuses private storage and active legal holds, but is not yet in the shared data-subject request type. Actual retention policy, owner/legal approval, request/hold/recovery acceptance and destructive actions remain gated.",
       "remainingAcceptance": [
-        "Complete source-backed employee and financial-evidence inventory and approved purpose/access/retention mapping through the shared privacy model; verify request/hold/recovery paths with synthetic tests; keep deletion and production policy activation disabled until owner/legal approval."
+        "Complete source-backed employee and financial-evidence inventory and approved purpose/access/retention mapping through the shared privacy model.",
+        "Verify the applicable request, hold and recovery paths with synthetic tests; do not enable purge or production policy activation before owner/legal approval.",
+        "No actual retention values or policy approvals are supplied by this candidate."
       ]
     },
     {
@@ -2971,7 +2984,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is 44e906b7542ae2dac0d9c51258c5b86fd73ca24f after PR #21. Exact head a9ac2eab45c95f5abbf3478224fe924904a9d56f passed engineering 46680074570 and frozen-spec 46680074605; merge tree 416a4984bb3c016eea193e1c08f274e9505eab07 matches the qualified candidate. Staging run 46682693432 reused existing resources, found no migrations pending through 0058 and passed health-only smoke. PR #22 is the only open draft; its reservation/private-event readiness slice has focused local evidence but the current branch head requires exact ready-head qualification. No production change.",
+  "candidateStatus": "Canonical develop is 5dd1ab185e5dd547ae3f9c824d47b41adb927116 after PR #22. Exact PR #22 head ba18ff68843ac651a8eb3c763b9d93197a0dbe23 passed engineering run 46687283132 and frozen-spec run 46687283212; merge tree 1aaa8e693f691e83ee3c346a4cf979654df57de4 matches. Staging run 46690945219 reused Worker nonna and existing bindings, applied no migrations through 0058, and passed health 200/application routes 404. PR #23 is a draft with migration 0059 local-only; PR #24 is a draft with focused role-boundary tests. Both need exact ready-head qualification. Production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3124,18 +3137,18 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
-    "tree": "416a4984bb3c016eea193e1c08f274e9505eab07",
+    "commit": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "tree": "1aaa8e693f691e83ee3c346a4cf979654df57de4",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": true,
-    "remoteBase": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
-    "pullRequest": 21,
+    "remoteBase": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "pullRequest": 22,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop is 44e906b7542ae2dac0d9c51258c5b86fd73ca24f after PR #21 exact qualification, matching merge tree and health-only staging. PR #22 is the active CMS readiness branch; it includes the latest develop merge locally and its current head/checkpoint is pending publication and exact qualification.",
-    "sourceCommit": "a9ac2eab45c95f5abbf3478224fe924904a9d56f",
-    "integratedDevelopSha": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f"
+    "workingTreeNote": "Canonical develop is 5dd1ab185e5dd547ae3f9c824d47b41adb927116 after exact PR #22 qualification, matching merge tree and health-only staging. PR #23 is the active privacy inventory candidate with migration 0059 only on its draft branch; PR #24 is a separate draft for role-boundary regression tests.",
+    "sourceCommit": "ba18ff68843ac651a8eb3c763b9d93197a0dbe23",
+    "integratedDevelopSha": "5dd1ab185e5dd547ae3f9c824d47b41adb927116"
   },
   "blockers": [
     {
@@ -3232,14 +3245,14 @@
       "id": "BLK-017",
       "state": "closed",
       "task": "CLOUD-001",
-      "summary": "PR #10 post-merge run 46341851030 passed staging qualification/deployment on existing nonna Preview and immutable URL smoke; migrations 0001–0035 remain and production was untouched."
+      "summary": "PR #22 staging run 46690945219 verified exact qualification provenance, reused the existing nonna Worker and staging bindings, applied no migrations through 0058, and passed health HTTP 200/application-route HTTP 404 smoke. Production was untouched."
     },
     {
       "id": "BLK-018",
       "state": "in-progress",
       "task": "RMS-01/CFG-001/CFG-002",
-      "summary": "PR #21 is integrated at develop 44e906b7542ae2dac0d9c51258c5b86fd73ca24f; exact engineering/frozen runs 46680074570/46680074605 passed with matching tree, and staging run 46682693432 passed health-only smoke with no migrations pending through 0058. PR #22 is the only open draft; its reservation/private-event CMS readiness slice has focused local evidence, while exact ready-head qualification is pending. Other RMS, financial/privacy, physical iPad and owner/legal acceptance remain open.",
-      "ownerAction": "Publish and exactly qualify the current PR #22 head; continue dependency-ready RMS work using guarded health-only staging. Keep production disabled."
+      "summary": "PR #22 is integrated at develop 5dd1ab185e5dd547ae3f9c824d47b41adb927116; exact engineering/frozen runs 46687283132/46687283212 passed with identical source/merge tree, and staging run 46690945219 passed health-only smoke through migration 0058. PR #23 is a draft with local-only migration 0059 and focused privacy/evidence tests; PR #24 is a draft with focused employee capability denials. Exact checks and broader RMS acceptance remain open.",
+      "ownerAction": "Qualify PR #23 exact head before merge and continue dependency-ready RMS work. Do not apply unqualified migrations, expose application routes or modify production."
     },
     {
       "id": "BLK-019",
@@ -3758,23 +3771,23 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.52",
+  "version": "0.2.53",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
-    "baseDevelopSha": "8e7d602fea6e82c74a6929f827a23bf6653d2560",
-    "sourceFeatureBranch": "feature/EMP-identity-authorization-develop",
-    "sourceFeatureMerge": "1c0057fe8da1557fb3caf677d6106c91cc8334bc",
-    "localSourceCheckpoint": "5cd5c2356fca03f20f6086444895e8c159d8ae5c",
-    "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify exact PR head/base/tree; require staging provenance before any guarded staging migration; never force-push",
+    "baseDevelopSha": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "sourceFeatureBranch": "feature/PRIV-005-rms-data-inventory",
+    "sourceFeatureMerge": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "localSourceCheckpoint": "df05e4b5ac59763220149f1afcaae0fa602453f9",
+    "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify the exact PR head/base/tree; run staging only through the guarded health-only workflow; never use unqualified migration or production resources",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #20 integrated at develop 8e7d602fea6e82c74a6929f827a23bf6653d2560. Exact runs 46670933969/46670934426 passed with matching merge tree; staging 46672678425 passed health-only smoke with no migrations pending through 0058. PR #21 is a draft and local branch merge 1c0057fe8da1557fb3caf677d6106c91cc8334bc incorporates latest develop. Focused employee-capability test, typecheck and lint pass; draft run 46672183369 failed closed and skipped full checks, frozen run 46672183496 passed. The synchronized draft checkpoint is published; exact ready-head qualification is next.",
+    "pullRequest": "PR #22 integrated at develop 5dd1ab185e5dd547ae3f9c824d47b41adb927116 with exact matching qualified tree. PR #23 is the current draft privacy candidate with migration 0059 local-only; PR #24 is a separate authorization coverage draft.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #20 exact head 7ef6dc0ab70b766eb1833ee77f5d8a3f1d01bb78 passed engineering 46670933969 and frozen-spec 46670934426; develop merge 8e7d602fea6e82c74a6929f827a23bf6653d2560 has matching tree ae90d72985148c394651d7b66331e68dbb4e9d5c; staging 46672678425 passed.",
-    "sourceImplementationCommit": "5cd5c2356fca03f20f6086444895e8c159d8ae5c"
+    "latestQualification": "PR #22 exact head ba18ff68843ac651a8eb3c763b9d93197a0dbe23 passed engineering 46687283132 and frozen-spec 46687283212; merge 5dd1ab185e5dd547ae3f9c824d47b41adb927116 has matching tree 1aaa8e693f691e83ee3c346a4cf979654df57de4; staging 46690945219 passed health-only smoke.",
+    "sourceImplementationCommit": "df05e4b5ac59763220149f1afcaae0fa602453f9"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3934,14 +3947,14 @@
     }
   ],
   "nextDevelopmentTask": {
-    "taskId": "CFG-001",
-    "title": "Publish and qualify the central reservation/event readiness candidate, then continue remaining RMS acceptance",
+    "taskId": "PRIV-005",
+    "title": "Publish and qualify the RMS privacy inventory continuation, then continue independent RMS acceptance",
     "acceptanceNotes": [
-      "Publish the PR #22 branch containing the latest develop history and current checkpoint; do not force-push.",
-      "Mark PR #22 ready and require exact-head engineering and frozen-spec checks to pass before merge.",
-      "Verify merge-tree identity and guarded health-only staging provenance.",
-      "Continue dependency-ready RMS implementation while remote checks run; preserve unknown business values as unset.",
-      "Keep owner/legal, physical iPad, independent security, provider recovery, MFA and production gates separate."
+      "Publish the branch with the latest develop merge and migration inventory update; preserve history and do not force-push.",
+      "Mark PR #23 ready and require exact-head engineering and frozen-spec checks before merge.",
+      "Keep migration 0059 local until the guarded staging workflow; preserve health-only routing and production isolation.",
+      "Continue remaining authorization, configuration, table/order, service, kitchen, fulfillment and financial acceptance while remote checks run.",
+      "Keep owner/legal retention, physical iPad, independent security, provider recovery, MFA and production gates separate."
     ]
   },
   "operatingAuthority": {
@@ -3958,65 +3971,74 @@
     "date": "2026-12-01",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironment": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
-    "sourceDevelopSha": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
-    "sourcePullRequest": 21,
-    "sourcePullRequestHead": "a9ac2eab45c95f5abbf3478224fe924904a9d56f",
-    "sourcePullRequestMerge": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
-    "exactHeadEngineeringRun": 46680074570,
-    "exactHeadFrozenSpecRun": 46680074605,
-    "postMergeStagingRun": 46682693432,
-    "taskRegistryVersion": "0.2.54",
+    "sourceDevelopSha": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "sourcePullRequest": 22,
+    "sourcePullRequestHead": "ba18ff68843ac651a8eb3c763b9d93197a0dbe23",
+    "sourcePullRequestMerge": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "exactHeadEngineeringRun": 46687283132,
+    "exactHeadFrozenSpecRun": 46687283212,
+    "postMergeStagingRun": 46690945219,
+    "taskRegistryVersion": "0.2.55",
     "taskCounts": {
       "total": 98,
       "complete": 72,
       "inProgress": 25,
       "notStarted": 1
     },
-    "activePullRequest": 22,
-    "activePullRequestState": "draft; local branch has latest develop merge and updated checkpoint; publish and exact ready-head qualification pending",
-    "nextDevelopmentTask": "Publish and qualify PR #22 on develop 44e906b7542ae2dac0d9c51258c5b86fd73ca24f; continue independent source-backed RMS implementation while checks run.",
-    "activePullRequestSourceCommit": "a73a6cd5741934581d07663075078f3ee7b5bfa4"
+    "activePullRequest": 23,
+    "activePullRequestState": "draft; migration 0059 exists only on the candidate; latest develop merge and handover are being published; exact ready-head checks pending",
+    "nextDevelopmentTask": "Publish and qualify PR #23; keep migration 0059 off staging until guarded deployment and continue independent RMS acceptance.",
+    "activePullRequestSourceCommit": "df05e4b5ac59763220149f1afcaae0fa602453f9"
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "a9ac2eab45c95f5abbf3478224fe924904a9d56f",
-    "integratedDevelopSha": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
-    "pullRequest": 21,
-    "exactHeadEngineeringRun": 46680074570,
-    "exactHeadFrozenSpecRun": 46680074605,
-    "postMergeStagingRun": 46682693432,
-    "treeIdentity": "develop merge tree 416a4984bb3c016eea193e1c08f274e9505eab07 matches the exact qualified PR #21 candidate tree",
-    "engineering": "passed: 126 unit tests across 45 files; 72 Playwright tests across Chromium, Firefox and WebKit; lint, typecheck, build; synthetic recovery across 58 migrations, 8 R2 objects and 13 hashed backup files; required quality aggregation passed.",
+    "sourceCommit": "ba18ff68843ac651a8eb3c763b9d93197a0dbe23",
+    "integratedDevelopSha": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "pullRequest": 22,
+    "exactHeadEngineeringRun": 46687283132,
+    "exactHeadFrozenSpecRun": 46687283212,
+    "postMergeStagingRun": 46690945219,
+    "treeIdentity": "Develop merge tree 1aaa8e693f691e83ee3c346a4cf979654df57de4 matches the exact qualified PR #22 candidate tree.",
+    "engineering": "passed: static/unit, e2e-core, e2e-privacy-settings, e2e-restaurant-day and the required quality aggregator; frozen-spec verification passed.",
     "performance": {
-      "wallSeconds": 528,
-      "runnerMinutesApprox": 16.7,
-      "cache": "not established in current evidence",
+      "wallSeconds": 1035,
+      "runnerMinutesApprox": 25.2,
+      "cache": "warm/cold cache comparison unavailable",
       "quota": "GitHub Actions quota accounting unavailable; no additional billing activated"
     },
-    "staging": "run 46682693432 accepted exact PR qualification provenance, reused Worker nonna and existing staging D1/R2, found no migrations pending through 0058, and passed smoke: /healthz 200 and application routes 404; stable Preview https://staging-nonna.admin-developer4562.workers.dev",
+    "staging": "Run 46690945219 accepted exact PR qualification provenance, reused Worker nonna and existing staging D1/R2, found no migrations pending through 0058, and passed /healthz 200 plus application-route 404 smoke. Stable Preview: https://staging-nonna.admin-developer4562.workers.dev.",
     "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pr": 22,
-    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/22",
-    "state": "draft; local branch includes latest develop merge and current status checkpoint; updated head not yet published",
-    "base": "44e906b7542ae2dac0d9c51258c5b86fd73ca24f",
-    "sourceCommit": "574b9773692c7ddf6d4cbf6e125599a175366f62",
-    "localHead": "a73a6cd5741934581d07663075078f3ee7b5bfa4",
-    "headRef": "feature/CFG-001-central-readiness-continuation",
+    "pr": 23,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/23",
+    "state": "draft; migration 0059 is local to the candidate; merged latest develop and checkpoint documentation are being published; exact ready-head qualification pending",
+    "base": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "sourceCommit": "df05e4b5ac59763220149f1afcaae0fa602453f9",
+    "testCommit": "eb78383540793c26f90db97f109d97eb94874acc",
+    "headRef": "feature/PRIV-005-rms-data-inventory",
     "baseRef": "develop",
-    "qualification": "Earlier published draft head had full qualification jobs skipped; engineering aggregator did not qualify the draft. Frozen-spec run 46681238350 passed for the earlier head. Exact qualification of the current branch head is pending.",
-    "focusedLocal": "Settings E2E passed 1/1 and private-event readiness E2E passed 1/1; npm run typecheck, targeted ESLint and git diff --check passed.",
+    "qualification": "The published draft checks do not qualify the candidate. Require exact-head engineering and frozen-spec checks after marking ready; do not stage migration 0059 before the guarded post-merge workflow.",
+    "focusedLocal": "Fresh synthetic D1 setup through migration 0059; privacy E2E 1/1 and payment-evidence E2E 1/1 passed. TypeScript, targeted ESLint and git diff check passed. Payment evidence test checks the existing 360-day eligibility gate and active legal-hold denial.",
     "migrations": {
       "develop": "0001–0058",
-      "candidate": "none",
+      "candidate": "0059 local-only",
       "remoteApplied": "staging through 0058; production untouched"
     },
     "stagingBoundary": "health-only; application routes return 404.",
     "remainingAcceptance": [
-      "Publish the latest-develop branch and status checkpoint, then mark PR #22 ready.",
-      "Pass exact-head engineering and frozen-spec checks before merge.",
-      "Continue source-backed CMS categories and dependency-ready RMS acceptance.",
-      "Owner/legal privacy, physical iPad, independent security, MFA and production gates remain external."
+      "Publish the latest-develop merge and this task/migration checkpoint, then qualify the exact ready head.",
+      "Complete remaining source-backed privacy request/hold/recovery acceptance without enabling purge or policy activation.",
+      "Owner/legal approval of actual retention policy, physical iPad, independent security, MFA and production gates remain external."
     ]
+  },
+  "parallelCandidateEvidence": {
+    "pr": 24,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/24",
+    "state": "draft; exact-head qualification pending",
+    "base": "5dd1ab185e5dd547ae3f9c824d47b41adb927116",
+    "sourceCommit": "47aab4bc036b27f04247f676ef5691727ec362cc",
+    "headRef": "feature/RMS-role-boundary-regressions",
+    "focusedLocal": "Two focused Chromium E2E tests passed; targeted ESLint and git diff check passed on the source tree. Draft remote checks are not qualification.",
+    "scope": "Receptionist menu/discount/payment-verification denials and manager-only kitchen issue authorization."
   }
 }

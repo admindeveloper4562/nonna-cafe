@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.57
+Document version: 0.2.58
 Updated: 2026-12-01
 
 Application version: 0.1.0 (unreleased)
@@ -9,15 +9,16 @@ Current target: final 0.18.0 engineering candidate; not qualified
 
 ## Repository and integration
 
-- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `44e906b7542ae2dac0d9c51258c5b86fd73ca24f`; PRs #1–#21 are merged. PR #21 head `a9ac2eab45c95f5abbf3478224fe924904a9d56f` and merge tree `416a4984bb3c016eea193e1c08f274e9505eab07` are identical.
-- PR #21 exact engineering run `46680074570` and frozen-spec run `46680074605` passed. It passed 126 unit tests/45 files, 72 Playwright test instances across Chromium, Firefox and WebKit, lint, typecheck, build, quality aggregation, and synthetic recovery over 58 migrations, 8 R2 objects and 13 hashed backup files.
-- Staging run `46682693432` verified provenance, reused Worker `nonna` and existing staging bindings, found no migrations to apply, and passed `/healthz` HTTP 200 plus application-route HTTP 404. Preview: https://staging-nonna.admin-developer4562.workers.dev. Production was untouched.
-- PR #22 is the sole open PR: [CFG-001 central readiness](https://github.com/admindeveloper4562/nonna-cafe/pull/22), currently draft. Its published head `574b9773692c7ddf6d4cbf6e125599a175366f62` predates the local develop merge and documentation checkpoint. The old draft run skipped full jobs; exact current-head qualification is pending.
+- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `5dd1ab185e5dd547ae3f9c824d47b41adb927116`; PRs #1–#22 are merged. PR #22 exact head `ba18ff68843ac651a8eb3c763b9d93197a0dbe23` passed engineering run `46687283132` and frozen-spec run `46687283212`; merge tree `1aaa8e693f691e83ee3c346a4cf979654df57de4` matches the qualified candidate tree.
+- PR #22 passed static/unit, all three isolated E2E groups and the required `quality` aggregator. Staging run `46690945219` verified provenance, reused Worker `nonna` and existing bindings, applied no migrations, and passed `/healthz` HTTP 200 plus application-route HTTP 404. Staging remains through migration 0058. Preview: https://staging-nonna.admin-developer4562.workers.dev. Production was untouched.
+- Draft PR #23 ([PRIV-005](https://github.com/admindeveloper4562/nonna-cafe/pull/23)) adds migration 0059 to classify the RMS privacy inventory. It is synthetic/local only; exact remote qualification and staging migration are pending. Focused privacy and payment-evidence E2E tests each passed 1/1 locally, plus TypeScript, targeted lint and diff checks. Retention policy activation and purge remain disabled pending owner/legal approval.
+- Draft PR #24 ([RMS role-boundary regressions](https://github.com/admindeveloper4562/nonna-cafe/pull/24)) adds denial coverage for manager-only kitchen issues and receptionist finance/menu actions. Two focused Chromium E2E tests passed on its source tree; exact-head remote qualification is pending.
 
-## Current CMS slice
+## Current RMS slices
 
-- PR #22 combines reservation-policy and private-event deposit readiness using their existing revisioned settings and audit sources. It adds no migration or business facts. Focused local settings and private-event E2E tests passed 1/1 each, along with typecheck, targeted ESLint and `git diff --check`. Full remote qualification has not run for the current branch head.
-- Registry 0.2.54 contains 98 tasks: 72 complete, 25 in progress and 1 not started (73.5% complete). AI-001 is complete. RMS-01, CFG-001/002 and operational acceptance remain partial; milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
+- PR #22 combines reservation-policy and private-event deposit readiness using existing revisioned settings and audit sources. It adds no migration or business facts. Exact remote checks and merge-tree identity passed; all RMS milestones remain unqualified.
+- PR #23 adds access and retention classes to the existing privacy inventory for employees, profile photos and payment evidence. Evidence stays private, manual owner disposition is shown, and an active legal hold blocks disposal. Migration 0059 is local to the draft candidate; no real retention period or automatic purge was added.
+- Registry 0.2.55 contains 98 tasks: 72 complete, 25 in progress and 1 not started (73.5% complete). AI-001 is complete. RMS-01, CFG-001/002 and operational acceptance remain partial; milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
 
 ## Cloud and evidence boundaries
 
@@ -28,4 +29,4 @@ Current target: final 0.18.0 engineering candidate; not qualified
 
 ## Exact next task
 
-Publish the current PR #22 branch head with the latest develop history and this checkpoint, mark it ready, and wait for exact-head engineering/frozen-spec checks to pass before merge. While hosted checks run, continue the next independent source-backed RMS acceptance slice; keep all unknown business values unset and the staging Preview health-only.
+Finish the PR #23 evidence and migration checkpoint, publish its latest-develop branch, then require exact-head engineering and frozen-spec checks before merge. Continue independent authorization and RMS acceptance work while hosted checks run; keep unknown business values unset and the staging Preview health-only.
