@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.65
+Document version: 0.2.66
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,13 +33,13 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry 0.2.63 contains 98 task IDs: 75 complete, 22 in progress and 1 not started (76.5% complete). Canonical `develop` is `28fdff0718783c308198ad32a0006f5a90d53d1d`; PRs #1–#28 are integrated. PR #28's exact head passed engineering run `46729700712` and frozen-spec run `46729700723`; merge tree `e22e080ced666c35609d3cac66679920dc7fce91` matches the qualified candidate. Staging run `46731481717` passed the guarded health-only Preview workflow.
+Registry 0.2.64 contains 98 task IDs: 75 complete, 22 in progress and 1 not started (76.5% complete). Canonical `develop` is `04033041eb380aa7ab4d7e8e3872ccf35e33dfc7`; PRs #1–#28 and #32 are integrated. PR #32 exact engineering run `46737620458` and frozen-spec run `46737619878` passed; its merge tree matches the qualified candidate. Staging run `46740986652` passed the guarded health-only Preview workflow.
 
-PR #29 (`feature/KDS-001-partial-readiness`) tests guest-visible `partially_ready` while one food item remains submitted, then `ready` after both finish. Its focused Chromium test passed 1/1 in 46.7s; exact remote qualification is pending. Keep the exact PR head unqualified until ready-candidate engineering and frozen-spec checks pass.
+PR #29 (`feature/KDS-001-partial-readiness`) is the consolidated RMS regression candidate refreshed to current develop. It includes partial kitchen readiness and manager-acknowledged delay, approved-leave access, active dining-session merge rejection, carrier projection privacy and configured priced water. Focused local Chromium tests passed per scenario; exact combined remote qualification is pending. Keep it unqualified until ready-candidate engineering and frozen-spec checks pass.
 
-PR #28 integrated the QR forbidden-state matrix, DINE whole-session order-identity follow-up and configured guest-to-staff service request UI path. Existing combined-table billing, fulfillment and service workflows passed within its full remote E2E groups. Remaining explicit gaps are recorded in `tasks.json`: active-session merge rejection (DINE-001), configured priced-water ordering (SERV-001), and an explicit financial-field privacy assertion for carrier projections (FUL-001). The reserved-table assignment lifecycle remains a TABLE-001 gap; do not infer an unapproved workflow.
+PR #28 integrated the QR forbidden-state matrix, DINE whole-session order-identity follow-up and configured guest-to-staff service request UI path. PR #29 adds focused regressions for active-session merge rejection (DINE-001), configured priced-water ordering (SERV-001), and financial-field exclusion from carrier projections (FUL-001). The reserved-table assignment lifecycle remains a TABLE-001 gap; do not infer an unapproved workflow.
 
-The AI toolkit is already integrated through PR #17 and its exact checks/staging evidence; the remote `chore/ai-development-toolkit` commit is an ancestor of `develop`. The optimized CI uses independent isolated E2E groups, a stable `quality` aggregator and exact candidate provenance. Current PR #28 wall time was 439s with approximately 17.27 runner-minutes; warm/cold cache comparison and quota accounting are unavailable.
+The AI toolkit is already integrated through PR #17 and its exact checks/staging evidence; the remote `chore/ai-development-toolkit` commit is an ancestor of `develop`. The optimized CI uses independent isolated E2E groups, a stable `quality` aggregator and exact candidate provenance. PR #32 wall time was 971s with approximately 26.18 runner-minutes; warm/cold cache comparison and quota accounting are unavailable.
 
 Existing service-request, private-event, payment-evidence, kitchen, LINE, billing and reconciliation modules are present. RMS-01, CFG-001/CFG-002 and remaining operational, financial and privacy criteria remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
 

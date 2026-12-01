@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.64
+Document version: 0.2.65
 Updated: 2026-12-01
 
 ## 2026-12-01 — PR #23 integrated; ORDER-001 options candidate
@@ -477,3 +477,12 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - CI performance on run `46729700712`: 439s wall time (7m19s), approximately 17.27 runner-minutes. E2E core, privacy/settings and restaurant-day jobs ran concurrently; npm setup was approximately 10–13s/job, browser installation ranged from 24s to 201s/job, Playwright execution ranged from 107s to 293s/job, and synthetic recovery took 46s. For comparison, retained runs `46723308501` and `46725387066` took 429s/~15.1 runner-minutes and 759s/~24.0 runner-minutes respectively. Cache-hit state was not retained for these comparisons, so no cold/warm conclusion is made. GitHub Actions quota accounting was unavailable; no additional billing was activated.
 - Draft PR #29 at `6b18ac8d7e066154f5149e8ca7e9c71b176ec184` adds one focused synthetic kitchen regression: a ready Thai dish with an unstarted Isan dish keeps the guest order `partially_ready`; finishing the second dish changes it to `ready`. Focused Chromium passed 1/1 in 46.7s; targeted ESLint and `git diff --check` passed. The test adds no production code or migration. Exact hosted engineering and frozen-spec qualification is pending.
 - Registry reconciliation: existing DINE shared-bill and order-identity, SERV request lifecycle, and FUL combined-destination/partial-delivery paths are present and covered by integrated tests; they are not described as absent. Remaining explicit gaps are active-session merge rejection, configured priced-water coverage, and carrier financial-field exclusion. KDS remains in progress; PR #29's focused regression does not qualify the entire task.
+
+
+## 2026-12-01 — PR #32 integrated and RMS regression batch refreshed
+
+- PR #32 head `acc30e5b602b2df598d619543e0baa660434a05d` passed exact engineering run `46737620458` and frozen-spec run `46737619878`; its merge `04033041eb380aa7ab4d7e8e3872ccf35e33dfc7` has the same tree as the qualified candidate. Staging run `46740986652` passed exact provenance, deployment and health-only smoke. No application source or migration changed.
+- The engineering run took 971s wall time and approximately 26.18 summed runner-minutes. Jobs completed: candidate validation 5s, static/unit/build 54s, E2E core 953s, privacy/settings 258s, restaurant-day 298s and required `quality` aggregation 3s. Browser cache state and Actions quota accounting were unavailable; no additional billing was activated.
+- PR #24 is integrated, not draft: exact engineering run `46709095934` and frozen-spec run `46709095639` passed, merge `5c17958d963ca967c18571c1660403666ebd3a13` preserved its qualified tree, and staging run `46711224967` passed. BEV-001 remains in progress for broader beverage acceptance.
+- PR #29 is refreshed onto develop `0403304`; combined remote checks are pending. Focused local tests passed: employee approved-leave access 1/1 Chromium (43.0s), kitchen partial readiness plus manager delay acknowledgement 1/1 (45.5s), active-session merge rejection 1/1 (41.4s), carrier financial-field projection 1/1 (53.3s), and configured synthetic priced water 1/1 (43.8s). Targeted ESLint/typecheck/diff checks passed as applicable. Synthetic water uses 3,800 satang only in test fixtures; no real restaurant value is set.
+- Registry remains 98 tasks: 75 complete, 22 in progress and 1 not started. KDS-001, RMS-01, DINE-001, FUL-001 and SERV-001 remain in progress; the focused tests do not qualify their broader acceptance. Migration inventory and staging state remain 0001–0060.
