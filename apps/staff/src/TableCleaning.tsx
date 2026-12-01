@@ -25,11 +25,17 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   const [queueSignal, setQueueSignal] = useState("");
   const isMounted = useRef(false);
   const previousNeedsCleaning = useRef<Set<string> | null>(null);
+  const canReadDining = session.capabilities.includes("dining:read") || session.capabilities.includes("*");
+  const canManageDining = session.capabilities.includes("dining:write") || session.capabilities.includes("*");
+  const canClean = session.capabilities.includes("tables:clean") || session.capabilities.includes("*");
   const canManage = session.capabilities.includes("tables:manage") || session.capabilities.includes("*");
 
   const load = useCallback(async () => {
     try {
-      const [operations, dining] = await Promise.all([getStaffTableOperations(), getStaffDiningSessions()]);
+      const [operations, dining] = await Promise.all([
+        getStaffTableOperations(),
+        canReadDining ? getStaffDiningSessions() : Promise.resolve({ sessions: [] as StaffDiningSessions["sessions"] }),
+      ]);
       if (!isMounted.current) return;
       const pending = operations.tables.filter((table) => table.status === "needs_cleaning");
       const previous = previousNeedsCleaning.current;
@@ -42,7 +48,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
     }
     catch { if (isMounted.current) setError("โหลดสถานะโต๊ะไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
     finally { if (isMounted.current) setLoading(false); }
-  }, []);
+  }, [canReadDining]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -139,7 +145,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         </div></div>}
       </section>)}
     </section>}
-    <section className="staff-table-seating" aria-labelledby="walk-in-title">
+    {canManageDining && <section className="staff-table-seating" aria-labelledby="walk-in-title">
       <h2 id="walk-in-title">จัดที่นั่งลูกค้าเดินเข้า</h2>
       <p>บันทึกเฉพาะจำนวนผู้มาใช้บริการและโต๊ะ ไม่มีข้อมูลติดต่อ</p>
       <form onSubmit={(event) => void openWalkIn(event)}>
@@ -149,8 +155,8 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         </fieldset>
         <button className="staff-button" type="submit" disabled={!availableTables.length || busyId === "session"}>จัดที่นั่งและเปิดเซสชัน</button>
       </form>
-    </section>
-    <section className="staff-active-sessions" aria-labelledby="active-session-title">
+    </section>}
+    {canManageDining && <section className="staff-active-sessions" aria-labelledby="active-session-title">
       <h2 id="active-session-title">เซสชันที่กำลังให้บริการ</h2>
       {sessions.length ? <div className="staff-table-grid">{sessions.map((active) => <article className="staff-table-card" key={active.id}>
         <div className="staff-table-card__heading"><div><p className="staff-eyebrow">SESSION · {active.openedAt}</p><h3>{active.partySize} คน</h3></div><span className="staff-state staff-state--occupied">กำลังใช้บริการ</span></div>
@@ -163,16 +169,16 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         </form>
         <button className="staff-button" type="button" disabled={busyId === active.id} onClick={() => void closeSession(active)}>บันทึกว่าแขกออกแล้ว · ส่งทำความสะอาด</button>
       </article>)}</div> : <p className="staff-empty">ยังไม่มีเซสชันตัวอย่างที่เปิดอยู่</p>}
-    </section>
+    </section>}
     {loading ? <p className="staff-empty" role="status">กำลังโหลดโต๊ะ…</p> : tables.length ? <section className="staff-table-list-section" aria-labelledby="staff-table-list-title">
       <h2 id="staff-table-list-title">รายการโต๊ะและสถานะ</h2>
       <ul className="staff-table-list" aria-label="รายการโต๊ะและการดำเนินการ">
       {tables.map((table) => <li id={"staff-table-record-" + table.id} data-selected={selectedTableId === table.id ? "true" : undefined} key={table.id}><article className="staff-table-card">
         <div className="staff-table-card__heading"><div><p className="staff-eyebrow">{table.zoneName}</p><h3>{table.displayId}</h3></div><span className={"staff-state staff-state--" + table.status}>{tableStatusLabel(table.status)}</span></div>
         <div className="staff-table-card__actions">
-          {table.status === "available" && <button className="staff-button staff-button--quiet" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "needs_cleaning", "table_marked_dirty")}>ระบุว่าต้องทำความสะอาด</button>}
-          {table.status === "needs_cleaning" && <button className="staff-button" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "cleaning", "cleaning_started")}>เริ่มทำความสะอาด</button>}
-          {table.status === "cleaning" && <button className="staff-button" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "available", "cleaning_completed")}>ยืนยันทำความสะอาดเสร็จ</button>}
+          {canClean && table.status === "available" && <button className="staff-button staff-button--quiet" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "needs_cleaning", "table_marked_dirty")}>ระบุว่าต้องทำความสะอาด</button>}
+          {canClean && table.status === "needs_cleaning" && <button className="staff-button" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "cleaning", "cleaning_started")}>เริ่มทำความสะอาด</button>}
+          {canClean && table.status === "cleaning" && <button className="staff-button" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "available", "cleaning_completed")}>ยืนยันทำความสะอาดเสร็จ</button>}
           {canManage && table.status === "available" && <button className="staff-button staff-button--danger" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "unavailable", "temporary_closure")}>ปิดโต๊ะชั่วคราว</button>}
           {canManage && table.status === "unavailable" && <button className="staff-button" type="button" disabled={busyId === table.id} onClick={() => void changeStatus(table.id, table.revision, "available", "reopened")}>เปิดโต๊ะอีกครั้ง</button>}
         </div>

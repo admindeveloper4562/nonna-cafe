@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const require = createRequire(import.meta.url);
 const wrangler = require.resolve("wrangler");
@@ -179,6 +179,67 @@ test("employee PIN setup, cooldown, reset revocation, role and three-session lim
   expect(audit.map((entry) => entry.details_json).join(" ")).not.toContain("246810");
   expect(audit.map((entry) => entry.details_json).join(" ")).not.toContain("000000");
   await employeeContext.close();
+});
+
+test("employee PIN sessions receive only their job capabilities", async ({ page, browser }) => {
+  await page.goto("/admin/");
+  const owner = await login(page, "dev-owner");
+  expect(owner.status).toBe(201);
+  const csrf = owner.body.csrfToken as string;
+  const cases = [
+    {
+      classification: "R" as const,
+      allowed: ["/api/v1/staff/dining-sessions", "/api/v1/staff/beverages/orders", "/api/v1/staff/billing/sessions",
+        "/api/v1/staff/tables/cleaning"],
+      denied: ["/api/v1/staff/kitchen/orders", "/api/v1/staff/fulfillment/orders"],
+    },
+    {
+      classification: "C" as const,
+      allowed: ["/api/v1/staff/kitchen/orders"],
+      denied: ["/api/v1/staff/beverages/orders", "/api/v1/staff/dining-sessions", "/api/v1/staff/billing/sessions",
+        "/api/v1/staff/fulfillment/orders", "/api/v1/staff/tables/cleaning"],
+    },
+    {
+      classification: "S" as const,
+      allowed: ["/api/v1/staff/fulfillment/orders", "/api/v1/staff/tables/cleaning"],
+      denied: ["/api/v1/staff/kitchen/orders", "/api/v1/staff/beverages/orders", "/api/v1/staff/dining-sessions",
+        "/api/v1/staff/billing/sessions"],
+    },
+  ];
+  const contexts: BrowserContext[] = [];
+  try {
+    for (const entry of cases) {
+      const created = await createEmployee(page, csrf, entry.classification,
+        `synthetic.capability.${entry.classification.toLowerCase()}@nonna.test`);
+      expect(created.status).toBe(201);
+      const employee = created.body as { employeeId: string };
+      const employeeContext = await browser.newContext();
+      contexts.push(employeeContext);
+      const employeePage = await employeeContext.newPage();
+      await employeePage.goto("/admin/");
+      expect((await api(employeePage, "/api/v1/auth/employee/setup", {
+        employeeId: employee.employeeId, initialPin: "000000", pin: "246810", pinConfirmation: "246810",
+      })).status).toBe(201);
+      const session = await api(employeePage, "/api/v1/auth/session");
+      expect(session.status).toBe(200);
+      for (const path of entry.allowed) {
+        expect((await api(employeePage, path)).status, `${entry.classification} must access ${path}`).toBe(200);
+      }
+      for (const path of entry.denied) {
+        expect((await api(employeePage, path)).status, `${entry.classification} must not access ${path}`).toBe(403);
+      }
+      const tableWrite = await api(employeePage, "/api/v1/staff/tables/not-a-table/status", {
+        expectedRevision: 1, nextStatus: "needs_cleaning", reasonCode: "table_marked_dirty",
+      }, session.body.csrfToken as string);
+      expect(tableWrite.status, `${entry.classification} table cleaning permission`).toBe(entry.classification === "S" ? 404 : 403);
+      await employeePage.goto("/staff/");
+      const expectedWorkspace = entry.classification === "R" ? "รายการสำรองที่นั่ง"
+        : entry.classification === "C" ? "คิวครัวอาหาร" : "อาหารพร้อมรับและนำส่ง";
+      await expect(employeePage.getByRole("heading", { level: 1, name: expectedWorkspace })).toBeVisible();
+    }
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
 });
 
 test("only the owner can promote an employee role, and promotion revokes old capabilities", async ({ page, browser }) => {
