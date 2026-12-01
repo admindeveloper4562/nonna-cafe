@@ -1,7 +1,9 @@
 # Local and Cloud engineering protocol
 
-Document version: 0.2.9
-Updated: 2026-11-30
+Document version: 0.2.10
+Updated: 2026-12-01
+
+> Historical protocol, superseded by the owner’s 2026-12-01 Cloud-only sprint directive. The local-sole-authority and paused-Cloud instructions below are retained only as historical evidence. Current authority and live state: [STATUS.md](../../STATUS.md) and [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md).
 
 ## Current authority
 

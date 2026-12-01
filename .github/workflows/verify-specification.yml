@@ -1,7 +1,12 @@
 name: Verify frozen NONNA specification v0.1.0
 on:
-  push:
   pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: nonna-specification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

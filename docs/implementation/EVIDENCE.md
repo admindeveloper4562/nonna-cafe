@@ -1,7 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.48
+Document version: 0.2.49
 Updated: 2026-12-01
+
+## 2026-12-01 — CI qualification design and registry reconciliation (local checks only)
+
+- Current remote `develop` is `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`, with PRs #1–#16 merged. The published toolkit branch is `c216c8a4a765259bb22077682d9e5eba1bad7ed8`; the published RMS acceptance batch is `d0410ef4e0c5b31f7e147b614fc54f21bab6660d`, whose push engineering and frozen-spec checks passed. The latter has no PR; migrations 0056–0057 are not integrated or deployed.
+- Source review corrected stale task records: `src/modules/private-events.ts`, `orders.ts`, `service-requests.ts`, and `rms-notifications.ts` and their focused tests already exist in `develop`. EVT-001, ORDER-002, SERV-001, LINE-001, and PRIV-005 are partial/in progress, with remaining acceptance recorded in `tasks.json`. AI-001 is in progress until the toolkit PR qualifies and integrates. Registry 0.2.47 records 98 tasks: 71 complete, 25 in progress, 2 not started.
+- CI changes on `chore/ai-development-toolkit` trigger full engineering qualification for a PR marked ready for review, not ordinary feature pushes or draft PRs. Three independent E2E jobs use isolated hosted runners/ports and the existing serial group boundaries; the core group retains cross-browser coverage and feeds the synthetic D1/R2 recovery drill. The stable `quality`, `verify-baseline`, `staging-preview / qualify`, and `staging-preview / deploy-preview` job contexts are retained. Staging verifies merge parents, exact candidate head/base/tree and successful PR checks, and falls back to full integrated qualification when exact provenance cannot be demonstrated.
+- Local checks performed for this workflow edit: all workflow YAML files parsed with PyYAML; `node --check scripts/run-e2e.mjs`; `git diff --check`; registry JSON validation; and a targeted rejection check confirming an unknown E2E group fails before Playwright launches. No application test suite or build was rerun for the CI/docs change. GitHub Actions has not yet executed this revised workflow, so branch protection compatibility, hosted job timing and staging provenance remain pending remote verification.
+- One old quality job took 10m55s wall time: npm version pin 4s, `npm ci` 12s, browser installation 43s, `npm run check` 585s, and recovery 4s. PR #16 exact head `e11f6bf` ran full quality twice: push run `46455644038` took 16m17s and pull-request run `46455657196` took 9m41s, about 26 runner-minutes before short baseline jobs. The Actions log archive was unavailable for per-group timings. No warm-cache comparison, new wall time, plan quota treatment or cost reduction is claimed yet.
+- No Cloudflare resources, migrations or production deployment were changed in this task. The only remote integration candidate migrations are still 0056–0057 on the unmerged RMS branch.
 
 ## 2026-12-01 — Repository-scoped AI development toolkit
 

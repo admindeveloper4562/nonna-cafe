@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.15
+Document version: 0.1.17
 
 ## Authority and scope
 
@@ -32,14 +32,10 @@ Document version: 0.1.15
 - Do not index `.env*`, `.dev.vars*`, `.local/`, private media, customer records or credentials. Context-mode command execution runs with the task user's access and is not an OS security boundary.
 - Preserve the active application implementation authority recorded below. AI-tool configuration does not change application release, staging or production gates.
 
-## Current implementation authority — LOCAL
+## Current implementation authority — CLOUD
 
-- By the owner's 2026-11-30 direction, LOCAL is the active implementation environment and local Codex is the sole active implementation authority. Codex Cloud is paused as a standby environment; do not assign or begin new Cloud implementation tasks. Preserve NONNA-Development for later use.
-- GitHub `develop` remains the canonical integrated source. Preserve commit history; never force-push. Continue work on focused branches and reviewed pull requests.
-- Keep the current business-profile readiness task bounded to its existing acceptance criteria and hand it off after integration. Do not start a follow-on implementation task as part of this cloud handover.
-- Read [the current handover](docs/handover/CLOUD_TO_LOCAL.md), current checkpoint, task registry and blockers before continuing locally. The historically named [sync protocol](docs/handover/LOCAL_CLOUD_SYNC.md) records the current local authority and prior Cloud provenance.
-## Current implementation handoff — 2026-11-30
-
-PR #10 completed the current CFG-001/CFG-002 profile-readiness slice and merged into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. Its final feature head was 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d; source commits 02a12330b979f6f53469abed7ef8ba9bdb4282c2 and 45219835d19a4894460910ac16707d8f1d614641 add opening-hours completeness and owner-only revision-scoped verification using existing settings/audit storage. PR-head and post-merge engineering/specification checks passed. No migration or actual restaurant fact was added. CFG-001/CFG-002 remain partial; no follow-on application task was started in this handover.
-
-The existing staging Preview remains health-only at https://staging-nonna.admin-developer4562.workers.dev; production was untouched. Read docs/handover/CLOUD_TO_LOCAL.md for the exact next local task, source and test evidence, external blockers, and resume commands. Fetch the latest origin/develop before beginning local implementation.
+- The owner directs this sprint from the owner-managed Codex Cloud environment. Use the selected Cloud workspace and current GitHub integration; do not require a local computer or local credentials.
+- GitHub `develop` is canonical. Check live `develop`, open PRs and branch heads before resuming; stored checkpoint SHAs are historical evidence. Use reviewed feature PRs, preserve history, and never force-push.
+- Keep production prohibited. Preserve the existing single health-only staging Preview and resource bindings; stage only after exact candidate qualification and the guarded workflow.
+- Read `STATUS.md`, `TASKS.md`, `docs/implementation/tasks.json`, `docs/implementation/BLOCKERS.md` and `docs/handover/CODEX_CLOUD.md` before continuing. Update one concise current checkpoint at meaningful integration points.
+- CLOUD-001 remains open for publisher-only confirmation of the published setup/start fields and private visibility; this does not block synthetic implementation.

@@ -1,35 +1,258 @@
 name: NONNA engineering checks
 
 on:
-  push:
   pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    inputs:
+      integrated_fallback:
+        description: Run a full requalification for an integrated develop commit
+        required: true
+        type: boolean
+      fallback_reason:
+        description: Why an integrated develop commit needs a full requalification
+        required: true
+        type: string
 
 permissions:
   contents: read
+  pull-requests: read
+
+concurrency:
+  group: nonna-engineering-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
-  quality:
+  candidate:
+    runs-on: ubuntu-latest
+    outputs:
+      run_full: ${{ steps.gate.outputs.run_full }}
+      mode: ${{ steps.gate.outputs.mode }}
+      candidate_sha: ${{ steps.gate.outputs.candidate_sha }}
+      test_sha: ${{ steps.gate.outputs.test_sha }}
+      base_sha: ${{ steps.gate.outputs.base_sha }}
+      test_tree: ${{ steps.gate.outputs.test_tree }}
+      pull_request_number: ${{ steps.gate.outputs.pull_request_number }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - id: gate
+        name: Validate the full-qualification candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          INTEGRATED_FALLBACK: ${{ inputs.integrated_fallback }}
+          FALLBACK_REASON: ${{ inputs.fallback_reason }}
+        run: |
+          if [[ "$INTEGRATED_FALLBACK" == "true" ]]; then
+            [[ "$GITHUB_REF" == "refs/heads/develop" ]]
+            candidate_sha="$GITHUB_SHA"
+            base_sha="integrated"
+            pr_number=none
+            mode=integrated-fallback
+            test_sha="$GITHUB_SHA"
+          else
+            case "$EVENT_NAME" in
+            pull_request)
+              if [[ "$PR_DRAFT" == "true" ]]; then
+                echo "run_full=false" >> "$GITHUB_OUTPUT"
+                echo "mode=draft" >> "$GITHUB_OUTPUT"
+                echo "Draft pull requests are not fully qualified. Mark this candidate ready for review to run the full checks."
+                exit 0
+              fi
+              [[ "$PR_BASE_REF" == "develop" && -n "$PR_HEAD_SHA" && -n "$PR_BASE_SHA" ]]
+              candidate_sha="$PR_HEAD_SHA"
+              base_sha="$PR_BASE_SHA"
+              pr_number="$PR_NUMBER"
+              mode=pull-request
+              test_sha="$GITHUB_SHA"
+              ;;
+            *)
+              echo "Unsupported qualification event: $EVENT_NAME" >&2
+              exit 1
+              ;;
+            esac
+          fi
+          test_tree="$(git rev-parse "${test_sha}^{tree}")"
+          echo "run_full=true" >> "$GITHUB_OUTPUT"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "candidate_sha=$candidate_sha" >> "$GITHUB_OUTPUT"
+          echo "test_sha=$test_sha" >> "$GITHUB_OUTPUT"
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          echo "test_tree=$test_tree" >> "$GITHUB_OUTPUT"
+          echo "pull_request_number=$pr_number" >> "$GITHUB_OUTPUT"
+
+  static-and-unit:
+    needs: candidate
+    if: needs.candidate.outputs.run_full == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.candidate.outputs.test_sha }}
+          persist-credentials: false
+      - name: Verify qualification commit
+        env:
+          NONNA_QUALIFICATION_SHA: ${{ needs.candidate.outputs.test_sha }}
+        run: test "$(git rev-parse HEAD)" = "$NONNA_QUALIFICATION_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm install --global npm@11.19.1
+      - name: Use the pinned npm version
+        run: if [[ "$(npm --version)" != "11.19.1" ]]; then npm install --global npm@11.19.1; fi
       - run: npm ci
       - run: npm audit --audit-level=high
+      - run: npm run verify:specifications -- --version 0.2.0
+      - run: npm run validate:release-manifest
+      - run: npm run media:manifest:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e-core:
+    needs: candidate
+    if: needs.candidate.outputs.run_full == 'true'
+    runs-on: ubuntu-latest
+    env:
+      NONNA_E2E_GROUPS: core
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.candidate.outputs.test_sha }}
+          persist-credentials: false
+      - name: Verify qualification commit
+        env:
+          NONNA_QUALIFICATION_SHA: ${{ needs.candidate.outputs.test_sha }}
+        run: test "$(git rev-parse HEAD)" = "$NONNA_QUALIFICATION_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Use the pinned npm version
+        run: if [[ "$(npm --version)" != "11.19.1" ]]; then npm install --global npm@11.19.1; fi
+      - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run check
+      - run: npm run test:e2e
       - run: npm run ops:recovery:verify
 
-  staging-preview:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    needs: quality
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/staging-preview.yml
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  e2e-privacy-settings:
+    needs: candidate
+    if: needs.candidate.outputs.run_full == 'true'
+    runs-on: ubuntu-latest
+    env:
+      NONNA_E2E_GROUPS: privacy,settings
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.candidate.outputs.test_sha }}
+          persist-credentials: false
+      - name: Verify qualification commit
+        env:
+          NONNA_QUALIFICATION_SHA: ${{ needs.candidate.outputs.test_sha }}
+        run: test "$(git rev-parse HEAD)" = "$NONNA_QUALIFICATION_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Use the pinned npm version
+        run: if [[ "$(npm --version)" != "11.19.1" ]]; then npm install --global npm@11.19.1; fi
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  e2e-restaurant-day:
+    needs: candidate
+    if: needs.candidate.outputs.run_full == 'true'
+    runs-on: ubuntu-latest
+    env:
+      NONNA_E2E_GROUPS: reservation-operations,reservations,restaurant-day,service-days,homepage-a11y
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.candidate.outputs.test_sha }}
+          persist-credentials: false
+      - name: Verify qualification commit
+        env:
+          NONNA_QUALIFICATION_SHA: ${{ needs.candidate.outputs.test_sha }}
+        run: test "$(git rev-parse HEAD)" = "$NONNA_QUALIFICATION_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Use the pinned npm version
+        run: if [[ "$(npm --version)" != "11.19.1" ]]; then npm install --global npm@11.19.1; fi
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  quality:
+    if: always()
+    needs: [candidate, static-and-unit, e2e-core, e2e-privacy-settings, e2e-restaurant-day]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject an unqualified candidate
+        if: needs.candidate.outputs.run_full != 'true'
+        run: |
+          echo "Full qualification did not run for this draft or invalid candidate; the required quality check remains failed."
+          exit 1
+      - name: Require every engineering check
+        if: needs.candidate.outputs.run_full == 'true'
+        env:
+          STATIC_RESULT: ${{ needs.static-and-unit.result }}
+          CORE_RESULT: ${{ needs.e2e-core.result }}
+          PRIVACY_RESULT: ${{ needs.e2e-privacy-settings.result }}
+          OPERATIONS_RESULT: ${{ needs.e2e-restaurant-day.result }}
+        run: |
+          for result in "$STATIC_RESULT" "$CORE_RESULT" "$PRIVACY_RESULT" "$OPERATIONS_RESULT"; do
+            if [[ "$result" != "success" ]]; then
+              echo "Required qualification job did not pass: $result" >&2
+              exit 1
+            fi
+          done
+      - name: Record exact qualified candidate
+        if: needs.candidate.outputs.run_full == 'true'
+        env:
+          MODE: ${{ needs.candidate.outputs.mode }}
+          CANDIDATE_SHA: ${{ needs.candidate.outputs.candidate_sha }}
+          TEST_SHA: ${{ needs.candidate.outputs.test_sha }}
+          BASE_SHA: ${{ needs.candidate.outputs.base_sha }}
+          TEST_TREE: ${{ needs.candidate.outputs.test_tree }}
+          PR_NUMBER: ${{ needs.candidate.outputs.pull_request_number }}
+          FALLBACK_REASON: ${{ inputs.fallback_reason }}
+        run: |
+          jq -n \
+            --arg mode "$MODE" \
+            --arg candidate_head "$CANDIDATE_SHA" \
+            --arg candidate_base "$BASE_SHA" \
+            --arg tested_sha "$TEST_SHA" \
+            --arg tested_tree "$TEST_TREE" \
+            --arg pull_request "$PR_NUMBER" \
+            '{schemaVersion: 1, mode: $mode, candidateHead: $candidate_head, candidateBase: $candidate_base, testedSha: $tested_sha, testedTree: $tested_tree, pullRequest: $pull_request}' \
+            > qualification.json
+          {
+            echo "### NONNA engineering qualification passed"
+            printf 'Mode: `%s`\n\n' "$MODE"
+            if [[ -n "${FALLBACK_REASON:-}" ]]; then printf 'Integrated fallback reason: %s\n\n' "$FALLBACK_REASON"; fi
+            printf 'Pull request: `%s`\n\n' "$PR_NUMBER"
+            printf 'Candidate head: `%s`\n\n' "$CANDIDATE_SHA"
+            printf 'Candidate base: `%s`\n\n' "$BASE_SHA"
+            printf 'Tested merge/integration commit: `%s`\n\n' "$TEST_SHA"
+            printf 'Qualified tree: `%s`\n' "$TEST_TREE"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain exact PR qualification provenance
+        if: needs.candidate.outputs.mode == 'pull-request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: candidate-qualification
+          path: qualification.json
+          if-no-files-found: error
+          retention-days: 30

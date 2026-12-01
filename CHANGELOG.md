@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.46
+Document version: 0.2.47
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Cloud toolkit integration and qualification strategy — 2026-12-01
+
+- Reconciled the task register against current source: service requests, manager order correction, private events/preorders, the synthetic LINE outbox and other RMS paths already exist and remain partial acceptance work. AI-001 is implementation-complete on its dedicated branch but stays in progress until hosted checks pass and it is integrated.
+- Prepared a pull-request-only full engineering workflow with three isolated concurrent E2E groups, a stable `quality` aggregator, exact candidate provenance, and an integrated-commit fallback before staging. The stable `verify-baseline` check remains on PRs; redundant post-merge and ordinary feature-push full checks are removed. Hosted verification and new timing evidence are pending the PR.
+- A prior old quality job took 10m55s wall time: npm pin 4s, `npm ci` 12s, browser setup 43s, `npm run check` 585s, recovery 4s. On identical PR #16 head `e11f6bf`, push quality run `46455644038` took 16m17s and pull-request quality `46455657196` took 9m41s: approximately 26 runner-minutes for duplicate full qualification, plus short baseline jobs. Per-group old timings and cold/warm comparisons are unavailable; no optimized duration or billing claim is made.
+- `develop` remains `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`, with migrations 0001–0055. Published acceptance branch `feature/RMS-acceptance-gap-batch` is not integrated; migrations 0056–0057 have not been applied remotely. No staging or production resources were modified in this sprint.
 
 ### Local RMS billing and operations slices — 2026-11-30
 

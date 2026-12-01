@@ -1,0 +1,22 @@
+name: NONNA staging Preview trigger
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: nonna-staging-preview
+  cancel-in-progress: false
+
+jobs:
+  staging-preview:
+    uses: ./.github/workflows/staging-preview.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
