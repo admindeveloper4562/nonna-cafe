@@ -1,15 +1,14 @@
 # Changelog
 
-Document version: 0.2.53
+Document version: 0.2.54
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### PR #19 integration and central CMS readiness follow-up — 2026-12-01
+### PR #20 integration and employee capability follow-up — 2026-12-01
 
-- PR #19 exact head `ab35563eebaa5e3eceeb43c6ab9b071d396df8ab` passed engineering `46661005778` (attempt 2) and frozen-spec `46661005284`; it merged at `fd50fd3c7f5a7f3bcf171941cf827d87203131c8` with an identical tree. Staging run `46663611901` passed exact provenance and health 200/application-route 404 smoke; migrations remain through 0058 and production was untouched.
-- PR #19 includes audited employee lifecycle/revocation, iPad landscape coverage, exact transfer-reference matching, atomic bill guards, and restored persisted deposit-policy display. The first operations attempt failed before tests because the Ubuntu font packages timed out; only failed jobs were rerun and the exact required-check aggregator passed.
-- CFG-001/CFG-002 code source `db6abb7eb5a7ea342651591df2d192fa352507b1` connects billing readiness to persisted owner-approved payment methods, with explicit limits in the iPad CMS. Focused Chromium settings E2E, full TypeScript check and targeted ESLint passed. It adds no migration; exact remote qualification is pending.
-- The first ready-head engineering run `46666300697` found an order-dependent expected payment-readiness label after a preceding test had published synthetic cash settings; core and restaurant-day browser setup also hit Ubuntu font download timeouts before test execution. Static/unit and frozen-spec checks passed. Correction `214560a254897a2d0c66ac24d5d7e9dd87418dfc` now derives the expected label from the persisted baseline; the complete isolated settings group passed locally (4/4), with exact remote requalification pending.
+- PR #20 head `7ef6dc0ab70b766eb1833ee77f5d8a3f1d01bb78` passed engineering run `46670933969` and frozen-spec run `46670934426`; merge `8e7d602fea6e82c74a6929f827a23bf6653d2560` has the same tree. Engineering ran 126 unit tests across 45 files and 71 Playwright tests across Chromium/Firefox/WebKit, plus lint, typecheck, build and synthetic recovery across 58 migrations. It took 7m56s wall time and about 15.9 runner-minutes with a warm npm cache.
+- Staging run `46672678425` qualified that exact merge, reused Worker `nonna` and existing bindings, found no migrations to apply, and passed the health-only Preview smoke (`/healthz` 200; application routes 404). Preview remains `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
+- PR #21 draft code commits `db8fe64704de0204cc9775bc9970cdd82f47d74f` and `5cd5c2356fca03f20f6086444895e8c159d8ae5c` remove generic staff permissions from employee PIN sessions while retaining reception's accepted cleaning actions and separating cook/carrier capabilities. Focused Chromium E2E 1/1, typecheck, targeted ESLint and diff check passed. Its draft qualification was rejected by the candidate gate (`46672183369`); full jobs were skipped and frozen-spec run `46672183496` passed. Exact ready-head qualification remains pending.
 - Registry remains 98 tasks: 72 complete, 25 in progress, 1 not started. RMS milestones and application 0.1.0 remain unqualified/unreleased.
 
 ### PR #17 integration, optimized CI, and RMS photo slice — 2026-12-01

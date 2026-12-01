@@ -1,7 +1,14 @@
 # Verification evidence
 
-Document version: 0.2.54
+Document version: 0.2.55
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #20 integration and PR #21 employee capability candidate
+
+- PR #20 exact head `7ef6dc0ab70b766eb1833ee77f5d8a3f1d01bb78` passed engineering run `46670933969` and frozen-spec run `46670934426`. Its merge `8e7d602fea6e82c74a6929f827a23bf6653d2560` has the same tree (`ae90d72985148c394651d7b66331e68dbb4e9d5c`) as the qualified candidate. Engineering passed 126 unit tests across 45 files, 71 Playwright tests across Chromium/Firefox/WebKit, lint, typecheck, build and synthetic recovery across 58 migrations.
+- Engineering elapsed 476 seconds (7m56s) and used approximately 15.9 runner-minutes, with a warm npm cache. GitHub Actions quota accounting was unavailable; no additional billing was activated.
+- Staging run `46672678425` accepted exact qualification provenance, reused Worker `nonna` and existing staging resources, found no pending migrations, and passed health-only Preview smoke: `/healthz` returned HTTP 200 and application routes HTTP 404. Migrations remain through 0058. Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched.
+- PR #21 draft branch `feature/EMP-identity-authorization-develop` is being synchronized with develop `8e7d602fea6e82c74a6929f827a23bf6653d2560`. Its code source `5cd5c2356fca03f20f6086444895e8c159d8ae5c` restricts employee PIN capabilities by classification while preserving reception table-cleaning access and cook/carrier boundaries. Focused Chromium E2E passed 1/1; typecheck, targeted ESLint and diff check passed. Draft engineering run `46672183369` correctly failed closed as unqualified and skipped full checks; frozen-spec run `46672183496` passed. Exact ready-head qualification remains pending.
 
 ## 2026-12-01 — PR #19 integration and PR #20 CMS readiness candidate
 

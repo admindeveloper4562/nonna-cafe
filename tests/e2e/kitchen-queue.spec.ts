@@ -78,8 +78,7 @@ test("food orders move through the authorized kitchen queue with an audited revi
   const staffLogin = await createSession(page, "dev-cook");
   expect(staffLogin.status).toBe(201);
   await page.goto("/staff/");
-  await expect(page.getByRole("heading", { name: "รายการสำรองที่นั่ง" })).toBeVisible();
-  await page.getByRole("button", { name: "คิวครัวอาหาร" }).click();
+  await expect(page.getByRole("heading", { name: "คิวครัวอาหาร" })).toBeVisible();
   const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
   await expect(food).toBeVisible();
   await food.getByRole("button", { name: "รับรายการ" }).click();
@@ -150,6 +149,7 @@ test("food orders move through the authorized kitchen queue with an audited revi
   expect(receptionistCapabilities).toContain("billing:read");
   expect(receptionistCapabilities).toContain("billing:request");
   expect(receptionistCapabilities).toContain("payments:submit");
+  expect(receptionistCapabilities).toContain("vouchers:redeem");
   expect(receptionistCapabilities).not.toContain("billing:write");
   const menuWrite = await page.evaluate(async (csrf) => (await fetch("/api/v1/admin/menu/items", {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: "{}",

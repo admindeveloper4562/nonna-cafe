@@ -19,6 +19,13 @@ export type Actor = {
 };
 
 export const authApi = new Hono<RequestEnvironment>();
+const employeeCapabilities = {
+  C: ["kitchen:read", "kitchen:write"],
+  R: ["menu:read", "reservations:read", "reservations:write", "tables:read", "tables:clean", "dining:read", "dining:write",
+    "beverage:read", "beverage:write", "billing:read", "billing:request", "billing:reopen",
+    "payments:submit", "payments:evidence:upload", "service-requests:read", "service-requests:write", "vouchers:redeem"],
+  S: ["tables:read", "tables:clean", "fulfillment:read", "fulfillment:write"],
+} as const;
 const accountInput = z.object({ userId: z.string().min(1).max(80) });
 const cookieName = "nonna_session";
 const sessionSeconds = 12 * 60 * 60;
@@ -178,17 +185,16 @@ export async function sessionProfile(db: D1Database, account: Actor["user"], csr
 }
 
 async function sessionCapabilities(db: D1Database, account: Actor["user"]) {
-  const result = await db.prepare("SELECT capability FROM role_permissions WHERE role = ? ORDER BY capability").bind(account.role).all<{ capability: string }>();
-  if (account.role !== "staff") return result.results.map(({ capability }) => capability);
+  if (account.role !== "staff") {
+    const result = await db.prepare("SELECT capability FROM role_permissions WHERE role = ? ORDER BY capability").bind(account.role).all<{ capability: string }>();
+    return result.results.map(({ capability }) => capability);
+  }
   const employee = await db.prepare(`SELECT classification FROM employee_records
     WHERE user_id = ? AND employment_status NOT IN ('resigned', 'suspended') LIMIT 1`)
     .bind(account.id).first<{ classification: "S" | "R" | "C" }>();
-  const operationalCapabilities = {
-    C: ["kitchen:read", "kitchen:write"],
-    R: ["beverage:read", "beverage:write", "tables:clean", "billing:read", "billing:request", "billing:reopen", "payments:submit", "payments:evidence:upload", "service-requests:read", "service-requests:write"],
-    S: ["fulfillment:read", "fulfillment:write", "tables:clean"],
-  } as const;
-  return [...new Set([...result.results.map(({ capability }) => capability), ...(employee ? operationalCapabilities[employee.classification] : [])])];
+  if (employee) return [...employeeCapabilities[employee.classification]];
+  const result = await db.prepare("SELECT capability FROM role_permissions WHERE role = ? ORDER BY capability").bind(account.role).all<{ capability: string }>();
+  return result.results.map(({ capability }) => capability);
 }
 
 export function randomToken() {

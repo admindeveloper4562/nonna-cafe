@@ -282,7 +282,7 @@ zoneLayoutApi.post("/staff/dining-sessions/:id/close", async (context) => {
 });
 
 zoneLayoutApi.get("/staff/tables/cleaning", async (context) => {
-  const access = await authorize(context, "tables:clean");
+  const access = await authorize(context, ["tables:read", "tables:clean", "tables:manage"]);
   if (access instanceof Response) return access;
   const includeUnavailable = hasCapability(access.actor, "tables:manage");
   const result = await access.db.prepare(`SELECT table_row.id, table_row.zone_id AS zoneId, zones.name_th AS zoneName, table_row.display_id AS displayId,
@@ -479,11 +479,16 @@ zoneLayoutApi.patch("/admin/table-compatibility/:id", async (context) => {
   return context.json({ id, revision: input.expectedRevision + 1, active: input.active });
 });
 
-async function authorize(context: RequestContext, capability: "zones:read" | "zones:write" | "tables:clean" | "dining:read" | "dining:write", mutation = false) {
+type ZoneCapability = "zones:read" | "zones:write" | "tables:read" | "tables:clean" | "tables:manage" | "dining:read" | "dining:write";
+
+async function authorize(context: RequestContext, capability: ZoneCapability | readonly ZoneCapability[], mutation = false) {
   if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   const actor = await getActor(context);
   if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to use local restaurant operations.", 401);
-  if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot use these restaurant operations.", 403);
+  const allowed = typeof capability === "string"
+    ? hasCapability(actor, capability)
+    : capability.some((required) => hasCapability(actor, required));
+  if (!allowed) return apiFailure(context, "FORBIDDEN", "This account cannot use these restaurant operations.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return { db: context.env.DB, actor };
 }
