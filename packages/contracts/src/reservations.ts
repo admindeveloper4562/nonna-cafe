@@ -68,6 +68,22 @@ export const ReservationArrivalOptionsSchema = z.object({
   partySize: z.number().int().positive(),
   tables: z.array(z.object({ id: z.string().min(1), displayId: z.string().min(1), capacity: z.number().int().positive() })).max(500),
   compatiblePairs: z.array(z.object({ firstTableId: z.string().min(1), secondTableId: z.string().min(1) })).max(2000),
+  assignedTableIds: z.array(z.string().min(1)).max(10),
+});
+
+export const ReservationTableAssignmentInputSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  tableIds: z.array(z.string().min(1).max(80)).min(1).max(10),
+}).strict().superRefine((value, context) => {
+  if (new Set(value.tableIds).size !== value.tableIds.length) {
+    context.addIssue({ code: "custom", path: ["tableIds"], message: "Choose each table once." });
+  }
+});
+
+export const ReservationTableAssignmentResultSchema = z.object({
+  id: z.string().uuid(),
+  revision: z.number().int().positive(),
+  tableIds: z.array(z.string().min(1)).max(10),
 });
 
 export const ReservationStaffListSchema = z.object({

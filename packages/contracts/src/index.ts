@@ -249,6 +249,8 @@ export {
   ReservationStaffListSchema,
   ReservationStaffRecordSchema,
   ReservationArrivalOptionsSchema,
+  ReservationTableAssignmentInputSchema,
+  ReservationTableAssignmentResultSchema,
   ReservationTransitionInputSchema,
   ReservationMutationSchema,
   ReservationPolicySchema,

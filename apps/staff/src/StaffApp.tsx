@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AdminSession, DevelopmentAccount, ReservationArrivalOptions, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
 import { createDevelopmentSession, endAdminSession, getAdminSession, getDevelopmentAccounts } from "../../../src/client/admin-api";
-import { getReservationArrivalOptions, getStaffReservation, getStaffReservations, updateStaffReservation } from "../../../src/client/staff-reservation-api";
+import { assignStaffReservationTables, getReservationArrivalOptions, getStaffReservation, getStaffReservations, updateStaffReservation } from "../../../src/client/staff-reservation-api";
 import { VoucherRedemption } from "./VoucherRedemption";
 import { KitchenDisplay } from "./KitchenDisplay";
 import { TableCleaning } from "./TableCleaning";
@@ -96,7 +96,7 @@ export function StaffApp() {
     if (!arrivalDetailId || arrivalDetailStatus !== "confirmed") return;
     let active = true;
     void getReservationArrivalOptions(arrivalDetailId).then((options) => {
-      if (active) { setArrivalOptions({ ...options, reservationId: arrivalDetailId }); setArrivalTableIds([]); setArrivalOptionsError(""); }
+      if (active) { setArrivalOptions({ ...options, reservationId: arrivalDetailId }); setArrivalTableIds(options.assignedTableIds); setArrivalOptionsError(""); }
     }).catch(() => {
       if (active) setArrivalOptionsError("โหลดโต๊ะว่างสำหรับรายการนี้ไม่ได้");
     });
@@ -115,6 +115,9 @@ export function StaffApp() {
   const arrivalPairs = new Set((currentArrivalOptions?.compatiblePairs ?? []).map(({ firstTableId, secondTableId }) => [firstTableId, secondTableId].sort().join("\0")));
   const arrivalCompatible = selectedArrivalTables.every((table, index) => selectedArrivalTables.slice(index + 1).every((other) => arrivalPairs.has([table.id, other.id].sort().join("\0"))));
   const canSeatArrival = Boolean(currentArrivalOptions && selectedArrivalTables.length && arrivalCapacity >= currentArrivalOptions.partySize && arrivalCompatible);
+  const assignedTablesMatchSelection = Boolean(!currentArrivalOptions?.assignedTableIds.length ||
+    (currentArrivalOptions.assignedTableIds.length === arrivalTableIds.length && currentArrivalOptions.assignedTableIds.every((id) => arrivalTableIds.includes(id))));
+  const canArrive = canSeatArrival && assignedTablesMatchSelection;
   const counts = {
     pending: items.filter((item) => item.status === "pending").length,
     confirmed: items.filter((item) => item.status === "confirmed").length,
@@ -141,7 +144,7 @@ export function StaffApp() {
 
   async function act(action: "confirm" | "decline" | "cancel" | "arrived" | "no_show") {
     if (!session || !detail) return;
-    if (action === "arrived" && !canSeatArrival) {
+    if (action === "arrived" && !canArrive) {
       setError("เลือกโต๊ะว่างที่เข้ากันและมีที่นั่งเพียงพอก่อนบันทึกแขกมาถึง");
       return;
     }
@@ -164,6 +167,29 @@ export function StaffApp() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveTableAssignment() {
+    if (!session || !detail || !canSeatArrival) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await assignStaffReservationTables(detail.id, {
+        expectedRevision: detail.revision,
+        tableIds: arrivalTableIds,
+      }, session.csrfToken);
+      const [freshDetail, options] = await Promise.all([
+        getStaffReservation(detail.id),
+        getReservationArrivalOptions(detail.id),
+      ]);
+      setDetail(freshDetail);
+      setArrivalOptions({ ...options, reservationId: detail.id });
+      setArrivalTableIds(options.assignedTableIds);
+      setNotice(`กันโต๊ะไว้แล้ว · revision ${result.revision}`);
+      await load();
+    } catch {
+      setError("จัดโต๊ะไม่ได้ โต๊ะอาจถูกจองหรือข้อมูลเปลี่ยนแล้ว กรุณาโหลดรายการใหม่");
+      await load();
+    } finally { setBusy(false); }
   }
 
   if (loading && !session && !accounts.length) return <main className="staff-loading" role="status">กำลังตรวจสอบบัญชี…</main>;
@@ -235,14 +261,15 @@ export function StaffApp() {
             <dl><div><dt>วันและเวลา</dt><dd>{detail.businessDate} · {detail.requestedTimeLocal}</dd></div><div><dt>จำนวน</dt><dd>{detail.partySize} คน</dd></div><div><dt>ผู้ติดต่อ</dt><dd>{detail.guestName}</dd></div><div><dt>ช่องทาง</dt><dd>{detail.contactType}: <a href={detail.contactType === "phone" ? `tel:${detail.contactValue}` : `mailto:${detail.contactValue}`}>{detail.contactValue}</a></dd></div><div><dt>คำขอเพิ่มเติม</dt><dd>{detail.specialRequest || "ไม่มี"}</dd></div><div><dt>ที่นั่ง</dt><dd>{detail.zoneNameTh ?? "ยังไม่จัดโซน"}</dd></div></dl>
             {canWrite && detail.status === "pending" && <div className="staff-actions"><label>โซนจำลอง<select value={zoneId} onChange={(event) => setZoneId(event.target.value)}><option value="zone-test-a">โซนตัวอย่าง A · 4 คน</option><option value="zone-test-b">โซนตัวอย่าง B · 6 คน</option></select></label><button className="staff-button" disabled={busy} onClick={() => void act("confirm")}>ยืนยันและจัดที่นั่ง</button><button className="staff-button staff-button--quiet" disabled={busy} onClick={() => void act("decline")}>ปฏิเสธคำขอ</button></div>}
             {canWrite && detail.status === "confirmed" && <div className="staff-actions">
-              <fieldset className="staff-arrival-tables"><legend>เลือกโต๊ะว่าง · โซน {detail.zoneNameTh ?? "ที่จองไว้"}</legend>
+              <fieldset className="staff-arrival-tables"><legend>โต๊ะว่างหรือโต๊ะที่จัดไว้ · โซน {detail.zoneNameTh ?? "ที่จองไว้"}</legend>
                 {arrivalOptionsError ? <p role="alert">{arrivalOptionsError}</p> : currentArrivalOptions?.tables.length ? currentArrivalOptions.tables.map((table) => <label key={table.id}>
                   <input type="checkbox" checked={arrivalTableIds.includes(table.id)} onChange={(event) => setArrivalTableIds((ids) => event.target.checked ? [...ids, table.id] : ids.filter((id) => id !== table.id))} />
                   {table.displayId} · {table.capacity} ที่นั่ง
                 </label>) : <p>{currentArrivalOptions ? "ไม่มีโต๊ะว่างในโซนที่จอง" : "กำลังโหลดโต๊ะว่าง…"}</p>}
-                {currentArrivalOptions && <p aria-live="polite">เลือก {selectedArrivalTables.length} โต๊ะ · {arrivalCapacity}/{currentArrivalOptions.partySize} ที่นั่ง{!arrivalCompatible && selectedArrivalTables.length > 1 ? " · โต๊ะที่เลือกยังเข้ากันไม่ได้" : ""}</p>}
+                {currentArrivalOptions && <p aria-live="polite">เลือก {selectedArrivalTables.length} โต๊ะ · {arrivalCapacity}/{currentArrivalOptions.partySize} ที่นั่ง{!arrivalCompatible && selectedArrivalTables.length > 1 ? " · โต๊ะที่เลือกยังเข้ากันไม่ได้" : ""}{currentArrivalOptions.assignedTableIds.length ? ` · โต๊ะถูกกันไว้แล้ว${assignedTablesMatchSelection ? "" : " · บันทึกการปรับโต๊ะก่อนแขกมาถึง"}` : " · กันโต๊ะล่วงหน้าหรือเลือกตอนแขกมาถึง"}</p>}
               </fieldset>
-              <button className="staff-button" disabled={busy || !canSeatArrival} onClick={() => void act("arrived")}>บันทึกแขกมาถึงและจัดโต๊ะ</button>
+              <button className="staff-button staff-button--quiet" disabled={busy || !canSeatArrival} onClick={() => void saveTableAssignment()}>{currentArrivalOptions?.assignedTableIds.length ? "ปรับโต๊ะที่กันไว้" : "กันโต๊ะไว้สำหรับการจอง"}</button>
+              <button className="staff-button" disabled={busy || !canArrive} onClick={() => void act("arrived")}>บันทึกแขกมาถึงและจัดโต๊ะ</button>
               <button className="staff-button staff-button--quiet" disabled={busy} onClick={() => void act("cancel")}>ยกเลิก</button>
               <button className="staff-button staff-button--danger" disabled={busy} onClick={() => void act("no_show")}>บันทึกไม่มาตามนัด</button>
             </div>}

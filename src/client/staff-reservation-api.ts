@@ -9,6 +9,8 @@ import {
   ReservationStaffRecordSchema,
   ReservationArrivalOptionsSchema,
   ReservationTransitionInputSchema,
+  ReservationTableAssignmentInputSchema,
+  ReservationTableAssignmentResultSchema,
   ReservationPolicyEditInputSchema,
   ReservationSettingsWorkflowInputSchema,
   type ReservationStaffRecord,
@@ -37,6 +39,15 @@ export function updateStaffReservation(id: string, body: unknown, csrfToken: str
   const input = ReservationTransitionInputSchema.parse(body);
   return request(`/api/v1/staff/reservations/${encodeURIComponent(id)}/status`, ReservationMutationSchema, {
     method: "PATCH",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+    body: JSON.stringify(input),
+  });
+}
+
+export function assignStaffReservationTables(id: string, body: unknown, csrfToken: string) {
+  const input = ReservationTableAssignmentInputSchema.parse(body);
+  return request(`/api/v1/staff/reservations/${encodeURIComponent(id)}/tables`, ReservationTableAssignmentResultSchema, {
+    method: "POST",
     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
     body: JSON.stringify(input),
   });
