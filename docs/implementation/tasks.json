@@ -2933,14 +2933,15 @@
         "The repository Ponytail skill matches the MIT-licensed official source at signed commit ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 (Git blob d64edd32265ba21cbf5270158f04e97d96925f27); no Ponytail hooks were copied.",
         "The documented Cloud setup and WebKit library workaround passed without system package installation. npm run check passed 116 unit tests, 67 grouped Playwright tests across Chromium/Firefox/WebKit, lint, typecheck, project validations and production build. No source migration or remote resource change occurred.",
         "2026-12-01: The dedicated toolkit branch is published at c216c8a4a765259bb22077682d9e5eba1bad7ed8 with the reviewed Ponytail snapshot, pinned context-mode/Serena setup, MCP declarations, secret-stripping wrappers, approved hooks, fallback skills and reusable Cloud setup. Local package/MCP/search/hook checks and the earlier 116-unit/67-Playwright application check passed. Hosted tools are not exposed in this agent. Integration PR and the optimized CI qualification are pending.",
-        "2026-12-01: PR #17 exact head 1dc82ea11aa5050e0178f0411c750338d27d07c9, run 46582003156: candidate and frozen-spec passed; privacy/settings passed 4 tests; static job failed before unit/build due critical cross-spawn advisory; core and operations were running at last observation. Lockfile upgrade to 7.1.2 is audit-clean locally. Also corrected duplicate staging concurrency lock and ensured integrated fallback verifies both frozen specs. New remote qualification pending."
+        "2026-12-01: PR #17 exact head 1dc82ea11aa5050e0178f0411c750338d27d07c9, run 46582003156: candidate and frozen-spec passed; privacy/settings passed 4 tests; static job failed before unit/build due critical cross-spawn advisory; core and operations were running at last observation. Lockfile upgrade to 7.1.2 is audit-clean locally. Also corrected duplicate staging concurrency lock and ensured integrated fallback verifies both frozen specs. New remote qualification pending.",
+        "2026-12-01: exact PR #17 head b7d35137f5e72aead74c55dcdac9f206de0d9075 passed engineering run 46582815413 and frozen-spec run 46582815300. Remote evidence: 116 unit tests, 67 Playwright tests across three browsers, 55 synthetic migrations, 5 R2 objects, 10 hashed backup files, 23.18s recovery, lint/typecheck/build; 5m23s wall/12.3 runner-minutes. Cold npm cache; next run will provide warm comparison if available. A final local workflow change removes unused GH_TOKEN and the redundant pull-requests read permission; this exact new candidate remains unqualified until hosted checks pass."
       ],
       "remainingAcceptance": [
-        "Publish the lockfile and workflow-safety fixes by fast-forward; pass exact-head quality and verify-baseline, review actual E2E results/timings and runner-minutes, verify exact candidate provenance, then integrate into develop."
+        "Publish the final credential-scope cleanup by fast-forward; pass exact-head quality and verify-baseline, record warm-cache timings where available and runner minutes, verify exact candidate provenance, then integrate into develop."
       ]
     }
   ],
-  "candidateStatus": "Develop remains 6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d after PRs #1–#16. AI toolkit PR #17 is open at head 1dc82ea11aa5050e0178f0411c750338d27d07c9. Run 46582003156 passed candidate validation, frozen-spec and privacy/settings; static/unit/build failed on critical GHSA-ghv9-86vm-4v8m in cross-spawn 7.0.6; core and operations jobs were still running at last observation. The lockfile now resolves cross-spawn 7.1.2 and local npm audit reports zero vulnerabilities. Locally corrected the staging concurrency duplication and fallback baseline scope; exact hosted verification is pending. RMS batch d0410ef4e0c5b31f7e147b614fc54f21bab6660d remains separate and branch-only with migrations 0056–0057. Application 0.1.0 and milestones 0.10.0–0.18.0 remain unqualified.",
+  "candidateStatus": "Develop remains 6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d after PRs #1–#16. AI toolkit PR #17 head b7d35137f5e72aead74c55dcdac9f206de0d9075 passed exact engineering run 46582815413 and frozen-spec run 46582815300. The candidate passed 116 unit tests, 67 browser tests across Chromium/Firefox/WebKit, lint, TypeScript, build, both frozen specs, and local synthetic recovery for 55 migrations, 5 R2 objects and 10 hashed backup files. It took 5m23s wall time and about 12.3 runner-minutes with cold npm cache. A local workflow-only cleanup removes the candidate job's unused GH_TOKEN and pull-requests read permission; publish and rerun exact qualification. RMS branch codex/rms-final-sprint remains separate with acceptance-test commits and migrations 0056–0057 on its base. Application 0.1.0 and milestones 0.10.0–0.18.0 remain unqualified.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3988,18 +3989,37 @@
       "note": "Failed qualification; not a passing performance baseline"
     },
     "localRecovery": "passed with the source's two Miniflare R2 stores: 55 migrations, 1 synthetic R2 object, 6 hashed backup files. A separate empty-second-store case passed with 7 files.",
-    "followUp": "Corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 resolved the R2 recovery, E2E group and verifier self-edit findings. Follow-up run 46582003156 exposed critical GHSA-ghv9-86vm-4v8m through cross-spawn 7.0.6; the lockfile and two staging/fallback safety findings are now corrected locally. Publish by fast-forward and qualify the new exact head.",
-    "latestTestedHead": "1dc82ea11aa5050e0178f0411c750338d27d07c9",
+    "followUp": "Corrective commit 8cc572d9a7f0275c218ff38a150a16e970ddb7a8 addressed recovery, E2E group and verifier scope. Lockfile and workflow safety fixes passed exact PR head b7d35137f5e72aead74c55dcdac9f206de0d9075 in run 46582815413 and frozen-spec run 46582815300. The optimized workflow took 5m23s wall time/12.3 runner-minutes, passed 116 unit and 67 browser tests, 55-migration synthetic recovery, lint, typecheck and build. Final token-scope cleanup awaits exact requalification.",
+    "latestTestedHead": "b7d35137f5e72aead74c55dcdac9f206de0d9075",
     "followUpEngineeringRun": 46582003156,
     "followUpQualification": "failed: critical cross-spawn audit finding; exact hosted verification after correction pending",
     "followUpChecks": {
       "candidate": "passed",
       "verifyBaseline": "passed",
-      "staticUnitBuild": "failed at npm audit before lint/typecheck/unit/build; critical GHSA-ghv9-86vm-4v8m affected transitive cross-spawn 7.0.6",
-      "e2ePrivacySettings": "passed: 4 tests",
-      "e2eCore": "in progress at last observation",
-      "e2eOperations": "in progress at last observation"
+      "staticUnitBuild": "passed: 116 unit tests, lint, TypeScript and build",
+      "e2eCore": "passed: 45 Playwright tests across Chromium, Firefox and WebKit; 3.8 minutes",
+      "e2ePrivacySettings": "passed: 4 Playwright tests (41.7s + 38.8s)",
+      "e2eOperations": "passed: 18 Playwright tests across five groups; 225.1s aggregate group time",
+      "recovery": "passed: 55 migrations, 5 local R2 objects, 10 backup files hashed, 23.18s",
+      "qualityAggregate": "passed"
     },
-    "followUpLocalFixes": "Lockfile-only upgrade to cross-spawn 7.1.2; npm audit --audit-level=high --package-lock-only reports zero vulnerabilities. CI fallback now verifies specification versions 0.1.0 and 0.2.0; removed duplicate staging concurrency from the caller, leaving serialization in the called workflow. Exact hosted requalification is pending publication."
+    "followUpLocalFixes": "Lockfile-only upgrade to cross-spawn 7.1.2; audit reported zero vulnerabilities. CI fallback verifies both frozen specifications and staging serialization lives only in the called workflow. The final local change removes unused GH_TOKEN and pull-requests read permission from the candidate workflow; exact final-head run is pending publication.",
+    "passingEngineeringRun": 46582815413,
+    "passingFrozenSpecificationRun": 46582815300,
+    "passingTestMergeCommit": "6ecc547e5d1ee693bde2b3ce1628b8e9c4097b8b",
+    "passingQualification": {
+      "status": "passed on exact PR head; local workflow-only credential-scope cleanup is pending requalification",
+      "unitTests": 116,
+      "playwrightTests": 67,
+      "playwrightCoverage": "Chromium, Firefox and WebKit; core 45, privacy/settings 4, operations/accessibility 18",
+      "migrationsApplied": 55,
+      "r2Objects": 5,
+      "hashedBackupFiles": 10,
+      "recoverySeconds": 23.18,
+      "wallSeconds": 324,
+      "runnerMinutes": 12.3,
+      "cache": "cold npm cache; setup-node saved lockfile-keyed cache",
+      "checks": "audit, both specifications, release/media manifests, lint, typecheck, tests, build and synthetic recovery passed"
+    }
   }
 }

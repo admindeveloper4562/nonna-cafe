@@ -17,6 +17,13 @@ Updated: 2026-12-01
 - Updated only the lockfile to compatible `cross-spawn` 7.1.2; `npm audit --audit-level=high --package-lock-only` reports zero vulnerabilities. Workflow corrections make full fallback verify both frozen specifications and leave staging serialization to the called workflow, avoiding duplicate concurrency locks.
 - The lockfile audit and diff check passed locally. Exact follow-up checks are pending publication. No full suite was rerun locally.
 
+## 2026-12-01 — PR #17 exact candidate qualification
+
+- Head `b7d35137f5e72aead74c55dcdac9f206de0d9075` passed engineering run `46582815413`; frozen-spec run `46582815300` passed. The test merge commit was `6ecc547e5d1ee693bde2b3ce1628b8e9c4097b8b` with PR base `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`.
+- Passing checks: audit (0 vulnerabilities), both frozen specifications, release/media manifests, lint, TypeScript, 116 Vitest tests, production build, and 67 Playwright tests (45 core across Chromium/Firefox/WebKit, 4 privacy/settings, 18 operations/accessibility). Synthetic recovery passed: 55 migrations, 5 local R2 objects, 10 hashed backup files, 23.18 seconds; production RPO/RTO was not measured.
+- Timing: 5m23s wall time; job spans sum to about 12.3 runner-minutes. Static/unit/build job was 50s; browser setup used `npm ci` in about 9–14s per isolated runner and browser setup in about 16s Chromium-only, 37s cross-browser, and 18s Chromium-only. Unit tests took 6.27s; lint about 10s; typecheck about 12s; build about 1.5s; recovery 23.18s; core Playwright 3.8m; privacy/settings 41.7s + 38.8s; operations/accessibility groups 48.1s + 41.1s + 42.0s + 44.1s + 49.8s.
+- All concurrent runners missed the npm cache on this cold run; `setup-node` saved the lockfile-keyed cache. A final workflow-only change removes an unused `GH_TOKEN` and unneeded pull-request permission from the candidate job; warm cache comparison and exact requalification of that updated head are pending. No additional billing was activated; GitHub account quota/overage settings were not accessible.
+
 ## 2026-12-01 — CI qualification design and registry reconciliation (local checks only)
 
 - Current remote `develop` is `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`, with PRs #1–#16 merged. The published toolkit branch is `c216c8a4a765259bb22077682d9e5eba1bad7ed8`; the published RMS acceptance batch is `d0410ef4e0c5b31f7e147b614fc54f21bab6660d`, whose push engineering and frozen-spec checks passed. The latter has no PR; migrations 0056–0057 are not integrated or deployed.

@@ -17,7 +17,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: nonna-engineering-${{ github.event.pull_request.number || github.sha }}
@@ -41,7 +40,6 @@ jobs:
       - id: gate
         name: Validate the full-qualification candidate
         env:
-          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
@@ -49,7 +47,6 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           INTEGRATED_FALLBACK: ${{ inputs.integrated_fallback }}
-          FALLBACK_REASON: ${{ inputs.fallback_reason }}
         run: |
           if [[ "$INTEGRATED_FALLBACK" == "true" ]]; then
             [[ "$GITHUB_REF" == "refs/heads/develop" ]]
