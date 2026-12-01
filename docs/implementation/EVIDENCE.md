@@ -11,6 +11,12 @@ Updated: 2026-12-01
 - Focused recovery passed against the existing synthetic state (55 migrations, 1 R2 object, 6 hashed backup files). A separate synthetic empty second-store case also passed (55 migrations, 1 object, 7 files). Python compilation and `git diff --check` passed. No remote state or credentials were accessed. Full application tests were not rerun locally. Revised hosted checks are pending publication.
 - The first parallel attempt took 319 seconds wall time and about 9.3 runner-minutes; this was a failed candidate, not a passing performance result. Logs showed an npm cache hit and `npm ci` at 12 seconds. Cold/warm browser comparisons and quota treatment remain unknown.
 
+## 2026-12-01 — PR #17 follow-up lock and workflow safety
+
+- Follow-up engineering run `46582003156` tested PR head `1dc82ea11aa5050e0178f0411c750338d27d07c9`. Candidate validation and frozen-spec baseline passed; privacy/settings browser tests passed. Static verification stopped at `npm audit` because transitive `cross-spawn` 7.0.6 matched critical advisory `GHSA-ghv9-86vm-4v8m`; core and operations jobs were still running at last observation. The aggregate candidate was not qualified.
+- Updated only the lockfile to compatible `cross-spawn` 7.1.2; `npm audit --audit-level=high --package-lock-only` reports zero vulnerabilities. Workflow corrections make full fallback verify both frozen specifications and leave staging serialization to the called workflow, avoiding duplicate concurrency locks.
+- The lockfile audit and diff check passed locally. Exact follow-up checks are pending publication. No full suite was rerun locally.
+
 ## 2026-12-01 — CI qualification design and registry reconciliation (local checks only)
 
 - Current remote `develop` is `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`, with PRs #1–#16 merged. The published toolkit branch is `c216c8a4a765259bb22077682d9e5eba1bad7ed8`; the published RMS acceptance batch is `d0410ef4e0c5b31f7e147b614fc54f21bab6660d`, whose push engineering and frozen-spec checks passed. The latter has no PR; migrations 0056–0057 are not integrated or deployed.

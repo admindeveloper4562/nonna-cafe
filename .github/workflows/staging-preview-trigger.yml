@@ -10,10 +10,6 @@ permissions:
   contents: read
   pull-requests: read
 
-concurrency:
-  group: nonna-staging-preview
-  cancel-in-progress: false
-
 jobs:
   staging-preview:
     uses: ./.github/workflows/staging-preview.yml
