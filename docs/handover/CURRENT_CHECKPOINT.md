@@ -1,26 +1,27 @@
 # Current project checkpoint
 
-Document version: 0.2.51
+Document version: 0.2.52
 Updated: 2026-12-01
 
-## Repository
+## Repository and exact integration
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch: `develop` at `8e7d602fea6e82c74a6929f827a23bf6653d2560`; PRs #1–#20 are integrated. Application version 0.1.0 remains unreleased; effective specification 0.2.0 is immutable.
-- PR #20 head `7ef6dc0ab70b766eb1833ee77f5d8a3f1d01bb78` passed exact engineering run `46670933969` and frozen-spec run `46670934426`; merge `8e7d602…` has the same tree as the qualified head. Staging run `46672678425` passed exact provenance, reused existing resources, found no migrations to apply and passed health-only smoke through migration 0058.
-- PR #21 draft is based on `8e7d602…`. Employee PIN capability mapping and interface changes have focused local evidence; its draft candidate gate correctly rejected it as unqualified and skipped full checks. Exact ready-head qualification remains pending.
+- Canonical `develop`: `44e906b7542ae2dac0d9c51258c5b86fd73ca24f`; PRs #1–#21 are merged. Application 0.1.0 is unreleased; specification 0.2.0 is immutable.
+- PR #21 head `a9ac2eab45c95f5abbf3478224fe924904a9d56f` passed engineering run `46680074570` and frozen-spec run `46680074605`. Merge tree `416a4984bb3c016eea193e1c08f274e9505eab07` equals the qualified head tree. The run passed 126 unit tests/45 files, 72 Playwright instances across Chromium/Firefox/WebKit, lint, typecheck, build, recovery over 58 migrations/8 R2 objects/13 hashed backup files and the required quality aggregator. Wall time was 8m48s; runner use was about 16.7 minutes.
+- Staging run `46682693432` verified exact qualification provenance, reused Worker `nonna` and existing staging D1/R2, found no migrations to apply and passed `/healthz` 200/application routes 404. Preview: https://staging-nonna.admin-developer4562.workers.dev. Production was untouched.
 
-## Evidence and boundaries
+## Active candidate
 
-- PR #18 exact engineering wall time was 6m46s, with approximate runner use of 14.4 minutes; job logs/counts were not available through the read-only connector. The previous full workflow was 10m55s. Preserved clean-checkout evidence remains 56 unit tests, 35 cross-browser tests, 23 migrations, four byte-identical restored R2 objects, lint, TypeScript and build.
-- PR #19 focused local evidence: 8 unit tests, employee lifecycle 4 Chromium tests, settings readiness 1 test, owner deposit-policy reload 1 test, targeted ESLint and TypeScript. Its remote engineering and frozen-spec checks passed. The first operations job attempt failed during apt font installation before tests; only the failed jobs were rerun, and the required aggregator passed.
-- PR #20 evidence: 126 unit tests/45 files, 71 Playwright tests across Chromium/Firefox/WebKit, lint, typecheck, build and synthetic recovery across 58 migrations passed. The 7m56s workflow used about 15.9 runner-minutes with a warm npm cache.
-- PR #21 local evidence: one focused Chromium employee capability E2E passed, including R/S cleaning access and C denial; typecheck, targeted ESLint and diff check passed. No migration was added.
-- Existing Preview: https://staging-nonna.admin-developer4562.workers.dev. Staging run `46672678425` reused Worker `nonna` and existing bindings, applied no migrations and passed `/healthz` 200/application-route 404 smoke. Staging is current through migration 0058; no production resource changed.
-- This task verified restricted egress (allowlisted npm 200, unlisted `example.org` denied 403) and GitHub/Cloudflare authentication without credential output. Owner-private publisher settings remain unobservable and are the only CLOUD-001 acceptance gap.
+- PR #22: https://github.com/admindeveloper4562/nonna-cafe/pull/22, branch `feature/CFG-001-central-readiness-continuation`, draft. Published head `574b9773692c7ddf6d4cbf6e125599a175366f62` is behind the local branch merge with latest develop. Focused settings and private-event E2E each passed 1/1; typecheck, targeted ESLint and diff check passed. The slice joins both existing revisioned policy sources and adds no migration.
+- Existing draft run `46681238449` skipped full engineering groups; its aggregator did not qualify the draft. Frozen-spec run `46681238350` passed for the earlier published head. Current branch head requires fresh exact ready-head qualification.
 
-## Status and next task
+## Cloud and gates
 
-Registry 0.2.53: 98 tasks, 72 complete, 25 in progress, 1 not started. AI-001 is complete. RMS milestones 0.10.0–0.18.0 remain unqualified; production remains prohibited.
+- This task verified restricted/enforced network policy with no credentials transmitted: `api.github.com` returned 200 and unlisted `example.org` CONNECT was denied with 403. `gh api /user` and `wrangler whoami` passed with output suppressed. A generic Cloudflare verification endpoint returned 401 and is not treated as auth evidence. `bash scripts/cloud-preflight.sh` passed and local app start served HTTP 200. Direct Preview requests are denied by task egress; the staging workflow is the endpoint evidence.
+- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build. No unnecessary rerun was made.
+- CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. Hosted context-mode/Serena tools and lifecycle-hook traces were unavailable; repository fallbacks were used.
+- Staging remains health-only through migration 0058. No production resource changed. Owner/legal privacy, privileged MFA, independent security review, physical iPad, provider recovery and production approval remain external gates.
 
-Exact next development task: complete PR #21's checkpoint, mark its updated develop-based head ready, qualify and integrate it if checks pass; then continue source-backed readiness for remaining iPad CMS categories. Reuse revisioned settings, leave unknown restaurant facts unset, and keep Preview health-only.
+## Exact next task
+
+Publish the updated PR #22 branch checkpoint with history preserved, mark it ready, and merge only after exact-head engineering and frozen-spec checks pass. Continue a separate dependency-ready RMS acceptance slice while those remote checks run.

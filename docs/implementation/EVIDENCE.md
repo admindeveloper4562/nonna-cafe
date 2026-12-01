@@ -1,7 +1,14 @@
 # Verification evidence
 
-Document version: 0.2.55
+Document version: 0.2.56
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #21 integration and PR #22 CMS candidate
+
+- PR #21 exact head `a9ac2eab45c95f5abbf3478224fe924904a9d56f` passed engineering run `46680074570` and frozen-spec run `46680074605`. Merge `44e906b7542ae2dac0d9c51258c5b86fd73ca24f` has matching source tree `416a4984bb3c016eea193e1c08f274e9505eab07`. Engineering passed 126 unit tests across 45 files, 72 Playwright instances across Chromium/Firefox/WebKit, lint, typecheck, build, `quality`, and synthetic recovery over 58 migrations, 8 R2 objects and 13 hashed backup files. Wall time was 8m48s; estimated runner use was 16.7 minutes. Quota accounting and cold-cache timing are unavailable.
+- Staging run `46682693432` accepted exact qualification provenance, reused Worker `nonna` and existing bindings, found no migrations pending, and passed `/healthz` HTTP 200/application-route HTTP 404. Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched.
+- PR #22 source `574b9773692c7ddf6d4cbf6e125599a175366f62` joins the existing revisioned reservation and private-event deposit policy sources in CMS readiness; no migration or business fact was added. Focused settings E2E 1/1, private-event readiness E2E 1/1, typecheck, targeted ESLint and `git diff --check` passed locally. Published draft checks are from the earlier head: full engineering jobs were skipped and the aggregator failed closed; frozen-spec passed. Exact remote qualification for the current local branch head is pending.
+- In this task, environment status reported restricted/enforced egress. Credential-free `api.github.com` returned 200 and unlisted `example.org` CONNECT was denied with 403. `gh api /user` and `wrangler whoami` checks passed with output suppressed; a generic Cloudflare verification endpoint returned 401 and is not counted. Preflight passed and local app start returned HTTP 200. Direct Preview requests are blocked by task egress. Historical clean-checkout evidence (56 unit, 35 browser, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build) remains preserved and was not repeated.
 
 ## 2026-12-01 — PR #20 integration and PR #21 employee capability candidate
 
