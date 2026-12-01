@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.18
+Document version: 0.1.19
 
 ## Authority and scope
 
@@ -25,6 +25,7 @@ Document version: 0.1.18
 ## AI development toolkit
 
 - Use Ponytail Full as the default: inspect the existing implementation and callers, make the smallest complete change, and avoid redundant local full-suite runs. Write focused tests for non-trivial behavior and run remote full qualification on coherent merge candidates.
+- Full engineering qualification runs for ready PR candidates; draft and feature-push jobs do not qualify a candidate. Before merge, verify the exact head SHA, base SHA/tree and required checks. After merge, prove the integrated tree matches that candidate or run integrated verification before staging. Keep `quality` and `verify-baseline` check names stable, use concurrency cancellation for superseded runs, and never expose environment secrets to PR code.
 - Use context-mode and Serena only when their actual tools are available. Otherwise use the repository fallback skills and bounded shell searches; do not treat package installation or MCP configuration as proof of hosted availability.
 - Use the repository skills under `.agents/skills/` when available. Check the active tool inventory before claiming a native MCP integration is available; a package install or `.codex/config.toml` entry alone is not proof.
 - The Ponytail repository skill is pinned to the reviewed official snapshot recorded in `docs/development/AI_TOOLKIT.md`; no Ponytail lifecycle hooks are installed.

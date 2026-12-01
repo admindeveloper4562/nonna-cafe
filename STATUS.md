@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.50
+Document version: 0.2.51
 Updated: 2026-12-01
 
 Application version: 0.1.0 (unreleased)
@@ -9,25 +9,27 @@ Current target: final 0.18.0 engineering candidate; not qualified
 
 ## Repository and integration
 
-- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). `develop` is canonical at `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`; PRs #1–#16 are merged.
-- PR #17 for the AI toolkit/CI integration is open from `chore/ai-development-toolkit` at `b7d35137f5e72aead74c55dcdac9f206de0d9075`, based on `develop` `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`. Exact candidate run `46582815413` and frozen-spec run `46582815300` passed. A final local workflow hardening removes an unused token from the candidate shell; the next exact-head run is pending. The reviewed Ponytail skill, pinned context-mode and Serena packages, project configuration, approved secret-stripping hooks, reusable setup scripts and fallback skills are preserved.
-- A separate published acceptance batch `feature/RMS-acceptance-gap-batch` is at `d0410ef4e0c5b31f7e147b614fc54f21bab6660d`, based on `develop`; its push engineering and frozen-spec checks passed. It contains migrations 0056–0057 and service-day recovery, event deposit policy, KDS, and fulfillment coverage. It has no PR and is not integrated or deployed.
-- Registry 0.2.48 records 98 tasks: 71 complete, 25 in progress, 2 not started (72.4% complete). Five previously “not started” tasks are now accurately “in progress” because corresponding source and privacy foundations already exist; AI-001 also remains in progress until the branch is qualified and integrated. Remaining acceptance is still open. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
+- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `82823411a76715479585d046798c0939e078be8f`; PRs #1–#17 are integrated. PR #18 is an open draft from `feature/RMS-acceptance-gap-batch`; it is based on the latest `develop` and contains migrations 0056–0058.
+- PR #17 integrated the AI toolkit and optimized CI. Exact head `8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981` passed engineering run `46584254396` and frozen-spec run `46584254378`; merge `82823411…` has a successful staging workflow `46642355680`.
+- Registry 0.2.49 contains 98 tasks: 72 complete, 25 in progress, 1 not started (73.5% complete). AI-001 is complete; EMP-003 and RMS-01 remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
 
-## Current sprint
+## Qualification and CI performance
 
-- PR #17 first exact-head runs `46577931113` (engineering) and `46577931174` (frozen specification) failed; the second engineering attempt `46582003156` found critical advisory `GHSA-ghv9-86vm-4v8m` in `cross-spawn` 7.0.6. Exact candidate `b7d35137f5e72aead74c55dcdac9f206de0d9075` then passed run `46582815413` and frozen-spec run `46582815300`: 116 unit tests, 67 browser tests across Chromium/Firefox/WebKit, lint, TypeScript, build, full frozen-spec verification and 55-migration synthetic D1/R2 recovery. It took 5m23s wall time and about 12.3 runner-minutes. This was a cold npm cache run; warm measurements will come from the final candidate. The optimized wall-time target was met. A small follow-up removes unused `GH_TOKEN` and pull-request read permission from the candidate workflow before final exact-head qualification.
-- Last measured old quality job: 10m55s wall time, including 4s npm pinning, 12s `npm ci`, 43s browser installation, 585s `npm run check`, and 4s synthetic recovery. On PR #16, the identical head ran full quality on both `push` and `pull_request`: 16m17s plus 9m41s, about 26 runner-minutes before the short baseline jobs. Per-group old timings and cold/warm comparisons are unknown. No performance target is claimed until the new workflow runs.
-- This task has not rerun the full application suite locally. Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. PR #17’s failed first attempt took 5m19s wall time and about 9.3 runner-minutes; that is not a passing performance result. Latest measured groups and exact failures are recorded in `docs/implementation/EVIDENCE.md`.
+- Exact PR #17 checks passed 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript, build, both frozen specs and synthetic recovery of 55 migrations, 5 R2 objects and 10 backup files. The optimized run took 5m51s wall time / 12.25 runner-minutes with an npm cache hit; the measured previous full workflow took 10m55s. Per-group timings and quota accounting are recorded in `docs/implementation/EVIDENCE.md`; no additional billing was activated.
+- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. The current RMS branch has only focused local verification; full exact-head PR checks have not run yet.
 
-## Cloud, toolkit and staging
+## Cloud and staging
 
-- The selected task environment reported connected/current with restricted, enforced egress. A credential-free request to allowlisted `registry.npmjs.org` returned HTTP 200; the harmless unlisted `example.org` request was denied by the proxy with HTTP 403. GitHub and Wrangler authentication checks succeeded without printing or transmitting credential values.
-- Toolkit setup, local MCP protocol checks, context-mode execution, Serena symbol search, secret-stripping wrapper checks, language-server setup and the WebKit shared-library workaround passed in the prior toolkit task. The hosted agent inventory in this task exposes neither context-mode nor Serena; use the repository fallback skills. Local hook smoke checks passed, but hosted lifecycle-hook execution is not observable.
-- The owner approved the reviewed context-mode hooks. The official Ponytail snapshot and license are pinned. No AI tool receives repository secrets.
-- The existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. The most recent recorded post-merge run verified the current boundary. `develop` has migrations 0001–0055; candidate migrations 0056–0057 are not deployed. No production resource or application deployment was changed.
-- CLOUD-001 remains open only for publisher confirmation of owner-private visibility and the exact published setup/start editor values. This does not block synthetic development.
+- In this newly launched task, the managed environment reported restricted/enforced egress. Credential-free `registry.npmjs.org` returned HTTP 200; unlisted `example.org` CONNECT was denied with HTTP 403. GitHub identity and Cloudflare authentication were verified without printing credential values. Hosted context-mode/Serena tools and lifecycle-hook traces are unavailable; repository fallbacks remain documented.
+- Existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. Successful deployment run `46642355680` used immutable Preview `https://14fad9cb-nonna.admin-developer4562.workers.dev`, returned health 200, required application routes to return 404, and found no migrations to apply. No production resource changed.
+- `develop` contains migrations 0001–0055. Candidate migrations 0056–0058 have passed local synthetic recovery only; no remote database migration or application deployment from PR #18 has occurred.
+- CLOUD-001 remains open only for publisher confirmation of private-sharing and exact published setup/start values. That external check does not block synthetic development.
+
+## Current RMS slice
+
+- PR #18 draft implementation commit is `be353d19a2dcb811cbf32521a918c6dc5ddc306c`, based on `develop` `82823411a76715479585d046798c0939e078be8f`. Migration 0058 adds private employee photo metadata, audited consent attestation, scope-limited reads/replacement, and history. Focused Chromium E2E passed 1/1; request-body unit tests passed 2/2; targeted ESLint, TypeScript and `git diff --check` passed. The PR remains draft and is not qualified.
+- Photo retention/deletion remains disabled until owner/legal policy approval. No production deployment or production resource action is authorized.
 
 ## Exact next development task
 
-Publish the final PR #17 credential-scope cleanup by fast-forward, qualify the exact head and verify candidate provenance, then integrate into `develop` under existing authorization. Bring the RMS branch forward without rewriting history, publish its acceptance work, and continue implementation. Do not deploy production; retain the health-only Preview boundary.
+Continue RMS-01: finish owner-scoped role-capability changes, employment lifecycle transitions and immediate revocation acceptance with synthetic tests. Then continue central iPad CMS readiness. Synchronize the draft PR checkpoint and run full remote qualification only when the candidate is ready for review; keep the Preview health-only.

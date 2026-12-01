@@ -1,7 +1,20 @@
 # Verification evidence
 
-Document version: 0.2.50
+Document version: 0.2.51
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #17 integration and optimized CI timing
+
+- PR #17 final head `8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981` passed engineering run `46584254396` and frozen-spec run `46584254378`; merge commit `82823411a76715479585d046798c0939e078be8f` passed staging run `46642355680`. The merge tree equals the qualified candidate tree. Post-merge staging checked existing D1/R2 bindings, found no pending migrations, deployed the health-only Preview, returned health HTTP 200 and returned HTTP 404 for application routes.
+- The optimized engineering run took 5m51s wall time / 735 runner-seconds (12.25 runner-minutes). `npm ci` hit cache (9–12s per runner); static/unit/build took 52s; E2E core 333s including 251s Playwright and 29s recovery; restaurant-day 218s; privacy/settings 124s. Browser install took 17–35s. It passed 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, both frozen specifications, lint, TypeScript, build and recovery over 55 migrations, 5 R2 objects and 10 hashed backup files.
+- Measured previous full engineering workflow: 10m55s wall, including npm pinning 4s, npm install 12s, browser installation 43s, sequential `npm run check` 585s and recovery 4s. The optimized exact run reduced wall time by about 46%. Prior duplicate same-head PR #16 runs consumed about 26 runner-minutes; the optimized run used about 12.25. GitHub Actions quota accounting was not available; no billing was activated. Earlier per-group cold-cache and quota details remain unavailable.
+- Preserved prior clean-checkout evidence: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four R2 objects restored byte-for-byte, lint, TypeScript and build. It was not repeated.
+
+## 2026-12-01 — EMP-003 private employee photo slice
+
+- Added migration 0058 for private employee-photo metadata, owner/manager-scoped history and current-photo indexing. Development-only endpoints bound reads/writes to `PRIVATE_MEDIA`, require CSRF plus explicit consent attestation, stream-limit uploads to 5 MB, inspect JPEG/PNG/WebP content, hash bytes, return private no-store headers and keep object keys out of API responses. Replacement metadata is auditable; old R2 objects are not deleted until an approved retention policy exists. The CMS exposes optional photo upload and resets the consent checkbox after success.
+- Focused `tests/e2e/employee-profile-photo.spec.ts` passed 1/1 Chromium after the iPad viewport navigation was opened explicitly and a React event-currentTarget bug was corrected. It checks consent-required response, byte-for-byte private retrieval, no public media route, history/replacement, manager scope for history/read/write, unauthenticated denial, and UI consent reset. `tests/unit/request-body.test.ts` passed 2/2; targeted ESLint, `npm run typecheck -- --pretty false`, and `git diff --check` passed. One earlier test attempt timed out while the mobile drawer was closed; the final targeted run passed. No full local suite was run.
+- Source commit `be353d19a2dcb811cbf32521a918c6dc5ddc306c` is on the RMS feature branch and PR #18 is draft. Remote full checks are pending; migrations 0056–0058 are not applied remotely. The task remains partial pending full retention policy and other employee lifecycle acceptance.
 
 ## 2026-12-01 — PR #17 first qualification and multi-R2 recovery correction
 
