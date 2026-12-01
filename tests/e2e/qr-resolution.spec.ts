@@ -35,6 +35,24 @@ test("permanent table QR resolves only an occupied session and enforces the devi
   }, setup.locator);
   expect(inactive).toBe(404);
 
+  const closedForService = await page.evaluate(async ({ csrf, tableId }) => {
+    const response = await fetch(`/api/v1/staff/tables/${tableId}/status`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ expectedRevision: 1, nextStatus: "unavailable", reasonCode: "temporary_closure" }),
+    });
+    return response.status;
+  }, { csrf: manager.body.csrfToken!, tableId: setup.tableId });
+  expect(closedForService).toBe(200);
+  expect(await page.evaluate(async (locator) => (await fetch(`/api/v1/public/tables/${locator}/resolve`, { method: "POST" })).status, setup.locator)).toBe(404);
+  const reopened = await page.evaluate(async ({ csrf, tableId }) => {
+    const response = await fetch(`/api/v1/staff/tables/${tableId}/status`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ expectedRevision: 2, nextStatus: "available", reasonCode: "reopened" }),
+    });
+    return response.status;
+  }, { csrf: manager.body.csrfToken!, tableId: setup.tableId });
+  expect(reopened).toBe(200);
+
   const seated = await page.evaluate(async ({ csrf, tableId }) => {
     const response = await fetch("/api/v1/staff/dining-sessions", {
       method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },

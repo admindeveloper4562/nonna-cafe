@@ -85,11 +85,9 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   }, undefined, crypto.randomUUID());
 
   const secondGuest = await browser.newContext();
-  try {
-    await call(secondGuest.request, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 200, "POST");
-    const shared = await call(secondGuest.request, origin, "/api/v1/public/dining/current", 200);
-    expect((shared.orders as Array<{ orderId: string }>).some((item) => item.orderId === order.id)).toBe(true);
-  } finally { await secondGuest.close(); }
+  await call(secondGuest.request, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 200, "POST");
+  const shared = await call(secondGuest.request, origin, "/api/v1/public/dining/current", 200);
+  expect((shared.orders as Array<{ orderId: string }>).some((item) => item.orderId === order.id)).toBe(true);
 
   await page.goto(`/order/${table!.qrLocator}`);
   await expect(page.getByRole("heading", { name: `โต๊ะ ${table!.displayId}` })).toBeVisible();
@@ -174,6 +172,7 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const bill = await call(api, origin, `/api/v1/staff/billing/sessions/${String(session.id)}/request`, 201, "POST", {},
     String(receptionist.csrfToken), crypto.randomUUID());
   expect(await readTableStatus()).toBe("paying");
+  await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 404, "POST");
   await call(api, origin, "/api/v1/public/orders", 404, "POST", {
     locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 1 }],
   }, undefined, crypto.randomUUID());
@@ -196,6 +195,7 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const settled = await call(api, origin, `/api/v1/staff/billing/${billId}`, 200);
   expect((settled.bill as { status: string }).status).toBe("settled");
   expect(await readTableStatus()).toBe("paid");
+  await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 404, "POST");
   expect((settled.payments as Array<{ id: string; status: string }>).find((item) => item.id === payment.paymentId)?.status).toBe("verified");
   const requestHistory = await call(api, origin, "/api/v1/staff/service-requests", 200);
   expect((requestHistory.requests as Array<{ id: string; status: string }>).find((item) => item.id === assistance.id)?.status).toBe("completed");
@@ -204,14 +204,40 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const departureStaff = await login("dev-staff");
   await call(api, origin, `/api/v1/staff/dining-sessions/${String(session.id)}/close`, 200, "POST",
     { expectedRevision: 1 }, String(departureStaff.csrfToken));
+  await call(secondGuest.request, origin, "/api/v1/public/dining/current", 404);
+  await call(secondGuest.request, origin, "/api/v1/public/orders", 404, "POST", {
+    locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 1 }],
+  }, undefined, crypto.randomUUID());
   const cleaning = await call(api, origin, "/api/v1/staff/tables/cleaning", 200);
   const dirty = (cleaning.tables as Array<{ id: string; status: string; revision: number }>).find((item) => item.id === table!.id);
   expect(dirty?.status).toBe("needs_cleaning");
+  await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 404, "POST");
   const started = await call(api, origin, `/api/v1/staff/tables/${table!.id}/status`, 200, "POST",
     { expectedRevision: dirty!.revision, nextStatus: "cleaning", reasonCode: "cleaning_started" }, String(departureStaff.csrfToken));
+  await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 404, "POST");
   await call(api, origin, `/api/v1/staff/tables/${table!.id}/status`, 200, "POST",
     { expectedRevision: Number(started.revision), nextStatus: "available", reasonCode: "cleaning_completed" }, String(departureStaff.csrfToken));
+  await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 404, "POST");
   const managerAtClose = await login("dev-manager");
+  const replacementSession = await call(api, origin, "/api/v1/staff/dining-sessions", 201, "POST", {
+    partySize: 2, tableIds: [table!.id],
+  }, String(managerAtClose.csrfToken));
+  await call(secondGuest.request, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 200, "POST");
+  const replacementSummary = await call(secondGuest.request, origin, "/api/v1/public/dining/current", 200);
+  expect((replacementSummary.orders as Array<{ orderId: string }>).some((item) => item.orderId === order.id)).toBe(false);
+  expect(replacementSummary.totalSatang).toBe(0);
+  expect(replacementSession.id).not.toBe(session.id);
+  await call(api, origin, `/api/v1/staff/dining-sessions/${String(replacementSession.id)}/close`, 200, "POST",
+    { expectedRevision: 1 }, String(managerAtClose.csrfToken));
+  const replacementCleaning = await call(api, origin, "/api/v1/staff/tables/cleaning", 200);
+  const replacementDirty = (replacementCleaning.tables as Array<{ id: string; status: string; revision: number }>).find((item) => item.id === table!.id)!;
+  expect(replacementDirty.status).toBe("needs_cleaning");
+  const replacementStarted = await call(api, origin, `/api/v1/staff/tables/${table!.id}/status`, 200, "POST",
+    { expectedRevision: replacementDirty.revision, nextStatus: "cleaning", reasonCode: "cleaning_started" }, String(managerAtClose.csrfToken));
+  await call(api, origin, `/api/v1/staff/tables/${table!.id}/status`, 200, "POST",
+    { expectedRevision: Number(replacementStarted.revision), nextStatus: "available", reasonCode: "cleaning_completed" }, String(managerAtClose.csrfToken));
+  await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 404, "POST");
+  await secondGuest.close();
   const finalLayout = await call(api, origin, "/api/v1/admin/zones", 200, "GET", undefined, String(managerAtClose.csrfToken));
   const finalTable = (finalLayout.zones as Array<{ tables: Array<{ id: string; status: string }> }>).flatMap((item) => item.tables).find((item) => item.id === table!.id);
   expect(finalTable?.status).toBe("available");
