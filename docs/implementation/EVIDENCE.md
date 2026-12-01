@@ -1,7 +1,14 @@
 # Verification evidence
 
-Document version: 0.2.57
+Document version: 0.2.58
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #23 integrated; ORDER-001 options candidate
+
+- PR #23 head `34b28418411d922deed77f3d9e8ef0162d5729d0` passed exact engineering run `46700235130` and frozen-spec run `46700234870`. Develop merge `038e23d149604e566861947deef8f316b540b259` has tree `ca3cd11e7e673c3c796f8f0d7690a72ee2e6ccb5`, matching the qualified candidate. Engineering jobs `static-and-unit`, `e2e-core`, `e2e-privacy-settings`, `e2e-restaurant-day`, and `quality` all passed.
+- Staging run `46705917870` verified candidate provenance, reused Worker `nonna` and existing staging bindings, applied `0059_privacy_rms_inventory.sql`, then passed `/healthz` and application-route 404 checks. Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Staging remains health-only; production was untouched.
+- PR #25 source commit `8a8dbe5` plus a merge of current `develop` is published at `d05b163ce59e2a3ff688c0023e97b92133879c6d`. Candidate migration 0060 adds optional bilingual menu choices, server-derived add-on pricing and immutable order snapshots. After merging develop (including 0059), `tests/e2e/menu-options.spec.ts --project=chromium --retries=0` passed 1/1 in 46.7 seconds against fresh synthetic D1 migrations through 0060. Before that merge, the focused `admin-workflow.spec.ts` passed 1/1, `order-change-contract.test.ts` passed 3/3, `npm run typecheck` passed and `git diff --check` passed. No full suite was rerun.
+- PR #25 is a draft pending task/migration registry reconciliation and exact-head qualification. Migration 0060 remains local-only. PR #24 remains a draft with two focused authorization tests; its branch still needs current develop.
 
 ## 2026-12-01 — PR #22 integrated; PR #23/#24 checkpoints
 

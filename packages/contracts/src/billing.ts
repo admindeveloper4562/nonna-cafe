@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DiningTableStatusSchema } from "./zone-layout";
+import { PublicMenuOptionChoiceSchema } from "./public";
 
 const satang = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
@@ -46,7 +47,7 @@ export const BillDetailSchema = z.object({
     id: z.string().min(1), name: z.string().min(1), locale: z.enum(["th-TH", "en"]),
     station: z.enum(["food", "beverage"]), quantity: z.number().int().positive(),
     unitPriceSatang: satang, totalSatang: satang, specialInstructions: z.string(),
-    takeaway: z.boolean(), sourceStatus: z.string(),
+    takeaway: z.boolean(), optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]), sourceStatus: z.string(),
   })).max(200),
   portions: z.array(z.object({ id: z.string().min(1), position: z.number().int().positive(),
     amountSatang: satang, paidSatang: satang, outstandingSatang: satang })).max(20),

@@ -319,7 +319,7 @@ adminApi.get("/menu", async (context) => {
                item.image_id AS imageId, item.revision, item.published_revision AS publishedRevision,
                item.is_synthetic AS synthetic, COALESCE(revision.state, 'unpublished') AS state,
                COALESCE(th.name, '') AS thName, COALESCE(th.description, '') AS thDescription,
-               th.allergen_note AS thAllergenNote,
+               th.allergen_note AS thAllergenNote, COALESCE(revision.option_choices_json, '[]') AS optionChoicesJson,
                COALESCE(en.name, '') AS enName, COALESCE(en.description, '') AS enDescription,
                en.allergen_note AS enAllergenNote
         FROM menu_items item
@@ -341,6 +341,7 @@ adminApi.get("/menu", async (context) => {
         publishedRevision: number | null; synthetic: number;
         state: "draft" | "review" | "approved" | "published" | "archived" | "unpublished";
         thName: string; thDescription: string; thAllergenNote: string | null;
+        optionChoicesJson: string;
         enName: string; enDescription: string; enAllergenNote: string | null;
       }>(),
     ]);
@@ -361,6 +362,7 @@ adminApi.get("/menu", async (context) => {
         name: row.thName || row.enName || row.slug,
         description: row.thDescription,
         allergenNote: row.thAllergenNote,
+        optionChoices: JSON.parse(row.optionChoicesJson) as unknown,
         translations: [
           { locale: "th-TH", name: row.thName, description: row.thDescription, allergenNote: row.thAllergenNote },
           { locale: "en", name: row.enName, description: row.enDescription, allergenNote: row.enAllergenNote },
@@ -1092,9 +1094,10 @@ adminApi.post("/menu/items", async (context) => {
         VALUES (?, ?, ?, ?, 'THB', ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM menu_items WHERE category_id = ?), 0, 1, ?, ?)`)
         .bind(id, input.slug, input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, input.categoryId, now, now),
       db.prepare(`INSERT INTO menu_item_revisions
-        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, state, author_id, created_at)
-        VALUES (?, 1, ?, ?, 'THB', ?, ?, ?, ?, 'draft', ?, ?)`)
-        .bind(id, input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, input.preparationStation, access.user.id, now),
+        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, option_choices_json, state, author_id, created_at)
+        VALUES (?, 1, ?, ?, 'THB', ?, ?, ?, ?, ?, 'draft', ?, ?)`)
+        .bind(id, input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, input.preparationStation,
+          JSON.stringify(input.optionChoices), access.user.id, now),
       ...input.translations.map((translation) => db.prepare(`INSERT INTO menu_translations
         (item_id, revision, locale, name, description, allergen_note, state)
         VALUES (?, 1, ?, ?, ?, ?, 'draft')`)
@@ -1132,10 +1135,11 @@ adminApi.patch("/menu/items/:id", async (context) => {
         WHERE id = ? AND revision = ? AND archived_at IS NULL`)
         .bind(input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, revision, now, id, expectedRevision),
       db.prepare(`INSERT INTO menu_item_revisions
-        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, state, author_id, created_at)
-        SELECT ?, ?, ?, ?, 'THB', ?, ?, ?, ?, 'draft', ?, ?
+        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, option_choices_json, state, author_id, created_at)
+        SELECT ?, ?, ?, ?, 'THB', ?, ?, ?, ?, ?, 'draft', ?, ?
         WHERE EXISTS (SELECT 1 FROM menu_items WHERE id = ? AND revision = ?)`)
-        .bind(id, revision, input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, input.preparationStation, access.user.id, now, id, revision),
+        .bind(id, revision, input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, input.preparationStation,
+          JSON.stringify(input.optionChoices), access.user.id, now, id, revision),
       ...input.translations.map((translation) => db.prepare(`INSERT INTO menu_translations
         (item_id, revision, locale, name, description, allergen_note, state)
         SELECT ?, ?, ?, ?, ?, ?, 'draft'
@@ -1209,10 +1213,14 @@ adminApi.post("/menu/items/:id/archive", async (context) => {
       db.prepare("UPDATE menu_items SET revision = ?, archived_at = ?, updated_at = ? WHERE id = ? AND revision = ? AND archived_at IS NULL")
         .bind(revision, now, now, id, expectedRevision),
       db.prepare(`INSERT INTO menu_item_revisions
-        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, state, author_id, created_at)
-        SELECT id, ?, category_id, price_satang, currency, available, sold_out, image_id, 'archived', ?, ?
-        FROM menu_items WHERE id = ? AND revision = ?`)
-        .bind(revision, access.user.id, now, id, revision),
+        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id,
+         preparation_station, option_choices_json, state, author_id, created_at)
+        SELECT item.id, ?, source.category_id, source.price_satang, source.currency, source.available,
+          source.sold_out, source.image_id, source.preparation_station, source.option_choices_json, 'archived', ?, ?
+        FROM menu_items item JOIN menu_item_revisions source
+          ON source.item_id = item.id AND source.revision = ?
+        WHERE item.id = ? AND item.revision = ?`)
+        .bind(revision, access.user.id, now, expectedRevision, id, expectedRevision),
       db.prepare(`INSERT INTO menu_translations (item_id, revision, locale, name, description, allergen_note, state)
         SELECT item_id, ?, locale, name, description, allergen_note, 'archived'
         FROM menu_translations WHERE item_id = ? AND revision = ?
@@ -1244,8 +1252,8 @@ adminApi.post("/menu/items/:id/rollback", async (context) => {
   try {
     const result = await db.batch([
       db.prepare(`INSERT INTO menu_item_revisions
-        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, state, author_id, created_at, approved_at, published_at)
-        SELECT item_id, ?, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, 'published', ?, ?, ?, ?
+        (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, option_choices_json, state, author_id, created_at, approved_at, published_at)
+        SELECT item_id, ?, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, option_choices_json, 'published', ?, ?, ?, ?
         FROM menu_item_revisions WHERE item_id = ? AND revision = ? AND state = 'published'
           AND EXISTS (SELECT 1 FROM menu_items WHERE id = ? AND revision = ? AND archived_at IS NULL)`)
         .bind(revision, access.user.id, now, now, now, id, targetRevision, id, expectedRevision),

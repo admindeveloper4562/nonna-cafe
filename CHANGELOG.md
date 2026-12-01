@@ -1,8 +1,15 @@
 # Changelog
 
-Document version: 0.2.56
+Document version: 0.2.57
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #23 integration and ORDER-001 menu-options candidate — 2026-12-01
+
+- PR #23 merged at `038e23d149604e566861947deef8f316b540b259`; exact head `34b28418411d922deed77f3d9e8ef0162d5729d0` passed engineering run `46700235130` and frozen-spec run `46700234870`, and merge tree `ca3cd11e7e673c3c796f8f0d7690a72ee2e6ccb5` matches the qualified candidate tree. Staging run `46705917870` applied migration 0059 and passed the health-only `/healthz` 200/application-route 404 smoke at `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
+- PR #25 (`feature/ORDER-001-menu-options`) adds owner-configured bilingual choices, server-derived prices and immutable order snapshots through candidate migration 0060. The combined 0059/0060 local migration chain passed the focused Chromium menu-options test (1); the prior focused CMS E2E (1), unit contracts (3), TypeScript and diff check also passed. Exact-head remote checks are pending; migration 0060 is not staged.
+- Registry 0.2.56 still has 98 tasks: 72 complete, 25 in progress, 1 not started. The traceability matrix now reflects existing synthetic billing, payment evidence, service-day, reconciliation, kitchen, fulfillment, employee enrollment and integrated restaurant-day work as partially implemented. PR #24's authorization tests remain draft and need exact-head qualification on current develop.
+- The previous full qualification duration and runner-minute measurements remain historical evidence; no timing claim is made for PR #23 or PR #25 until their actual workflow evidence is recorded.
 
 ### PR #22 integration and RMS privacy/authorization candidates — 2026-12-01
 

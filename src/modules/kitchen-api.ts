@@ -14,6 +14,7 @@ import {
   KitchenStationPauseResultSchema,
   KitchenTransitionInputSchema,
   KitchenTransitionResultSchema,
+  MenuOptionChoicesSchema,
   PreparationStationsSettingsSchema,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
@@ -73,7 +74,8 @@ async function loadQueue(context: RequestContext, path: string) {
           WHERE allocation.session_id = order_row.session_id AND allocation.released_at IS NULL
             AND allocation.operation_id = session.last_operation_id), '') AS zoneNames,
         item.item_name_snapshot AS itemName, item.quantity, item.special_instructions AS specialInstructions,
-        item.takeaway, item.status, item.revision, item.created_at AS createdAt,
+        item.takeaway, item.option_snapshot_json AS optionSnapshotJson, item.locale AS locale,
+        item.status, item.revision, item.created_at AS createdAt,
         (SELECT event.occurred_at FROM order_item_events event WHERE event.order_item_id = item.id
           AND event.to_status = 'preparing' ORDER BY event.revision DESC LIMIT 1) AS preparationStartedAt,
         (SELECT report.occurred_at FROM audit_events report
@@ -98,7 +100,10 @@ async function loadQueue(context: RequestContext, path: string) {
       ORDER BY CASE item.status WHEN 'submitted' THEN 0 WHEN 'accepted' THEN 1 WHEN 'preparing' THEN 2 ELSE 3 END,
         item.created_at, item.id LIMIT 200`).bind(station.key, station.key).all<QueueRow>();
     return context.json(KitchenQueueSchema.parse({
-      items: rows.results.map((row) => ({ ...row, takeaway: Boolean(row.takeaway) })), synthetic: true,
+      items: rows.results.map(({ optionSnapshotJson, locale, ...row }) => ({ ...row, takeaway: Boolean(row.takeaway),
+        optionChoices: MenuOptionChoicesSchema.parse(JSON.parse(optionSnapshotJson)).map(({ id, nameTh, nameEn, addPriceSatang }) => ({
+          id, name: locale === "th-TH" ? nameTh : nameEn, addPriceSatang,
+        })) })), synthetic: true,
     }));
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The local kitchen queue is unavailable.", 503);
@@ -494,7 +499,8 @@ type Access = { db: D1Database; actor: NonNullable<Awaited<ReturnType<typeof get
 type PreparationStation = { key: "food" | "beverage"; readCapability: string; writeCapability: string };
 type QueueRow = {
   id: string; orderId: string; tableDisplay: string; zoneNames: string; itemName: string; quantity: number;
-  specialInstructions: string; takeaway: number; status: "submitted" | "accepted" | "preparing" | "ready";
+  specialInstructions: string; takeaway: number; optionSnapshotJson: string; locale: "th-TH" | "en";
+  status: "submitted" | "accepted" | "preparing" | "ready";
   revision: number; createdAt: string; preparationStartedAt: string | null; delayReportedAt: string | null;
 };
 type StationItemRow = { id: string; name: string; publishedSoldOut: number; soldOut: number; revision: number };

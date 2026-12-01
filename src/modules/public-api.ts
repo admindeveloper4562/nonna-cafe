@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import {
   ApiErrorSchema,
   ApiLocaleSchema,
+  MenuOptionChoicesSchema,
   PublicExperiencesResponseSchema,
   PublicMenuQuerySchema,
   PublicMenuResponseSchema,
@@ -19,6 +20,7 @@ type MenuRow = {
   description: string;
   allergenNote: string | null;
   priceSatang: number;
+  optionChoicesJson: string;
   currency: "THB";
   orderable: number;
   available: number;
@@ -158,7 +160,7 @@ publicApi.get("/menu", async (context) => {
     const result = await context.env.DB.prepare(`
       SELECT item.id, item.slug, revision.category_id AS categoryId,
              translation.name, translation.description, translation.allergen_note AS allergenNote,
-             revision.price_satang AS priceSatang, revision.currency,
+             revision.price_satang AS priceSatang, revision.option_choices_json AS optionChoicesJson, revision.currency,
              CASE WHEN revision.available = 1 AND COALESCE(station_control.is_paused, 0) = 1
                THEN 0 ELSE revision.available END AS available,
              CASE WHEN revision.sold_out = 1 OR COALESCE(item_availability.is_sold_out, 0) = 1
@@ -191,6 +193,9 @@ publicApi.get("/menu", async (context) => {
       categories: categories.map(({ id, slug, name, description, sortOrder }) => ({ id, slug, name, description, sortOrder })),
       items: result.results.map((item) => ({
         ...item,
+        optionChoices: MenuOptionChoicesSchema.parse(JSON.parse(item.optionChoicesJson)).map((choice) => ({
+          id: choice.id, name: locale === "th-TH" ? choice.nameTh : choice.nameEn, addPriceSatang: choice.addPriceSatang,
+        })),
         available: Boolean(item.available),
         soldOut: Boolean(item.soldOut),
         orderable: Boolean(item.orderable),

@@ -16,6 +16,7 @@ import {
   BillSplitResultSchema,
   BillTipInputSchema,
   BillTipResultSchema,
+  MenuOptionChoicesSchema,
   StaffBillingSessionsSchema,
 } from "../../packages/contracts/src";
 import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
@@ -820,10 +821,12 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
     FROM bills bill JOIN bill_tips tip ON tip.bill_id = bill.id WHERE bill.id = ? AND bill.is_synthetic = 1`).bind(billId).first<BillRow>();
   if (!bill) return null;
   const [lines, portions, payments, totals] = await Promise.all([
-    db.prepare(`SELECT source_order_item_id AS id, item_name_snapshot AS name, locale, preparation_station AS station,
-        quantity, unit_price_satang AS unitPriceSatang, total_satang AS totalSatang,
-        special_instructions AS specialInstructions, takeaway, source_status AS sourceStatus
-      FROM bill_lines WHERE bill_id = ? ORDER BY created_at, source_order_item_id LIMIT 200`).bind(billId).all<BillLineRow>(),
+    db.prepare(`SELECT line.source_order_item_id AS id, line.item_name_snapshot AS name, line.locale,
+        line.preparation_station AS station, line.quantity, line.unit_price_satang AS unitPriceSatang,
+        line.total_satang AS totalSatang, line.special_instructions AS specialInstructions, line.takeaway,
+        line.source_status AS sourceStatus, item.option_snapshot_json AS optionSnapshotJson
+      FROM bill_lines line JOIN order_items item ON item.id = line.source_order_item_id
+      WHERE line.bill_id = ? ORDER BY line.created_at, line.source_order_item_id LIMIT 200`).bind(billId).all<BillLineRow>(),
     db.prepare(`SELECT portion.id, portion.position, portion.amount_satang AS amountSatang,
         COALESCE(SUM(CASE WHEN payment.status = 'verified' THEN allocation.amount_satang ELSE 0 END), 0)
           - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0) AS paidSatang
@@ -868,7 +871,10 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
   return {
     bill: { ...bill, synthetic: Boolean(bill.synthetic), tipRevision: Number(bill.tipRevision), paidSatang,
       outstandingSatang: Math.max(0, bill.totalSatang - paidSatang), tipSatang: Number(tip?.amountSatang ?? 0), tipPaidSatang },
-    lines: lines.results.map((line) => ({ ...line, takeaway: Boolean(line.takeaway) })),
+    lines: lines.results.map(({ optionSnapshotJson, ...line }) => ({ ...line, takeaway: Boolean(line.takeaway),
+      optionChoices: MenuOptionChoicesSchema.parse(JSON.parse(optionSnapshotJson)).map(({ id, nameTh, nameEn, addPriceSatang }) => ({
+        id, name: line.locale === "th-TH" ? nameTh : nameEn, addPriceSatang,
+      })) })),
     portions: portions.results.map((portion) => ({ ...portion, paidSatang: Number(portion.paidSatang),
       outstandingSatang: Math.max(0, portion.amountSatang - Number(portion.paidSatang)) })),
     payments: payments.results.map((payment) => ({ ...payment,
@@ -902,7 +908,7 @@ type SessionTableRow = { sessionId: string; displayId: string; zoneName: string;
 type BillSplitRow = { id: string; revision: number; portionRevision: number; totalSatang: number; status: string };
 type BillLineForSplit = { id: string; quantity: number; unitPriceSatang: number; totalSatang: number };
 type BillRow = { id: string; sessionId: string; reference: string; status: "outstanding" | "partially_paid" | "settled"; revision: number; portionRevision: number; subtotalSatang: number; discountSatang: number; totalSatang: number; currency: "THB"; synthetic: number; tipRevision: number };
-type BillLineRow = { id: string; name: string; locale: "th-TH" | "en"; station: "food" | "beverage"; quantity: number; unitPriceSatang: number; totalSatang: number; specialInstructions: string; takeaway: number; sourceStatus: string };
+type BillLineRow = { id: string; name: string; locale: "th-TH" | "en"; station: "food" | "beverage"; quantity: number; unitPriceSatang: number; totalSatang: number; specialInstructions: string; takeaway: number; sourceStatus: string; optionSnapshotJson: string };
 type BillPortionRow = { id: string; position: number; amountSatang: number; paidSatang: number };
 type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number; createdAt: string; rejectionReason: string | null };
 type BillTotalsRow = { paidSatang: number; tipPaidSatang: number };

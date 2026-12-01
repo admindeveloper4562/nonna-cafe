@@ -94,6 +94,11 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   await page.getByLabel("คำอธิบาย · ใช้เฉพาะข้อมูลที่ยืนยันแล้ว").nth(0).fill("ข้อมูลสังเคราะห์");
   await page.getByLabel("ชื่อรายการ").nth(1).fill("Local workflow sample");
   await page.getByLabel("คำอธิบาย · ใช้เฉพาะข้อมูลที่ยืนยันแล้ว").nth(1).fill("Synthetic development entry");
+  await page.getByRole("button", { name: "＋ เพิ่มตัวเลือก" }).click();
+  await page.getByLabel("รหัสตัวเลือก").fill("synthetic-add-on");
+  await page.getByLabel("ชื่อภาษาไทย").fill("เพิ่มท็อปปิงจำลอง");
+  await page.getByLabel("English label").fill("Synthetic topping");
+  await page.getByLabel("ราคาเพิ่ม THB").fill("15.25");
   await page.getByRole("button", { name: "บันทึกเป็นร่าง" }).click();
   await expect(page.getByText("บันทึกร่างแล้ว รายการนี้ยังไม่ปรากฏในเมนูสาธารณะ", { exact: true })).toBeVisible();
   expect((await publicMenuItems(page)).some((item) => item.slug === `workflow-${suffix}`)).toBe(false);
@@ -102,6 +107,9 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   await page.getByRole("button", { name: "อนุมัติ revision" }).click();
   await page.getByRole("button", { name: "เผยแพร่ในเครื่อง" }).click();
   await expect.poll(async () => (await publicMenuItems(page)).find((item) => item.slug === `workflow-${suffix}`)?.priceSatang).toBe(10025);
+  await expect.poll(async () => (await publicMenuItems(page)).find((item) => item.slug === `workflow-${suffix}`)?.optionChoices).toEqual([
+    { id: "synthetic-add-on", name: "Synthetic topping", addPriceSatang: 1525 },
+  ]);
 
   await page.getByLabel("ราคา THB · ไม่เกิน 2 ตำแหน่ง").fill("234.50");
   await page.getByRole("button", { name: "บันทึกเป็นร่าง" }).click();
@@ -275,7 +283,7 @@ async function adminRequest(page: Page, path: string, method: string, body: unkn
 async function publicMenuItems(page: Page) {
   return page.evaluate(async () => {
     const response = await fetch("/api/v1/public/menu?locale=en");
-    const data = await response.json() as { items: Array<{ slug: string; priceSatang: number }> };
+    const data = await response.json() as { items: Array<{ slug: string; priceSatang: number; optionChoices: Array<{ id: string; name: string; addPriceSatang: number }> }> };
     return data.items;
   });
 }
