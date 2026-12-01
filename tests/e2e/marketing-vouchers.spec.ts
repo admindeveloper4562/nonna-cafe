@@ -21,7 +21,7 @@ test("synthetic offers issue private codes and enforce staff redemption, replay,
   expect((offers.body as { items: Array<{ slug: string; synthetic: boolean }> }).items).toContainEqual(expect.objectContaining({ slug: primary.slug, synthetic: true }));
   await page.goto("/promotions");
   await expect(page.getByRole("heading", { name: "โปรโมชัน" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ข้อเสนอทดสอบ", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: primary.titleTh, exact: true })).toBeVisible();
   await page.goto("/en/promotions");
   await expect(page.getByRole("heading", { name: "Offers" })).toBeVisible();
 
@@ -45,9 +45,12 @@ test("synthetic offers issue private codes and enforce staff redemption, replay,
   await page.goto("/staff/");
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.getByRole("button", { name: "ตรวจสอบวอเชอร์" }).click();
+  await expect(page.getByRole("heading", { name: "ตรวจสอบรหัสแลกใช้" })).toBeVisible();
   await page.getByLabel("รหัสจากลูกค้า").fill(second.code);
-  await page.getByRole("button", { name: "ตรวจสอบสิทธิ์" }).click();
-  await expect(page.getByRole("heading", { name: "ข้อเสนอทดสอบ" })).toBeVisible();
+  const verifyButton = page.getByRole("button", { name: "ตรวจสอบสิทธิ์" });
+  await expect(verifyButton).toBeEnabled();
+  await verifyButton.click();
+  await expect(page.getByRole("heading", { name: primary.titleTh, exact: true })).toBeVisible();
   mkdirSync(".local/evidence/phase5", { recursive: true });
   await page.screenshot({ path: ".local/evidence/phase5/voucher-staff-ipad-portrait.png", fullPage: true });
   await page.getByRole("button", { name: "ยืนยันการแลกใช้" }).click();
@@ -75,7 +78,7 @@ test("synthetic offers issue private codes and enforce staff redemption, replay,
   expect(attempts.map(({ status }) => status).sort()).toEqual([201, 409]);
 });
 
-type Campaign = { id: string; slug: string; revision: number; startAt: string; endAt: string };
+type Campaign = { id: string; slug: string; revision: number; startAt: string; endAt: string; titleTh: string };
 type Issued = { code: string; voucher: { id: string; revision: number } };
 
 async function createActiveCampaign(page: Page, csrf: string, prefix: string, cap: number): Promise<Campaign> {
@@ -83,20 +86,22 @@ async function createActiveCampaign(page: Page, csrf: string, prefix: string, ca
   const startAt = new Date(now - 60 * 60_000).toISOString();
   const endAt = new Date(now + 24 * 60 * 60_000).toISOString();
   const slug = `${prefix}-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const titleTh = `ข้อเสนอทดสอบ ${slug.slice(-6)}`;
+  const titleEn = `Synthetic offer ${slug.slice(-6)}`;
   const created = await api(page, "/api/v1/admin/campaigns", { method: "POST", csrf, body: {
     slug, objective: "Synthetic voucher acceptance", targetAudience: "Test only", startAt, endAt,
     budgetSatang: null, offerRedemptionLimit: cap, promotionPublicDisplay: true, isSynthetic: true,
     responsibleUserId: null, channels: ["website"],
     translations: [
-      { locale: "th-TH", title: "ข้อเสนอทดสอบ", description: "ข้อมูลสังเคราะห์", offerTerms: "ใช้ทดสอบในเครื่องเท่านั้น" },
-      { locale: "en", title: "Synthetic offer", description: "Synthetic development data", offerTerms: "For local testing only." },
+      { locale: "th-TH", title: titleTh, description: "ข้อมูลสังเคราะห์", offerTerms: "ใช้ทดสอบในเครื่องเท่านั้น" },
+      { locale: "en", title: titleEn, description: "Synthetic development data", offerTerms: "For local testing only." },
     ],
   } });
   expect(created.status).toBe(201);
   const campaign = (created.body as { campaign: Campaign }).campaign;
   expect((await api(page, `/api/v1/admin/campaigns/${campaign.id}/approve`, { method: "POST", csrf, body: { expectedRevision: 1 } })).status).toBe(200);
   expect((await api(page, `/api/v1/admin/campaigns/${campaign.id}/activate`, { method: "POST", csrf, body: { expectedRevision: 2 } })).status).toBe(200);
-  return { ...campaign, revision: 3 };
+  return { ...campaign, revision: 3, titleTh };
 }
 
 async function issueVoucher(page: Page, csrf: string, campaign: Campaign): Promise<Issued> {
