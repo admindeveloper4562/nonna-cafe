@@ -3862,7 +3862,7 @@
     "baseDevelopSha": "4fded8847fac04354a46912391f2ee0ef1b6ed69",
     "sourceFeatureBranch": "feature/RMS-acceptance-reconcile",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "4fded8847fac04354a46912391f2ee0ef1b6ed69",
+    "localSourceCheckpoint": "edcc3f8f2c89cc288794bdc66c7d42c78fb8891e",
     "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify the exact PR head/base/tree; run staging only through the guarded health-only workflow; never use unqualified migration or production resources",
     "taskCountAfterSemanticUnion": 98,
     "published": false,
@@ -3871,7 +3871,7 @@
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
     "latestQualification": "PR #34 exact head 014ae14f18e2037116d4f0a17fec6c306f338f77, base 1179251afabb460879ef185198d288d83ede856b and tested tree c3ea54ff98a706c56926efeca54da7613180fd7a passed engineering 46750081567 and frozen-spec 46750081904. Merge 4fded8847fac04354a46912391f2ee0ef1b6ed69 preserves the candidate tree; staging run 46751476082 passed guarded provenance, deploy and health-only smoke.",
-    "sourceImplementationCommit": "4fded8847fac04354a46912391f2ee0ef1b6ed69"
+    "sourceImplementationCommit": "edcc3f8f2c89cc288794bdc66c7d42c78fb8891e"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -4063,8 +4063,8 @@
         "docs/implementation/BLOCKERS.md"
       ],
       "reservedMigrations": [],
-      "latestCommit": "4fded8847fac04354a46912391f2ee0ef1b6ed69",
-      "evidence": "PR #34 merged at 4fded8847fac04354a46912391f2ee0ef1b6ed69 after exact engineering 46750081567 and frozen-spec 46750081904 passed; staging 46751476082 passed health-only smoke. Follow-up branch feature/RMS-acceptance-reconcile changes the E2E to advance Playwright time through the existing 30-second poll; focused Chromium passed 1/1 in 42.1s, exact hosted checks pending.",
+      "latestCommit": "edcc3f8f2c89cc288794bdc66c7d42c78fb8891e",
+      "evidence": "PR #34 merged at 4fded8847fac04354a46912391f2ee0ef1b6ed69 after exact engineering 46750081567 and frozen-spec 46750081904 passed; staging 46751476082 passed health-only smoke. Follow-up code/test commit edcc3f8f2c89cc288794bdc66c7d42c78fb8891e advances Playwright time through the existing 30-second poll; focused Chromium passed 1/1 in 42.1s, exact hosted checks pending.",
       "remainingAcceptance": [
         "Pass exact-head remote engineering and frozen-spec qualification for the clock-controlled automatic-poll regression."
       ]
@@ -4109,9 +4109,9 @@
       "notStarted": 1
     },
     "activePullRequest": null,
-    "activePullRequestState": "A follow-up branch feature/RMS-acceptance-reconcile is prepared from develop 4fded8847fac04354a46912391f2ee0ef1b6ed69. It contains a clock-controlled automatic-poll cleaning notice regression and task acceptance reconciliation. Focused Chromium passed 1/1 in 42.1s; exact hosted qualification is pending.",
+    "activePullRequestState": "Local branch feature/RMS-acceptance-reconcile has code/test commit edcc3f8f2c89cc288794bdc66c7d42c78fb8891e based on develop 4fded8847fac04354a46912391f2ee0ef1b6ed69. Focused Chromium passed 1/1 in 42.1s; PR publication and exact hosted qualification are pending.",
     "nextDevelopmentTask": "RMS-01 — inspect and implement remaining employee role-capability, stable-ID/lifecycle and revocation acceptance; then continue CFG-001/CFG-002 central-CMS acceptance.",
-    "activePullRequestSourceCommit": null
+    "activePullRequestSourceCommit": "edcc3f8f2c89cc288794bdc66c7d42c78fb8891e"
   },
   "currentIntegrationEvidence": {
     "sourceCommit": "014ae14f18e2037116d4f0a17fec6c306f338f77",
@@ -4147,15 +4147,15 @@
   "activeCandidateEvidence": {
     "pr": null,
     "url": null,
-    "state": "follow-up branch prepared; PR and exact hosted qualification pending",
+    "state": "local candidate committed; PR publication pending",
     "base": "develop",
     "baseSha": "4fded8847fac04354a46912391f2ee0ef1b6ed69",
-    "draftTestedCommit": null,
-    "draftTestedTree": null,
-    "sourceCommit": null,
+    "draftTestedCommit": "edcc3f8f2c89cc288794bdc66c7d42c78fb8891e",
+    "draftTestedTree": "17ef4f47bb520c075190483849a802881441e515",
+    "sourceCommit": "edcc3f8f2c89cc288794bdc66c7d42c78fb8891e",
     "headRef": "feature/RMS-acceptance-reconcile",
     "baseRef": "develop",
-    "qualification": "Focused Chromium E2E passed 1/1 in 42.1s using Playwright clock to exercise the existing 30-second queue poll. Exact engineering and frozen-spec checks are pending.",
+    "qualification": "Focused Chromium E2E passed 1/1 in 42.1s against the same test source at this code commit. Targeted ESLint and git diff --check passed. Exact hosted engineering and frozen-spec checks are pending.",
     "scope": "Task-register reconciliation for synthetic acceptance already qualified on develop, plus direct regression of automatic visible-view cleaning queue polling; no application implementation or migration.",
     "migrations": {
       "develop": "0001–0060",
