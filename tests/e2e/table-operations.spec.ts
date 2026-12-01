@@ -9,6 +9,17 @@ async function login(page: Page, userId: string) {
   }, userId);
 }
 
+async function apiMutation(page: Page, url: string, method: string, body: unknown, csrf: string) {
+  return page.evaluate(async ({ path, methodName, payload, token }) => {
+    const response = await fetch(path, {
+      method: methodName,
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+      body: JSON.stringify(payload),
+    });
+    return { status: response.status, body: await response.json() as unknown };
+  }, { path: url, methodName: method, payload: body, token: csrf });
+}
+
 test("manager availability and staff cleaning use guarded table transitions", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/staff/");
@@ -140,4 +151,59 @@ test("staff floor map uses saved positions and falls back to the accessible list
   await expect(fallbackZone.getByText("ตำแหน่งโต๊ะทับกันหรือใกล้กันเกินไป จึงใช้รายการโต๊ะด้านล่างแทนผัง")).toBeVisible();
   await expect(fallbackZone.getByRole("group", { name: "ผังโต๊ะ " + zones.colliding.zoneName })).toHaveCount(0);
   await expect(tableList.getByRole("heading", { name: zones.colliding.tables[0].displayId!, exact: true })).toBeVisible();
+});
+
+test("guest departure notifies eligible cleaners and keeps table return guarded", async ({ page, browser }) => {
+  await page.goto("/staff/");
+  const manager = await login(page, "dev-manager");
+  expect(manager.status).toBe(201);
+  const csrf = manager.body.csrfToken!;
+  const prefix = `N${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const zone = await apiMutation(page, "/api/v1/admin/zones", "POST", {
+    prefix, nameTh: "โซนทำความสะอาดสังเคราะห์", nameEn: "Synthetic Cleaning Zone", capacity: 2,
+  }, csrf);
+  expect(zone.status).toBe(201);
+  const zoneId = (zone.body as { id: string }).id;
+  const created = await apiMutation(page, `/api/v1/admin/zones/${zoneId}/tables`, "POST", {
+    tableNumber: 1, capacity: 2, layoutX: 50, layoutY: 50,
+  }, csrf);
+  expect(created.status).toBe(201);
+  const table = created.body as { id: string; displayId: string };
+
+  const opened = await apiMutation(page, "/api/v1/staff/dining-sessions", "POST", {
+    partySize: 2, tableIds: [table.id],
+  }, csrf);
+  expect(opened.status).toBe(201);
+  const session = opened.body as { id: string };
+
+  const cleanerPage = await browser.newPage();
+  await cleanerPage.goto("/staff/");
+  const cleaner = await login(cleanerPage, "dev-staff");
+  expect(cleaner.status).toBe(201);
+  await cleanerPage.goto("/staff/");
+  await cleanerPage.getByRole("button", { name: "โต๊ะและการทำความสะอาด" }).click();
+  const cleanerTable = cleanerPage.getByRole("heading", { name: table.displayId, exact: true }).locator("xpath=../../..");
+  await expect(cleanerTable.getByText("กำลังใช้บริการ")).toBeVisible();
+
+  const closed = await apiMutation(page, `/api/v1/staff/dining-sessions/${session.id}/close`, "POST", { expectedRevision: 1 }, csrf);
+  expect(closed.status).toBe(200);
+  await cleanerPage.getByRole("button", { name: "โหลดสถานะล่าสุด" }).click();
+  const notice = cleanerPage.locator('.staff-notice[role="status"]').first();
+  await expect(notice).toContainText(`แจ้งเตือนงานใหม่: ${table.displayId} รอทำความสะอาด`);
+  await expect(cleanerTable.getByText("รอทำความสะอาด")).toBeVisible();
+
+  const operations = await cleanerPage.evaluate(async () => await (await fetch("/api/v1/staff/tables/cleaning")).json()) as {
+    tables: Array<{ id: string; revision: number }>;
+  };
+  const pendingTable = operations.tables.find((entry) => entry.id === table.id)!;
+  const skipCleaning = await apiMutation(cleanerPage, `/api/v1/staff/tables/${table.id}/status`, "POST", {
+    expectedRevision: pendingTable.revision, nextStatus: "available", reasonCode: "cleaning_completed",
+  }, cleaner.body.csrfToken!);
+  expect(skipCleaning.status).toBe(409);
+
+  await cleanerTable.getByRole("button", { name: "เริ่มทำความสะอาด" }).click();
+  await expect(cleanerTable.getByText("กำลังทำความสะอาด")).toBeVisible();
+  await cleanerTable.getByRole("button", { name: "ยืนยันทำความสะอาดเสร็จ" }).click();
+  await expect(cleanerTable.getByText("ว่าง")).toBeVisible();
+  await cleanerPage.close();
 });
