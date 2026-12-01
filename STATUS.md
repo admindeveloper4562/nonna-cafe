@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.59
+Document version: 0.2.64
 Updated: 2026-12-01
 
 Application version: 0.1.0 (unreleased)
@@ -9,23 +9,23 @@ Current target: final 0.18.0 engineering candidate; not qualified
 
 ## Repository and integration
 
-- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `038e23d149604e566861947deef8f316b540b259`; PRs #1–#23 are merged. PR #23's qualified candidate tree equals develop tree `ca3cd11e7e673c3c796f8f0d7690a72ee2e6ccb5`.
-- PR #23 exact head `34b28418411d922deed77f3d9e8ef0162d5729d0` passed engineering run `46700235130` and frozen-spec run `46700234870`. Staging run `46705917870` verified provenance, reused Worker `nonna` and existing bindings, applied migration 0059, and passed `/healthz` HTTP 200 plus application-route HTTP 404. Preview: https://staging-nonna.admin-developer4562.workers.dev. Production was untouched.
-- PR #24 ([RMS role-boundary regressions](https://github.com/admindeveloper4562/nonna-cafe/pull/24)) remains a draft and is based on the prior develop commit; its two focused authorization E2E tests passed before the latest develop merge. Exact-head qualification is pending.
-- Draft PR #25 ([ORDER-001](https://github.com/admindeveloper4562/nonna-cafe/pull/25)) adds CMS-configured bilingual menu choices, server-priced selections and immutable order snapshots in migration 0060. The focused menu-options E2E passed on the merged develop plus 0060 local migration chain. Exact-head remote qualification is pending; 0060 is not staged.
+- Canonical `develop`: `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f`; PRs #1–#27 are merged. PR #27 head `47267f450a9a19375bcea640fc8a3a887e1dd78d` passed engineering run `46723308501` and frozen-spec run `46723308471`. The merge commit's parents are base `877377b93757d8ef5472aab36126d7889d7b2cbf` and candidate head; tree `0c5a117dee9dd1a88b31bb90cfd4bfae7063ef2d` matches the qualified tree.
+- Staging run `46725335699` passed exact PR provenance and the existing smoke workflow. The stable Preview `https://staging-nonna.admin-developer4562.workers.dev` remains health-only (`/healthz` 200, application routes 404). Migration 0060 is applied to staging; production is untouched.
+- PR #26 employee session revocation passed engineering run `46725387066` and frozen-spec run `46725387360`; its merge `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f` has the exact candidate tree. Staging run `46728058671` passed the health-only smoke; no migration was added.
+- ORDER-001, ORDER-002 and EVT-001 are implemented, exact-CI verified and integrated. ORDER-002 fixes the D1 trigger change-count issue by checking `RETURNING id`. QR-001/DINE-001/SERV-001 follow-up coverage is on `feature/QR-001-state-matrix`; the guest-to-staff service-request UI test passed locally (1/1, 45.4s) with targeted ESLint. The branch now merges current develop in candidate merge `08e2a46`; publish a ready PR and require exact remote qualification.
 
-## Current RMS slices
+## Task inventory and remaining gaps
 
-- PR #23 adds access and retention classes to the existing privacy inventory for employees, profile photos and payment evidence. Migration 0059 is integrated and staged; evidence remains private, disposal is manual, and an active legal hold blocks it. No actual retention policy or automatic purge is enabled.
-- Registry 0.2.56 contains 98 tasks: 72 complete, 25 in progress and 1 not started (73.5% complete). AI-001 is complete. RMS-01, CFG-001/002 and operational acceptance remain partial; milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
+- Registry 0.2.59: 98 tasks — 75 complete, 22 in progress, 1 not started (76.5%). Application 0.1.0 and milestones 0.10.0–0.18.0 remain unqualified/unreleased.
+- TABLE-001 still lacks the reservation-linked table assignment behavior that would use the specified `reserved` state. Do not infer a reservation-to-table assignment workflow from table occupancy at arrival; keep the requirement open until implemented and covered.
+- RMS-01, CFG-001/CFG-002, financial integrity, integrated restaurant workflow and privacy acceptance still have partial criteria. Existing service requests, private events, billing, evidence, LINE, service-day and reconciliation modules are present; see the machine registry and evidence instead of stale “absent” descriptions.
 
 ## Cloud and evidence boundaries
 
-- In this task, managed status reported connected/running with restricted/enforced egress. Credential-free `https://api.github.com/` returned HTTP 200; unlisted `https://example.org/` was denied at proxy CONNECT with HTTP 403. No credentials were sent. `gh api /user` and `wrangler whoami` passed with outputs suppressed; no credential values were printed. A generic Cloudflare token-verification endpoint returned HTTP 401 and is not counted as successful verification. Direct task-side requests to the staging hostname are blocked by egress; the guarded staging workflow supplied the remote health/404 evidence.
-- `bash scripts/cloud-preflight.sh` passed; local Vite start served HTTP 200 and was stopped. The WebKit bundle workaround syntax check passed; the prior focused WebKit smoke and reusable setup path remain preserved in historical evidence. Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across all three engines, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build.
-- Hosted context-mode/Serena tools and lifecycle-hook execution traces are not exposed; repository fallbacks were used. Owner/publisher confirmation of private sharing and exact published setup/start values remains open under CLOUD-001.
-- Staging D1 is through migration 0059. The Preview remains health-only; application routes return 404. Candidate migration 0060 is local-only. No production resource changed.
+- Staging D1/R2 are the existing resources. Migration inventory is 0001–0060; staging is through 0060. The one existing Worker and stable Preview remain health-only; production resources are untouched.
+- Hosted context-mode and Serena tools and lifecycle-hook execution traces are not exposed; repository fallback skills are used. CLOUD-001 remains open for publisher confirmation of private visibility and exact published setup/start fields.
+- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium, Firefox and WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build. It was not repeated. Latest full engineering CI is PR #27 run `46723308501`; its exact inherited suite covers reservation/private-event acceptance. Focused local service-request verification is in progress; evidence is recorded in `docs/implementation/EVIDENCE.md`.
 
 ## Exact next task
 
-Finish PR #25's task/migration record, mark it ready and require exact-head engineering and frozen-spec checks. Update PR #24 against current develop and qualify its exact head. Continue dependency-ready RMS authorization, configuration and financial acceptance while hosted checks run; keep unknown business values unset and staging health-only.
+Finish exact engineering qualification for PR #26 and integrate it if the updated head passes. Then merge latest develop into `feature/QR-001-state-matrix`, publish the QR state and DINE session/order identity coverage, and qualify that exact candidate. Continue dependency-ready RMS work, starting with remaining employee lifecycle and approved operational configuration gaps; preserve the health-only staging boundary and do not deploy production.

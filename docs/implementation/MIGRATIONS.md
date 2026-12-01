@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.11
+Document version: 0.1.12
 Updated: 2026-12-01
 
-The workspace inventory spans migrations 0001–0060; canonical `develop` and staging D1 contain 0001–0059. PR #23 migration 0059 was applied by guarded staging run `46705917870`, which passed the health-only Preview smoke. Candidate migration 0060 is local to PR #25 and has not been applied remotely. Production D1 is untouched. The previous exact hosted recovery passed 58 migrations, 8 R2 objects and 13 hashed backup files; the PR #23 staging workflow applied 0059. SQLite compatibility checks are not D1-specific qualification.
+The workspace, canonical `develop` and staging D1 contain migrations 0001–0060. PR #25 migration 0060 was applied by guarded staging run `46713388879`; post-merge run `46725335699` for PR #27 verified exact provenance and passed the health-only Preview smoke without a new migration. Production D1 is untouched. The previous exact hosted recovery passed 58 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -66,7 +66,7 @@ The workspace inventory spans migrations 0001–0060; canonical `develop` and st
 | 0057 | `0057_private_event_deposit_policy.sql` | Private event deposit-policy revisions; integrated in PR #18 and applied to staging |
 | 0058 | `0058_employee_profile_photos.sql` | Private employee-photo metadata, scope and history; integrated in PR #18 and applied to staging |
 | 0059 | `0059_privacy_rms_inventory.sql` | Access and retention classes for employee and private payment-evidence inventory; integrated by PR #23 and applied to staging in run `46705917870`; production untouched |
-| 0060 | `0060_menu_item_options.sql` | Published menu choice definitions and immutable order-item choice snapshots; draft PR #25; focused synthetic local qualification only; not staged |
+| 0060 | `0060_menu_item_options.sql` | Published menu choice definitions and immutable order-item choice snapshots; merged through PR #25 and applied to staging in guarded run `46713388879`; production untouched |
 
 ## Fixture order
 
@@ -74,4 +74,4 @@ The workspace inventory spans migrations 0001–0060; canonical `develop` and st
 
 ## Safety
 
-Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Staging is through 0059 after PR #23. Candidate migration 0060 must wait for PR #25 exact-head qualification and the guarded staging workflow. Production D1 remains untouched.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Staging is through 0060 after the exact-qualified PR #25 guarded workflow. PR #27 added no migration. Production D1 remains untouched.

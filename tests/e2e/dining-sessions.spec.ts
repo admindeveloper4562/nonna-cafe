@@ -44,8 +44,16 @@ test("walk-in sessions allocate compatible tables atomically without customer co
     const combinedResponse = await create(4, [tables[1]!.id, tables[2]!.id]);
     const combined = await combinedResponse.json() as { id?: string };
     const attempts = await Promise.all([create(2, [tables[0]!.id]), create(2, [tables[0]!.id])]);
-    const layout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ tables: Array<{ id: string; status: string; revision: number }> }> };
+    const layout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ tables: Array<{ id: string; status: string; revision: number; qrLocator: string }> }> };
     const current = layout.zones.flatMap((zone) => zone.tables).find((table) => table.id === tables[1]!.id)!;
+    const resolution = await fetch(`/api/v1/public/tables/${current.qrLocator}/resolve`, { method: "POST" });
+    if (!resolution.ok) throw new Error("Could not resolve the occupied combined-table QR.");
+    const orderResponse = await fetch("/api/v1/public/orders", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 1 }] }),
+    });
+    const order = await orderResponse.json() as { id?: string };
+    if (orderResponse.status !== 201 || !order.id) throw new Error("Could not create an order before moving the combined session.");
     const bypass = await fetch(`/api/v1/staff/tables/${tables[1]!.id}/status`, {
       method: "POST", headers, body: JSON.stringify({ expectedRevision: current.revision, nextStatus: "needs_cleaning", reasonCode: "table_marked_dirty" }),
     });
@@ -67,6 +75,11 @@ test("walk-in sessions allocate compatible tables atomically without customer co
     });
     const afterMoveLayout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ tables: Array<{ id: string; status: string }> }> };
     const response = await fetch("/api/v1/staff/dining-sessions");
+    const guestSummary = await fetch("/api/v1/public/dining/current").then((item) => item.json()) as { orders: Array<{ orderId: string }> };
+    const cancelOrder = await fetch(`/api/v1/public/orders/${order.id}/cancel`, {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ expectedRevision: 1 }),
+    });
     const cleaning = await (await fetch("/api/v1/staff/tables/cleaning")).json() as { tables: Array<{ id: string; status: string }> };
     return {
       underCapacity: underCapacity.status,
@@ -81,6 +94,9 @@ test("walk-in sessions allocate compatible tables atomically without customer co
       move: moveResponse.status,
       moveId: moved.id,
       moveRevision: moved.revision,
+      orderId: order.id,
+      orderPresentAfterMove: guestSummary.orders.some((item) => item.orderId === order.id),
+      cancelOrder: cancelOrder.status,
       staleMove: staleMove.status,
       splitMove: splitMove.status,
       staleClose: staleClose.status,
@@ -98,6 +114,9 @@ test("walk-in sessions allocate compatible tables atomically without customer co
   expect(outcomes.move).toBe(200);
   expect(outcomes.moveId).toBe(outcomes.combinedId);
   expect(outcomes.moveRevision).toBe(2);
+  expect(outcomes.orderId).toMatch(/^[a-f0-9-]{36}$/i);
+  expect(outcomes.orderPresentAfterMove).toBe(true);
+  expect(outcomes.cancelOrder).toBe(201);
   expect(outcomes.staleMove).toBe(409);
   expect(outcomes.splitMove).toBe(422);
   expect(outcomes.staleClose).toBe(409);
