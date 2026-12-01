@@ -2950,7 +2950,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is 82823411a76715479585d046798c0939e078be8f after PR #17. The AI toolkit is integrated and exact-head qualified. RMS PR #18 draft is based on this develop; implementation commit be353d19a2dcb811cbf32521a918c6dc5ddc306c adds private employee-photo migration 0058 on top of existing candidate migrations 0056–0057. Focused local verification passed; exact full PR qualification is pending. Do not treat draft-skipped checks as evidence. No migration 0056–0058 or application deployment has been made remotely.",
+  "candidateStatus": "Canonical develop is 82823411a76715479585d046798c0939e078be8f after PR #17. The AI toolkit is integrated and exact-head qualified. RMS PR #18 is based on this develop; implementation commit be353d19a2dcb811cbf32521a918c6dc5ddc306c adds private employee-photo migration 0058 on top of existing candidate migrations 0056–0057. Focused local verification passed; exact full PR qualification is pending; skipped draft checks are not evidence. No migration 0056–0058 or application deployment has been made remotely.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3747,7 +3747,7 @@
     "mergePolicy": "preserve Git history; fast-forward the existing branch only; qualify exact PR head/base/tree; require staging provenance before any guarded staging migration; never force-push",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #18 is open as a draft: https://github.com/admindeveloper4562/nonna-cafe/pull/18.",
+    "pullRequest": "PR #18 is open: https://github.com/admindeveloper4562/nonna-cafe/pull/18. Exact candidate qualification is pending.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
@@ -3863,7 +3863,7 @@
         "0058"
       ],
       "latestCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c",
-      "evidence": "PR #18 draft. Focused Chromium E2E 1/1, request-body unit 2/2, ESLint, TypeScript and diff checks passed. No remote migration or app deployment.",
+      "evidence": "PR #18 open. Focused Chromium E2E 1/1, request-body unit 2/2, ESLint, TypeScript and diff checks passed. No remote migration or app deployment.",
       "remainingAcceptance": [
         "Exact PR full qualification; owner/legal retention policy; broader RMS-01/PRIV-005 acceptance."
       ]
@@ -3908,7 +3908,7 @@
       "notStarted": 1
     },
     "activePullRequest": 18,
-    "activePullRequestState": "draft",
+    "activePullRequestState": "open; exact remote checks pending",
     "nextDevelopmentTask": "Finish remaining RMS-01 owner-scoped capability, employment lifecycle and revocation acceptance; then continue central iPad CMS readiness.",
     "activePullRequestSourceCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c"
   },
@@ -3934,12 +3934,12 @@
   "activeCandidateEvidence": {
     "pr": 18,
     "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/18",
-    "state": "draft",
+    "state": "open",
     "base": "82823411a76715479585d046798c0939e078be8f",
     "sourceCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c",
     "headRef": "feature/RMS-acceptance-gap-batch",
     "baseRef": "develop",
-    "qualification": "not-run; draft jobs are not qualification",
+    "qualification": "not-run; full exact-head engineering and frozen-spec checks are pending; skipped draft jobs do not qualify the candidate",
     "focusedLocal": "employee photo Chromium E2E 1/1; request-body unit tests 2/2; targeted ESLint, TypeScript and diff check passed",
     "migrations": {
       "develop": "0001–0055",
