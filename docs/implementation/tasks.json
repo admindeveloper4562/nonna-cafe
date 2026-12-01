@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.49",
+  "registryVersion": "0.2.50",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -2030,7 +2030,8 @@
         "2026-11-30: unpublished EMP-002 implementation commits 52e97496367bc24e3669a057c79ec5c14db5d758 and 45086d6e656d1cf2f12c74c6036bcd3a5feb9f20 are preserved and being published in PR #4. Local auth unit test, TypeScript, lint and WebKit smoke passed on the source commit; PIN enrollment/lockout/session-cap and full RMS qualification remain open.",
         "2026-11-30: EMP-002 source commit b6e3a6b191f6cdc240c89a80cc2914da8b9d4ae4 adds protected synthetic employee enrollment/PIN lifecycle and focused local verification. RMS-01 remains in progress pending hosted integration, remaining role-capability acceptance and separate production risk/MFA gates.",
         "2026-11-30: EMP-002 is integrated and staging-qualified through PR #6; session boundaries, access-change revocation, local synthetic PIN lifecycle, role-scoped reset and stable employee ID lifecycle are present in develop. RMS-01 remains in progress while the wider milestone is incomplete and independent production security/MFA remains not-qualified.",
-        "2026-12-01: RMS branch adds owner-only employee promotion and demotion acceptance tests plus the EMP-003 private photo workflow; focused employee-photo browser, request-body unit, lint and typecheck checks passed. Owner/manager privacy scope and consent are covered; broader role-capability/lifecycle gaps and hosted candidate qualification remain open."
+        "2026-12-01: RMS branch adds owner-only employee promotion and demotion acceptance tests plus the EMP-003 private photo workflow; focused employee-photo browser, request-body unit, lint and typecheck checks passed. Owner/manager privacy scope and consent are covered; broader role-capability/lifecycle gaps and hosted candidate qualification remain open.",
+        "2026-12-01: PR #19 code commit f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0 on feature/RMS-employee-lifecycle adds audit records for employment status transitions and focused suspension/reactivation/resignation session-revocation and owner-only role-boundary coverage. Four focused Chromium employee-auth tests passed; exact hosted qualification is pending."
       ],
       "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications.",
       "verification": {
@@ -2167,7 +2168,8 @@
         "2026-11-30: hosted run 46349259984 found a fixture-order test assumption (45 passed, 1 failed): an earlier full-suite test had already persisted a synthetic table. The implementation correctly reported configured. Test correction b72786f5cc5ac8813ac71af64a88afee69059e0e derives the initial expectation from persisted layout data; isolated Chromium and targeted ESLint pass locally. Hosted rerun pending.",
         "2026-11-30: commits c329e530fde8ff45806137b068b6a21434f0edce and 3790fb6928ec7bfc54dd520b4fd979be75ca1192 on feature/CFG-001-employee-permissions-readiness derive employees-permissions readiness from active employee records and persisted permissions for owner, manager, marketing and staff. The response exposes category state only; the Thai admin view explains source-backed readiness. No migration was added. Chromium settings E2E (2 tests), targeted ESLint and TypeScript passed locally; hosted checks for this branch are pending. Broader categories and iPad acceptance remain incomplete.",
         "2026-11-30: code checkpoint 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 on feature/CFG-001-operational-readiness-source derives qr-orders-service readiness from published synthetic Thai/English food and beverage menu routes plus an active synthetic table QR; malformed effective published restaurant settings are reported invalid. Admin copy explicitly limits the status to configuration readiness. No migration, owner approval, or production activation is implied. Local typecheck, targeted ESLint, Chromium zones E2E (1 passed), 12-document baseline verification, and diff check passed. PR #14 is open; hosted checks are pending.",
-        "2026-11-30: PR #14 integrated QR/order synthetic readiness at 8c0d21bbe2ddd1291d67b453f8056d71e36d7320; exact-head engineering/frozen runs and post-merge runs 46358446392/46358446323 passed. PR #15 source 17b5b586ee3bcbeba52a5b1d38679abb915f19c1 adds partial privacy-lifecycle readiness from the existing personal-data inventory and active synthetic retention policies; no migration. Typecheck, targeted ESLint, one Chromium settings E2E and frozen baseline passed locally; hosted PR #15 checks pending. Task remains in progress; production/legal policy approval is not implied."
+        "2026-11-30: PR #14 integrated QR/order synthetic readiness at 8c0d21bbe2ddd1291d67b453f8056d71e36d7320; exact-head engineering/frozen runs and post-merge runs 46358446392/46358446323 passed. PR #15 source 17b5b586ee3bcbeba52a5b1d38679abb915f19c1 adds partial privacy-lifecycle readiness from the existing personal-data inventory and active synthetic retention policies; no migration. Typecheck, targeted ESLint, one Chromium settings E2E and frozen baseline passed locally; hosted PR #15 checks pending. Task remains in progress; production/legal policy approval is not implied.",
+        "2026-12-01: PR #19 code commit f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0 adds iPad landscape Settings navigation coverage (1180×820), active navigation state and no horizontal overflow; the focused Chromium settings workflow passed in portrait and landscape. Remaining CMS categories and source-backed readiness remain open."
       ],
       "verification": {
         "implementation": "partial",
@@ -2210,7 +2212,8 @@
         "2026-11-30: hosted run 46349259984 found a fixture-order test assumption (45 passed, 1 failed): an earlier full-suite test had already persisted a synthetic table. The implementation correctly reported configured. Test correction b72786f5cc5ac8813ac71af64a88afee69059e0e derives the initial expectation from persisted layout data; isolated Chromium and targeted ESLint pass locally. Hosted rerun pending.",
         "2026-11-30: commits c329e530fde8ff45806137b068b6a21434f0edce and 3790fb6928ec7bfc54dd520b4fd979be75ca1192 on feature/CFG-001-employee-permissions-readiness derive employees-permissions readiness from active employee records and persisted permissions for owner, manager, marketing and staff. The response exposes category state only; the Thai admin view explains source-backed readiness. No migration was added. Chromium settings E2E (2 tests), targeted ESLint and TypeScript passed locally; hosted checks for this branch are pending. Broader categories and iPad acceptance remain incomplete.",
         "2026-11-30: code checkpoint 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 on feature/CFG-001-operational-readiness-source derives qr-orders-service readiness from published synthetic Thai/English food and beverage menu routes plus an active synthetic table QR; malformed effective published restaurant settings are reported invalid. Admin copy explicitly limits the status to configuration readiness. No migration, owner approval, or production activation is implied. Local typecheck, targeted ESLint, Chromium zones E2E (1 passed), 12-document baseline verification, and diff check passed. PR #14 is open; hosted checks are pending.",
-        "2026-11-30: PR #14 integrated QR/order synthetic readiness at 8c0d21bbe2ddd1291d67b453f8056d71e36d7320; exact-head engineering/frozen runs and post-merge runs 46358446392/46358446323 passed. PR #15 source 17b5b586ee3bcbeba52a5b1d38679abb915f19c1 adds partial privacy-lifecycle readiness from the existing personal-data inventory and active synthetic retention policies; no migration. Typecheck, targeted ESLint, one Chromium settings E2E and frozen baseline passed locally; hosted PR #15 checks pending. Task remains in progress; production/legal policy approval is not implied."
+        "2026-11-30: PR #14 integrated QR/order synthetic readiness at 8c0d21bbe2ddd1291d67b453f8056d71e36d7320; exact-head engineering/frozen runs and post-merge runs 46358446392/46358446323 passed. PR #15 source 17b5b586ee3bcbeba52a5b1d38679abb915f19c1 adds partial privacy-lifecycle readiness from the existing personal-data inventory and active synthetic retention policies; no migration. Typecheck, targeted ESLint, one Chromium settings E2E and frozen baseline passed locally; hosted PR #15 checks pending. Task remains in progress; production/legal policy approval is not implied.",
+        "2026-12-01: PR #19 adds landscape iPad settings navigation acceptance; focused Chromium settings readiness test passed across 820×1180 and 1180×820. Remaining categories, verified/approved state sources and physical iPad acceptance remain open."
       ],
       "verification": {
         "implementation": "partial",
@@ -2339,7 +2342,8 @@
       "affectedModules": "src/modules/reservations; apps/staff; apps/admin; migrations; tests",
       "targetMilestone": "0.11.0",
       "evidence": [
-        "2026-12-01: Develop at 6d3377c already contains the synthetic private-event records, reservation linkage and preorder workflows in src/modules/private-events.ts with unit and browser tests. Deposit policy drafting/approval and remaining end-to-end arrival/dining acceptance are present on the published, unmerged feature/RMS-acceptance-gap-batch branch (head d0410ef); its push engineering and frozen-spec runs passed, but no PR or migration integration is claimed."
+        "2026-12-01: Develop at 6d3377c already contains the synthetic private-event records, reservation linkage and preorder workflows in src/modules/private-events.ts with unit and browser tests. Deposit policy drafting/approval and remaining end-to-end arrival/dining acceptance are present on the published, unmerged feature/RMS-acceptance-gap-batch branch (head d0410ef); its push engineering and frozen-spec runs passed, but no PR or migration integration is claimed.",
+        "2026-12-01: PR #18 integrated synthetic paper-bill recovery and owner-revisioned private-event deposit policies at d77a4910775a8e101cac3ff24d711f985d7b7d98. Exact runs 46652554176/46652553809 and staging run 46653897146 passed; migrations 0056–0057 are staging-applied. PR #19 restores persisted pending policy terms in the owner editor and passes one focused Chromium reload test; remote qualification is pending."
       ],
       "verification": {
         "implementation": "not-verified",
@@ -2633,7 +2637,8 @@
       "targetMilestone": "0.15.0",
       "evidence": [
         "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: migration 0050 adds guarded pre-settlement reopen/amend/reclose and a receptionist BillingDesk action. tests/e2e/bill-reopen.spec.ts passed 3/3 Chromium; focused bill tests passed 9/9 across four files. npm run check passed at this code SHA. Migration 0050 passed fresh synthetic setup and a local SQLite simulation from 0049 with ten fixtures; D1 upgrade and staging remain unqualified.",
-        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed."
+        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed.",
+        "2026-12-01: PR #19 locally fixes paper-recovery linking to require the exact bank-transfer reference and atomically guard existing-bill revision, zero-tip state and absence of prior payments. Unit tests cover mismatched references and a simulated stale-tip race; the focused unit suite passed. Exact remote qualification remains pending."
       ],
       "verification": {
         "implementation": "partial",
@@ -2665,7 +2670,8 @@
       "targetMilestone": "0.15.0",
       "evidence": [
         "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: authoritative payment, allocation and settlement paths remain partial; npm run check passed with the integrated billing E2E suite. This does not qualify staging or production settlement.",
-        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed."
+        "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed.",
+        "2026-12-01: PR #19 locally fixes paper-recovery linking to require the exact bank-transfer reference and atomically guard existing-bill revision, zero-tip state and absence of prior payments. Unit tests cover mismatched references and a simulated stale-tip race; the focused unit suite passed. Exact remote qualification remains pending."
       ],
       "verification": {
         "implementation": "partial",
@@ -2907,7 +2913,8 @@
       "targetMilestone": "0.10.0",
       "evidence": [
         "2026-12-01: source commit be353d19a2dcb811cbf32521a918c6dc5ddc306c adds private employee-photo metadata migration 0058, development-only bounded/validated R2 upload/read APIs, manager/owner scope, explicit consent attestation, audit/history metadata, private no-store responses and iPad CMS upload. Old objects remain stored pending approved retention rules.",
-        "2026-12-01: tests/e2e/employee-profile-photo.spec.ts passed 1/1 in Chromium, including consent requirement, byte-identical private read, replacement history, no public route, history/read/write scope, anonymous denial and iPad consent reset. Request-body unit tests passed 2/2; targeted ESLint, TypeScript and diff check passed. Full remote PR #18 qualification is pending; migration 0058 is not deployed."
+        "2026-12-01: tests/e2e/employee-profile-photo.spec.ts passed 1/1 in Chromium, including consent requirement, byte-identical private read, replacement history, no public route, history/read/write scope, anonymous denial and iPad consent reset. Request-body unit tests passed 2/2; targeted ESLint, TypeScript and diff check passed. Full remote PR #18 qualification is pending; migration 0058 is not deployed.",
+        "2026-12-01: PR #18 integrated migration 0058 and private employee-photo support at d77a4910775a8e101cac3ff24d711f985d7b7d98; staging run 46653897146 applied the migration. Owner/legal retention/deletion policy remains open."
       ],
       "verification": {
         "implementation": "partial",
@@ -2950,7 +2957,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is 82823411a76715479585d046798c0939e078be8f after PR #17. The AI toolkit is integrated and exact-head qualified. RMS PR #18 remains open and unqualified on this base; the prior exact engineering run 46649437492 failed only the core E2E employee-ID ordering assertion, while frozen-spec run 46649437504 and completed static/unit/build, privacy/settings, and restaurant-day jobs passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 removes fixed R002/C002 assumptions and passes focused Chromium E2E. Exact remote qualification of the corrected candidate is pending; migrations 0056–0058 remain unapplied remotely.",
+  "candidateStatus": "Canonical develop is d77a4910775a8e101cac3ff24d711f985d7b7d98 after PR #18. PR #18 exact engineering/frozen runs 46652554176/46652553809 passed with merge-tree identity; staging run 46653897146 applied migrations 0056–0058 and passed health 200/application routes 404. PR #19 is a draft from feature/RMS-employee-lifecycle, based on this develop SHA; code commit f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0 has focused local employee, settings, payment and deposit-policy checks passing. Exact remote qualification is pending. PR #19 adds no migration; production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3103,18 +3110,18 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "82823411a76715479585d046798c0939e078be8f",
-    "tree": "cd28e7b18b1f2b4f59a226b566468c37585e5d31",
+    "commit": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+    "tree": "b5eeb93c8add832c7b764964c475fa8fd801bf03",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": true,
-    "remoteBase": "6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d",
-    "pullRequest": 17,
+    "remoteBase": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+    "pullRequest": 18,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop after PR #17 remains 82823411a76715479585d046798c0939e078be8f. RMS PR #18 is open and unqualified. Previous exact checks exposed a fixed-ID core E2E assertion; fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium E2E. The corrected candidate awaits exact remote checks; migrations 0056–0058 are not remotely applied.",
-    "sourceCommit": "8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981",
-    "integratedDevelopSha": "82823411a76715479585d046798c0939e078be8f"
+    "workingTreeNote": "Canonical develop is d77a4910775a8e101cac3ff24d711f985d7b7d98; PR #18 is integrated with exact candidate tree identity. PR #19 is a draft based on this commit; its focused code source is recorded separately in activeCandidateEvidence.",
+    "sourceCommit": "d53adae79d26b3c52401208a53c92f921c331d8d",
+    "integratedDevelopSha": "d77a4910775a8e101cac3ff24d711f985d7b7d98"
   },
   "blockers": [
     {
@@ -3747,7 +3754,7 @@
     "mergePolicy": "preserve Git history; fast-forward the existing branch only; qualify exact PR head/base/tree; require staging provenance before any guarded staging migration; never force-push",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #18 is open and ready for review: https://github.com/admindeveloper4562/nonna-cafe/pull/18. Previous exact engineering run 46649437492 failed one order-dependent E2E; fixed candidate is locally verified and awaits remote qualification.",
+    "pullRequest": "PR #18 integrated at develop d77a4910775a8e101cac3ff24d711f985d7b7d98 after exact engineering/frozen checks and successful health-only staging run 46653897146. PR #19 is a draft from feature/RMS-employee-lifecycle; code commit f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0 has focused local verification and awaits exact remote qualification.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
@@ -3810,13 +3817,13 @@
       "status": "in_progress",
       "environment": "OWNER_PUBLISHER_ACTION",
       "branch": "develop",
-      "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
+      "baseDevelopSha": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
       "assignedCloudAgent": "Owner/publisher confirmation only",
       "affectedModules": [
         "Codex Cloud published setup/start settings"
       ],
       "reservedMigrations": [],
-      "latestCommit": "82823411a76715479585d046798c0939e078be8f",
+      "latestCommit": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
       "evidence": "Restricted/enforced egress, credential-free allowed/unlisted requests, GitHub identity and Wrangler authentication were verified without printing credentials. Owner-private visibility and exact published editor values remain unobservable to the task agent.",
       "remainingAcceptance": [
         "Owner/publisher confirmation of owner-private visibility and exact setup/start editor values."
@@ -3826,8 +3833,8 @@
       "taskId": "EVT-001",
       "status": "in_progress",
       "environment": "CODEX_CLOUD",
-      "branch": "feature/RMS-acceptance-gap-batch",
-      "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
+      "branch": "develop",
+      "baseDevelopSha": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
       "assignedCloudAgent": "Current Codex Cloud integration owner",
       "affectedModules": [
         "src/modules/private-events.ts",
@@ -3840,18 +3847,18 @@
         "0056",
         "0057"
       ],
-      "latestCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
-      "evidence": "PR #18 is open and ready for review. Prior exact engineering run 46649437492 failed only the order-dependent employee roster E2E; frozen-spec 46649437504 and other completed groups passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium roster E2E; exact remote rerun is pending. Migrations 0056–0058 remain unapplied and no app deploy occurred.",
+      "latestCommit": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+      "evidence": "PR #18 integrated at d77a4910775a8e101cac3ff24d711f985d7b7d98 after exact engineering/frozen runs 46652554176/46652553809; post-merge staging 46653897146 applied 0056–0058 and passed health-only smoke. PR #19 locally fixes transfer-reference matching, transactional bill guards and persisted deposit-policy display; its exact remote checks are pending.",
       "remainingAcceptance": [
-        "Complete owner-approved event deposit acceptance with exact PR checks; do not invent values or integrate production policy without owner approval."
+        "Complete remaining synthetic event/deposit workflow and financial edge cases; retain owner policy and production gates."
       ]
     },
     {
       "taskId": "EMP-003",
       "status": "in_progress",
       "environment": "CODEX_CLOUD",
-      "branch": "feature/RMS-acceptance-gap-batch",
-      "baseDevelopSha": "82823411a76715479585d046798c0939e078be8f",
+      "branch": "develop",
+      "baseDevelopSha": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
       "assignedCloudAgent": "Current Codex Cloud integration owner",
       "affectedModules": [
         "migrations/0058_employee_profile_photos.sql",
@@ -3862,21 +3869,45 @@
       "reservedMigrations": [
         "0058"
       ],
-      "latestCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
-      "evidence": "PR #18 is open and ready for review. Prior exact engineering run 46649437492 failed only the order-dependent employee roster E2E; frozen-spec 46649437504 and other completed groups passed. Fix c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42 passed focused Chromium roster E2E; exact remote rerun is pending. Migrations 0056–0058 remain unapplied and no app deploy occurred.",
+      "latestCommit": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+      "evidence": "Migration 0058 and private employee-photo implementation integrated in PR #18 at d77a4910775a8e101cac3ff24d711f985d7b7d98 and applied to staging in run 46653897146. PR #19 adds focused employee lifecycle/revocation acceptance; remote qualification pending.",
       "remainingAcceptance": [
-        "Exact PR full qualification; owner/legal retention policy; broader RMS-01/PRIV-005 acceptance."
+        "Keep photo retention/deletion disabled until owner/legal policy approval; finish RMS/privacy acceptance."
+      ]
+    },
+    {
+      "taskId": "RMS-01",
+      "status": "in_progress",
+      "environment": "CODEX_CLOUD",
+      "branch": "feature/RMS-employee-lifecycle",
+      "baseDevelopSha": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+      "assignedCloudAgent": "Current Codex Cloud integration owner",
+      "affectedModules": [
+        "src/modules/employees-admin.ts",
+        "src/modules/service-days.ts",
+        "apps/admin/src/PrivateEventManagement.tsx",
+        "tests/e2e/zz-employee-auth.spec.ts",
+        "tests/unit/service-day-paper-payment-api.test.ts",
+        "tests/e2e/private-events-admin.spec.ts"
+      ],
+      "reservedMigrations": [],
+      "latestCommit": "f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0",
+      "evidence": "PR #19 draft based on d77a4910775a8e101cac3ff24d711f985d7b7d98 adds audited employment transitions/session revocation acceptance, owner-only role protections, exact transfer-reference matching, atomic existing-bill state guards and restored deposit-policy persistence/display. Focused local checks pass; exact remote qualification is pending.",
+      "remainingAcceptance": [
+        "Qualify and integrate exact PR #19 candidate.",
+        "Continue remaining central CMS/readiness and full RMS acceptance.",
+        "Keep owner/legal, MFA, independent security and production gates open."
       ]
     }
   ],
   "nextDevelopmentTask": {
-    "taskId": "RMS-01",
-    "title": "Finish owner-scoped employee capabilities, lifecycle and revocation acceptance",
+    "taskId": "CFG-001",
+    "title": "Continue central iPad CMS settings and source-backed readiness",
     "acceptanceNotes": [
-      "Inspect existing capability-change and employee lifecycle callers; add only missing synthetic acceptance coverage and fix root defects.",
-      "Preserve role authorization, immediate session revocation, stable IDs and atomic allocation.",
-      "Continue the shared iPad CMS source-backed readiness after the employee slice; do not set unknown business values.",
-      "Keep production gated on MFA/security review and retain owner/legal privacy policy blockers."
+      "Inspect the remaining specification v0.2.0 CMS categories and existing settings/readiness sources before changing code.",
+      "Reuse the revisioned settings model, optimistic revision checks, owner publication workflow and shared accessible controls.",
+      "Leave unsupplied restaurant values unset; never expose provider credentials or imply owner verification.",
+      "Continue on an independent branch while PR #19 exact remote qualification runs; preserve the health-only staging boundary."
     ]
   },
   "operatingAuthority": {
@@ -3893,66 +3924,66 @@
     "date": "2026-12-01",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironment": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
-    "sourceDevelopSha": "82823411a76715479585d046798c0939e078be8f",
-    "sourcePullRequest": 17,
-    "sourcePullRequestHead": "8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981",
-    "sourcePullRequestMerge": "82823411a76715479585d046798c0939e078be8f",
-    "exactHeadEngineeringRun": 46584254396,
-    "exactHeadFrozenSpecRun": 46584254378,
-    "postMergeStagingRun": 46642355680,
-    "taskRegistryVersion": "0.2.49",
+    "sourceDevelopSha": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+    "sourcePullRequest": 18,
+    "sourcePullRequestHead": "d53adae79d26b3c52401208a53c92f921c331d8d",
+    "sourcePullRequestMerge": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+    "exactHeadEngineeringRun": 46652554176,
+    "exactHeadFrozenSpecRun": 46652553809,
+    "postMergeStagingRun": 46653897146,
+    "taskRegistryVersion": "0.2.50",
     "taskCounts": {
       "total": 98,
       "complete": 72,
       "inProgress": 25,
       "notStarted": 1
     },
-    "activePullRequest": 18,
-    "activePullRequestState": "open; exact remote checks pending",
-    "nextDevelopmentTask": "Finish remaining RMS-01 owner-scoped capability, employment lifecycle and revocation acceptance; then continue central iPad CMS readiness.",
-    "activePullRequestSourceCommit": "be353d19a2dcb811cbf32521a918c6dc5ddc306c"
+    "activePullRequest": 19,
+    "activePullRequestState": "draft; exact remote checks pending",
+    "nextDevelopmentTask": "Continue CFG-001/CFG-002 central iPad CMS readiness using persisted sources and revisioned settings; leave unknown business facts unset.",
+    "activePullRequestSourceCommit": "f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0"
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981",
-    "integratedDevelopSha": "82823411a76715479585d046798c0939e078be8f",
-    "pullRequest": 17,
-    "exactHeadEngineeringRun": 46584254396,
-    "exactHeadFrozenSpecRun": 46584254378,
-    "postMergeStagingRun": 46642355680,
-    "treeIdentity": "merge tree matches the qualified PR candidate tree",
-    "engineering": "passed: 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript, build, both frozen specifications, and synthetic recovery for 55 migrations, 5 R2 objects and 10 hashed backup files",
+    "sourceCommit": "d53adae79d26b3c52401208a53c92f921c331d8d",
+    "integratedDevelopSha": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+    "pullRequest": 18,
+    "exactHeadEngineeringRun": 46652554176,
+    "exactHeadFrozenSpecRun": 46652553809,
+    "postMergeStagingRun": 46653897146,
+    "treeIdentity": "develop merge tree b5eeb93c8add832c7b764964c475fa8fd801bf03 matches the exact qualified PR #18 candidate tree",
+    "engineering": "passed: all required engineering job groups and frozen-spec workflow. GitHub connector returned job completion but no logs/test counts, so PR #18 test counts are not claimed.",
     "performance": {
-      "wallSeconds": 351,
-      "runnerSeconds": 735,
-      "runnerMinutes": 12.25,
-      "cache": "npm hit",
-      "previousWallSeconds": 655
+      "wallSeconds": 406,
+      "runnerSecondsApprox": 865,
+      "runnerMinutesApprox": 14.4,
+      "cache": "npm cache hit in setup jobs",
+      "previousWallSeconds": 655,
+      "quota": "GitHub Actions quota accounting unavailable; no billing activated"
     },
-    "staging": "reused Worker nonna and existing staging D1/R2; no migrations pending; health 200; application routes 404; stable Preview https://staging-nonna.admin-developer4562.workers.dev; immutable Preview https://14fad9cb-nonna.admin-developer4562.workers.dev",
+    "staging": "reused Worker nonna and existing staging D1/R2; migrations 0001–0058 applied with no pending migrations; health 200; application routes 404; stable Preview https://staging-nonna.admin-developer4562.workers.dev; immutable URL value unavailable from read-only job logs",
     "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pr": 18,
-    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/18",
-    "state": "open",
-    "base": "82823411a76715479585d046798c0939e078be8f",
-    "sourceCommit": "c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42",
-    "headRef": "feature/RMS-acceptance-gap-batch",
+    "pr": 19,
+    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/19",
+    "state": "draft",
+    "base": "d77a4910775a8e101cac3ff24d711f985d7b7d98",
+    "sourceCommit": "f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0",
+    "headRef": "feature/RMS-employee-lifecycle",
     "baseRef": "develop",
-    "qualification": "prior exact engineering run 46649437492 failed only the core employees E2E due fixed R002/C002 assumptions; frozen-spec 46649437504 passed and completed static/unit/build, privacy/settings, restaurant-day jobs passed. Corrected candidate exact remote checks pending.",
-    "focusedLocal": "employee profile photo Chromium E2E 1/1, request-body unit 2/2, employee roster Chromium E2E 1/1 after c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42, targeted ESLint, TypeScript, and diff check passed",
+    "qualification": "draft candidate; exact remote engineering and frozen-spec checks have not started; full qualification is pending marking ready.",
+    "focusedLocal": "8 unit tests across service-day paper payment/private-events files; employee-auth Chromium E2E 4/4; settings readiness Chromium E2E 1/1 including portrait/landscape; owner deposit-policy reload Chromium E2E 1/1; targeted ESLint, TypeScript and git diff --check passed.",
     "migrations": {
-      "develop": "0001–0055",
-      "candidate": "0056–0058",
-      "remoteApplied": "0001–0055 only"
+      "develop": "0001–0058",
+      "candidate": "none",
+      "remoteApplied": "staging 0001–0058; production untouched"
     },
-    "stagingBoundary": "health-only; no remote migration or application deploy from PR #18",
+    "stagingBoundary": "health-only; PR #19 has not deployed or exposed application routes.",
     "remainingAcceptance": [
-      "RMS-01 role-capability and employment lifecycle closure",
-      "complete central CMS acceptance",
-      "financial and integrated RMS edge cases",
-      "owner/legal retention policy and lifecycle",
-      "corrected exact full PR verification after publication"
+      "Exact remote PR #19 qualification and integration",
+      "Remaining central iPad CMS categories and readiness sources",
+      "Broader RMS financial, operations, privacy and integrated acceptance",
+      "Owner/legal employee-photo retention policy"
     ]
   }
 }

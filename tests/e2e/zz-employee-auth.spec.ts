@@ -147,10 +147,34 @@ test("employee PIN setup, cooldown, reset revocation, role and three-session lim
   expect(suspended.status).toBe(200);
   expect((await api(employeePage, "/api/v1/auth/session")).status).toBe(401);
   expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: employee.employeeId, pin: "246810" })).status).toBe(401);
+  const resumed = await patch(page, `/api/v1/admin/employees/${employee.id}`, {
+    classification: "C", fullName: "Synthetic C PIN Test", nickname: null, email: "synthetic.employee.pin@nonna.test",
+    phone: null, position: "Synthetic test record", employmentStartedOn: null, internalNotes: null,
+    employmentStatus: "active", expectedRevision: 6,
+  }, csrf);
+  expect(resumed).toMatchObject({ status: 200, body: { revision: 7 } });
+  expect((await api(employeePage, "/api/v1/auth/session")).status).toBe(401);
+  expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: employee.employeeId, pin: "246810" })).status).toBe(201);
+  const resigned = await patch(page, `/api/v1/admin/employees/${employee.id}`, {
+    classification: "C", fullName: "Synthetic C PIN Test", nickname: null, email: "synthetic.employee.pin@nonna.test",
+    phone: null, position: "Synthetic test record", employmentStartedOn: null, internalNotes: null,
+    employmentStatus: "resigned", expectedRevision: 7,
+  }, csrf);
+  expect(resigned).toMatchObject({ status: 200, body: { revision: 8 } });
+  expect((await api(employeePage, "/api/v1/auth/session")).status).toBe(401);
+  expect((await api(employeePage, "/api/v1/auth/employee/session", { employeeId: employee.employeeId, pin: "246810" })).status).toBe(401);
   const audit = queryLocalD1(`SELECT action, details_json FROM audit_events WHERE entity_id = '${employee.id}'`);
   const auditActions = audit.map((entry) => entry.action);
   expect(auditActions).toEqual(expect.arrayContaining([
     "employee.auth.attempt.failed", "employee.auth.enrolled", "employee.auth.pin.reset", "employee.auth.session.created",
+    "employee.employment.status.changed",
+  ]));
+  const employmentChanges = audit.filter((entry) => entry.action === "employee.employment.status.changed")
+    .map((entry) => JSON.parse(String(entry.details_json)) as { employmentStatus: string; previousEmploymentStatus: string });
+  expect(employmentChanges).toEqual(expect.arrayContaining([
+    expect.objectContaining({ previousEmploymentStatus: "active", employmentStatus: "suspended" }),
+    expect.objectContaining({ previousEmploymentStatus: "suspended", employmentStatus: "active" }),
+    expect.objectContaining({ previousEmploymentStatus: "active", employmentStatus: "resigned" }),
   ]));
   expect(audit.map((entry) => entry.details_json).join(" ")).not.toContain("246810");
   expect(audit.map((entry) => entry.details_json).join(" ")).not.toContain("000000");
@@ -186,6 +210,13 @@ test("only the owner can promote an employee role, and promotion revokes old cap
   await ownerPage.goto("/admin/");
   const owner = await login(ownerPage, "dev-owner");
   expect(owner.status).toBe(201);
+  const users = await api(ownerPage, "/api/v1/admin/users");
+  const employeeAccount = (users.body.users as Array<{ id: string; email: string; role: string; status: string; revision: number }>)
+    .find((user) => user.email === "synthetic.role.promotion@nonna.test");
+  expect(employeeAccount).toBeDefined();
+  expect((await patch(ownerPage, `/api/v1/admin/users/${employeeAccount!.id}`, {
+    expectedRevision: employeeAccount!.revision, role: "manager", status: "active",
+  }, owner.body.csrfToken as string)).status).toBe(403);
   const promoted = await patch(ownerPage, `/api/v1/admin/employees/${employee.id}`, promotion, owner.body.csrfToken as string);
   expect(promoted).toMatchObject({ status: 200, body: { classification: "M", revision: 3 } });
   const managerEmployeeId = promoted.body.employeeId as string;

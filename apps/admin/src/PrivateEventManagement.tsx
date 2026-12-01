@@ -55,9 +55,15 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
     setEvents(result.events);
   }, []);
 
-  const reloadDepositPolicy = useCallback(async () => {
-    setDepositPolicy(await getPrivateEventDepositPolicy());
+  const applyDepositPolicy = useCallback((result: DepositPolicyData) => {
+    setDepositPolicy(result);
+    setPolicyMode(result.latest?.policy.mode ?? "no_deposit");
+    setPolicyAmountSatang(result.latest?.policy.mode === "fixed" ? String(result.latest.policy.amountSatang) : "");
   }, []);
+
+  const reloadDepositPolicy = useCallback(async () => {
+    applyDepositPolicy(await getPrivateEventDepositPolicy());
+  }, [applyDepositPolicy]);
 
   useEffect(() => {
     let active = true;
@@ -65,13 +71,13 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
       if (!active) return;
       setEvents(eventResult.events);
       setMenu(menuResult.items);
-      setDepositPolicy(policyResult);
+      applyDepositPolicy(policyResult);
       setError("");
     }).catch(() => {
       if (active) setError("โหลดรายการงานเลี้ยงหรือเมนูที่เผยแพร่ไม่ได้");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [applyDepositPolicy]);
 
   useEffect(() => {
     let active = true;
@@ -196,12 +202,12 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
       <div className="admin-category-heading"><div><p className="admin-kicker">นโยบายที่กำหนดโดยเจ้าของร้าน</p><h3 id="private-event-deposit-policy-title">เงินมัดจำงานเลี้ยง</h3>
         <p>{depositPolicy?.current ? policyLabel(depositPolicy.current.policy) : "ยังไม่มีนโยบายที่เผยแพร่ · ห้ามเรียกเก็บหรือรับปากเงินมัดจำ"}</p></div>
         <span className="admin-state">{depositPolicy?.current ? `เผยแพร่ revision ${depositPolicy.current.revision}` : "ยังไม่กำหนด"}</span></div>
-      {depositPolicy?.latest && depositPolicy.latest.state !== "published" && <p className="admin-form-warning" role="status">ร่างล่าสุด revision {depositPolicy.latest.revision} · {depositPolicy.latest.state === "draft" ? depositPolicy.latest.verifiedAt ? "ตรวจทานแล้ว" : "รอตรวจทาน" : "รอเผยแพร่"}</p>}
+      {depositPolicy?.latest && depositPolicy.latest.state !== "published" && <p className="admin-form-warning" role="status">ร่างล่าสุด revision {depositPolicy.latest.revision} · {policyLabel(depositPolicy.latest.policy)} · {depositPolicy.latest.state === "draft" ? depositPolicy.latest.verifiedAt ? "ตรวจทานแล้ว" : "รอตรวจทาน" : "รอเผยแพร่"}</p>}
       {canManageDepositPolicy && <div className="admin-private-event-create__fields">
-        <label>วิธีจัดการมัดจำ<select value={policyMode} onChange={(event) => setPolicyMode(event.target.value as "no_deposit" | "fixed")}>
+        <label>วิธีจัดการมัดจำ<select disabled={busy || !depositPolicy} value={policyMode} onChange={(event) => setPolicyMode(event.target.value as "no_deposit" | "fixed")}>
           <option value="no_deposit">ไม่เรียกเก็บเงินมัดจำ</option><option value="fixed">จำนวนคงที่ต่อรายการ</option>
         </select></label>
-        {policyMode === "fixed" && <label>จำนวนเงินมัดจำ (สตางค์)<input aria-label="จำนวนเงินมัดจำเป็นสตางค์" type="number" min="1" step="1" value={policyAmountSatang} onChange={(event) => setPolicyAmountSatang(event.target.value)} /></label>}
+        {policyMode === "fixed" && <label>จำนวนเงินมัดจำ (สตางค์)<input disabled={busy || !depositPolicy} aria-label="จำนวนเงินมัดจำเป็นสตางค์" type="number" min="1" step="1" value={policyAmountSatang} onChange={(event) => setPolicyAmountSatang(event.target.value)} /></label>}
         <button type="button" className="admin-primary-button" disabled={busy || !depositPolicy} onClick={() => void saveDepositPolicy()}>บันทึกร่างนโยบาย</button>
         {depositPolicy?.latest?.state === "draft" && !depositPolicy.latest.verifiedAt && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void runDepositPolicyAction("verify")}>ตรวจทานนโยบาย</button>}
         {depositPolicy?.latest?.state === "draft" && Boolean(depositPolicy.latest.verifiedAt) && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void runDepositPolicyAction("approve")}>อนุมัตินโยบาย</button>}

@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.52
+Document version: 0.2.53
 Updated: 2026-12-01
 
 Application version: 0.1.0 (unreleased)
@@ -9,27 +9,27 @@ Current target: final 0.18.0 engineering candidate; not qualified
 
 ## Repository and integration
 
-- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `82823411a76715479585d046798c0939e078be8f`; PRs #1–#17 are integrated. PR #18 is open from `feature/RMS-acceptance-gap-batch`; it is based on the latest `develop` and contains migrations 0056–0058.
-- PR #17 integrated the AI toolkit and optimized CI. Exact head `8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981` passed engineering run `46584254396` and frozen-spec run `46584254378`; merge `82823411…` has a successful staging workflow `46642355680`.
-- Registry 0.2.49 contains 98 tasks: 72 complete, 25 in progress, 1 not started (73.5% complete). AI-001 is complete; EMP-003 and RMS-01 remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
+- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `d77a4910775a8e101cac3ff24d711f985d7b7d98`; PRs #1–#18 are integrated. PR #19 is a draft from `feature/RMS-employee-lifecycle`, based on this develop commit; its current code commit is `f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0`.
+- PR #18 head `d53adae79d26b3c52401208a53c92f921c331d8d` passed exact engineering run `46652554176` and frozen-spec run `46652553809`; merge `d77a491…` passed staging run `46653897146`. The integrated tree matches the qualified candidate tree.
+- Registry 0.2.50 contains 98 tasks: 72 complete, 25 in progress, 1 not started (73.5% complete). AI-001 is complete; RMS-01 and the operational modules remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
 
 ## Qualification and CI performance
 
-- Exact PR #17 checks passed 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript, build, both frozen specs and synthetic recovery of 55 migrations, 5 R2 objects and 10 backup files. The optimized run took 5m51s wall time / 12.25 runner-minutes with an npm cache hit; the measured previous full workflow took 10m55s. Per-group timings and quota accounting are recorded in `docs/implementation/EVIDENCE.md`; no additional billing was activated.
-- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. PR #18's previous exact candidate failed the core E2E employee roster assertion; the focused fix passed locally, and full exact-head checks must rerun on the published fix.
+- PR #18's exact engineering, frozen-spec and required job groups passed. The workflow completed in 6m46s wall time; job logs/counts were unavailable from the read-only GitHub connector, so no PR #18 test count is claimed. Approximate runner use was 14.4 minutes; quota accounting remains unavailable. The measured previous full workflow was 10m55s. See `docs/implementation/EVIDENCE.md`.
+- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. This suite was not repeated. PR #19 focused verification: 8 unit tests; owner private-event policy Chromium E2E 1/1; employee lifecycle Chromium E2E 4/4; settings readiness Chromium E2E 1/1 including portrait and landscape; targeted ESLint, TypeScript and diff checks passed. Full remote qualification is pending.
 
 ## Cloud and staging
 
 - In this newly launched task, the managed environment reported restricted/enforced egress. Credential-free `registry.npmjs.org` returned HTTP 200; unlisted `example.org` CONNECT was denied with HTTP 403. GitHub identity and Cloudflare authentication were verified without printing credential values. Hosted context-mode/Serena tools and lifecycle-hook traces are unavailable; repository fallbacks remain documented.
-- Existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. Successful deployment run `46642355680` used immutable Preview `https://14fad9cb-nonna.admin-developer4562.workers.dev`, returned health 200, required application routes to return 404, and found no migrations to apply. No production resource changed.
-- `develop` contains migrations 0001–0055. Candidate migrations 0056–0058 have passed local synthetic recovery only; no remote database migration or application deployment from PR #18 has occurred.
+- Existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. Staging run `46653897146` passed deployment and smoke; `/healthz` returned 200, application routes returned 404, and a read-only migration listing confirmed no pending migrations through 0058. The run-specific immutable URL is not recorded in this checkout. Production was untouched.
+- `develop` and staging contain migrations 0001–0058. PR #19 adds no migration. No production resource or application deployment changed.
 - CLOUD-001 remains open only for publisher confirmation of private-sharing and exact published setup/start values. That external check does not block synthetic development.
 
 ## Current RMS slice
 
-- PR #18 is ready for review and based on `develop` `82823411a76715479585d046798c0939e078be8f`. It adds the RMS acceptance batch and migration 0058 private employee photo support. Exact engineering run `46649437492` failed the core E2E because `employees.spec.ts` hard-coded `R002`/`C002` while a preceding photo test allocates an `R` ID. Frozen-spec run `46649437504` passed; static/unit/build, privacy/settings and restaurant-day jobs passed. Commit `c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42` removes the order-dependent IDs; focused Chromium E2E passed 1/1, targeted ESLint and `git diff --check` passed. The corrected exact remote candidate is not yet qualified.
-- Photo retention/deletion remains disabled until owner/legal policy approval. No production deployment or production resource action is authorized.
+- PR #18 integrated the RMS acceptance batch, migrations 0056–0058 and private employee photo slice after exact candidate qualification. Its corrected test locates employees by synthetic identity rather than generated sequence values. Staging has applied the migrations while retaining the health-only boundary.
+- PR #19 contains owner-scoped employment lifecycle/revocation acceptance, iPad landscape settings coverage, an exact bank-transfer reference check and atomic existing-bill revision/tip guards, plus restored display of persisted private-event deposit terms. Local focused checks pass; the draft candidate is not remotely qualified or integrated yet. Photo retention/deletion remains gated on owner/legal policy approval.
 
 ## Exact next development task
 
-Publish the employee-ID-order fix and synchronized evidence to PR #18, then verify its exact-head CI. Continue RMS-01: finish owner-scoped role-capability changes, employment lifecycle transitions and immediate revocation acceptance with synthetic tests; then continue central iPad CMS readiness. Keep the Preview health-only.
+Continue `CFG-001`/`CFG-002`: inspect the remaining central iPad CMS categories and readiness sources, reuse the revisioned settings workflow, and leave unknown business values unset. First qualify and integrate PR #19 at its exact head; keep the Preview health-only.

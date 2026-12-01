@@ -219,6 +219,7 @@ serviceDaysApi.post("/staff/service-days/:id/paper-payments", async (context) =>
 
   if (candidateBill) {
     const priorPayments = await access.db.prepare(`SELECT payment.id AS paymentId, payment.method, payment.status,
+        payment.transaction_reference AS transactionReference,
         payment.received_amount_satang AS receivedSatang, payment.change_satang AS changeSatang,
         payment.verified_at AS verifiedAt,
         COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
@@ -231,6 +232,7 @@ serviceDaysApi.post("/staff/service-days/:id/paper-payments", async (context) =>
     const matched = priorPayments.results.find((payment) => payment.status === "verified"
       && payment.method === normalized.method && payment.receivedSatang === normalized.receivedSatang
       && payment.changeSatang === normalized.receivedSatang - normalized.totalSatang
+      && (normalized.method !== "bank_transfer" || payment.transactionReference === normalized.transactionReference)
       && payment.allocatedSatang === normalized.totalSatang && Boolean(payment.attributedToDay)
       && payment.verifiedAt !== null && payment.verifiedAt >= originalOccurredAt);
     if (matched && candidateBill.status === "settled" && candidateBill.tipSatang === 0) {
@@ -635,7 +637,7 @@ async function createPaperBillAndPayment(
         actorId: input.actorId, idempotencyKey: input.idempotencyKey,
         requestHash: input.requestHash, occurredAt: input.originalOccurredAt,
         recordedAt: input.recordedAt,
-      }),
+      }, { revision: 1, portionRevision: 1 }),
       db.prepare(`INSERT INTO service_day_recoveries
         (id,service_day_id,payment_id,paper_reference,original_occurred_at,actor_id,request_id,
          idempotency_key,request_hash,created_at)
@@ -675,7 +677,7 @@ async function createPaperPaymentOnExistingBill(
         changeSatang: input.receivedSatang - input.totalSatang, transactionReference: input.transactionReference,
         actorId: input.actorId, idempotencyKey: input.idempotencyKey, requestHash: input.requestHash,
         occurredAt: input.originalOccurredAt, recordedAt: input.recordedAt,
-      }),
+      }, input.bill),
       db.prepare(`INSERT INTO service_day_recoveries
         (id,service_day_id,payment_id,paper_reference,original_occurred_at,actor_id,request_id,
          idempotency_key,request_hash,created_at)
@@ -734,15 +736,20 @@ function paperPaymentStatements(db: D1Database, input: {
   billId: string; portionId: string; paymentId: string; method: "cash" | "bank_transfer";
   totalSatang: number; receivedSatang: number; changeSatang: number; transactionReference: string | null;
   actorId: string; idempotencyKey: string; requestHash: string; occurredAt: string; recordedAt: string;
-}) {
+}, expectedBill: Pick<PaperRecoveryBillRow, "revision" | "portionRevision">) {
   return [
     db.prepare(`INSERT INTO bill_payments
       (id,bill_id,method,status,revision,idempotency_key,request_hash,transaction_reference,
        claimed_amount_satang,received_amount_satang,change_satang,submitted_by,verified_by,
        rejection_reason,created_at,verified_at)
-      VALUES (?,?,?,'pending',1,?,?,?,?,NULL,0,?,NULL,NULL,?,NULL)`)
+      SELECT ?,?,?, 'pending',1,?,?,?,?,NULL,0,?,NULL,NULL,?,NULL
+      FROM bills bill WHERE bill.id = ? AND bill.is_synthetic = 1 AND bill.status = 'outstanding'
+        AND bill.revision = ? AND bill.portion_revision = ? AND bill.total_satang = ?
+        AND EXISTS (SELECT 1 FROM bill_tips tip WHERE tip.bill_id = bill.id AND tip.amount_satang = 0)
+        AND NOT EXISTS (SELECT 1 FROM bill_payments prior WHERE prior.bill_id = bill.id)`)
       .bind(input.paymentId, input.billId, input.method, input.idempotencyKey, input.requestHash,
-        input.transactionReference, input.totalSatang, input.actorId, input.occurredAt),
+        input.transactionReference, input.totalSatang, input.actorId, input.occurredAt,
+        input.billId, expectedBill.revision, expectedBill.portionRevision, input.totalSatang),
     db.prepare(`UPDATE bill_payments SET status='verified',revision=revision+1,
         received_amount_satang=?,change_satang=?,verified_by=?,verified_at=?
       WHERE id=? AND status='pending' AND revision=1`)
@@ -866,7 +873,8 @@ type PaperReferencePaymentRow = {
 };
 type ExistingPaperPaymentRow = {
   paymentId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected";
-  receivedSatang: number | null; changeSatang: number; verifiedAt: string | null; allocatedSatang: number;
+  transactionReference: string | null; receivedSatang: number | null; changeSatang: number;
+  verifiedAt: string | null; allocatedSatang: number;
   attributedToDay: number;
 };
 

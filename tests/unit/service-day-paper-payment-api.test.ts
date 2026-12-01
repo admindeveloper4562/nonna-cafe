@@ -22,7 +22,7 @@ class SqliteStatement {
   }
 }
 
-function database() {
+function database(beforeFirstBatch?: (sqlite: DatabaseSync) => void) {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys = ON;");
@@ -52,9 +52,14 @@ function database() {
         openedAt, new Date(now.getTime() + 60 * 60_000).toISOString(), recordedAt);
   }
 
+  let batchHookCalled = false;
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
     async batch(statements: D1PreparedStatement[]) {
+      if (!batchHookCalled) {
+        batchHookCalled = true;
+        beforeFirstBatch?.(sqlite);
+      }
       sqlite.exec("BEGIN IMMEDIATE");
       try {
         const results = [];
@@ -90,7 +95,7 @@ function paperInput(originalOccurredAt: string, overrides: Record<string, unknow
   };
 }
 
-function seedExistingSettledBill(sqlite: DatabaseSync, openedAt: string, originalAt: string, recordedAt: string) {
+function seedExistingBill(sqlite: DatabaseSync, openedAt: string, originalAt: string, recordedAt: string, withPayment = true) {
   sqlite.prepare(`INSERT INTO dining_tables
     (id,zone_id,table_number,display_id,capacity,layout_x,layout_y,qr_locator,operational_status,revision,is_synthetic,created_at,updated_at)
     VALUES ('paper-existing-table','zone-test-a',81,'ZA-81',4,40,40,'qr-paper-existing-table','available',1,1,?,?)`)
@@ -125,6 +130,7 @@ function seedExistingSettledBill(sqlite: DatabaseSync, openedAt: string, origina
     VALUES ('paper-existing-bill','paper-existing-session','BILL-20261201-0801','outstanding',1,1,18500,0,18500,
       'THB',1,'paper-existing-bill-key-01',lower(hex(zeroblob(32))),'dev-manager','request-existing-bill',?,?,?)`)
     .run(originalAt, recordedAt, recordedAt);
+  if (!withPayment) return;
   sqlite.prepare(`INSERT INTO bill_payments
     (id,bill_id,method,status,revision,idempotency_key,request_hash,transaction_reference,claimed_amount_satang,
      submitted_by,created_at)
@@ -189,7 +195,7 @@ describe("paper bill and payment recovery API", () => {
 
   it("links an already settled canonical transaction without creating another bill or payment", async () => {
     const { db, sqlite, openedAt, originalAt, recordedAt } = database();
-    seedExistingSettledBill(sqlite, openedAt, originalAt, recordedAt);
+    seedExistingBill(sqlite, openedAt, originalAt, recordedAt);
     const response = await request(db, managerToken, csrfManager, "paper-payment-existing-link-01", paperInput(originalAt, {
       paperReference: "PAPER-LINK-2026-001", existingBillReference: "BILL-20261201-0801",
       totalSatang: 18500, receivedSatang: 18500, transactionReference: "BANK-EXISTING-2026-001",
@@ -209,5 +215,37 @@ describe("paper bill and payment recovery API", () => {
     expect(duplicate.status).toBe(409);
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments").get()).toEqual({ count: 1 });
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM service_day_recoveries").get()).toEqual({ count: 1 });
+  });
+
+  it("does not link a different bank reference to a bill's existing payment", async () => {
+    const { db, sqlite, openedAt, originalAt, recordedAt } = database();
+    seedExistingBill(sqlite, openedAt, originalAt, recordedAt);
+    const response = await request(db, managerToken, csrfManager, "paper-payment-reference-mismatch-01", paperInput(originalAt, {
+      paperReference: "PAPER-LINK-MISMATCH-001", existingBillReference: "BILL-20261201-0801",
+      totalSatang: 18500, receivedSatang: 18500, transactionReference: "BANK-TYPED-INCORRECT-001",
+    }));
+    expect(response.status).toBe(409);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM service_day_recoveries").get()).toEqual({ count: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments WHERE bill_id='paper-existing-bill'").get()).toEqual({ count: 1 });
+  });
+
+  it("rejects an existing-bill recovery when its revision or zero-tip state changes before commit", async () => {
+    const { db, sqlite, openedAt, originalAt, recordedAt } = database((database) => {
+      database.prepare(`UPDATE bill_tips SET amount_satang=100,revision=revision+1,
+        bill_revision=bill_revision+1,updated_by='dev-manager',updated_at=? WHERE bill_id='paper-existing-bill'`)
+        .run(new Date().toISOString());
+    });
+    seedExistingBill(sqlite, openedAt, originalAt, recordedAt, false);
+    const response = await request(db, managerToken, csrfManager, "paper-payment-existing-race-0001", paperInput(originalAt, {
+      paperReference: "PAPER-LINK-RACE-001", existingBillReference: "BILL-20261201-0801",
+      totalSatang: 18500, receivedSatang: 18500, transactionReference: "BANK-RACE-001",
+    }));
+    expect(response.status).toBe(409);
+    expect(sqlite.prepare("SELECT revision,status FROM bills WHERE id='paper-existing-bill'").get())
+      .toEqual({ revision: 2, status: "outstanding" });
+    expect(sqlite.prepare("SELECT amount_satang FROM bill_tips WHERE bill_id='paper-existing-bill'").get())
+      .toEqual({ amount_satang: 100 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments WHERE bill_id='paper-existing-bill'").get()).toEqual({ count: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM service_day_recoveries").get()).toEqual({ count: 0 });
   });
 });

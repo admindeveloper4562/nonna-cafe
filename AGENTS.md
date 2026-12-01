@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.19
+Document version: 0.1.20
 
 ## Authority and scope
 
@@ -41,4 +41,5 @@ Document version: 0.1.19
 - GitHub `develop` is canonical. Check live `develop`, open PRs and branch heads before resuming; stored checkpoint SHAs are historical evidence. Use reviewed feature PRs, preserve history, and never force-push.
 - Keep production prohibited. Preserve the existing single health-only staging Preview and resource bindings; stage only after exact candidate qualification and the guarded workflow.
 - Read `STATUS.md`, `TASKS.md`, `docs/implementation/tasks.json`, `docs/implementation/BLOCKERS.md` and `docs/handover/CODEX_CLOUD.md` before continuing. Update one concise current checkpoint at meaningful integration points.
+- Use `docs/handover/CURRENT_CHECKPOINT.md` as the concise source for current commit, PR, migration, staging and next-task state; keep historical qualification evidence in `docs/implementation/EVIDENCE.md`.
 - CLOUD-001 remains open for publisher-only confirmation of the published setup/start fields and private visibility; this does not block synthetic implementation.

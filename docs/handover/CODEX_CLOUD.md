@@ -2,6 +2,8 @@
 
 Use the owner-private NONNA-Development environment for `admindeveloper4562/nonna-cafe` and branch from `develop`. The repository pins Node in `.nvmrc` and npm in `package.json`. Use Python 3.12, SQLite support and Asia/Bangkok.
 
+For the current integrated SHA, pull request, staging and next development task, read [`CURRENT_CHECKPOINT.md`](CURRENT_CHECKPOINT.md) before resuming.
+
 ## Persistent AI development toolkit
 
 The Cloud setup command `bash scripts/cloud-setup.sh` and the lighter `bash scripts/codex-cloud-setup.sh` both invoke `scripts/setup-ai-tools.sh`. It installs the pinned context-mode npm package and Serena through uv/Python 3.13.5, then prefetches the pinned TypeScript, BasedPyright and Bash language servers. Run `bash scripts/verify-ai-tools.sh` to check the package versions, local MCP protocol, context-mode execution, and Serena symbol search.
