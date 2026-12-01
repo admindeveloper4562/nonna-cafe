@@ -9,6 +9,8 @@ on:
         required: true
 
 permissions:
+  actions: read
+  checks: read
   contents: read
   pull-requests: read
 
@@ -18,18 +20,127 @@ concurrency:
 
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
+    outputs:
+      merged_pr: ${{ steps.provenance.outputs.merged_pr }}
+      qualified: ${{ steps.provenance.outputs.qualified }}
+      fallback_reason: ${{ steps.provenance.outputs.fallback_reason }}
     steps:
-      - name: Require a pull request merged into develop
+      - id: provenance
+        name: Verify merge ancestry and exact PR qualification
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-            | jq -e '[.[] | select(.base.ref == "develop" and .merge_commit_sha == env.GITHUB_SHA and .merged_at != null)] | length > 0'
-  deploy-preview:
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          commit="$(gh api "repos/$repo/git/commits/$GITHUB_SHA")"
+          prs="$(gh api "repos/$repo/commits/$GITHUB_SHA/pulls?per_page=100")"
+          pr="$(jq -c --arg sha "$GITHUB_SHA" '[.[] | select(.base.ref == "develop" and .merge_commit_sha == $sha and .merged_at != null)] | first // empty' <<< "$prs")"
+          if [[ -z "$pr" ]]; then
+            echo "merged_pr=false" >> "$GITHUB_OUTPUT"
+            echo "qualified=false" >> "$GITHUB_OUTPUT"
+            echo "No merged pull request into develop is associated with this commit; staging was not authorized." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          pr_number="$(jq -r '.number' <<< "$pr")"
+          pr="$(gh api "repos/$repo/pulls/$pr_number")"
+          head_sha="$(jq -r '.parents[1].sha // empty' <<< "$commit")"
+          base_sha="$(jq -r '.parents[0].sha // empty' <<< "$commit")"
+          tree_sha="$(jq -r '.tree.sha' <<< "$commit")"
+          parent_count="$(jq -r '.parents | length' <<< "$commit")"
+          echo "merged_pr=true" >> "$GITHUB_OUTPUT"
+          echo "qualified=false" >> "$GITHUB_OUTPUT"
+
+          if [[ "$(jq -r '.merged_at != null and .merge_commit_sha == $sha and .base.ref == "develop"' --arg sha "$GITHUB_SHA" <<< "$pr")" != "true" ]]; then
+            reason="the PR metadata does not identify this integrated develop commit"
+          elif [[ "$parent_count" != "2" || -z "$base_sha" || -z "$head_sha" ]]; then
+            reason="the integrated commit is not a two-parent merge commit"
+          else
+            runs="$(gh api "repos/$repo/actions/runs?head_sha=$head_sha&per_page=100")"
+            quality_run="$(jq -c --arg head "$head_sha" '[.workflow_runs[] | select(.name == "NONNA engineering checks" and .event == "pull_request" and .head_sha == $head)] | sort_by(.updated_at) | last // empty' <<< "$runs")"
+            baseline_run="$(jq -c --arg head "$head_sha" '[.workflow_runs[] | select(.name == "Verify frozen NONNA specification v0.1.0" and .event == "pull_request" and .head_sha == $head)] | sort_by(.updated_at) | last // empty' <<< "$runs")"
+            if [[ -z "$quality_run" || "$(jq -r '.conclusion' <<< "$quality_run")" != "success" ]]; then
+              reason="the latest PR engineering qualification is absent or did not pass"
+            elif [[ -z "$baseline_run" || "$(jq -r '.conclusion' <<< "$baseline_run")" != "success" ]]; then
+              reason="the latest frozen-specification PR check is absent or did not pass"
+            else
+              run_id="$(jq -r '.id' <<< "$quality_run")"
+              suite_id="$(jq -r '.check_suite_id' <<< "$quality_run")"
+              checks="$(gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100")"
+              quality_ok="$(jq -r --argjson suite "$suite_id" '
+                any(.check_runs[];
+                  .name == "quality" and .check_suite.id == $suite and .status == "completed" and .conclusion == "success"
+                )' <<< "$checks")"
+              if [[ "$quality_ok" == "true" ]]; then
+                artifacts="$(gh api "repos/$repo/actions/runs/$run_id/artifacts?per_page=100")"
+                artifact="$(jq -c '[.artifacts[] | select(.name == "candidate-qualification" and .expired == false and .size_in_bytes <= 4096)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+                if [[ -z "$artifact" ]]; then
+                  reason="the successful PR qualification artifact is absent or expired"
+                else
+                  artifact_id="$(jq -r '.id' <<< "$artifact")"
+                  archive="$RUNNER_TEMP/candidate-qualification.zip"
+                  if gh api "repos/$repo/actions/artifacts/$artifact_id/zip" > "$archive"; then
+                    candidate_record="$(python3 - "$archive" <<'PY' 2>/dev/null || true
+          import json
+          import sys
+          import zipfile
+
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              if archive.namelist() != ["qualification.json"]:
+                  raise SystemExit(1)
+              info = archive.getinfo("qualification.json")
+              if info.file_size > 4096:
+                  raise SystemExit(1)
+              print(json.dumps(json.loads(archive.read(info)), separators=(",", ":")))
+          PY
+                    )"
+                    if jq -e --arg pr "$pr_number" --arg head "$head_sha" --arg base "$base_sha" --arg tree "$tree_sha" '
+                      .schemaVersion == 1 and .mode == "pull-request" and .pullRequest == $pr and
+                      .candidateHead == $head and .candidateBase == $base and .testedTree == $tree
+                    ' <<< "$candidate_record" > /dev/null 2>&1; then
+                      echo "qualified=true" >> "$GITHUB_OUTPUT"
+                      reason=""
+                      {
+                        echo "### Exact candidate qualification verified"
+                        printf 'Pull request: `%s`\n\n' "$pr_number"
+                        printf 'Base: `%s`\n\n' "$base_sha"
+                        printf 'Head: `%s`\n\n' "$head_sha"
+                        printf 'Integrated tree: `%s`\n' "$tree_sha"
+                      } >> "$GITHUB_STEP_SUMMARY"
+                    else
+                      reason="the successful PR qualification artifact does not attest to this exact merge base, head, PR, and tree"
+                    fi
+                  else
+                    reason="the successful PR qualification artifact could not be downloaded"
+                  fi
+                fi
+              else
+                reason="the successful PR run is missing its required quality check"
+              fi
+            fi
+          fi
+
+          if [[ -n "$reason" ]]; then
+            echo "fallback_reason=$reason" >> "$GITHUB_OUTPUT"
+            echo "Full integrated requalification required: $reason" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  integrated-requalification:
     needs: qualify
-    if: github.ref == 'refs/heads/develop'
+    if: always() && needs.qualify.outputs.merged_pr == 'true' && needs.qualify.outputs.qualified != 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      integrated_fallback: true
+      fallback_reason: ${{ needs.qualify.outputs.fallback_reason }}
+
+  deploy-preview:
+    needs: [qualify, integrated-requalification]
+    if: >-
+      always() &&
+      needs.qualify.result == 'success' &&
+      needs.qualify.outputs.merged_pr == 'true' &&
+      (needs.qualify.outputs.qualified == 'true' || needs.integrated-requalification.result == 'success')
     runs-on: ubuntu-latest
     environment: staging
     steps:
@@ -40,7 +151,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm install --global npm@11.19.1
+      - name: Use the pinned npm version
+        run: if [[ "$(npm --version)" != "11.19.1" ]]; then npm install --global npm@11.19.1; fi
       - run: npm ci
       - name: Validate staging bindings
         run: node scripts/staging-preview-config.mjs ".nonna-staging-d1.generated.json"

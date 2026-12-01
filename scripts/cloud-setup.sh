@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/cloud-preflight.sh"
 
 NONNA_CLOUD_REINSTALL=true bash scripts/cloud-maintenance.sh "$@"
+bash scripts/setup-ai-tools.sh
 npm run verify:baseline
 ./node_modules/.bin/wrangler --version
 ./node_modules/.bin/workerd --version

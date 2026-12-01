@@ -9,3 +9,4 @@ if [[ "$actual_node" != "$expected_node" || "$actual_npm" != "11.19.1" ]]; then
   exit 1
 fi
 npm ci
+bash scripts/setup-ai-tools.sh

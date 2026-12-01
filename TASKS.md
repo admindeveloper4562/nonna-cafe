@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.46
+Document version: 0.2.50
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -16,7 +16,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 | WP-01 | Governance, architecture, CI, environments | FOUNDATION-001–006 |
 | WP-02 | Public UI, design system, multilingual content, APIs and menu | DESIGN-001–003, WEB-001–006, MENU-001, API-001, I18N-001, SEO-001 |
 | WP-03 | Persistent content, CMS, menu administration and rights-managed media | DATA-001, ADMIN-001, CMS-001, MENU-002–003, MEDIA-001–006; local browser upload/replacement is qualified, owner publication remains gated |
-| WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002; local workflows verified, `PRIV-001` remains open |
+| WP-04 | Reservations, staff roles, feedback and authorization | AUTH-001, RES-001–003, STAFF-001, ADMIN-RES-001, NOTIFY-001, FEEDBACK-001–002, SETTINGS-001, AUTH-002; `PRIV-001` remains open, so the package is still in progress |
 | WP-05 | Campaigns, content planning/production, promotions, attribution, analytics, BI and reporting | Complete; 0.7.0–0.8.0 qualified locally; owner/data gates remain separate |
 | WP-06 | Hardening, QA, cloud handover, backup/restore, deployment and iPad runbook | PERF-002, OPS-001, SEC-001 and OPS-002 have local evidence; candidate qualification, actual Codex Cloud acceptance, staging security, provider backup and physical iPad acceptance remain open |
 | WP-07 | Employee management and access | EMP-001–002; roster, stable IDs and synthetic PIN lifecycle implemented; wider RMS-01 remains in progress |
@@ -29,12 +29,13 @@ Effective specification: 0.2.0 (sanitized and immutable)
 | WP-14 | Financial evidence and messaging | EVID-001, LINE-001 |
 | WP-15 | Service-day management | DAY-001, RECON-001 |
 | WP-16 | Integrated RMS qualification | RMSQA-001; QA-RMS-01–18 |
+| WP-17 | AI development tooling | AI-001; repository skills, project MCP and reviewed hook configuration, pinned language servers, and reusable Cloud setup |
 
 ## Active execution order
 
-Registry version 0.2.46 contains 97 unique task IDs: 71 complete, 19 in progress and 7 not started. Local code candidate `d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a` on `feature/BILL-001-authoritative-shared-bills` is published in PR #16 into `develop`. Exact-head hosted quality runs 46419128728 and 46419120621 and baseline runs 46419128710 and 46419120585 passed. Each quality run passed 102 unit tests, 64 grouped Playwright tests, build, and local synthetic recovery; staging-preview was skipped. The current workstream targets milestone 0.15.0; the milestone and application 0.1.0 remain unqualified/unreleased. Local source contains migrations 0001–0050; migration 0050 passed a local SQLite upgrade simulation, not a D1/staging upgrade.
+Registry version 0.2.48 contains 98 unique task IDs: 71 complete, 25 in progress and 2 not started (72.4% complete). PRs #1–#16 are merged; `develop` is `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d`. PR #17 carries the toolkit branch, first tested at `278a120453e7ea790b7c30a1748e29d41401011c`; corrective code commit `8cc572d9a7f0275c218ff38a150a16e970ddb7a8` fixes the recovered causes and is ready for hosted requalification. The separate `feature/RMS-acceptance-gap-batch` branch is published at `d0410ef4e0c5b31f7e147b614fc54f21bab6660d`; push engineering and frozen-spec checks passed, but no PR exists and migrations 0056–0057 are not integrated or deployed. PR #16 exact-head quality `46455657196` and frozen-spec `46455657214` passed; post-merge quality/recovery/staging `46459222114` and frozen-spec `46459220295` passed at develop `6d3377c`. The earlier toolkit check passed 116 unit tests, 67 Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript and build; first PR #17 qualification details are in the current evidence record. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased. Develop contains migrations 0001–0055; migration 0050 passed a local SQLite upgrade simulation, not a D1/staging upgrade.
 
-Current partial task slices: BILL-001/PAY-001/EVID-001/DAY-001/RECON-001 are in progress; KDS-001 and CLEAN-001 remain in progress with local notification/queue evidence. No task or milestone is marked complete by these focused slices. Staging remains health-only, and no production resources were changed.
+Current partial slices include RMS-01, CFG-001/CFG-002, EVT-001, ORDER-002, SERV-001, LINE-001, PRIV-005, AI-001, BILL-001, PAY-001, EVID-001, DAY-001 and RECON-001. Source modules and focused tests for events, order corrections, service requests, employee records and the synthetic notification outbox already exist; those tasks are in progress, not “not started,” and their open acceptance is recorded in `docs/implementation/tasks.json`. No task or milestone is marked complete by partial slices. Staging remains health-only; production resources were not changed.
 
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 
@@ -69,7 +70,7 @@ Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 - EMP-002 is published for review on PR #6. After hosted CI and guarded staging migration 0035 verification, the exact next development task is CFG-001: add the next dependency-ready business-settings category using the existing revisioned settings model, leave unknown restaurant facts unset, and add focused tests; proceed into CFG-002 readiness after that foundation. See `docs/handover/CURRENT_CHECKPOINT.md`.
 
 
-## Previous local handover (superseded by current checkpoint below) — 2026-11-30
+## Previous local handover (superseded by current Cloud checkpoint above) — 2026-11-30
 
 Local Codex is the sole active implementation authority. Codex Cloud is paused as a preserved standby. PR #10 merged its final feature head 625ceb19bc87d7194e3b4cc428cb7c38ea4a111d into develop at b73d00ec57f0a33c9c26968ea0fc15df4d765f89. The docs-only handover is based on that source merge; fetch the latest origin/develop after its integration.
 
@@ -82,7 +83,7 @@ CLOUD-001 runtime network, GitHub/Cloudflare authentication, reusable setup/star
 Previous handover next task (zone/table readiness) was completed through PR #12; current continuation is recorded below.
 
 
-## Current local checkpoint — 2026-11-30
+## Historical local checkpoint (superseded) — 2026-11-30
 
 - PR #13 merged into develop at `6e809b6cefc87a686c6a82b3825355e425d37bd6`; exact-head and post-merge hosted engineering/frozen checks passed. Post-merge health-only staging smoke passed; production was untouched.
 - PR #14 `feature/CFG-001-operational-readiness-source` is open from code checkpoint `e7e516b16d41baf1928540164377eaaa8cd9e205`. QR/order readiness uses persisted synthetic table QR plus published, bilingual orderable menu items routed to both stations. No migration was added.

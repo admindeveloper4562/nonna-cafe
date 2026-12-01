@@ -1,8 +1,17 @@
 # PROJECT NONNA — cloud-to-local handover
 
-Updated: 2026-11-30
+Updated: 2026-12-01
 
-## Operating authority
+> Historical handover file. The previous local-authority instructions below were superseded by the owner’s current Cloud-only development directive. The active checkpoint is [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md); this document is retained for its earlier test and transfer evidence.
+
+## Previous task handover — persistent AI toolkit, before CI integration
+
+- Dedicated configuration branch: `chore/ai-development-toolkit`, based on `develop` `6d3377ca8f2ca8f6e676e60cc9a42fc1eb42241d` and published at `c216c8a4a765259bb22077682d9e5eba1bad7ed8`. The toolkit files are present; CI changes and task reconciliation are now being added. AI-001 remains in progress until hosted checks pass and the PR integrates.
+- The pinned context-mode/Serena packages, local MCP checks, Ponytail source pin, reviewed context-mode hooks and reusable setup are documented in `docs/development/AI_TOOLKIT.md`. The current hosted Codex tool inventory exposes neither context-mode nor Serena and does not expose hook event traces; use the repository skills and report those runtime limits accurately.
+- The earlier WebKit workaround and toolkit verification passed without system package installation: 116 unit tests, 67 grouped Playwright tests across Chromium/Firefox/WebKit, lint, TypeScript and build. This sprint has not repeated the full suite. No remote D1, R2, Worker, staging or production resource was changed.
+- Exact next task: publish and integrate the CI/toolkit PR, verify its required checks and actual timing evidence, then update the existing RMS acceptance candidate against the latest `develop` and continue RMS-01 employee lifecycle and authorization gaps. Preserve production identity/MFA gates.
+
+## Previous local operating authority — superseded
 
 Local Codex is the sole active implementation authority by the owner's direction. Codex Cloud is paused as a preserved standby. Keep NONNA-Development, its network policy, configured credentials, setup/start scripts, GitHub workflows and existing Cloudflare resources available for later owner-directed use. Do not assign or start another Cloud implementation task.
 

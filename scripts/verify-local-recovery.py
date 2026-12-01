@@ -90,6 +90,19 @@ def find_database(directory: Path, table: str) -> Path:
     return matches[0]
 
 
+def find_databases(directory: Path, table: str) -> list[Path]:
+    matches = []
+    for path in sorted(directory.glob("*.sqlite")):
+        if path.name == "metadata.sqlite":
+            continue
+        with closing(connect_readonly(path)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                matches.append(path)
+    if not matches:
+        raise RuntimeError(f"Expected at least one {table} database in {directory.relative_to(ROOT)}")
+    return matches
+
+
 def check_database(path: Path, label: str, check_foreign_keys: bool) -> None:
     with closing(connect_readonly(path)) as db:
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
@@ -107,6 +120,29 @@ def run_wrangler(*arguments: str) -> subprocess.CompletedProcess[str]:
     return result
 
 
+def get_local_r2_object(bucket: str, key: str, persist_path: Path, destination: Path) -> bool:
+    result = subprocess.run(
+        [str(WRANGLER), "r2", "object", "get", f"{bucket}/{key}", "--local", "--persist-to", str(persist_path), "--file", str(destination)],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode == 0:
+        return True
+    if "The specified key does not exist." in f"{result.stdout}\n{result.stderr}":
+        return False
+    detail = (result.stderr or result.stdout).strip().splitlines()
+    raise RuntimeError(f"Local Wrangler R2 restore check failed: {detail[-1] if detail else 'unknown error'}")
+
+
+def local_r2_buckets() -> tuple[str, ...]:
+    config = json.loads((ROOT / "wrangler.jsonc").read_text(encoding="utf-8"))
+    buckets = tuple(item["bucket_name"] for item in config.get("r2_buckets", []) if item.get("bucket_name"))
+    if not buckets:
+        raise RuntimeError("The local Wrangler configuration has no R2 buckets to verify")
+    return buckets
+
+
 def main() -> None:
     started = time.monotonic()
     local_root = (ROOT / ".local").resolve()
@@ -116,7 +152,7 @@ def main() -> None:
         raise SystemExit("Wrangler is missing; restore the locked dependencies before running the recovery drill.")
 
     source_d1 = find_database(SOURCE / "v3/d1/miniflare-D1DatabaseObject", "d1_migrations")
-    source_r2 = find_database(SOURCE / "v3/r2/miniflare-R2BucketObject", "_mf_objects")
+    source_r2 = find_databases(SOURCE / "v3/r2/miniflare-R2BucketObject", "_mf_objects")
     source_counts = counts(source_d1, CRITICAL_TABLES)
     with closing(connect_readonly(source_d1)) as db:
         migrations = db.execute("SELECT COUNT(*) FROM d1_migrations").fetchone()[0]
@@ -125,8 +161,11 @@ def main() -> None:
     if migrations != expected_migrations or non_synthetic_users:
         raise SystemExit("Source is not the current synthetic local fixture database (migration/user guard failed).")
 
-    with closing(connect_readonly(source_r2)) as db:
-        objects = db.execute("SELECT key, size FROM _mf_objects ORDER BY key").fetchall()
+    objects_by_database = {}
+    for path in source_r2:
+        with closing(connect_readonly(path)) as db:
+            objects_by_database[path.name] = db.execute("SELECT key, size FROM _mf_objects ORDER BY key").fetchall()
+    objects = [(name, key, size) for name, entries in objects_by_database.items() for key, size in entries]
     if not objects:
         raise SystemExit("Synthetic R2 fixture is empty; run the local media E2E workflow before recovery verification.")
 
@@ -156,17 +195,25 @@ def main() -> None:
         copy_state_tree(backup / "v3/d1", restored / "v3/d1")
         copy_state_tree(backup / "v3/r2", restored / "v3/r2")
         restored_d1 = find_database(restored / "v3/d1/miniflare-D1DatabaseObject", "d1_migrations")
-        restored_r2 = find_database(restored / "v3/r2/miniflare-R2BucketObject", "_mf_objects")
+        restored_r2 = find_databases(restored / "v3/r2/miniflare-R2BucketObject", "_mf_objects")
+        restored_r2_by_name = {path.name: path for path in restored_r2}
+        if set(restored_r2_by_name) != set(objects_by_database):
+            raise RuntimeError("Restored R2 bucket database inventory differs from the source")
         check_database(source_d1, "Source D1", True)
         check_database(restored_d1, "Restored D1", True)
-        check_database(source_r2, "Source R2", False)
-        check_database(restored_r2, "Restored R2", False)
+        for path in source_r2:
+            check_database(path, f"Source R2 store {path.name}", False)
+            check_database(restored_r2_by_name[path.name], f"Restored R2 store {path.name}", False)
+            with closing(connect_readonly(restored_r2_by_name[path.name])) as db:
+                restored_objects = db.execute("SELECT key, size FROM _mf_objects ORDER BY key").fetchall()
+            if restored_objects != objects_by_database[path.name]:
+                raise RuntimeError(f"Restored R2 object inventory differs from source store {path.name}")
         restored_counts = counts(restored_d1, CRITICAL_TABLES)
         if restored_counts != source_counts:
             raise RuntimeError("Restored D1 critical table counts differ from the source")
         if counts(restored_d1).get("d1_migrations") != migrations:
             raise RuntimeError("Restored D1 migration inventory differs from the source")
-        if counts(restored_r2).get("_mf_objects") != len(objects):
+        if sum(counts(path).get("_mf_objects", 0) for path in restored_r2) != len(objects):
             raise RuntimeError("Restored R2 object count differs from the source")
 
         run_wrangler(
@@ -174,16 +221,26 @@ def main() -> None:
             "--command", "SELECT COUNT(*) FROM reservation_requests",
         )
         verified_objects = []
-        for index, (key, expected_size) in enumerate(objects):
-            source_file = work / f"source-object-{index}"
-            restored_file = work / f"restored-object-{index}"
-            run_wrangler("r2", "object", "get", f"nonna-media-local/{key}", "--local", "--persist-to", str(SOURCE), "--file", str(source_file))
-            run_wrangler("r2", "object", "get", f"nonna-media-local/{key}", "--local", "--persist-to", str(restored), "--file", str(restored_file))
-            source_hash = sha256(source_file)
-            restored_hash = sha256(restored_file)
-            if source_file.stat().st_size != expected_size or restored_file.stat().st_size != expected_size or source_hash != restored_hash:
-                raise RuntimeError("Restored R2 object bytes differ from the synthetic source object")
-            verified_objects.append({"key": key, "bytes": expected_size, "sha256": source_hash})
+        buckets = local_r2_buckets()
+        object_keys = sorted({key for _, key, _ in objects})
+        for bucket in buckets:
+            for index, key in enumerate(object_keys):
+                source_file = work / f"source-object-{bucket}-{index}"
+                restored_file = work / f"restored-object-{bucket}-{index}"
+                source_found = get_local_r2_object(bucket, key, SOURCE, source_file)
+                restored_found = get_local_r2_object(bucket, key, restored, restored_file)
+                if source_found != restored_found:
+                    raise RuntimeError(f"Restored R2 object presence differs for bucket {bucket}")
+                if not source_found:
+                    continue
+                expected_sizes = {size for _, object_key, size in objects if object_key == key}
+                source_hash = sha256(source_file)
+                restored_hash = sha256(restored_file)
+                if source_file.stat().st_size not in expected_sizes or restored_file.stat().st_size not in expected_sizes or source_hash != restored_hash:
+                    raise RuntimeError(f"Restored R2 object bytes differ for bucket {bucket}, key {key}")
+                verified_objects.append({"bucket": bucket, "key": key, "bytes": source_file.stat().st_size, "sha256": source_hash})
+        if len(verified_objects) != len(objects):
+            raise RuntimeError("Not every synthetic source R2 object was found and byte-verified through its local bucket binding")
 
         manifest = {
             "evidenceVersion": "0.1.0",
