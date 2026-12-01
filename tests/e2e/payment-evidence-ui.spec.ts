@@ -55,7 +55,7 @@ test("receptionist uploads private transfer evidence and manager reviews then ve
       method: "bank_transfer", claimedAmountSatang: portion.amountSatang, transactionReference,
     }, String(managerForBill.csrfToken), crypto.randomUUID()) as Json;
     return {
-      tableDisplay: `${prefix}-1`, billId: String(bill.billId), paymentId: String(payment.paymentId), transactionReference,
+      tableDisplay: `${prefix}-1`, billId: String(bill.billId), billReference: String(bill.reference), paymentId: String(payment.paymentId), transactionReference,
       amountBaht: (portion.amountSatang / 100).toFixed(2),
     };
   });
@@ -106,7 +106,8 @@ test("receptionist uploads private transfer evidence and manager reviews then ve
   await page.getByRole("button", { name: "การแจ้งเตือน" }).click();
   const paymentOutbox = page.getByRole("region", { name: "คิวแจ้งเตือนการชำระเงิน" });
   await expect(paymentOutbox).toBeVisible();
-  const verifiedNotification = paymentOutbox.locator("[data-rms-notification-id]").filter({ hasText: "payment_verified" });
+  const verifiedNotification = paymentOutbox.locator("[data-rms-notification-id]")
+    .filter({ hasText: setup.billReference }).filter({ hasText: "payment_verified" });
   await expect(verifiedNotification).toContainText("pending");
   await expect(paymentOutbox).not.toContainText(setup.transactionReference);
   await verifiedNotification.getByRole("button", { name: "จำลองส่งสำเร็จ" }).click();
