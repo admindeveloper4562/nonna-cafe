@@ -91,16 +91,21 @@ test("manager creates a contact-free private event and drafts then approves menu
   expect(savedEvent).not.toHaveProperty("contactValue");
 });
 
-test("owner can inspect saved deposit terms after reload before approving", async ({ page }) => {
+test("owner's verified deposit policy completes central reservations-and-events readiness", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/");
-  expect((await signIn(page, "dev-owner")).status).toBe(201);
+  const ownerSession = await signIn(page, "dev-owner");
+  expect(ownerSession.status, JSON.stringify(ownerSession.body)).toBe(201);
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Reservations" }).click();
   await page.getByRole("button", { name: "งานเลี้ยงส่วนตัว" }).click();
   await expect(page.getByText("กำลังโหลดข้อมูล…")).toHaveCount(0);
+  const initialReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string }> };
+  });
+  expect(initialReadiness.configuration.categories["reservations-events"].status).toBe("missing");
 
   await page.getByLabel("วิธีจัดการมัดจำ").selectOption("fixed");
   await expect(page.getByLabel("วิธีจัดการมัดจำ")).toHaveValue("fixed");
@@ -117,4 +122,17 @@ test("owner can inspect saved deposit terms after reload before approving", asyn
   await expect(page.getByText("ร่างล่าสุด revision 1 · มัดจำ 12,500 สตางค์ · ตรวจทานแล้ว")).toBeVisible();
   await expect(page.getByLabel("วิธีจัดการมัดจำ")).toHaveValue("fixed");
   await expect(page.getByLabel("จำนวนเงินมัดจำเป็นสตางค์")).toHaveValue("12500");
+
+  const verifiedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string }> };
+  });
+  expect(verifiedReadiness.configuration.categories["reservations-events"].status).toBe("verified");
+  await page.getByRole("button", { name: "อนุมัตินโยบาย" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "อนุมัตินโยบายแล้ว" })).toBeVisible();
+  await page.getByRole("button", { name: "เผยแพร่นโยบาย" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "เผยแพร่นโยบายแล้ว" })).toBeVisible();
+  const publishedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string }> };
+  });
+  expect(publishedReadiness.configuration.categories["reservations-events"].status).toBe("approved");
 });

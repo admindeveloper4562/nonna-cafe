@@ -4,6 +4,7 @@ import {
   AdminPreparationStationsSchema,
   AdminRestaurantSettingsSchema,
   AdminSettingsPatchInputSchema,
+  PrivateEventDepositPolicySchema,
   AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
   PreparationStationsDraftInputSchema,
@@ -414,10 +415,10 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   if (actor instanceof Response) return actor;
   const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
-    FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy') ORDER BY revision DESC`)
+    FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy', 'private_event_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
     context.env.DB!.prepare(`SELECT entity_id AS revisionId, MAX(occurred_at) AS verifiedAt FROM audit_events
-      WHERE entity_type = 'setting' AND action IN ('settings.preparation_stations.verified', 'settings.restaurant_profile.verified') GROUP BY entity_id`)
+      WHERE entity_type = 'setting' AND action IN ('settings.preparation_stations.verified', 'settings.restaurant_profile.verified', 'settings.private_event_policy.verified') GROUP BY entity_id`)
       .all<{ revisionId: string; verifiedAt: string }>(),
     context.env.DB!.prepare(`SELECT 1 AS configured FROM zones
       JOIN dining_tables ON dining_tables.zone_id = zones.id
@@ -494,10 +495,19 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
       stations, settings !== null, settings !== null && isPreparationStationsConfigured(settings), verificationTimes.get(stations.id) ?? null,
     );
   }
-  const reservations = effective.get("reservation_policy") ?? latest.get("reservation_policy");
-  if (reservations) {
-    const policy = parseReservationPolicy(reservations.valueJson);
-    categories["reservations-events"] = readinessCategory(reservations, policy !== null, policy !== null, verificationTimes.get(reservations.id) ?? null);
+  const reservationPolicy = effective.get("reservation_policy") ?? latest.get("reservation_policy");
+  const privateEventPolicy = effective.get("private_event_policy") ?? latest.get("private_event_policy");
+  if (reservationPolicy && privateEventPolicy) {
+    const reservation = parseReservationPolicy(reservationPolicy.valueJson);
+    const event = parsePrivateEventDepositPolicy(privateEventPolicy.valueJson);
+    categories["reservations-events"] = combineReadiness(
+      readinessCategory(reservationPolicy, reservation !== null, reservation !== null),
+      readinessCategory(privateEventPolicy, event !== null, event !== null && event.mode !== "unconfigured", verificationTimes.get(privateEventPolicy.id) ?? null),
+    );
+  } else if (reservationPolicy || privateEventPolicy) {
+    const source = reservationPolicy ?? privateEventPolicy!;
+    const policy = reservationPolicy ? parseReservationPolicy(source.valueJson) : parsePrivateEventDepositPolicy(source.valueJson);
+    if (!policy) categories["reservations-events"] = { status: "invalid", revision: null, lastVerifiedAt: null };
   }
   context.header("Cache-Control", "no-store");
   return context.json(AdminConfigurationReadinessSchema.parse({
@@ -587,6 +597,23 @@ function parsePreparationStations(json: string): PreparationStationsSettings | n
 function parseReservationPolicy(json: string) {
   try { return ReservationPolicySchema.parse(JSON.parse(json)); }
   catch { return null; }
+}
+
+function parsePrivateEventDepositPolicy(json: string) {
+  try { return PrivateEventDepositPolicySchema.parse(JSON.parse(json)); }
+  catch { return null; }
+}
+
+function combineReadiness(...categories: Array<ReturnType<typeof readinessCategory>>) {
+  if (categories.some((category) => category.status === "invalid")) {
+    return { status: "invalid" as const, revision: null, lastVerifiedAt: null };
+  }
+  type Status = AdminConfigurationReadiness["configuration"]["categories"]["governance"]["status"];
+  const order: Record<Status, number> = { invalid: -1, missing: 0, configured: 1, verified: 2, approved: 3 };
+  const status = categories.reduce<Status>((leastReady, category) =>
+    order[category.status] < order[leastReady] ? category.status : leastReady, "approved");
+  const lastVerifiedAt = categories.map((category) => category.lastVerifiedAt).filter((value): value is string => value !== null).sort().at(-1) ?? null;
+  return { status, revision: null, lastVerifiedAt };
 }
 
 function isPreparationStationsConfigured(settings: PreparationStationsSettings) {

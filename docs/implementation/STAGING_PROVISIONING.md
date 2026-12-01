@@ -1,13 +1,13 @@
 # Cloudflare staging provisioning
 
-Document version: 0.1.6
+Document version: 0.1.7
 Updated: 2026-12-01
 
 The current [provider setup guide](../handover/PROVIDER_SETUP.md) specifies the single Worker `nonna` and the native Worker Preview. It reuses the verified staging D1 and R2 resources. Follow that procedure for the health-only Preview and its reviewed deployment workflow.
 
 ## Latest verified staging result — 2026-12-01
 
-PR #20 merge `8e7d602fea6e82c74a6929f827a23bf6653d2560` passed workflow run `46672678425`. The workflow verified exact PR qualification provenance, reused Worker `nonna` and existing staging bindings, found no migrations to apply, and passed the health-only Preview smoke: `/healthz` returned HTTP 200 and application routes returned HTTP 404. Staging remains through migration 0058. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched.
+PR #21 merge `44e906b7542ae2dac0d9c51258c5b86fd73ca24f` passed staging workflow run `46682693432`. The workflow verified exact PR qualification provenance, reused Worker `nonna` and existing staging bindings, found no migrations to apply, and passed the health-only Preview smoke: `/healthz` returned HTTP 200 and application routes returned HTTP 404. Staging remains through migration 0058. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched. Direct task-side requests are blocked by restricted egress; this hosted workflow is the remote endpoint evidence.
 
 The earlier separate Worker and Cloudflare Access proposal is superseded. Application staging still requires independent security and app-side access protection before exposing employee, administrative or financial workflows.
 
