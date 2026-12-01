@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.56",
+  "registryVersion": "0.2.57",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -2396,7 +2396,8 @@
       "affectedModules": "src/modules; packages/contracts; apps/web; tests",
       "targetMilestone": "0.12.0",
       "evidence": [
-        "2026-11-29: local integration slice verified by tests/e2e/qr-resolution.spec.ts; tests/e2e/customer-orders.spec.ts; hosted CI and staging remain separate. Permanent QR resolves only an occupied active session, enforces the default 20-device limit and stops resolving after close. Exhaustive forbidden-state matrix and explicit prior-session order/bill isolation coverage remain."
+        "2026-11-29: local integration slice verified by tests/e2e/qr-resolution.spec.ts; tests/e2e/customer-orders.spec.ts; hosted CI and staging remain separate. Permanent QR resolves only an occupied active session, enforces the default 20-device limit and stops resolving after close. Exhaustive forbidden-state matrix and explicit prior-session order/bill isolation coverage remain.",
+        "2026-12-01: QR-001 focused acceptance commit 44845a6 adds browser coverage for temporary unavailability, paying, paid, needs-cleaning, cleaning, closed sessions and a reused permanent QR. It confirms an old guest cannot read or submit orders after departure and sees no prior order after the same table opens a new session. Eight SQLite-backed unit cases reject every non-occupied table state, including reserved, and an occupied table with a closed session. Focused Chromium E2E passed 2/2 in 45.6s; unit tests passed 8/8; targeted ESLint and diff check passed. Exact hosted candidate qualification is pending."
       ],
       "verification": {
         "implementation": "partial",
@@ -2405,7 +2406,10 @@
         "staging": "not-run",
         "production": "not-qualified"
       },
-      "coverageNote": "Permanent QR resolves only an occupied active session, enforces the default 20-device limit and stops resolving after close. Exhaustive forbidden-state matrix and explicit prior-session order/bill isolation coverage remain."
+      "coverageNote": "Permanent QR resolves only an active occupied session, enforces the configured device cap, and rejects all non-occupied table states plus a closed occupied session. After departure a guest cannot read or submit to the old session; scanning the same locator in a new session returns only that session's empty order summary. Full remote and integrated qualification remain open.",
+      "remainingAcceptance": [
+        "Pass exact-head remote engineering and frozen-spec qualification, then complete integrated RMS qualification. Production QR residual-risk review remains a separate release gate."
+      ]
     },
     {
       "id": "ORDER-001",

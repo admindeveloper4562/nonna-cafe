@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.58
+Document version: 0.2.59
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,11 +33,13 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry 0.2.56 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `038e23d149604e566861947deef8f316b540b259`; PRs #1–#23 are integrated. PR #23 exact engineering/frozen runs `46700235130`/`46700234870` passed with tree identity. Staging run `46705917870` applied migration 0059, reused the existing Worker/resources, and passed the health-only smoke at `https://staging-nonna.admin-developer4562.workers.dev`.
+Registry 0.2.57 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `877377b93757d8ef5472aab36126d7889d7b2cbf`; PRs #1–#25 are integrated. PR #25 applied migration 0060 through the guarded staging workflow and passed the health-only Preview smoke; production remains untouched.
 
-PR #24 remains a draft based on the prior develop SHA; two focused authorization E2E tests passed on its source tree, but its exact current-head qualification is pending. PR #25 is a draft for ORDER-001 with migration 0060 local-only. The focused menu-options E2E passed after merging latest develop; exact-head hosted qualification is pending.
+PR #26 is ready at `2624962dd146816fa306678ce435fe6d4a233ff8`; exact-head engineering run `46714220688` and frozen-spec run `46714221195` passed. PR #27 is ready at `27ccf579e526add8b6538b902cc33b91b63cdf32`; frozen-spec run `46714996854` passed, while engineering run `46714997033` failed only the core order-change E2E (`49 passed, 1 failed`). The failed core/aggregate jobs are being rerun; other successful jobs are retained. Integrate PR #27 if its rerun passes, then merge the latest develop into PR #26 and qualify that exact updated head before integration.
 
-Existing synthetic modules for service requests, order corrections, private events, payment evidence, kitchen controls, LINE outbox, billing and reconciliation are present; the traceability matrix now records these as partially implemented rather than absent. RMS-01, CFG-001/CFG-002, financial, privacy and operational requirements remain in progress. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
+QR-001 state and cross-session isolation coverage is committed as `44845a6` on the published `feature/QR-001-state-matrix` branch, based on `877377b`. Two focused Chromium E2E cases passed in 45.6s, eight SQLite-backed unit cases passed, and targeted lint/diff checks passed. Exact hosted qualification is pending; refresh this branch against the integrated develop before opening its ready PR.
+
+Existing synthetic modules for service requests, order corrections, private events, payment evidence, kitchen controls, LINE outbox, billing and reconciliation are present; stale absent-module descriptions are being corrected against actual code and test evidence. RMS-01, CFG-001/CFG-002, financial, privacy and operational requirements remain in progress. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
 
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 
