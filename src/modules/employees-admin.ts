@@ -394,14 +394,18 @@ employeesAdminApi.patch("/admin/employees/:id", async (context) => {
   if (!mayManageClassification(actor.user.role, parsed.data.classification)) return apiFailure(context, "FORBIDDEN", "Only an owner can assign a manager or owner classification.", 403);
 
   const id = context.req.param("id");
-  const current = await context.env.DB!.prepare(`SELECT employee_id AS employeeId, classification, revision, user_id AS userId
+  const current = await context.env.DB!.prepare(`SELECT employee_id AS employeeId, classification, revision,
+      user_id AS userId, employment_status AS employmentStatus
     FROM employee_records WHERE id = ? AND (? = 'owner' OR supervisor_user_id = ?)
       AND (? = 'owner' OR classification IN ('S', 'R', 'C'))`)
-    .bind(id, actor.user.role, actor.user.id, actor.user.role).first<{ employeeId: string; classification: EmployeeClassification; revision: number; userId: string | null }>();
+    .bind(id, actor.user.role, actor.user.id, actor.user.role).first<{
+      employeeId: string; classification: EmployeeClassification; revision: number; userId: string | null; employmentStatus: string;
+    }>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The employee record was not found or is not in your scope.", 404);
   if (current.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The employee record changed. Reload before saving.", 409);
 
   const classificationChanged = current.classification !== parsed.data.classification;
+  const employmentStatusChanged = current.employmentStatus !== parsed.data.employmentStatus;
   const sequence = classificationChanged
     ? await context.env.DB!.prepare("SELECT next_number AS nextNumber FROM employee_id_sequences WHERE prefix = ?")
       .bind(parsed.data.classification).first<{ nextNumber: number }>()
@@ -450,8 +454,13 @@ employeesAdminApi.patch("/admin/employees/:id", async (context) => {
   statements.push(context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
     SELECT ?, ?, ?, 'employee_record', ?, ?, ?, ? WHERE EXISTS
       (SELECT 1 FROM employee_records WHERE id = ? AND revision = ? AND employee_id = ?)`)
-    .bind(crypto.randomUUID(), actor.user.id, classificationChanged ? "employee.classification.changed" : "employee.updated",
-      id, context.get("requestId"), now, JSON.stringify({ revision: parsed.data.expectedRevision + 1, classification: parsed.data.classification }),
+    .bind(crypto.randomUUID(), actor.user.id, classificationChanged ? "employee.classification.changed"
+      : employmentStatusChanged ? "employee.employment.status.changed" : "employee.updated",
+      id, context.get("requestId"), now, JSON.stringify({
+        revision: parsed.data.expectedRevision + 1, classification: parsed.data.classification,
+        employmentStatus: parsed.data.employmentStatus,
+        ...(employmentStatusChanged ? { previousEmploymentStatus: current.employmentStatus } : {}),
+      }),
       id, parsed.data.expectedRevision + 1, nextEmployeeId));
   const employmentAccessRevoked = ["resigned", "suspended"].includes(parsed.data.employmentStatus)
     || parsed.data.classification !== current.classification;

@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.5
+Document version: 0.1.6
 Updated: 2026-12-01
 
-Canonical `develop` contains migrations 0001–0055. The current RMS PR #18 candidate contains migrations 0056–0058; the focused local synthetic E2E setup applied the ordered set through 0058, but none of 0056–0058 is integrated or remotely applied. PR #17 exact hosted recovery passed 55 migrations, 5 R2 objects and 10 hashed backup files; its post-merge staging run found no pending migrations. Production was untouched. SQLite compatibility checks are not D1-specific qualification.
+Canonical `develop` contains migrations 0001–0058 after PR #18. Staging run `46653897146` passed deployment and a fresh read-only Wrangler listing returned no migrations to apply. PR #19 adds no migration. Production D1 is untouched. PR #17 exact hosted recovery passed 55 migrations, 5 R2 objects and 10 hashed backup files; SQLite compatibility checks are not D1-specific qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -62,9 +62,9 @@ Canonical `develop` contains migrations 0001–0055. The current RMS PR #18 cand
 | 0053 | `0053_payment_evidence_legal_holds.sql` | Legal holds for private payment evidence |
 | 0054 | `0054_service_day_recovery_provenance.sql` | Service-day recovery provenance |
 | 0055 | `0055_private_events_and_preorders.sql` | Private event and preorder records; in develop |
-| 0056 | `0056_paper_bill_recovery.sql` | Synthetic paper-bill recovery; RMS PR #18 candidate only |
-| 0057 | `0057_private_event_deposit_policy.sql` | Owner-reviewed private event deposit policy fields; RMS PR #18 candidate only |
-| 0058 | `0058_employee_profile_photos.sql` | Private employee-photo metadata, scope and history; RMS PR #18 candidate only |
+| 0056 | `0056_paper_bill_recovery.sql` | Synthetic paper-bill recovery; integrated in PR #18 and applied to staging |
+| 0057 | `0057_private_event_deposit_policy.sql` | Private event deposit-policy revisions; integrated in PR #18 and applied to staging |
+| 0058 | `0058_employee_profile_photos.sql` | Private employee-photo metadata, scope and history; integrated in PR #18 and applied to staging |
 
 ## Fixture order
 
@@ -72,4 +72,4 @@ Canonical `develop` contains migrations 0001–0055. The current RMS PR #18 cand
 
 ## Safety
 
-Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact 0001–0049 history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. The current staging D1 inventory was unchanged by run `46642355680`; no remote migration beyond 0055 has been performed. Do not apply PR #18 migrations before exact candidate qualification and the guarded staging workflow. Production D1 remains untouched.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact 0001–0049 history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Staging migration listing after `46653897146` reports no migrations pending through 0058. PR #19 adds no migration. Production D1 remains untouched.

@@ -1,7 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.52
+Document version: 0.2.53
 Updated: 2026-12-01
+
+## 2026-12-01 — PR #18 integration and PR #19 focused RMS follow-up
+
+- PR #18 exact head `d53adae79d26b3c52401208a53c92f921c331d8d` passed engineering run `46652554176` and frozen-spec run `46652553809`. Merge commit `d77a4910775a8e101cac3ff24d711f985d7b7d98` has the same tree as the qualified candidate. The exact required job groups and frozen-spec workflow passed.
+- PR #18 engineering wall time was 406 seconds; approximate summed runner time was 14.4 minutes. The read-only GitHub connector did not return job logs or test counts, so none are reported for this run. Previous measured full-workflow duration remains 655 seconds; PR #17's warm run was 351 seconds wall / 12.25 runner-minutes. Actions quota accounting was unavailable and no billing was activated.
+- Post-merge staging run `46653897146` passed exact provenance, staging binding validation, deployment and immutable-URL smoke. It reused Worker `nonna`; `/healthz` returned HTTP 200 and application routes HTTP 404. A read-only Wrangler migration listing reported no pending migrations through 0058. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. The run-specific immutable URL was not returned by the read-only job-log tool. Production was untouched.
+- PR #19 code commit `f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0` is a draft based on develop `d77a491…`. It includes employee lifecycle/revocation acceptance, iPad landscape settings navigation, exact bank-transfer reference matching, a transactional existing-bill revision/zero-tip/prior-payment guard, and persisted private-event deposit-policy restoration and display. It adds no migration.
+- Focused local verification on the PR #19 branch: two unit files, 8 passed; employee-auth Chromium E2E, 4 passed; settings readiness Chromium E2E, 1 passed with portrait and landscape assertions; owner deposit-policy reload Chromium E2E, 1 passed; targeted ESLint, TypeScript and `git diff --check` passed. The full suite has not been repeated. PR #19 is not remotely qualified yet.
+- Exact next task: continue `CFG-001`/`CFG-002` source-backed central iPad CMS readiness after marking PR #19 ready and starting exact remote qualification. Keep unknown restaurant facts unset.
 
 ## 2026-12-01 — PR #17 integration and optimized CI timing
 

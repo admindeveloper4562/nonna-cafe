@@ -21,13 +21,13 @@ async function createReservation(request: APIRequestContext, date: string, guest
   return response.json() as Promise<{ reference: string }>;
 }
 
-async function signInManager(page: Page) {
-  return page.evaluate(async () => {
+async function signIn(page: Page, userId: string) {
+  return page.evaluate(async (id) => {
     const response = await fetch("/api/v1/auth/dev/session", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: "dev-manager" }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: id }),
     });
     return { status: response.status, body: await response.json() as { csrfToken?: string } };
-  });
+  }, userId);
 }
 
 test("manager creates a contact-free private event and drafts then approves menu preorders", async ({ page, request }) => {
@@ -38,7 +38,7 @@ test("manager creates a contact-free private event and drafts then approves menu
   const guestName = `Synthetic private event guest ${Date.now()}`;
   const date = futureBangkokDate();
   const reservation = await createReservation(request, date, guestName);
-  const manager = await signInManager(page);
+  const manager = await signIn(page, "dev-manager");
   expect(manager.status).toBe(201);
   const reservationState = await page.evaluate(async ({ reservationReference, serviceDate, csrfToken }) => {
     const response = await fetch(`/api/v1/staff/reservations?date=${encodeURIComponent(serviceDate)}`);
@@ -89,4 +89,32 @@ test("manager creates a contact-free private event and drafts then approves menu
   expect(savedEvent).toMatchObject({ depositPolicyStatus: "unconfigured", preorderStatus: "approved" });
   expect(savedEvent).not.toHaveProperty("guestName");
   expect(savedEvent).not.toHaveProperty("contactValue");
+});
+
+test("owner can inspect saved deposit terms after reload before approving", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/");
+  expect((await signIn(page, "dev-owner")).status).toBe(201);
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Reservations" }).click();
+  await page.getByRole("button", { name: "งานเลี้ยงส่วนตัว" }).click();
+  await expect(page.getByText("กำลังโหลดข้อมูล…")).toHaveCount(0);
+
+  await page.getByLabel("วิธีจัดการมัดจำ").selectOption("fixed");
+  await expect(page.getByLabel("วิธีจัดการมัดจำ")).toHaveValue("fixed");
+  await page.getByLabel("จำนวนเงินมัดจำเป็นสตางค์").fill("12500");
+  await page.getByRole("button", { name: "บันทึกร่างนโยบาย" }).click();
+  await expect(page.getByText("ร่างล่าสุด revision 1 · มัดจำ 12,500 สตางค์ · รอตรวจทาน")).toBeVisible();
+  await page.getByRole("button", { name: "ตรวจทานนโยบาย" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "ตรวจทาน revision นโยบายแล้ว" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Reservations" }).click();
+  await page.getByRole("button", { name: "งานเลี้ยงส่วนตัว" }).click();
+  await expect(page.getByText("ร่างล่าสุด revision 1 · มัดจำ 12,500 สตางค์ · ตรวจทานแล้ว")).toBeVisible();
+  await expect(page.getByLabel("วิธีจัดการมัดจำ")).toHaveValue("fixed");
+  await expect(page.getByLabel("จำนวนเงินมัดจำเป็นสตางค์")).toHaveValue("12500");
 });

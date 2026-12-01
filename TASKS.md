@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.51
+Document version: 0.2.52
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,9 +33,11 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.49 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `82823411a76715479585d046798c0939e078be8f`; PRs #1–#17 are integrated. PR #18 is open and ready for review from `feature/RMS-acceptance-gap-batch`; it includes migrations 0056–0058. Its first exact engineering run failed only the order-dependent employee-ID E2E; frozen-spec verification and other completed groups passed. Fix `c327ba2b6a459e266260fe5c2a4cd3b6e70bfd42` passed focused Chromium E2E, targeted ESLint and diff check locally; exact full PR qualification after publication is pending. Migrations 0056–0058 have not been applied remotely. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
+Registry version 0.2.50 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `d77a4910775a8e101cac3ff24d711f985d7b7d98`; PRs #1–#18 are integrated. PR #18 exact engineering/frozen runs `46652554176`/`46652553809` passed, and merge `d77a491…` passed staging run `46653897146`; the integrated tree matches the qualified candidate. Staging has migrations 0001–0058; production is untouched. PR #19 is a draft from `feature/RMS-employee-lifecycle` based on `d77a491…`; focused employee, settings, financial and private-event checks pass locally, but exact remote qualification is pending. It adds no migration. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
 
 The repository already contains synthetic service requests, manager order corrections, private events/preorders, payment evidence, kitchen controls, a disabled LINE notification outbox, billing and service-day reconciliation. These remain partial acceptance slices, not absent modules or complete milestones. Current work includes RMS-01, EMP-003, CFG-001/CFG-002, EVT-001, ORDER-002, SERV-001, PRIV-005, BILL-001, PAY-001, EVID-001, DAY-001 and RECON-001. Staging remains health-only; production resources are unchanged.
+
+PR #19 addresses the identified payment-reference, stale-bill atomicity and pending-deposit visibility gaps with focused local evidence. RMS-01, CFG-001/CFG-002, BILL-001, PAY-001 and the broader acceptance inventory remain in progress until their remaining criteria and exact remote/integrated checks pass.
 
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 

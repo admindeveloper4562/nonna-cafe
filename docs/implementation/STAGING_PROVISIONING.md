@@ -1,13 +1,13 @@
 # Cloudflare staging provisioning
 
-Document version: 0.1.3
+Document version: 0.1.4
 Updated: 2026-12-01
 
 The current [provider setup guide](../handover/PROVIDER_SETUP.md) specifies the single Worker `nonna` and the native Worker Preview. It reuses the verified staging D1 and R2 resources. Follow that procedure for the health-only Preview and its reviewed deployment workflow.
 
 ## Latest verified staging result — 2026-12-01
 
-PR #17 merge `82823411a76715479585d046798c0939e078be8f` passed workflow run `46642355680`. It reused Worker `nonna` and the existing staging bindings, found no migrations to apply, and smoke-tested the stable Preview `https://staging-nonna.admin-developer4562.workers.dev` plus immutable deployment `https://14fad9cb-nonna.admin-developer4562.workers.dev`: `/healthz` returned HTTP 200 and application routes returned HTTP 404. This task did not deploy the RMS PR #18 candidate; migrations 0056–0058 remain unapplied. Production was untouched.
+PR #18 merge `d77a4910775a8e101cac3ff24d711f985d7b7d98` passed workflow run `46653897146`. It reused Worker `nonna` and existing staging bindings, applied migrations 0056–0058, and passed the health-only Preview smoke: `/healthz` returned HTTP 200 and application routes returned HTTP 404. A read-only Wrangler migration listing confirmed no pending migrations through 0058. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. The run-specific immutable URL was not returned by the read-only job-log connector. Production was untouched.
 
 The earlier separate Worker and Cloudflare Access proposal is superseded. Application staging still requires independent security and app-side access protection before exposing employee, administrative or financial workflows.
 
