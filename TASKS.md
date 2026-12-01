@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.59
+Document version: 0.2.60
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,14 +33,15 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry 0.2.57 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `877377b93757d8ef5472aab36126d7889d7b2cbf`; PRs #1–#25 are integrated. PR #25 applied migration 0060 through the guarded staging workflow and passed the health-only Preview smoke; production remains untouched.
+Registry 0.2.58 contains 98 task IDs: 73 complete, 24 in progress and 1 not started (74.5% complete). Canonical `develop` is `63b13e5683f2b1801b3885f57d00e43ccffee005`; PRs #1–#27 are integrated. PR #27's exact head passed engineering run `46723308501` and frozen-spec run `46723308471`; its merge tree matches the qualified candidate. Staging run `46725335699` passed the guarded health-only Preview workflow. Migration 0060 is applied to staging; production remains untouched.
 
-PR #26 is ready at `2624962dd146816fa306678ce435fe6d4a233ff8`; exact-head engineering run `46714220688` and frozen-spec run `46714221195` passed. PR #27 is ready at `27ccf579e526add8b6538b902cc33b91b63cdf32`; frozen-spec run `46714996854` passed, while engineering run `46714997033` failed only the core order-change E2E (`49 passed, 1 failed`). The failed core/aggregate jobs are being rerun; other successful jobs are retained. Integrate PR #27 if its rerun passes, then merge the latest develop into PR #26 and qualify that exact updated head before integration.
+PR #27 completes ORDER-002: the customer edit/cancel and manager correction paths serialize against kitchen state, replay safely, preserve a session-scoped guest summary and retain the bill snapshot. The D1 trigger 0041 can write service-day attribution rows within the same batch, so success now uses the guarded insert's `RETURNING id` result rather than aggregate `meta.changes`.
 
-QR-001 state and cross-session isolation coverage is committed as `44845a6` on the published `feature/QR-001-state-matrix` branch, based on `877377b`. Two focused Chromium E2E cases passed in 45.6s, eight SQLite-backed unit cases passed, and targeted lint/diff checks passed. Exact hosted qualification is pending; refresh this branch against the integrated develop before opening its ready PR.
+PR #26 (RMS-01 employee session revocation) is based on latest develop `63b13e5683f2b1801b3885f57d00e43ccffee005` at head `7c6eca81bf4402601a71b227a1d592dd500957f4`. Frozen-spec run `46725387360` passed; engineering run `46725387066` was in progress at this checkpoint. Integrate only after both required checks pass on that exact head.
 
-Existing synthetic modules for service requests, order corrections, private events, payment evidence, kitchen controls, LINE outbox, billing and reconciliation are present; stale absent-module descriptions are being corrected against actual code and test evidence. RMS-01, CFG-001/CFG-002, financial, privacy and operational requirements remain in progress. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
+QR-001's forbidden-state matrix and DINE-001's order identity across whole-session moves are on `feature/QR-001-state-matrix`. Focused Chromium E2Es, eight SQLite unit tests, targeted lint and typecheck passed locally. The branch needs latest develop and exact hosted checks before integration. The reserved-table assignment lifecycle remains an actual TABLE-001 gap; do not claim it complete without an approved operational flow.
 
+Existing service-request, private-event, payment-evidence, kitchen, LINE, billing and reconciliation modules are present; stale absence claims are being reconciled against exact acceptance evidence. RMS-01, CFG-001/CFG-002 and remaining operational, financial and privacy criteria remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 are unqualified/unreleased; production remains untouched.
 Prior CFG-001/CFG-002 slice (zone/table readiness integrated in PR #12):
 
 ## Current evidence and owner gates

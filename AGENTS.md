@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.22
+Document version: 0.1.23
 
 ## Authority and scope
 
@@ -31,6 +31,7 @@ Document version: 0.1.22
 - The Ponytail repository skill is pinned to the reviewed official snapshot recorded in `docs/development/AI_TOOLKIT.md`; no Ponytail lifecycle hooks are installed.
 - For the reusable Cloud setup, run `bash scripts/codex-cloud-setup.sh`; use `bash scripts/setup-ai-tools.sh` for toolkit-only installation and `bash scripts/verify-ai-tools.sh` for MCP and hook checks.
 - Keep toolkit packages, Serena data, language servers and caches in ignored `.local/cloud/ai-tools/`. Do not add local runtime data, credentials, or generated Serena state to commits; `.serena/project.yml` is the tracked project configuration.
+- For D1 batches that can trigger additional row writes, do not infer the first guarded insert succeeded from aggregate `meta.changes`; use a `RETURNING` row or a narrowly scoped persisted-row query.
 - The owner approved the reviewed context-mode 2.2.4 Codex hooks in `.codex/hooks.json`; they run through `scripts/run-ai-hook.sh`, which strips inherited environment variables. Do not enable other third-party lifecycle hooks without reviewing them. Keep npm package lifecycle scripts disabled during toolkit installation.
 - Do not index `.env*`, `.dev.vars*`, `.local/`, private media, customer records or credentials. Context-mode command execution runs with the task user's access and is not an OS security boundary.
 - Preserve the active application implementation authority recorded below. AI-tool configuration does not change application release, staging or production gates.

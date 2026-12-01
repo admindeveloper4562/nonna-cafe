@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.58
+Document version: 0.2.60
 Updated: 2026-12-01
 
 ## 2026-12-01 — PR #23 integrated; ORDER-001 options candidate
@@ -431,3 +431,14 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - PR #14 final head `b5b80f4c4b2051d739ad672bcbbe7f4d84329050` passed exact-head engineering runs `46357844133`/`46357852160` and frozen-spec runs `46357844056`/`46357852048`; merged as `8c0d21bbe2ddd1291d67b453f8056d71e36d7320`. Post-merge engineering/recovery run `46358446392` and frozen-spec run `46358446323` passed. The earlier contrast finding was corrected before merge.
 - PR #15 code source `17b5b586ee3bcbeba52a5b1d38679abb915f19c1` derives `privacy-lifecycle` readiness from existing `privacy_data_inventory` and active synthetic `retention_policies`; it requires every inventory type containing personal data to have a set retention period. Admin copy explicitly says this local synthetic status is not owner approval or legal advice. No migration or real policy activation was added.
 - Focused verification: `npm run typecheck`, targeted ESLint, Chromium `settings.spec.ts` readiness test (1 passed), and `npm run verify:baseline` (12 frozen documents) passed. PR #15 exact-head hosted checks are pending.
+
+
+## 2026-12-01 — ORDER-002 integration; employee revocation and QR/DINE follow-ups
+
+- PR #27 head `47267f450a9a19375bcea640fc8a3a887e1dd78d` passed exact engineering run `46723308501` and frozen-spec run `46723308471`. The full engineering jobs and required `quality` aggregator passed. Develop merge `63b13e5683f2b1801b3885f57d00e43ccffee005` has parents `877377b93757d8ef5472aab36126d7889d7b2cbf` and the candidate head, with tree `0c5a117dee9dd1a88b31bb90cfd4bfae7063ef2d` identical to the qualified candidate tree.
+- The regression exposed that migration 0041's service-day attribution trigger writes additional rows during order creation; aggregate D1 `meta.changes` could therefore misclassify a committed replacement insert as a replay. The guarded insert now returns its inserted ID, which is compared with the expected replacement ID. The E2E opens a service day so that the trigger path is exercised. No migration was added.
+- ORDER-002 acceptance is covered in the exact candidate by customer edit/cancel and idempotent replay, edit-versus-kitchen-accept race, customer denial after preparation begins, manager-only correction, private session summary and bill snapshot assertions. PR #27 was merged only after exact candidate checks.
+- Post-merge staging run `46725335699` completed provenance, deploy and smoke steps successfully. It applied no new migration, reused existing resources, and retained the health-only boundary at `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched. Staging D1 is through migration 0060 from PR #25 run `46713388879`.
+- PR #26 was merged onto current develop as head `7c6eca81bf4402601a71b227a1d592dd500957f4`; frozen-spec run `46725387360` passed and engineering run `46725387066` was in progress when this record was prepared. No migration.
+- The QR state matrix's local coverage now tests disallowed table/session states and old-guest isolation. A focused DINE-001 E2E also creates an order on a combined table, moves the complete session and asserts the same order ID remains visible. The focused Chromium E2E, eight SQLite unit cases, targeted ESLint, `git diff --check` and typecheck passed; exact hosted qualification is pending. The reserved table assignment lifecycle remains open.
+- Preserved clean-checkout qualification is unchanged: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build; it was not repeated.
