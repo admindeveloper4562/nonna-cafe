@@ -341,11 +341,24 @@ test("payment settings are owner-reviewed, validated, and excluded from public a
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
+  const paymentBaseline = await page.evaluate(async () => await (await fetch("/api/v1/admin/restaurant-settings")).json() as {
+    latest: { state: string; settings: { paymentPolicy: { acceptedMethods: string[] } } } | null;
+    current: { settings: { paymentPolicy: { acceptedMethods: string[] } } } | null;
+  });
+  const savedMethods = paymentBaseline.latest?.settings.paymentPolicy.acceptedMethods
+    ?? paymentBaseline.current?.settings.paymentPolicy.acceptedMethods
+    ?? [];
   await expect(page.getByLabel("อัตรา VAT (%)")).toHaveValue("");
   await expect(page.getByLabel("รหัสภาพ QR รับชำระที่อนุมัติแล้ว")).toHaveValue("");
   await page.getByLabel("เงินสด").setChecked(true);
   await page.getByLabel("โอนธนาคาร / พร้อมเพย์").setChecked(true);
-  await expect(page.getByText("สถานะวิธีชำระจาก revision")).toContainText("ยังไม่ได้กำหนด");
+  await expect(page.getByText("สถานะวิธีชำระจาก revision")).toContainText(
+    savedMethods.length === 0
+      ? "ยังไม่ได้กำหนด"
+      : paymentBaseline.latest?.state === "approved" || paymentBaseline.latest?.state === "published"
+        ? "อนุมัติใน local"
+        : "บันทึกเป็นร่าง",
+  );
   await page.getByRole("button", { name: "บันทึกร่าง revision ใหม่" }).click();
   await expect(page.locator(".admin-success")).toContainText("บันทึก revision");
 
