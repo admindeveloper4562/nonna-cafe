@@ -114,7 +114,9 @@ END;
 DROP TRIGGER reservation_revision_guard;
 CREATE TRIGGER reservation_revision_guard
 BEFORE UPDATE OF status, revision ON reservation_requests
-WHEN NEW.revision <> OLD.revision + 1
+WHEN NEW.revision <> OLD.revision + CASE
+    WHEN NEW.status <> OLD.status OR NEW.table_assignment_operation_id <> OLD.table_assignment_operation_id THEN 1
+    ELSE 0 END
 BEGIN
   SELECT RAISE(ABORT, 'invalid_reservation_revision');
 END;
