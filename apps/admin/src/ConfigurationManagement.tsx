@@ -125,6 +125,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
             <article className="admin-configuration-card" key={key}>
               <h3>{categoryLabels[key]}</h3>
               <p className={`admin-configuration-status status-${value.status}`}><span>{statusLabels[value.status]}</span></p>
+              {key === "brand-media-website" && <small>อ้างอิงหน้าภาษาไทยที่เผยแพร่ใน CMS เท่านั้น; ไม่ใช่การอนุมัติเนื้อหาจากเจ้าของ</small>}
               {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
               {key === "privacy-lifecycle" && <small>อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย</small>}
               {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
@@ -134,7 +135,9 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
               <small>{value.revision === null
                 ? key === "reservations-events" && (value.status === "configured" || value.status === "verified" || value.status === "approved")
-                  ? "นโยบายย่อยใช้ revision แยกกัน" : "ยังไม่มี revision"
+                  ? "นโยบายย่อยใช้ revision แยกกัน"
+                  : key === "brand-media-website" && value.status === "configured" ? "อ่านจากหน้าที่เผยแพร่ ไม่ใช่ revision การตั้งค่าเดียว"
+                    : "ยังไม่มี revision"
                 : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>
             </article>
           ))}

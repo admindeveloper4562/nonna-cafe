@@ -42,10 +42,15 @@ test("configuration readiness reflects employee and permission records without e
   expect(readiness.body.configuration.categories["employees-permissions"]).toEqual({
     status: "configured", revision: null, lastVerifiedAt: null,
   });
+  expect(readiness.body.configuration.categories["brand-media-website"]).toEqual({
+    status: "configured", revision: null, lastVerifiedAt: null,
+  });
   expect(readiness.body.configuration.categories["privacy-lifecycle"]).toEqual({
     status: "missing", revision: null, lastVerifiedAt: null,
   });
   expect(JSON.stringify(readiness.body)).not.toContain("@nonna.test");
+  expect(JSON.stringify(readiness.body)).not.toContain("our-story");
+  expect(JSON.stringify(readiness.body)).not.toContain("Sample story");
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
