@@ -1,14 +1,15 @@
 # Changelog
 
-Document version: 0.2.51
+Document version: 0.2.52
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### PR #18 integration and PR #19 RMS follow-up — 2026-12-01
+### PR #19 integration and central CMS readiness follow-up — 2026-12-01
 
-- PR #18 exact candidate `d53adae79d26b3c52401208a53c92f921c331d8d` passed engineering run `46652554176` and frozen-spec run `46652553809`, then merged at `d77a4910775a8e101cac3ff24d711f985d7b7d98` with an identical tree. Staging run `46653897146` applied migrations 0056–0058 and passed health 200/application-route 404 smoke; production was untouched.
-- PR #19 draft (`feature/RMS-employee-lifecycle`) adds lifecycle/revocation acceptance and iPad landscape coverage, fixes payment-reference matching and existing-bill race guards, and restores persisted deposit-policy terms in the owner UI. Local focused unit, Chromium E2E, lint and TypeScript checks passed. Full remote qualification is pending; no migration is added.
-- Registry remains 98 tasks: 72 complete, 25 in progress, 1 not started. RMS milestones and application 0.1.0 remain unqualified/unreleased. Next work is the remaining central iPad CMS/readiness acceptance.
+- PR #19 exact head `ab35563eebaa5e3eceeb43c6ab9b071d396df8ab` passed engineering `46661005778` (attempt 2) and frozen-spec `46661005284`; it merged at `fd50fd3c7f5a7f3bcf171941cf827d87203131c8` with an identical tree. Staging run `46663611901` passed exact provenance and health 200/application-route 404 smoke; migrations remain through 0058 and production was untouched.
+- PR #19 includes audited employee lifecycle/revocation, iPad landscape coverage, exact transfer-reference matching, atomic bill guards, and restored persisted deposit-policy display. The first operations attempt failed before tests because the Ubuntu font packages timed out; only failed jobs were rerun and the exact required-check aggregator passed.
+- CFG-001/CFG-002 code source `db6abb7eb5a7ea342651591df2d192fa352507b1` connects billing readiness to persisted owner-approved payment methods, with explicit limits in the iPad CMS. Focused Chromium settings E2E, full TypeScript check and targeted ESLint passed. It adds no migration; exact remote qualification is pending.
+- Registry remains 98 tasks: 72 complete, 25 in progress, 1 not started. RMS milestones and application 0.1.0 remain unqualified/unreleased.
 
 ### PR #17 integration, optimized CI, and RMS photo slice — 2026-12-01
 

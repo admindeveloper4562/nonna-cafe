@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.53
+Document version: 0.2.54
 Updated: 2026-12-01
 
 Application version: 0.1.0 (unreleased)
@@ -9,27 +9,28 @@ Current target: final 0.18.0 engineering candidate; not qualified
 
 ## Repository and integration
 
-- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `d77a4910775a8e101cac3ff24d711f985d7b7d98`; PRs #1–#18 are integrated. PR #19 is a draft from `feature/RMS-employee-lifecycle`, based on this develop commit; its current code commit is `f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0`.
-- PR #18 head `d53adae79d26b3c52401208a53c92f921c331d8d` passed exact engineering run `46652554176` and frozen-spec run `46652553809`; merge `d77a491…` passed staging run `46653897146`. The integrated tree matches the qualified candidate tree.
-- Registry 0.2.50 contains 98 tasks: 72 complete, 25 in progress, 1 not started (73.5% complete). AI-001 is complete; RMS-01 and the operational modules remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
+- Repository: [admindeveloper4562/nonna-cafe](https://github.com/admindeveloper4562/nonna-cafe). Canonical `develop` is `fd50fd3c7f5a7f3bcf171941cf827d87203131c8`; PRs #1–#19 are integrated. PR #20 is open as a draft from `feature/CFG-001-billing-readiness`; its code source is `db6abb7eb5a7ea342651591df2d192fa352507b1`, based on current develop.
+- PR #19 head `ab35563eebaa5e3eceeb43c6ab9b071d396df8ab` passed frozen-spec run `46661005284` and engineering run `46661005778` (attempt 2); the merge tree at `fd50fd3…` exactly matches the qualified head tree. Post-merge staging run `46663611901` passed exact provenance and health-only Preview smoke.
+- Registry 0.2.51 contains 98 tasks: 72 complete, 25 in progress, 1 not started (73.5% complete). AI-001 is complete; RMS-01 and the operational modules remain partial. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
 
 ## Qualification and CI performance
 
-- PR #18's exact engineering, frozen-spec and required job groups passed. The workflow completed in 6m46s wall time; job logs/counts were unavailable from the read-only GitHub connector, so no PR #18 test count is claimed. Approximate runner use was 14.4 minutes; quota accounting remains unavailable. The measured previous full workflow was 10m55s. See `docs/implementation/EVIDENCE.md`.
-- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. This suite was not repeated. PR #19 focused verification: 8 unit tests; owner private-event policy Chromium E2E 1/1; employee lifecycle Chromium E2E 4/4; settings readiness Chromium E2E 1/1 including portrait and landscape; targeted ESLint, TypeScript and diff checks passed. Full remote qualification is pending.
+- PR #19's ready-head frozen-spec and all required engineering groups passed. The first operations attempt failed before tests started because Playwright's Ubuntu dependency install timed out fetching two fonts; only failed jobs were rerun. Total workflow elapsed time was 12m46s including that retry; approximate runner use was 18.16 minutes. Quota accounting remains unavailable. See `docs/implementation/EVIDENCE.md`.
+- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-for-byte restored R2 objects, lint, TypeScript and build. This suite was not repeated. PR #19 focused local verification: 8 unit tests, employee-auth Chromium E2E 4/4, settings readiness 1/1, private-event policy 1/1, targeted lint/typecheck. PR #20 payment-readiness slice: one focused Chromium settings E2E, full typecheck and targeted ESLint passed; exact remote qualification is pending.
 
 ## Cloud and staging
 
 - In this newly launched task, the managed environment reported restricted/enforced egress. Credential-free `registry.npmjs.org` returned HTTP 200; unlisted `example.org` CONNECT was denied with HTTP 403. GitHub identity and Cloudflare authentication were verified without printing credential values. Hosted context-mode/Serena tools and lifecycle-hook traces are unavailable; repository fallbacks remain documented.
-- Existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. Staging run `46653897146` passed deployment and smoke; `/healthz` returned 200, application routes returned 404, and a read-only migration listing confirmed no pending migrations through 0058. The run-specific immutable URL is not recorded in this checkout. Production was untouched.
-- `develop` and staging contain migrations 0001–0058. PR #19 adds no migration. No production resource or application deployment changed.
+- Existing Worker `nonna` remains health-only on Preview at https://staging-nonna.admin-developer4562.workers.dev. Staging run `46663611901` passed exact candidate provenance, deployment and smoke; `/healthz` returned 200 and application routes returned 404. Staging D1 is current through migration 0058. Production was untouched.
+- `develop` and staging contain migrations 0001–0058. PR #19 and the PR #20 candidate add no migration. No application routes were exposed and no production resource changed.
 - CLOUD-001 remains open only for publisher confirmation of private-sharing and exact published setup/start values. That external check does not block synthetic development.
 
 ## Current RMS slice
 
 - PR #18 integrated the RMS acceptance batch, migrations 0056–0058 and private employee photo slice after exact candidate qualification. Its corrected test locates employees by synthetic identity rather than generated sequence values. Staging has applied the migrations while retaining the health-only boundary.
-- PR #19 contains owner-scoped employment lifecycle/revocation acceptance, iPad landscape settings coverage, an exact bank-transfer reference check and atomic existing-bill revision/tip guards, plus restored display of persisted private-event deposit terms. Local focused checks pass; the draft candidate is not remotely qualified or integrated yet. Photo retention/deletion remains gated on owner/legal policy approval.
+- PR #19 integrated the owner-scoped employment lifecycle/revocation changes, iPad landscape settings coverage, exact transfer-reference validation, atomic existing-bill guards and persisted deposit-policy display. Exact engineering/frozen checks and post-merge health-only staging passed. Photo retention/deletion remains gated on owner/legal policy approval.
+- PR #20 code commit `db6abb7…` derives the billing readiness state from the existing revisioned payment-method settings and owner verification/publication. It adds no schema or migration and explicitly does not claim that payments, tax, settlement, or evidence retention are qualified.
 
 ## Exact next development task
 
-Continue `CFG-001`/`CFG-002`: inspect the remaining central iPad CMS categories and readiness sources, reuse the revisioned settings workflow, and leave unknown business values unset. First qualify and integrate PR #19 at its exact head; keep the Preview health-only.
+Qualify and integrate the exact PR #20 candidate, then continue source-backed `CFG-001`/`CFG-002` readiness for the remaining CMS categories. Reuse the revisioned settings workflow, keep unknown business values unset, and preserve the health-only Preview.
