@@ -379,7 +379,8 @@ async function replaceOrder(
       WHERE source.id = ? AND source.session_id = ? AND source.is_synthetic = 1
         AND source.revision = ? AND source.status IN (${sourceStatuses})
         AND NOT EXISTS (SELECT 1 FROM bills WHERE session_id = source.session_id AND is_synthetic = 1)
-        AND ${itemEligibility}`)
+        AND ${itemEligibility}
+      RETURNING id`)
     .bind(replacementId, key, requestHash, totalSatang, source.locale, now,
       source.id, source.sessionId, expectedRevision)];
   for (const { input: line, menuItem: row, optionChoices, unitPriceSatang } of pricedLines) {
@@ -425,8 +426,8 @@ async function replaceOrder(
         JSON.stringify({ replacementOrderId: replacementId, revision: expectedRevision + 1, totalSatang, reason }), changeId),
   );
   try {
-    const result = await db.batch(statements);
-    if (result[0]?.meta.changes !== 1) {
+    const result = await db.batch<{ id: string }>(statements);
+    if (result[0]?.results[0]?.id !== replacementId) {
       const raced = await replayOrderChange(context, db, source, key, requestHash);
       return raced ?? apiFailure(context, "CONFLICT", "The order changed or a replacement item became unavailable. Refresh and try again.", 409);
     }
