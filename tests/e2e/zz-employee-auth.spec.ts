@@ -231,7 +231,7 @@ test("employee PIN sessions receive only their job capabilities", async ({ page,
       const tableWrite = await api(employeePage, "/api/v1/staff/tables/not-a-table/status", {
         expectedRevision: 1, nextStatus: "needs_cleaning", reasonCode: "table_marked_dirty",
       }, session.body.csrfToken as string);
-      expect(tableWrite.status, `${entry.classification} table cleaning permission`).toBe(entry.classification === "S" ? 404 : 403);
+      expect(tableWrite.status, `${entry.classification} table cleaning permission`).toBe(entry.classification === "C" ? 403 : 404);
       await employeePage.goto("/staff/");
       const expectedWorkspace = entry.classification === "R" ? "รายการสำรองที่นั่ง"
         : entry.classification === "C" ? "คิวครัวอาหาร" : "อาหารพร้อมรับและนำส่ง";

@@ -21,7 +21,7 @@ export type Actor = {
 export const authApi = new Hono<RequestEnvironment>();
 const employeeCapabilities = {
   C: ["kitchen:read", "kitchen:write"],
-  R: ["menu:read", "reservations:read", "reservations:write", "tables:read", "dining:read", "dining:write",
+  R: ["menu:read", "reservations:read", "reservations:write", "tables:read", "tables:clean", "dining:read", "dining:write",
     "beverage:read", "beverage:write", "billing:read", "billing:request", "billing:reopen",
     "payments:submit", "payments:evidence:upload", "service-requests:read", "service-requests:write"],
   S: ["tables:read", "tables:clean", "fulfillment:read", "fulfillment:write"],
