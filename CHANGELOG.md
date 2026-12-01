@@ -1,15 +1,15 @@
 # Changelog
 
-Document version: 0.2.54
+Document version: 0.2.55
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### PR #20 integration and employee capability follow-up — 2026-12-01
+### PR #21 integration and PR #22 CMS readiness candidate — 2026-12-01
 
-- PR #20 head `7ef6dc0ab70b766eb1833ee77f5d8a3f1d01bb78` passed engineering run `46670933969` and frozen-spec run `46670934426`; merge `8e7d602fea6e82c74a6929f827a23bf6653d2560` has the same tree. Engineering ran 126 unit tests across 45 files and 71 Playwright tests across Chromium/Firefox/WebKit, plus lint, typecheck, build and synthetic recovery across 58 migrations. It took 7m56s wall time and about 15.9 runner-minutes with a warm npm cache.
-- Staging run `46672678425` qualified that exact merge, reused Worker `nonna` and existing bindings, found no migrations to apply, and passed the health-only Preview smoke (`/healthz` 200; application routes 404). Preview remains `https://staging-nonna.admin-developer4562.workers.dev`; production was untouched.
-- PR #21 draft code commits `db8fe64704de0204cc9775bc9970cdd82f47d74f` and `5cd5c2356fca03f20f6086444895e8c159d8ae5c` remove generic staff permissions from employee PIN sessions while retaining reception's accepted cleaning actions and separating cook/carrier capabilities. Focused Chromium E2E 1/1, typecheck, targeted ESLint and diff check passed. Its draft qualification was rejected by the candidate gate (`46672183369`); full jobs were skipped and frozen-spec run `46672183496` passed. Exact ready-head qualification remains pending.
-- Registry remains 98 tasks: 72 complete, 25 in progress, 1 not started. RMS milestones and application 0.1.0 remain unqualified/unreleased.
+- PR #21 exact head `a9ac2eab45c95f5abbf3478224fe924904a9d56f` passed engineering run `46680074570` and frozen-spec run `46680074605`. Merge `44e906b7542ae2dac0d9c51258c5b86fd73ca24f` has the same tree (`416a4984bb3c016eea193e1c08f274e9505eab07`). It passed 126 unit tests/45 files, 72 Playwright tests across Chromium/Firefox/WebKit, lint, typecheck, build, the `quality` aggregator and synthetic recovery across 58 migrations, 8 R2 objects and 13 hashed backup files.
+- Engineering took 8m48s wall time and about 16.7 runner-minutes. Staging run `46682693432` verified exact PR provenance, reused Worker `nonna` and existing bindings, applied no migrations, and passed `/healthz` 200 plus application-route 404 smoke. Stable Preview: `https://staging-nonna.admin-developer4562.workers.dev`. Production was untouched.
+- PR #22 source commit `574b9773692c7ddf6d4cbf6e125599a175366f62` combines reservation and private-event deposit readiness using their existing revisioned settings. Focused settings E2E, private-event readiness E2E, typecheck, targeted ESLint and diff check passed locally. It adds no migration; exact remote qualification is pending.
+- Registry remains 98 tasks: 72 complete, 25 in progress, 1 not started. Application 0.1.0 and RMS milestones remain unreleased/unqualified.
 
 ### PR #17 integration, optimized CI, and RMS photo slice — 2026-12-01
 

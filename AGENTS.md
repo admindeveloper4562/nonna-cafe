@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.20
+Document version: 0.1.21
 
 ## Authority and scope
 
