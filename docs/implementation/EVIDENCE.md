@@ -1,6 +1,6 @@
 # Verification evidence
 
-Document version: 0.2.60
+Document version: 0.2.63
 Updated: 2026-12-01
 
 ## 2026-12-01 — PR #23 integrated; ORDER-001 options candidate
@@ -442,3 +442,22 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - PR #26 was merged onto current develop as head `7c6eca81bf4402601a71b227a1d592dd500957f4`; frozen-spec run `46725387360` passed and engineering run `46725387066` was in progress when this record was prepared. No migration.
 - The QR state matrix's local coverage now tests disallowed table/session states and old-guest isolation. A focused DINE-001 E2E also creates an order on a combined table, moves the complete session and asserts the same order ID remains visible. The focused Chromium E2E, eight SQLite unit cases, targeted ESLint, `git diff --check` and typecheck passed; exact hosted qualification is pending. The reserved table assignment lifecycle remains open.
 - Preserved clean-checkout qualification is unchanged: 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build; it was not repeated.
+
+
+## 2026-12-01 — Acceptance registry reconciliation
+
+- Rechecked the integrated repository against task acceptance and exact PR #27's complete passing engineering run. ORDER-001 is complete: shared server-priced ordering/options, retry, additional orders, notes/takeaway, immutable snapshots and service-request entry points are covered by existing browser tests; migration 0060 is integrated and staged. ORDER-002 is complete from the guarded edit/cancel/manager-correction race and isolation coverage. EVT-001 is complete from reservation arrival, contact projection, event preorder and owner-published deposit-policy coverage. PR #27 tree and exact checks are recorded above; the Preview remains health-only.
+- This reconciliation does not qualify the application for public staging, production, owner publication, real business settings, physical iPad use, legal retention policy or release 1.0.0.
+
+
+## 2026-12-01 — PR #26 employee session revocation integrated
+
+- PR #26 updated head `7c6eca81bf4402601a71b227a1d592dd500957f4` passed engineering run `46725387066` and frozen-spec run `46725387360`. The required candidate, static/unit, core, privacy/settings, restaurant-day and `quality` jobs passed.
+- Develop merge `dca47d9acad7b8203bd00f8708d9b4d2f6794d8f` has parents `63b13e5683f2b1801b3885f57d00e43ccffee005` and the PR head; tree `9b9d5e9018bfadd336bcb15dea16d033627d4228` exactly matches the candidate. Staging run `46728058671` accepted the exact provenance, applied no new migration and passed the existing health-only Preview smoke. Production was untouched.
+- This completes the PR #26 role-change/session-revocation slice under RMS-01. Stable employee identity allocation, employment lifecycle and broader RMS-01 acceptance remain in progress.
+
+
+## 2026-12-01 — SERV-001 configured request lifecycle follow-up
+
+- `tests/e2e/restaurant-day.integration.spec.ts` now follows the published owner settings workflow to exercise an included packaging policy after first verifying the menu-priced service-item path. Guest requests cover assistance, plates, utensils, included ice, included packaging and a bill; the receptionist acknowledges/completes plates, utensils and packaging in the staff UI, while existing API assertions cover ice, assistance and bill status.
+- Focused Chromium run passed `1/1` in `45.4s` after correcting the synthetic owner/receptionist session ordering; targeted ESLint passed. No business setting or real menu fact was added. Exact hosted candidate qualification remains pending after merging current develop.

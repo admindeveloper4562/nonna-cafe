@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.58",
+  "registryVersion": "0.2.61",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -2041,7 +2041,8 @@
         "2026-12-01: PR #19 code commit f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0 on feature/RMS-employee-lifecycle adds audit records for employment status transitions and focused suspension/reactivation/resignation session-revocation and owner-only role-boundary coverage. Four focused Chromium employee-auth tests passed; exact hosted qualification is pending.",
         "2026-12-01: PR #19 exact head ab35563eebaa5e3eceeb43c6ab9b071d396df8ab passed engineering run 46661005778 attempt 2 and frozen-spec run 46661005284, merged at fd50fd3c7f5a7f3bcf171941cf827d87203131c8 with matching tree, and post-merge health-only staging run 46663611901 passed. Application staging exposure remains disabled; broader acceptance is still partial.",
         "2026-12-01: PR #21 employee capability slice removes generic staff-permission union from employee PIN sessions. Reception retains acceptance-approved table cleaning; cooks receive kitchen capabilities and carriers receive fulfillment/table-cleaning capabilities. Focused Chromium E2E passed 1/1 after that access correction; typecheck, targeted ESLint and diff check passed. No migration. Draft candidate run 46672183369 correctly rejected unqualified draft status and skipped full checks; frozen-spec run 46672183496 passed. Exact ready-head qualification is pending.",
-        "2026-12-01: PR #21 exact head a9ac2eab45c95f5abbf3478224fe924904a9d56f passed engineering 46680074570 and frozen-spec 46680074605; merge 44e906b7542ae2dac0d9c51258c5b86fd73ca24f has identical tree 416a4984bb3c016eea193e1c08f274e9505eab07. Staging 46682693432 passed health-only smoke, found no migrations pending, and preserved application-route 404s. PR #21 employee classification authorization slice is integrated; broader RMS employee and lifecycle acceptance remains partial."
+        "2026-12-01: PR #21 exact head a9ac2eab45c95f5abbf3478224fe924904a9d56f passed engineering 46680074570 and frozen-spec 46680074605; merge 44e906b7542ae2dac0d9c51258c5b86fd73ca24f has identical tree 416a4984bb3c016eea193e1c08f274e9505eab07. Staging 46682693432 passed health-only smoke, found no migrations pending, and preserved application-route 404s. PR #21 employee classification authorization slice is integrated; broader RMS employee and lifecycle acceptance remains partial.",
+        "2026-12-01: PR #26 employee-session revocation was updated to current develop and passed exact engineering run 46725387066 plus frozen-spec run 46725387360. It merged as dca47d9acad7b8203bd00f8708d9b4d2f6794d8f with tree 9b9d5e9018bfadd336bcb15dea16d033627d4228 identical to the candidate. Staging run 46728058671 passed the existing health-only workflow; no migration was added. This completes the role-change/deactivation revocation slice; the wider RMS-01 identity/lifecycle acceptance remains partial."
       ],
       "scopeAuthority": "Approved v0.2.0 Notion Product, Technical, Security and Delivery specifications.",
       "verification": {
@@ -2344,7 +2345,7 @@
       "id": "EVT-001",
       "workPackage": "WP-09",
       "title": "Integrate reservations and private events with dining sessions",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "DINE-001",
         "RES-001"
@@ -2364,18 +2365,18 @@
       "evidence": [
         "2026-12-01: Develop at 6d3377c already contains the synthetic private-event records, reservation linkage and preorder workflows in src/modules/private-events.ts with unit and browser tests. Deposit policy drafting/approval and remaining end-to-end arrival/dining acceptance are present on the published, unmerged feature/RMS-acceptance-gap-batch branch (head d0410ef); its push engineering and frozen-spec runs passed, but no PR or migration integration is claimed.",
         "2026-12-01: PR #18 integrated synthetic paper-bill recovery and owner-revisioned private-event deposit policies at d77a4910775a8e101cac3ff24d711f985d7b7d98. Exact runs 46652554176/46652553809 and staging run 46653897146 passed; migrations 0056–0057 are staging-applied. PR #19 restores persisted pending policy terms in the owner editor and passes one focused Chromium reload test; remote qualification is pending.",
-        "2026-12-01: PR #19 exact head ab35563eebaa5e3eceeb43c6ab9b071d396df8ab passed engineering run 46661005778 attempt 2 and frozen-spec run 46661005284, merged at fd50fd3c7f5a7f3bcf171941cf827d87203131c8 with matching tree, and post-merge health-only staging run 46663611901 passed. Application staging exposure remains disabled; broader acceptance is still partial."
+        "2026-12-01: PR #19 exact head ab35563eebaa5e3eceeb43c6ab9b071d396df8ab passed engineering run 46661005778 attempt 2 and frozen-spec run 46661005284, merged at fd50fd3c7f5a7f3bcf171941cf827d87203131c8 with matching tree, and post-merge health-only staging run 46663611901 passed. Application staging exposure remains disabled; broader acceptance is still partial.",
+        "2026-12-01: The merged develop tree was exercised by PR #27 exact engineering run 46723308501: reservation-operations and private-events-admin tests cover that confirmation alone does not occupy a table, arrival creates one session, contact details stay out of general projections, preorder remains approved-but-not-charged until conversion, and the owner revisioned deposit policy is verified/published. The candidate passed frozen-spec run 46723308471; staging run 46725335699 retained the health-only boundary. No production exposure."
       ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
-        "ci": "not-run",
-        "staging": "not-run",
+        "implementation": "passed",
+        "local": "passed",
+        "ci": "passed",
+        "staging": "not-applicable",
         "production": "not-qualified"
       },
-      "remainingAcceptance": [
-        "Integrate and verify the revisioned deposit policy and arrival-to-dining flow; keep event seating conditional on confirmed arrival and preserve role-restricted reservation contacts."
-      ]
+      "remainingAcceptance": [],
+      "coverageNote": "All defined synthetic event, preorder, deposit-policy, arrival and contact-projection criteria are covered in the integrated repository and exact qualified CI. The health-only Preview does not expose application routes."
     },
     {
       "id": "QR-001",
@@ -2417,7 +2418,7 @@
       "id": "ORDER-001",
       "workPackage": "WP-10",
       "title": "Implement shared customer ordering and service requests",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "QR-001",
         "CFG-001"
@@ -2434,22 +2435,17 @@
       "affectedModules": "migrations; src/modules; packages/contracts; apps/web; tests",
       "targetMilestone": "0.12.0",
       "evidence": [
-        "2026-11-29: local integration slice verified by tests/e2e/customer-orders.spec.ts; hosted CI and staging remain separate. Server-owned menu prices, immutable order/item snapshots, idempotent submission, retry conflict and shared cross-device summary are implemented. Full options, notes, item takeaway, service requests and customer edit/cancel workflow remain.",
-        "2026-12-01: PR #25 candidate adds optional bilingual menu choices in the existing iPad CMS, server-derived add-on prices, and immutable localized order-item snapshots through migration 0060. Guest, kitchen, fulfillment, correction and billing projections use stored snapshots. Focused post-merge menu-options Chromium E2E passed 1/1 after fresh synthetic migrations through 0060; prior focused CMS E2E passed 1/1, contract unit tests passed 3/3, TypeScript and diff check passed. Exact hosted qualification is pending; 0060 is not staged. Existing notes/takeaway, additional-order, edit/cancel and service-request paths remain in the acceptance inventory and require integrated checks."
+        "2026-12-01: PR #25 integrated bilingual optional menu choices and immutable, server-priced snapshots in migration 0060; exact engineering/frozen checks and guarded staging migration passed (staging run 46713388879). PR #27 exact engineering run 46723308501 passed the complete inherited suite, including customer-orders, menu-options, fulfillment, order changes, billing and restaurant-day flows; frozen-spec run 46723308471 passed. The integrated tree retains server-priced options, cart and additional orders, notes/takeaway, shared summaries, retries and supported service requests. Production remains untouched."
       ],
       "verification": {
-        "implementation": "partial",
+        "implementation": "passed",
         "local": "passed",
-        "ci": "pending",
-        "staging": "not-run",
+        "ci": "passed",
+        "staging": "passed",
         "production": "not-qualified"
       },
-      "coverageNote": "Server-owned menu prices, bilingual optional selections, immutable option snapshots, idempotent submission and shared summary are implemented; focused option pricing and invalid-option rejection passed. Existing note/takeaway, additional order, change/cancel and service-request paths are already present. Exact PR #25 CI, staging migration 0060, broader kitchen race and integrated acceptance remain.",
-      "remainingAcceptance": [
-        "Pass exact PR #25 engineering and frozen-spec qualification, then apply migration 0060 only through the guarded staging workflow.",
-        "Complete cross-module customer edit/cancel versus kitchen race acceptance and broader integrated RMS qualification.",
-        "Owner-approved live menu/configuration values, physical iPad and production gates remain external."
-      ]
+      "coverageNote": "The defined synthetic order/cart, option pricing, immutable snapshots, retry, additional-order, notes/takeaway and service-request criteria are implemented and covered by the exact passing engineering candidate. Actual menu and price publication remains owner-gated outside this task.",
+      "remainingAcceptance": []
     },
     {
       "id": "ORDER-002",
@@ -2504,18 +2500,20 @@
       "affectedModules": "migrations; src/modules; apps/web; apps/staff; tests",
       "targetMilestone": "0.12.0",
       "evidence": [
-        "2026-12-01: Develop already contains src/modules/service-requests.ts, persisted request/event history, staff acknowledgement/completion, public session-scoped requests, contract/unit tests and the staff desk. The implementation rejects unconfigured service policies and routes priced water through the published menu rather than inventing a request price."
+        "2026-12-01: Develop already contains src/modules/service-requests.ts, persisted request/event history, staff acknowledgement/completion, public session-scoped requests, contract/unit tests and the staff desk. The implementation rejects unconfigured service policies and routes priced water through the published menu rather than inventing a request price.",
+        "2026-12-01: Extended tests/e2e/restaurant-day.integration.spec.ts to cover guest requests for assistance, plates, utensils, included ice, included takeaway packaging, chargeable packaging through a published synthetic menu item, and bill; receptionist acknowledges/completes plates, utensils and packaging through the staff UI. The focused Chromium scenario passed 1/1 in 45.4s after signing the owner back in for policy publication and the receptionist back in after cook/carrier transitions. Targeted ESLint passed. Exact hosted candidate checks are pending after merging current develop."
       ],
       "verification": {
-        "implementation": "not-verified",
-        "local": "not-run",
-        "ci": "not-run",
-        "staging": "not-run",
+        "implementation": "partial",
+        "local": "passed",
+        "ci": "pending",
+        "staging": "not-applicable",
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Complete and verify configured water/menu behavior, ice/packaging policy workflows, accessibility and the end-to-end request lifecycle across guest and staff views."
-      ]
+        "Pass exact engineering and frozen-spec checks after updating this branch to current develop; integrate only after those checks pass."
+      ],
+      "coverageNote": "Local synthetic coverage exercises menu-priced packaging, no-charge included policies, guest history and status, staff UI acknowledge/complete, plus assistance, ice and bill. Exact remote verification with the QR/DINE candidate is pending; no real menu values or policy were introduced."
     },
     {
       "id": "KDS-001",
@@ -2995,7 +2993,7 @@
       "remainingAcceptance": []
     }
   ],
-  "candidateStatus": "Canonical develop is 63b13e5683f2b1801b3885f57d00e43ccffee005 after PR #27. The exact PR #27 head passed engineering run 46723308501 and frozen-spec run 46723308471; merge tree matches the qualified candidate. Staging run 46725335699 passed the health-only Preview workflow. PR #26 is based on this develop commit and awaiting exact engineering completion; QR-001/DINE-001 focused coverage is a separate unpublished candidate. Production is untouched.",
+  "candidateStatus": "Canonical develop is dca47d9acad7b8203bd00f8708d9b4d2f6794d8f after PR #26. Exact engineering/frozen checks and post-merge health-only staging passed. The published QR-001/DINE-001/SERV-001 branch now includes the passing focused service UI journey but needs current develop and exact remote qualification. Production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3148,18 +3146,18 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "63b13e5683f2b1801b3885f57d00e43ccffee005",
-    "tree": "0c5a117dee9dd1a88b31bb90cfd4bfae7063ef2d",
+    "commit": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
+    "tree": "9b9d5e9018bfadd336bcb15dea16d033627d4228",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": true,
-    "remoteBase": "877377b93757d8ef5472aab36126d7889d7b2cbf",
-    "pullRequest": 27,
+    "remoteBase": "63b13e5683f2b1801b3885f57d00e43ccffee005",
+    "pullRequest": 26,
     "workingTreeDirty": false,
-    "workingTreeNote": "PR #27 passed exact engineering and frozen-spec checks, merged with a tree identical to its qualified candidate, and the guarded health-only staging workflow passed. PR #26 has been merged onto this develop SHA and exact updated-head qualification is in progress. QR-001/DINE-001 follow-up tests are on a separate local feature branch.",
-    "sourceCommit": "47267f450a9a19375bcea640fc8a3a887e1dd78d",
-    "integratedDevelopSha": "63b13e5683f2b1801b3885f57d00e43ccffee005"
+    "workingTreeNote": "PR #26 passed exact engineering/frozen-spec checks, merged with an identical candidate tree and passed the guarded health-only staging workflow. QR-001/DINE-001/SERV-001 acceptance coverage is on a separate feature branch; latest local service-request UI follow-up is pending its focused rerun and exact hosted qualification.",
+    "sourceCommit": "7c6eca81bf4402601a71b227a1d592dd500957f4",
+    "integratedDevelopSha": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f"
   },
   "blockers": [
     {
@@ -3830,23 +3828,23 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.60",
+  "version": "0.2.63",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
-    "baseDevelopSha": "877377b93757d8ef5472aab36126d7889d7b2cbf",
-    "sourceFeatureBranch": "feature/ORDER-002-change-serialization",
-    "sourceFeatureMerge": "63b13e5683f2b1801b3885f57d00e43ccffee005",
+    "baseDevelopSha": "63b13e5683f2b1801b3885f57d00e43ccffee005",
+    "sourceFeatureBranch": "feature/RMS-01-employment-revocation",
+    "sourceFeatureMerge": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
     "localSourceCheckpoint": "df05e4b5ac59763220149f1afcaae0fa602453f9",
     "mergePolicy": "preserve Git history; merge latest develop without force-pushing; qualify the exact PR head/base/tree; run staging only through the guarded health-only workflow; never use unqualified migration or production resources",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #27 integrated at develop 63b13e5683f2b1801b3885f57d00e43ccffee005 with tree identical to exact qualified candidate. PR #26 was updated and exact updated-head checks are running; QR state and DINE session-order identity coverage is being prepared separately.",
+    "pullRequest": "PR #26 integrated at develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f with exact matching qualified tree; QR/DINE/SERV candidate remains to be updated and qualified.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #27 exact head 47267f450a9a19375bcea640fc8a3a887e1dd78d passed engineering 46723308501 and frozen-spec 46723308471; staging run 46725335699 passed health-only smoke.",
-    "sourceImplementationCommit": "47267f450a9a19375bcea640fc8a3a887e1dd78d"
+    "latestQualification": "PR #26 exact head 7c6eca81bf4402601a71b227a1d592dd500957f4 passed engineering 46725387066 and frozen-spec 46725387360; staging run 46728058671 passed health-only smoke.",
+    "sourceImplementationCommit": "7c6eca81bf4402601a71b227a1d592dd500957f4"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
@@ -3894,8 +3892,8 @@
     "staging": "Not run at this historical Phase 8 local checkpoint; current staging status is recorded in the current handoff."
   },
   "statusSummary": {
-    "complete": 73,
-    "inProgress": 24,
+    "complete": 75,
+    "inProgress": 22,
     "notStarted": 1
   },
   "activeTaskClaims": [
@@ -4006,13 +4004,13 @@
     }
   ],
   "nextDevelopmentTask": {
-    "taskId": "EMP-003",
-    "title": "Qualify employee session revocation and continue RMS acceptance",
+    "taskId": "QR-001",
+    "title": "Qualify the combined QR, dining-session and service-request candidate",
     "acceptanceNotes": [
-      "Finish exact updated-head qualification for PR #26 at 7c6eca81bf4402601a71b227a1d592dd500957f4, merge only after engineering and frozen-spec checks pass.",
-      "Refresh the QR-001/DINE-001 branch from current develop, publish its focused session/order identity coverage, and qualify the exact candidate.",
-      "Continue source-backed missing RMS acceptance, keeping the unimplemented reserved-table assignment lifecycle explicitly open until an approved flow is established.",
-      "Keep the existing staging Preview health-only and preserve owner/legal, physical iPad, privileged MFA, independent security, provider recovery and production gates."
+      "Merge current develop dca47d9acad7b8203bd00f8708d9b4d2f6794d8f into feature/QR-001-state-matrix without rewriting history.",
+      "The SERV focused Chromium UI/API journey passed locally (1/1, 45.4s); verify the latest branch state, merge current develop, publish and require exact engineering/frozen checks for QR-001/DINE-001/SERV-001.",
+      "Continue remaining RMS acceptance after this coherent candidate; keep the reserved-table assignment gap explicit until the appropriate temporal workflow is implemented.",
+      "Keep Preview health-only and preserve owner/legal, physical iPad, privileged MFA, independent security, provider recovery and production gates."
     ]
   },
   "operatingAuthority": {
@@ -4029,69 +4027,70 @@
     "date": "2026-12-01",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironment": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
-    "sourceDevelopSha": "63b13e5683f2b1801b3885f57d00e43ccffee005",
-    "sourcePullRequest": 27,
-    "sourcePullRequestHead": "47267f450a9a19375bcea640fc8a3a887e1dd78d",
-    "sourcePullRequestMerge": "63b13e5683f2b1801b3885f57d00e43ccffee005",
-    "exactHeadEngineeringRun": 46723308501,
-    "exactHeadFrozenSpecRun": 46723308471,
-    "postMergeStagingRun": 46725335699,
-    "taskRegistryVersion": "0.2.58",
+    "sourceDevelopSha": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
+    "sourcePullRequest": 26,
+    "sourcePullRequestHead": "7c6eca81bf4402601a71b227a1d592dd500957f4",
+    "sourcePullRequestMerge": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
+    "exactHeadEngineeringRun": 46725387066,
+    "exactHeadFrozenSpecRun": 46725387360,
+    "postMergeStagingRun": 46728058671,
+    "taskRegistryVersion": "0.2.61",
     "taskCounts": {
       "total": 98,
-      "complete": 73,
-      "inProgress": 24,
+      "complete": 75,
+      "inProgress": 22,
       "notStarted": 1
     },
-    "activePullRequest": 26,
-    "activePullRequestState": "ready; merged latest develop 63b13e5683f2b1801b3885f57d00e43ccffee005; exact engineering run 46725387066 in progress at checkpoint and frozen-spec run 46725387360 passed",
-    "nextDevelopmentTask": "Complete PR #26 exact qualification and integration, then qualify the QR-001/DINE-001 focused state and identity coverage.",
+    "activePullRequest": null,
+    "activePullRequestState": "No open PR for the current QR/DINE/SERV feature branch; exact qualification pending after merge with current develop.",
+    "nextDevelopmentTask": "Publish and qualify the QR-001/DINE-001/SERV-001 acceptance branch against current develop.",
     "activePullRequestSourceCommit": "d05b163ce59e2a3ff688c0023e97b92133879c6d"
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "47267f450a9a19375bcea640fc8a3a887e1dd78d",
-    "integratedDevelopSha": "63b13e5683f2b1801b3885f57d00e43ccffee005",
-    "pullRequest": 27,
-    "exactHeadEngineeringRun": 46723308501,
-    "exactHeadFrozenSpecRun": 46723308471,
-    "postMergeStagingRun": 46725335699,
-    "treeIdentity": "Qualified PR #27 tree 0c5a117dee9dd1a88b31bb90cfd4bfae7063ef2d is identical to the develop merge tree; merge parents are base 877377b93757d8ef5472aab36126d7889d7b2cbf and candidate 47267f450a9a19375bcea640fc8a3a887e1dd78d.",
+    "sourceCommit": "7c6eca81bf4402601a71b227a1d592dd500957f4",
+    "integratedDevelopSha": "dca47d9acad7b8203bd00f8708d9b4d2f6794d8f",
+    "pullRequest": 26,
+    "exactHeadEngineeringRun": 46725387066,
+    "exactHeadFrozenSpecRun": 46725387360,
+    "postMergeStagingRun": 46728058671,
+    "treeIdentity": "PR #26 merge has parents 63b13e5683f2b1801b3885f57d00e43ccffee005 and 7c6eca81bf4402601a71b227a1d592dd500957f4. Its tree 9b9d5e9018bfadd336bcb15dea16d033627d4228 is identical to the exact qualified candidate.",
     "engineering": "passed: static-and-unit, e2e-core, e2e-privacy-settings, e2e-restaurant-day, required quality aggregator; frozen-specification verification passed.",
     "performance": {
       "wallSeconds": null,
       "runnerMinutesApprox": null,
-      "cache": "Not measured in retained PR #27 evidence.",
+      "cache": "Not measured in retained PR #26 evidence.",
       "quota": "GitHub Actions quota accounting unavailable; no additional billing activated."
     },
-    "staging": "Run 46725335699 verified exact merged PR provenance and completed the existing staging deploy/smoke workflow successfully. No new migration was added. The existing Preview remains health-only: /healthz 200 and application routes 404. Preview: https://staging-nonna.admin-developer4562.workers.dev.",
+    "staging": "Run 46728058671 verified exact merged PR provenance and passed deployment plus smoke. No migration was added. Existing Preview remains health-only: /healthz 200 and application routes 404. Preview: https://staging-nonna.admin-developer4562.workers.dev.",
     "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pr": 26,
-    "url": "https://github.com/admindeveloper4562/nonna-cafe/pull/26",
-    "state": "ready; updated against current develop; exact engineering check in progress at checkpoint",
-    "base": "63b13e5683f2b1801b3885f57d00e43ccffee005",
-    "sourceCommit": "7c6eca81bf4402601a71b227a1d592dd500957f4",
-    "headRef": "feature/RMS-01-employment-revocation",
+    "pr": null,
+    "url": null,
+    "state": "published QR/DINE/SERV feature branch; not yet updated against latest develop or opened as a PR",
+    "base": "877377b93757d8ef5472aab36126d7889d7b2cbf",
+    "sourceCommit": "309bb32ae29d89de7ca6b619d046fe96a568ece7",
+    "headRef": "feature/QR-001-state-matrix",
     "baseRef": "develop",
-    "qualification": "Frozen-spec run 46725387360 passed; engineering run 46725387066 was in progress at this checkpoint. Merge only after both required checks pass on this exact updated head.",
-    "scope": "Role changes revoke active employee sessions; owner-scoped role validation and audit history are preserved. No migration.",
+    "qualification": "Focused local QR/DINE checks passed earlier. The new SERV-001 Chromium UI/API journey passed 1/1 in 45.4s with targeted ESLint. Exact hosted checks are required after latest develop is merged.",
+    "scope": "QR forbidden-state behavior, old-session isolation, preservation of order ID across a whole-group move, and service request guest/staff lifecycle.",
     "migrations": {
       "develop": "0001–0060",
       "candidate": "none",
       "remoteApplied": "staging through 0060; production untouched"
     },
-    "stagingBoundary": "health-only; application routes return 404."
+    "stagingBoundary": "health-only; application routes return 404.",
+    "focusedLocal": "The forbidden-state matrix and old-session isolation passed focused local runs; DINE order identity across whole-group move passed; SERV lifecycle passed focused Chromium 1/1 in 45.4s. Eight SQLite unit cases and targeted lint/typecheck were previously verified."
   },
   "parallelCandidateEvidence": {
     "pr": null,
     "url": null,
-    "state": "local feature branch; PR not opened; based on prior develop 877377b and must merge current develop before publication",
+    "state": "same published QR/DINE/SERV feature branch; focused service UI journey now passes locally; latest develop merge and remote qualification remain.",
     "base": "877377b93757d8ef5472aab36126d7889d7b2cbf",
-    "sourceCommit": "585919fbc7ac0731e0a40f4e8db0d42936abbcaf",
+    "sourceCommit": "309bb32ae29d89de7ca6b619d046fe96a568ece7",
     "headRef": "feature/QR-001-state-matrix",
     "baseRef": "develop",
-    "focusedLocal": "QR-001 forbidden-state matrix and DINE-001 order-identity-after-session-move E2E passed focused Chromium runs; eight SQLite unit cases and targeted lint/typecheck passed. Exact hosted qualification is pending.",
-    "scope": "QR permanent-locator forbidden states, old-session isolation, combined session movement retaining the order identity."
+    "focusedLocal": "SERV focused Chromium E2E passed 1/1 in 45.4s after final account sequencing fix; targeted ESLint passed. QR forbidden-state and prior-session isolation plus DINE order identity evidence are recorded above; exact hosted CI pending.",
+    "scope": "QR-001, DINE-001 and SERV-001 integration coverage."
   }
 }
