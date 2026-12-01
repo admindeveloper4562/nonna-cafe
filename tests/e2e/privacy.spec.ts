@@ -60,6 +60,17 @@ test("owner completes verified access, correction, revocation, deletion, legal h
   const csrf = owner.body.csrfToken!;
   const privacy = await page.evaluate(async () => await (await fetch("/api/v1/admin/privacy")).json() as {
     retention: { eligibleCounts: { reservation: number } };
+    inventory: Array<{ recordType: string; sourceTable: string; accessClass: string; retentionClass: string }>;
+  });
+  expect(privacy.inventory.find((item) => item.recordType === "staff")).toMatchObject({
+    sourceTable: expect.stringContaining("employee_records"),
+    accessClass: "employee_owner_manager",
+    retentionClass: "approved_policy_required",
+  });
+  expect(privacy.inventory.find((item) => item.recordType === "payment_evidence")).toMatchObject({
+    sourceTable: expect.stringContaining("bill_payment_evidence"),
+    accessClass: "reception_upload_owner_manager_review",
+    retentionClass: "manual_owner_disposition",
   });
   const initiallyEligible = privacy.retention.eligibleCounts.reservation;
   expect(initiallyEligible).toBeGreaterThan(0);
@@ -102,6 +113,10 @@ test("owner completes verified access, correction, revocation, deletion, legal h
   await page.getByRole("button", { name: "Privacy & Data" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Privacy & Data" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Data request queue" })).toBeVisible();
+  const evidenceInventory = page.locator('[data-record-type="payment_evidence"]');
+  await expect(evidenceInventory).toContainText("Reception upload; owner/manager review; private storage");
+  await expect(evidenceInventory).toContainText("Manual owner disposition; an active legal hold blocks disposal.");
+  await expect(page.locator('[data-record-type="staff"]')).toContainText("Owner/manager employee access");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   expect((await page.evaluate(async (token) => (await fetch(`/api/v1/reservations/${token}`)).status, statusToken))).toBe(200);

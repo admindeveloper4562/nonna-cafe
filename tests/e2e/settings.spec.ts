@@ -43,7 +43,7 @@ test("configuration readiness reflects employee and permission records without e
     status: "configured", revision: null, lastVerifiedAt: null,
   });
   expect(readiness.body.configuration.categories["privacy-lifecycle"]).toEqual({
-    status: "configured", revision: null, lastVerifiedAt: null,
+    status: "missing", revision: null, lastVerifiedAt: null,
   });
   expect(JSON.stringify(readiness.body)).not.toContain("@nonna.test");
   await page.setViewportSize({ width: 820, height: 1180 });

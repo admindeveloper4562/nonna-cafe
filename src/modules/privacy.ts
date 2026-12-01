@@ -50,7 +50,8 @@ privacyApi.get("/admin/privacy", async (context) => {
           approved_at AS approvedAt, is_synthetic AS isSynthetic
         FROM retention_policies WHERE is_synthetic = ? ORDER BY record_type, revision DESC`).bind(synthetic).all<PrivacyPolicyRow>(),
       db.prepare(`SELECT id, record_type AS recordType, source_table AS sourceTable, purpose,
-          contains_personal_data AS containsPersonalData FROM privacy_data_inventory ORDER BY record_type`).all<Record<string, unknown>>(),
+          contains_personal_data AS containsPersonalData, access_class AS accessClass, retention_class AS retentionClass
+        FROM privacy_data_inventory ORDER BY record_type`).all<Record<string, unknown>>(),
       db.prepare(`SELECT request.id, request.request_type AS requestType, request.record_type AS recordType,
           request.target_id AS targetReference,
           request.identity_status AS identityStatus, request.status, request.decision_code AS decisionCode,

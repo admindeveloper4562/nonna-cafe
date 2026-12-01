@@ -1,6 +1,9 @@
 import { z } from "zod";
 
 export const PrivacyRecordTypeSchema = z.enum(["reservation", "feedback", "staff"]);
+export const PrivacyInventoryRecordTypeSchema = z.enum(["reservation", "feedback", "staff", "payment_evidence"]);
+export const PrivacyAccessClassSchema = z.enum(["reservation_roles", "feedback_roles", "employee_owner_manager", "reception_upload_owner_manager_review"]);
+export const PrivacyRetentionClassSchema = z.enum(["approved_policy_required", "manual_owner_disposition"]);
 export const PrivacyRequestTypeSchema = z.enum(["access", "correction", "delete", "anonymize", "offboard", "revoke_token"]);
 export const PrivacyRequestInputSchema = z.object({
   idempotencyKey: z.string().uuid(),
@@ -74,7 +77,10 @@ export const PrivacyAdminResponseSchema = z.object({
     id: z.string(), recordType: PrivacyRecordTypeSchema, purpose: z.string(), retentionDays: z.number().int().nullable(),
     state: z.enum(["draft", "active", "retired"]), revision: z.number().int(), approvedAt: z.string().nullable(), isSynthetic: z.boolean(),
   })),
-  inventory: z.array(z.object({ id: z.string(), recordType: PrivacyRecordTypeSchema, sourceTable: z.string(), purpose: z.string(), containsPersonalData: z.boolean() })),
+  inventory: z.array(z.object({
+    id: z.string(), recordType: PrivacyInventoryRecordTypeSchema, sourceTable: z.string(), purpose: z.string(),
+    containsPersonalData: z.boolean(), accessClass: PrivacyAccessClassSchema, retentionClass: PrivacyRetentionClassSchema,
+  })),
   requests: z.array(z.object({
     id: z.string(), requestType: PrivacyRequestTypeSchema, recordType: PrivacyRecordTypeSchema,
     targetReference: z.string().nullable(),
