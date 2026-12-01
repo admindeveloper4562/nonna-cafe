@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.53
+Document version: 0.2.54
 
 Application version: 0.1.0 (checkpointed; unreleased)
 
@@ -33,7 +33,7 @@ Effective specification: 0.2.0 (sanitized and immutable)
 
 ## Active execution order
 
-Registry version 0.2.51 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `fd50fd3c7f5a7f3bcf171941cf827d87203131c8`; PRs #1–#19 are integrated. PR #19 head `ab35563…` passed exact engineering run `46661005778` (attempt 2) and frozen-spec run `46661005284`; merge tree identity was verified, and staging run `46663611901` passed health-only smoke. Staging has migrations 0001–0058; production is untouched. PR #20's source `db6abb7…` adds persisted payment-method readiness, has focused Chromium, typecheck and lint evidence, and awaits exact remote qualification. It adds no migration. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
+Registry version 0.2.52 contains 98 task IDs: 72 complete, 25 in progress and 1 not started (73.5% complete). Canonical `develop` is `fd50fd3c7f5a7f3bcf171941cf827d87203131c8`; PRs #1–#19 are integrated. PR #19 head `ab35563…` passed exact engineering run `46661005778` (attempt 2) and frozen-spec run `46661005284`; merge tree identity was verified, and staging run `46663611901` passed health-only smoke. Staging has migrations 0001–0058; production is untouched. PR #20 adds persisted payment-method readiness. Its first ready-head run `46666300697` found a settings-test ordering assumption; two other E2E jobs stopped during Ubuntu font installation. The corrected UI-state assertion passed the complete local settings group (4/4); exact remote checks are pending. No migration is added. Milestones 0.10.0–0.18.0 and application 0.1.0 remain unqualified/unreleased.
 
 The repository already contains synthetic service requests, manager order corrections, private events/preorders, payment evidence, kitchen controls, a disabled LINE notification outbox, billing and service-day reconciliation. These remain partial acceptance slices, not absent modules or complete milestones. Current work includes RMS-01, EMP-003, CFG-001/CFG-002, EVT-001, ORDER-002, SERV-001, PRIV-005, BILL-001, PAY-001, EVID-001, DAY-001 and RECON-001. Staging remains health-only; production resources are unchanged.
 

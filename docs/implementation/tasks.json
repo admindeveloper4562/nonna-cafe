@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.51",
+  "registryVersion": "0.2.52",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -2171,7 +2171,8 @@
         "2026-11-30: code checkpoint 5f365e0a26d3a98f034c1cd5012f5a5c86a197c6 on feature/CFG-001-operational-readiness-source derives qr-orders-service readiness from published synthetic Thai/English food and beverage menu routes plus an active synthetic table QR; malformed effective published restaurant settings are reported invalid. Admin copy explicitly limits the status to configuration readiness. No migration, owner approval, or production activation is implied. Local typecheck, targeted ESLint, Chromium zones E2E (1 passed), 12-document baseline verification, and diff check passed. PR #14 is open; hosted checks are pending.",
         "2026-11-30: PR #14 integrated QR/order synthetic readiness at 8c0d21bbe2ddd1291d67b453f8056d71e36d7320; exact-head engineering/frozen runs and post-merge runs 46358446392/46358446323 passed. PR #15 source 17b5b586ee3bcbeba52a5b1d38679abb915f19c1 adds partial privacy-lifecycle readiness from the existing personal-data inventory and active synthetic retention policies; no migration. Typecheck, targeted ESLint, one Chromium settings E2E and frozen baseline passed locally; hosted PR #15 checks pending. Task remains in progress; production/legal policy approval is not implied.",
         "2026-12-01: PR #19 code commit f751c296a4f36ab0d3d542be6b4c5ef0c719e0a0 adds iPad landscape Settings navigation coverage (1180×820), active navigation state and no horizontal overflow; the focused Chromium settings workflow passed in portrait and landscape. Remaining CMS categories and source-backed readiness remain open.",
-        "2026-12-01: PR #20 code source db6abb7eb5a7ea342651591df2d192fa352507b1 connects the billing-settlement-evidence readiness category to saved payment methods in the effective revisioned restaurant settings and owner verification/publication state. The iPad CMS discloses that this is not payment, reconciliation, tax or evidence-retention qualification. No migration; focused Chromium settings E2E 1/1, npm run typecheck, targeted ESLint and diff check passed. Exact remote checks pending."
+        "2026-12-01: PR #20 code source db6abb7eb5a7ea342651591df2d192fa352507b1 connects the billing-settlement-evidence readiness category to saved payment methods in the effective revisioned restaurant settings and owner verification/publication state. The iPad CMS discloses that this is not payment, reconciliation, tax or evidence-retention qualification. No migration; focused Chromium settings E2E 1/1, npm run typecheck, targeted ESLint and diff check passed. Exact remote checks pending.",
+        "2026-12-01: ready PR #20 head 0285c82166b51f63dc0265f4a5878b314c8b9677 failed engineering run 46666300697 because the settings E2E assumed an empty initial payment policy after an earlier scenario had saved synthetic cash readiness; core and restaurant-day jobs failed during Ubuntu font installation before tests. Static/unit and frozen-spec checks passed. Correction 214560a254897a2d0c66ac24d5d7e9dd87418dfc derives expected UI state from the persisted baseline; the complete isolated settings group passed 4/4 locally. Exact corrected remote qualification is pending."
       ],
       "verification": {
         "implementation": "partial",
@@ -3230,7 +3231,7 @@
       "id": "BLK-018",
       "state": "in-progress",
       "task": "RMS-01/CFG-001/CFG-002",
-      "summary": "PR #19 is integrated at develop fd50fd3c7f5a7f3bcf171941cf827d87203131c8; exact engineering/frozen runs 46661005778 attempt 2/46661005284 passed with matching merge tree, and staging run 46663611901 passed health-only smoke through migration 0058. PR #20 draft source db6abb7eb5a7ea342651591df2d192fa352507b1 adds persisted payment-method readiness with focused local evidence; exact remote qualification remains pending. Other CMS categories, residual financial/privacy/operational acceptance, iPad and external production gates remain open."
+      "summary": "PR #19 is integrated at develop fd50fd3c7f5a7f3bcf171941cf827d87203131c8; exact engineering/frozen runs 46661005778 attempt 2/46661005284 passed with matching merge tree, and staging run 46663611901 passed health-only smoke through migration 0058. PR #20 is ready for review: initial engineering run 46666300697 exposed a settings-test ordering assumption and Ubuntu font-install timeouts in two jobs. Static/unit and frozen checks passed; the persisted-baseline assertion was fixed in 214560a254897a2d0c66ac24d5d7e9dd87418dfc, and the complete settings group passed locally 4/4. Corrected exact remote qualification remains pending. Other CMS categories, residual financial/privacy/operational acceptance, iPad and external production gates remain open."
     },
     {
       "id": "BLK-019",
@@ -3749,18 +3750,18 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.49",
+  "version": "0.2.50",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-01",
     "baseDevelopSha": "fd50fd3c7f5a7f3bcf171941cf827d87203131c8",
     "sourceFeatureBranch": "feature/CFG-001-billing-readiness",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "db6abb7eb5a7ea342651591df2d192fa352507b1",
+    "localSourceCheckpoint": "214560a254897a2d0c66ac24d5d7e9dd87418dfc",
     "mergePolicy": "preserve Git history; fast-forward the existing branch only; qualify exact PR head/base/tree; require staging provenance before any guarded staging migration; never force-push",
     "taskCountAfterSemanticUnion": 98,
     "published": true,
-    "pullRequest": "PR #19 integrated at develop fd50fd3c7f5a7f3bcf171941cf827d87203131c8; exact runs 46661005778/46661005284 passed with matching merge tree and staging run 46663611901 passed health-only smoke. PR #20 draft: db6abb7eb5a7ea342651591df2d192fa352507b1 adds saved-payment-method readiness; focused local checks pass, exact remote qualification pending.",
+    "pullRequest": "PR #19 integrated at develop fd50fd3c7f5a7f3bcf171941cf827d87203131c8; exact runs 46661005778/46661005284 passed with matching merge tree and staging run 46663611901 passed health-only smoke. PR #20 is ready for review. Its initial engineering run 46666300697 found a settings test-order assumption and Ubuntu font-install timeouts in two browser jobs; static/unit and frozen checks passed. Correction 214560a254897a2d0c66ac24d5d7e9dd87418dfc passed the complete local settings group (4/4); corrected exact remote qualification is pending.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
@@ -3917,8 +3918,8 @@
         "tests/e2e/settings.spec.ts"
       ],
       "reservedMigrations": [],
-      "latestCommit": "db6abb7eb5a7ea342651591df2d192fa352507b1",
-      "evidence": "PR #20 is open as a draft; saved-payment-method readiness is derived from the effective revisioned settings and owner verification/publication. Focused Chromium, typecheck, targeted ESLint and diff checks pass; exact remote qualification is pending.",
+      "latestCommit": "214560a254897a2d0c66ac24d5d7e9dd87418dfc",
+      "evidence": "PR #20 is ready for review; saved-payment-method readiness is derived from the effective revisioned settings and owner verification/publication. Its first exact engineering run exposed a cross-test initial-state assumption plus browser setup timeouts; static/unit and frozen checks passed. The fix derives the UI assertion from the persisted baseline; the full settings E2E group (4/4), targeted ESLint and diff check pass locally. Corrected exact remote qualification is pending.",
       "remainingAcceptance": [
         "Qualify and integrate the exact PR #20 candidate.",
         "Continue source-backed readiness for the remaining CMS categories; preserve unknown business values as unset."
