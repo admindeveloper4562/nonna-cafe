@@ -13,6 +13,18 @@ import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
 import "./staff.css";
 
 type QueueState = "today" | "upcoming" | "pending";
+type StaffWorkspace = "reservations" | "vouchers" | "tables" | "kitchen" | "beverages" | "fulfillment" | "billing" | "serviceDay" | "serviceRequests";
+
+function homeWorkspace(session: AdminSession): StaffWorkspace {
+  if (session.capabilities.includes("reservations:read") || session.capabilities.includes("*")) return "reservations";
+  if (session.capabilities.includes("kitchen:read")) return "kitchen";
+  if (session.capabilities.includes("beverage:read")) return "beverages";
+  if (session.capabilities.includes("fulfillment:read")) return "fulfillment";
+  if (session.capabilities.includes("billing:read")) return "billing";
+  if (session.capabilities.includes("service-requests:read")) return "serviceRequests";
+  if (session.capabilities.includes("tables:read") || session.capabilities.includes("tables:clean")) return "tables";
+  return "vouchers";
+}
 
 export function StaffApp() {
   const [session, setSession] = useState<AdminSession | null>(null);
@@ -20,7 +32,7 @@ export function StaffApp() {
   const [selectedAccount, setSelectedAccount] = useState("dev-staff");
   const [date, setDate] = useState(bangkokDate(0));
   const [queueState, setQueueState] = useState<QueueState>("today");
-  const [activeWorkspace, setActiveWorkspace] = useState<"reservations" | "vouchers" | "tables" | "kitchen" | "beverages" | "fulfillment" | "billing" | "serviceDay" | "serviceRequests">("reservations");
+  const [activeWorkspace, setActiveWorkspace] = useState<StaffWorkspace>("reservations");
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<ReservationStaffSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -48,7 +60,7 @@ export function StaffApp() {
   }, [date, queueState, session]);
 
   useEffect(() => {
-    void getAdminSession().then(setSession).catch(async () => {
+    void getAdminSession().then(activateSession).catch(async () => {
       try {
         const available = await getDevelopmentAccounts();
         setAccounts(available.filter((account) => account.role === "staff" || account.role === "manager" || account.role === "owner"));
@@ -109,9 +121,14 @@ export function StaffApp() {
     arrived: items.filter((item) => item.status === "arrived").length,
   };
 
+  function activateSession(nextSession: AdminSession) {
+    setSession(nextSession);
+    setActiveWorkspace(homeWorkspace(nextSession));
+  }
+
   async function signIn() {
     setBusy(true); setError("");
-    try { setSession(await createDevelopmentSession(selectedAccount)); }
+    try { activateSession(await createDevelopmentSession(selectedAccount)); }
     catch { setError("เปิดบัญชีตัวอย่างไม่ได้ กรุณาลองอีกครั้ง"); }
     finally { setBusy(false); }
   }
@@ -156,7 +173,7 @@ export function StaffApp() {
         <p className="staff-eyebrow">NONNA · LOCAL OPERATIONS</p>
         <h1>พื้นที่ทีมงาน</h1>
         <p>เข้าสู่ระบบด้วยรหัสพนักงานและ PIN หรือเลือกบัญชีสังเคราะห์สำหรับทดสอบในเครื่อง</p>
-        <EmployeePinSignIn onAuthenticated={setSession} />
+        <EmployeePinSignIn onAuthenticated={activateSession} />
         <label>บัญชีพัฒนา<select value={selectedAccount} onChange={(event) => setSelectedAccount(event.target.value)}>
           {accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName} · {account.role}</option>)}
         </select></label>
@@ -165,7 +182,11 @@ export function StaffApp() {
       </section>
     </main>
   );
-  if (!session.capabilities.includes("reservations:read") && !session.capabilities.includes("*")) return (
+  const canOpenWorkspace = session.capabilities.includes("*") || [
+    "reservations:read", "vouchers:redeem", "tables:read", "tables:clean", "dining:write", "kitchen:read",
+    "beverage:read", "fulfillment:read", "billing:read", "service-requests:read",
+  ].some((capability) => session.capabilities.includes(capability));
+  if (!canOpenWorkspace) return (
     <main className="staff-app"><section className="staff-empty"><h1>ไม่มีสิทธิ์เข้าถึง</h1><p>บัญชีนี้ไม่ได้รับสิทธิ์ดูรายการสำรองที่นั่ง</p><button className="staff-button staff-button--quiet" onClick={() => void signOut()}>ออกจากระบบ</button></section></main>
   );
 
@@ -179,7 +200,7 @@ export function StaffApp() {
       <a className="staff-skip" href="#staff-main">ข้ามไปยังรายการ</a>
       <header className="staff-topbar">
         <a href="/staff/" className="staff-brand"><span className="staff-brand__seal">น</span><span><b>NONNA</b><small>พื้นที่ปฏิบัติงาน</small></span></a>
-        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span>{session.capabilities.includes("service-requests:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceRequests"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceRequests" ? "reservations" : "serviceRequests")}>คำขอที่โต๊ะ</button>}{session.capabilities.includes("vouchers:redeem") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "vouchers"} onClick={() => setActiveWorkspace(activeWorkspace === "vouchers" ? "reservations" : "vouchers")}>ตรวจสอบวอเชอร์</button>}{session.capabilities.includes("billing:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "billing"} onClick={() => setActiveWorkspace(activeWorkspace === "billing" ? "reservations" : "billing")}>ใบแจ้งยอด</button>}{session.capabilities.includes("service-days:manage") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceDay"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceDay" ? "reservations" : "serviceDay")}>วันบริการ</button>}{(session.capabilities.includes("tables:clean") || session.capabilities.includes("*")) && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "tables"} onClick={() => setActiveWorkspace(activeWorkspace === "tables" ? "reservations" : "tables")}>โต๊ะและการทำความสะอาด</button>}{session.capabilities.includes("kitchen:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "kitchen"} onClick={() => setActiveWorkspace(activeWorkspace === "kitchen" ? "reservations" : "kitchen")}>คิวครัวอาหาร</button>}{session.capabilities.includes("beverage:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "beverages"} onClick={() => setActiveWorkspace(activeWorkspace === "beverages" ? "reservations" : "beverages")}>คิวเครื่องดื่ม</button>}{session.capabilities.includes("fulfillment:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "fulfillment"} onClick={() => setActiveWorkspace(activeWorkspace === "fulfillment" ? "reservations" : "fulfillment")}>คิวนำส่งอาหาร</button>}<button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
+        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span>{session.capabilities.includes("service-requests:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceRequests"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceRequests" ? homeWorkspace(session) : "serviceRequests")}>คำขอที่โต๊ะ</button>}{session.capabilities.includes("vouchers:redeem") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "vouchers"} onClick={() => setActiveWorkspace(activeWorkspace === "vouchers" ? homeWorkspace(session) : "vouchers")}>ตรวจสอบวอเชอร์</button>}{session.capabilities.includes("billing:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "billing"} onClick={() => setActiveWorkspace(activeWorkspace === "billing" ? homeWorkspace(session) : "billing")}>ใบแจ้งยอด</button>}{session.capabilities.includes("service-days:manage") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceDay"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceDay" ? homeWorkspace(session) : "serviceDay")}>วันบริการ</button>}{(session.capabilities.includes("tables:read") || session.capabilities.includes("tables:clean") || session.capabilities.includes("dining:write") || session.capabilities.includes("*")) && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "tables"} onClick={() => setActiveWorkspace(activeWorkspace === "tables" ? homeWorkspace(session) : "tables")}>โต๊ะและการทำความสะอาด</button>}{session.capabilities.includes("kitchen:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "kitchen"} onClick={() => setActiveWorkspace(activeWorkspace === "kitchen" ? homeWorkspace(session) : "kitchen")}>คิวครัวอาหาร</button>}{session.capabilities.includes("beverage:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "beverages"} onClick={() => setActiveWorkspace(activeWorkspace === "beverages" ? homeWorkspace(session) : "beverages")}>คิวเครื่องดื่ม</button>}{session.capabilities.includes("fulfillment:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "fulfillment"} onClick={() => setActiveWorkspace(activeWorkspace === "fulfillment" ? homeWorkspace(session) : "fulfillment")}>คิวนำส่งอาหาร</button>}<button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
       </header>
       {activeWorkspace === "serviceDay" ? <ServiceDayDesk session={session} /> : activeWorkspace === "serviceRequests" ? <ServiceRequestsDesk session={session} /> : activeWorkspace === "billing" ? <BillingDesk session={session} /> : activeWorkspace === "kitchen" ? <KitchenDisplay session={session} /> : activeWorkspace === "beverages" ? <KitchenDisplay session={session} station="beverage" /> : activeWorkspace === "fulfillment" ? <FoodFulfillment session={session} /> : activeWorkspace === "vouchers" ? <VoucherRedemption session={session} /> : activeWorkspace === "tables" ? <TableCleaning session={session} /> : <>
       <div id="staff-main" className="staff-layout">
