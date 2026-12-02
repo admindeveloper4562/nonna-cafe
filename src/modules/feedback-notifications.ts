@@ -9,13 +9,20 @@ import {
   NotificationProcessResultSchema,
   NotificationQueueSchema,
   NotificationRetryInputSchema,
+  ReservationEmailSubmissionResultSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { createResendAdapter, ProviderAdapterError, type EmailMessage } from "../providers/notification-adapters";
+import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 
 export const feedbackNotificationApi = new Hono<RequestEnvironment>();
 const feedbackNotice = "synthetic-feedback-v1";
 const maxFeedbackBody = 4096;
 const maxDeliveryAttempts = 4;
+type ReservationEmailRuntime = Env & {
+  RESERVATION_EMAIL_DELIVERY_ENABLED?: string;
+  RESEND_API_KEY?: string;
+  RESEND_REPLY_TO?: string;
+};
 
 feedbackNotificationApi.post("/feedback", async (context) => {
   const db = localDatabase(context);
@@ -180,22 +187,170 @@ feedbackNotificationApi.get("/admin/feedback/export", async (context) => {
 feedbackNotificationApi.get("/admin/notifications", async (context) => {
   const actor = await authorize(context, "notifications:write");
   if (actor instanceof Response) return actor;
-  const [totals, rows] = await Promise.all([
+  const emailEnabled = reservationEmailDeliveryEnabled(context.env as ReservationEmailRuntime);
+  const now = new Date().toISOString();
+  const [totals, rows, accepted, emailRows] = await Promise.all([
     context.env.DB!.prepare(`SELECT outbox.state AS state, COUNT(*) AS count FROM notification_outbox outbox
       JOIN reservation_requests request ON request.id = outbox.reservation_id WHERE request.is_synthetic = 1
-      AND outbox.state IN ('pending', 'sending', 'retry', 'failed', 'delivered') GROUP BY outbox.state`).all<{ state: string; count: number }>(),
+      AND outbox.channel = 'synthetic' AND outbox.state IN ('pending', 'sending', 'retry', 'failed', 'delivered') GROUP BY outbox.state`).all<{ state: string; count: number }>(),
     context.env.DB!.prepare(`SELECT outbox.id, request.public_reference AS reference, outbox.event_type AS eventType,
-        outbox.state, outbox.attempts, outbox.last_error_code AS errorCode, outbox.updated_at AS updatedAt
+        outbox.channel, CASE WHEN outbox.provider_state = 'accepted' THEN 'accepted'
+          WHEN outbox.channel = 'email' AND outbox.state = 'sending' AND outbox.lease_until <= ? THEN 'retry'
+          ELSE outbox.state END AS state,
+        outbox.attempts, outbox.last_error_code AS errorCode, outbox.updated_at AS updatedAt,
+        outbox.next_attempt_at AS nextAttemptAt, outbox.lease_until AS leaseUntil,
+        outbox.provider_request_id AS providerRequestId
       FROM notification_outbox outbox JOIN reservation_requests request ON request.id = outbox.reservation_id
-      WHERE request.is_synthetic = 1 AND outbox.state IN ('pending', 'sending', 'retry', 'failed', 'delivered')
-      ORDER BY outbox.updated_at DESC LIMIT 50`).all<Record<string, unknown>>(),
+      WHERE request.is_synthetic = 1 AND outbox.channel IN ('synthetic', 'email')
+        AND outbox.state IN ('pending', 'sending', 'retry', 'failed', 'delivered')
+      ORDER BY outbox.updated_at DESC LIMIT 50`).bind(now).all<Record<string, unknown>>(),
+    context.env.DB!.prepare(`SELECT COUNT(*) AS count FROM notification_outbox outbox
+      JOIN reservation_requests request ON request.id = outbox.reservation_id
+      WHERE request.is_synthetic = 1 AND outbox.channel = 'email' AND outbox.provider_state = 'accepted'`).first<{ count: number }>(),
+    context.env.DB!.prepare(`SELECT CASE WHEN outbox.state = 'sending' THEN 'retry' ELSE outbox.state END AS state,
+        COUNT(*) AS count FROM notification_outbox outbox
+      JOIN reservation_requests request ON request.id = outbox.reservation_id
+      WHERE request.is_synthetic = 1 AND outbox.channel = 'email' AND outbox.provider_state = 'not_submitted'
+        AND (outbox.state IN ('pending', 'retry') OR (outbox.state = 'sending' AND outbox.lease_until <= ?))
+      GROUP BY CASE WHEN outbox.state = 'sending' THEN 'retry' ELSE outbox.state END`).bind(now)
+      .all<{ state: string; count: number }>(),
   ]);
   const count = new Map(totals.results.map((row) => [row.state, row.count]));
+  const emailCount = new Map(emailRows.results.map((row) => [row.state, row.count]));
   context.header("Cache-Control", "no-store");
   return context.json(NotificationQueueSchema.parse({
-    totals: { pending: count.get("pending") ?? 0, retry: count.get("retry") ?? 0, sending: count.get("sending") ?? 0, failed: count.get("failed") ?? 0, delivered: count.get("delivered") ?? 0 },
+    totals: { pending: count.get("pending") ?? 0, retry: count.get("retry") ?? 0, sending: count.get("sending") ?? 0, failed: count.get("failed") ?? 0, delivered: count.get("delivered") ?? 0,
+      emailPending: emailCount.get("pending") ?? 0, emailRetry: emailCount.get("retry") ?? 0, providerAccepted: accepted?.count ?? 0 },
     items: rows.results.map((row) => ({ ...row, errorCode: row.errorCode ?? null })), synthetic: true,
+    emailDeliveryEnabled: emailEnabled,
   }));
+});
+
+feedbackNotificationApi.post("/admin/notifications/:id/send-email", async (context) => {
+  const actor = await authorize(context, "notifications:write", true);
+  if (actor instanceof Response) return actor;
+  if (!isLocalDevelopment(context)) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const runtime = context.env as ReservationEmailRuntime;
+  if (!reservationEmailDeliveryEnabled(runtime)) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+
+  const id = context.req.param("id");
+  const row = await context.env.DB!.prepare(`SELECT outbox.id, outbox.event_type AS eventType, outbox.idempotency_key AS idempotencyKey,
+      outbox.state, outbox.attempts, outbox.next_attempt_at AS nextAttemptAt, outbox.provider_state AS providerState,
+      outbox.provider_request_id AS providerRequestId, outbox.lease_until AS leaseUntil,
+      request.public_reference AS reference, request.locale,
+      request.contact_value AS recipient, request.business_date AS businessDate, request.requested_time_local AS requestedTime,
+      request.party_size AS partySize
+    FROM notification_outbox outbox JOIN reservation_requests request ON request.id = outbox.reservation_id
+    WHERE outbox.id = ? AND outbox.channel = 'email' AND request.is_synthetic = 1 AND request.contact_type = 'email'
+      AND outbox.event_type IN ('reservation.confirmed', 'reservation.declined', 'reservation.cancelled')
+      AND EXISTS (SELECT 1 FROM reservation_events event WHERE event.reservation_id = request.id
+        AND outbox.event_type = 'reservation.' || event.next_state
+        AND outbox.idempotency_key = 'reservation-change:' || request.id || ':' || event.revision
+        AND event.revision = request.revision)
+    LIMIT 1`).bind(id).first<ReservationEmailRow>();
+  if (!row) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  if (row.providerState === "accepted") {
+    context.header("Cache-Control", "no-store");
+    return context.json(ReservationEmailSubmissionResultSchema.parse({ id, state: "accepted", providerRequestId: row.providerRequestId, providerAccepted: true }));
+  }
+  const now = new Date().toISOString();
+  if (row.state === "sending" && row.leaseUntil && row.leaseUntil <= now) {
+    const recoveredState = row.attempts >= maxDeliveryAttempts ? "failed" : "retry";
+    const recoveredNextAttempt = recoveredState === "retry" ? now : null;
+    try {
+      await context.env.DB!.batch([
+        context.env.DB!.prepare(`UPDATE notification_outbox SET state = ?, next_attempt_at = ?, lease_until = NULL,
+          last_error_code = 'provider_transport_failed', updated_at = ? WHERE id = ? AND channel = 'email'
+          AND provider_state = 'not_submitted' AND state = 'sending' AND lease_until <= ? AND attempts = ?`)
+          .bind(recoveredState, recoveredNextAttempt, now, id, now, row.attempts),
+        context.env.DB!.prepare(`UPDATE notification_attempts SET state = ?, error_code = 'provider_transport_failed', finished_at = ?
+          WHERE outbox_id = ? AND attempt_number = ? AND state = 'sending'`)
+          .bind(recoveredState, now, id, row.attempts),
+        context.env.DB!.prepare(`INSERT OR IGNORE INTO notification_provider_events
+          (id, outbox_id, event_key, event_type, occurred_at, details_json) VALUES (?, ?, ?, ?, ?, '{"code":"provider_transport_failed"}')`)
+          .bind(crypto.randomUUID(), id, `${id}:${row.attempts}:lease-expired`,
+            recoveredState === "retry" ? "retry_scheduled" : "failed", now),
+      ]);
+      row.state = recoveredState;
+      row.nextAttemptAt = recoveredNextAttempt;
+    } catch {
+      return apiFailure(context, "CONFLICT", "This reservation email could not recover its expired attempt.", 409);
+    }
+  }
+  if (!Number.isInteger(row.attempts) || row.attempts >= maxDeliveryAttempts
+    || !["pending", "retry"].includes(row.state)
+    || (row.nextAttemptAt && row.nextAttemptAt > now)) {
+    return apiFailure(context, "CONFLICT", "This reservation email is not ready for another bounded attempt.", 409);
+  }
+  const message = buildReservationEmail(row);
+  if (!message) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const attempt = row.attempts + 1;
+  const leaseUntil = new Date(Date.now() + 60_000).toISOString();
+  let claim;
+  try {
+    claim = await context.env.DB!.batch([
+      context.env.DB!.prepare(`UPDATE notification_outbox SET state = 'sending', attempts = ?, lease_until = ?, next_attempt_at = NULL,
+        last_error_code = NULL, updated_at = ? WHERE id = ? AND channel = 'email' AND provider_state = 'not_submitted'
+          AND state = ? AND attempts = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+          AND EXISTS (SELECT 1 FROM reservation_requests request WHERE request.id = notification_outbox.reservation_id
+            AND request.is_synthetic = 1 AND request.contact_type = 'email')`)
+        .bind(attempt, leaseUntil, now, id, row.state, row.attempts, now),
+      context.env.DB!.prepare(`INSERT INTO notification_attempts (id, outbox_id, attempt_number, state, started_at)
+        SELECT ?, id, ?, 'sending', ? FROM notification_outbox WHERE id = ? AND state = 'sending'
+          AND provider_state = 'not_submitted' AND attempts = ?`)
+        .bind(crypto.randomUUID(), attempt, now, id, attempt),
+    ]);
+  } catch {
+    return apiFailure(context, "CONFLICT", "This reservation email changed before it could be claimed.", 409);
+  }
+  if (claim[0]?.meta.changes !== 1 || claim[1]?.meta.changes !== 1) {
+    return apiFailure(context, "CONFLICT", "This reservation email changed before it could be claimed.", 409);
+  }
+
+  const adapter = createResendAdapter({
+    deliveryEnabled: runtime.RESERVATION_EMAIL_DELIVERY_ENABLED,
+    apiKey: runtime.RESEND_API_KEY,
+    replyTo: runtime.RESEND_REPLY_TO,
+  });
+  try {
+    const provider = await adapter.sendEmail(message);
+    const acceptedAt = new Date().toISOString();
+    await context.env.DB!.batch([
+      context.env.DB!.prepare(`UPDATE notification_outbox SET provider_state = 'accepted', provider_accepted_at = ?,
+        provider_request_id = ?, lease_until = NULL, next_attempt_at = NULL, last_error_code = NULL, updated_at = ?
+        WHERE id = ? AND state = 'sending' AND attempts = ? AND provider_state = 'not_submitted'`)
+        .bind(acceptedAt, provider.providerRequestId ?? null, acceptedAt, id, attempt),
+      context.env.DB!.prepare(`UPDATE notification_attempts SET state = 'accepted', provider_request_id = ?, finished_at = ?
+        WHERE outbox_id = ? AND attempt_number = ? AND state = 'sending'`)
+        .bind(provider.providerRequestId ?? null, acceptedAt, id, attempt),
+      context.env.DB!.prepare(`INSERT OR IGNORE INTO notification_provider_events
+        (id, outbox_id, event_key, event_type, occurred_at, details_json) VALUES (?, ?, ?, 'accepted', ?, ?)`)
+        .bind(crypto.randomUUID(), id, `${id}:${attempt}:provider-accepted`, acceptedAt,
+          JSON.stringify(provider.providerRequestId ? { providerRequestId: provider.providerRequestId } : {})),
+    ]);
+    context.header("Cache-Control", "no-store");
+    return context.json(ReservationEmailSubmissionResultSchema.parse({ id, state: "accepted",
+      providerRequestId: provider.providerRequestId ?? null, providerAccepted: true }), 202);
+  } catch (error) {
+    const providerError = error instanceof ProviderAdapterError ? error : new ProviderAdapterError("provider_transport_failed", true);
+    const errorCode = notificationProviderErrorCode(providerError);
+    const state = providerError.retryable && attempt < maxDeliveryAttempts ? "retry" : "failed";
+    const failedAt = new Date().toISOString();
+    const nextAttemptAt = state === "retry" ? new Date(Date.now() + Math.min(60_000 * 2 ** (attempt - 1), 15 * 60_000)).toISOString() : null;
+    await context.env.DB!.batch([
+      context.env.DB!.prepare(`UPDATE notification_outbox SET state = ?, next_attempt_at = ?, lease_until = NULL,
+        last_error_code = ?, updated_at = ? WHERE id = ? AND state = 'sending' AND attempts = ? AND provider_state = 'not_submitted'`)
+        .bind(state, nextAttemptAt, errorCode, failedAt, id, attempt),
+      context.env.DB!.prepare(`UPDATE notification_attempts SET state = ?, error_code = ?, finished_at = ?
+        WHERE outbox_id = ? AND attempt_number = ? AND state = 'sending'`)
+        .bind(state, errorCode, failedAt, id, attempt),
+      context.env.DB!.prepare(`INSERT OR IGNORE INTO notification_provider_events
+        (id, outbox_id, event_key, event_type, occurred_at, details_json) VALUES (?, ?, ?, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), id, `${id}:${attempt}:${state === "retry" ? "retry" : "failed"}`,
+          state === "retry" ? "retry_scheduled" : "failed", failedAt, JSON.stringify({ code: errorCode })),
+    ]);
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The reservation email was not accepted by the provider.", 503);
+  }
 });
 
 feedbackNotificationApi.post("/admin/notifications/process", async (context) => {
@@ -309,6 +464,52 @@ async function authorize(context: RequestContext, capability: string, mutation =
   if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot access this operations data.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return actor;
+}
+
+type ReservationEmailRow = {
+  id: string;
+  eventType: "reservation.confirmed" | "reservation.declined" | "reservation.cancelled";
+  idempotencyKey: string;
+  state: string;
+  attempts: number;
+  nextAttemptAt: string | null;
+  leaseUntil: string | null;
+  providerState: "not_submitted" | "accepted";
+  providerRequestId: string | null;
+  reference: string;
+  locale: "th-TH" | "en";
+  recipient: string;
+  businessDate: string;
+  requestedTime: string;
+  partySize: number;
+};
+
+export function buildReservationEmail(row: Pick<ReservationEmailRow,
+  "eventType" | "idempotencyKey" | "reference" | "locale" | "recipient" | "businessDate" | "requestedTime" | "partySize">): EmailMessage | null {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.recipient) || !/^reservation-change:[^:]+:[1-9]\d*$/.test(row.idempotencyKey)
+    || !/^\d{4}-\d{2}-\d{2}$/.test(row.businessDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.requestedTime)
+    || !Number.isInteger(row.partySize) || row.partySize < 1 || row.partySize > 100) return null;
+  const th = row.locale === "th-TH";
+  const copy = {
+    "reservation.confirmed": th ? ["ยืนยันการจองแล้ว", "การจองได้รับการยืนยันแล้ว"] : ["Reservation confirmed", "Your reservation is confirmed"],
+    "reservation.declined": th ? ["ผลคำขอจอง", "ขออภัย ไม่สามารถยืนยันคำขอจองนี้ได้"] : ["Reservation update", "We could not confirm this reservation request"],
+    "reservation.cancelled": th ? ["ยกเลิกการจองแล้ว", "การจองนี้ถูกยกเลิกแล้ว"] : ["Reservation cancelled", "This reservation has been cancelled"],
+  }[row.eventType];
+  if (!copy) return null;
+  const details = th
+    ? `เลขอ้างอิง: ${row.reference}\nวันที่: ${row.businessDate}\nเวลา: ${row.requestedTime}\nจำนวนผู้เข้าร่วม: ${row.partySize}`
+    : `Reference: ${row.reference}\nDate: ${row.businessDate}\nTime: ${row.requestedTime}\nParty size: ${row.partySize}`;
+  return { idempotencyKey: row.idempotencyKey, to: [row.recipient], subject: copy[0], text: `${copy[1]}\n\n${details}` };
+}
+
+function reservationEmailDeliveryEnabled(runtime: ReservationEmailRuntime) {
+  return runtime.APP_ENV === "development" && runtime.RESERVATION_EMAIL_DELIVERY_ENABLED === "true"
+    && Boolean(runtime.RESEND_API_KEY?.trim()) && Boolean(runtime.RESEND_REPLY_TO?.trim());
+}
+
+function notificationProviderErrorCode(error: ProviderAdapterError) {
+  if (error.code === "provider_transport_failed" || error.code === "provider_request_rejected") return error.code;
+  return "provider_invalid_message";
 }
 
 function localDatabase(context: RequestContext) {

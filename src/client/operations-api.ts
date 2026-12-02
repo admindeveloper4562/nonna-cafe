@@ -4,6 +4,7 @@ import {
   AdminSystemHealthSchema,
   NotificationProcessResultSchema,
   NotificationQueueSchema,
+  ReservationEmailSubmissionResultSchema,
   RmsNotificationQueueSchema,
   RmsNotificationProcessResultSchema,
   RmsNotificationDeliveryInputSchema,
@@ -58,6 +59,12 @@ export async function retrySyntheticNotification(id: string, expectedAttempts: n
   return request(`/api/v1/admin/notifications/${encodeURIComponent(id)}/retry`, undefined, {
     method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
     body: JSON.stringify({ expectedAttempts }),
+  });
+}
+
+export async function sendReservationEmail(id: string, csrf: string) {
+  return request(`/api/v1/admin/notifications/${encodeURIComponent(id)}/send-email`, ReservationEmailSubmissionResultSchema, {
+    method: "POST", headers: { "X-CSRF-Token": csrf },
   });
 }
 
