@@ -32,7 +32,7 @@ test("food queue announces new orders, keeps sound opt-in, and keeps the alert v
   if (station.paused) await call(api, origin, "/api/v1/staff/kitchen/pause", 200, "PATCH",
     { expectedRevision: station.revision, paused: false }, managerCsrf);
 
-  const prefix = `KN${crypto.randomUUID().replaceAll("-", "").slice(0, 4).toUpperCase()}`;
+  const prefix = `KN${crypto.randomUUID().replaceAll("-", "").slice(0, 6).toUpperCase()}`;
   const zone = await call(api, origin, "/api/v1/admin/zones", 201, "POST", {
     prefix, nameTh: "โซนครัวแจ้งเตือนจำลอง", nameEn: "Synthetic kitchen alert zone", capacity: 4,
   }, managerCsrf);
@@ -102,16 +102,17 @@ test("food queue announces new orders, keeps sound opt-in, and keeps the alert v
   }
 
   await page.locator(".staff-kitchen__new-order").getByRole("button", { name: "ปิดการแจ้งเตือน" }).click();
+  const testTableCards = page.locator(".staff-kitchen__card").filter({ hasText: `${prefix}-1` });
   for (let index = 0; index < 11; index += 1) {
     await call(api, origin, "/api/v1/public/orders", 201, "POST", {
       locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 1 }],
     }, undefined, crypto.randomUUID());
   }
   await page.getByRole("button", { name: "โหลดคิวใหม่" }).click();
-  await expect(page.locator(".staff-kitchen__card")).toHaveCount(12, { timeout: 15_000 });
+  await expect(testTableCards).toHaveCount(12, { timeout: 15_000 });
   await expect(announcement).toContainText("มีคำสั่งซื้ออาหารใหม่ 11 รายการ", { timeout: 15_000 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect(page.locator(".staff-kitchen__card").first()).not.toBeInViewport();
+  await expect(testTableCards.first()).not.toBeInViewport();
   await expect(page.locator(".staff-kitchen__new-order")).toBeInViewport();
   const alertPosition = await page.evaluate(() => {
     const alert = document.querySelector(".staff-kitchen__new-order")?.getBoundingClientRect();

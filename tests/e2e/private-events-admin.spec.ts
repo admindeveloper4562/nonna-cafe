@@ -154,7 +154,7 @@ test("manager creates a contact-free private event and drafts then approves menu
   expect(billQueue.sessions.find((session) => session.id === diningSessionId)?.bill).toBeNull();
 });
 
-test("owner's verified deposit policy completes central reservations-and-events readiness", async ({ page }) => {
+test("verified event deposits leave readiness pending until reservation policy is verified", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/");
@@ -168,7 +168,7 @@ test("owner's verified deposit policy completes central reservations-and-events 
   const initialReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string }> };
   });
-  expect(initialReadiness.configuration.categories["reservations-events"].status).toBe("missing");
+  expect(initialReadiness.configuration.categories["reservations-events"].status).toBe("pending_verification");
 
   await page.getByLabel("วิธีจัดการมัดจำ").selectOption("fixed");
   await expect(page.getByLabel("วิธีจัดการมัดจำ")).toHaveValue("fixed");
@@ -189,7 +189,7 @@ test("owner's verified deposit policy completes central reservations-and-events 
   const verifiedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string }> };
   });
-  expect(verifiedReadiness.configuration.categories["reservations-events"].status).toBe("verified");
+  expect(verifiedReadiness.configuration.categories["reservations-events"].status).toBe("pending_verification");
   await page.getByRole("button", { name: "อนุมัตินโยบาย" }).click();
   await expect(page.getByRole("status").filter({ hasText: "อนุมัตินโยบายแล้ว" })).toBeVisible();
   await page.getByRole("button", { name: "เผยแพร่นโยบาย" }).click();
@@ -197,5 +197,5 @@ test("owner's verified deposit policy completes central reservations-and-events 
   const publishedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string }> };
   });
-  expect(publishedReadiness.configuration.categories["reservations-events"].status).toBe("approved");
+  expect(publishedReadiness.configuration.categories["reservations-events"].status).toBe("pending_verification");
 });
