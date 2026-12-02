@@ -207,7 +207,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
           </fieldset>)}
           <div className="admin-form-actions">
             <button className="admin-primary-button" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่างสถานี"}</button>
-            {owner && stations.latest?.state === "draft" && readiness.configuration.categories["preparation-delivery-cleaning"].status === "configured" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ตรวจสอบข้อมูลใน revision</button>}
+            {owner && stations.latest?.state === "draft" && ["configured", "pending_verification"].includes(readiness.configuration.categories["preparation-delivery-cleaning"].status) && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ตรวจสอบข้อมูลใน revision</button>}
             {owner && stations.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
             {owner && stations.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
           </div>
