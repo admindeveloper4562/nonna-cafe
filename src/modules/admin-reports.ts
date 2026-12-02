@@ -35,7 +35,7 @@ adminReportsApi.get("/admin/reports", async (context) => {
     from: context.req.query("from"), to: context.req.query("to"), type: context.req.query("type"),
     basis: context.req.query("basis"), format: context.req.query("format"),
   });
-  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a report and a valid range of up to 93 Bangkok calendar days.", 400);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid report period (daily and other reports up to 93 days; weekly, monthly and settlement up to 366 days).", 400);
   const query = parsed.data;
   const canReadFinancials = hasCapability(actor, "metrics:read");
   if ((query.type === "financial" || query.type === "settlement") && !canReadFinancials) return apiFailure(context, "FORBIDDEN", "This account cannot export financial records.", 403);

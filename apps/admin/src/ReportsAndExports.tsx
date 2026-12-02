@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AdminReport } from "../../../packages/contracts/src";
 import { adminReportUrl, getAdminReport, getPreparedWeeklySettlementReport } from "../../../src/client/admin-reports-api";
 import { PublicApiError } from "../../../src/client/public-api";
@@ -14,15 +14,25 @@ const reportLabels: Array<[ReportType, string]> = [
 export function ReportsAndExports({ from, to, session }: { from: string; to: string; session: { capabilities: string[] } }) {
   const [type, setType] = useState<ReportType>("daily");
   const [basis, setBasis] = useState<Basis>("synthetic");
+  const [reportFrom, setReportFrom] = useState(from);
+  const [reportTo, setReportTo] = useState(to);
   const [report, setReport] = useState<AdminReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const canReadFinancials = session.capabilities.includes("metrics:read");
   const canAggregateFeedback = session.capabilities.includes("feedback:aggregate");
 
+  useEffect(() => { setReportFrom(from); setReportTo(to); }, [from, to]);
+
   async function generate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setLoading(true); setError("");
-    try { setReport(await getAdminReport({ from, to, type, basis, format: "json" })); }
+    const first = Date.parse(`${reportFrom}T00:00:00.000Z`);
+    const last = Date.parse(`${reportTo}T00:00:00.000Z`);
+    const maxDays = ["weekly", "monthly", "settlement"].includes(type) ? 366 : 93;
+    if (!Number.isFinite(first) || !Number.isFinite(last) || last < first || last - first > (maxDays - 1) * 86400000) {
+      setReport(null); setError(`กรุณาเลือกช่วงรายงานไม่เกิน ${maxDays} วัน`); setLoading(false); return;
+    }
+    try { setReport(await getAdminReport({ from: reportFrom, to: reportTo, type, basis, format: "json" })); }
     catch (reason) { setReport(null); setError(reason instanceof PublicApiError && reason.status === 403 ? "บัญชีนี้ไม่มีสิทธิ์สร้างรายงานประเภทนี้" : "สร้างรายงานไม่สำเร็จ กรุณาลองใหม่"); }
     finally { setLoading(false); }
   }
@@ -41,9 +51,11 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
   const csvUrl = report ? adminReportUrl({ from: report.period.from, to: report.period.to,
     type: report.type, basis: report.basis, format: "csv" }) : "";
   return <section className="analytics-block analytics-reports" aria-labelledby="analytics-reports-title">
-    <div className="analytics-heading"><div><p className="admin-kicker">BI-007 · BOUNDED REPORTS</p><h2 id="analytics-reports-title">รายงานและส่งออก</h2></div><span>ตัวกรอง ICT {from}–{to}</span></div>
-    <p className="analytics-note">รายงานใช้เฉพาะข้อมูลที่จัดเก็บในช่วงวันที่นี้; CSV ไม่รวมข้อมูลติดต่อหรือข้อความ feedback.</p>
+    <div className="analytics-heading"><div><p className="admin-kicker">BI-007 · BOUNDED REPORTS</p><h2 id="analytics-reports-title">รายงานและส่งออก</h2></div><span>ช่วงรายงาน ICT {reportFrom}–{reportTo}</span></div>
+    <p className="analytics-note">รายงานใช้เฉพาะข้อมูลที่จัดเก็บในช่วงวันที่ที่เลือก; รายวันและประเภทอื่นจำกัด 93 วัน ส่วนรายสัปดาห์ รายเดือน และยอดชำระจำกัด 366 วัน. CSV ไม่รวมข้อมูลติดต่อหรือข้อความ feedback.</p>
     <form className="analytics-report-controls" onSubmit={(event) => void generate(event)}>
+      <label>ตั้งแต่วันที่<input type="date" value={reportFrom} max={reportTo} required onChange={(event) => setReportFrom(event.target.value)} /></label>
+      <label>ถึงวันที่<input type="date" value={reportTo} min={reportFrom} required onChange={(event) => setReportTo(event.target.value)} /></label>
       <label>ประเภทรายงาน<select value={type} onChange={(event) => setType(event.target.value as ReportType)}>
         {reportLabels.map(([value, label]) => <option key={value} value={value}
           disabled={(["financial", "settlement"].includes(value) && !canReadFinancials) || (value === "feedback" && !canAggregateFeedback)}>{label}</option>)}

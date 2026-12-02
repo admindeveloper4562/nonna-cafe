@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { AdminReportSchema } from "../../packages/contracts/src";
+import { AdminReportQuerySchema, AdminReportSchema } from "../../packages/contracts/src";
 import { prepareWeeklySettlementSnapshot, weeklySettlementCron } from "../../src/modules/weekly-settlement-snapshots";
 import worker from "../../src/worker";
 
@@ -66,6 +66,15 @@ async function request(role: string, params: string, rows: Rows = {}) {
 }
 
 describe("bounded administration reports", () => {
+  it("allows a bounded year for aggregate reports while retaining the daily range limit", () => {
+    const year = { from: "2024-01-01", to: "2024-12-31" };
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "monthly" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "weekly" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "settlement" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "daily" }).success).toBe(false);
+    expect(AdminReportQuerySchema.safeParse({ from: "2024-01-01", to: "2025-01-01", type: "monthly" }).success).toBe(false);
+  });
+
   it("aggregates daily records with completeness and approved financial provenance", async () => {
     const { response } = await request("manager", "from=2026-11-26&to=2026-11-27&type=daily&basis=synthetic", {
       events: [{ day: "2026-11-26", synthetic: 1, eventRecords: 3, pageViews: 2, menuViews: 1 }],

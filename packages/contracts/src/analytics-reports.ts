@@ -5,9 +5,9 @@ const validDay = (value: string) => {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
 };
 
-const businessDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(validDay);
+export const BusinessDaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(validDay);
 
-export const AnalyticsFunnelQuerySchema = z.object({ from: businessDay, to: businessDay }).strict().refine(({ from, to }) => {
+export const AnalyticsFunnelQuerySchema = z.object({ from: BusinessDaySchema, to: BusinessDaySchema }).strict().refine(({ from, to }) => {
   const first = Date.parse(`${from}T00:00:00.000Z`);
   const last = Date.parse(`${to}T00:00:00.000Z`);
   return last >= first && last - first <= 92 * 24 * 60 * 60 * 1000;
@@ -54,7 +54,7 @@ const FunnelDatasetSchema = z.object({
 });
 
 export const AnalyticsFunnelReportSchema = z.object({
-  period: z.object({ from: businessDay, to: businessDay, timeZone: z.literal("Asia/Bangkok"), untilExclusiveUtc: z.string().datetime() }),
+  period: z.object({ from: BusinessDaySchema, to: BusinessDaySchema, timeZone: z.literal("Asia/Bangkok"), untilExclusiveUtc: z.string().datetime() }),
   actual: FunnelDatasetSchema,
   synthetic: FunnelDatasetSchema,
   financials: z.object({ actual: FinancialDatasetSchema, synthetic: FinancialDatasetSchema }),
@@ -64,7 +64,7 @@ export type AnalyticsFunnelReport = z.infer<typeof AnalyticsFunnelReportSchema>;
 
 const trendCount = count.nullable();
 const AnalyticsTrendPointSchema = z.object({
-  date: businessDay,
+  date: BusinessDaySchema,
   eventRecords: count,
   pageViews: trendCount,
   menuViews: trendCount,
@@ -75,7 +75,7 @@ const AnalyticsTrendPointSchema = z.object({
   averageFeedbackRating: z.number().min(1).max(5).nullable(),
 });
 const AnalyticsFinancialTrendPointSchema = z.object({
-  date: businessDay,
+  date: BusinessDaySchema,
   recordPresent: z.boolean(),
   revenueSatang: financialMetric,
   transactions: financialMetric,
@@ -84,7 +84,7 @@ const AnalyticsFinancialTrendPointSchema = z.object({
 });
 
 export const AnalyticsTrendReportSchema = z.object({
-  period: z.object({ from: businessDay, to: businessDay, timeZone: z.literal("Asia/Bangkok") }),
+  period: z.object({ from: BusinessDaySchema, to: BusinessDaySchema, timeZone: z.literal("Asia/Bangkok") }),
   actual: z.array(AnalyticsTrendPointSchema).max(93),
   synthetic: z.array(AnalyticsTrendPointSchema).max(93),
   financials: z.object({
