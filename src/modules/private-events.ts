@@ -14,12 +14,14 @@ import {
   PrivateEventDepositPolicyWorkflowInputSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
+  PrivateEventPreorderConversionInputSchema,
   PrivateEventPreordersDraftInputSchema,
   PrivateEventPreordersSchema,
   PrivateEventSchema,
   type PrivateEvent,
   type PrivateEventDepositPolicyInput,
 } from "../../packages/contracts/src";
+import { submitInternalOrder } from "./orders";
 import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
@@ -35,6 +37,21 @@ type PreorderRow = {
   quantity: number;
   specialInstructions: string;
   takeaway: number;
+};
+type PreorderMenuRow = PreorderRow & {
+  currentMenuRevision: number | null;
+  itemSynthetic: number | null;
+  itemArchivedAt: string | null;
+  menuState: string | null;
+  available: number | null;
+  soldOut: number | null;
+  preparationStation: string | null;
+  categoryActive: number | null;
+  categoryState: string | null;
+  categoryArchivedAt: string | null;
+  translationState: string | null;
+  stationPaused: number;
+  itemSoldOut: number;
 };
 
 type PolicyRow = { id: string; revision: number; state: "draft" | "approved" | "published" | "archived"; valueJson: string; publishedAt: string | null };
@@ -433,6 +450,75 @@ privateEventsApi.get("/admin/private-events/:id/preorders", async (context) => {
   }));
 });
 
+privateEventsApi.post("/admin/private-events/:id/preorders/convert", async (context) => {
+  const access = await authorize(context, "write");
+  if (access instanceof Response) return access;
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the conversion request as JSON.", 415);
+  }
+  const id = context.req.param("id");
+  if (!isUuid(id)) return apiFailure(context, "NOT_FOUND", "The event was not found.", 404);
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The conversion request is too large.", 413);
+  const parsed = PrivateEventPreorderConversionInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the preorder conversion request.", 422);
+
+  const db = context.env.DB!;
+  const event = await db.prepare(`SELECT revision, status, dining_session_id AS sessionId,
+      preorder_revision AS preorderRevision, preorder_status AS preorderStatus,
+      preorder_order_id AS orderId
+    FROM private_events WHERE id = ? AND is_synthetic = 1`).bind(id)
+    .first<{ revision: number; status: string; sessionId: string | null; preorderRevision: number;
+      preorderStatus: string; orderId: string | null }>();
+  if (!event) return apiFailure(context, "NOT_FOUND", "The event was not found.", 404);
+  if (event.preorderStatus === "converted") return loadPreorders(context, id);
+  if (event.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The event changed. Reload it before conversion.", 409);
+  if (event.status !== "arrived" || !event.sessionId || !["pending_conversion", "requires_review"].includes(event.preorderStatus)) {
+    return apiFailure(context, "CONFLICT", "Only an arrived event with approved preorders can be converted.", 409);
+  }
+  if (parsed.data.acceptCurrentMenu && event.preorderStatus !== "requires_review") {
+    return apiFailure(context, "CONFLICT", "Review is required before accepting a changed menu.", 409);
+  }
+  const preorders = await inspectPreorderMenu(db, id, event.preorderRevision);
+  if (!preorders.length) return apiFailure(context, "CONFLICT", "The approved preorder lines are unavailable.", 409);
+  const reason = preorderMenuIssue(preorders, event.preorderStatus === "pending_conversion");
+  if (reason) {
+    if (event.preorderStatus === "pending_conversion") {
+      await markPreorderForReview(context, id, event.revision, reason, access.user.id);
+    }
+    return loadPreorders(context, id);
+  }
+  if (event.preorderStatus === "requires_review" && !parsed.data.acceptCurrentMenu) return loadPreorders(context, id);
+
+  const response = await submitInternalOrder(context, event.sessionId, {
+    locale: preorders[0]!.locale,
+    items: preorders.map((line) => ({
+      itemId: line.itemId, locale: line.locale, quantity: line.quantity,
+      specialInstructions: line.specialInstructions, takeaway: Boolean(line.takeaway), optionChoiceIds: [],
+    })),
+  }, `private-event-preorder:${id}:${event.preorderRevision}`, {
+    entrySource: "event_preorder", enteredBy: access.user.id, privateEventId: id,
+    expectedEventRevision: event.revision, expectedPreorderRevision: event.preorderRevision,
+    expectedPreorderStatus: event.preorderStatus as "pending_conversion" | "requires_review",
+    expectedMenuRevisions: preorders.map(({ itemId, currentMenuRevision }) => ({ itemId, revision: currentMenuRevision! })),
+    acceptCurrentMenu: parsed.data.acceptCurrentMenu,
+  });
+  if (!response.ok) {
+    const fresh = await db.prepare(`SELECT revision, preorder_status AS preorderStatus, status
+      FROM private_events WHERE id = ?`).bind(id).first<{ revision: number; preorderStatus: string; status: string }>();
+    if (fresh?.status === "arrived" && fresh.preorderStatus === "pending_conversion") {
+      const refreshedLines = await inspectPreorderMenu(db, id, event.preorderRevision);
+      const refreshedReason = preorderMenuIssue(refreshedLines, true);
+      if (refreshedReason) {
+        await markPreorderForReview(context, id, fresh.revision, refreshedReason, access.user.id);
+        return loadPreorders(context, id);
+      }
+    }
+    return response;
+  }
+  return loadPreorders(context, id);
+});
+
 privateEventsApi.put("/admin/private-events/:id/preorders", async (context) => {
   const access = await authorize(context, "write");
   if (access instanceof Response) return access;
@@ -556,10 +642,70 @@ async function loadPreorders(context: RequestContext, id: string) {
   return context.json(PrivateEventPreordersSchema.parse({
     event,
     items: rows.results.map((row) => ({ ...row, takeaway: Boolean(row.takeaway), synthetic: true })),
-    conversionStatus: event.preorderStatus === "pending_conversion" ? "pending_conversion"
+    conversionStatus: event.preorderStatus === "converted" ? "converted"
+      : event.preorderStatus === "pending_conversion" ? "pending_conversion"
       : event.preorderStatus === "requires_review" ? "manual_review_required" : "not_ready",
     synthetic: true,
   }));
+}
+
+async function inspectPreorderMenu(db: D1Database, eventId: string, revision: number) {
+  const result = await db.prepare(`SELECT preorder.id, preorder.menu_item_id AS itemId,
+      preorder.menu_revision AS menuRevision, preorder.item_name_snapshot AS itemName, preorder.locale,
+      preorder.quantity, preorder.special_instructions AS specialInstructions, preorder.takeaway,
+      item.published_revision AS currentMenuRevision, item.is_synthetic AS itemSynthetic, item.archived_at AS itemArchivedAt,
+      menu.state AS menuState, menu.available, menu.sold_out AS soldOut, menu.preparation_station AS preparationStation,
+      category.active AS categoryActive, category.state AS categoryState, category.archived_at AS categoryArchivedAt,
+      translation.state AS translationState,
+      EXISTS (SELECT 1 FROM preparation_station_controls control WHERE control.station = menu.preparation_station
+        AND control.is_synthetic = 1 AND control.is_paused = 1) AS stationPaused,
+      EXISTS (SELECT 1 FROM preparation_item_availability availability WHERE availability.menu_item_id = item.id
+        AND availability.station = menu.preparation_station AND availability.is_synthetic = 1
+        AND availability.is_sold_out = 1) AS itemSoldOut
+    FROM private_event_preorders preorder
+    LEFT JOIN menu_items item ON item.id = preorder.menu_item_id
+    LEFT JOIN menu_item_revisions menu ON menu.item_id = item.id AND menu.revision = item.published_revision
+    LEFT JOIN menu_categories category ON category.id = menu.category_id
+    LEFT JOIN menu_translations translation ON translation.item_id = item.id
+      AND translation.revision = menu.revision AND translation.locale = preorder.locale
+    WHERE preorder.private_event_id = ? AND preorder.revision = ? ORDER BY preorder.created_at, preorder.id LIMIT 20`)
+    .bind(eventId, revision).all<PreorderMenuRow>();
+  return result.results;
+}
+
+function preorderMenuIssue(lines: PreorderMenuRow[], requireApprovedRevision: boolean) {
+  if (lines.some((line) => line.currentMenuRevision === null || line.itemSynthetic !== 1 || line.itemArchivedAt !== null
+    || line.menuState !== "published" || line.available !== 1 || line.soldOut !== 0
+    || line.preparationStation !== "food" && line.preparationStation !== "beverage"
+    || line.categoryActive !== 1 || line.categoryState !== "published" || line.categoryArchivedAt !== null
+    || line.stationPaused !== 0 || line.itemSoldOut !== 0)) return "menu_unavailable" as const;
+  if (lines.some((line) => line.translationState !== "published")) return "locale_mismatch" as const;
+  if (requireApprovedRevision && lines.some((line) => line.currentMenuRevision !== line.menuRevision)) return "menu_changed" as const;
+  return null;
+}
+
+async function markPreorderForReview(context: RequestContext, id: string, expectedRevision: number,
+  reason: "menu_changed" | "menu_unavailable" | "locale_mismatch", actorId: string) {
+  const db = context.env.DB!;
+  const now = new Date().toISOString();
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE private_events SET preorder_status = 'requires_review', preorder_review_reason = ?,
+          revision = revision + 1, updated_at = ?
+        WHERE id = ? AND revision = ? AND status = 'arrived' AND preorder_status = 'pending_conversion'
+          AND preorder_order_id IS NULL`)
+        .bind(reason, now, id, expectedRevision),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'private_event.preorders.review_required', 'private_event', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM private_events WHERE id = ? AND revision = ? + 1
+          AND preorder_status = 'requires_review' AND preorder_review_reason = ?)`)
+        .bind(crypto.randomUUID(), actorId, id, context.get("requestId"), now,
+          JSON.stringify({ reason }), id, expectedRevision, reason),
+    ]);
+    return result[0]?.meta.changes === 1;
+  } catch {
+    return false;
+  }
 }
 
 async function findEvent(db: D1Database, id: string) {
@@ -588,11 +734,14 @@ function eventProjection() {
           allocation.allocated_at DESC, allocation.id DESC LIMIT 1) AS zoneId,
       event.dining_session_id AS diningSessionId,
       event.preorder_status AS preorderStatus, event.preorder_revision AS preorderRevision,
+      event.preorder_order_id AS preorderOrderId, order_row.total_satang AS preorderOrderTotalSatang,
+      event.preorder_review_reason AS preorderReviewReason,
       event.deposit_policy_revision AS depositPolicyRevision, policy.value_json AS depositPolicyJson,
       event.created_at AS createdAt, event.updated_at AS updatedAt
     FROM private_events event
     JOIN reservation_requests request ON request.id = event.reservation_id
     LEFT JOIN settings_revisions policy ON policy.setting_key = event.deposit_policy_key AND policy.revision = event.deposit_policy_revision
+    LEFT JOIN orders order_row ON order_row.id = event.preorder_order_id
     WHERE event.is_synthetic = 1`;
 }
 

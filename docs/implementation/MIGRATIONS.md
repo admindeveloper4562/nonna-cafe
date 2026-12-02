@@ -3,7 +3,7 @@
 Document version: 0.1.15
 Updated: 2026-12-02
 
-Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #44 and guarded staging run `46808703232`. Migrations 0064–0071 are candidate or reserved work across active packages and are not applied remotely. Migration 0071 is the disabled-by-default LINE provider acceptance change on `feature/LINE-delivery-dec02`; it follows the coordinated 0069 and 0070 allocations. No remote migration is authorized for candidate-only files. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
+Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #44 and guarded staging run `46808703232`. Migrations 0064–0072 are candidate work across active packages and are not applied remotely. Candidate migrations preserve synthetic-only qualification and disabled-by-default provider delivery. No remote migration is authorized for candidate-only files. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -72,12 +72,13 @@ Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #
 | 0063 | `0063_receipt_line_completeness.sql` | Reject bills above the supported snapshot line limit and prevent incomplete immutable receipt snapshots; integrated through PR #44, staging-applied by guarded run `46808703232` |
 | 0064 | `0064_waitlist.sql` | Synthetic no-contact waitlist entries with revision and seated-session guards; open PR #43 candidate, not applied remotely |
 | 0065 | `0065_staff_manual_orders.sql` | Audited employee-entered orders with trusted origin provenance; open PR #43 candidate, not applied remotely |
-| 0066 | `0066_private_event_order_conversion.sql` | Candidate event preorder conversion to dining-session orders; reserved for active implementation, not applied remotely |
+| 0066 | `0066_private_event_preorder_conversion.sql` | Synthetic manager conversion of an arrived event's approved preorder into a server-priced dining-session order; candidate, not applied remotely |
 | 0067 | `0067_auth_email_recovery.sql` | Development-only owner/marketing email verification and recovery plus manager verified-email PIN recovery; open PR #43 candidate, not applied remotely |
 | 0068 | `0068_weekly_settlement_report_snapshots.sql` | Idempotent synthetic weekly Bangkok-week settlement snapshots; feature package, not applied remotely |
-| 0069 | `0069_private_event_deposit_holds.sql` | Auditable event deposit holds, event-portion credit, and one-time bill payment allocation; candidate feature branch, not applied remotely |
-| 0070 | reserved | Privacy lifecycle follow-up; allocated to the privacy workstream, not applied remotely |
-| 0071 | `0071_line_provider_acceptance.sql` | Add provider-attempt evidence and a distinct accepted state while preserving the synthetic outbox; isolated candidate branch, not applied remotely |
+| 0069 | `0069_private_event_deposit_holds.sql` | Event-deposit holds and one-time allocation to the event portion of a shared bill; candidate feature branch, not applied remotely |
+| 0070 | `0070_employee_retention_dispositions.sql` | Synthetic-only two-phase employee-photo disposition and owner-controlled former-employee metadata minimization; no production retention activation |
+| 0071 | `0071_line_provider_acceptance.sql` | Distinct provider-accepted state and provider-attempt evidence while preserving the synthetic outbox; no live delivery enabled |
+| 0072 | reserved | Auth-email provider-acceptance state; reserved, not applied remotely |
 
 ## Fixture order
 

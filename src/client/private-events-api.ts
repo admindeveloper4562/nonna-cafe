@@ -11,6 +11,7 @@ import {
   PrivateEventDepositPolicyDraftResultSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
+  PrivateEventPreorderConversionInputSchema,
   PrivateEventPreordersDraftInputSchema,
   PrivateEventPreordersSchema,
   PrivateEventDepositPolicyTransitionResultSchema,
@@ -87,6 +88,11 @@ export function verifyPrivateEventDeposit(id: string, depositId: string, input: 
 export function rejectPrivateEventDeposit(id: string, depositId: string, input: unknown, session: AdminSession) {
   const body = PrivateEventDepositRejectInputSchema.parse(input);
   return mutate(`${basePath}/${encodeURIComponent(id)}/deposits/${encodeURIComponent(depositId)}/reject`, "POST", body, session, PrivateEventDepositResultSchema);
+}
+
+export function convertPrivateEventPreorders(id: string, input: unknown, session: AdminSession) {
+  const body = PrivateEventPreorderConversionInputSchema.parse(input);
+  return mutate(`${basePath}/${encodeURIComponent(id)}/preorders/convert`, "POST", body, session, PrivateEventPreordersSchema);
 }
 
 function mutate<T>(path: string, method: string, body: unknown, session: AdminSession, schema: z.ZodType<T>) {
