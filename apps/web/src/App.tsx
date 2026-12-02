@@ -41,18 +41,26 @@ const pagePaths: Record<Exclude<Page, "not-found">, string> = {
 };
 
 const cmsRouteSlugs: Partial<Record<Exclude<Page, "not-found">, string>> = {
+  story: "our-story",
+  experiences: "experiences",
+  gallery: "gallery",
   events: "events",
   journal: "journal",
   contact: "contact",
   privacy: "privacy",
   terms: "terms",
+  visit: "visit",
 };
 const cmsRouteLabels: Partial<Record<Exclude<Page, "not-found">, keyof typeof copy.th>> = {
+  story: "storyPage",
+  experiences: "experiencePage",
+  gallery: "galleryPage",
   events: "eventsPage",
   journal: "journalPage",
   contact: "contactPage",
   privacy: "privacyPage",
   terms: "termsPage",
+  visit: "visitPage",
 };
 
 const assetById = new Map<string, ResponsiveMediaAsset>(publicMediaAssets.map((asset) => [asset.id, asset]));
@@ -163,15 +171,15 @@ function SiteExperience() {
             : <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
                 <PublishedPageRoute locale={locale} slug="home" homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />
               </Suspense>)}
-          {page === "story" && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
+          {page === "story" && import.meta.env.DEV && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
           {page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
           {page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
           {page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
-          {page === "experiences" && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
-          {page === "gallery" && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
+          {page === "experiences" && import.meta.env.DEV && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
+          {page === "gallery" && import.meta.env.DEV && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
           {cmsSlug && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
-            <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />
+            {(!import.meta.env.DEV || !["story", "experiences", "gallery"].includes(page)) && <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />}
           </Suspense>}
           {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && !cmsSlug && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
