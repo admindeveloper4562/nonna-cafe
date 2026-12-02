@@ -41,7 +41,7 @@ function syntheticProfile() {
   };
 }
 
-test("configuration readiness uses persisted evidence and keeps unverified external states missing", async ({ page }) => {
+test("configuration readiness uses persisted evidence and exposes external acceptance gates", async ({ page }) => {
   await page.goto("/");
   expect((await login(page, "dev-manager")).status).toBe(201);
   const initial = await call(page, "/api/v1/admin/configuration/readiness");
@@ -50,9 +50,11 @@ test("configuration readiness uses persisted evidence and keeps unverified exter
   expect(initialReadiness.configuration.categories["infrastructure-integrations"]).toEqual({
     status: "configured", revision: null, lastVerifiedAt: null,
   });
-  for (const key of ["governance", "identity-security-access", "dashboards-ipad-cms", "marketing-bi", "backup-continuity-handover"]) {
+  for (const key of ["governance", "dashboards-ipad-cms", "marketing-bi"]) {
     expect(initialReadiness.configuration.categories[key]?.status).toBe("missing");
   }
+  expect(initialReadiness.configuration.categories["identity-security-access"].status).toBe("externally_blocked");
+  expect(initialReadiness.configuration.categories["backup-continuity-handover"].status).toBe("externally_blocked");
   expect(initialReadiness.providers.map(({ provider, adapterStatus, status }) => ({ provider, adapterStatus, status }))).toEqual([
     { provider: "resend", adapterStatus: "installed", status: "externally_blocked" },
     { provider: "line", adapterStatus: "installed", status: "externally_blocked" },
@@ -72,8 +74,8 @@ test("configuration readiness uses persisted evidence and keeps unverified exter
   const cmsReadiness = (await call(page, "/api/v1/admin/configuration/readiness")).body as Readiness;
   expect(cmsReadiness.configuration.categories.governance.status).toBe("approved");
   expect(cmsReadiness.configuration.categories["dashboards-ipad-cms"].status).toBe("approved");
-  expect(cmsReadiness.configuration.categories["identity-security-access"].status).toBe("missing");
-  expect(cmsReadiness.configuration.categories["backup-continuity-handover"].status).toBe("missing");
+  expect(cmsReadiness.configuration.categories["identity-security-access"].status).toBe("externally_blocked");
+  expect(cmsReadiness.configuration.categories["backup-continuity-handover"].status).toBe("externally_blocked");
   const publicSettings = (await call(page, "/api/v1/public/restaurant-settings?locale=th")).body as Record<string, unknown>;
   expect(publicSettings).not.toHaveProperty("payment");
 

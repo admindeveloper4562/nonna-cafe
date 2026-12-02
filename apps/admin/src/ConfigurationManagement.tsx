@@ -159,10 +159,11 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
               {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
               {key === "governance" && <small>อ่านจาก revision สังเคราะห์ที่เผยแพร่พร้อม audit โดย owner; ไม่ใช่การอนุมัตินโยบายจริงหรือกฎหมาย</small>}
-              {key === "identity-security-access" && <small>การเข้าสู่ระบบสังเคราะห์ไม่ทดแทน privileged MFA หรือการตรวจสอบความปลอดภัยก่อน production</small>}
+              {key === "identity-security-access" && <small>การยืนยันอีเมลยังเป็นงานสังเคราะห์ในเครื่อง; การเปิดใช้ตัวตนจริงและการตรวจความปลอดภัยเป็น gate ภายนอก โดย MFA ผ่านแอปถูกเลื่อนตามการตัดสินใจของเจ้าของ</small>}
               {key === "dashboards-ipad-cms" && <small>อ่านจาก revision CMS ที่บันทึกไว้; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
               {key === "marketing-bi" && <small>ต้องมีแคมเปญสังเคราะห์ที่กำลังทำงาน, analytics สังเคราะห์ และ daily metric ที่ owner อนุมัติ; ไม่ยืนยันผลธุรกิจจริง</small>}
               {key === "infrastructure-integrations" && <small>ตรวจพบ D1 และ R2 local bindings เท่านั้น; ไม่ทดสอบการเชื่อมต่อภายนอก และ Resend/LINE ยังปิดการส่งจริง</small>}
+              {key === "backup-continuity-handover" && <small>การกู้คืนในเครื่องไม่ยืนยัน encrypted backup/restore ของผู้ให้บริการ; ต้องทดสอบและอนุมัติจากภายนอกก่อนเปิดใช้จริง</small>}
               {key === "backup-continuity-handover" && <small>ยังไม่มีหลักฐานสำรอง/กู้คืนจากผู้ให้บริการที่บันทึกในระบบ; การทดสอบ local ไม่ยืนยัน RPO/RTO</small>}
               <small>{value.revision === null
                 ? ["reservations-events", "preparation-delivery-cleaning"].includes(key)

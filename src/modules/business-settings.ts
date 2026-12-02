@@ -658,6 +658,8 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     if (row.state === "published" && !effective.has(row.settingKey)) effective.set(row.settingKey, row);
   }
   const categories = emptyReadinessCategories();
+  categories["identity-security-access"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+  categories["backup-continuity-handover"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
   if (context.env.DB && context.env.MEDIA && context.env.PRIVATE_MEDIA) {
     categories["infrastructure-integrations"] = { status: "configured", revision: null, lastVerifiedAt: null };
   }
