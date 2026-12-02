@@ -3,6 +3,7 @@ import type { AdminSession, PrivateEvent, PrivateEventDepositPolicyInput } from 
 import { getAdminMenu } from "../../../src/client/admin-api";
 import {
   approvePrivateEventPreorders,
+  convertPrivateEventPreorders,
   createPrivateEventDepositPolicyDraft,
   createPrivateEvent,
   draftPrivateEventPreorders,
@@ -157,6 +158,23 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
     } finally { setBusy(false); }
   }
 
+  async function convertPreorders(acceptCurrentMenu = false) {
+    if (!currentPreorders) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await convertPrivateEventPreorders(currentPreorders.event.id, {
+        expectedRevision: currentPreorders.event.revision, acceptCurrentMenu,
+      }, session);
+      setPreorders(result);
+      setEvents((current) => current.map((event) => event.id === result.event.id ? result.event : event));
+      setNotice(result.event.preorderStatus === "converted"
+        ? "รายการสั่งล่วงหน้าผ่านการตรวจสอบและส่งเข้าคิวเตรียมแล้ว · ยอดเรียกเก็บจะเกิดเมื่อพนักงานขอใบเสร็จ"
+        : "เมนูเปลี่ยนหลังอนุมัติ · ต้องตรวจสอบเมนูปัจจุบันก่อนแปลงรายการ");
+    } catch (reason) {
+      setError(errorMessage(reason, "แปลงรายการไม่ได้ กรุณาโหลดรายละเอียดและเมนูปัจจุบัน"));
+    } finally { setBusy(false); }
+  }
+
   async function saveDepositPolicy() {
     if (!depositPolicy || !canManageDepositPolicy) return;
     const amountSatang = policyMode === "fixed" ? Number(policyAmountSatang) : null;
@@ -244,7 +262,7 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
             <div className="admin-editor-panel__head"><div><p className="admin-kicker">รายละเอียดแบบไม่แสดงข้อมูลติดต่อ</p><h3>{selectedEvent.eventLabel}</h3></div><span className={`admin-state admin-state--${selectedEvent.status}`}>{eventStatus(selectedEvent.status)}</span></div>
               <dl><div><dt>วันที่และเวลา</dt><dd>{selectedEvent.businessDate} · {selectedEvent.requestedTimeLocal}</dd></div><div><dt>จำนวนผู้ร่วมงาน</dt><dd>{selectedEvent.partySize} คน</dd></div><div><dt>โซนที่จัดสรร</dt><dd>{selectedEvent.zoneId ?? "ไม่ระบุ"}</dd></div><div><dt>นโยบายมัดจำที่บันทึก</dt><dd>{selectedEvent.depositPolicyRevision === null ? "ยังไม่กำหนด" : `${policyLabel(selectedEvent.depositPolicy)} · revision ${selectedEvent.depositPolicyRevision}`}</dd></div><div><dt>สถานะรายการสั่งล่วงหน้า</dt><dd>{currentPreorders ? preorderStatus(currentPreorders.event.preorderStatus) : "กำลังโหลด…"}</dd></div></dl>
             <section className="admin-private-preorders" aria-labelledby="private-event-preorders-title">
-              <div><p className="admin-kicker">รายการเมนู · ไม่สร้างออร์เดอร์หรือยอดเงิน</p><h4 id="private-event-preorders-title">สั่งล่วงหน้า</h4></div>
+              <div><p className="admin-kicker">รายการเมนู · ตรวจราคาและสถานะอีกครั้งเมื่อผู้ร่วมงานมาถึง</p><h4 id="private-event-preorders-title">สั่งล่วงหน้า</h4></div>
               {!currentPreorders ? <p className="admin-inline-loading" role="status">กำลังโหลดรายการ…</p> : <>
                 {currentPreorders.items.map((item) => <article className="admin-private-preorders__saved" key={item.id}><span>{item.itemName}</span><span>{item.quantity} รายการ · {item.locale === "th-TH" ? "ไทย" : "อังกฤษ"}{item.takeaway ? " · กลับบ้าน" : ""}</span>{item.specialInstructions && <small>{item.specialInstructions}</small>}</article>)}
                 {canWrite && selectedEvent.status === "scheduled" && ["none", "draft"].includes(currentPreorders.event.preorderStatus) && <div className="admin-private-preorders__editor">
@@ -260,8 +278,16 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
                   <div className="admin-form-actions"><button type="button" className="admin-primary-button" disabled={busy || !lineItemsValid || !availableMenu.length} onClick={() => void savePreorders()}>บันทึกร่างสั่งล่วงหน้า</button>
                     {currentPreorders.event.preorderStatus === "draft" && <button type="button" className="admin-secondary-button" disabled={busy || currentPreorders.items.length === 0} onClick={() => void approvePreorders()}>อนุมัติรายการสั่งล่วงหน้า</button>}</div>
                 </div>}
-                {currentPreorders.event.preorderStatus === "approved" && <p className="admin-form-warning" role="status">อนุมัติแล้ว แต่ยังไม่ถูกแปลงเป็นออร์เดอร์หรือเรียกเก็บเงิน</p>}
-                {currentPreorders.event.preorderStatus === "pending_conversion" && <p className="admin-form-warning" role="status">รอการตรวจสอบและแปลงรายการผ่านขั้นตอนบริการ ไม่มีการสร้างออร์เดอร์อัตโนมัติ</p>}
+                {currentPreorders.event.preorderStatus === "approved" && <p className="admin-form-warning" role="status">อนุมัติแล้ว · จะตรวจเมนูและสร้างออร์เดอร์หลังยืนยันการมาถึงเท่านั้น</p>}
+                {currentPreorders.event.preorderStatus === "pending_conversion" && <div className="admin-form-actions">
+                  <p className="admin-form-warning" role="status">ยืนยันการมาถึงแล้ว · ตรวจสอบราคาและความพร้อมปัจจุบันก่อนส่งเข้าคิว</p>
+                  {canWrite && selectedEvent.status === "arrived" && <button type="button" className="admin-primary-button" disabled={busy || !currentPreorders.items.length} onClick={() => void convertPreorders()}>ตรวจสอบและแปลงรายการสั่งล่วงหน้า</button>}
+                </div>}
+                {currentPreorders.event.preorderStatus === "requires_review" && <div className="admin-form-actions">
+                  <p className="admin-form-warning" role="status">ต้องตรวจสอบ: {preorderReviewReasonLabel(currentPreorders.event.preorderReviewReason)} · ระบบจะใช้ราคาเมนูที่เผยแพร่ปัจจุบันหลังยืนยัน</p>
+                  {canWrite && selectedEvent.status === "arrived" && <button type="button" className="admin-primary-button" disabled={busy || !currentPreorders.items.length} onClick={() => void convertPreorders(true)}>ยืนยันเมนูปัจจุบันและแปลงรายการ</button>}
+                </div>}
+                {currentPreorders.event.preorderStatus === "converted" && <p className="admin-success" role="status">ส่งเข้าคิวแล้ว · ออร์เดอร์ {currentPreorders.event.preorderOrderId} · ยอด {currentPreorders.event.preorderOrderTotalSatang?.toLocaleString("th-TH")} สตางค์ · ใบเรียกเก็บเงินสร้างแยกต่างหาก</p>}
                 {availableMenu.length === 0 && ["none", "draft"].includes(currentPreorders.event.preorderStatus) && <p className="admin-empty-note">ไม่มีเมนูที่เผยแพร่และพร้อมให้เลือก</p>}
               </>}
             </section>
@@ -295,6 +321,12 @@ function policyLabel(policy: PrivateEvent["depositPolicy"]) {
 
 function preorderStatus(status: PrivateEvent["preorderStatus"]) {
   return ({ none: "ยังไม่มี", draft: "ร่าง", approved: "อนุมัติแล้ว", pending_conversion: "รอตรวจสอบก่อนใช้งาน", requires_review: "ต้องตรวจสอบ", converted: "แปลงผ่านขั้นตอนบริการแล้ว", cancelled: "ยกเลิก" })[status];
+}
+
+function preorderReviewReasonLabel(reason: PrivateEvent["preorderReviewReason"]) {
+  return reason === "menu_changed" ? "รายการหรือราคาที่เผยแพร่เปลี่ยนไป"
+    : reason === "locale_mismatch" ? "ไม่มีคำแปลที่เผยแพร่สำหรับภาษาของรายการ"
+      : "เมนูหรือสถานีเตรียมไม่พร้อม";
 }
 
 function menuName(item: MenuItem, locale: "th-TH" | "en") {
