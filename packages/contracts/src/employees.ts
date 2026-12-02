@@ -63,6 +63,7 @@ export const AdminEmployeeHistorySchema = z.object({
   profilePhotos: z.array(z.object({
     contentType: z.enum(["image/jpeg", "image/png", "image/webp"]), byteSize: z.number().int().positive(),
     uploadedAt: z.string(), replacedAt: z.string().nullable(),
+    dispositionStatus: z.enum(["retained", "disposing", "disposed"]),
   })),
 });
 

@@ -70,6 +70,22 @@ export const PrivacyExceptionInputSchema = z.object({
   reasonCode: z.enum(["legal_review", "dispute", "operational_need", "other"]),
   expiresAt: z.string().datetime().nullable(),
 }).strict();
+export const EmployeeRetentionPhotoSchema = z.object({
+  photoId: z.string(), employeeRecordId: z.string(), employeeId: z.string(), uploadedAt: z.string(),
+  replacedAt: z.string().nullable(), terminatedAt: z.string().nullable(),
+  reasonCode: z.enum(["photo_replaced_30_days", "former_employee_photo_90_days"]).nullable(),
+  eligibleAt: z.string().nullable(), eligible: z.boolean(), activeLegalHold: z.boolean(),
+  activeException: z.boolean(), dispositionStatus: z.enum(["retained", "disposing", "disposed"]),
+});
+export const EmployeeRetentionMetadataSchema = z.object({
+  employeeRecordId: z.string(), employeeId: z.string(), terminatedAt: z.string(), eligibleAt: z.string(),
+  eligible: z.boolean(), activeLegalHold: z.boolean(), activeException: z.boolean(),
+  dispositionStatus: z.enum(["retained", "disposed"]),
+});
+export const EmployeeRetentionDispositionInputSchema = z.object({ expectedEligibilityAt: z.string().datetime() }).strict();
+export const EmployeeRetentionDispositionResultSchema = z.object({
+  id: z.string(), dispositionType: z.enum(["employee_photo", "staff_metadata"]), status: z.enum(["disposing", "disposed"]),
+});
 
 export const PrivacyAdminResponseSchema = z.object({
   policyActivationAllowed: z.boolean(),
@@ -88,9 +104,13 @@ export const PrivacyAdminResponseSchema = z.object({
     decisionCode: z.string().nullable(), assignedTo: z.string().nullable(), revision: z.number().int(), createdAt: z.string(), resolvedAt: z.string().nullable(),
     legalHold: z.boolean(),
   })),
-  holds: z.array(z.object({ id: z.string(), recordType: PrivacyRecordTypeSchema, reasonCode: z.string(), active: z.boolean(), revision: z.number().int(), createdAt: z.string() })),
+  holds: z.array(z.object({ id: z.string(), recordType: PrivacyRecordTypeSchema, recordId: z.string(), reasonCode: z.string(), active: z.boolean(), revision: z.number().int(), createdAt: z.string() })),
   exceptions: z.array(z.object({ id: z.string(), recordType: PrivacyRecordTypeSchema, reasonCode: z.string(), expiresAt: z.string().nullable(), active: z.boolean(), revision: z.number().int(), createdAt: z.string() })),
-  retention: z.object({ configured: z.boolean(), eligibleCounts: z.record(PrivacyRecordTypeSchema, z.number().int().nonnegative()) }),
+  retention: z.object({
+    configured: z.boolean(), eligibleCounts: z.record(PrivacyRecordTypeSchema, z.number().int().nonnegative()),
+    employeePhotos: z.array(EmployeeRetentionPhotoSchema).max(100),
+    employeeMetadata: z.array(EmployeeRetentionMetadataSchema).max(100),
+  }),
 });
 export const PrivacyRequestResultSchema = z.object({
   id: z.string(), status: z.enum(["open", "approved", "completed", "denied"]), identityStatus: z.enum(["pending", "verified", "rejected"]), revision: z.number().int(),

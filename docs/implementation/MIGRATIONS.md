@@ -76,6 +76,7 @@ Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #
 | 0067 | `0067_auth_email_recovery.sql` | Development-only owner/marketing email verification and recovery plus manager verified-email PIN recovery; open PR #43 candidate, not applied remotely |
 | 0068 | `0068_weekly_settlement_report_snapshots.sql` | Idempotent synthetic weekly Bangkok-week settlement snapshots; feature package, not applied remotely |
 | 0069 | reserved | Event-deposit holds and one-time bill allocation; reserved, not applied remotely |
+| 0070 | `0070_employee_retention_dispositions.sql` | Synthetic-only two-phase employee-photo disposition and owner-controlled former-employee metadata minimization; no production retention activation |
 
 ## Fixture order
 
