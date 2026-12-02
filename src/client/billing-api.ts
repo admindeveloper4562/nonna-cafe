@@ -16,6 +16,7 @@ import {
   PaymentEvidenceListSchema,
   PaymentEvidenceSchema,
   PaymentEvidenceUploadResultSchema,
+  PaymentReceiptSchema,
   StaffBillingSessionsSchema,
   type BillDetail,
 } from "../../packages/contracts/src";
@@ -55,6 +56,9 @@ export function submitBillPayment(id: string, body: unknown, csrf: string, key: 
 export function verifyBillPayment(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/payments/${encodeURIComponent(id)}/verify`, BillPaymentResultSchema,
     { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function getPaymentReceipt(id: string) {
+  return request(`/api/v1/staff/payments/${encodeURIComponent(id)}/receipt`, PaymentReceiptSchema);
 }
 export function rejectBillPayment(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/payments/${encodeURIComponent(id)}/reject`, BillPaymentResultSchema,
