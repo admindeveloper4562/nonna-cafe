@@ -7,6 +7,8 @@ import { readBoundedJsonBody } from "./request-body";
 
 const approvedRecipient = "admin.developer4562@gmail.com";
 const maxAttempts = 4;
+export const systemNotificationCron = "*/5 * * * *";
+const maxScheduledBatch = 10;
 type Runtime = Env & {
   SYSTEM_NOTIFICATION_DELIVERY_ENABLED?: string;
   RESEND_DELIVERY_ENABLED?: string;
@@ -152,6 +154,25 @@ export async function dispatchSystemNotification(db: D1Database, env: Runtime, i
     return { kind: "conflict" as const };
   }
   return { kind: "complete" as const, id, state: resolved.state, attempts: attemptNumber, revision: row.revision + 1 };
+}
+
+export async function handleSystemNotificationsScheduled(event: { scheduledTime: number; cron: string }, env: Runtime,
+  fetcher: typeof fetch = fetch) {
+  if (event.cron !== systemNotificationCron || !env.DB || !notificationDeliveryReady(env)) return { kind: "skipped" as const };
+  const now = new Date().toISOString();
+  const due = await env.DB.prepare(`SELECT id, revision FROM system_notification_outbox
+    WHERE state IN ('pending', 'retry') AND attempt_count < max_attempts
+      AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+    ORDER BY created_at, id LIMIT ?`).bind(now, maxScheduledBatch).all<{ id: string; revision: number }>();
+  const results = [];
+  for (const row of due.results) results.push(await dispatchSystemNotification(env.DB, env, row.id, row.revision, fetcher));
+  return {
+    kind: "processed" as const,
+    attempted: results.length,
+    accepted: results.filter((result) => result.kind === "complete" && result.state === "accepted").length,
+    retrying: results.filter((result) => result.kind === "complete" && result.state === "retry").length,
+    failed: results.filter((result) => result.kind === "complete" && result.state === "failed").length,
+  };
 }
 
 export function resolveSystemNotificationState(outcome: "accepted" | "transient_failure" | "permanent_failure",

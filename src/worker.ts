@@ -32,7 +32,7 @@ import { serviceDaysApi } from "./modules/service-days";
 import { serviceRequestsApi } from "./modules/service-requests";
 import { privateEventsApi } from "./modules/private-events";
 import { rmsNotificationApi } from "./modules/rms-notifications";
-import { systemNotificationApi } from "./modules/system-notifications";
+import { handleSystemNotificationsScheduled, systemNotificationApi } from "./modules/system-notifications";
 import { contactApi } from "./modules/contact";
 import { handleWeeklySettlementScheduled } from "./modules/weekly-settlement-snapshots";
 
@@ -152,4 +152,11 @@ function errorResponse(
   return context.json(payload, status, { "Cache-Control": "no-store" });
 }
 
-export default Object.assign(app, { scheduled: handleWeeklySettlementScheduled });
+async function handleScheduled(event: Pick<ScheduledEvent, "scheduledTime" | "cron">, environment: Env) {
+  await Promise.all([
+    handleWeeklySettlementScheduled(event, environment),
+    handleSystemNotificationsScheduled(event, environment),
+  ]);
+}
+
+export default Object.assign(app, { scheduled: handleScheduled });

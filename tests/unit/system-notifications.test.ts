@@ -2,7 +2,8 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createVerifiedSystemIncident, dispatchSystemNotification, resolveSystemNotificationState } from "../../src/modules/system-notifications";
+import { createVerifiedSystemIncident, dispatchSystemNotification, handleSystemNotificationsScheduled,
+  resolveSystemNotificationState, systemNotificationCron } from "../../src/modules/system-notifications";
 
 const databases: DatabaseSync[] = [];
 class Statement {
@@ -133,6 +134,30 @@ describe("system notification records", () => {
       .toEqual({ state: "retry", last_error_code: "provider_transport_failed" });
     const stored = JSON.stringify(sqlite.prepare("SELECT * FROM system_notification_attempts WHERE outbox_id=?").get(notification.id));
     expect(stored).not.toContain("secret-value");
+  });
+
+  it("dispatches only an explicitly enabled, bounded due batch on its scheduled event", async () => {
+    const { db, sqlite } = database();
+    const now = new Date().toISOString();
+    for (let index = 1; index <= 12; index += 1) {
+      const suffix = String(index).padStart(12, "0");
+      sqlite.prepare(`INSERT INTO privacy_requests VALUES (?, 'access', 'reservation', 'pending', 'open', 1, 1, ?, ?)`)
+        .run(`12345678-1234-4123-8123-${suffix}`, now, now);
+    }
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: "re_system_notice_batch" }), { status: 200 }));
+    const event = { scheduledTime: Date.now(), cron: systemNotificationCron };
+    const env = { APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
+      RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
+      NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB: db } as unknown as Env;
+    const disabled = await handleSystemNotificationsScheduled(event, { ...env, SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "false" }, fetcher);
+    expect(disabled).toEqual({ kind: "skipped" });
+    expect(fetcher).not.toHaveBeenCalled();
+
+    const result = await handleSystemNotificationsScheduled(event, env, fetcher);
+    expect(result).toEqual({ kind: "processed", attempted: 10, accepted: 10, retrying: 0, failed: 0 });
+    expect(fetcher).toHaveBeenCalledTimes(10);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM system_notification_outbox WHERE state='pending'").get())
+      .toEqual({ count: 3 });
   });
 
   it("uses bounded retry and terminal failure states", () => {
