@@ -59,4 +59,4 @@ All exact route suffixes are defined by the module named below and mounted in `s
 
 ## Acceptance evidence and limitations
 
-PR #45's exact engineering run `46889635359` passed its browser groups and unit suite; staging run `46914403652` passed the guarded health-only smoke. The current consolidated PR #49 candidate adds visit, reservation-race and QR regressions; these were not run locally and await exact remote qualification. No entry here claims physical iPad, real provider, independent security/legal, production backup/recovery or production release acceptance.
+PR #45's exact engineering run `46889635359` passed its browser groups and unit suite; staging run `46914403652` passed the guarded health-only smoke. Consolidated PR #49 adds visit, reservation-race and QR regressions. Its first exact run exposed two test-fixture assumptions, which have been corrected; the latest candidate head remains unqualified until its exact remote engineering checks pass. No entry here claims physical iPad, real provider, independent security/legal, production backup/recovery or production release acceptance.

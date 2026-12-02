@@ -1,12 +1,12 @@
 # NONNA — Full gap audit crosswalk
 
-Document revision: 0.1.1 | Date: 2026-12-02 | Task: TRACE-001 follow-up / QA-005.
+Document revision: 0.1.2 | Date: 2026-12-02 | Task: TRACE-001 follow-up / QA-005.
 
 This is the sanitized repository crosswalk for the owner's private NONNA-DELTA-001 v0.1.0 working delivery addendum. The original frozen specifications and business configuration remain unchanged and authoritative. This inventory contains 251 audit entries across 17 categories; overlapping entries are not 251 independent features. No private configuration values, secrets, actual employee/customer records or private Notion page content beyond this sanitized engineering register are included.
 
 ## Baseline and evidence
 
-- Integrated develop: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`, registry 0.2.74; 77 integrated migrations. PR #43 is merged. The registry records 91 complete of 101 existing tasks; that is not overall release readiness.
+- Integrated develop: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`, registry 0.2.75; 77 integrated migrations. PR #43 is merged. The registry records 91 complete of 101 existing tasks; that is not overall release readiness.
 - PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), source `8b1f72df5d3de9f40a574aa8792d432b65bad765`, is merged; its merge has the same tree. Engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; frozen-spec run `46889635484` passed. Staging run `46914403652` passed the migration/deploy and health-only smoke steps.
 - PR [#46](https://github.com/admindeveloper4562/nonna-cafe/pull/46), `52496bca71937623a7024764b1ced13dafe3aad9`, PR [#47](https://github.com/admindeveloper4562/nonna-cafe/pull/47), `04cf2b4d74999195eb8d28d9260d4885b8188958`, and PR [#48](https://github.com/admindeveloper4562/nonna-cafe/pull/48), `08639c0c0bc8e00a3c795bdd157b145bb47bebfe`, remain draft sources preserved on the consolidated candidate branch. Their source is not integrated to `develop` and exact combined qualification is pending.
 - Owner configuration, real provider delivery, actual protected access, independent security, physical acceptance, actual backup/restore and production approval remain separate. No production deployment or live messaging is authorized by this file.
@@ -302,7 +302,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| INF-G-01 | Pending | Integrate PR #43 | Review exact tests and merge-tree provenance. | QA-005 | Unreconciled |
+| INF-G-01 | Pending | Integrate PR #43 | Review exact tests and merge-tree provenance. | QA-005 | PR #43 is merged; exact row-level qualification evidence remains to be reconciled. |
 | INF-G-02 | Pending | Guarded staging migrations | Apply qualified 0064–0074 or later verified inventory; health smoke. | QA-005, CLOUD-001 | Unreconciled |
 | INF-G-03 | Verify | Upgrade path | Fresh and existing database migration tests, not only clean install. | QA-005, OPS-001 | Unreconciled |
 | INF-G-04 | Partial | Worker naming | Reconcile wrangler base names with one existing nonna Worker and named preview. | FOUNDATION-005, CLOUD-001 | Unreconciled |
