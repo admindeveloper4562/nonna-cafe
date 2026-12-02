@@ -24,15 +24,15 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| WEB-01 | Missing | Events page /events | Render approved event content and inquiry navigation. | WEB-005, CMS-001, EVT-001 | #45 qualified candidate; review |
-| WEB-02 | Missing | Journal /journal | Published article listing, article navigation and unpublish handling. | WEB-005, CMS-001 | #45 qualified candidate; review |
-| WEB-03 | Missing | Contact /contact | Verified contact information and usable contact form. | WEB-005, CMS-001, CFG-001 | #45 qualified candidate; review |
-| WEB-04 | Missing | Privacy /policies/privacy | Render approved versioned Thai policy. | WEB-005, PRIV-005 | #45 qualified candidate; review |
-| WEB-05 | Missing | Terms /policies/terms | Render approved terms; no invented legal text. | WEB-005, CMS-001 | #45 qualified candidate; review |
-| WEB-06 | Missing | English equivalents of five pages | All corresponding /en routes render reviewed translations. | WEB-005, I18N-001 | #45 qualified candidate; review |
+| WEB-01 | Missing | Events page /events | Render approved event content and inquiry navigation. | WEB-005, CMS-001, EVT-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| WEB-02 | Missing | Journal /journal | Published article listing, article navigation and unpublish handling. | WEB-005, CMS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| WEB-03 | Missing | Contact /contact | Verified contact information and usable contact form. | WEB-005, CMS-001, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| WEB-04 | Missing | Privacy /policies/privacy | Render approved versioned Thai policy. | WEB-005, PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| WEB-05 | Missing | Terms /policies/terms | Render approved terms; no invented legal text. | WEB-005, CMS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| WEB-06 | Missing | English equivalents of five pages | All corresponding /en routes render reviewed translations. | WEB-005, I18N-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | WEB-07 | Partial | Homepage prototype notices | Environment/content-state-aware; retain synthetic warnings in test. | WEB-001, CFG-001 | Unreconciled |
 | WEB-08 | Partial | Internal image IDs in captions | Approved captions replace internal IDs/pending copy in published mode. | MEDIA-005, WEB-003 | Unreconciled |
-| WEB-09 | Partial | Hardcoded homepage text | Revisioned CMS controls headline, introduction and story copy. | WEB-001, CMS-001 | #45 qualified candidate; review |
+| WEB-09 | Partial | Hardcoded homepage text | Revisioned CMS controls headline, introduction and story copy. | WEB-001, CMS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | WEB-10 | Partial | Hardcoded hero photo | Select approved hero media in CMS. | WEB-001, MEDIA-006 | Unreconciled |
 | WEB-11 | Partial | Hardcoded featured gallery | Published gallery selections control public placement. | WEB-003, CMS-001 | Unreconciled |
 | WEB-12 | Verify | Static media manifest and replacement | Archive/replace approved asset and verify every public reference updates. | MEDIA-005, MEDIA-006 | Unreconciled |
@@ -58,15 +58,15 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| RES-01 | Missing | Dynamic reservation times | Published service windows, valid time slots and timezone. | RES-001, WEB-006, CFG-001 | #45 qualified candidate; review |
-| RES-02 | Missing | Party-size options | Use approved configurable min/max; test 1–20 where configured. | RES-001, WEB-006, CFG-001 | #45 qualified candidate; review |
-| RES-03 | Missing | Seating preferences | Fetch eligible published options; remove test-zone IDs. | RES-001, WEB-006, ZONE-001 | #45 qualified candidate; review |
-| RES-04 | Partial | Booking horizon, holidays and blackouts | Unavailable dates/periods not offered; server enforces same policy. | RES-001, RES-003, WEB-006 | #45 qualified candidate; review |
-| RES-05 | Partial | Privacy notice | Fetch active version, accept current text, store version; stale submission rejected. | PRIV-001, WEB-006, CFG-001 | #45 qualified candidate; review |
-| RES-06 | Partial | Contact model | Reconcile mandatory phone and optional email with approved contract; correct input type. | RES-002, WEB-006 | #45 qualified candidate; review |
-| RES-07 | Missing | Customer cancellation | Authorized private status-token path; isolate other reservations. | RES-002, RES-003, WEB-006 | #45 qualified candidate; review |
-| RES-08 | Missing | Cancellation deadline | Enforce configured deadline, default two hours before booking. | RES-003, CFG-001 | #45 qualified candidate; review |
-| RES-09 | Verify | Status and cancellation UX | Clear lookup, expiry and recovery behavior without exposing secrets. | RES-002, WEB-006 | #45 qualified candidate; review |
+| RES-01 | Missing | Dynamic reservation times | Published service windows, valid time slots and timezone. | RES-001, WEB-006, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-02 | Missing | Party-size options | Use approved configurable min/max; test 1–20 where configured. | RES-001, WEB-006, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-03 | Missing | Seating preferences | Fetch eligible published options; remove test-zone IDs. | RES-001, WEB-006, ZONE-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-04 | Partial | Booking horizon, holidays and blackouts | Unavailable dates/periods not offered; server enforces same policy. | RES-001, RES-003, WEB-006 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-05 | Partial | Privacy notice | Fetch active version, accept current text, store version; stale submission rejected. | PRIV-001, WEB-006, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-06 | Partial | Contact model | Reconcile mandatory phone and optional email with approved contract; correct input type. | RES-002, WEB-006 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-07 | Missing | Customer cancellation | Authorized private status-token path; isolate other reservations. | RES-002, RES-003, WEB-006 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-08 | Missing | Cancellation deadline | Enforce configured deadline, default two hours before booking. | RES-003, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| RES-09 | Verify | Status and cancellation UX | Clear lookup, expiry and recovery behavior without exposing secrets. | RES-002, WEB-006 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | RES-10 | Development-only | Public reservation API | Qualified actual environment path; protected staged tests before live. | RES-002, AUTH-EMAIL-001 | Unreconciled |
 | RES-11 | External | Reservation email | Authorized controlled delivery; no live customer mail during development. | RESEND-001, NOTIFY-001 | Unreconciled |
 | RES-12 | Partial | Private-event inquiry | Public event content linked to actual approved inquiry workflow. | EVT-001, WEB-005 | Unreconciled |
@@ -75,11 +75,11 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| PUB-01 | Missing | Public contact form | Validated, localized, bounded request submission and current notice. | WEB-005, CMS-001 | #45 qualified candidate; review |
-| PUB-02 | Verify | Contact records and admin queue | Owner-authorized record management, purpose and minimal data. | CFG-001, PRIV-005 | #45 qualified candidate; review |
-| PUB-03 | Verify | Acknowledgement | Accurate submission result and approved delivery where applicable. | NOTIFY-001, RESEND-001 | #45 qualified candidate; review |
-| PUB-04 | Verify | Resolution/audit | Authorized status transitions and history. | PRIV-005, CFG-001 | #45 qualified candidate; review |
-| PUB-05 | Verify | Contact retention | 90 days after resolution subject to holds and approved activation. | PRIV-005 | #45 qualified candidate; review |
+| PUB-01 | Missing | Public contact form | Validated, localized, bounded request submission and current notice. | WEB-005, CMS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| PUB-02 | Verify | Contact records and admin queue | Owner-authorized record management, purpose and minimal data. | CFG-001, PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| PUB-03 | Verify | Acknowledgement | Accurate submission result and approved delivery where applicable. | NOTIFY-001, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| PUB-04 | Verify | Resolution/audit | Authorized status transitions and history. | PRIV-005, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| PUB-05 | Verify | Contact retention | 90 days after resolution subject to holds and approved activation. | PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PUB-06 | Partial | Feedback notice | Active approved notice revision, not hardcoded synthetic version. | FEEDBACK-001, PRIV-005 | Unreconciled |
 | PUB-07 | Development-only | Actual feedback submission | Actual data path protected by publication and privacy gates. | FEEDBACK-001, PRIV-005 | Unreconciled |
 | PUB-08 | Development-only | Actual feedback moderation | Scoped real records and aggregate-only marketing access. | FEEDBACK-002, PRIV-005 | Unreconciled |
@@ -88,9 +88,9 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| CMS-01 | Missing | Website section | Enable real workspace reusing Pages and media; no coming-soon screen. | ADMIN-001, CMS-001, CFG-001 | #45 qualified candidate; review |
-| CMS-02 | Missing | Translations section | Review/edit Thai and English, translation completeness and publication. | I18N-001, CMS-001 | #45 qualified candidate; review |
-| CMS-03 | Partial | Homepage settings | Edit all ordinary homepage content without redeploy. | ADMIN-001, CMS-001, CFG-001 | #45 qualified candidate; review |
+| CMS-01 | Missing | Website section | Enable real workspace reusing Pages and media; no coming-soon screen. | ADMIN-001, CMS-001, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| CMS-02 | Missing | Translations section | Review/edit Thai and English, translation completeness and publication. | I18N-001, CMS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| CMS-03 | Partial | Homepage settings | Edit all ordinary homepage content without redeploy. | ADMIN-001, CMS-001, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | CMS-04 | Partial | Brand configuration | CMS-selected reviewed assets and identity. | CFG-001, MEDIA-006 | Unreconciled |
 | CMS-05 | Verify | Global navigation editor | Editable approved link order and labels. | ADMIN-001, CMS-001, CFG-001 | Unreconciled |
 | CMS-06 | Verify | Footer editor | Editable approved links and business information. | ADMIN-001, CMS-001, CFG-001 | Unreconciled |
@@ -102,7 +102,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | CMS-12 | Verify | Global search | Scope-filtered search; no restricted result leakage. | ADMIN-001, SEC-001 | Unreconciled |
 | CMS-13 | Verify | Dashboard widgets | Owner/manager customization and correct capabilities. | ADMIN-001, BI-005 | Unreconciled |
 | CMS-14 | Partial | Navigation capabilities | Filter all applicable sections, server independently enforces permissions. | ADMIN-001, AUTH-002 | Unreconciled |
-| CMS-15 | Development-only | Actual readiness | Derive from actual environment evidence, not synthetic counts. | CFG-002 | #45 qualified candidate; review |
+| CMS-15 | Development-only | Actual readiness | Derive from actual environment evidence, not synthetic counts. | CFG-002 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | CMS-16 | Development-only | Environment labels | Correct labels for development, protected staging and actual mode. | CFG-002, ADMIN-001 | Unreconciled |
 | CMS-17 | Verify | Guided onboarding | All 15 categories navigate to working editors; save/resume. | CFG-003 | Unreconciled |
 | CMS-18 | Development-only | Actual settings activation | Approved actual revisions consumed without PC/terminal. | CFG-003, CFG-001 | Unreconciled |
@@ -113,8 +113,8 @@ Baseline classifications reproduce the audit's original finding types, not final
 | --- | --- | --- | --- | --- | --- |
 | CFG-G-01 | Partial | Field-to-consumer matrix | Every ordinary setting mapped to schema, editor, publication, server consumer, UI and test. | CFG-001, CFG-002, CFG-003 | Unreconciled |
 | CFG-G-02 | Verify | Persistence and validation | Draft, verify, approve, publish, stale revision and authorization tested. | CFG-001, SETTINGS-001 | Unreconciled |
-| CFG-G-03 | Verify | Public projections | Only approved effective settings rendered; no private field leakage. | CFG-001, SETTINGS-001 | #45 qualified candidate; review |
-| CFG-G-04 | Verify | Operational enforcement | New orders/reservations/payments obey current effective settings. | CFG-001, SETTINGS-001 | #45 qualified candidate; review; #47 draft; partial |
+| CFG-G-03 | Verify | Public projections | Only approved effective settings rendered; no private field leakage. | CFG-001, SETTINGS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| CFG-G-04 | Verify | Operational enforcement | New orders/reservations/payments obey current effective settings. | CFG-001, SETTINGS-001 | PR #45 integrated; row-level review remains. PR #47 source is preserved in #49 and is not yet integrated. |
 | CFG-G-05 | Verify | Historical snapshot invariants | Settings updates cannot rewrite old order prices, payments or receipts. | CFG-001, BILL-001, PAY-001 | Unreconciled |
 | CFG-G-06 | Partial | Actual vs synthetic readiness | Separate data provenance and verified status; unknown not zero. | CFG-002 | Unreconciled |
 | CFG-G-07 | Verify | No routine terminal work | Owner can edit business data via iPad without code or redeploy. | CFG-003 | Unreconciled |
@@ -154,7 +154,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | RMS-G-09 | Development-only | Settlement | Actual verified payments, immutable financial ledger. | BILL-001, PAY-001 | Unreconciled |
 | RMS-G-10 | Development-only | Employee authorization | Actual role, employment and session checks. | RMS-01, AUTH-EMAIL-001 | Unreconciled |
 | RMS-G-11 | Verify | Environment isolation | No synthetic/actual or staging/production cross-read/write. | AUTH-001, SEC-001 | Unreconciled |
-| RMS-G-12 | Partial | QR export origin | Verified canonical production origin and matching production locator; label staging QR clearly. | ZONE-001, QR-001 | #47 draft; partial |
+| RMS-G-12 | Partial | QR export origin | Verified canonical production origin and matching production locator; label staging QR clearly. | ZONE-001, QR-001 | PR #47 source preserved in consolidated #49; exact qualification pending; not integrated. |
 | RMS-G-13 | Verify | Stale connection and recovery | Visible failed/pending/committed states; paper fallback. | RECON-001, RMSQA-001 | Unreconciled |
 | RMS-G-14 | Verify | Notifications | Audible and visible role events with blocked-audio fallback. | KDS-001, BEV-001, SERV-001, FUL-001, CLEAN-001 | Unreconciled |
 | RMS-G-15 | Verify | Manager overview | Occupancy, delayed orders, pending bills and operational exceptions. | ADMIN-001, BI-005 | Unreconciled |
@@ -178,8 +178,8 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| FIN-G-01 | Partial | Payment method enforcement | Published enabled methods drive UI and server; reject disabled methods. | PAY-001, CFG-003 | #45 qualified candidate; review |
-| FIN-G-02 | Partial | Payment destination presentation | Verified approved destination only; never expose unrelated bank details. | PAY-001, CFG-003 | #45 qualified candidate; review |
+| FIN-G-01 | Partial | Payment method enforcement | Published enabled methods drive UI and server; reject disabled methods. | PAY-001, CFG-003 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| FIN-G-02 | Partial | Payment destination presentation | Verified approved destination only; never expose unrelated bank details. | PAY-001, CFG-003 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | FIN-G-03 | Verify | Official PromptPay QR | Approved current asset shown to eligible customer/staff; no auto banking verification. | PAY-001, CFG-003 | Unreconciled |
 | FIN-G-04 | Verify | VAT calculation | Implement applicable configured treatment after legal/accounting review; unknown not zero. | BILL-001, CFG-003 | Unreconciled |
 | FIN-G-05 | Verify | Inclusive/exclusive tax | Integer satang, documented rounding and historical snapshots. | BILL-001, CFG-003 | Unreconciled |
@@ -188,7 +188,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | FIN-G-08 | Partial | Taxpayer/branch fields | Render only applicable approved values; ordinary receipt not falsely tax invoice. | BILL-001, CFG-003 | Unreconciled |
 | FIN-G-09 | Verify | Paper width | Configurable print layout with manual fallback; physical printer later. | BILL-001, CFG-003 | Unreconciled |
 | FIN-G-10 | Verify | Customer digital receipt | Scoped delivery/retrieval without leaking another session or collecting new unnecessary data. | BILL-001, QR-001 | Unreconciled |
-| FIN-G-11 | Partial | Incorrect settled-bill correction | Audited manager correction preserving receipts and payment history; existing reopen only outstanding. | BILL-001, PAY-001, RECON-001 | #46 draft; review |
+| FIN-G-11 | Partial | Incorrect settled-bill correction | Audited manager correction preserving receipts and payment history; existing reopen only outstanding. | BILL-001, PAY-001, RECON-001 | PR #46 source preserved in consolidated #49; exact qualification pending; not integrated. |
 | FIN-G-12 | Development-only | Actual verification | Actual manager/owner verifies funds; receipt issued once. | PAY-001, EVID-001 | Unreconciled |
 | FIN-G-13 | External | Physical receipt printer | Actual paper, browser and device acceptance. | BILL-001, RMSQA-001 | Unreconciled |
 | FIN-G-14 | Owner input | Tax invoice compliance | Supply actual tax data and qualified requirements before activation. | CFG-003, BILL-001 | Unreconciled |
@@ -197,7 +197,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| BI-G-01 | Development-only | Actual settlement reports | Actual data query currently returns empty; implement source-backed verified totals. | BI-007, RECON-001 | #46 draft; review |
+| BI-G-01 | Development-only | Actual settlement reports | Actual data query currently returns empty; implement source-backed verified totals. | BI-007, RECON-001 | PR #46 source preserved in consolidated #49; exact qualification pending; not integrated. |
 | BI-G-02 | Development-only | Weekly snapshots | Synthetic basis hardcoded; separate actual report generation. | BI-007, OPS-002 | Unreconciled |
 | BI-G-03 | Partial | Quarterly reporting | Correct calendar aggregation and comparable periods. | BI-007 | Unreconciled |
 | BI-G-04 | Partial | Yearly reporting | Correct calendar aggregation and safe bounded ranges. | BI-007 | Unreconciled |
@@ -218,19 +218,19 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| MSG-01 | Missing | New privacy request notification | Minimal reference and authorized CMS link to approved internal recipient. | RESEND-001, PRIV-005 | #45 qualified candidate; review |
-| MSG-02 | Missing | Privacy owner action required | Deduplicated event trigger and bounded delivery. | RESEND-001, PRIV-005 | #45 qualified candidate; review |
-| MSG-03 | Missing | Privacy lifecycle updates | Approved internal status transitions only; no requester disclosure. | RESEND-001, PRIV-005 | #45 qualified candidate; review |
-| MSG-04 | Missing | Critical incident alert | Trigger from persisted verified incident, sanitized summary. | RESEND-001, OPS-002 | #45 qualified candidate; review |
+| MSG-01 | Missing | New privacy request notification | Minimal reference and authorized CMS link to approved internal recipient. | RESEND-001, PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| MSG-02 | Missing | Privacy owner action required | Deduplicated event trigger and bounded delivery. | RESEND-001, PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| MSG-03 | Missing | Privacy lifecycle updates | Approved internal status transitions only; no requester disclosure. | RESEND-001, PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| MSG-04 | Missing | Critical incident alert | Trigger from persisted verified incident, sanitized summary. | RESEND-001, OPS-002 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | MSG-05 | Missing | Backup failure alert | Trigger from actual or mocked authoritative backup result. | RESEND-001, OPS-001 | Unreconciled |
 | MSG-06 | Missing | Recovery failure alert | Trigger from actual or mocked authoritative recovery result. | RESEND-001, OPS-001 | Unreconciled |
 | MSG-07 | Development-only | Reservation confirmation | Actual scoped delivery behind approved flags. | RESEND-001, RES-002 | Unreconciled |
 | MSG-08 | Development-only | Reservation updates | Actual confirmed/declined/cancelled notification with consent and current address. | RESEND-001, RES-003 | Unreconciled |
 | MSG-09 | Development-only | Credential emails | Actual verification/recovery security, no secrets in logs. | RESEND-001, AUTH-EMAIL-001 | Unreconciled |
 | MSG-10 | Owner input | Reply-to | Verified monitored mailbox; sender domain alone does not establish receiving. | RESEND-001, CFG-003 | Unreconciled |
-| MSG-11 | Partial | Automatic dispatch | Durable processor invoked through authorized scheduled path; no competing outbox. | NOTIFY-001, RESEND-001, LINE-001 | #45 qualified candidate; review |
-| MSG-12 | Partial | Scheduled retries | Bounded retry, lease recovery, idempotency and terminal failures. | NOTIFY-001, RESEND-001, LINE-001 | #45 qualified candidate; review |
-| MSG-13 | Verify | Failed notification management | Operator review/retry without financial mutation. | OPS-002, NOTIFY-001 | #45 qualified candidate; review |
+| MSG-11 | Partial | Automatic dispatch | Durable processor invoked through authorized scheduled path; no competing outbox. | NOTIFY-001, RESEND-001, LINE-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| MSG-12 | Partial | Scheduled retries | Bounded retry, lease recovery, idempotency and terminal failures. | NOTIFY-001, RESEND-001, LINE-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| MSG-13 | Verify | Failed notification management | Operator review/retry without financial mutation. | OPS-002, NOTIFY-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | MSG-14 | External | Provider delivery | Controlled authorized test, accepted versus delivered distinguished. | RESEND-001, QA-005 | Unreconciled |
 
 ## LINE-G — target 0.21.0
@@ -250,12 +250,12 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| PRIV-G-01 | Missing | Thai policy | Approved text rendered through public CMS route. | PRIV-005, WEB-005 | #45 qualified candidate; review |
-| PRIV-G-02 | Missing | English policy | Reviewed translation rendered. | PRIV-005, WEB-005, I18N-001 | #45 qualified candidate; review |
-| PRIV-G-03 | Partial | Reservation notice | Active revision and recorded acceptance. | PRIV-001, WEB-006 | #45 qualified candidate; review |
+| PRIV-G-01 | Missing | Thai policy | Approved text rendered through public CMS route. | PRIV-005, WEB-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| PRIV-G-02 | Missing | English policy | Reviewed translation rendered. | PRIV-005, WEB-005, I18N-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| PRIV-G-03 | Partial | Reservation notice | Active revision and recorded acceptance. | PRIV-001, WEB-006 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-04 | Partial | Feedback notice | Active revision and recorded acceptance. | PRIV-005, FEEDBACK-001 | Unreconciled |
-| PRIV-G-05 | Missing | Contact privacy | Purpose, data minimization, retention and request linkage. | PRIV-005, CFG-001 | #45 qualified candidate; review |
-| PRIV-G-06 | Missing | Internal notifications | Use owner-approved Gmail address; no sensitive payload. | PRIV-005, RESEND-001 | #45 qualified candidate; review |
+| PRIV-G-05 | Missing | Contact privacy | Purpose, data minimization, retention and request linkage. | PRIV-005, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| PRIV-G-06 | Missing | Internal notifications | Use owner-approved Gmail address; no sensitive payload. | PRIV-005, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-07 | Verify | Requester response | Owner verifies requester against recorded contact before disclosure. | PRIV-005, SEC-001 | Unreconciled |
 | PRIV-G-08 | Partial | Automatic eligible retention | Scheduled approved nonfinancial/non-slip processing; dry-run first. | PRIV-005, OPS-002 | Unreconciled |
 | PRIV-G-09 | Verify | Dry-run and approval | Eligibility, holds, exceptions, audit, safe repeat execution. | PRIV-005 | Unreconciled |
@@ -272,10 +272,10 @@ Baseline classifications reproduce the audit's original finding types, not final
 | --- | --- | --- | --- | --- | --- |
 | OPS-G-01 | Verify | Persistent incident history | Reuse existing health records; implement smallest missing durable record. | OPS-002, RESEND-001 | Unreconciled |
 | OPS-G-02 | Verify | Severity classification | Defined critical conditions and source evidence. | OPS-002, RESEND-001 | Unreconciled |
-| OPS-G-03 | Missing | Alert triggers | Verified incident events, not invented incidents. | OPS-002, RESEND-001 | #45 qualified candidate; review |
+| OPS-G-03 | Missing | Alert triggers | Verified incident events, not invented incidents. | OPS-002, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | OPS-G-04 | Verify | Acknowledgement | Authorized actor/time and status. | OPS-002, RESEND-001 | Unreconciled |
 | OPS-G-05 | Verify | Resolution | Audited closure and residual action. | OPS-002, RESEND-001 | Unreconciled |
-| OPS-G-06 | Missing | Critical email | Approved internal recipient and sanitized payload. | OPS-002, RESEND-001 | #45 qualified candidate; review |
+| OPS-G-06 | Missing | Critical email | Approved internal recipient and sanitized payload. | OPS-002, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | OPS-G-07 | Verify | Queue health | Provider counts, age, retries, terminal failures without credentials. | OPS-002, NOTIFY-001, LINE-001 | Unreconciled |
 | OPS-G-08 | Partial | Backup health | Last successful actual backup and integrity evidence. | OPS-002, OPS-001 | Unreconciled |
 | OPS-G-09 | Partial | Recovery status | Actual recovery record and measured outcome. | OPS-002, OPS-001 | Unreconciled |
@@ -323,31 +323,31 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| QA-G-01 | Verify | 28 localized public routes | Route, content, SEO and missing/unpublished behavior. | QA-005, WEB-005, I18N-001 | #45 qualified candidate; review |
-| QA-G-02 | Verify | No placeholder on approved public content | Synthetic warnings preserved only where appropriate. | QA-005, WEB-005 | #45 qualified candidate; review |
+| QA-G-01 | Verify | 28 localized public routes | Route, content, SEO and missing/unpublished behavior. | QA-005, WEB-005, I18N-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| QA-G-02 | Verify | No placeholder on approved public content | Synthetic warnings preserved only where appropriate. | QA-005, WEB-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | QA-G-03 | Verify | Homepage CMS publishing | Draft invisible, published effective, rollback tested. | CMS-001, QA-005 | Unreconciled |
 | QA-G-04 | Verify | Media replacement/archival | Public placements update and old private objects protected. | MEDIA-006, QA-005 | Unreconciled |
-| QA-G-05 | Verify | Website/Translations admin | Scoped edits, review and publication. | ADMIN-001, I18N-001, QA-005 | #45 qualified candidate; review |
-| QA-G-06 | Verify | Dynamic booking settings | Change windows, party size, zones and blackout; API agrees. | RES-001, WEB-006, QA-005 | #45 qualified candidate; review |
-| QA-G-07 | Verify | Public cancellation | Token scope, deadline, replay and state transitions. | RES-002, RES-003, QA-005 | #45 qualified candidate; review |
-| QA-G-08 | Verify | Contact lifecycle | Submit, review, resolve, retention and abuse handling. | PRIV-005, QA-005 | #45 qualified candidate; review |
+| QA-G-05 | Verify | Website/Translations admin | Scoped edits, review and publication. | ADMIN-001, I18N-001, QA-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| QA-G-06 | Verify | Dynamic booking settings | Change windows, party size, zones and blackout; API agrees. | RES-001, WEB-006, QA-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| QA-G-07 | Verify | Public cancellation | Token scope, deadline, replay and state transitions. | RES-002, RES-003, QA-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| QA-G-08 | Verify | Contact lifecycle | Submit, review, resolve, retention and abuse handling. | PRIV-005, QA-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | QA-G-09 | Verify | Settings consumers | Field-to-consumer matrix with regression evidence. | CFG-001, RMSQA-001 | Unreconciled |
-| QA-G-10 | Verify | Payment method control | UI plus API rejection of disabled method. | PAY-001, RMSQA-001 | #45 qualified candidate; review |
+| QA-G-10 | Verify | Payment method control | UI plus API rejection of disabled method. | PAY-001, RMSQA-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | QA-G-11 | Verify | Payment destination | Only current approved verified values exposed. | CFG-003, PAY-001 | Unreconciled |
 | QA-G-12 | Verify | Tax and receipt fields | Approved policy, rounding and immutable history. | CFG-003, BILL-001 | Unreconciled |
 | QA-G-13 | Verify | Digital receipt access | Correct recipient/session and no historical leakage. | BILL-001, QR-001 | Unreconciled |
-| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | #46 draft; review |
+| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | PR #46 source preserved in consolidated #49; exact qualification pending; not integrated. |
 | QA-G-15 | Verify | Event custom menu | Approved scope and immutable price snapshots. | EVT-001, MENU-002 | Unreconciled |
 | QA-G-16 | Verify | Per-table event settlement | Conservation and deposit allocated once. | EVT-001, BILL-001 | Unreconciled |
 | QA-G-17 | Verify | Actual financial aggregation | Actual records, refunds, tips, deposit liabilities and dedup. | BI-007, RECON-001 | Unreconciled |
 | QA-G-18 | Verify | Quarterly/yearly reports | Calendar boundaries, previous period, exports. | BI-007 | Unreconciled |
-| QA-G-19 | Verify | Notification dispatch | Scheduled retries, dedup and terminal state. | NOTIFY-001, RESEND-001 | #45 qualified candidate; review |
-| QA-G-20 | Verify | Privacy/critical alerts | Approved recipient, minimal content and synthetic delivery. | PRIV-005, RESEND-001 | #45 qualified candidate; review |
+| QA-G-19 | Verify | Notification dispatch | Scheduled retries, dedup and terminal state. | NOTIFY-001, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
+| QA-G-20 | Verify | Privacy/critical alerts | Approved recipient, minimal content and synthetic delivery. | PRIV-005, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | QA-G-21 | Verify | Retention scheduling | Dry-run, approval, legal holds and no auto slip/financial deletion. | PRIV-005 | Unreconciled |
 | QA-G-22 | Verify | Non-local authentication | Authorized actual path, secure sessions and denied invalid requests. | AUTH-EMAIL-001, SEC-001 | Unreconciled |
 | QA-G-23 | Verify | Environment isolation | Staging/actual isolation and no local bypass. | SEC-001, RMSQA-001 | Unreconciled |
 | QA-G-24 | External | Physical iPad | Portrait/landscape and full owner/staff workflow. | RMSQA-001, CFG-003 | Unreconciled |
-| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | #47 draft; partial |
+| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | PR #47 source preserved in consolidated #49; exact qualification pending; not integrated. |
 | QA-G-26 | External | Actual printer | Print receipt and manual fallback. | BILL-001, RMSQA-001 | Unreconciled |
 | QA-G-27 | External | Actual Resend/LINE | Controlled approved delivery, restricted group and quota. | RESEND-001, LINE-001, RMSQA-001 | Unreconciled |
 | QA-G-28 | External | Independent security | Exact candidate report and no unresolved critical/high findings. | SEC-001, QA-005 | Unreconciled |
