@@ -68,7 +68,7 @@ test("owner completes verified access, correction, revocation, deletion, legal h
   const recentResignation = new Date(Date.now() - 5 * 86_400_000).toISOString();
   const oldResignation = new Date(Date.now() - 100 * 86_400_000).toISOString();
   localSql(`
-    UPDATE users SET status = 'disabled', created_at = '2000-01-01T00:00:00.000Z', updated_at = '${recentResignation}' WHERE id = 'dev-staff';
+    UPDATE users SET status = 'disabled', created_at = '2000-01-01T00:00:00.000Z', updated_at = '${recentResignation}', revision = revision + 1 WHERE id = 'dev-staff';
     UPDATE employee_records SET employment_status = 'resigned', created_at = '2000-01-01T00:00:00.000Z', updated_at = '${recentResignation}', revision = revision + 1 WHERE id = 'synthetic-employee-receptionist';
     INSERT OR REPLACE INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
       VALUES ('privacy-staff-retention-transition', 'dev-owner', 'employee.employment.status.changed', 'employee_record',
