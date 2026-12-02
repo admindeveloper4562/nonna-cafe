@@ -8,6 +8,12 @@ type Rows = {
   feedback?: Record<string, string | number | null>[];
   financials?: Record<string, string | number | null>[];
   campaigns?: Record<string, string | number | null>[];
+  serviceDays?: Record<string, string | number | null>[];
+  settlements?: Record<string, string | number | null>[];
+  refunds?: Record<string, string | number | null>[];
+  discounts?: Record<string, string | number | null>[];
+  orderChanges?: Record<string, string | number | null>[];
+  recoveries?: Record<string, string | number | null>[];
 };
 
 function setup(role: string, rows: Rows = {}) {
@@ -24,6 +30,12 @@ function setup(role: string, rows: Rows = {}) {
               : [{ capability: "analytics:read" }, ...(role === "owner" || role === "manager" ? [{ capability: "metrics:read" }] : []),
                 ...(role === "owner" || role === "manager" || role === "marketing" ? [{ capability: "feedback:aggregate" }] : [])] };
             queries.push(sql);
+            if (sql.includes("FROM service_days WHERE business_date")) return { results: rows.serviceDays ?? [] };
+            if (sql.includes("FROM service_day_attributions attribution")) return { results: rows.settlements ?? [] };
+            if (sql.includes("FROM bill_refunds refund")) return { results: rows.refunds ?? [] };
+            if (sql.includes("FROM bill_adjustments adjustment")) return { results: rows.discounts ?? [] };
+            if (sql.includes("FROM order_change_history change")) return { results: rows.orderChanges ?? [] };
+            if (sql.includes("FROM service_day_recoveries recovery")) return { results: rows.recoveries ?? [] };
             if (sql.includes("WITH evidence AS")) return { results: rows.campaigns ?? [] };
             if (sql.includes("FROM analytics_events")) return { results: rows.events ?? [] };
             if (sql.includes("FROM reservation_requests")) return { results: rows.reservations ?? [] };
@@ -92,6 +104,41 @@ describe("bounded administration reports", () => {
     const month = AdminReportSchema.parse(await monthly.response.json());
     expect(month.rows).toHaveLength(1);
     expect(month.rows[0]).toMatchObject({ period: "2026-11", expectedDays: 2, eventRecords: 5, pageViews: 3 });
+  });
+
+  it("reports weekly settlement from verified allocations without counting recovery twice", async () => {
+    const { response, queries } = await request("manager", "from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic", {
+      serviceDays: [{ day: "2026-11-26" }, { day: "2026-11-27" }],
+      settlements: [{ day: "2026-11-26", verifiedPayments: 2, cashReceivedSatang: 50000, cashChangeSatang: 10000,
+        settledRevenueSatang: 40000, cashSettledSatang: 30000, bankTransferSettledSatang: 10000, tipSatang: 2000 }],
+      refunds: [{ day: "2026-11-27", refundSatang: 1000, refundedTipSatang: 100 }],
+      discounts: [{ day: "2026-11-26", discountSatang: 500 }],
+      orderChanges: [{ day: "2026-11-27", cancelledOrders: 1, replacedOrders: 1 }],
+      recoveries: [{ day: "2026-11-26", recoveredPayments: 1 }],
+    });
+    expect(response.status).toBe(200);
+    const report = AdminReportSchema.parse(await response.json());
+    expect(report.period.granularity).toBe("weekly");
+    expect(report.rows).toHaveLength(1);
+    expect(report.rows[0]).toMatchObject({ basis: "synthetic", period: "2026-11-26..2026-11-27",
+      settledRevenueSatang: 40000, cashReceivedSatang: 50000, cashChangeSatang: 10000, cashSettledSatang: 30000,
+      bankTransferSettledSatang: 10000, tipSatang: 2000, refundSatang: 1000, refundedTipSatang: 100,
+      discountSatang: 500, depositSettledSatang: null, verifiedPayments: 2, cancelledOrders: 1,
+      replacedOrders: 1, recoveredPayments: 1 });
+    expect(report.definitions.join(" ")).toContain("Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ");
+    expect(queries.some((sql) => sql.includes("payment.status = 'verified'") && sql.includes("bill_payment_allocations"))).toBe(true);
+  });
+
+  it("restricts weekly settlement reports to financial roles and does not claim synthetic ledger as actual", async () => {
+    const denied = await request("marketing", "from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic");
+    expect(denied.response.status).toBe(403);
+    expect(denied.queries).toHaveLength(0);
+    const actual = await request("manager", "from=2026-11-26&to=2026-11-27&type=settlement&basis=actual", {
+      serviceDays: [{ day: "2026-11-26" }],
+    });
+    const report = AdminReportSchema.parse(await actual.response.json());
+    expect(report.rows).toEqual([]);
+    expect(actual.queries).toHaveLength(0);
   });
 
   it("supports CSV only after authorization and escapes formula-leading campaign names", async () => {

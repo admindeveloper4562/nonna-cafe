@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AnalyticsFunnelQuerySchema } from "./analytics-reports";
 
-export const AdminReportTypeSchema = z.enum(["daily", "weekly", "monthly", "campaign", "reservation", "feedback", "financial", "completeness"]);
+export const AdminReportTypeSchema = z.enum(["daily", "weekly", "monthly", "campaign", "reservation", "feedback", "financial", "settlement", "completeness"]);
 export const AdminReportBasisSchema = z.enum(["actual", "synthetic", "both"]);
 export const AdminReportQuerySchema = AnalyticsFunnelQuerySchema.extend({
   type: AdminReportTypeSchema,
@@ -44,6 +44,20 @@ const ReportRowSchema = z.object({
   linkOpens: nullableCount,
   qrOpens: nullableCount,
   attributedRevenueSatang: z.null(),
+  settledRevenueSatang: money.optional(),
+  cashReceivedSatang: money.optional(),
+  cashChangeSatang: money.optional(),
+  cashSettledSatang: money.optional(),
+  bankTransferSettledSatang: money.optional(),
+  tipSatang: money.optional(),
+  refundSatang: money.optional(),
+  refundedTipSatang: money.optional(),
+  discountSatang: money.optional(),
+  depositSettledSatang: money.optional(),
+  verifiedPayments: nullableCount.optional(),
+  cancelledOrders: nullableCount.optional(),
+  replacedOrders: nullableCount.optional(),
+  recoveredPayments: nullableCount.optional(),
 });
 
 export const AdminReportSchema = z.object({
