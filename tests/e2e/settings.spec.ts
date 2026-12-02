@@ -77,6 +77,8 @@ test("configuration readiness reflects employee and permission records without e
   await expect(page.getByRole("heading", { name: "ตั้งค่าร้านบน iPad" })).toBeVisible();
   await expect(page.locator(".admin-owner-setup progress")).toHaveAttribute("max", "13");
   await expect(page.getByRole("heading", { name: "สถานะการตั้งค่า 15 หมวด" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "เปิดแดชบอร์ด Resend" })).toHaveAttribute("href", "https://resend.com/domains");
+  await expect(page.getByRole("link", { name: "เปิดแดชบอร์ด LINE" })).toHaveAttribute("href", "https://developers.line.biz/console/");
   await expect(page.getByText("อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย")).toBeVisible();
   await expect(page.getByText("แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล")).toBeVisible();
   await page.setViewportSize({ width: 1180, height: 820 });

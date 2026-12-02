@@ -177,13 +177,15 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
         </div>
         <div className="admin-provider-readiness">
           <h3>สถานะตัวเชื่อมต่อ</h3>
-          <p>Resend รองรับการยืนยัน/กู้คืนตัวตนสังเคราะห์และอีเมลสถานะการจอง; privacy request และ critical incident ยังไม่มีแหล่งเหตุการณ์ที่อนุมัติให้ส่ง. LINE ใช้ outbox งาน RMS ในสภาพแวดล้อมพัฒนา. สถานะนี้ตรวจเพียง runtime bindings และ flag โดยไม่เปิดเผย credential หรือทดสอบการเชื่อมต่อ; ปิดการส่งจริงไว้โดยค่าเริ่มต้น และต้องอนุมัติ/ทดสอบ dashboard, DNS และ live delivery แยกต่างหาก</p>
+          <p>Resend รองรับการยืนยัน/กู้คืนตัวตนสังเคราะห์และอีเมลสถานะการจอง; privacy request และ critical incident ยังไม่มีแหล่งเหตุการณ์ที่อนุมัติให้ส่ง. LINE ใช้ outbox งาน RMS ในสภาพแวดล้อมพัฒนา. สถานะนี้ตรวจเพียง runtime bindings และ flag โดยไม่เปิดเผย credential หรือทดสอบการเชื่อมต่อ; ปิดการส่งจริงไว้โดยค่าเริ่มต้น. ใช้แดชบอร์ดภายนอกเพื่อตรวจ sender domain และ reply-to ที่เฝ้าดูอยู่; ให้ผู้ดูแลที่ได้รับอนุญาตจัดการ credential ใน managed secret store เท่านั้น</p>
           <ul>{readiness.providers.map((provider) => (
             <li key={provider.provider}>
               <strong>{provider.provider === "resend" ? "Resend" : "LINE"}</strong>
               <span>Adapter: {provider.adapterStatus === "installed" ? "ติดตั้งในแอปแล้ว" : "ไม่มี"}</span>
               <span>{providerLabels[provider.status]}</span>
-              <a href={provider.setupUrl} target="_blank" rel="noreferrer">เปิดหน้าตั้งค่าผู้ให้บริการ</a>
+              <a href={provider.setupUrl} target="_blank" rel="noreferrer" aria-label={`เปิดแดชบอร์ด ${provider.provider === "resend" ? "Resend" : "LINE"}`}>
+                {provider.provider === "resend" ? "เปิดโดเมนและผู้ส่งใน Resend" : "เปิด LINE Developers Console"}
+              </a>
             </li>
           ))}</ul>
         </div>
