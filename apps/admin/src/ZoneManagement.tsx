@@ -49,7 +49,12 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
     await run(() => editDiningTable(table.id, { expectedRevision: table.revision, capacity: Number(form.get("capacity")), layoutX: Number(form.get("layoutX")), layoutY: Number(form.get("layoutY")) }, session.csrfToken), `บันทึก ${table.displayId} แล้ว`);
   }
   async function showTableQr(zoneId: string, table: DiningTable) {
-    setError("");
+    setError(""); setTableQr(null);
+    // Production and protected staging exports require separately qualified origins and table provenance.
+    if (!table.synthetic || !["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)) {
+      setError("ยังไม่อนุญาตให้ส่งออก QR สำหรับการใช้งานจริงหรือการใช้งานระยะไกล");
+      return;
+    }
     try {
       const { toDataURL } = await import("qrcode");
       const url = new URL(`/order/${table.qrLocator}`, window.location.origin).href;
@@ -80,7 +85,7 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
       <div className="admin-zone-list">{layout?.zones.map((zone) => <article className="admin-zone-card" key={zone.id}>
         <header><div><p className="admin-kicker">{zone.prefix} · revision {zone.revision}</p><h2>{zone.nameTh}</h2><p>{zone.nameEn} · ความจุจอง {zone.capacity} · {zone.active ? "เปิดใช้" : "ปิดใช้"}</p></div><span className="admin-synthetic-tag">synthetic</span></header>
         <form className="admin-zone-edit" onSubmit={(event) => void saveZone(event, zone)}>
-          <label>รหัส<input name="prefix" defaultValue={zone.prefix} required maxLength={8} pattern="[A-Za-z0-9]{1,8}" disabled={zone.tables.length > 0} /></label>
+          <label>รหัส<input name="prefix" defaultValue={zone.prefix} required maxLength={8} pattern="[A-Za-z0-9]{1,8}" readOnly={zone.tables.length > 0} /></label>
           <label>ชื่อไทย<input name="nameTh" defaultValue={zone.nameTh} required maxLength={100} /></label>
           <label>ชื่ออังกฤษ<input name="nameEn" defaultValue={zone.nameEn} required maxLength={100} /></label>
           <label>ขีดจำกัดความจุ<input name="capacity" type="number" min={1} max={100} defaultValue={zone.capacity} required /></label>
@@ -109,11 +114,12 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
         </form>)}</div>
         {tableQr?.zoneId === zone.id && <aside className="admin-table-qr" aria-label={`QR ถาวรสำหรับโต๊ะ ${tableQr.displayId}`}>
           <h3>QR ถาวรสำหรับ {tableQr.displayId}</h3>
+          <p><strong>QR ทดสอบเท่านั้น · SYNTHETIC / NOT FOR PRODUCTION</strong></p>
           <p>พิมพ์ซ้ำได้โดยใช้ตัวระบุเดิม · ใช้สั่งได้เมื่อโต๊ะมีเซสชันที่เปิดอยู่</p>
           <img className="admin-table-qr__image" src={tableQr.dataUrl} alt={`QR สั่งอาหารสำหรับโต๊ะ ${tableQr.displayId}`} />
           <code className="admin-table-qr__url">{tableQr.url}</code>
           <div className="admin-table-qr__actions">
-            <a href={tableQr.dataUrl} download={`nonna-table-${tableQr.displayId}.png`}>ดาวน์โหลด PNG</a>
+            <a href={tableQr.dataUrl} download={`nonna-synthetic-table-${tableQr.displayId}.png`}>ดาวน์โหลด PNG</a>
             <button type="button" onClick={() => window.print()}>พิมพ์ QR {tableQr.displayId}</button>
           </div>
         </aside>}
