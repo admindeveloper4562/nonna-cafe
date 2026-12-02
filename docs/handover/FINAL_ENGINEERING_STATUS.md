@@ -4,16 +4,17 @@ Updated: 2026-12-03
 
 ## Current status
 
-Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. The exact PR #53 candidate is integrated, remote qualification passed, and the guarded staging Preview deployment/smoke passed. Ten registered engineering tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
+Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53's application candidate is integrated and its exact remote qualification and guarded staging Preview smoke passed. Test/documentation-only PR #54 is also integrated after exact qualification. Nine registered engineering tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
 
 ## Repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch and SHA: develop at bed393b3346aa5afa9226fd3c206c725457c4eaf; tree 72b7c6e6972d9db6418e85008f4d4b95cc06be0b.
+- Canonical branch and SHA: develop at 75bdeeecb52c3650a774bf5a107c547401fef5c6; tree a88a2e36f481b1b6d80c5482540d52e7094944c2.
+- PR #54 head 6ee97f0c387e47d1917a051db0034ed1a885e2f2 has the same merge tree; engineering 46981058019 and frozen-spec 46981057830 passed, and Codex review on the exact head found no issues. It adds a health-only staging Worker test and updates selected AUTH-G rows; it changes no runtime source.
 - PR #53 exact qualified head: 95c57250d924ce661e0e2dcc47ddaf472a9d57e9, same tree as integrated develop; merge commit bed393b3346aa5afa9226fd3c206c725457c4eaf.
 - PR #50's service-day synchronization correction and PR #51's development-auth isolation regression are integrated. PR #52 is closed unmerged after its intended source was confirmed in the later integrated change. PRs #46–#48 were consolidated through #49 and are not claimed as individually merged.
-- No open PRs were returned by the live gh pr list query.
-- Canonical task registry 0.2.76: 101 registered tasks, 91 complete, 10 in progress, zero not started. This is not 251-gap closure or a release-readiness percentage.
+- No open PRs were returned by the live GitHub query at the current checkpoint.
+- Canonical task registry 0.2.77: 101 registered tasks, 92 complete, 9 in progress, zero not started. `PRIV-005` is complete for its registered synthetic engineering scope; the status is not 251-gap closure or a release-readiness percentage.
 - Application 0.1.0, unreleased; effective/frozen specification 0.2.0; frozen 0.1.0 remains unchanged.
 
 ## Service-day qualification and tests
@@ -30,7 +31,7 @@ The integrated source includes the existing website/CMS, reservations and notifi
 
 The current task inventory and acceptance boundaries are in [TASKS.md](../../TASKS.md) and [tasks.json](../implementation/tasks.json). Source-derived browser/API routes and role journeys are in [ROUTES_AND_USER_FLOWS.md](ROUTES_AND_USER_FLOWS.md). Configuration keys, consumers, validation, publication and missing-value behavior are in [CONFIGURATION_CONSUMERS.md](../implementation/CONFIGURATION_CONSUMERS.md). The 251-entry / 17-category crosswalk is in [FULL_GAP_AUDIT.md](../implementation/FULL_GAP_AUDIT.md); only rows with direct evidence have been updated, and no blanket closure is claimed.
 
-Remaining registered tasks: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-003, PRIV-005, RMSQA-001, AUTH-EMAIL-001, and RESEND-001. All RMS acceptance rows and the 18 QA scenarios are not yet individually reconciled here; synthetic aggregate CI does not establish physical, legal, production, provider or security acceptance.
+Remaining registered tasks: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-003, RMSQA-001, AUTH-EMAIL-001, and RESEND-001. The task inventory and 251 audit entries are not a complete release qualification; synthetic aggregate CI does not establish physical, legal, production, provider or security acceptance.
 
 ## Data and infrastructure
 
@@ -51,6 +52,6 @@ The authoritative G01–G13 definitions and current evidence are in RELEASE_QUAL
 
 ## Continuation
 
-**Next exact task:** implement protected non-local owner/manager authentication behind a server-side, explicit disabled-by-default activation path. Preserve the local-only development authentication endpoints and synthetic data boundary; add strict environment and data-provenance checks, focused security regression tests, then exact remote qualification. Keep the current health-only staging Preview until application-side security review and owner activation gates pass.
+**Next exact task:** implement AUTH-G-01 protected non-local owner/manager session resolution as a separate disabled-by-default path. Preserve loopback-only development endpoints, deny public owner enrollment, and test environment/data isolation, session expiry, revocation and role changes. Keep the current health-only staging Preview until application-side security review and owner activation gates pass.
 
 For Codex Cloud, fetch develop, read this document and CURRENT_CHECKPOINT.md, use the pinned setup/preflight instructions in CODEX_CLOUD.md, and continue on a new feature branch. Do not reset historical SHAs or use local-PC credentials.

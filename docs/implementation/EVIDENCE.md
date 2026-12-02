@@ -1,8 +1,16 @@
 # Verification evidence
 
-Document version: 0.2.76
+Document version: 0.2.77
 Updated: 2026-12-03
 
+
+## 2026-12-03 — PR #54 integration and privacy-task reconciliation
+
+- Live GitHub state: no open PRs. PR #54 head `6ee97f0c387e47d1917a051db0034ed1a885e2f2` merged to `develop` as `75bdeeecb52c3650a774bf5a107c547401fef5c6`; integrated tree `a88a2e36f481b1b6d80c5482540d52e7094944c2` exactly matches the tested PR head. PR #54 added a test that the staging smoke Worker responds only to `GET /healthz` and leaves application routes at 404 without accessing D1/R2; it also reconciles selected AUTH-G rows. It changed no runtime source.
+- Exact engineering run `46981058019` passed candidate, static/unit, all three browser groups and aggregate quality. Frozen-spec run `46981057830` passed. Codex review on the exact head completed with no findings. GitHub's normal merge API accepted the expected head SHA. Test-count details were not re-extracted for this test/documentation-only run.
+- The latest application runtime remains PR #53's exact-qualified source tree `72b7c6e6972d9db6418e85008f4d4b95cc06be0b`, integrated at `bed393b3346aa5afa9226fd3c206c725457c4eaf`. Engineering `46971570966` and frozen-spec `46971570959` passed; guarded staging run `46973219445` passed exact provenance and the health-only Preview smoke, and reported no migrations pending through 0078. Production remains untouched.
+- `PRIV-005` meets its registered engineering acceptance: migration 0059 classifies employee/photo/payment-evidence purpose, access and retention; migration 0074 permits access-only synthetic evidence requests and reuses legal-hold checks; payment-evidence access and disposition/restore behavior are covered in the integrated unit/browser suites. Exact PR #43 runs `46837780107` / `46837780110` passed, and broader integrated PR #53 checks passed. No automatic deletion, real-data disposition, or production policy activation is claimed; those remain owner/legal gates.
+- Registry 0.2.77 records 92/101 engineering tasks complete and 9 in progress. This is not a gap-register closure percentage or v0.19.0 qualification. PR #49 remains the consolidation boundary for work developed through PRs #46–#48; they are not claimed as independent develop integrations.
 
 ## 2026-12-03 — PR #53 integration, service-day recovery and staging
 
