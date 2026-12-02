@@ -118,7 +118,7 @@ guestOrdersApi.get("/public/dining/current", async (context) => {
   if (!guest || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The occupied table session is no longer available.", 404);
   try {
     const result = await context.env.DB.prepare(`SELECT orders.id AS orderId, orders.created_at AS createdAt,
-        orders.revision, orders.status, CASE WHEN orders.status IN ('submitted', 'accepted')
+        orders.revision, CASE WHEN orders.status IN ('submitted', 'accepted')
           AND EXISTS (SELECT 1 FROM order_items active_item WHERE active_item.order_id = orders.id AND active_item.status IN ('submitted', 'accepted'))
           AND NOT EXISTS (SELECT 1 FROM order_items started_item WHERE started_item.order_id = orders.id AND started_item.status IN ('preparing', 'ready', 'delivered'))
           THEN 1 ELSE 0 END AS canChange,
@@ -130,11 +130,11 @@ guestOrdersApi.get("/public/dining/current", async (context) => {
         AND item.status NOT IN ('rejected', 'cancelled', 'corrected')
       ORDER BY orders.created_at, item.created_at, item.id LIMIT 300`)
       .bind(guest.sessionId).all<OrderLineRow>();
-    const grouped = new Map<string, { orderId: string; revision: number; status: string; canChange: boolean; createdAt: string;
+    const grouped = new Map<string, { orderId: string; revision: number; canChange: boolean; createdAt: string;
       items: Array<{ menuItemId: string; name: string; quantity: number; lineTotalSatang: number; specialInstructions: string; takeaway: boolean; optionChoices: Array<{ id: string; name: string; addPriceSatang: number }> }>;
       totalSatang: number }>();
     for (const row of result.results) {
-      const order = grouped.get(row.orderId) ?? { orderId: row.orderId, revision: row.revision, status: row.status,
+      const order = grouped.get(row.orderId) ?? { orderId: row.orderId, revision: row.revision,
         canChange: Boolean(row.canChange), createdAt: row.createdAt, items: [], totalSatang: 0 };
       const lineTotalSatang = Number(row.lineTotalSatang);
       order.items.push({ menuItemId: row.menuItemId, name: row.name, quantity: row.quantity, lineTotalSatang,

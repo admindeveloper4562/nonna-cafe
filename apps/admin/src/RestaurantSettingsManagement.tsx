@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { AdminRestaurantSettings, AdminSession, PublicMenuItem, RestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
-import { getAdminSettings, patchAdminSettings, transitionRestaurantSettings, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
+import type { AdminRestaurantSettings, AdminSession, PublicMenuItem, QrOrderingSuspension, RestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
+import { getAdminSettings, getQrOrderingSuspension, patchAdminSettings, setQrOrderingSuspension, transitionRestaurantSettings, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
 import { fetchPublicMenu } from "../../../src/client/public-api";
 
 const weekdays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
@@ -10,12 +10,16 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   const [data, setData] = useState<AdminRestaurantSettings | null>(null);
   const [form, setForm] = useState<RestaurantSettings>(emptySettings());
   const [publishedMenuItems, setPublishedMenuItems] = useState<PublicMenuItem[]>([]);
+  const [qrSuspension, setQrSuspension] = useState<QrOrderingSuspension | null>(null);
   const [menuLoading, setMenuLoading] = useState(owner);
   const [menuError, setMenuError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [qrBusy, setQrBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [qrError, setQrError] = useState("");
+  const [qrNotice, setQrNotice] = useState("");
 
   async function reload() {
     setLoading(true); setError("");
@@ -30,6 +34,13 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
     if (active) { setData(result); setForm(result.latest?.settings ?? result.current?.settings ?? emptySettings()); setLoading(false); }
   }).catch(() => { if (active) { setError("โหลดการตั้งค่าไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); setLoading(false); } });
   return () => { active = false; }; }, []);
+
+  useEffect(() => {
+    let active = true;
+    void getQrOrderingSuspension().then((result) => { if (active) setQrSuspension(result); })
+      .catch(() => { if (active) setQrError("โหลดสถานะการหยุด QR ไม่ได้ กรุณาโหลดใหม่ก่อนเปลี่ยนสถานะ"); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!owner) return;
@@ -73,12 +84,40 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
     } catch { setError("เปลี่ยนสถานะไม่ได้ ตรวจ revision และข้อกำหนดช่องทางแจ้งเตือน"); }
     finally { setBusy(false); }
   }
+  async function toggleQrSuspension() {
+    if (!qrSuspension || qrBusy) return;
+    const suspended = !qrSuspension.suspended;
+    const confirmation = suspended
+      ? "หยุดการสั่งผ่าน QR สำหรับแขกทุกโต๊ะตอนนี้หรือไม่? การเข้าสู่ระบบ QR และคำขอของแขกจะถูกปิดไว้จนกว่าจะเปิดกลับ"
+      : "เปิดการสั่งผ่าน QR สำหรับแขกทุกโต๊ะอีกครั้งหรือไม่?";
+    if (!window.confirm(confirmation)) return;
+    setQrBusy(true); setQrError(""); setQrNotice("");
+    try {
+      setQrSuspension(await setQrOrderingSuspension(suspended, qrSuspension.revision, session.csrfToken));
+      setQrNotice(suspended ? "หยุดการสั่งผ่าน QR สำหรับแขกแล้ว" : "เปิดการสั่งผ่าน QR สำหรับแขกแล้ว");
+    } catch {
+      setQrError("เปลี่ยนสถานะไม่ได้ สถานะอาจเปลี่ยนจากบัญชีอื่น กรุณาโหลดหน้าใหม่");
+    } finally { setQrBusy(false); }
+  }
 
   return <section className="admin-view admin-business-settings">
     <header className="admin-page-heading"><p className="admin-kicker">ตั้งค่าธุรกิจ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p><h1>ข้อมูลร้านและนโยบาย</h1><p>{owner ? "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ใช้กับสภาพแวดล้อมพัฒนาในเครื่องเท่านั้น" : "ผู้จัดการแก้ไขข้อมูลติดต่อ เวลาเปิดบริการ และภาษาที่ใช้ได้ การเปลี่ยนแปลงจะรอเจ้าของตรวจทานก่อนเผยแพร่"}</p></header>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !data ? <p className="admin-inline-loading" role="status">กำลังโหลด revision…</p> : <>
       <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">ข้อมูลสังเคราะห์ · local only</span>{data.redacted && <span>ซ่อนข้อมูลระดับเจ้าของ</span>}</div>
+      <section className="admin-configuration-panel" aria-labelledby="qr-ordering-suspension-heading">
+        <div className="admin-configuration-panel__heading"><div><p className="admin-kicker">ควบคุมฉุกเฉิน</p><h2 id="qr-ordering-suspension-heading">การสั่งผ่าน QR สำหรับแขก</h2></div>
+          {qrSuspension && <span className={`admin-synthetic-tag${qrSuspension.suspended ? " is-suspended" : ""}`}>{qrSuspension.suspended ? "หยุดอยู่" : "เปิดอยู่"} · revision {qrSuspension.revision}</span>}
+        </div>
+        <p>การหยุดนี้บล็อกการเข้าใช้ QR และคำสั่งหรือคำขอบริการจากแขกทุกโต๊ะ การหยุดไม่ลบเซสชัน ไม่เปลี่ยนสถานะโต๊ะ และไม่หยุดงานของพนักงาน</p>
+        {qrError && <p className="admin-alert" role="alert">{qrError}</p>}{qrNotice && <p className="admin-success" role="status">{qrNotice}</p>}
+        {qrSuspension ? session.capabilities.includes("settings:write") || session.capabilities.includes("*")
+          ? <div className="admin-form-actions"><button className={qrSuspension.suspended ? "admin-primary-button" : "admin-secondary-button"} type="button" disabled={qrBusy} onClick={() => void toggleQrSuspension()}>
+              {qrBusy ? "กำลังบันทึก…" : qrSuspension.suspended ? "เปิด QR สำหรับแขกอีกครั้ง" : "หยุด QR สำหรับแขกฉุกเฉิน"}
+            </button></div>
+          : <p className="admin-form-warning">บัญชีนี้ดูสถานะได้ แต่ไม่มีสิทธิ์เปลี่ยนการตั้งค่าฉุกเฉิน</p>
+          : <p className="admin-inline-loading" role="status">กำลังโหลดสถานะ QR…</p>}
+      </section>
       {owner && <p className={`admin-configuration-status status-${paymentPolicyStatus(data)}`}>สถานะวิธีชำระจาก revision บันทึกไว้: {paymentPolicyStatus(data) === "missing" ? "ยังไม่ได้กำหนด" : paymentPolicyStatus(data) === "approved" ? "อนุมัติใน local" : "บันทึกเป็นร่าง"}</p>}
       <form className="admin-settings-form" onSubmit={(event) => void save(event)}>
         <fieldset><legend>ชื่อและการติดต่อ</legend><div className="admin-form-grid">

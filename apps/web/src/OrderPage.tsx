@@ -195,7 +195,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     } catch (reason) {
       if (reason instanceof GuestOrderError && reason.status === 409) {
         pendingChangeKey.current = null;
-        setError(thai ? "รายการหรือสถานะการเตรียมเปลี่ยนแล้ว กำลังโหลดรายการล่าสุด" : "The order or preparation status changed. Loading the latest order.");
+        setError(thai ? "รายการอาจเปลี่ยนแล้ว กำลังโหลดรายการล่าสุด" : "The order details changed. Loading the latest order.");
         await refreshOrders();
       } else setError(reason instanceof GuestOrderError && reason.status === 404
         ? (thai ? "เซสชันโต๊ะสิ้นสุดแล้ว โปรดติดต่อพนักงาน" : "This table session has ended. Please ask a staff member for help.")
@@ -216,7 +216,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
     } catch (reason) {
       if (reason instanceof GuestOrderError && reason.status === 409) {
         pendingChangeKey.current = null;
-        setError(thai ? "รายการหรือสถานะการเตรียมเปลี่ยนแล้ว กำลังโหลดรายการล่าสุด" : "The order or preparation status changed. Loading the latest order.");
+        setError(thai ? "รายการอาจเปลี่ยนแล้ว กำลังโหลดรายการล่าสุด" : "The order details changed. Loading the latest order.");
         await refreshOrders();
       } else setError(reason instanceof GuestOrderError && reason.status === 404
         ? (thai ? "เซสชันโต๊ะสิ้นสุดแล้ว โปรดติดต่อพนักงาน" : "This table session has ended. Please ask a staff member for help.")
@@ -267,7 +267,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
       <section className="guest-order__summary" aria-labelledby="guest-order-summary-title"><h2 id="guest-order-summary-title">{thai ? "รายการร่วมของโต๊ะ" : "Shared table order"}</h2>
         {orders && orders.orders.length > 0 ? <>
           <div className="guest-order__submitted-orders">{orders.orders.map((order, orderIndex) => <article className="guest-order__submitted-order" data-order-id={order.orderId} key={order.orderId}>
-            <header><h3>{thai ? `รายการที่ส่งแล้ว ${orderIndex + 1}` : `Submitted order ${orderIndex + 1}`}</h3><span>{orderStatusLabel(order.status, thai)}</span></header>
+            <header><h3>{thai ? `รายการที่ส่งแล้ว ${orderIndex + 1}` : `Submitted order ${orderIndex + 1}`}</h3></header>
             <ul>{order.items.map((line, index) => <li key={`${order.orderId}-${line.menuItemId}-${index}`}><span>{line.quantity} × {line.name}{line.optionChoices.length ? ` · ${line.optionChoices.map((choice) => choice.name).join(", ")}` : ""}{line.takeaway ? ` · ${thai ? "นำกลับ" : "Takeaway"}` : ""}</span><strong>{formatPrice(line.lineTotalSatang, locale)}</strong></li>)}</ul>
             {order.canChange && <div className="guest-order__submitted-actions">
               <button className="guest-order__secondary" type="button" disabled={busy} onClick={() => beginOrderEdit(order)}>{thai ? "แก้ไขรายการ" : "Edit order"}</button>
@@ -278,7 +278,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
               </div> : <button className="guest-order__danger" type="button" disabled={busy} onClick={() => { setConfirmCancelOrderId(order.orderId); setEditingOrderId(""); setNotice(""); setError(""); }}>{thai ? "ยกเลิกรายการ" : "Cancel order"}</button>}
             </div>}
             {editingOrderId === order.orderId && order.canChange && <div className="guest-order__edit" aria-label={thai ? "แก้ไขรายการที่ส่งแล้ว" : "Edit submitted order"}>
-              <h4>{thai ? "ปรับรายการก่อนเริ่มเตรียม" : "Change items before preparation starts"}</h4>
+              <h4>{thai ? "ปรับรายการที่ส่งแล้ว" : "Change submitted items"}</h4>
               <p>{thai ? "ระบบคำนวณราคาใหม่จากเมนูปัจจุบันเมื่อบันทึก" : "The server recalculates prices from the current menu when you save."}</p>
               {editDraft.map((line, index) => <div className="guest-order__edit-line" key={`${line.itemId}-${index}`}>
                 <div className="guest-order__edit-line-heading"><strong>{line.name}</strong><button className="guest-order__secondary" type="button" disabled={busy || editDraft.length <= 1} aria-label={`${thai ? "นำออก" : "Remove"} ${line.name}`} onClick={() => setEditDraft((current) => current.filter((_, row) => row !== index))}>{thai ? "นำออก" : "Remove"}</button></div>
@@ -379,13 +379,4 @@ function OrderMenuPhoto({ item, locale }: { item: PublicMenuItem; locale: Locale
 
 function formatPrice(satang: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-GB", { style: "currency", currency: "THB", maximumFractionDigits: 2 }).format(satang / 100);
-}
-
-function orderStatusLabel(status: GuestOrderSummary["status"], thai: boolean) {
-  const labels: Record<GuestOrderSummary["status"], [string, string]> = {
-    submitted: ["ส่งแล้ว", "Submitted"], accepted: ["รับรายการแล้ว", "Accepted"], preparing: ["กำลังเตรียม", "Preparing"],
-    partially_ready: ["ทยอยพร้อม", "Partially ready"], ready: ["พร้อมแล้ว", "Ready"], delivered: ["ส่งมอบแล้ว", "Delivered"],
-    rejected: ["ปฏิเสธแล้ว", "Rejected"], cancelled: ["ยกเลิกแล้ว", "Cancelled"], corrected: ["แก้ไขแล้ว", "Corrected"],
-  };
-  return labels[status][thai ? 0 : 1];
 }

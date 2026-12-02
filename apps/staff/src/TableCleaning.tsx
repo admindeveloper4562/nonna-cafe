@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { AdminSession, StaffDiningSessions, StaffTableOperations } from "../../../packages/contracts/src";
-import { closeStaffDiningSession, createWalkInDiningSession, getStaffDiningSessions, getStaffTableOperations, moveStaffDiningSession, updateStaffTableStatus } from "../../../src/client/zone-layout-api";
+import type { AdminSession, StaffDiningSessions, StaffTableOperations, WaitlistEntry } from "../../../packages/contracts/src";
+import { addStaffWaitlist, closeStaffDiningSession, createWalkInDiningSession, getStaffDiningSessions, getStaffTableOperations, getStaffWaitlist, moveStaffDiningSession, seatStaffWaitlistEntry, updateStaffTableStatus, updateStaffWaitlist } from "../../../src/client/zone-layout-api";
 
 function floorPoint(table: StaffTableOperations["tables"][number]) {
   return { x: Math.max(8, Math.min(92, table.layoutX)), y: Math.max(10, Math.min(90, table.layoutY)) };
@@ -17,6 +17,7 @@ function hasFloorCollisions(tables: StaffTableOperations["tables"]) {
 export function TableCleaning({ session }: { session: AdminSession }) {
   const [tables, setTables] = useState<StaffTableOperations["tables"]>([]);
   const [sessions, setSessions] = useState<StaffDiningSessions["sessions"]>([]);
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -36,6 +37,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         getStaffTableOperations(),
         canReadDining ? getStaffDiningSessions() : Promise.resolve({ sessions: [] as StaffDiningSessions["sessions"] }),
       ]);
+      const queue = canReadDining ? await getStaffWaitlist() : { entries: [] as WaitlistEntry[] };
       if (!isMounted.current) return;
       const pending = operations.tables.filter((table) => table.status === "needs_cleaning");
       const previous = previousNeedsCleaning.current;
@@ -44,7 +46,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         setQueueSignal(arrived.length ? `แจ้งเตือนงานใหม่: ${arrived.join(", ")} รอทำความสะอาด` : "");
       }
       previousNeedsCleaning.current = new Set(pending.map((table) => table.id));
-      setTables(operations.tables); setSessions(dining.sessions); setError("");
+      setTables(operations.tables); setSessions(dining.sessions); setWaitlist(queue.entries); setError("");
     }
     catch { if (isMounted.current) setError("โหลดสถานะโต๊ะไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
     finally { if (isMounted.current) setLoading(false); }
@@ -87,6 +89,45 @@ export function TableCleaning({ session }: { session: AdminSession }) {
     finally { setBusyId(""); }
   }
 
+  async function addWaitingParty(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const element = event.currentTarget;
+    const form = new FormData(element);
+    setBusyId("waitlist"); setError(""); setNotice("");
+    try {
+      await addStaffWaitlist({ partySize: Number(form.get("partySize")), preferredZoneId: String(form.get("preferredZoneId") || "") || null }, session.csrfToken);
+      element.reset(); setNotice("เพิ่มผู้รอในคิวตามลำดับเวลาแล้ว"); await load();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "เพิ่มผู้รอไม่ได้"); await load(); }
+    finally { setBusyId(""); }
+  }
+
+  async function updateWaitingParty(event: FormEvent<HTMLFormElement>, entry: WaitlistEntry, status: "waiting" | "called" | "cancelled" | "no_show") {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const priorityExceptionReason = String(form.get("priorityExceptionReason") || "").trim();
+    setBusyId(entry.id); setError(""); setNotice("");
+    try {
+      await updateStaffWaitlist(entry.id, { expectedRevision: entry.revision, status,
+        ...(priorityExceptionReason ? { priorityExceptionReason } : {}) }, session.csrfToken);
+      setNotice(status === "called" ? "เรียกผู้รอตามคิวแล้ว" : status === "cancelled" ? "นำออกจากคิวแล้ว" : status === "no_show" ? "บันทึกว่าไม่อยู่แล้ว" : "ส่งกลับเข้าคิวแล้ว");
+      await load();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "เปลี่ยนสถานะคิวไม่ได้"); await load(); }
+    finally { setBusyId(""); }
+  }
+
+  async function seatWaitingParty(event: FormEvent<HTMLFormElement>, entry: WaitlistEntry) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const priorityExceptionReason = String(form.get("priorityExceptionReason") || "").trim();
+    setBusyId(entry.id); setError(""); setNotice("");
+    try {
+      const result = await seatStaffWaitlistEntry(entry.id, { expectedRevision: entry.revision,
+        tableIds: form.getAll("tableIds").map(String), ...(priorityExceptionReason ? { priorityExceptionReason } : {}) }, session.csrfToken);
+      setNotice(`จัดที่นั่งจากคิวแล้ว · ${result.partySize} คน · ${result.tableCount} โต๊ะ`); await load();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "จัดที่นั่งจากคิวไม่ได้"); await load(); }
+    finally { setBusyId(""); }
+  }
+
   async function moveSession(event: FormEvent<HTMLFormElement>, active: StaffDiningSessions["sessions"][number]) {
     event.preventDefault();
     const element = event.currentTarget;
@@ -113,6 +154,9 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   }
 
   const availableTables = tables.filter((table) => table.status === "available");
+  const preferredZones = Array.from(new Map(tables.map((table) => [table.zoneId, table.zoneName])).entries());
+  const openWaitlist = waitlist.filter((entry) => entry.status === "waiting" || entry.status === "called");
+  const mayOverridePriority = session.user.role === "owner" || session.user.role === "manager";
   const floorZones = useMemo(() => {
     const zones = new Map<string, { zoneId: string; zoneName: string; tables: StaffTableOperations["tables"] }>();
     for (const table of tables) {
@@ -155,6 +199,40 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         </fieldset>
         <button className="staff-button" type="submit" disabled={!availableTables.length || busyId === "session"}>จัดที่นั่งและเปิดเซสชัน</button>
       </form>
+    </section>}
+    {canReadDining && <section className="staff-table-seating" aria-labelledby="waitlist-title">
+      <h2 id="waitlist-title">คิวรอรับโต๊ะ</h2>
+      <p>จัดคิวตามเวลาเข้าคิว ไม่มีการเก็บชื่อหรือเบอร์ติดต่อ โซนที่ต้องการเป็นเพียงความชอบ ไม่รับประกันว่าจะได้โต๊ะในโซนนั้น</p>
+      {canManageDining && <form onSubmit={(event) => void addWaitingParty(event)}>
+        <label>จำนวนผู้รอ<input name="partySize" type="number" min="1" max="100" defaultValue="1" required /></label>
+        <label>โซนที่ต้องการ · ไม่บังคับ<select name="preferredZoneId" defaultValue=""><option value="">ไม่ระบุ</option>{preferredZones.map(([zoneId, zoneName]) => <option value={zoneId} key={zoneId}>{zoneName}</option>)}</select></label>
+        <button className="staff-button" type="submit" disabled={busyId === "waitlist"}>เพิ่มเข้าคิวตามเวลา</button>
+      </form>}
+      {openWaitlist.length ? <ul className="staff-table-list" aria-label="ผู้รอรับโต๊ะเรียงตามเวลา">
+        {openWaitlist.map((entry, index) => {
+          const isFirst = index === 0;
+          return <li key={entry.id}><article className="staff-table-card">
+            <div className="staff-table-card__heading"><div><p className="staff-eyebrow">ลำดับ FIFO {index + 1} · เข้าคิว {new Date(entry.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</p><h3>{entry.partySize} คน</h3>
+              <p>{entry.preferredZoneName ? `ต้องการ ${entry.preferredZoneName} · ตามความพร้อม` : "ไม่ระบุโซน"}</p></div><span className={`staff-state staff-state--${entry.status}`}>{entry.status === "called" ? "เรียกแล้ว" : "กำลังรอ"}</span></div>
+            {canManageDining && <div className="staff-table-card__actions">
+              {entry.status === "waiting" && <form onSubmit={(event) => void updateWaitingParty(event, entry, "called")}>
+                {!isFirst && mayOverridePriority && <label>เหตุผลยกเว้นลำดับ · ต้องระบุ<input name="priorityExceptionReason" maxLength={300} required /></label>}
+                <button className="staff-button" type="submit" disabled={busyId === entry.id || (!isFirst && !mayOverridePriority)}>เรียกคิว</button>
+              </form>}
+              {entry.status === "called" && <form onSubmit={(event) => void updateWaitingParty(event, entry, "waiting")}><button className="staff-button staff-button--quiet" type="submit" disabled={busyId === entry.id}>ส่งกลับไปคิวรอ</button></form>}
+              <form onSubmit={(event) => void updateWaitingParty(event, entry, "cancelled")}><button className="staff-button staff-button--quiet" type="submit" disabled={busyId === entry.id}>นำออกจากคิว</button></form>
+              <form onSubmit={(event) => void updateWaitingParty(event, entry, "no_show")}><button className="staff-button staff-button--quiet" type="submit" disabled={busyId === entry.id}>บันทึกว่าไม่อยู่</button></form>
+              <form onSubmit={(event) => void seatWaitingParty(event, entry)}>
+                {!isFirst && mayOverridePriority && <label>เหตุผลยกเว้นลำดับ · ต้องระบุ<input name="priorityExceptionReason" maxLength={300} required /></label>}
+                <fieldset><legend>เลือกโต๊ะว่าง · เลือกหลายโต๊ะได้เฉพาะคู่ที่ตั้งค่าไว้</legend>
+                  {availableTables.length ? availableTables.map((table) => <label key={table.id}><input type="checkbox" name="tableIds" value={table.id} />{table.displayId} · {table.capacity} ที่นั่ง · {table.zoneName}</label>) : <span>ไม่มีโต๊ะว่างในข้อมูลตัวอย่าง</span>}
+                </fieldset>
+                <button className="staff-button" type="submit" disabled={!availableTables.length || busyId === entry.id || (!isFirst && !mayOverridePriority)}>จัดโต๊ะและนำออกจากคิว</button>
+              </form>
+            </div>}
+          </article></li>;
+        })}
+      </ul> : <p className="staff-empty">ไม่มีผู้รอรับโต๊ะ</p>}
     </section>}
     {canManageDining && <section className="staff-active-sessions" aria-labelledby="active-session-title">
       <h2 id="active-session-title">เซสชันที่กำลังให้บริการ</h2>

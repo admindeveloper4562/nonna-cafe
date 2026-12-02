@@ -1,4 +1,4 @@
-import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, PublicRestaurantSettingsSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type PublicRestaurantSettings, type RestaurantSettings } from "../../packages/contracts/src";
+import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, PublicRestaurantSettingsSchema, QrOrderingSuspensionInputSchema, QrOrderingSuspensionSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type PublicRestaurantSettings, type QrOrderingSuspension, type RestaurantSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getPublicRestaurantSettings(locale: PublicRestaurantSettings["locale"]): Promise<PublicRestaurantSettings> {
@@ -11,6 +11,17 @@ export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSetti
 
 export async function getAdminSettings(): Promise<AdminRestaurantSettings> {
   return request("/api/v1/admin/settings", AdminRestaurantSettingsSchema);
+}
+
+export async function getQrOrderingSuspension(): Promise<QrOrderingSuspension> {
+  return request("/api/v1/admin/qr-ordering-suspension", QrOrderingSuspensionSchema);
+}
+
+export async function setQrOrderingSuspension(suspended: boolean, expectedRevision: number, csrf: string): Promise<QrOrderingSuspension> {
+  const payload = QrOrderingSuspensionInputSchema.parse({ suspended, expectedRevision });
+  return request("/api/v1/admin/qr-ordering-suspension", QrOrderingSuspensionSchema, {
+    method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
 }
 
 export async function patchAdminSettings(expectedRevision: number, settings: Partial<RestaurantSettings>, csrf: string) {

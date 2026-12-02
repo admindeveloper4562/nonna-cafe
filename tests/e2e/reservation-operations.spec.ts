@@ -547,3 +547,88 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   await expect(page.locator(".staff-detail")).toBeVisible();
   await expect(page.locator(".staff-detail").getByRole("heading", { name: reopenedReceipt.reference })).toBeVisible();
 });
+
+test("waitlist preserves submission order, requires manager exceptions and seats atomically", async ({ page }) => {
+  await page.goto("/staff/");
+  const manager = await login(page, "dev-manager");
+  expect(manager.status).toBe(201);
+  const prefix = `W${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const zone = await apiMutation(page, "/api/v1/admin/zones", "POST", {
+    prefix, nameTh: "โซนคิวจำลอง", nameEn: "Synthetic waitlist zone", capacity: 8,
+  }, manager.body.csrfToken!);
+  expect(zone.status).toBe(201);
+  const zoneId = (zone.body as { id: string }).id;
+  const firstTable = await apiMutation(page, `/api/v1/admin/zones/${zoneId}/tables`, "POST", {
+    tableNumber: 1, capacity: 4, layoutX: 40, layoutY: 40,
+  }, manager.body.csrfToken!);
+  const secondTable = await apiMutation(page, `/api/v1/admin/zones/${zoneId}/tables`, "POST", {
+    tableNumber: 2, capacity: 4, layoutX: 60, layoutY: 40,
+  }, manager.body.csrfToken!);
+  expect(firstTable.status).toBe(201);
+  expect(secondTable.status).toBe(201);
+
+  const staff = await login(page, "dev-staff");
+  expect(staff.status).toBe(201);
+  const contactRejected = await apiMutation(page, "/api/v1/staff/waitlist", "POST", {
+    partySize: 2, preferredZoneId: zoneId, phone: "+66800000000",
+  }, staff.body.csrfToken!);
+  expect(contactRejected.status).toBe(422);
+  const first = await apiMutation(page, "/api/v1/staff/waitlist", "POST", {
+    partySize: 2, preferredZoneId: zoneId,
+  }, staff.body.csrfToken!);
+  const second = await apiMutation(page, "/api/v1/staff/waitlist", "POST", {
+    partySize: 3, preferredZoneId: null,
+  }, staff.body.csrfToken!);
+  expect(first.status).toBe(201);
+  expect(second.status).toBe(201);
+  const firstId = (first.body as { id: string }).id;
+  const secondId = (second.body as { id: string }).id;
+  const queue = await page.evaluate(async () => await (await fetch("/api/v1/staff/waitlist")).json() as {
+    entries: Array<{ id: string; partySize: number; preferredZoneId: string | null; status: string }>;
+  });
+  const openEntries = queue.entries.filter((entry) => entry.status === "waiting" || entry.status === "called");
+  expect(openEntries.map((entry) => entry.id)).toEqual([firstId, secondId]);
+  expect(openEntries[0]).toMatchObject({ partySize: 2, preferredZoneId: zoneId });
+  expect(JSON.stringify(openEntries)).not.toMatch(/phone|contactValue|guestName/i);
+
+  const deniedCall = await apiMutation(page, `/api/v1/staff/waitlist/${secondId}/status`, "PATCH", {
+    expectedRevision: 1, status: "called",
+  }, staff.body.csrfToken!);
+  expect(deniedCall.status).toBe(403);
+  const managerForCall = await login(page, "dev-manager");
+  const missingReason = await apiMutation(page, `/api/v1/staff/waitlist/${secondId}/status`, "PATCH", {
+    expectedRevision: 1, status: "called",
+  }, managerForCall.body.csrfToken!);
+  expect(missingReason.status).toBe(422);
+  const authorizedCall = await apiMutation(page, `/api/v1/staff/waitlist/${secondId}/status`, "PATCH", {
+    expectedRevision: 1, status: "called", priorityExceptionReason: "Synthetic test priority exception",
+  }, managerForCall.body.csrfToken!);
+  expect(authorizedCall).toMatchObject({ status: 200, body: { status: "called", revision: 2 } });
+
+  const staffForSeat = await login(page, "dev-staff");
+  const staffCannotSeatOutOfOrder = await apiMutation(page, `/api/v1/staff/waitlist/${secondId}/seat`, "POST", {
+    expectedRevision: 2, tableIds: [(firstTable.body as { id: string }).id],
+  }, staffForSeat.body.csrfToken!);
+  expect(staffCannotSeatOutOfOrder.status).toBe(403);
+  const managerForSeat = await login(page, "dev-manager");
+  const seatedSecond = await apiMutation(page, `/api/v1/staff/waitlist/${secondId}/seat`, "POST", {
+    expectedRevision: 2, tableIds: [(secondTable.body as { id: string }).id], priorityExceptionReason: "Synthetic test priority exception",
+  }, managerForSeat.body.csrfToken!);
+  expect(seatedSecond).toMatchObject({ status: 201, body: { waitlistId: secondId, revision: 3, status: "seated", partySize: 3 } });
+  const staffForFirstSeat = await login(page, "dev-staff");
+  const seatedFirst = await apiMutation(page, `/api/v1/staff/waitlist/${firstId}/seat`, "POST", {
+    expectedRevision: 1, tableIds: [(firstTable.body as { id: string }).id],
+  }, staffForFirstSeat.body.csrfToken!);
+  expect(seatedFirst).toMatchObject({ status: 201, body: { waitlistId: firstId, revision: 2, status: "seated", partySize: 2 } });
+
+  const sessions = await page.evaluate(async () => await (await fetch("/api/v1/staff/dining-sessions")).json() as {
+    sessions: Array<{ id: string; partySize: number; tables: Array<{ displayId: string }> }>;
+  });
+  const seatedSessionIds = [seatedFirst, seatedSecond].map((result) => (result.body as { diningSessionId: string }).diningSessionId);
+  expect(sessions.sessions.filter((session) => seatedSessionIds.includes(session.id)).map((session) => session.partySize).sort()).toEqual([2, 3]);
+  const staffForClose = await login(page, "dev-staff");
+  for (const sessionId of seatedSessionIds) {
+    const closed = await apiMutation(page, `/api/v1/staff/dining-sessions/${sessionId}/close`, "POST", { expectedRevision: 1 }, staffForClose.body.csrfToken!);
+    expect(closed.status).toBe(200);
+  }
+});

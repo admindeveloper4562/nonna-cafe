@@ -17,8 +17,15 @@ import {
   WalkInDiningSessionInputSchema,
   ZoneCreateInputSchema,
   ZoneEditInputSchema,
+  WaitlistCreateInputSchema,
+  WaitlistEntrySchema,
+  WaitlistListSchema,
+  WaitlistMutationResultSchema,
+  WaitlistSeatInputSchema,
+  WaitlistSeatResultSchema,
+  WaitlistTransitionInputSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const zoneLayoutApi = new Hono<RequestEnvironment>();
@@ -48,11 +55,125 @@ zoneLayoutApi.get("/staff/dining-sessions", async (context) => {
   return context.json(parsed.data);
 });
 
+zoneLayoutApi.get("/staff/waitlist", async (context) => {
+  const access = await authorize(context, "dining:read");
+  if (access instanceof Response) return access;
+  const rows = await access.db.prepare(`SELECT entry.id, entry.party_size AS partySize,
+      entry.preferred_zone_id AS preferredZoneId, zone.name_th AS preferredZoneName,
+      entry.status, entry.revision, entry.seated_session_id AS seatedSessionId,
+      entry.created_at AS createdAt, entry.updated_at AS updatedAt
+    FROM waitlist_entries entry LEFT JOIN zones zone ON zone.id = entry.preferred_zone_id
+    WHERE entry.is_synthetic = 1
+    ORDER BY entry.created_at, entry.rowid LIMIT 500`)
+    .all<WaitlistRow>();
+  context.header("Cache-Control", "no-store");
+  return context.json(WaitlistListSchema.parse({ entries: rows.results.map((row) => ({ ...row, synthetic: true })), synthetic: true }));
+});
+
+zoneLayoutApi.post("/staff/waitlist", async (context) => {
+  const access = await authorize(context, "dining:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, WaitlistCreateInputSchema);
+  if (input instanceof Response) return input;
+  if (input.preferredZoneId && !await access.db.prepare("SELECT 1 FROM zones WHERE id = ? AND is_synthetic = 1 AND active = 1")
+    .bind(input.preferredZoneId).first()) return apiFailure(context, "INVALID_REQUEST", "Choose an active synthetic zone preference.", 422);
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`INSERT INTO waitlist_entries
+        (id, party_size, preferred_zone_id, status, revision, seated_session_id, created_by, is_synthetic, created_at, updated_at)
+        VALUES (?, ?, ?, 'waiting', 1, NULL, ?, 1, ?, ?)`)
+        .bind(id, input.partySize, input.preferredZoneId, access.actor.user.id, now, now),
+      access.db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'waitlist.created', 'waitlist_entry', id, ?, ?, ? FROM waitlist_entries
+        WHERE id = ? AND status = 'waiting' AND revision = 1 AND is_synthetic = 1`)
+        .bind(crypto.randomUUID(), access.actor.user.id, context.get("requestId"), now,
+          JSON.stringify({ partySize: input.partySize, preferredZoneId: input.preferredZoneId, revision: 1 }), id),
+    ]);
+    if (results.some((result) => result.meta.changes !== 1)) return apiFailure(context, "CONFLICT", "The waiting party could not be added.", 409);
+  } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "The waiting list could not be saved.", 503); }
+  const entry = await getWaitlistEntry(access.db, id);
+  if (!entry) return apiFailure(context, "SERVICE_UNAVAILABLE", "The waiting party could not be confirmed.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(WaitlistEntrySchema.parse({ ...entry, synthetic: true }), 201);
+});
+
+zoneLayoutApi.patch("/staff/waitlist/:id/status", async (context) => {
+  const access = await authorize(context, "dining:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, WaitlistTransitionInputSchema);
+  if (input instanceof Response) return input;
+  const id = context.req.param("id");
+  const current = await access.db.prepare(`SELECT id, status, revision, seated_session_id AS seatedSessionId
+    FROM waitlist_entries WHERE id = ? AND is_synthetic = 1`).bind(id)
+    .first<Pick<WaitlistRow, "id" | "status" | "revision" | "seatedSessionId">>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The waiting party was not found.", 404);
+  if (current.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "The waiting list changed. Reload before updating it.", 409);
+  if (input.status === current.status) return context.json(WaitlistMutationResultSchema.parse({
+    id, status: current.status, revision: current.revision, diningSessionId: current.seatedSessionId,
+  }));
+  const allowed = current.status === "waiting" ? ["called", "cancelled", "no_show"]
+    : current.status === "called" ? ["waiting", "cancelled", "no_show"] : [];
+  if (!allowed.includes(input.status)) return apiFailure(context, "INVALID_TRANSITION", "That waiting list update is not allowed.", 422);
+  const firstInQueue = input.status === "called" ? await oldestOpenWaitlistEntry(access.db) : null;
+  const priorityException = Boolean(firstInQueue && firstInQueue.id !== id);
+  if (priorityException && !canOverrideWaitlistPriority(access.actor)) return apiFailure(context, "FORBIDDEN", "Only an owner or manager can make a priority exception.", 403);
+  if (priorityException && !input.priorityExceptionReason) return apiFailure(context, "INVALID_REQUEST", "Record a reason for this priority exception.", 422);
+  if (!priorityException && input.priorityExceptionReason) return apiFailure(context, "INVALID_REQUEST", "A reason is only used for an out-of-order exception.", 422);
+  const now = new Date().toISOString();
+  const revision = current.revision + 1;
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`UPDATE waitlist_entries SET status = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND is_synthetic = 1 AND revision = ? AND status = ?`)
+        .bind(input.status, now, id, input.expectedRevision, current.status),
+      access.db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'waitlist_entry', id, ?, ?, ? FROM waitlist_entries
+        WHERE id = ? AND is_synthetic = 1 AND status = ? AND revision = ?`)
+        .bind(crypto.randomUUID(), access.actor.user.id, `waitlist.${input.status}`, context.get("requestId"), now,
+          JSON.stringify({ priorStatus: current.status, status: input.status, revision,
+            priorityException, reason: priorityException ? input.priorityExceptionReason : null }), id, input.status, revision),
+    ]);
+    if (results.some((result) => result.meta.changes !== 1)) return apiFailure(context, "CONFLICT", "The waiting list changed. Reload before updating it.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "The waiting party status could not be saved.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json(WaitlistMutationResultSchema.parse({ id, status: input.status, revision, diningSessionId: null }));
+});
+
+zoneLayoutApi.post("/staff/waitlist/:id/seat", async (context) => {
+  const access = await authorize(context, "dining:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, WaitlistSeatInputSchema);
+  if (input instanceof Response) return input;
+  const id = context.req.param("id");
+  const entry = await access.db.prepare(`SELECT id, party_size AS partySize, status, revision
+    FROM waitlist_entries WHERE id = ? AND is_synthetic = 1`).bind(id).first<WaitlistRow>();
+  if (!entry) return apiFailure(context, "NOT_FOUND", "The waiting party was not found.", 404);
+  if (entry.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "The waiting list changed. Reload before seating this party.", 409);
+  if (entry.status !== "waiting" && entry.status !== "called") return apiFailure(context, "CONFLICT", "Only a waiting or called party can be seated.", 409);
+  const firstInQueue = await oldestOpenWaitlistEntry(access.db);
+  const priorityException = Boolean(firstInQueue && firstInQueue.id !== id);
+  if (priorityException && !canOverrideWaitlistPriority(access.actor)) return apiFailure(context, "FORBIDDEN", "Only an owner or manager can make a priority exception.", 403);
+  if (priorityException && !input.priorityExceptionReason) return apiFailure(context, "INVALID_REQUEST", "Record a reason for this priority exception.", 422);
+  if (!priorityException && input.priorityExceptionReason) return apiFailure(context, "INVALID_REQUEST", "A reason is only used for an out-of-order exception.", 422);
+  return openDiningSession(context, access, { partySize: entry.partySize, tableIds: input.tableIds },
+    { ...entry, priorityExceptionReason: priorityException ? input.priorityExceptionReason : undefined });
+});
+
 zoneLayoutApi.post("/staff/dining-sessions", async (context) => {
   const access = await authorize(context, "dining:write", true);
   if (access instanceof Response) return access;
   const input = await parseBody(context, WalkInDiningSessionInputSchema);
   if (input instanceof Response) return input;
+  return openDiningSession(context, access, input);
+});
+
+async function openDiningSession(context: RequestContext, access: ZoneAccess, input: { partySize: number; tableIds: string[] },
+  waitlist?: Pick<WaitlistRow, "id" | "status" | "revision"> & { priorityExceptionReason?: string }) {
   const placeholders = input.tableIds.map(() => "?").join(",");
   const selected = await access.db.prepare(`SELECT table_row.id, table_row.zone_id AS zoneId, table_row.capacity,
       table_row.operational_status AS status, table_row.revision, zones.active AS zoneActive
@@ -77,29 +198,57 @@ zoneLayoutApi.post("/staff/dining-sessions", async (context) => {
   const sessionId = crypto.randomUUID();
   const operationId = crypto.randomUUID();
   const now = new Date().toISOString();
-  const statements = [
-    access.db.prepare(`INSERT INTO dining_sessions (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
-      VALUES (?, 'active', ?, 1, 1, ?, ?, ?)`).bind(sessionId, input.partySize, access.actor.user.id, now, operationId),
-    audit(access.db, access.actor.user.id, context.get("requestId"), "dining_session.opened", sessionId, now, { partySize: input.partySize, tableCount: selected.results.length }),
-  ];
+  const statements: D1PreparedStatement[] = [];
+  if (waitlist) {
+    statements.push(access.db.prepare(`UPDATE waitlist_entries SET status = 'seated', seated_session_id = ?, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND is_synthetic = 1 AND status IN ('waiting', 'called') AND revision = ?`)
+      .bind(sessionId, now, waitlist.id, waitlist.revision));
+    statements.push(access.db.prepare(`INSERT INTO dining_sessions (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
+      SELECT ?, 'active', ?, 1, 1, ?, ?, ? WHERE EXISTS (SELECT 1 FROM waitlist_entries
+        WHERE id = ? AND is_synthetic = 1 AND status = 'seated' AND revision = ? AND seated_session_id = ?)`)
+      .bind(sessionId, input.partySize, access.actor.user.id, now, operationId, waitlist.id, waitlist.revision + 1, sessionId));
+    statements.push(access.db.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'waitlist.seated', 'waitlist_entry', id, ?, ?, ? FROM waitlist_entries
+      WHERE id = ? AND status = 'seated' AND revision = ? AND seated_session_id = ?`)
+      .bind(crypto.randomUUID(), access.actor.user.id, context.get("requestId"), now,
+        JSON.stringify({ priorStatus: waitlist.status, status: "seated", revision: waitlist.revision + 1,
+          diningSessionId: sessionId, priorityException: Boolean(waitlist.priorityExceptionReason), reason: waitlist.priorityExceptionReason ?? null }),
+        waitlist.id, waitlist.revision + 1, sessionId));
+  } else {
+    statements.push(access.db.prepare(`INSERT INTO dining_sessions (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
+      VALUES (?, 'active', ?, 1, 1, ?, ?, ?)`).bind(sessionId, input.partySize, access.actor.user.id, now, operationId));
+  }
+  statements.push(access.db.prepare(`INSERT INTO audit_events
+    (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    VALUES (?, ?, 'dining_session.opened', 'dining_session', ?, ?, ?, ?)`)
+    .bind(crypto.randomUUID(), access.actor.user.id, sessionId, context.get("requestId"), now,
+      JSON.stringify({ partySize: input.partySize, tableCount: selected.results.length, ...(waitlist ? { waitlistId: waitlist.id } : {}) })));
   for (const table of selected.results) {
-    statements.push(
-      access.db.prepare(`INSERT INTO table_allocations (id, session_id, table_id, table_revision, allocated_by, allocated_at, is_synthetic, operation_id)
-        VALUES (?, ?, ?, ?, ?, ?, 1, ?)`).bind(crypto.randomUUID(), sessionId, table.id, table.revision, access.actor.user.id, now, operationId),
-      access.db.prepare(`UPDATE dining_tables SET operational_status = 'occupied', revision = revision + 1, updated_at = ?
-        WHERE id = ? AND is_synthetic = 1 AND operational_status = 'available' AND revision = ?`).bind(now, table.id, table.revision),
-      audit(access.db, access.actor.user.id, context.get("requestId"), "dining_session.table_allocated", table.id, now, { sessionId, revision: table.revision + 1 }),
-    );
+    statements.push(access.db.prepare(`INSERT INTO table_allocations (id, session_id, table_id, table_revision, allocated_by, allocated_at, is_synthetic, operation_id)
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?)`).bind(crypto.randomUUID(), sessionId, table.id, table.revision, access.actor.user.id, now, operationId));
+    statements.push(access.db.prepare(`UPDATE dining_tables SET operational_status = 'occupied', revision = revision + 1, updated_at = ?
+      WHERE id = ? AND is_synthetic = 1 AND operational_status = 'available' AND revision = ?`).bind(now, table.id, table.revision));
+    statements.push(access.db.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      VALUES (?, ?, 'dining_session.table_allocated', 'dining_table', ?, ?, ?, ?)`)
+      .bind(crypto.randomUUID(), access.actor.user.id, table.id, context.get("requestId"), now,
+        JSON.stringify({ sessionId, revision: table.revision + 1 })));
   }
   try {
-    await access.db.batch(statements);
+    const results = await access.db.batch(statements);
+    if (results.some((result) => result.meta.changes !== 1)) return apiFailure(context, "CONFLICT", "The table allocation or waiting list changed. Reload and try again.", 409);
   } catch {
     return apiFailure(context, "CONFLICT", "The table allocation changed. Reload the floor plan and try again.", 409);
   }
   context.header("Cache-Control", "no-store");
+  if (waitlist) return context.json(WaitlistSeatResultSchema.parse({
+    waitlistId: waitlist.id, revision: waitlist.revision + 1, status: "seated", diningSessionId: sessionId,
+    partySize: input.partySize, tableCount: selected.results.length, synthetic: true,
+  }), 201);
   const created = DiningSessionCreateResultSchema.parse({ id: sessionId, partySize: input.partySize, openedAt: now, revision: 1, tableCount: selected.results.length });
   return context.json(created, 201);
-});
+}
 
 zoneLayoutApi.post("/staff/dining-sessions/:id/move", async (context) => {
   const access = await authorize(context, "dining:write", true);
@@ -515,7 +664,31 @@ function randomLocator() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function getWaitlistEntry(db: D1Database, id: string) {
+  return db.prepare(`SELECT entry.id, entry.party_size AS partySize,
+      entry.preferred_zone_id AS preferredZoneId, zone.name_th AS preferredZoneName,
+      entry.status, entry.revision, entry.seated_session_id AS seatedSessionId,
+      entry.created_at AS createdAt, entry.updated_at AS updatedAt
+    FROM waitlist_entries entry LEFT JOIN zones zone ON zone.id = entry.preferred_zone_id
+    WHERE entry.id = ? AND entry.is_synthetic = 1 LIMIT 1`).bind(id).first<WaitlistRow>();
+}
+
+async function oldestOpenWaitlistEntry(db: D1Database) {
+  return db.prepare(`SELECT id, status FROM waitlist_entries WHERE is_synthetic = 1 AND status IN ('waiting', 'called')
+    ORDER BY created_at, rowid LIMIT 1`).first<{ id: string; status: "waiting" | "called" }>();
+}
+
+function canOverrideWaitlistPriority(actor: Actor) {
+  return actor.user.role === "owner" || actor.user.role === "manager";
+}
+
 type ZoneRow = { id: string; prefix: string; nameTh: string; nameEn: string; capacity: number; active: number; revision: number; synthetic: number };
+type ZoneAccess = { db: D1Database; actor: Actor };
+type WaitlistRow = {
+  id: string; partySize: number; preferredZoneId: string | null; preferredZoneName: string | null;
+  status: "waiting" | "called" | "seated" | "cancelled" | "no_show"; revision: number;
+  seatedSessionId: string | null; createdAt: string; updatedAt: string;
+};
 type TableRow = { id: string; zoneId: string; tableNumber: number; displayId: string; capacity: number; layoutX: number; layoutY: number; qrLocator: string; status: "available" | "reserved" | "occupied" | "paying" | "paid" | "needs_cleaning" | "cleaning" | "unavailable"; revision: number; synthetic: number | boolean };
 type CompatibilityRow = { id: string; firstTableId: string; secondTableId: string; active: number; revision: number; synthetic: number };
 type SessionRow = { id: string; partySize: number; openedAt: string; revision: number };

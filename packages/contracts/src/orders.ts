@@ -82,7 +82,6 @@ export const GuestCurrentOrdersSchema = z.object({
   orders: z.array(z.object({
     orderId: z.string().uuid(),
     revision: z.number().int().positive(),
-    status: z.enum(["submitted", "accepted", "preparing", "partially_ready", "ready", "delivered", "rejected", "cancelled", "corrected"]),
     canChange: z.boolean(),
     createdAt: z.string().datetime(),
     items: z.array(z.object({

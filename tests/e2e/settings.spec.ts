@@ -16,6 +16,23 @@ async function mutate(page: Page, path: string, body: unknown, csrf: string) {
   }, { url: path, payload: body, token: csrf });
 }
 
+async function qrSuspension(page: Page) {
+  return page.evaluate(async () => {
+    const response = await fetch("/api/v1/admin/qr-ordering-suspension");
+    return { status: response.status, body: await response.json() as { suspended: boolean; revision: number } };
+  });
+}
+
+async function setQrSuspension(page: Page, suspended: boolean, expectedRevision: number, csrf: string) {
+  return page.evaluate(async ({ nextState, revision, token }) => {
+    const response = await fetch("/api/v1/admin/qr-ordering-suspension", {
+      method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+      body: JSON.stringify({ suspended: nextState, expectedRevision: revision }),
+    });
+    return { status: response.status, body: await response.json() as { suspended?: boolean; revision?: number } };
+  }, { nextState: suspended, revision: expectedRevision, token: csrf });
+}
+
 function emptySettings() {
   return {
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
@@ -414,4 +431,108 @@ test("payment settings are owner-reviewed, validated, and excluded from public a
     settings: { ...persisted.admin.latest.settings, paymentPolicy: { ...persisted.admin.latest.settings.paymentPolicy, officialQrMediaAssetId: "unapproved-media-id" } },
   }, owner.body.csrfToken!);
   expect(invalidQr.status).toBe(422);
+});
+
+test("authorized emergency QR suspension blocks guest actions without changing sessions, occupancy, or staff operations", async ({ page }) => {
+  await page.goto("/");
+  const initialManager = await login(page, "dev-manager");
+  expect(initialManager.status).toBe(201);
+  const original = await qrSuspension(page);
+  expect(original.status).toBe(200);
+  let current = original.body;
+
+  try {
+    if (current.suspended) {
+      const resumed = await setQrSuspension(page, false, current.revision, initialManager.body.csrfToken!);
+      expect(resumed.status).toBe(200);
+      current = { suspended: false, revision: resumed.body.revision! };
+    }
+
+    const staff = await login(page, "dev-staff");
+    expect(staff.status).toBe(201);
+    expect((await qrSuspension(page)).status).toBe(403);
+    expect((await setQrSuspension(page, true, current.revision, staff.body.csrfToken!)).status).toBe(403);
+    const manager = await login(page, "dev-manager");
+    expect(manager.status).toBe(201);
+    expect((await setQrSuspension(page, true, current.revision, "invalid-csrf-token")).status).toBe(403);
+
+    const prefix = `E${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const setup = await page.evaluate(async ({ csrf, prefix }) => {
+      const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
+      const zoneResponse = await fetch("/api/v1/admin/zones", { method: "POST", headers, body: JSON.stringify({ prefix, nameTh: "โซน QR ฉุกเฉิน", nameEn: "Emergency QR zone", capacity: 8 }) });
+      const zone = await zoneResponse.json() as { id?: string };
+      if (!zone.id || !zoneResponse.ok) return { status: zoneResponse.status, zoneId: "", tableId: "", secondTableId: "", locator: "", sessionId: "" };
+      const createTable = async (tableNumber: number) => {
+        const response = await fetch(`/api/v1/admin/zones/${zone.id}/tables`, { method: "POST", headers,
+          body: JSON.stringify({ tableNumber, capacity: 4, layoutX: 20 + tableNumber * 10, layoutY: 50 }) });
+        return await response.json() as { id?: string; qrLocator?: string };
+      };
+      const first = await createTable(1);
+      const second = await createTable(2);
+      if (!first.id || !first.qrLocator || !second.id) return { status: 500, zoneId: zone.id, tableId: "", secondTableId: "", locator: "", sessionId: "" };
+      const opened = await fetch("/api/v1/staff/dining-sessions", { method: "POST", headers,
+        body: JSON.stringify({ partySize: 2, tableIds: [first.id] }) });
+      const session = await opened.json() as { id?: string };
+      return { status: opened.status, zoneId: zone.id, tableId: first.id, secondTableId: second.id, locator: first.qrLocator, sessionId: session.id ?? "" };
+    }, { csrf: manager.body.csrfToken!, prefix });
+    expect(setup.status).toBe(201);
+    const resolved = await page.evaluate(async (locator) => {
+      const response = await fetch(`/api/v1/public/tables/${locator}/resolve`, { method: "POST" });
+      return response.status;
+    }, setup.locator);
+    expect(resolved).toBe(200);
+    expect((await page.evaluate(async () => (await fetch("/api/v1/public/dining/current")).status))).toBe(200);
+
+    const suspended = await setQrSuspension(page, true, current.revision, manager.body.csrfToken!);
+    expect(suspended).toMatchObject({ status: 200, body: { suspended: true, revision: current.revision + 1 } });
+    current = { suspended: true, revision: suspended.body.revision! };
+    expect((await setQrSuspension(page, true, current.revision - 1, manager.body.csrfToken!)).status).toBe(409);
+
+    const guestActions = await page.evaluate(async (locator) => Promise.all([
+      fetch(`/api/v1/public/tables/${locator}/resolve`, { method: "POST" }).then((response) => response.status),
+      fetch("/api/v1/public/dining/current").then((response) => response.status),
+      fetch("/api/v1/public/orders", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 1 }] }) }).then((response) => response.status),
+      fetch("/api/v1/public/service-requests").then((response) => response.status),
+      fetch("/api/v1/public/service-requests", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ type: "assistance" }) }).then((response) => response.status),
+    ]), setup.locator);
+    expect(guestActions).toEqual([404, 404, 404, 404, 404]);
+
+    const staffWork = await page.evaluate(async ({ csrf, zoneId, secondTableId, sessionId }) => {
+      const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
+      const sessions = await fetch("/api/v1/staff/dining-sessions");
+      const sessionsBody = await sessions.json() as { sessions: Array<{ id: string }> };
+      const floor = await fetch("/api/v1/admin/zones");
+      const floorBody = await floor.json() as { zones: Array<{ id: string; tables: Array<{ id: string; status: string }> }> };
+      const secondSession = await fetch("/api/v1/staff/dining-sessions", { method: "POST", headers,
+        body: JSON.stringify({ partySize: 1, tableIds: [secondTableId] }) });
+      return {
+        listStatus: sessions.status,
+        originalSessionStillActive: sessionsBody.sessions.some((item) => item.id === sessionId),
+        originalTableStatus: floorBody.zones.find((zone) => zone.id === zoneId)?.tables.find((table) => table.id !== secondTableId)?.status,
+        secondSessionStatus: secondSession.status,
+      };
+    }, { csrf: manager.body.csrfToken!, zoneId: setup.zoneId, secondTableId: setup.secondTableId!, sessionId: setup.sessionId });
+    expect(staffWork).toEqual({ listStatus: 200, originalSessionStillActive: true, originalTableStatus: "occupied", secondSessionStatus: 201 });
+
+    const resumed = await setQrSuspension(page, false, current.revision, manager.body.csrfToken!);
+    expect(resumed).toMatchObject({ status: 200, body: { suspended: false, revision: current.revision + 1 } });
+    current = { suspended: false, revision: resumed.body.revision! };
+    expect(await page.evaluate(async () => (await fetch("/api/v1/public/dining/current")).status)).toBe(200);
+
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.goto("/admin/");
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "การสั่งผ่าน QR สำหรับแขก" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "หยุด QR สำหรับแขกฉุกเฉิน" })).toBeVisible();
+  } finally {
+    const manager = await login(page, "dev-manager").catch(() => null);
+    if (manager?.body.csrfToken) {
+      const latest = await qrSuspension(page).catch(() => null);
+      if (latest?.status === 200 && latest.body.suspended !== original.body.suspended) {
+        await setQrSuspension(page, original.body.suspended, latest.body.revision, manager.body.csrfToken).catch(() => null);
+      }
+    }
+  }
 });
