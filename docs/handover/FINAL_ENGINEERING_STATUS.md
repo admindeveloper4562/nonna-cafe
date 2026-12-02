@@ -1,53 +1,58 @@
-# NONNA final engineering status — current checkpoint
+# NONNA final engineering status
 
-Updated: 2026-12-03 01:04 ICT
+Updated: 2026-12-03 01:47 ICT
 
-## Status
+## Current status
 
-Milestone `0.19.0` — Engineering Completion and Owner Configuration Readiness — is **not qualified**. The merged PR #49 candidate passed its exact PR workflows, but integrated develop failed one browser check. A narrow correction is open as PR #50 and has not received remote qualification. Do not deploy production or expose the full application Preview.
+Milestone `0.19.0` — Engineering Completion and Owner Configuration Readiness — is **not qualified**. The integrated develop run `46929285113` failed one of 311 browser checks and skipped staging. A PR #50 correction passed exact engineering and frozen-spec checks, but its refreshed documentation head must be requalified before merge. Production deployment is prohibited.
 
-## Repository and versions
+## Repository and candidate
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch/SHA: `develop` / `500b69078a55b3a6bd85d29a9b00765c23f06f13`.
-- PR #49: merged. Qualified head `de54f3770b01c81c8263bea7e23e95a64151e2c1`; qualified tree `535dff444e2a5c086a3fd6d9804f9114f8940675`.
-- PR #50: open, ready for review, base `develop`; service-day source-change commit `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`, source-code tree `a97e36cbcf3ed99ad85b4268f1586f0fdd299007`. The live PR head is authoritative after status-document commits.
-- PRs #46–#48 are reported as merged by live GitHub metadata at the same checkpoint as #49. Their functionality is treated as consolidated through PR #49; their original PR heads are not separate qualification evidence.
-- Registry `0.2.75`: 101 tasks (91 complete, 10 in progress, 0 not started). The 251-entry, 17-category NONNA-DELTA-001 audit is not fully reconciled or closed.
-- Application `0.1.0`, unreleased. Frozen specifications `0.1.0` and `0.2.0` remain unchanged. No application version bump or release is claimed.
+- Canonical branch: `develop`, currently `500b69078a55b3a6bd85d29a9b00765c23f06f13`.
+- PR #49 is merged. Exact qualified head `de54f3770b01c81c8263bea7e23e95a64151e2c1`, tree `535dff444e2a5c086a3fd6d9804f9114f8940675`; engineering runs `46926788145` and `46928169398`, frozen-spec runs `46926788270` and `46928167496` passed.
+- PRs #46–#48 were consolidated through PR #49; do not treat their original heads as individually integrated or independently qualified.
+- PR #50 is open against `develop`. Its source correction commit is `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`. Candidate head `3be61e7dc8287bc6327def7b393a6cd59f41c3df`, tree `731b6a81fcbe91ac24880587ab86bec5f140764a`, passed exact engineering run `46940898697` and frozen-spec run `46940898553`. The current documentation refresh advances that head; its exact SHA and check provenance must be read from the live PR after publication.
+- Current integrated registry is `0.2.75`: 101 tasks, 91 complete, 10 in progress, none not started. This PR refresh updates the mutable registry/doc version to `0.2.76` without changing task counts. Neither count represents closure of the 251-entry gap register.
+- Application `0.1.0`, unreleased. Frozen specifications `0.1.0` and `0.2.0` are unchanged.
 
-## Qualification evidence
+## Service-day qualification
 
-PR #49 exact engineering runs `46926788145` and `46928169398` passed; frozen-spec runs `46926788270` and `46928167496` passed. Reported exact-candidate result: 223 unit tests and 88 browser tests (311 total).
+Integrated run `46929285113` passed provenance, candidate validation, 223/223 unit tests, core browser 54/54 and privacy/settings 7/7. Restaurant-day/website was 26/27, leaving 310/311 overall; staging was skipped. The failure was the Bangkok-midnight open-service-day and late-payment attribution scenario in `tests/e2e/service-days.spec.ts`. Its logged trace/error-context files were not uploaded, so the original request body and trace could not be inspected.
 
-Integrated workflow `46929285113` failed aggregate qualification: provenance and candidate validation passed; static/unit `223/223`, core E2E `54/54`, privacy/settings `7/7`, restaurant-day/website `26/27`; total `310/311`. The single failure was `tests/e2e/service-days.spec.ts`, the Bangkok-midnight open-day/payment-attribution scenario. Staging deployment was skipped. The Actions log names `error-context.md` and `trace.zip`, but the run has no uploaded artifacts, so the failed run's API body and trace could not be examined.
+PR #50 binds the test to the actual `GET /api/v1/staff/service-days/current` response and the expected open fixture, waits for the loaded service-day card, and retains the `เปิดให้บริการ` and UTC/payment-attribution assertions. It changes test synchronization, not application or financial behavior. The exact candidate run passed 58 unit-test files/223 tests and 88 browser tests: core 54, privacy/settings 7, restaurant-day/website 27; 311 total. The corrected service-day scenario passed 1/1. Static, audit, frozen-spec, manifest, lint, TypeScript, build and quality-aggregate jobs passed; npm audit reported no vulnerabilities. The candidate qualification artifact is recorded in EVIDENCE.md. Focused local E2E also passed 1/1. No result for the newer documentation head is claimed yet.
 
-Recovery in that run passed synthetically through 78 migrations, restoring 8 R2 objects and verifying 13 hashed files in 30.182 seconds. Production RPO/RTO were not measured. No actual/provider-native recovery is established.
+## Scope, task and gap status
 
-PR #50 verifies the exact service-day API response made by the UI, waits for the loaded service-day card, and retains the visible `เปิดให้บริการ` heading and downstream financial/timezone assertions. Focused local service-day Playwright passed `1/1`; targeted ESLint and `git diff --check` passed. GitHub currently reports no remote workflow runs/checks for PR #50, so exact engineering and frozen-spec qualification are pending. The test correction does not establish a full application pass.
+The registered in-progress tasks are `CLOUD-001`, `QA-005`, `CFG-001`, `CFG-002`, `CFG-003`, `PRIV-005`, `RMSQA-001`, `EMP-003`, `AUTH-EMAIL-001` and `RESEND-001`. The current task register and per-task evidence are in [tasks.json](../implementation/tasks.json) and [TASKS.md](../../TASKS.md).
 
-## Tasks and acceptance
+The sanitized gap crosswalk contains 251 entries across 17 categories. Its row-level implementation, qualification and external-evidence reconciliation remains incomplete; no blanket gap closure is claimed. See [FULL_GAP_AUDIT.md](../implementation/FULL_GAP_AUDIT.md), [CONFIGURATION_CONSUMERS.md](../implementation/CONFIGURATION_CONSUMERS.md) and [ROUTES_AND_USER_FLOWS.md](ROUTES_AND_USER_FLOWS.md).
 
-The open registered tasks remain `CLOUD-001`, `QA-005`, `CFG-001`, `CFG-002`, `CFG-003`, `PRIV-005`, `RMSQA-001`, `EMP-003`, `AUTH-EMAIL-001`, and `RESEND-001`. Do not close QA-005 or RMSQA-001 until exact candidate and integrated qualification pass. CLOUD-001 still requires publisher-side confirmation of private environment visibility and published setup/start fields.
+Implemented source is not automatically actual-operation acceptance. The integrated application already contains the website/CMS, reservations and notifications from PR #45; receipt and finance, restaurant workflows, payment-verification reversal, QR and zone changes consolidated in PR #49; and the service-day browser correction on PR #50. Do not rebuild these modules. The route inventory and role-capability details are source-derived in the linked route document; no route or capability is inferred from a task title.
 
-PR #49 provides integrated source for its included website/CMS, finance, QR, and correction packages, but the 251 audit entries still need evidence-based row-level reconciliation. See [the gap crosswalk](../implementation/FULL_GAP_AUDIT.md), [configuration consumer matrix](../implementation/CONFIGURATION_CONSUMERS.md), [routes and user flows](ROUTES_AND_USER_FLOWS.md), [task register](../implementation/tasks.json), and [checkpoint](CURRENT_CHECKPOINT.md). Those documents remain working evidence records; their presence does not qualify every mapped requirement.
+## Data and infrastructure
 
-## Architecture and data state
+- Repository migration inventory: `0001–0078` (78 migrations). The change in PR #50 is test-only and adds no migration.
+- Staging migration state was last confirmed through `0077`; migration `0078` is not confirmed applied.
+- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. Prior guarded run `46914403652` verified `/healthz` HTTP 200 and application routes HTTP 404. Integrated failure `46929285113` skipped deployment. A direct Cloud-task request is blocked by restricted egress; use the guarded GitHub staging workflow for the next actual check.
+- Synthetic recovery in `46929285113` passed through 78 migrations, restored 8 R2 objects and verified 13 hashed files in 30.182 seconds. Production/provider-native RPO and RTO were not measured.
+- Preserve the one existing Worker `nonna`, isolated staging and production D1/R2, managed credentials and THB 0 additional spend. Production resources remain untouched. No live Resend or LINE message was sent.
 
-- Existing architecture and the single Worker `nonna` are preserved; staging and production D1/R2 remain separate. No new resources or charges were requested or created.
-- Repository migration inventory: `0001–0078`. Staging is last confirmed through `0077`; the guarded deployment after PR #49 was skipped, so migration `0078` is not confirmed on staging.
-- Existing Preview: https://staging-nonna.admin-developer4562.workers.dev. Last successful guarded deployment evidence is run `46914403652`, which checked `/healthz` HTTP 200 and application routes HTTP 404. No new health or route request is claimed for this checkpoint. Keep the Preview health-only.
-- Production resources were not modified. No live Resend or LINE messages were sent. Actual restaurant, employee, bank, tax and private media data remain unset.
-- Authenticator-app MFA is owner-deferred. Email verification is not MFA. Actual provider, physical-device, legal/privacy and independent security acceptance remain pending.
+## Configuration, identity and owner decisions
 
-## Current owner and external gates
+Ordinary restaurant configuration remains intended for the iPad CMS; the actual restaurant, employee, bank and tax values are unset. Configuration readiness and consumers are tracked in the existing revisioned model; see the configuration consumer matrix and owner setup guide. Missing values must stay missing until supplied, validated and approved.
 
-Still pending: actual restaurant and employee configuration, bank and tax verification, physical iPad and printer acceptance, monitored reply-to and authorized Resend/LINE delivery, privacy/legal activation, independent technical security review, provider-native encrypted recovery with measured RPO/RTO, final brand/media approval, protected staging application activation, production-domain activation, and explicit exact-candidate production approval. These gates do not become complete from synthetic tests.
+The temporary transactional-email sender is `nonna@astarianhq.com`; live delivery remains disabled pending separate authorization and provider acceptance. Do not expose credentials in CMS. Email verification is not MFA; authenticator-app MFA is owner-deferred. Development identities and `/dev/*` authentication remain restricted to local loopback development and must not be exposed remotely. False payment verification is corrected through an audited reversal, not represented as a refund of money actually received. Permanent occupied-only table QR behavior remains; no rolling QR or additional guest challenge is introduced.
 
-## Exact next task
+## Remaining acceptance
 
-Diagnose why no GitHub PR workflow run has appeared for PR #50 and obtain exact engineering plus frozen-spec results. If they pass, merge through repository rules, verify integrated-tree provenance, then run the guarded staging workflow and verify migration `0078`, the named health-only Preview URL, `/healthz` HTTP 200, application routes HTTP 404, and production untouched. Record run IDs and observed outputs before changing task status. If Actions still produce no run, preserve the PR and report the unresolved remote trigger blocker; do not bypass qualification.
+- **Engineering:** qualify the refreshed exact PR #50 head, merge under repository review/branch rules, prove integrated-tree provenance and run guarded staging checks for migration `0078`, health 200 and application routes 404. Keep the health-only boundary and production untouched.
+- **Owner configuration:** actual restaurant facts, menu, prices, employee enrollment, bank/payment destination, tax/receipt details, approved media and operational policies remain unsupplied.
+- **External acceptance:** physical iPad/QR/printer testing; monitored reply-to and actual Resend/LINE tests; independent security review; privacy/legal activation; encrypted provider-native recovery; publisher confirmation for CLOUD-001; production-domain activation and explicit exact-candidate approval remain pending.
+- **Security/release:** email verification is not MFA; production identity remains gated. No production deployment or v1.0.0 release is authorized.
 
-## Codex Cloud continuation
+The authoritative G01–G13 definitions and current evidence are in [RELEASE_QUALIFICATION.md](RELEASE_QUALIFICATION.md). All gates remain pending until their own evidence is present. G13 is the explicit owner approval stop after G01–G12; it is not automatically passed by synthetic CI.
 
-Fetch `origin` in a fresh task and compare live `develop` and PR #50 heads before editing. Continue from the canonical branch or the preserved PR branch; do not reset historical state or force-push. Use `docs/handover/CURRENT_CHECKPOINT.md` and the live PR/workflow metadata as current truth. Keep secrets in managed runtime storage, preserve the health-only staging boundary, and do not deploy production.
+## Continuation
+
+Fetch live `origin/develop` and PR #50 before editing. Check the refreshed PR head’s engineering and frozen-spec workflows; do not merge a different head or bypass review. After a passing exact candidate and eligible review, merge with history preserved and verify the integrated tree. Then use the existing guarded staging workflow and record actual migration, named Preview, health and route-smoke results. Do not change network allowlists, expose development accounts, send live provider messages or deploy production. The next engineering package is protected non-local owner/manager access with strict environment separation; keep existing local synthetic guards intact while designing a separate real-account path.

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.75",
+  "registryVersion": "0.2.76",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.19.0",
   "specificationBaseline": "0.1.0",
@@ -1996,19 +1996,20 @@
         "2026-12-02: PR #45 is integrated at ae06a5fb81652dfa2c83514acb1cd782a386b2a1 with tree identity to qualified head 8b1f72df5d3de9f40a574aa8792d432b65bad765; runs 46889635359/46889635484 passed and staging run 46914403652 passed guarded deploy/smoke. PR #43 is merged. The consolidated PR #49 candidate is not yet published or qualified; current browser regressions have not run locally because node_modules is absent.",
         "2026-12-02: Consolidated PR #49 is published as draft on feature/dec02-integrated-qualification from integrated base ae06a5f. It preserves PR #46–#48 source history and includes the current audit/visit/QR fixes; exact head qualification remains pending.",
         "2026-12-02: PR #49 initial ready-head exact engineering run 46920080217 had 221 passing and 2 failing unit tests; frozen-spec run 46920080101 passed. Failure causes and focused fixture corrections are recorded in EVIDENCE.md and CURRENT_CHECKPOINT.md. The latest PR head requires exact full requalification; QA-005 remains in progress.",
-        "2026-12-03: PR #49 exact engineering/frozen-spec checks passed on head de54f3770b01c81c8263bea7e23e95a64151e2c1; integrated workflow 46929285113 failed 1/311 (service-days.spec.ts) and skipped staging. PR #50 source-change commit e104dd3a4c71c3f42a30aa36108f8b2218f81e96 asserts the UI-requested service-day API response and waits for the loaded card; focused Playwright 1/1, targeted ESLint and diff check passed locally. No GitHub PR #50 workflows/checks have been reported; task remains in progress."
+        "2026-12-03: PR #49 exact engineering/frozen-spec checks passed on head de54f3770b01c81c8263bea7e23e95a64151e2c1; integrated workflow 46929285113 failed 1/311 (service-days.spec.ts) and skipped staging. PR #50 source-change commit e104dd3a4c71c3f42a30aa36108f8b2218f81e96 asserts the UI-requested service-day API response and waits for the loaded card; focused Playwright 1/1, targeted ESLint and diff check passed locally. That was a prior checkpoint; subsequent exact PR #50 runs are recorded below, while the refreshed PR head remains pending.",
+        "2026-12-03: Integrated run 46929285113 failed at 310/311 and skipped staging. PR #50 exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df/tree 731b6a81fcbe91ac24880587ab86bec5f140764a passed engineering run 46940898697 and frozen-spec run 46940898553 (223 unit + 88 browser = 311); the service-days case passed 1/1. The current documentation refresh advances the PR head and requires its own exact checks. No staging 0078 or production qualification is claimed."
       ],
       "targetMilestone": "0.19.0",
       "verification": {
         "implementation": "in-progress",
-        "ci": "integrated candidate failed 310/311; PR #50 remote engineering and frozen-spec checks not reported",
+        "ci": "PR #50 exact source candidate passed 311/311 in 46940898697; frozen-spec 46940898553 passed. Current documentation-refresh head requires requalification; integrated develop run 46929285113 failed 310/311.",
         "staging": "deployment skipped; staging last confirmed through migration 0077",
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Run exact engineering and frozen-spec qualification on PR #50 head; resolve any actual failure without weakening assertions.",
-        "After merge, prove integrated-tree provenance and complete guarded staging migration/deploy/health-only smoke.",
-        "Keep publisher, business configuration, legal/privacy, security, physical-device, provider-native recovery and production approval gates open until actual evidence exists."
+        "Qualify the exact refreshed PR #50 head and merge only under repository rules.",
+        "Prove integrated tree provenance and complete guarded staging migration/deploy and health-only route smoke, including migration 0078.",
+        "Reconcile QA-RMS-01–18 and all P0 gap evidence; keep external, owner, legal, security and device gates separate."
       ]
     },
     {
@@ -3005,19 +3006,20 @@
         "2026-12-02: Candidate adds receipt, settlement/deposit, provider and notification work, plus development-only payment-evidence privacy request/hold coverage in tests/e2e/payment-evidence.spec.ts. The added browser assertions have not run locally; exact PR #43 CI is pending. Broader integrated QA-RMS-01–18 and physical/external acceptance remain distinct.",
         "2026-12-02: PR #45 contributes 87 browser cases across website, privacy/settings and restaurant-day groups; its exact run passed with 220 unit tests (307 total). This does not certify QA-RMS-01–18 individually. Current consolidated candidate adds a staff-cancellation race, published visit settings and actual-table QR regression; those tests await exact remote CI.",
         "2026-12-02: PR #49 draft preserves source commits from PRs #46–#48 and adds focused reservation, published visit and QR export regression cases. No full combined CI or local execution is claimed.",
-        "2026-12-03: Integrated run 46929285113 reported 223 unit + 87/88 browser checks, 310/311 total; the open-service-day Bangkok-midnight/late-payment scenario failed and aggregate qualification failed. PR #50 adds an assertion against the exact UI-triggered API response and waits for the loaded service-day card while retaining the open-state and financial attribution assertions. Focused local service-days E2E passed 1/1. Exact PR #50 remote runs are absent; full synthetic qualification remains pending."
+        "2026-12-03: Integrated run 46929285113 reported 223 unit + 87/88 browser checks, 310/311 total; the open-service-day Bangkok-midnight/late-payment scenario failed and aggregate qualification failed. PR #50 adds an assertion against the exact UI-triggered API response and waits for the loaded service-day card while retaining the open-state and financial attribution assertions. Focused local service-days E2E passed 1/1. At that prior checkpoint the exact PR #50 runs had not yet been reported; subsequent exact-run evidence is recorded below, while complete integrated synthetic qualification remains pending.",
+        "2026-12-03: PR #50 exact candidate passed engineering run 46940898697 and frozen-spec 46940898553 (223 unit + 88 browser = 311); the corrected service-day scenario passed. The integrated predecessor remains 310/311 in run 46929285113, staging was skipped, and the current documentation-refresh PR head needs exact checks. This does not by itself complete QA-RMS-01–18 or establish physical/provider/production acceptance."
       ],
       "verification": {
         "implementation": "partial",
         "local": "focused service-days Playwright 1/1 on PR #50; full integrated acceptance not run locally",
-        "ci": "integrated 46929285113 failed 310/311; PR #50 exact remote qualification not reported",
+        "ci": "Exact PR #50 candidate passed 311/311 in 46940898697; integrated develop run 46929285113 failed 310/311; refreshed PR head pending.",
         "staging": "deployment skipped; application remains health-only",
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Pass exact PR #50 engineering and frozen-spec checks; confirm integrated tree provenance after merge.",
-        "Re-run guarded staging migration and health-only route smoke; record migration 0078 and actual remote results.",
-        "Reconcile QA-RMS-01–18 row by row; actual device, owner, security, legal, provider and production gates remain separate."
+        "Qualify and integrate the refreshed exact PR candidate, then verify integrated provenance.",
+        "Run guarded staging deployment and confirm migration 0078, health 200, and application routes 404 without modifying production.",
+        "Complete row-level QA-RMS-01–18 evidence and keep actual device, owner, security, legal, provider and production gates separate."
       ]
     },
     {
@@ -3203,7 +3205,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop is 500b69078a55b3a6bd85d29a9b00765c23f06f13. PR #49 is merged; its exact head de54f3770b01c81c8263bea7e23e95a64151e2c1 / tree 535dff444e2a5c086a3fd6d9804f9114f8940675 passed engineering runs 46926788145 and 46928169398 and frozen-spec runs 46926788270 and 46928167496. Integrated run 46929285113 failed 1 of 311 checks (restaurant-day/website 26/27) and skipped staging. PR #50 corrects the service-day UI synchronization assertion; source-change commit e104dd3a4c71c3f42a30aa36108f8b2218f81e96 passes the focused local browser case and targeted ESLint. GitHub currently reports no PR #50 workflow runs/checks. Do not call it qualified or merge without exact remote results.",
+  "candidateStatus": "Canonical develop is 500b69078a55b3a6bd85d29a9b00765c23f06f13. PR #49 is merged and its exact candidate passed engineering/frozen-spec runs recorded in this registry. Integrated run 46929285113 failed 1 of 311 checks (restaurant-day/website 26/27) and skipped staging. PR #50 service-day test synchronization candidate head 3be61e7dc8287bc6327def7b393a6cd59f41c3df / tree 731b6a81fcbe91ac24880587ab86bec5f140764a passed engineering run 46940898697 and frozen-spec run 46940898553 (311/311). The current checkpoint refresh on PR #50 is a newer, pending exact candidate. Do not merge until its exact engineering/frozen checks and applicable review process pass.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3392,7 +3394,7 @@
     "remoteBase": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "pullRequest": 49,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop is the merged PR #49 tree. PR #50 source-change commit e104dd3a4c71c3f42a30aa36108f8b2218f81e96 is accompanied by the current evidence/documentation correction in the same PR; use live PR #50 metadata for the exact branch head.",
+    "workingTreeNote": "Canonical develop is the integrated PR #49 tree. PR #50 carries a test synchronization correction plus the current qualification and handover refresh; its current exact head must be read from live PR metadata and requalified.",
     "sourceCommit": "de54f3770b01c81c8263bea7e23e95a64151e2c1",
     "integratedDevelopSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "sourceTree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
@@ -3509,8 +3511,8 @@
     {
       "id": "BLK-018",
       "state": "in-progress",
-      "summary": "Canonical develop is 7a00243765971e681bdffb943987ee32f57371a1; draft PR #43 is published at 12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c and includes candidate migrations 0064–0074. Exact ready-head engineering/frozen-spec qualification is pending. Staging remains health-only through migration 0063; production is untouched.",
-      "ownerAction": "Finish the final documentation checkpoint, qualify exact PR #43 head remotely, integrate without rewriting history, and verify the guarded staging migration/health-only smoke. Preserve actual-owner, device, privacy/legal, provider, security, recovery and production gates.",
+      "summary": "Integrated develop 500b69078a55b3a6bd85d29a9b00765c23f06f13 failed one of 311 checks in 46929285113 and skipped staging. PR #50 prior exact candidate passed 311/311 in 46940898697 with frozen-spec 46940898553; the refreshed PR head needs exact qualification. Staging last confirmed through 0077; production untouched.",
+      "ownerAction": "Qualify and integrate the refreshed exact PR #50 candidate under repository rules, prove integrated provenance, and run guarded staging migration/deploy and health-only smoke. Keep v0.19.0 unqualified until recorded.",
       "status": "in-progress",
       "task": "QA-005/CFG-001/CFG-002/CFG-003/EMP-003/PRIV-005/RMSQA-001/AUTH-EMAIL-001/RESEND-001"
     }
@@ -4074,7 +4076,7 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.75",
+  "version": "0.2.76",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-03",
@@ -4083,12 +4085,14 @@
     "sourceFeatureMerge": null,
     "sourceImplementationCommit": "e104dd3a4c71c3f42a30aa36108f8b2218f81e96",
     "pullRequest": 50,
-    "activePullRequest": "#50 ready for review; exact remote workflows/checks not reported.",
-    "openSourcePullRequests": [],
+    "activePullRequest": "PR #50 is open and ready. Pre-refresh exact source candidate 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed engineering 46940898697 and frozen-spec 46940898553; the refreshed head requires exact checks.",
+    "openSourcePullRequests": [
+      50
+    ],
     "mergePolicy": "Do not merge PR #50 without exact engineering and frozen-spec qualification. After merge, prove integrated provenance and run guarded staging; never force-push or deploy production.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #49 exact checks passed; integrated workflow 46929285113 failed 1/311 and skipped staging. PR #50 focused local browser check passed 1/1; remote checks are absent.",
+    "latestQualification": "PR #50 pre-refresh exact candidate passed 223 unit and 88 browser tests (311 total). Integrated run 46929285113 failed 310/311 and skipped staging. New docs-refresh head pending exact qualification.",
     "production": "untouched"
   },
   "phase8Evidence": {
@@ -4222,12 +4226,12 @@
   ],
   "nextDevelopmentTask": {
     "taskId": "QA-005",
-    "title": "Resolve missing PR #50 workflow run, qualify, integrate on pass, then verify guarded staging.",
+    "title": "Qualify the refreshed PR #50 head, integrate on pass, prove integrated provenance, and verify guarded staging migration/deploy and smoke.",
     "acceptanceNotes": [
-      "Diagnose why no GitHub PR workflow run has appeared and run exact engineering and frozen-spec checks on the live PR #50 head; current service-day source-change commit is e104dd3a4c71c3f42a30aa36108f8b2218f81e96.",
-      "Merge only after applicable exact checks and reviews pass; verify integrated-tree provenance.",
-      "Run the guarded staging workflow; verify migration 0078, the named health-only Preview, health 200, application routes 404, and production remains untouched.",
-      "Keep owner/provider/device/security/legal gates distinct and do not close QA-005 or RMSQA-001 prematurely."
+      "Fetch the live PR head and verify exact engineering and frozen-spec runs plus applicable review requirements.",
+      "Merge only through repository rules and preserve history; confirm the integrated tree is the qualified candidate tree or use the required integrated verification.",
+      "Run the existing guarded staging workflow and verify migration 0078, the named Preview URL, /healthz HTTP 200, application routes HTTP 404, and production untouched.",
+      "Then continue the protected non-local owner/manager administration design without weakening local synthetic guards."
     ]
   },
   "operatingAuthority": {
@@ -4248,23 +4252,23 @@
     "canonicalSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "activeBranch": "fix/service-day-e2e-initialization",
     "activePullRequest": 50,
-    "activePullRequestState": "Open and ready; source-change commit e104dd3a4c71c3f42a30aa36108f8b2218f81e96 has a focused local pass; exact remote engineering and frozen-spec runs are not reported.",
-    "sourcePullRequestHead": "Live PR #50 metadata; source code commit e104dd3a4c71c3f42a30aa36108f8b2218f81e96.",
+    "activePullRequestState": "Open and ready. The pre-refresh exact candidate passed engineering run 46940898697 and frozen-spec run 46940898553; this registry refresh advances the PR head and needs exact requalification.",
+    "sourcePullRequestHead": "Fetch live PR #50 metadata after publication; the currently documented, previously qualified candidate is 3be61e7dc8287bc6327def7b393a6cd59f41c3df.",
     "sourcePullRequestMerge": null,
-    "exactHeadEngineeringRun": null,
-    "exactHeadEngineeringResult": "No remote run reported; do not claim qualified.",
-    "exactHeadFrozenSpecRun": null,
-    "exactHeadFrozenSpecResult": "No remote run reported; do not claim qualified.",
+    "exactHeadEngineeringRun": 46940898697,
+    "exactHeadEngineeringResult": "SUCCESS for pre-refresh head 3be61e7dc8287bc6327def7b393a6cd59f41c3df only; refreshed head pending.",
+    "exactHeadFrozenSpecRun": 46940898553,
+    "exactHeadFrozenSpecResult": "SUCCESS for pre-refresh head 3be61e7dc8287bc6327def7b393a6cd59f41c3df only; refreshed head pending.",
     "integratedQualificationRun": 46929285113,
     "postMergeStagingRun": null,
-    "taskRegistryVersion": "0.2.75",
+    "taskRegistryVersion": "0.2.76",
     "taskCounts": {
       "total": 101,
       "complete": 91,
       "inProgress": 10,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Diagnose why no PR workflow run has appeared; qualify exact PR #50, integrate only on pass, verify the integrated tree and run guarded staging migration 0078 plus health-only smoke. Then continue evidence-based gap reconciliation."
+    "nextDevelopmentTask": "Qualify the refreshed exact PR #50 head, integrate only when checks and applicable review requirements pass, verify tree provenance, then run guarded staging migration 0078 and health-only smoke."
   },
   "currentIntegrationEvidence": {
     "sourceCommit": "de54f3770b01c81c8263bea7e23e95a64151e2c1",
@@ -4295,19 +4299,19 @@
     "baseSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "sourceChangeCommit": "e104dd3a4c71c3f42a30aa36108f8b2218f81e96",
     "sourceChangeTree": "a97e36cbcf3ed99ad85b4268f1586f0fdd299007",
-    "latestHead": "Consult live PR #50 metadata; status-document changes are included after the source-change commit.",
+    "latestHead": "Fetch live PR #50 metadata. The previously qualified head is 3be61e7dc8287bc6327def7b393a6cd59f41c3df; this checkpoint refresh creates a newer pending head.",
     "localEngineering": "Focused service-days Playwright passed 1/1; targeted ESLint and git diff --check passed.",
-    "engineeringRun": null,
-    "engineeringResult": "No exact remote engineering workflow run/check has been reported for PR #50.",
-    "frozenSpecRun": null,
-    "frozenSpecResult": "No exact remote frozen-spec workflow run/check has been reported for PR #50.",
+    "engineeringRun": 46940898697,
+    "engineeringResult": "SUCCESS for prior exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df: 223 unit + 88 browser tests; the refreshed head remains pending.",
+    "frozenSpecRun": 46940898553,
+    "frozenSpecResult": "SUCCESS for prior exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df; the refreshed head remains pending.",
     "integratedFailureRun": 46929285113,
     "integratedFailureResult": "310/311 aggregate; restaurant-day/website 26/27; staging deployment skipped.",
     "recovery": "78 synthetic migrations, 8 R2 objects, 13 hashed files, 30.182 seconds; production RPO/RTO not measured.",
     "sourcePRs": [
-      49
+      50
     ],
-    "sourcePRState": "PR #49 is merged; PR #50 is open and unqualified. PRs #46–#48 are reported merged by GitHub at the same checkpoint, but their source heads are not independent qualification evidence."
+    "sourcePRState": "PR #50 is open and ready. Changes from PRs #46–#48 were consolidated through PR #49; their original heads are not separate integrated qualification boundaries."
   },
   "parallelCandidateEvidence": null,
   "ownerDecisionAddendum": "docs/implementation/decisions/DEC-007-v0.19-owner-confirmation.md",

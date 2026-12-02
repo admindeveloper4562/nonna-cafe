@@ -1,31 +1,32 @@
 # Current project checkpoint
 
-Updated: 2026-12-03 01:04 ICT
+Updated: 2026-12-03 01:47 ICT
 
 ## Canonical repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch: `develop` at `500b69078a55b3a6bd85d29a9b00765c23f06f13`.
-- PR #49 is merged. Its exact qualified head is `de54f3770b01c81c8263bea7e23e95a64151e2c1`, qualified tree `535dff444e2a5c086a3fd6d9804f9114f8940675`. Engineering runs `46926788145` and `46928169398`, and frozen-spec runs `46926788270` and `46928167496`, passed. This is candidate evidence, not integrated qualification.
-- PRs #46–#48 are shown as merged in live GitHub metadata at the same integration checkpoint; their implementation was consolidated through PR #49. Do not present them as separate qualification boundaries or claim their original heads independently qualified the integrated tree.
+- Canonical `develop`: `500b69078a55b3a6bd85d29a9b00765c23f06f13`.
+- Registry: `0.2.76`; 101 tasks, 91 complete, 10 in progress, zero not started. The 251-entry, 17-category gap register remains only partially reconciled.
+- PR #49 is merged. Its exact head/tree were `de54f3770b01c81c8263bea7e23e95a64151e2c1` / `535dff444e2a5c086a3fd6d9804f9114f8940675`; engineering runs `46926788145`, `46928169398` and frozen-spec runs `46926788270`, `46928167496` passed.
+- The changes from PRs #46–#48 were consolidated through PR #49; the original PR heads are not independent qualification evidence.
 
-## Integrated failure and correction
+## Service-day correction and exact candidate evidence
 
-- Integrated workflow `46929285113` passed provenance, candidate validation, static/unit `223/223`, core browser `54/54`, privacy/settings `7/7`, and synthetic recovery. Restaurant-day/website was `26/27`; aggregate was `310/311`, so qualification failed and staging deployment was skipped.
-- The failing scenario is `tests/e2e/service-days.spec.ts`: `an open service day spans Bangkok midnight and attributes late payments with their UTC time`. The Actions log references an error-context file and `trace.zip`, but the run has no uploaded artifacts; those files could not be retrieved. The failing run's service-day API body is therefore unknown.
-- Locally, the endpoint returned the inserted synthetic open day and the unchanged full scenario passed. PR #50 adds an assertion against the exact API response issued on workspace load, waits for the loaded service-day card, and retains the `เปิดให้บริการ` and late-payment attribution assertions. Focused Playwright: `1 passed`; targeted ESLint and `git diff --check`: passed.
-- PR #50: https://github.com/admindeveloper4562/nonna-cafe/pull/50. Service-day source-change commit `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`, source-code tree `a97e36cbcf3ed99ad85b4268f1586f0fdd299007`; later status-document commits may advance the PR head without changing that source diff. GitHub currently reports no workflow runs/checks for this PR. It is unqualified and must not merge until the exact engineering and frozen-spec checks pass.
+- Integrated develop run `46929285113` passed provenance, static/unit `223/223`, core `54/54`, privacy/settings `7/7`, and synthetic recovery, but restaurant-day/website was `26/27` (aggregate `310/311`). Staging was skipped.
+- The failed browser log says the expected heading `เปิดให้บริการ` was not found after the original test conditionally checked and clicked `เปิดวันบริการวันนี้`. The original error-context and trace paths were logged, but the run has no uploaded artifacts; its API response and trace are unavailable.
+- PR #50 adds a request-bound check for the exact `GET /api/v1/staff/service-days/current` response, asserts HTTP 200 and the inserted open day, then waits for the loaded status card. It retains the visible `เปิดให้บริการ` assertion and downstream Bangkok-midnight/UTC-payment assertions. The change is in E2E synchronization; it does not change application runtime or financial behavior.
+- Exact PR #50 source candidate head `3be61e7dc8287bc6327def7b393a6cd59f41c3df`, tree `731b6a81fcbe91ac24880587ab86bec5f140764a`, passed engineering run `46940898697` and frozen-spec run `46940898553`: 223 unit + 88 browser tests (311 total), including service-days `1/1`. Static, lint, typecheck, build, audit, all browser groups and aggregate qualification passed; the qualification artifact was retained. The synthetic PR merge ref `3de75b0f5a1997a745520167f2f468ee1c647491` had the same tree `731b6a81fcbe91ac24880587ab86bec5f140764a`.
+- The checkpoint/document refresh in this PR advances its head. Requalify the updated exact PR head before merging; the successful run above qualifies the preceding head only.
 
-## Registry, migrations, and staging
+## Migrations and staging
 
-- Registry `0.2.75`: 101 registered tasks; 91 complete, 10 in progress, none not started. Counts are not release readiness or closure of the 251 NONNA-DELTA-001 entries.
-- Application `0.1.0`, unreleased. Frozen specifications `0.1.0` and `0.2.0` remain unchanged. Engineering milestone `0.19.0` is not qualified.
-- Integrated repository migrations: `0001–0078`. Staging is confirmed only through `0077`; migration `0078` has not been confirmed on staging.
-- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. The post-merge staging deployment was skipped in run `46929285113`. No current deployment, health probe, route probe, or remote migration read-back is claimed. Production was not touched.
-- Recovery in run `46929285113`: synthetic 78-migration recovery, 8 R2 objects, 13 hashed files; 30.182 seconds. Production RPO/RTO were not measured.
+- Integrated repository migration inventory: `0001–0078`. Staging is last confirmed through `0077`; migration `0078` has not been confirmed remotely.
+- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. The guarded PR #45 staging run `46914403652` previously verified health `200` and application routes `404`. The failed integrated run skipped deployment, so there is no newer staging result.
+- This Cloud task's enforced outbound allowlist does not include the Preview host; a direct HTTPS request was rejected by the proxy. Verify the post-merge deployment through the existing guarded GitHub workflow, not by changing the environment policy.
+- Production D1/R2 were not modified. No real email or LINE message was sent. No production deployment occurred.
 
 ## Remaining gates and next action
 
-Keep actual restaurant/employee/bank/tax values unset; physical iPad, live Resend/LINE, independent security/privacy review, provider-native recovery, publisher confirmation for CLOUD-001, and explicit production approval remain external gates. Authenticator-app MFA remains deferred; email verification is not MFA. Keep the application Preview health-only.
+Actual restaurant/employee/bank/tax values, physical iPad and printer acceptance, live provider tests, independent security/privacy review, provider-native backup/recovery, publisher confirmation for CLOUD-001, and production approval remain pending. Authenticator-app MFA remains deferred; email verification is not MFA. Keep application routes on the health-only Preview.
 
-**Next task:** diagnose why no PR workflow run has appeared for PR #50 and obtain exact remote qualification. If engineering and frozen-spec checks pass, merge under repository rules, verify integrated-tree provenance, then run the guarded staging workflow and confirm migration `0078`, the named Preview URL, `/healthz` HTTP 200, application-route HTTP 404, and untouched production. Update this checkpoint with the exact run IDs and observed results before closing QA-005 or RMSQA-001.
+**Next task:** obtain exact engineering and frozen-spec checks for the final PR #50 documentation head. If those checks pass and repository review requirements are satisfied, merge with history preserved. Then verify staging provenance, migration `0078`, the named Preview URL, `/healthz` HTTP 200, application routes HTTP 404 and untouched production. Update the registry and evidence with those observed outcomes. Keep v0.19.0 unqualified until its full acceptance is satisfied; continue next with the protected non-local owner/manager administration design without relaxing development-account guards.

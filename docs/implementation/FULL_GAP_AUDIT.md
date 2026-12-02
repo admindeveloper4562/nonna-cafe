@@ -1,12 +1,12 @@
 # NONNA — Full gap audit crosswalk
 
-Document revision: 0.1.3 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
+Document revision: 0.1.4 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
 
 This is the sanitized repository crosswalk for the owner's private NONNA-DELTA-001 v0.1.0 working delivery addendum. The original frozen specifications and business configuration remain unchanged and authoritative. This inventory contains 251 audit entries across 17 categories; overlapping entries are not 251 independent features. No private configuration values, secrets, actual employee/customer records or private Notion page content beyond this sanitized engineering register are included.
 
 ## Baseline and evidence
 
-- Integrated develop: `500b69078a55b3a6bd85d29a9b00765c23f06f13`, registry 0.2.75; 78 integrated migrations. PR #49 is merged. Its exact candidate passed, but integrated run `46929285113` failed 1 of 311 checks; PR #50 is an unqualified test correction. The registry records 91 complete of 101 existing tasks; that is not overall release readiness or closure of the 251 audited entries.
+- Integrated develop: `500b69078a55b3a6bd85d29a9b00765c23f06f13`, registry 0.2.76; 78 integrated migrations. PR #49 is merged. Integrated run `46929285113` failed 1 of 311 checks. PR #50's exact source candidate subsequently passed run `46940898697` and frozen-spec run `46940898553` (311/311), but remains unmerged while its current checkpoint-document head is requalified. The registry records 91 complete of 101 existing tasks; that is not overall release readiness or closure of the 251 audited entries.
 - PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), source `8b1f72df5d3de9f40a574aa8792d432b65bad765`, is merged; its merge has the same tree. Engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; frozen-spec run `46889635484` passed. Staging run `46914403652` passed the migration/deploy and health-only smoke steps.
 - GitHub lists PRs #46, #47 and #48 as merged at the PR #49 integration checkpoint. Their implementation is represented in the consolidated PR #49 tree; their original heads are not independent qualification evidence. PR #49's exact tree passed, while integrated qualification failed 1/311. Do not describe #46–#48 as separate qualified integrations.
 - Owner configuration, real provider delivery, actual protected access, independent security, physical acceptance, actual backup/restore and production approval remain separate. No production deployment or live messaging is authorized by this file.

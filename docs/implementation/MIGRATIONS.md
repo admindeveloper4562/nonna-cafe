@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.18
+Document version: 0.1.19
 Updated: 2026-12-03
 
-Canonical `develop` contains migrations 0001–0078 after PR #49 integration. The guarded PR #45 staging workflow `46914403652` reports its migration/deploy and health-only smoke steps succeeded; the last confirmed staging migration is 0077. Integrated workflow `46929285113` failed qualification and skipped deployment, so migration 0078 is not confirmed on staging. Provider delivery remains disabled by default. Production D1 is untouched. Recovery in `46929285113` passed synthetic restore for 78 migrations, 8 R2 objects and 13 hashed files; production RPO/RTO were not measured.
+Canonical `develop` contains migrations 0001–0078 after PR #49 integration. The guarded PR #45 staging workflow `46914403652` reports its migration/deploy and health-only smoke steps succeeded; the last confirmed staging migration is 0077. Integrated workflow `46929285113` failed qualification and skipped deployment. PR #50 later passed its exact candidate checks, but has not yet been integrated or deployed; migration 0078 is therefore still not confirmed on staging. Provider delivery remains disabled by default. Production D1 is untouched. Recovery in `46929285113` passed synthetic restore for 78 migrations, 8 R2 objects and 13 hashed files; production RPO/RTO were not measured.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
