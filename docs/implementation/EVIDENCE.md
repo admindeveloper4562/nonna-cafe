@@ -3,6 +3,18 @@
 Document version: 0.2.76
 Updated: 2026-12-03
 
+
+## 2026-12-03 — PR #53 integration, service-day recovery and staging
+
+- Canonical develop is bed393b3346aa5afa9226fd3c206c725457c4eaf, tree 72b7c6e6972d9db6418e85008f4d4b95cc06be0b. PR #53 head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 has the same tree and merged through bed393b3346aa5afa9226fd3c206c725457c4eaf. Exact engineering run 46971570966 and frozen-spec run 46971570959 passed.
+- Exact engineering results: 59 unit files, 227 passing unit tests; 88 browser scenarios across core (54), privacy/settings (7), and restaurant-day/website (27). One core admin-workflow request hit a transient ECONNRESET and passed on retry; the run had no final failed tests and aggregate quality passed. Static, audit, specification, manifest, lint, TypeScript, build and recovery steps passed.
+- Synthetic recovery: 78 migrations, 8 R2 objects and 13 hashed files restored in 35.733 seconds. Production RPO/RTO and provider-native recovery were not measured.
+- Service-day diagnosis: integrated run 46929285113 logged a missing เปิดให้บริการ heading; GitHub returned no artifacts, so the original trace/error-context and API payload are unavailable. The old toBeHidden check did not prove that the asynchronously mounted service-day workspace had finished loading. PR #50 waits for the exact current-service-day GET, asserts HTTP 200 and the inserted open ID/business date/status, then checks the loaded status heading. The existing Bangkok business-date and UTC payment-attribution assertions remain. The corrected service-day scenario passed in exact run 46971570966; no app or financial logic changed.
+- Guarded staging run 46973219445 passed exact-tree provenance and deployment. Integrated requalification was skipped because the integrated tree equals the qualified PR head. Staging D1 reported no migrations pending; migration 0078 had been applied in guarded run 46957003852. The smoke passed at the existing Preview: /healthz returned status ok; /, /admin/, /staff/, /api/v1/auth, and /api/v1/admin returned HTTP 404. Direct requests from this task were blocked at the outbound proxy with 403; the GitHub runner performed the verified remote checks. Production remained untouched.
+- PR #51 is reported merged at b4fe666009b5d981ef2c6571f25f80849945a428; its test-only local-development auth guard is present in the integrated tree. PR #52 is closed unmerged with intended source preserved in #53. PRs #46–#48 remain described as consolidated through #49, not individually merged.
+- Registry 0.2.76 remains 101 tasks (91 complete, 10 in progress); PR #53 did not introduce a separate registry task. The feedback consent revision maps to existing privacy/contact acceptance. Do not close unrelated gap rows from this run.
+
+
 ## 2026-12-03 — integrated qualification failure and PR #50 correction
 
 - Canonical develop is `500b69078a55b3a6bd85d29a9b00765c23f06f13`; PR #49 exact candidate head `de54f3770b01c81c8263bea7e23e95a64151e2c1` / tree `535dff444e2a5c086a3fd6d9804f9114f8940675` passed engineering runs `46926788145` and `46928169398` and frozen-spec runs `46926788270` and `46928167496`.

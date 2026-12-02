@@ -57,3 +57,14 @@ The current integrated application checkpoint is develop 34152edb95838988a45d77d
 Do not rerun the historical clean-checkout qualification just because a new task starts. Follow scripts/cloud-setup.sh, scripts/cloud-preflight.sh and npm run dev when environment setup or onboarding requires them. For WebKit on an image without root/system packages, use the reproducible scripts/cloud-webkit-bundle-deps.sh recovery path above.
 
 Publisher-only confirmation of owner-private sharing and the exact published setup/start editor fields remains open under CLOUD-001. The current agent tool inventory exposed no native context-mode or Serena MCP tools; use the repository fallback skills unless a later task actually exposes those tools. Package declarations and hook configuration do not prove that hosted tools or lifecycle hooks ran.
+
+
+## 2026-12-03 post-PC continuation
+
+Live develop is bed393b3346aa5afa9226fd3c206c725457c4eaf, tree 72b7c6e6972d9db6418e85008f4d4b95cc06be0b. PR #53 exact head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 is integrated with the same tree; engineering run 46971570966 and frozen-spec run 46971570959 passed. The integrated staging workflow 46973219445 passed provenance, named health-only Preview deployment and smoke. Migration 0078 is on staging; the latest workflow reported no migration pending. Production is untouched.
+
+When resuming, fetch develop, read CURRENT_CHECKPOINT.md and FINAL_ENGINEERING_STATUS.md, then create a fresh feature branch. Keep synthetic development authentication local-only. The next task is protected non-local owner/manager authentication behind explicit disabled-by-default activation, with strict environment/data isolation; do not expose the application before applicable security review and owner activation.
+
+The remote workflow verified /healthz status ok and 404 responses for /, /admin/, /staff/, /api/v1/auth, and /api/v1/admin. This task's direct proxy request to the Preview host was blocked with 403, so use the GitHub staging workflow as the current remote smoke evidence. No app preview has been opened from this task.
+
+Publisher-only owner-private sharing and exact published setup/start editor confirmation remain pending under CLOUD-001. Current Codex tool inventory exposed no native context-mode or Serena MCP tools; use repository fallback skills unless a later task actually exposes those tools. Package installation/configuration does not prove hosted tool availability or lifecycle-hook execution.
