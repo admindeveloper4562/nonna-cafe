@@ -1,34 +1,31 @@
 # Current project checkpoint
 
-Document version: 0.2.75
-Updated: 2026-12-02 23:10 ICT
+Updated: 2026-12-03 01:04 ICT
 
-## Repository
+## Canonical repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical `develop`: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1` (PR #45 merge). PR #43 is also merged; the prior registry reference to it as an outstanding candidate was stale.
-- PR #45 source head `8b1f72df5d3de9f40a574aa8792d432b65bad765` has the same tree as its merge on `develop`: `c335d89dd83e7c32a8012f3c70f1ef0ac370def8`.
-- PR #45 exact engineering/frozen-spec runs `46889635359` / `46889635484` passed. The reported result is 220 unit tests and 87 browser tests (307 total), plus synthetic recovery and zero reported dependency vulnerabilities.
-- PR #45 staging workflow `46914403652` passed provenance, the migration/deploy step, and health-only smoke. The integrated-requalification job correctly skipped on exact artifact provenance. Production was untouched.
+- Canonical branch: `develop` at `500b69078a55b3a6bd85d29a9b00765c23f06f13`.
+- PR #49 is merged. Its exact qualified head is `de54f3770b01c81c8263bea7e23e95a64151e2c1`, qualified tree `535dff444e2a5c086a3fd6d9804f9114f8940675`. Engineering runs `46926788145` and `46928169398`, and frozen-spec runs `46926788270` and `46928167496`, passed. This is candidate evidence, not integrated qualification.
+- PRs #46–#48 are shown as merged in live GitHub metadata at the same integration checkpoint; their implementation was consolidated through PR #49. Do not present them as separate qualification boundaries or claim their original heads independently qualified the integrated tree.
 
-## Active work
+## Integrated failure and correction
 
-- Consolidated PR #49: https://github.com/admindeveloper4562/nonna-cafe/pull/49, ready for review on `feature/dec02-integrated-qualification`. It is based on `ae06a5f` and preserves merge ancestry from #46–#48. The source PRs remain open drafts and are not described as merged. Exact head: use live PR metadata. Frozen-spec run `46920080101` passed. Initial exact engineering run `46920080217` failed two unit cases (221 passed, 2 failed): replacement settlement used bank transfer despite the local cash-only default, and the isolated recovery fixture omitted the payment-reversal table now read by the route. Both fixture assumptions are corrected on the latest candidate source; exact requalification is pending.
-- Current follow-ups fix guest cancellation audit attribution under a staff-cancellation race, render published `/visit` structured settings, and allow authorized actual-table QR export while retaining synthetic warnings and local-only synthetic exports.
-- New focused browser regressions are written. This workspace has no `node_modules`; they have not run locally. The initial exact run passed the privacy/settings browser group; other browser groups were still running at this checkpoint. The 43 focused tests previously reported for PR #46 are branch-level evidence, not qualification of this combined tree.
-- The 251-entry / 17-category `FULL_GAP_AUDIT.md` is an ID-level crosswalk. It does not mean 251 gaps have been independently reconciled or closed.
+- Integrated workflow `46929285113` passed provenance, candidate validation, static/unit `223/223`, core browser `54/54`, privacy/settings `7/7`, and synthetic recovery. Restaurant-day/website was `26/27`; aggregate was `310/311`, so qualification failed and staging deployment was skipped.
+- The failing scenario is `tests/e2e/service-days.spec.ts`: `an open service day spans Bangkok midnight and attributes late payments with their UTC time`. The Actions log references an error-context file and `trace.zip`, but the run has no uploaded artifacts; those files could not be retrieved. The failing run's service-day API body is therefore unknown.
+- Locally, the endpoint returned the inserted synthetic open day and the unchanged full scenario passed. PR #50 adds an assertion against the exact API response issued on workspace load, waits for the loaded service-day card, and retains the `เปิดให้บริการ` and late-payment attribution assertions. Focused Playwright: `1 passed`; targeted ESLint and `git diff --check`: passed.
+- PR #50: https://github.com/admindeveloper4562/nonna-cafe/pull/50. Service-day source-change commit `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`, source-code tree `a97e36cbcf3ed99ad85b4268f1586f0fdd299007`; later status-document commits may advance the PR head without changing that source diff. GitHub currently reports no workflow runs/checks for this PR. It is unqualified and must not merge until the exact engineering and frozen-spec checks pass.
 
-## Configuration and release state
+## Registry, migrations, and staging
 
-- Registry 0.2.73 currently records 101 tasks: 91 complete, 10 in progress, zero not started. These are engineering task counts, not release readiness.
-- Application remains 0.1.0 unreleased; immutable specifications remain 0.1.0 and 0.2.0. v0.19.0 is Engineering Completion and Owner Configuration Readiness, not a qualified release or production authorization.
-- Integrated `develop` contains migrations 0001–0077. Candidate migration 0078 is not applied remotely. The #45 staging run's apply step passed; a direct migration-history read-back is still pending.
-- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. The guarded CI smoke checks `/healthz` 200 and application routes 404. Direct access from this restricted-egress task is denied by the outbound proxy, so no separate live request is claimed.
+- Registry `0.2.75`: 101 registered tasks; 91 complete, 10 in progress, none not started. Counts are not release readiness or closure of the 251 NONNA-DELTA-001 entries.
+- Application `0.1.0`, unreleased. Frozen specifications `0.1.0` and `0.2.0` remain unchanged. Engineering milestone `0.19.0` is not qualified.
+- Integrated repository migrations: `0001–0078`. Staging is confirmed only through `0077`; migration `0078` has not been confirmed on staging.
+- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. The post-merge staging deployment was skipped in run `46929285113`. No current deployment, health probe, route probe, or remote migration read-back is claimed. Production was not touched.
+- Recovery in run `46929285113`: synthetic 78-migration recovery, 8 R2 objects, 13 hashed files; 30.182 seconds. Production RPO/RTO were not measured.
 
-## Open gates
+## Remaining gates and next action
 
-Publisher confirmation for CLOUD-001; actual business/menu/employee/bank/tax values; owner publication approval; physical iPad and printer; monitored email reply-to; live Resend and LINE delivery; privacy/legal activation; independent security review; provider-native recovery; production domain and explicit production approval. Authenticator-app MFA is owner-deferred; email verification is not MFA. No production deployment, live message, secret change, or new infrastructure was performed.
+Keep actual restaurant/employee/bank/tax values unset; physical iPad, live Resend/LINE, independent security/privacy review, provider-native recovery, publisher confirmation for CLOUD-001, and explicit production approval remain external gates. Authenticator-app MFA remains deferred; email verification is not MFA. Keep the application Preview health-only.
 
-## Next action
-
-Finish exact remote engineering qualification on PR #49's latest head. Merge only after required checks pass; then verify integrated-tree provenance and the guarded staging boundary. The next dependency-ready task after this candidate is the remaining row-level reconciliation in `FULL_GAP_AUDIT.md` against the exact integrated evidence.
+**Next task:** diagnose why no PR workflow run has appeared for PR #50 and obtain exact remote qualification. If engineering and frozen-spec checks pass, merge under repository rules, verify integrated-tree provenance, then run the guarded staging workflow and confirm migration `0078`, the named Preview URL, `/healthz` HTTP 200, application-route HTTP 404, and untouched production. Update this checkpoint with the exact run IDs and observed results before closing QA-005 or RMSQA-001.

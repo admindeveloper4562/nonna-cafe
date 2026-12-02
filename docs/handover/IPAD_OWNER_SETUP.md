@@ -1,5 +1,7 @@
 # NONNA owner setup on iPad
 
+Checkpoint updated 2026-12-03: the canonical integrated qualification is failing one service-day browser scenario; the corrective PR is awaiting exact remote checks. The only staging Preview remains health-only. Do not enter actual business, employee, bank, or tax data until a protected application URL has passed its required qualification and owner activation.
+
 This guide describes owner tasks in the CMS. It does not mean the current Cloudflare Preview is an active restaurant application. The master delivery roadmap is [NONNA-DELTA-001](https://app.notion.com/p/42a6d0ef3a02814d80d1c6a0d57994c3); the current owner-directed continuation is recorded in [DEC-008](../implementation/decisions/DEC-008-master-continuation-v0.3.3.md).
 
 ## Before signing in

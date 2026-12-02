@@ -1,7 +1,15 @@
 # Verification evidence
 
 Document version: 0.2.75
-Updated: 2026-12-02
+Updated: 2026-12-03
+
+## 2026-12-03 — integrated qualification failure and PR #50 correction
+
+- Canonical develop is `500b69078a55b3a6bd85d29a9b00765c23f06f13`; PR #49 exact candidate head `de54f3770b01c81c8263bea7e23e95a64151e2c1` / tree `535dff444e2a5c086a3fd6d9804f9114f8940675` passed engineering runs `46926788145` and `46928169398` and frozen-spec runs `46926788270` and `46928167496`.
+- Integrated workflow `46929285113` passed provenance, candidate validation, static/unit (223/223), core E2E (54/54), privacy/settings (7/7), and synthetic recovery; restaurant-day/website was 26/27 and aggregate was 310/311. Staging deployment was skipped. Recovery covered 78 synthetic migrations, 8 R2 objects and 13 hashed files in 30.182 seconds. Production RPO/RTO were not measured.
+- The failed service-day test log referenced `error-context.md` and `trace.zip`, but run `46929285113` has no uploaded artifacts. The failed run's browser/API response could not be inspected. Local reproduction returned HTTP 200 with the inserted synthetic open service day and the unmodified end-to-end flow passed, so no application behavior defect was reproduced.
+- PR #50 (`fix/service-day-e2e-initialization`) source-change commit `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`, source-code tree `a97e36cbcf3ed99ad85b4268f1586f0fdd299007`, asserts the exact service-day API response requested by the UI (HTTP 200 and the expected open day), waits for the loaded card, and retains the `เปิดให้บริการ` heading and subsequent Bangkok-midnight/UTC payment-attribution checks. Focused local Playwright `NONNA_E2E_GROUPS=service-days npm run test:e2e`: 1 passed; targeted ESLint and `git diff --check`: passed.
+- GitHub reports no remote workflow runs/checks for PR #50 at this checkpoint. The correction is not remotely qualified or merged. Staging remains confirmed only through migration 0077; integrated migration 0078 was not applied. Production remains untouched.
 
 ## 2026-12-02 — PR #49 first exact candidate run
 

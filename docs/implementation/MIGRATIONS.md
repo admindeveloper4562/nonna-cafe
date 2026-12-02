@@ -1,9 +1,9 @@
 # D1 migration inventory
 
 Document version: 0.1.18
-Updated: 2026-12-02
+Updated: 2026-12-03
 
-Canonical `develop` contains migrations 0001–0077 after PR #43 and PR #45 integration. The guarded PR #45 staging workflow `46914403652` reports its migration/deploy and health-only smoke steps succeeded; direct staging migration-history read-back is pending. Candidate migration 0078 is on the PR #46/consolidated branch and is not applied remotely. Provider delivery remains disabled by default. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
+Canonical `develop` contains migrations 0001–0078 after PR #49 integration. The guarded PR #45 staging workflow `46914403652` reports its migration/deploy and health-only smoke steps succeeded; the last confirmed staging migration is 0077. Integrated workflow `46929285113` failed qualification and skipped deployment, so migration 0078 is not confirmed on staging. Provider delivery remains disabled by default. Production D1 is untouched. Recovery in `46929285113` passed synthetic restore for 78 migrations, 8 R2 objects and 13 hashed files; production RPO/RTO were not measured.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -85,7 +85,7 @@ Canonical `develop` contains migrations 0001–0077 after PR #43 and PR #45 inte
 | 0075 | `0075_guest_reservation_cancellation.sql` | Guest self-cancellation, token revocation and outbox supersession; integrated in develop; PR #45 guarded staging migration/deploy step `46914403652` passed, direct migration-history read-back pending |
 | 0076 | `0076_system_notifications.sql` | Durable privacy and system notifications with bounded dispatch state; integrated in develop; PR #45 guarded staging migration/deploy step `46914403652` passed, direct migration-history read-back pending |
 | 0077 | `0077_contact_workflow.sql` | Consent-backed synthetic contact workflow with holds and disposition guards; integrated in develop; PR #45 guarded staging migration/deploy step `46914403652` passed, direct migration-history read-back pending |
-| 0078 | `0078_bill_payment_verification_reversals.sql` | Append-only manager correction for false payment verification; consolidated candidate only, not remotely applied |
+| 0078 | `0078_bill_payment_verification_reversals.sql` | Append-only manager correction for false payment verification; integrated through PR #49. Integrated in develop but not confirmed on staging because the post-merge deployment was skipped. |
 
 ## Fixture order
 
@@ -93,4 +93,4 @@ Canonical `develop` contains migrations 0001–0077 after PR #43 and PR #45 inte
 
 ## Safety
 
-Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Do not apply candidate migration 0078 until the consolidated exact candidate is qualified and the existing staging workflow's authorization checks pass. The Cron is configured only in the production environment file but has not been deployed or run; the staging Preview config has no Cron. Verify account-plan quota and no-additional-charge status before any production deployment. Production remains untouched.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Migration 0078 is integrated in develop but is not confirmed on staging; apply it only through the existing guarded workflow after exact qualification. The Cron is configured only in the production environment file but has not been deployed or run; the staging Preview config has no Cron. Verify account-plan quota and no-additional-charge status before any production deployment. Production remains untouched.
