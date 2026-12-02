@@ -141,7 +141,6 @@ button:focus-visible, a:focus-visible {
 .quiet-link:hover span, .text-link:hover span { transform: translate(3px, -3px); }
 .quiet-link--light { color: var(--color-linen); }
 .quiet-link--light span { color: var(--color-sunset); }
-.hero__caption { position: absolute; right: var(--page-gutter); bottom: 1.75rem; max-width: 35%; margin: 0; color: rgb(244 237 223 / 79%); font-size: .68rem; letter-spacing: .03em; text-align: right; }
 .hero__scroll { position: absolute; bottom: 1.75rem; left: var(--page-gutter); display: flex; align-items: center; gap: .8rem; color: var(--color-linen); font-size: .7rem; letter-spacing: .07em; text-decoration: none; }
 .hero__scroll span { display: block; width: 2.6rem; height: 1px; background: var(--color-sunset); }
 .hero__folio { position: absolute; top: 54%; right: var(--page-gutter); color: rgb(244 237 223 / 78%); font-family: "Cormorant Garamond", Georgia, serif; font-size: .83rem; letter-spacing: .16em; writing-mode: vertical-rl; }
@@ -198,7 +197,6 @@ button:focus-visible, a:focus-visible {
 .field-section h2 { max-width: 9ch; font-size: clamp(3.7rem, 7vw, 7.8rem); }
 .field-section__copy > p:not(.eyebrow) { max-width: 30rem; margin: 1.3rem 0 0; color: rgb(244 237 223 / 85%); line-height: 1.9; }
 .field-section__copy .quiet-link { margin-top: 1.5rem; }
-.field-section__caption { position: absolute; right: var(--page-gutter); bottom: 1.5rem; color: rgb(244 237 223 / 78%); font-size: .68rem; }
 
 .day-night-section { background: #e8e2d5; }
 .day-night-section .section-heading { grid-template-columns: minmax(4rem, .28fr) minmax(0, 1fr) minmax(10rem, .45fr); }
@@ -460,7 +458,6 @@ button:focus-visible, a:focus-visible {
   .hero__actions { align-items: flex-start; gap: 1rem; margin-top: 1.4rem; }
   .hero .action-link { min-height: 3rem; padding-inline: .95rem; font-size: .78rem; }
   .hero .quiet-link { align-self: center; font-size: .78rem; }
-  .hero__caption { right: 1.25rem; bottom: 1rem; max-width: 50%; font-size: .57rem; }
   .hero__scroll { bottom: 1rem; left: 1.25rem; gap: .5rem; font-size: .58rem; }
   .hero__scroll span { width: 1.45rem; }
   .hero__folio { top: 39%; right: 1.25rem; font-size: .65rem; }
@@ -489,7 +486,6 @@ button:focus-visible, a:focus-visible {
   .field-section h2 { max-width: 8ch; font-size: clamp(3.4rem, 14vw, 5rem); }
   .site--en .field-section h2 { font-size: clamp(3.7rem, 14vw, 5.5rem); }
   .field-section__copy > p:not(.eyebrow) { max-width: 22rem; font-size: .88rem; }
-  .field-section__caption { right: 1.25rem; left: 1.25rem; font-size: .58rem; }
   .day-night-grid { grid-template-columns: 1fr; gap: 1rem; }
   .day-night-photo { aspect-ratio: 1.28; }
   .day-night-photo--night { width: 78%; aspect-ratio: .85; justify-self: end; margin-top: .5rem; }
