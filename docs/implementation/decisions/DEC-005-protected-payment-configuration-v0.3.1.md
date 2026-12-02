@@ -1,7 +1,7 @@
 # Owner-directed protected payment configuration v0.3.1
 
-**Decision date:** 2026-12-02  
-**Authority:** owner's explicit v0.19.0 engineering directive  
+**Decision date:** 2026-12-02
+**Authority:** owner's explicit v0.19.0 engineering directive
 **Scope:** refines payment-configuration handling in DEC-004; frozen NONNA specifications 0.1.0 and 0.2.0 remain unchanged
 
 ## Decision

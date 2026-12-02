@@ -1,7 +1,7 @@
 # Owner decision: event deposit allocation v0.3.2
 
-**Decision date:** 2026-12-02  
-**Authority:** owner's answers on event deposit accounting and shared-session billing  
+**Decision date:** 2026-12-02
+**Authority:** owner's answers on event deposit accounting and shared-session billing
 **Scope:** v0.19.0 synthetic engineering; frozen specifications 0.1.0 and 0.2.0 remain unchanged
 
 ## Decision

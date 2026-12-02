@@ -30,4 +30,3 @@ All ordinary business information must be editable through the protected CMS usi
 ## Reporting and records
 
 Settlement reporting derives only from verified payment allocations and approved recovery provenance. Event deposits credit the final bill and remain a subset of settled revenue. Tax-invoice issuance stays disabled until actual business/tax requirements are configured and accepted; ordinary receipts must not claim tax-invoice status. Historical issued documents remain immutable.
-
