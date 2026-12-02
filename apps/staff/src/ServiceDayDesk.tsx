@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import type { ServiceDayCurrentSchema } from "../../../packages/contracts/src/service-days";
-import { closeServiceDay, getCurrentServiceDay, openServiceDay, reconcileServiceDay, recordServiceDayPaperPayment, recordServiceDayRecovery } from "../../../src/client/service-days-api";
+import { closeServiceDay, getCurrentServiceDay, openServiceDay, queueServiceDayNotificationSummary, reconcileServiceDay, recordServiceDayPaperPayment, recordServiceDayRecovery } from "../../../src/client/service-days-api";
 import type { z } from "zod";
 
 type Snapshot = z.infer<typeof ServiceDayCurrentSchema>;
@@ -53,6 +53,9 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
   const day = snapshot?.serviceDay ?? null;
   const blockers = snapshot?.blockers;
   const blocked = Boolean(blockers && (blockers.activeSessions || blockers.unsettledBills || blockers.pendingPaymentVerifications || blockers.financialReconciliationIssues || blockers.unreconciledPaymentMethods));
+  const canQueueSummary = (session.user.role === "owner" || session.user.role === "manager")
+    && (session.capabilities.includes("rms:notifications:manage") || session.capabilities.includes("*"));
+  const summaryReady = snapshot?.reconciliations.every((item) => item.status === "reconciled" || item.status === "not_required") ?? false;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const canOpen = !day || (day.status === "closed" && day.businessDate < today);
 
@@ -70,6 +73,14 @@ export function ServiceDayDesk({ session }: { session: AdminSession }) {
       {day?.status === "closing" && <p role="status">วันบริการกำลังปิด กรุณาโหลดสถานะใหม่ก่อนดำเนินการ</p>}
       {canOpen && <button className="staff-button" type="button" disabled={busy} onClick={() => void run(() => openServiceDay(session.csrfToken), "เปิดวันบริการตามวันที่ธุรกิจในกรุงเทพฯ แล้ว")}>เปิดวันบริการวันนี้</button>}
       {day?.status === "closed" && day.businessDate === today && <p role="status">วันบริการของวันนี้ปิดแล้ว</p>}
+      {day?.status === "closed" && canQueueSummary && <section className="staff-service-day__reconciliation" aria-labelledby="service-day-summary-title">
+        <h3 id="service-day-summary-title">สรุปยอดวันบริการ</h3>
+        <p>เพิ่มยอดรวมที่ตรวจสอบแล้วเข้าคิว LINE · การเข้าคิวไม่ยืนยันว่าข้อความถึงผู้รับ</p>
+        {summaryReady
+          ? <button className="staff-button staff-button--quiet" type="button" disabled={busy}
+            onClick={() => void run(() => queueServiceDayNotificationSummary(day.id, session.csrfToken), "เพิ่มสรุปวันบริการเข้าคิว LINE แล้ว · ยังไม่มีการยืนยันว่าข้อความถึงผู้รับ")}>เพิ่มสรุปเข้าคิว</button>
+          : <p role="status">ตรวจสอบยอดวันบริการให้ครบก่อนจัดคิวสรุป</p>}
+      </section>}
       {blockers && <div className="staff-service-day__blockers" aria-label="รายการที่ต้องจัดการก่อนปิดวัน">
         <h3>ก่อนปิดวัน</h3><ul><li>รอบโต๊ะที่ยังเปิด: {blockers.activeSessions}</li><li>ใบแจ้งยอดที่ยังไม่ชำระ: {blockers.unsettledBills}</li><li>รายการชำระที่รอตรวจ: {blockers.pendingPaymentVerifications}</li><li>ยอดที่ต้องตรวจสอบความสอดคล้อง: {blockers.financialReconciliationIssues}</li><li>วิธีชำระที่ยังไม่กระทบยอด: {blockers.unreconciledPaymentMethods}</li></ul>
       </div>}
