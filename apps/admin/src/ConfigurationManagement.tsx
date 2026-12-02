@@ -134,10 +134,10 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               {key === "preparation-delivery-cleaning" && <small>ต้องมีชื่อสถานีอาหารและเครื่องดื่ม พร้อมนโยบายน้ำแข็งและบรรจุภัณฑ์ที่ระบุแล้ว</small>}
               {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
-              {key === "governance" && <small>ต้องมีหลักฐาน owner review และ audit ใน revision ที่บันทึกไว้; ยังไม่มีการยืนยันนโยบายจริง</small>}
+              {key === "governance" && <small>อ่านจาก revision สังเคราะห์ที่เผยแพร่พร้อม audit โดย owner; ไม่ใช่การอนุมัตินโยบายจริงหรือกฎหมาย</small>}
               {key === "identity-security-access" && <small>การเข้าสู่ระบบสังเคราะห์ไม่ทดแทน privileged MFA หรือการตรวจสอบความปลอดภัยก่อน production</small>}
-              {key === "dashboards-ipad-cms" && <small>หน้า CMS พร้อมใช้งานในระบบ; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
-              {key === "marketing-bi" && <small>ต้องอ้างอิงแคมเปญและข้อมูลธุรกิจที่ owner ตรวจทานแล้ว; ข้อมูลสังเคราะห์ไม่ยืนยันผลจริง</small>}
+              {key === "dashboards-ipad-cms" && <small>อ่านจาก revision CMS ที่บันทึกไว้; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
+              {key === "marketing-bi" && <small>ต้องมีแคมเปญสังเคราะห์ที่กำลังทำงาน, analytics สังเคราะห์ และ daily metric ที่ owner อนุมัติ; ไม่ยืนยันผลธุรกิจจริง</small>}
               {key === "infrastructure-integrations" && <small>สถานะนี้ตรวจเฉพาะ D1 และ R2 ที่ผูกกับ local Worker; Resend และ LINE ยังไม่เชื่อมในแอป</small>}
               {key === "backup-continuity-handover" && <small>การกู้คืนสังเคราะห์ใน local ไม่ยืนยัน backup, retention หรือ RPO/RTO ของผู้ให้บริการ</small>}
               <small>{value.revision === null
@@ -152,7 +152,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
         </div>
         <div className="admin-provider-readiness">
           <h3>สถานะตัวเชื่อมต่อ</h3>
-          <p>สถานะบอกเฉพาะการเชื่อมต่อแอป ไม่เปิดเผย credential และไม่ยืนยันสถานะบัญชีผู้ให้บริการ</p>
+          <p>สถานะไม่อาศัยการมีบัญชีหรือ credential; ตอนนี้แอปยังไม่มี adapter ที่ส่งจริงและตรวจยืนยันการเชื่อมต่อ</p>
           <ul>{readiness.providers.map((provider) => (
             <li key={provider.provider}>
               <strong>{provider.provider === "resend" ? "Resend" : "LINE"}</strong>

@@ -7,6 +7,7 @@ const playwright = resolve("node_modules/.bin/playwright");
 const specs = readdirSync("tests/e2e").filter((file) => file.endsWith(".spec.ts")).sort();
 const isolatedSpecs = new Set([
   "privacy.spec.ts",
+  "configuration-infrastructure-readiness.spec.ts",
   "reservation-operations.spec.ts",
   "reservations.spec.ts",
   "restaurant-day.integration.spec.ts",
