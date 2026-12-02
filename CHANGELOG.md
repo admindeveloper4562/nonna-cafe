@@ -1,8 +1,13 @@
 # Changelog
 
-Document version: 0.2.78
+Document version: 0.2.79
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #56 protected password sign-in slice — 2026-12-03
+
+- Application-source commit `0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c` adds a staging-flag-gated owner/marketing password endpoint. It requires same-origin JSON, active non-synthetic provenance, an activated protected identity mapping and verified current email; it uses existing account throttling, audited session creation and secure cookie settings. Production remains denied and staging flag remains false.
+- Focused auth tests 12/12, targeted ESLint and TypeScript passed. Frozen-spec run `46995119103` passed; engineering run `46995119123` failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. This is not full candidate qualification. Safe owner provisioning, protected email verification, manager/staff PIN access and the iPad sign-in UI remain incomplete.
 
 ### PR #56 protected session resolver foundation — 2026-12-03
 

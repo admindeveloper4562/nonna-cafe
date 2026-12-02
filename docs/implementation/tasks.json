@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.78",
+  "registryVersion": "0.2.79",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.19.0",
   "specificationBaseline": "0.1.0",
@@ -3204,7 +3204,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop 2129953094ab4bda766ac9e4620ad668e488015e (tree dff78c605b243f1b576ab67879b39bc60760e653). PR #55 docs/registry candidate passed exact engineering 46986306967 and frozen-spec 46986307176 and merged with exact tree identity. PR #56 is an open draft; its last application-source commit is a69630948194b32805d2c5da3749ecd544ac01bd (application tree 25b76c2b5e2553a660dbd4f5e19c8c4e4e57bea4). Engineering 46991256883 stopped at the draft guard and skipped application jobs; frozen-spec 46991256784 passed. Local focused auth tests, lint, typecheck and migration replay passed; this is not full candidate qualification. The PR branch may include later docs-only commits; fetch its live head before resuming. Integrated migrations 0001–0078; migration 0079 is candidate-only. v0.19.0 remains unqualified and production untouched.",
+  "candidateStatus": "Canonical develop 2129953094ab4bda766ac9e4620ad668e488015e (tree dff78c605b243f1b576ab67879b39bc60760e653). PR #55 docs/registry candidate passed exact engineering 46986306967 and frozen-spec 46986307176 and merged with exact tree identity. PR #56 last application-source commit 0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c (tree eb5483ce9b611464192fe2bc6736454b2e265327) adds gated owner/marketing password sign-in after protected session resolution. Focused auth tests passed 12/12; lint and typecheck passed. Frozen-spec run 46995119103 passed; engineering run 46995119123 failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. The draft candidate is unqualified and unintegrated. Migration 0079 is candidate-only; integrated/staging migrations remain 0001–0078. v0.19.0 remains unqualified and production untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3517,7 +3517,7 @@
       "state": "open",
       "status": "open",
       "task": "QA-005",
-      "summary": "PR #56 remains an open draft. Last application-source commit a69630948194b32805d2c5da3749ecd544ac01bd; exact engineering run 46991256883 stopped at the draft guard and skipped application jobs; frozen-spec run 46991256784 passed. Focused local auth checks passed, but this is not full exact-candidate qualification. The PR branch may include later documentation-only commits; fetch the live head before resuming.",
+      "summary": "PR #56 last application-source commit 0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c (tree eb5483ce9b611464192fe2bc6736454b2e265327) is draft. Frozen-spec run 46995119103 passed; engineering run 46995119123 failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. Focused auth tests passed 12/12, targeted ESLint and typecheck passed, but this is not full exact-candidate qualification. Fetch the live PR head before resuming.",
       "ownerAction": "Complete the protected authentication path, mark a coherent candidate ready only after focused evidence, run exact remote engineering/frozen-spec qualification, and integrate only after all required checks pass. Keep staging health-only."
     },
     {
@@ -3525,8 +3525,8 @@
       "state": "open",
       "status": "open",
       "task": "AUTH-G-01 (mapped to existing AUTH-001/AUTH-002)",
-      "summary": "Draft PR #56 adds only a staging-gated protected session resolver with immutable synthetic provenance and verified-current-email binding. It adds no protected sign-in or safe owner provisioning; the feature remains disabled and no staging deployment occurred.",
-      "ownerAction": "Continue protected sign-in and safe initial owner provisioning without public enrollment or source/bootstrap secrets; keep PROTECTED_AUTH_ENABLED false and require exact qualification plus independent security/owner activation before exposure."
+      "summary": "Draft PR #56 adds a staging-gated owner/marketing password endpoint and protected session resolver. The endpoint requires active non-synthetic provenance and verified email; the flag remains false. Safe owner provisioning, protected email-verification issuance, manager/staff PIN access and an iPad sign-in UI remain incomplete; no staging deployment occurred.",
+      "ownerAction": "Implement verified owner provisioning, protected email verification, employee PIN access and an owner sign-in UI with synthetic coverage; maintain disabled flags and health-only staging until exact remote qualification plus independent security and owner activation pass."
     }
   ],
   "evidence": {
@@ -4088,7 +4088,7 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.78",
+  "version": "0.2.79",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-03",
@@ -4160,12 +4160,12 @@
   "activeTaskClaims": [],
   "nextDevelopmentTask": {
     "taskId": "AUTH-G-01 (existing AUTH-001/AUTH-002 mapping; no new registry task)",
-    "title": "Complete protected remote authentication and safe initial owner provisioning after the draft session-resolution foundation.",
+    "title": "Complete safe protected owner provisioning and identity verification after the gated password sign-in slice.",
     "acceptanceNotes": [
-      "PR #56 is only a draft resolver candidate; do not describe AUTH-G-01 as complete or integrated.",
-      "Implement owner/manager sign-in and safe identity provisioning without public enrollment, default credentials, or bootstrap secrets in source.",
-      "Keep existing development accounts synthetic and local-only; require server-side non-synthetic provenance and verified current identity.",
-      "Keep PROTECTED_AUTH_ENABLED false, staging health-only, production untouched, and require exact remote qualification and applicable independent security/owner activation before exposure."
+      "PR #56 remains a draft, unqualified and unintegrated; its last application-source commit is 0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c.",
+      "Implement allowlisted, single-use email-verified owner provisioning without public enrollment, default credentials or bootstrap secrets in source.",
+      "Add protected email verification and manager/staff PIN access plus the iPad sign-in UI; preserve synthetic/local isolation and server-side role capabilities.",
+      "Keep PROTECTED_AUTH_ENABLED false, staging health-only and production untouched; require exact remote checks and independent security/owner activation before exposure."
     ]
   },
   "operatingAuthority": {
@@ -4186,24 +4186,24 @@
     "canonicalSha": "2129953094ab4bda766ac9e4620ad668e488015e",
     "activeBranch": "feature/v022-auth-g01-session-isolation",
     "activePullRequest": 56,
-    "activePullRequestState": "Open draft PR #56; partial AUTH-G-01 resolver, unqualified/unintegrated.",
+    "activePullRequestState": "Open draft PR #56; partial protected resolver and owner/marketing password sign-in, unqualified/unintegrated.",
     "sourcePullRequestMerge": null,
-    "exactHeadEngineeringRun": 46991256883,
-    "exactHeadEngineeringResult": "Draft guard rejected qualification; static/unit and all browser jobs were skipped. Not an application failure or pass.",
-    "exactHeadFrozenSpecRun": 46991256784,
-    "exactHeadFrozenSpecResult": "SUCCESS for the tested PR #56 application-source commit a69630948194b32805d2c5da3749ecd544ac01bd.",
+    "exactHeadEngineeringRun": 46995119123,
+    "exactHeadEngineeringResult": "Failed at the intentional draft qualification guard; static/unit and all browser application jobs were skipped. This is not an application failure or qualification.",
+    "exactHeadFrozenSpecRun": 46995119103,
+    "exactHeadFrozenSpecResult": "SUCCESS for application-source commit 0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c.",
     "integratedQualificationRun": 46971570966,
     "postMergeStagingRun": 46973219445,
-    "taskRegistryVersion": "0.2.78",
+    "taskRegistryVersion": "0.2.79",
     "taskCounts": {
       "total": 101,
       "complete": 92,
       "inProgress": 9,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Continue AUTH-G-01 beyond draft session resolution: implement protected sign-in and safe owner provisioning without public enrollment/bootstrap secrets; retain disabled flag and health-only staging.",
-    "sourceApplicationCommit": "a69630948194b32805d2c5da3749ecd544ac01bd",
-    "branchHeadNote": "The recorded SHA is the last application-source commit. This checkpoint adds documentation-only changes on the PR branch; fetch GitHub for the live PR head before resuming."
+    "nextDevelopmentTask": "Implement allowlisted verified owner provisioning and protected email verification without public enrollment or source/bootstrap secrets; then add manager/staff PIN and iPad sign-in UI, keeping flags disabled.",
+    "sourceApplicationCommit": "0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c",
+    "branchHeadNote": "The recorded SHA/tree identify the last application-source change. This handoff also includes documentation-only updates on the PR branch; fetch GitHub for the live branch head before resuming."
   },
   "currentIntegrationEvidence": {
     "sourceCommit": "484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe",
@@ -4233,20 +4233,21 @@
     "status": "draft; partial AUTH-G-01 implementation; unqualified and unintegrated",
     "sourceCommits": [
       "d11cc9d01f00013bb26893eb0e8cee42870bcd9a",
-      "a69630948194b32805d2c5da3749ecd544ac01bd"
+      "a69630948194b32805d2c5da3749ecd544ac01bd",
+      "0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c"
     ],
-    "exactHeadEngineeringRun": 46991256883,
-    "engineering": "Draft qualification guard rejected full qualification; application jobs were skipped.",
-    "exactHeadFrozenSpecRun": 46991256784,
+    "exactHeadEngineeringRun": 46995119123,
+    "engineering": "Failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or qualification.",
+    "exactHeadFrozenSpecRun": 46995119103,
     "frozenSpec": "passed",
-    "focusedLocal": "tests/unit/auth.test.ts 10/10; targeted ESLint; npm run typecheck; fresh in-memory migration replay 0001–0079 passed.",
+    "focusedLocal": "tests/unit/auth.test.ts 12/12; targeted ESLint; npm run typecheck. Fresh in-memory replay of migrations 0001–0079 passed on the prior source commit; this slice adds no migration.",
     "migration": "0079 candidate only; not integrated or staged.",
     "staging": "not run; health-only Preview unchanged",
     "production": "untouched",
-    "remaining": "No protected sign-in, account provisioning or bootstrap flow; keep the feature flag false and continue AUTH-G-01.",
-    "applicationSourceCommit": "a69630948194b32805d2c5da3749ecd544ac01bd",
-    "applicationTree": "25b76c2b5e2553a660dbd4f5e19c8c4e4e57bea4",
-    "branchNote": "The recorded SHA/tree identify the last application-source change, not necessarily the live PR branch head after documentation-only checkpoint commits. Fetch the live PR before resuming."
+    "remaining": "No safe owner provisioning, protected email-verification issuance, manager/staff PIN login or iPad sign-in UI. Keep PROTECTED_AUTH_ENABLED false; no staging exposure.",
+    "applicationSourceCommit": "0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c",
+    "applicationTree": "eb5483ce9b611464192fe2bc6736454b2e265327",
+    "branchNote": "Application-source SHA/tree identify the last source change; the PR branch may also contain later documentation-only commits. Fetch live PR head before resuming."
   },
   "parallelCandidateEvidence": null,
   "ownerDecisionAddendum": "docs/implementation/decisions/DEC-007-v0.19-owner-confirmation.md",

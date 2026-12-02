@@ -3,7 +3,7 @@
 Document version: 0.1.22
 Updated: 2026-12-03
 
-Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains migrations 0001–0078. Migration 0078_bill_payment_verification_reversals.sql was applied to staging in guarded run 46957003852; guarded run 46973219445 reported no migrations pending and passed the health-only Preview smoke. PR #55 changed documentation only. Draft PR #56 proposes migration 0079; it is not integrated or staged. A fresh local in-memory SQLite replay of 0001–0079 passed, but staging remains through 0078. The latest integrated synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; provider-native production RPO/RTO remain unmeasured. Production D1 is untouched and live provider delivery remains disabled.
+Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains migrations 0001–0078. Migration 0078_bill_payment_verification_reversals.sql was applied to staging in guarded run 46957003852; guarded run 46973219445 reported no migrations pending and passed the health-only Preview smoke. PR #55 changed documentation only. Draft PR #56 application work includes migration 0079; it is not integrated or staged. A fresh local in-memory SQLite replay of 0001–0079 passed, but staging remains through 0078. The latest integrated synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; provider-native production RPO/RTO remain unmeasured. Production D1 is untouched and live provider delivery remains disabled.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |

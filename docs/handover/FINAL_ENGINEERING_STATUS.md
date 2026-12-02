@@ -4,7 +4,7 @@ Updated: 2026-12-03
 
 ## Current status
 
-Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53 remains the latest qualified application runtime and its guarded health-only staging smoke passed. PR #55 is integrated as a docs/registry-only change after exact checks. PR #56 is an unqualified draft containing partial AUTH-G-01 session-resolution work. Nine registered engineering tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
+Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53 remains the latest qualified application runtime and its guarded health-only staging smoke passed. PR #55 is integrated as a docs/registry-only change after exact checks. PR #56 is an unqualified draft containing partial AUTH-G-01 session resolution and staging-flag-gated owner/marketing password sign-in. Nine registered engineering tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
 
 ## Repository
 
@@ -13,8 +13,8 @@ Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness �
 - PR #55 head 484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe has the same merge tree; exact engineering 46986306967 and frozen-spec 46986307176 passed. It updates documentation and registry only.
 - PR #53 exact qualified head: 95c57250d924ce661e0e2dcc47ddaf472a9d57e9, same tree as integrated develop; merge commit bed393b3346aa5afa9226fd3c206c725457c4eaf.
 - PR #50's service-day synchronization correction and PR #51's development-auth isolation regression are integrated. PR #52 is closed unmerged after its intended source was confirmed in the later integrated change. PRs #46–#48 were consolidated through #49 and are not claimed as individually merged.
-- PR #56 is the only open PR. Its last application-source commit is a69630948194b32805d2c5da3749ecd544ac01bd (source tree 25b76c2b5e2553a660dbd4f5e19c8c4e4e57bea4); the branch also has this documentation-only update. Fetch GitHub for the live PR head. Exact engineering run 46991256883 failed only at the draft guard and skipped application jobs; frozen-spec 46991256784 passed. Local tests 10/10, targeted lint, typecheck and in-memory migration replay passed, but the candidate is not qualified or integrated. It adds no login/provisioning and keeps the feature flag false.
-- Canonical task registry 0.2.78: 101 registered tasks, 92 complete, 9 in progress, zero not started; `PRIV-005` is complete for its registered synthetic engineering scope; the status is not 251-gap closure or a release-readiness percentage.
+- PR #56 is the only open PR. Last application-source commit `0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c` (tree `eb5483ce9b611464192fe2bc6736454b2e265327`) adds POST `/api/v1/auth/protected/password/session` for owner/marketing identities when the staging flag is explicitly enabled, requiring active non-synthetic provenance, an activated identity mapping and verified email. The feature flag remains false. Focused auth tests 12/12, targeted lint and typecheck passed; frozen-spec 46995119103 passed and engineering 46995119123 failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. The candidate is unqualified and unintegrated. It adds no owner provisioning, protected email verification flow, manager/staff PIN access or sign-in UI. Fetch GitHub for the live PR head.
+- Canonical task registry 0.2.79: 101 registered tasks, 92 complete, 9 in progress, zero not started; `PRIV-005` is complete for its registered synthetic engineering scope; the status is not 251-gap closure or a release-readiness percentage.
 - Application 0.1.0, unreleased; effective/frozen specification 0.2.0; frozen 0.1.0 remains unchanged.
 
 ## Service-day qualification and tests
@@ -52,6 +52,6 @@ The authoritative G01–G13 definitions and current evidence are in RELEASE_QUAL
 
 ## Continuation
 
-**Next exact task:** complete AUTH-G-01 beyond PR #56 session resolution: build protected sign-in and safe initial owner provisioning without public enrollment or bootstrap secrets, add exact synthetic and remote qualification, and keep the feature disabled until independent security and owner activation gates pass.
+**Next exact task:** implement allowlisted, single-use email-verified initial owner provisioning and protected email verification without public enrollment or bootstrap secrets; add synthetic coverage while keeping staging and production flags disabled. Then complete employee PIN access and the owner sign-in UI before proposing the full path for remote qualification.
 
 For Codex Cloud, fetch develop, read this document and CURRENT_CHECKPOINT.md, use the pinned setup/preflight instructions in CODEX_CLOUD.md, and continue on a new feature branch. Do not reset historical SHAs or use local-PC credentials.
