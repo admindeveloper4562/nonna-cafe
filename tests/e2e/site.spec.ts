@@ -6,6 +6,7 @@ test("Thai homepage uses the selected-photo composition and localized metadata",
   await page.goto("/");
 
   await expect(page).toHaveTitle(/ความสุขกลางทุ่งนา/);
+  await expect(page.locator("body")).not.toContainText(/FB-\d{6}/);
   await expect(page.locator("html")).toHaveAttribute("lang", "th-TH");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("ความสุขกลาง");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");

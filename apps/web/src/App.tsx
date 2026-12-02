@@ -302,7 +302,6 @@ function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: s
             <Link className="quiet-link" to={localizedPath(locale, pagePaths.story)}>{text.story}<span aria-hidden="true">↗</span></Link>
           </div>
         </div>
-        <p className="hero__caption">FB-000012 · {text.pending}</p>
         <a className="hero__scroll" href="#introduction"><span aria-hidden="true" />{text.scroll}</a>
         <span className="hero__folio" aria-hidden="true">01 — 04</span>
       </section>
@@ -342,7 +341,6 @@ function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: s
           <p>{text.countrysideBody}</p>
           <Link className="quiet-link quiet-link--light" to={localizedPath(locale, pagePaths.experiences)}>{copy[locale].experiencePage}<span aria-hidden="true">↗</span></Link>
         </div>
-        <span className="field-section__caption">FB-000024 · {text.pending}</span>
       </section>
 
       <section className="day-night-section section-pad" aria-labelledby="day-night-title">
