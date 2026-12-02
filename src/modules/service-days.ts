@@ -44,6 +44,7 @@ serviceDaysApi.get("/staff/service-days/current", async (context) => {
       LEFT JOIN service_day_recoveries recovery ON recovery.payment_id = payment.id
       WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
         AND payment.private_event_deposit_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id)
       ORDER BY payment.verified_at DESC, payment.id LIMIT 100`)
       .bind(day.id).all<RecoveryPaymentRow>()).results.map((row) => ({
         paymentId: row.paymentId, billReference: row.billReference, method: row.method,
@@ -95,7 +96,8 @@ serviceDaysApi.post("/staff/service-days/:id/recoveries", async (context) => {
       AND attribution.event_type = 'payment.verified'
     JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.id = ? AND payment.status = 'verified'
     JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
-    WHERE day.id = ? AND day.is_synthetic = 1 AND day.status = 'open'`)
+    WHERE day.id = ? AND day.is_synthetic = 1 AND day.status = 'open'
+      AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id)`)
     .bind(parsed.data.paymentId, serviceDayId).first<{ openedAt: string; verifiedAt: string }>();
   if (!payment) return apiFailure(context, "CONFLICT", "Only a verified synthetic payment attributed to the open service day can be recovered.", 409);
   if (originalOccurredAt < payment.openedAt || originalOccurredAt > payment.verifiedAt || originalOccurredAt > new Date().toISOString()) {
@@ -229,10 +231,11 @@ serviceDaysApi.post("/staff/service-days/:id/paper-payments", async (context) =>
           WHERE allocation.payment_id = payment.id), 0) AS allocatedSatang,
         EXISTS (SELECT 1 FROM service_day_attributions attribution
           WHERE attribution.entity_id = payment.id AND attribution.event_type = 'payment.verified'
-            AND attribution.service_day_id = ?) AS attributedToDay
+            AND attribution.service_day_id = ?) AS attributedToDay,
+        EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id) AS verificationReversed
       FROM bill_payments payment WHERE payment.bill_id = ? ORDER BY payment.created_at, payment.id`)
       .bind(serviceDayId, candidateBill.billId).all<ExistingPaperPaymentRow>();
-    const matched = priorPayments.results.find((payment) => payment.status === "verified"
+    const matched = priorPayments.results.find((payment) => payment.status === "verified" && !payment.verificationReversed
       && payment.method === normalized.method && payment.receivedSatang === normalized.receivedSatang
       && payment.changeSatang === normalized.receivedSatang - normalized.totalSatang
       && (normalized.method !== "bank_transfer" || payment.transactionReference === normalized.transactionReference)
@@ -570,7 +573,8 @@ async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: 
         JOIN bill_payments payment ON payment.id = attribution.entity_id
         JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
         WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
-          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL)
+          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id))
       + (SELECT COUNT(*) FROM private_event_deposits deposit
         WHERE deposit.received_service_day_id = ? AND deposit.method = ?
           AND deposit.status IN ('verified_held', 'owner_review', 'applied'))
@@ -581,7 +585,8 @@ async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: 
         JOIN bill_payments payment ON payment.id = attribution.entity_id
         JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
         WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
-          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL), 0)
+          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id)), 0)
       + COALESCE((SELECT SUM(deposit.received_amount_satang - deposit.change_satang)
         FROM private_event_deposits deposit WHERE deposit.received_service_day_id = ? AND deposit.method = ?
           AND deposit.status IN ('verified_held', 'owner_review', 'applied')), 0)
@@ -609,7 +614,8 @@ async function getServiceDayNotificationSummary(db: D1Database, serviceDayId: st
       JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
       JOIN (SELECT payment_id, SUM(amount_satang) AS amount_satang, SUM(tip_satang) AS tip_satang
         FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
-      WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'`)
+      WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+        AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id)`)
       .bind(serviceDayId).first<SettlementSummaryPaymentRow>(),
     db.prepare(`SELECT COALESCE(SUM(refund.amount_satang), 0) AS refundSatang,
         COALESCE(SUM(refund.tip_satang), 0) AS refundedTipSatang
@@ -683,12 +689,12 @@ export async function getCloseBlockers(db: D1Database) {
           SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
           JOIN bill_payments payment ON payment.id = allocation.payment_id
           WHERE payment.bill_id = bill.id AND payment.status = 'verified'
-        ), 0)
+        ), 0) - COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = bill.id), 0)
         OR COALESCE((SELECT tip.amount_satang FROM bill_tips tip WHERE tip.bill_id = bill.id), -1) <> COALESCE((
           SELECT SUM(allocation.tip_satang) FROM bill_payment_allocations allocation
           JOIN bill_payments payment ON payment.id = allocation.payment_id
           WHERE payment.bill_id = bill.id AND payment.status = 'verified'
-        ), 0)
+        ), 0) - COALESCE((SELECT SUM(reversal.tip_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = bill.id), 0)
       )`).first<CountRow>(),
     db.prepare(`SELECT id FROM service_days WHERE is_synthetic = 1 AND status = 'open' LIMIT 1`).first<{ id: string }>(),
   ]);
@@ -937,7 +943,8 @@ async function loadPaymentByReference(db: D1Database, reference: string) {
       (SELECT service_day_id FROM service_day_attributions attribution
         WHERE attribution.entity_id = payment.id AND attribution.event_type = 'payment.verified' LIMIT 1) AS attributedServiceDayId
     FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
-    WHERE payment.transaction_reference = ? AND bill.is_synthetic = 1`)
+      WHERE payment.transaction_reference = ? AND bill.is_synthetic = 1
+        AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id)`)
     .bind(reference).first<PaperReferencePaymentRow>();
 }
 
@@ -1020,7 +1027,7 @@ type ExistingPaperPaymentRow = {
   paymentId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected";
   transactionReference: string | null; receivedSatang: number | null; changeSatang: number;
   verifiedAt: string | null; allocatedSatang: number;
-  attributedToDay: number;
+  attributedToDay: number; verificationReversed: number;
 };
 
 function sameRecoveryRequest(

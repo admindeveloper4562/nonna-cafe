@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { AdminSession, BillDetail, PaymentReceipt } from "../../../packages/contracts/src";
 import {
   createPaymentEvidenceHold, disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, getPaymentReceipt, paymentEvidenceFileUrl,
-  discountBill, refundBill, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
+  discountBill, refundBill, reverseBillPaymentVerification, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
   uploadPaymentEvidence, verifyBillPayment, reopenBill, releasePaymentEvidenceHold, type BillingSession,
 } from "../../../src/client/billing-api";
 
 type BillingPrintDocument =
   | { kind: "bill"; bill: BillDetail["bill"]; lines: BillDetail["lines"] }
-  | { kind: "receipt"; receipt: PaymentReceipt };
+  | { kind: "receipt"; receipt: PaymentReceipt; verificationReversed: boolean };
 
 export function BillingDesk({ session }: { session: AdminSession }) {
   const [sessions, setSessions] = useState<BillingSession[]>([]);
@@ -81,9 +81,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
 
   useEffect(() => { if (printDocument) window.print(); }, [printDocument]);
 
-  async function printReceipt(paymentId: string) {
+  async function printReceipt(paymentId: string, verificationReversed: boolean) {
     setError("");
-    try { setPrintDocument({ kind: "receipt", receipt: await getPaymentReceipt(paymentId) }); }
+    try { setPrintDocument({ kind: "receipt", receipt: await getPaymentReceipt(paymentId), verificationReversed }); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "เปิดใบเสร็จไม่ได้"); }
   }
 
@@ -301,6 +301,16 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     }
   }
 
+  async function reverseVerification(paymentId: string) {
+    if (!detail) return;
+    const reason = window.prompt("เหตุผลที่ยืนยันรายการนี้ผิดพลาด");
+    if (!reason?.trim()) return;
+    if (!window.confirm("บันทึกการกลับรายการยืนยันที่ผิดพลาดหรือไม่? เป็นการแก้บัญชีแบบไม่ใช่การคืนเงินจริง ยอดใบแจ้งยอดเดิมและใบเสร็จเดิมจะไม่ถูกแก้ไข")) return;
+    await run(() => reverseBillPaymentVerification(detail.bill.id, {
+      expectedRevision: detail.bill.revision, paymentId, reason: reason.trim(), confirmIncorrectVerification: true,
+    }, session.csrfToken, `verification-reversal-${paymentId}`), "กลับรายการยืนยันที่ผิดพลาดแล้ว โดยเก็บประวัติการชำระและใบเสร็จเดิมไว้");
+  }
+
   return <section className="staff-billing" aria-labelledby="billing-title">
     <header className="staff-heading"><div><p className="staff-eyebrow">BILLING · LOCAL SYNTHETIC</p><h1 id="billing-title">ใบแจ้งยอดและการชำระเงิน</h1></div>
       <button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void refresh()}>โหลดข้อมูลล่าสุด</button></header>
@@ -321,7 +331,8 @@ export function BillingDesk({ session }: { session: AdminSession }) {
           <div><dt>คงเหลือ</dt><dd>{money(printDocument.bill.outstandingSatang + printDocument.bill.tipSatang - printDocument.bill.tipPaidSatang)}</dd></div>
         </dl>
       </> : <>
-        <h1>ใบเสร็จรับเงิน</h1><p>{printDocument.receipt.receiptReference}</p>
+        <h1>{printDocument.verificationReversed ? "ใบเสร็จเดิม · กลับรายการยืนยันแล้ว" : "ใบเสร็จรับเงิน"}</h1><p>{printDocument.receipt.receiptReference}</p>
+        {printDocument.verificationReversed && <p role="status">สำเนาประวัติเท่านั้น · การยืนยันนี้ถูกกลับรายการแล้ว ไม่ใช่หลักฐานยืนยันยอดชำระปัจจุบัน</p>}
         <p>เอกสารสังเคราะห์สำหรับพัฒนา · ไม่ใช่ใบกำกับภาษี</p>
         <p>ใบแจ้งยอด {printDocument.receipt.snapshot.bill.reference}</p>
         <p>{new Date(printDocument.receipt.issuedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
@@ -368,6 +379,11 @@ export function BillingDesk({ session }: { session: AdminSession }) {
             {detail.refunds.length === 0 && <p>ยังไม่มีรายการคืนเงิน</p>}
             {detail.refunds.map((refund) => <p key={refund.id}><b>{refund.method === "cash" ? "คืนเงินสด" : "คืนเงินโอน"} · {money(refund.amountSatang + refund.tipSatang)}</b> · {refund.reason} · {refund.actorId}{refund.transactionReference ? ` · อ้างอิง ${refund.transactionReference}` : ""} · {new Date(refund.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>)}
           </div>}
+          {canVerify && <div className="staff-billing__items"><h3>ประวัติการแก้การยืนยัน</h3>
+            <p>เหตุผลที่บันทึกเป็นข้อมูลจากผู้จัดการ ระบบไม่ได้ตรวจสอบธุรกรรมกับธนาคารหรือผู้ให้บริการชำระเงิน</p>
+            {detail.paymentVerificationReversals.length === 0 && <p>ยังไม่มีการกลับรายการยืนยัน</p>}
+            {detail.paymentVerificationReversals.map((reversal) => <p key={reversal.id}><b>กลับรายการยืนยัน · {money(reversal.amountSatang + reversal.tipSatang)}</b> · ไม่ใช่การคืนเงินจริง · {reversal.reason} · {reversal.actorId} · {new Date(reversal.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>)}
+          </div>}
           <div className="staff-billing__items"><h3>รายการในใบแจ้งยอด</h3>{detail.lines.map((line) => <div className="staff-billing__line" key={line.id}><span><b>{line.name}</b><small>{line.privateEventId ? "งานเลี้ยง · " : ""}{line.quantity} × {money(line.unitPriceSatang)}{line.optionChoices.length ? ` · ${line.optionChoices.map((choice) => choice.name).join(", ")}` : ""}{line.takeaway ? " · กลับบ้าน" : ""}{line.specialInstructions ? ` · ${line.specialInstructions}` : ""}</small></span><b>{money(line.totalSatang)}</b></div>)}</div>
           {detail.portions.length > 1 && <div className="staff-billing__items"><h3>ส่วนแบ่งยอด</h3>{detail.portions.map((portion) => <p key={portion.id}>ส่วนที่ {portion.position}{portion.privateEventId ? " · งานเลี้ยง" : ""}: {money(portion.amountSatang)} · คงเหลือ {money(portion.outstandingSatang)}</p>)}</div>}
           {canManage && detail.bill.status === "outstanding" && detail.bill.paidSatang === 0 && <div className="staff-billing__tools"><label>รูปแบบการแบ่ง<select value={splitMode} onChange={(event) => setSplitMode(event.target.value as typeof splitMode)}><option value="equal">เท่ากัน</option><option value="custom">กำหนดยอดเอง</option><option value="items">แบ่งตามรายการ</option>{detail.lines.some((line) => line.privateEventId) && <option value="event">แยกรายการงานเลี้ยง</option>}</select></label>
@@ -412,7 +428,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
                 : detail.portions.filter((portion) => portion.outstandingSatang > 0);
               return <div className="staff-billing__payment" key={payment.id}><span><b>{payment.method === "cash" ? "เงินสด" : "โอน"} · {paymentStatus(payment.status)}</b><small>{canVerify && payment.transactionReference ? `อ้างอิง ${payment.transactionReference} · ` : ""}แจ้ง {money(payment.claimedAmountSatang)}{payment.receivedAmountSatang !== null ? ` · รับจริง ${money(payment.receivedAmountSatang)} · เงินทอน ${money(payment.changeSatang)}` : ""}{payment.rejectionReason ? ` · ${payment.rejectionReason}` : ""}</small></span>
                 {payment.privateEventDepositId && <small>มัดจำงานเลี้ยงที่รับและตรวจแล้วก่อนหน้า · จัดสรรได้เฉพาะส่วนงานเลี้ยง · ไม่รับเงินซ้ำ</small>}
-                {payment.status === "verified" && payment.receiptReference && <button className="staff-button staff-button--quiet" type="button" onClick={() => void printReceipt(payment.id)}>พิมพ์ใบเสร็จ {payment.receiptReference}</button>}
+                {payment.verificationReversed && <small role="status">ยกเลิกผลการยืนยันที่ผิดพลาดแล้ว · เป็นการแก้บัญชีที่ไม่ใช่การคืนเงินจริง · ใบเสร็จเดิมยังคงเดิม</small>}
+                {payment.status === "verified" && payment.receiptReference && <button className="staff-button staff-button--quiet" type="button" onClick={() => void printReceipt(payment.id, payment.verificationReversed)}>{payment.verificationReversed ? "เปิดประวัติใบเสร็จเดิม" : "พิมพ์ใบเสร็จ"} {payment.receiptReference}</button>}
+                {canVerify && payment.status === "verified" && !payment.privateEventDepositId && !payment.verificationReversed && <button className="staff-button staff-button--quiet" type="button" disabled={busy || detail.payments.some((entry) => entry.status === "pending")} onClick={() => void reverseVerification(payment.id)}>กลับรายการยืนยันที่ผิดพลาด (ไม่ใช่การคืนเงิน)</button>}
                 {canVerify && payment.status === "pending" && payment.privateEventDepositId && <div className="staff-billing__payment-actions"><button className="staff-button" type="button" disabled={busy || availablePortions.length !== 1 || payment.depositReceivedAmountSatang === null} onClick={() => { const portion = availablePortions[0]; if (portion && payment.depositReceivedAmountSatang !== null) void verifyPayment(payment.id, payment.revision, portion.id, payment.claimedAmountSatang, { receivedAmountSatang: payment.depositReceivedAmountSatang }); }}>ยืนยันจัดสรรมัดจำ</button></div>}
                 {canVerify && payment.status === "pending" && !payment.privateEventDepositId && <div className="staff-billing__payment-actions"><select aria-label={`เลือกส่วนของใบแจ้งยอดสำหรับ ${payment.id}`} id={`portion-${payment.id}`} defaultValue={availablePortions[0]?.id ?? ""}>{availablePortions.map((portion) => <option key={portion.id} value={portion.id}>ส่วน {portion.position} · {money(portion.outstandingSatang)}</option>)}</select><button className="staff-button" type="button" disabled={busy} onClick={() => { const id = (document.getElementById(`portion-${payment.id}`) as HTMLSelectElement | null)?.value; const portion = detail.portions.find((item) => item.id === id); if (portion) void verifyPayment(payment.id, payment.revision, portion.id, Math.min(payment.claimedAmountSatang, portion.outstandingSatang)); }}>ตรวจและยืนยัน</button><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => { const reason = window.prompt("เหตุผลที่ปฏิเสธรายการ"); if (reason?.trim()) void run(() => rejectBillPayment(payment.id, { expectedRevision: payment.revision, reason: reason.trim() }, session.csrfToken), "ปฏิเสธรายการชำระแล้ว"); }}>ปฏิเสธ</button></div>}
                 {payment.method === "bank_transfer" && payment.status === "pending" && !payment.privateEventDepositId && canUploadEvidence && !itemEvidence && <label className="staff-billing__evidence-upload">แนบสลิปโอน (JPEG, PNG หรือ WebP ไม่เกิน 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void uploadEvidence(payment.id, file); }} /></label>}

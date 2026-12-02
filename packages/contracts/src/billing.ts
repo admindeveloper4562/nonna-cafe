@@ -20,6 +20,12 @@ export const BillRefundSchema = z.object({
   billRevisionBefore: z.number().int().positive(), billRevisionAfter: z.number().int().positive(),
   statusBefore: BillStatusSchema, statusAfter: BillStatusSchema,
 });
+export const BillPaymentVerificationReversalSchema = z.object({
+  id: z.string().min(1), paymentId: z.string().min(1), amountSatang: satang, tipSatang: satang,
+  reason: z.string().min(1).max(300), actorId: z.string().min(1), createdAt: z.string().datetime(),
+  billRevisionBefore: z.number().int().positive(), billRevisionAfter: z.number().int().positive(),
+  statusBefore: BillStatusSchema, statusAfter: BillStatusSchema,
+});
 
 export const StaffBillingSessionsSchema = z.object({
   sessions: z.array(z.object({
@@ -62,9 +68,10 @@ export const BillDetailSchema = z.object({
     privateEventId: z.string().uuid().nullable().default(null),
     depositReceivedAmountSatang: satang.nullable().default(null), depositChangeSatang: satang.nullable().default(null),
     createdAt: z.string().datetime(), rejectionReason: z.string().nullable(),
-    receiptReference: receiptReference.nullable() })).max(100),
+    receiptReference: receiptReference.nullable(), verificationReversed: z.boolean().default(false) })).max(100),
   adjustments: z.array(BillAdjustmentSchema).max(50),
   refunds: z.array(BillRefundSchema).max(100),
+  paymentVerificationReversals: z.array(BillPaymentVerificationReversalSchema).max(100),
 });
 
 export const BillRequestResultSchema = z.object({
@@ -127,6 +134,17 @@ export const BillRefundResultSchema = z.object({
   revision: expectedRevision, created: z.boolean(),
 });
 
+export const BillPaymentVerificationReversalInputSchema = z.object({
+  expectedRevision,
+  paymentId: z.string().min(1).max(100),
+  reason: z.string().trim().min(1).max(300),
+  confirmIncorrectVerification: z.literal(true),
+}).strict();
+export const BillPaymentVerificationReversalResultSchema = z.object({
+  billId: z.string().min(1), reversalId: z.string().min(1), status: BillStatusSchema,
+  revision: expectedRevision, created: z.boolean(),
+});
+
 export const BillTipInputSchema = z.object({ expectedBillRevision: expectedRevision, expectedTipRevision: expectedRevision, amountSatang: satang }).strict();
 export const BillTipResultSchema = z.object({ billId: z.string().min(1), billRevision: expectedRevision, tipRevision: expectedRevision, tipSatang: satang });
 
@@ -177,6 +195,8 @@ export const PaymentReceiptSchema = z.object({
 export type BillDetail = z.infer<typeof BillDetailSchema>;
 export type BillRefund = z.infer<typeof BillRefundSchema>;
 export type BillRefundInput = z.infer<typeof BillRefundInputSchema>;
+export type BillPaymentVerificationReversal = z.infer<typeof BillPaymentVerificationReversalSchema>;
+export type BillPaymentVerificationReversalInput = z.infer<typeof BillPaymentVerificationReversalInputSchema>;
 export type BillSplitInput = z.infer<typeof BillSplitInputSchema>;
 export type BillPaymentSubmitInput = z.infer<typeof BillPaymentSubmitInputSchema>;
 export type PaymentReceipt = z.infer<typeof PaymentReceiptSchema>;

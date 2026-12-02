@@ -3,6 +3,8 @@ import {
   BillDiscountInputSchema,
   BillDiscountResultSchema,
   BillDetailSchema,
+  BillPaymentVerificationReversalInputSchema,
+  BillPaymentVerificationReversalResultSchema,
   BillRefundInputSchema,
   BillRefundResultSchema,
   BillPaymentRejectInputSchema,
@@ -42,7 +44,8 @@ billingApi.get("/staff/billing/sessions", async (context) => {
           JOIN bill_portions portion ON portion.id = allocation.portion_id
           JOIN bill_portion_sets set_row ON set_row.id = portion.portion_set_id
           WHERE payment.bill_id = bill.id AND payment.status = 'verified' AND set_row.revision = bill.portion_revision)
-          - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0) AS paidSatang
+          - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0)
+          - COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = bill.id), 0) AS paidSatang
       FROM dining_sessions session LEFT JOIN bills bill ON bill.session_id = session.id
       WHERE session.status = 'active' AND session.is_synthetic = 1
       ORDER BY session.opened_at DESC LIMIT 200`).all<SessionBillingRow>();
@@ -496,11 +499,14 @@ billingApi.post("/staff/billing/:billId/refunds", async (context) => {
       COALESCE((SELECT SUM(current_allocation.amount_satang) FROM bill_payment_allocations current_allocation
         JOIN bill_payments current_payment ON current_payment.id = current_allocation.payment_id AND current_payment.status = 'verified'
         WHERE current_payment.bill_id = bill.id), 0)
-        - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0) AS paidSatang,
+        - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0)
+        - COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = bill.id), 0) AS paidSatang,
       COALESCE((SELECT SUM(current_allocation.tip_satang) FROM bill_payment_allocations current_allocation
         JOIN bill_payments current_payment ON current_payment.id = current_allocation.payment_id AND current_payment.status = 'verified'
         WHERE current_payment.bill_id = bill.id), 0)
-        - COALESCE((SELECT SUM(refund.tip_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0) AS tipPaidSatang
+        - COALESCE((SELECT SUM(refund.tip_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0)
+        - COALESCE((SELECT SUM(reversal.tip_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = bill.id), 0) AS tipPaidSatang,
+      EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id) AS paymentVerificationReversed
     FROM bills bill JOIN bill_tips tip ON tip.bill_id = bill.id
     JOIN dining_sessions session ON session.id = bill.session_id
     JOIN bill_payments payment ON payment.id = ? AND payment.bill_id = bill.id
@@ -512,7 +518,7 @@ billingApi.post("/staff/billing/:billId/refunds", async (context) => {
     .first<BillRefundSourceRow>();
   if (!before) return apiFailure(context, "NOT_FOUND", "The verified local bill payment was not found.", 404);
   if (before.revision !== parsed.data.expectedRevision || !["partially_paid", "settled"].includes(before.status)
-    || before.sessionStatus !== "active" || before.paymentStatus !== "verified") {
+    || before.sessionStatus !== "active" || before.paymentStatus !== "verified" || before.paymentVerificationReversed) {
     return apiFailure(context, "CONFLICT", "The bill, payment or dining session changed. Reload before recording a refund.", 409);
   }
   const pending = await access.db.prepare("SELECT 1 AS present FROM bill_payments WHERE bill_id = ? AND status = 'pending' LIMIT 1")
@@ -560,6 +566,116 @@ billingApi.post("/staff/billing/:billId/refunds", async (context) => {
     return apiFailure(context, "CONFLICT", "The refund history was not applied to the expected bill revision.", 409);
   }
   return context.json(BillRefundResultSchema.parse({ billId, refundId, ...committed, created: true }), 201);
+});
+
+billingApi.post("/staff/billing/:billId/payment-verification-reversals", async (context) => {
+  const access = await authorize(context, "payments:verify", true);
+  if (access instanceof Response) return access;
+  const key = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The payment correction request is too large.", 413);
+  const parsed = BillPaymentVerificationReversalInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Confirm the incorrect verification and provide a reason.", 422, fieldErrors(parsed.error));
+
+  const billId = context.req.param("billId");
+  const requestHash = await digest(JSON.stringify(parsed.data));
+  const existing = await access.db.prepare(`SELECT id AS reversalId, request_hash AS requestHash,
+      status_after AS status, bill_revision_after AS revision
+    FROM bill_payment_reversals WHERE bill_id = ? AND idempotency_key = ? LIMIT 1`).bind(billId, key)
+    .first<BillPaymentVerificationReversalResultRow>();
+  if (existing) {
+    if (existing.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was already used for another correction.", 409);
+    return context.json(BillPaymentVerificationReversalResultSchema.parse({ billId, ...existing, created: false }));
+  }
+
+  const before = await access.db.prepare(`SELECT bill.status, bill.revision, bill.portion_revision AS portionRevision,
+      bill.total_satang AS totalSatang, tip.amount_satang AS tipTotalSatang,
+      session.status AS sessionStatus, payment.status AS paymentStatus,
+      payment.private_event_deposit_id AS privateEventDepositId,
+      allocation.id AS allocationId, allocation.portion_id AS portionId,
+      allocation.amount_satang AS allocationAmountSatang, allocation.tip_satang AS allocationTipSatang,
+      COALESCE((SELECT SUM(current_allocation.amount_satang) FROM bill_payment_allocations current_allocation
+        JOIN bill_payments current_payment ON current_payment.id = current_allocation.payment_id AND current_payment.status = 'verified'
+        WHERE current_payment.bill_id = bill.id), 0)
+        - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0)
+        - COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = bill.id), 0) AS paidSatang,
+      COALESCE((SELECT SUM(current_allocation.tip_satang) FROM bill_payment_allocations current_allocation
+        JOIN bill_payments current_payment ON current_payment.id = current_allocation.payment_id AND current_payment.status = 'verified'
+        WHERE current_payment.bill_id = bill.id), 0)
+        - COALESCE((SELECT SUM(refund.tip_satang) FROM bill_refunds refund WHERE refund.bill_id = bill.id), 0)
+        - COALESCE((SELECT SUM(reversal.tip_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = bill.id), 0) AS tipPaidSatang,
+      EXISTS (SELECT 1 FROM service_day_attributions attribution JOIN service_days day ON day.id = attribution.service_day_id
+        WHERE attribution.entity_id = payment.id AND attribution.event_type = 'payment.verified'
+          AND day.is_synthetic = 1 AND day.status = 'open') AS hasOpenServiceDay,
+      EXISTS (SELECT 1 FROM service_day_recoveries recovery WHERE recovery.payment_id = payment.id) AS recovered,
+      EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id) AS alreadyReversed,
+      EXISTS (SELECT 1 FROM bill_refunds refund WHERE refund.payment_id = payment.id) AS hasRefund
+    FROM bills bill JOIN bill_tips tip ON tip.bill_id = bill.id
+    JOIN dining_sessions session ON session.id = bill.session_id
+    JOIN bill_payments payment ON payment.id = ? AND payment.bill_id = bill.id
+    JOIN bill_payment_allocations allocation ON allocation.payment_id = payment.id
+    JOIN bill_portions portion ON portion.id = allocation.portion_id
+    JOIN bill_portion_sets portion_set ON portion_set.id = portion.portion_set_id
+      AND portion_set.bill_id = bill.id AND portion_set.revision = bill.portion_revision
+    WHERE bill.id = ? AND bill.is_synthetic = 1 AND session.is_synthetic = 1`)
+    .bind(parsed.data.paymentId, billId).first<BillPaymentVerificationReversalSourceRow>();
+  if (!before) return apiFailure(context, "NOT_FOUND", "The verified local bill payment was not found.", 404);
+  if (before.revision !== parsed.data.expectedRevision || !["partially_paid", "settled"].includes(before.status)
+    || before.sessionStatus !== "active" || before.paymentStatus !== "verified"
+    || before.privateEventDepositId !== null || !before.hasOpenServiceDay || before.recovered
+    || before.alreadyReversed || before.hasRefund
+    || before.allocationAmountSatang + before.allocationTipSatang <= 0) {
+    return apiFailure(context, "CONFLICT", "Only an unrecovered, non-deposit verified payment on an open service day can be corrected. Reload and review its history.", 409);
+  }
+  const pending = await access.db.prepare("SELECT 1 AS present FROM bill_payments WHERE bill_id = ? AND status = 'pending' LIMIT 1")
+    .bind(billId).first();
+  if (pending) return apiFailure(context, "CONFLICT", "Resolve pending payment verification before correcting this payment.", 409);
+  const allocationCount = await access.db.prepare("SELECT COUNT(*) AS count FROM bill_payment_allocations WHERE payment_id = ?")
+    .bind(parsed.data.paymentId).first<{ count: number }>();
+  const received = await access.db.prepare("SELECT received_amount_satang - change_satang AS amountSatang FROM bill_payments WHERE id = ?")
+    .bind(parsed.data.paymentId).first<{ amountSatang: number }>();
+  if (allocationCount?.count !== 1 || received?.amountSatang !== before.allocationAmountSatang + before.allocationTipSatang) {
+    return apiFailure(context, "CONFLICT", "The verified allocation does not match its original received amount; no correction was recorded.", 409);
+  }
+  let statusAfter: "outstanding" | "partially_paid" | "settled";
+  try {
+    statusAfter = calculateRefundStatus({
+      totalSatang: before.totalSatang, tipTotalSatang: before.tipTotalSatang,
+      paidSatang: before.paidSatang, tipPaidSatang: before.tipPaidSatang,
+      amountSatang: before.allocationAmountSatang, tipSatang: before.allocationTipSatang,
+    });
+  } catch {
+    return apiFailure(context, "CONFLICT", "The bill payment balance is inconsistent. Review the financial history before correcting it.", 409);
+  }
+
+  const reversalId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    await access.db.prepare(`INSERT INTO bill_payment_reversals
+      (id,bill_id,payment_id,allocation_id,portion_id,amount_satang,tip_satang,bill_revision_before,
+       bill_revision_after,portion_revision,status_before,status_after,idempotency_key,request_hash,
+       reason,actor_id,request_id,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(reversalId, billId, parsed.data.paymentId, before.allocationId, before.portionId,
+        before.allocationAmountSatang, before.allocationTipSatang, before.revision, before.revision + 1,
+        before.portionRevision, before.status, statusAfter, key, requestHash, parsed.data.reason,
+        access.actor.user.id, context.get("requestId"), now).run();
+  } catch {
+    const raced = await access.db.prepare(`SELECT id AS reversalId, request_hash AS requestHash,
+        status_after AS status, bill_revision_after AS revision
+      FROM bill_payment_reversals WHERE bill_id = ? AND idempotency_key = ? LIMIT 1`).bind(billId, key)
+      .first<BillPaymentVerificationReversalResultRow>();
+    if (raced && raced.requestHash === requestHash) return context.json(BillPaymentVerificationReversalResultSchema.parse({ billId, ...raced, created: false }));
+    return apiFailure(context, "CONFLICT", "The payment correction conflicts with a newer bill revision or existing financial history.", 409);
+  }
+
+  const committed = await access.db.prepare("SELECT status, revision FROM bills WHERE id = ? AND is_synthetic = 1")
+    .bind(billId).first<{ status: "outstanding" | "partially_paid" | "settled"; revision: number }>();
+  if (!committed || committed.revision !== before.revision + 1 || committed.status !== statusAfter) {
+    return apiFailure(context, "CONFLICT", "The payment correction was not applied to the expected bill revision.", 409);
+  }
+  return context.json(BillPaymentVerificationReversalResultSchema.parse({ billId, reversalId, ...committed, created: true }), 201);
 });
 
 billingApi.post("/staff/billing/:billId/split", async (context) => {
@@ -763,7 +879,8 @@ billingApi.post("/staff/private-events/:eventId/deposits/:depositId/apply", asyn
   const portion = await access.db.prepare(`SELECT portion.id, portion.amount_satang AS amountSatang,
       portion.amount_satang - COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
         JOIN bill_payments payment ON payment.id = allocation.payment_id AND payment.status = 'verified'
-        WHERE allocation.portion_id = portion.id), 0) + COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0) AS outstandingSatang
+        WHERE allocation.portion_id = portion.id), 0) + COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0)
+        + COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.portion_id = portion.id), 0) AS outstandingSatang
     FROM bill_portion_sets set_row JOIN bill_portions portion ON portion.portion_set_id = set_row.id
     WHERE set_row.bill_id = ? AND set_row.revision = (SELECT portion_revision FROM bills WHERE id = ?)
       AND portion.private_event_id = ? LIMIT 1`).bind(bill.billId, bill.billId, eventId)
@@ -814,6 +931,9 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   if (!payment) return apiFailure(context, "NOT_FOUND", "The local payment was not found.", 404);
   if (payment.privateEventDepositId && access.actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only a manager can verify an event deposit allocation.", 403);
   if (payment.status === "verified") {
+    const reversed = await access.db.prepare("SELECT 1 AS present FROM bill_payment_reversals WHERE payment_id = ? LIMIT 1")
+      .bind(paymentId).first();
+    if (reversed) return apiFailure(context, "CONFLICT", "This payment verification was later reversed. Review its correction history.", 409);
     const previous = await access.db.prepare(`SELECT portion_id AS portionId, amount_satang AS amountSatang,
         tip_satang AS tipSatang FROM bill_payment_allocations WHERE payment_id = ?`).bind(paymentId)
       .first<{ portionId: string; amountSatang: number; tipSatang: number }>();
@@ -837,7 +957,8 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
       COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
         JOIN bill_payments prior ON prior.id = allocation.payment_id AND prior.status = 'verified'
         WHERE allocation.portion_id = portion.id), 0)
-        - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0) AS paidSatang
+        - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0)
+        - COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.portion_id = portion.id), 0) AS paidSatang
     FROM bill_portions portion JOIN bill_portion_sets set_row ON set_row.id = portion.portion_set_id
     JOIN bills bill ON bill.id = set_row.bill_id AND bill.portion_revision = set_row.revision
     WHERE portion.id = ? AND bill.id = ? AND bill.status IN ('outstanding','partially_paid')`)
@@ -858,7 +979,8 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
       COALESCE((SELECT SUM(allocation.tip_satang) FROM bill_payment_allocations allocation
         JOIN bill_payments prior ON prior.id = allocation.payment_id AND prior.status = 'verified'
         WHERE prior.bill_id = tip.bill_id), 0)
-        - COALESCE((SELECT SUM(refund.tip_satang) FROM bill_refunds refund WHERE refund.bill_id = tip.bill_id), 0) AS paidSatang
+        - COALESCE((SELECT SUM(refund.tip_satang) FROM bill_refunds refund WHERE refund.bill_id = tip.bill_id), 0)
+        - COALESCE((SELECT SUM(reversal.tip_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = tip.bill_id), 0) AS paidSatang
     FROM bill_tips tip WHERE tip.bill_id = ?`).bind(payment.billId).first<{ amountSatang: number; paidSatang: number }>();
   if (!tip) return apiFailure(context, "SERVICE_UNAVAILABLE", "The bill tip record is unavailable.", 503);
   const billAmount = parsed.data.amountSatang;
@@ -1016,7 +1138,8 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
     db.prepare(`SELECT portion.id, portion.position, portion.amount_satang AS amountSatang,
         portion.private_event_id AS privateEventId,
         COALESCE(SUM(CASE WHEN payment.status = 'verified' THEN allocation.amount_satang ELSE 0 END), 0)
-          - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0) AS paidSatang
+          - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0)
+          - COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.portion_id = portion.id), 0) AS paidSatang
       FROM bills bill JOIN bill_portion_sets set_row ON set_row.bill_id = bill.id AND set_row.revision = bill.portion_revision
       JOIN bill_portions portion ON portion.portion_set_id = set_row.id
       LEFT JOIN bill_payment_allocations allocation ON allocation.portion_id = portion.id
@@ -1030,7 +1153,8 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
         deposit.private_event_id AS privateEventId,
         deposit.received_amount_satang AS depositReceivedAmountSatang, deposit.change_satang AS depositChangeSatang,
         payment.created_at AS createdAt, payment.rejection_reason AS rejectionReason,
-        receipt.receipt_reference AS receiptReference
+        receipt.receipt_reference AS receiptReference,
+        EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id) AS verificationReversed
       FROM bill_payments payment LEFT JOIN bill_payment_receipts receipt ON receipt.payment_id = payment.id
       LEFT JOIN private_event_deposits deposit ON deposit.id = payment.private_event_deposit_id
       WHERE payment.bill_id = ? ORDER BY payment.created_at DESC LIMIT 100`).bind(billId).all<BillPaymentRow>(),
@@ -1038,12 +1162,14 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
         COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
           JOIN bill_payments payment ON payment.id = allocation.payment_id
           WHERE payment.bill_id = ? AND payment.status = 'verified'), 0)
-          - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.bill_id = ?), 0) AS paidSatang,
+        - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.bill_id = ?), 0)
+        - COALESCE((SELECT SUM(reversal.amount_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = ?), 0) AS paidSatang,
         COALESCE((SELECT SUM(allocation.tip_satang) FROM bill_payment_allocations allocation
           JOIN bill_payments payment ON payment.id = allocation.payment_id
           WHERE payment.bill_id = ? AND payment.status = 'verified'), 0)
-          - COALESCE((SELECT SUM(refund.tip_satang) FROM bill_refunds refund WHERE refund.bill_id = ?), 0) AS tipPaidSatang`)
-      .bind(billId, billId, billId, billId).first<BillTotalsRow>(),
+        - COALESCE((SELECT SUM(refund.tip_satang) FROM bill_refunds refund WHERE refund.bill_id = ?), 0)
+        - COALESCE((SELECT SUM(reversal.tip_satang) FROM bill_payment_reversals reversal WHERE reversal.bill_id = ?), 0) AS tipPaidSatang`)
+      .bind(billId, billId, billId, billId, billId, billId).first<BillTotalsRow>(),
   ]);
   const paidSatang = Number(totals?.paidSatang ?? 0);
   const tipPaidSatang = Number(totals?.tipPaidSatang ?? 0);
@@ -1062,6 +1188,13 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
         status_before AS statusBefore, status_after AS statusAfter
       FROM bill_refunds WHERE bill_id = ? ORDER BY created_at, id LIMIT 100`).bind(billId).all<BillRefundDetailRow>()
     : { results: [] as BillRefundDetailRow[] };
+  const paymentVerificationReversals = exposeRefundHistory
+    ? await db.prepare(`SELECT id, payment_id AS paymentId, amount_satang AS amountSatang, tip_satang AS tipSatang,
+        reason, actor_id AS actorId, created_at AS createdAt,
+        bill_revision_before AS billRevisionBefore, bill_revision_after AS billRevisionAfter,
+        status_before AS statusBefore, status_after AS statusAfter
+      FROM bill_payment_reversals WHERE bill_id = ? ORDER BY created_at, id LIMIT 100`).bind(billId).all<BillPaymentVerificationReversalRow>()
+    : { results: [] as BillPaymentVerificationReversalRow[] };
   return {
     bill: { ...bill, synthetic: Boolean(bill.synthetic), tipRevision: Number(bill.tipRevision), paidSatang,
       outstandingSatang: Math.max(0, bill.totalSatang - paidSatang), tipSatang: Number(tip?.amountSatang ?? 0), tipPaidSatang },
@@ -1071,11 +1204,12 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
       })) })),
     portions: portions.results.map((portion) => ({ ...portion, paidSatang: Number(portion.paidSatang),
       outstandingSatang: Math.max(0, portion.amountSatang - Number(portion.paidSatang)) })),
-    payments: payments.results.map((payment) => ({ ...payment,
+    payments: payments.results.map((payment) => ({ ...payment, verificationReversed: Boolean(payment.verificationReversed),
       transactionReference: exposePaymentReference ? payment.transactionReference : null })),
     adjustments: adjustments.results,
     refunds: refunds.results.map((refund) => ({ ...refund,
       transactionReference: exposeRefundHistory ? refund.transactionReference : null })),
+    paymentVerificationReversals: paymentVerificationReversals.results,
   };
 }
 
@@ -1104,7 +1238,7 @@ type BillLineForSplit = { id: string; quantity: number; unitPriceSatang: number;
 type BillRow = { id: string; sessionId: string; reference: string; status: "outstanding" | "partially_paid" | "settled"; revision: number; portionRevision: number; subtotalSatang: number; discountSatang: number; totalSatang: number; currency: "THB"; synthetic: number; tipRevision: number };
 type BillLineRow = { id: string; name: string; locale: "th-TH" | "en"; station: "food" | "beverage"; quantity: number; unitPriceSatang: number; totalSatang: number; specialInstructions: string; takeaway: number; sourceStatus: string; optionSnapshotJson: string; privateEventId: string | null };
 type BillPortionRow = { id: string; position: number; amountSatang: number; paidSatang: number; privateEventId: string | null };
-type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number; privateEventDepositId: string | null; privateEventId: string | null; depositReceivedAmountSatang: number | null; depositChangeSatang: number | null; createdAt: string; rejectionReason: string | null; receiptReference: string | null };
+type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number; privateEventDepositId: string | null; privateEventId: string | null; depositReceivedAmountSatang: number | null; depositChangeSatang: number | null; createdAt: string; rejectionReason: string | null; receiptReference: string | null; verificationReversed: number | boolean };
 type BillTotalsRow = { paidSatang: number; tipPaidSatang: number };
 type PaymentResultRow = { paymentId: string; status: "pending" | "verified" | "rejected"; revision: number; requestHash: string };
 type PaymentForVerification = { id: string; billId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; billStatus: string; privateEventDepositId: string | null };
@@ -1114,8 +1248,21 @@ type BillDiscountStateRow = { revision: number; portionRevision: number; discoun
 type BillAdjustmentRow = { id: string; type: "discount"; amountSatang: number; reason: string; actorId: string; createdAt: string; billRevisionBefore: number; billRevisionAfter: number; totalBeforeSatang: number; totalAfterSatang: number };
 type BillRefundDetailRow = { id: string; paymentId: string; amountSatang: number; tipSatang: number; method: "cash" | "bank_transfer"; transactionReference: string | null; reason: string; actorId: string; createdAt: string; billRevisionBefore: number; billRevisionAfter: number; statusBefore: "partially_paid" | "settled"; statusAfter: "outstanding" | "partially_paid" | "settled" };
 type BillRefundResultRow = { refundId: string; requestHash: string; status: "outstanding" | "partially_paid" | "settled"; revision: number };
+type BillPaymentVerificationReversalResultRow = { reversalId: string; requestHash: string; status: "outstanding" | "partially_paid" | "settled"; revision: number };
+type BillPaymentVerificationReversalSourceRow = {
+  status: "outstanding" | "partially_paid" | "settled"; revision: number; portionRevision: number; totalSatang: number; tipTotalSatang: number;
+  sessionStatus: string; paymentStatus: string; privateEventDepositId: string | null; allocationId: string; portionId: string;
+  allocationAmountSatang: number; allocationTipSatang: number; paidSatang: number; tipPaidSatang: number;
+  hasOpenServiceDay: number | boolean; recovered: number | boolean; alreadyReversed: number | boolean; hasRefund: number | boolean;
+};
 type BillRefundSourceRow = {
   status: "outstanding" | "partially_paid" | "settled"; revision: number; portionRevision: number; totalSatang: number; tipTotalSatang: number;
   sessionStatus: string; paymentStatus: string; allocationId: string; portionId: string; allocationAmountSatang: number; allocationTipSatang: number;
   allocationRefundedSatang: number; allocationTipRefundedSatang: number; paidSatang: number; tipPaidSatang: number;
+  paymentVerificationReversed: number | boolean;
+};
+type BillPaymentVerificationReversalRow = {
+  id: string; paymentId: string; amountSatang: number; tipSatang: number; reason: string; actorId: string; createdAt: string;
+  billRevisionBefore: number; billRevisionAfter: number; statusBefore: "outstanding" | "partially_paid" | "settled";
+  statusAfter: "outstanding" | "partially_paid" | "settled";
 };

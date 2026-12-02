@@ -42,6 +42,7 @@ function database(withProviderMigration = true) {
     CREATE TABLE service_day_recoveries(id TEXT PRIMARY KEY,service_day_id TEXT,payment_id TEXT);
     CREATE TABLE bill_payment_allocations(id TEXT PRIMARY KEY,payment_id TEXT,amount_satang INTEGER,tip_satang INTEGER);
     CREATE TABLE bill_refunds(id TEXT PRIMARY KEY,bill_id TEXT,payment_id TEXT,method TEXT,amount_satang INTEGER,tip_satang INTEGER);
+    CREATE TABLE bill_payment_reversals(id TEXT PRIMARY KEY,bill_id TEXT,payment_id TEXT,amount_satang INTEGER,tip_satang INTEGER);
     CREATE TABLE bills(id TEXT PRIMARY KEY,bill_reference TEXT,is_synthetic INTEGER NOT NULL);
     CREATE TABLE bill_payments(id TEXT PRIMARY KEY,bill_id TEXT NOT NULL,method TEXT NOT NULL,status TEXT NOT NULL,
       created_at TEXT NOT NULL,verified_at TEXT,received_amount_satang INTEGER NOT NULL DEFAULT 0,change_satang INTEGER NOT NULL DEFAULT 0,
