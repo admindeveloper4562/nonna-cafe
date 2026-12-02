@@ -178,6 +178,23 @@
 .staff-billing__evidence { border-top: 1px solid rgb(38 59 42 / 10%); padding-top: .65rem; }
 .staff-billing__evidence img { width: min(100%, 24rem); max-height: 24rem; object-fit: contain; object-position: left; border-radius: .5rem; background: #f4eddf; }
 .staff-billing__empty .staff-button { min-height: 3rem; }
+.staff-billing__print-document { display: none; }
+@media print {
+  @page { size: 80mm auto; margin: 4mm; }
+  body * { visibility: hidden !important; }
+  .staff-billing__print-document, .staff-billing__print-document * { visibility: visible !important; }
+  .staff-billing__print-document { position: fixed; inset: 0 auto auto 0; display: block !important; width: 72mm; color: #000; background: #fff; font: 10pt/1.35 sans-serif; }
+  .staff-billing__print-document h1 { margin: 0 0 .2rem; font-size: 15pt; text-align: center; }
+  .staff-billing__print-document p { margin: .2rem 0; text-align: center; overflow-wrap: anywhere; }
+  .staff-billing__print-document > p:nth-child(3) { font-size: 8pt; }
+  .staff-billing__print-line { display: flex; justify-content: space-between; gap: .4rem; border-bottom: 1px dotted #777; padding: .4rem 0; }
+  .staff-billing__print-line span { min-width: 0; }
+  .staff-billing__print-line small { display: block; font-size: 8pt; }
+  .staff-billing__print-line b { white-space: nowrap; }
+  .staff-billing__print-document dl { margin: .5rem 0 0; border-top: 1px solid; padding-top: .25rem; }
+  .staff-billing__print-document dl div { display: flex; justify-content: space-between; gap: .5rem; padding: .1rem 0; }
+  .staff-billing__print-document dd { margin: 0; text-align: right; }
+}
 .staff-service-day { width: min(100%, 70rem); margin: 0 auto; padding: clamp(1rem, 3vw, 2rem); }
 .staff-service-day__note { max-width: 48rem; color: #596451; }
 .staff-service-day__card { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 1rem; border: 1px solid rgb(38 59 42 / 14%); padding: clamp(1rem, 3vw, 2rem); background: #fffdf8; }

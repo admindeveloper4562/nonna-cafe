@@ -63,6 +63,7 @@ function testDatabase() {
       WHEN OLD.status <> 'settled' AND NEW.status = 'settled' BEGIN SELECT 1; END;
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0044_audited_bill_refunds.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0062_billing_receipt_snapshots.sql"), "utf8"));
   const now = new Date().toISOString();
   const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   sqlite.prepare("INSERT INTO users VALUES ('manager-1','manager@example.test','Manager','manager','active','development')").run();

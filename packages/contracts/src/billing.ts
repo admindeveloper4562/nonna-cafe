@@ -3,6 +3,7 @@ import { DiningTableStatusSchema } from "./zone-layout";
 import { PublicMenuOptionChoiceSchema } from "./public";
 
 const satang = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const receiptReference = z.string().regex(/^REC-\d{8}-\d{4}$/);
 
 export const BillStatusSchema = z.enum(["outstanding", "partially_paid", "settled"]);
 export const BillPaymentMethodSchema = z.enum(["cash", "bank_transfer"]);
@@ -55,7 +56,8 @@ export const BillDetailSchema = z.object({
     status: z.enum(["pending", "verified", "rejected"]), revision: z.number().int().positive(),
     claimedAmountSatang: satang, transactionReference: z.string().max(120).nullable(),
     receivedAmountSatang: satang.nullable(), changeSatang: satang,
-    createdAt: z.string().datetime(), rejectionReason: z.string().nullable() })).max(100),
+    createdAt: z.string().datetime(), rejectionReason: z.string().nullable(),
+    receiptReference: receiptReference.nullable() })).max(100),
   adjustments: z.array(BillAdjustmentSchema).max(50),
   refunds: z.array(BillRefundSchema).max(100),
 });
@@ -131,7 +133,7 @@ export const BillPaymentSubmitInputSchema = z.object({
   if (value.method === "cash" && value.transactionReference) context.addIssue({ code: "custom", path: ["transactionReference"], message: "Cash payments do not use a transfer reference." });
 });
 
-export const BillPaymentResultSchema = z.object({ paymentId: z.string().min(1), status: z.enum(["pending", "verified", "rejected"]), revision: expectedRevision, created: z.boolean() });
+export const BillPaymentResultSchema = z.object({ paymentId: z.string().min(1), status: z.enum(["pending", "verified", "rejected"]), revision: expectedRevision, created: z.boolean(), receiptReference: receiptReference.nullable().optional() });
 export const BillPaymentVerifyInputSchema = z.object({
   expectedRevision,
   portionId: z.string().min(1).max(100),
@@ -141,8 +143,35 @@ export const BillPaymentVerifyInputSchema = z.object({
 }).strict().refine((value) => value.amountSatang + value.tipSatang > 0, "A verified payment must allocate money to the bill or tip.");
 export const BillPaymentRejectInputSchema = z.object({ expectedRevision, reason: z.string().trim().min(1).max(300) }).strict();
 
+export const PaymentReceiptSnapshotSchema = z.object({
+  schemaVersion: z.literal(1),
+  documentType: z.literal("ordinary_receipt"),
+  isTaxDocument: z.literal(false),
+  timezone: z.literal("Asia/Bangkok"),
+  bill: z.object({
+    reference: z.string().min(1), currency: z.literal("THB"),
+    subtotalSatang: satang, discountSatang: satang, totalSatang: satang,
+  }).strict(),
+  lines: z.array(z.object({
+    name: z.string().min(1), locale: z.enum(["th-TH", "en"]), quantity: z.number().int().positive(),
+    unitPriceSatang: satang, totalSatang: satang,
+    optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]),
+  }).strict()).max(200),
+  payment: z.object({
+    method: BillPaymentMethodSchema, billAmountSatang: satang, tipSatang: satang,
+    receivedAmountSatang: satang, changeSatang: satang, portionPosition: z.number().int().positive(),
+  }).strict(),
+}).strict();
+
+export const PaymentReceiptSchema = z.object({
+  id: z.string().min(1), receiptReference, issuedAt: z.string().datetime(),
+  snapshot: PaymentReceiptSnapshotSchema,
+}).strict();
+
 export type BillDetail = z.infer<typeof BillDetailSchema>;
 export type BillRefund = z.infer<typeof BillRefundSchema>;
 export type BillRefundInput = z.infer<typeof BillRefundInputSchema>;
 export type BillSplitInput = z.infer<typeof BillSplitInputSchema>;
 export type BillPaymentSubmitInput = z.infer<typeof BillPaymentSubmitInputSchema>;
+export type PaymentReceipt = z.infer<typeof PaymentReceiptSchema>;
+export type PaymentReceiptSnapshot = z.infer<typeof PaymentReceiptSnapshotSchema>;

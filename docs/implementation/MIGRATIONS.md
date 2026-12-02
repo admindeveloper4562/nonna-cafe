@@ -67,6 +67,8 @@ The workspace, canonical `develop` and staging D1 contain migrations 0001–0060
 | 0058 | `0058_employee_profile_photos.sql` | Private employee-photo metadata, scope and history; integrated in PR #18 and applied to staging |
 | 0059 | `0059_privacy_rms_inventory.sql` | Access and retention classes for employee and private payment-evidence inventory; integrated by PR #23 and applied to staging in run `46705917870`; production untouched |
 | 0060 | `0060_menu_item_options.sql` | Published menu choice definitions and immutable order-item choice snapshots; merged through PR #25 and applied to staging in guarded run `46713388879`; production untouched |
+| 0061 | `0061_reservation_table_assignments.sql` | Guarded reservation-to-table assignment history; integrated in develop |
+| 0062 | `0062_billing_receipt_snapshots.sql` | Immutable synthetic payment receipt snapshots and Bangkok-dated references; feature branch only, not applied remotely |
 
 ## Fixture order
 
