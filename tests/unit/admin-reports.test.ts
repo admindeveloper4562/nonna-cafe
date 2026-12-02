@@ -75,6 +75,16 @@ describe("bounded administration reports", () => {
     expect(AdminReportQuerySchema.safeParse({ from: "2024-01-01", to: "2025-01-01", type: "monthly" }).success).toBe(false);
   });
 
+  it("builds month buckets for a leap-year report from the existing daily sources", async () => {
+    const { response } = await request("manager", "from=2024-01-01&to=2024-12-31&type=monthly&basis=synthetic");
+    expect(response.status).toBe(200);
+    const report = AdminReportSchema.parse(await response.json());
+    expect(report.rows).toHaveLength(12);
+    expect(report.rows[0]).toMatchObject({ period: "2024-01", expectedDays: 31, basis: "synthetic" });
+    expect(report.rows[1]).toMatchObject({ period: "2024-02", expectedDays: 29, basis: "synthetic" });
+    expect(report.rows.at(-1)).toMatchObject({ period: "2024-12", expectedDays: 31, basis: "synthetic" });
+  });
+
   it("aggregates daily records with completeness and approved financial provenance", async () => {
     const { response } = await request("manager", "from=2026-11-26&to=2026-11-27&type=daily&basis=synthetic", {
       events: [{ day: "2026-11-26", synthetic: 1, eventRecords: 3, pageViews: 2, menuViews: 1 }],
