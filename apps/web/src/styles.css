@@ -340,11 +340,20 @@ button:focus-visible, a:focus-visible {
 .visit-settings > div { display: grid; grid-template-columns: minmax(8rem, .35fr) minmax(0, 1fr); gap: 1rem; padding: .9rem 0; border-bottom: 1px solid rgb(38 59 42 / 13%); }
 .visit-settings dt { color: var(--color-forest); font-weight: 600; }
 .visit-settings dd { margin: 0; color: var(--text-dim); }
+.visit-payment { margin: 1.5rem 0; padding: 1rem; border: 1px solid rgb(38 59 42 / 18%); background: #fffdf8; }
+.visit-payment h2 { margin: 0 0 .5rem; color: var(--color-forest); font-size: 1.15rem; }
+.visit-payment p, .visit-payment small { color: var(--text-dim); }
+.visit-payment ul { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-left: 1.25rem; }
+.visit-payment dl { display: grid; gap: .5rem; margin: .75rem 0; }
+.visit-payment dl > div { display: grid; grid-template-columns: minmax(8rem, .35fr) minmax(0, 1fr); gap: 1rem; }
+.visit-payment dt { color: var(--color-forest); font-weight: 600; }
+.visit-payment dd { margin: 0; overflow-wrap: anywhere; }
+.visit-payment img { display: block; width: min(15rem, 100%); height: auto; margin: .75rem 0; }
 .visit-settings ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem 1rem; margin: 0; padding: 0; list-style: none; }
 .visit-settings li { display: flex; justify-content: space-between; gap: .6rem; font-variant-numeric: tabular-nums; }
 .visit-social { display: flex; flex-wrap: wrap; gap: .8rem; }
 
-@media (max-width: 680px) { .feedback-rating-grid { grid-template-columns: 1fr; } .visit-settings > div { grid-template-columns: 1fr; gap: .35rem; } .visit-settings ul { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .feedback-rating-grid { grid-template-columns: 1fr; } .visit-settings > div, .visit-payment dl > div { grid-template-columns: 1fr; gap: .35rem; } .visit-settings ul { grid-template-columns: 1fr; } }
 .reservation-button { min-height: 3.2rem; border: 1px solid var(--color-forest); padding: .7rem 1.15rem; color: var(--color-linen); background: var(--color-forest); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
 .reservation-button:hover:not(:disabled) { color: var(--color-forest); background: var(--color-sunset); }
 .reservation-button:disabled { opacity: .56; cursor: wait; }

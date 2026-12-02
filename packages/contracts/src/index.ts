@@ -343,6 +343,8 @@ export {
   AdminPreparationStationsSchema,
   PreparationStationsVerificationResultSchema,
   RestaurantSettingsVerificationResultSchema,
+  PaymentDestinationVerificationInputSchema,
+  PaymentDestinationVerificationResultSchema,
   ConfigurationReadinessStatusSchema,
   EffectiveConfigurationReadinessSchema,
   AdminConfigurationReadinessSchema,
