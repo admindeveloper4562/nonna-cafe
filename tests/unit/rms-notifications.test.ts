@@ -2,10 +2,11 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import type { RequestEnvironment } from "../../src/modules/auth";
-import { rmsNotificationApi, resolveSyntheticState } from "../../src/modules/rms-notifications";
+import { paymentEvidenceUrl, rmsNotificationApi, resolveProviderState, resolveSyntheticState } from "../../src/modules/rms-notifications";
+import { paymentEvidenceApi } from "../../src/modules/payment-evidence";
 
 const databases: DatabaseSync[] = [];
 
@@ -20,7 +21,7 @@ class SqliteStatement {
   }
 }
 
-function database() {
+function database(withProviderMigration = true) {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys = ON;");
@@ -37,6 +38,7 @@ function database() {
       created_at TEXT NOT NULL,verified_at TEXT);
     CREATE TABLE bill_payment_evidence(id TEXT PRIMARY KEY,bill_id TEXT NOT NULL,payment_id TEXT NOT NULL,
       status TEXT NOT NULL,is_synthetic INTEGER NOT NULL,uploaded_at TEXT NOT NULL);
+    CREATE TABLE settings_revisions(id TEXT PRIMARY KEY,setting_key TEXT NOT NULL,revision INTEGER NOT NULL,value_json TEXT NOT NULL,state TEXT NOT NULL,author_id TEXT,created_at TEXT);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0048_rms_line_outbox.sql"), "utf8"));
   const now = new Date().toISOString();
@@ -63,10 +65,11 @@ function database() {
   sqlite.prepare("INSERT INTO bill_payments VALUES ('payment-evidence','bill-1','bank_transfer','pending',?,NULL)").run(now);
   sqlite.prepare("INSERT INTO bill_payments VALUES ('payment-verified','bill-1','bank_transfer','pending',?,NULL)").run(now);
   sqlite.prepare("INSERT INTO bill_payments VALUES ('payment-rejected','bill-1','bank_transfer','pending',?,NULL)").run(now);
-  sqlite.prepare("INSERT INTO bill_payment_evidence VALUES ('evidence-1','bill-1','payment-evidence','uploading',1,?)").run(now);
-  sqlite.prepare("UPDATE bill_payment_evidence SET status='pending' WHERE id='evidence-1'").run();
+  sqlite.prepare("INSERT INTO bill_payment_evidence VALUES ('11111111-1111-4111-8111-111111111111','bill-1','payment-evidence','uploading',1,?)").run(now);
+  sqlite.prepare("UPDATE bill_payment_evidence SET status='pending' WHERE id='11111111-1111-4111-8111-111111111111'").run();
   sqlite.prepare("UPDATE bill_payments SET status='verified',verified_at=? WHERE id='payment-verified'").run(now);
   sqlite.prepare("UPDATE bill_payments SET status='rejected',verified_at=? WHERE id='payment-rejected'").run(now);
+  if (withProviderMigration) sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0071_line_provider_acceptance.sql"), "utf8"));
 
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
@@ -86,8 +89,25 @@ function database() {
   const app = new Hono<RequestEnvironment>();
   app.use("*", async (context, next) => { context.set("requestId", "line-notification-test"); await next(); });
   app.route("/api/v1", rmsNotificationApi);
-  const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as unknown as Env;
+  app.route("/api/v1", paymentEvidenceApi);
+  const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", LINE_DELIVERY_ENABLED: "true",
+    LINE_CHANNEL_ACCESS_TOKEN: "synthetic-line-token", LINE_RECIPIENT_ID: "synthetic-recipient", DB: db } as unknown as Env;
   return { app, db, env, sqlite, tokenEntries };
+}
+
+function publishedLineSettings(sqlite: DatabaseSync, enabled: boolean) {
+  const value = {
+    displayNameTh: "ร้านทดสอบ", displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
+    directionsUrl: null,
+    openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
+    socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th"],
+    orderingDeviceLimit: 20, reservationRequestsEnabled: false,
+    paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null },
+    emailNotificationsEnabled: false, lineNotificationsEnabled: enabled, privacyContact: null, privacyNoticeUrl: null,
+    icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
+  };
+  sqlite.prepare("INSERT INTO settings_revisions (id, setting_key, revision, value_json, state) VALUES (?, 'restaurant_profile', 1, ?, 'published')")
+    .run("settings-line", JSON.stringify(value));
 }
 
 function headers(session: { token: string; csrf: string }, extra: Record<string, string> = {}) {
@@ -97,6 +117,26 @@ function headers(session: { token: string; csrf: string }, extra: Record<string,
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
 
 describe("synthetic RMS LINE outbox", () => {
+  it("preserves existing synthetic attempts when adding provider acceptance state", () => {
+    const { sqlite } = database(false);
+    const outbox = sqlite.prepare("SELECT id FROM rms_notification_outbox WHERE event_type='payment_verified'").get() as { id: string };
+    const now = new Date().toISOString();
+    sqlite.prepare(`UPDATE rms_notification_outbox SET state='delivered',attempt_count=1,updated_at=?,delivered_at=?,revision=2 WHERE id=?`)
+      .run(now, now, outbox.id);
+    sqlite.prepare(`INSERT INTO rms_notification_attempts
+      (id,outbox_id,attempt_number,idempotency_key,request_hash,synthetic_outcome,result_state,error_code,started_at,finished_at,result_revision)
+      VALUES ('old-attempt',?,1,'legacy-notification-key-01',?,'delivered','delivered',NULL,?,?,2)`)
+      .run(outbox.id, "a".repeat(64), now, now);
+
+    sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0071_line_provider_acceptance.sql"), "utf8"));
+
+    expect(sqlite.prepare(`SELECT attempt_kind,outcome,result_state,provider_request_id FROM rms_notification_attempts WHERE id='old-attempt'`).get())
+      .toEqual({ attempt_kind: "synthetic", outcome: "delivered", result_state: "delivered", provider_request_id: null });
+    expect(sqlite.prepare("SELECT state,accepted_at,delivered_at FROM rms_notification_outbox WHERE id=?").get(outbox.id))
+      .toEqual({ state: "delivered", accepted_at: null, delivered_at: now });
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+
   it("enqueues only payment evidence upload, verification and rejection with a PII-minimal payload", () => {
     const { sqlite } = database();
     const events = sqlite.prepare(`SELECT event_type AS eventType, event_key AS eventKey, channel, state, payload_json AS payload
@@ -180,6 +220,63 @@ describe("synthetic RMS LINE outbox", () => {
     expect(resolveSyntheticState("transient_failure", 4)).toEqual({ state: "failed", errorCode: "synthetic_retry_exhausted" });
     expect(resolveSyntheticState("permanent_failure", 1)).toEqual({ state: "failed", errorCode: "synthetic_permanent_failure" });
     expect(resolveSyntheticState("delivered", 1)).toEqual({ state: "delivered", errorCode: null });
+    expect(resolveProviderState("transient_failure", "provider_transport_failed", 4)).toEqual({ state: "failed", errorCode: "provider_retry_exhausted" });
+    expect(resolveProviderState("accepted", null, 1)).toEqual({ state: "accepted", errorCode: null });
+    expect(paymentEvidenceUrl(undefined, "11111111-1111-4111-8111-111111111111")).toBeNull();
+    expect(paymentEvidenceUrl("http://app.example.test", "11111111-1111-4111-8111-111111111111")).toBeNull();
+    expect(paymentEvidenceUrl("https://app.example.test", "11111111-1111-4111-8111-111111111111"))
+      .toBe("https://app.example.test/api/v1/staff/payment-evidence/11111111-1111-4111-8111-111111111111/file");
+  });
+
+  it("keeps provider delivery disabled until explicit local configuration and records acceptance, not delivery", async () => {
+    const { app, env: baseEnv, sqlite, tokenEntries } = database();
+    const env = { ...baseEnv, NONNA_APPLICATION_BASE_URL: "https://app.example.test" } as unknown as Env;
+    const manager = tokenEntries.find((entry) => entry.role === "manager")!;
+    const deliver = async (id: string, key: string) => app.request(`http://localhost/api/v1/admin/rms-notifications/${id}/deliver`, {
+      method: "POST", headers: headers(manager, { "Idempotency-Key": key, "Content-Type": "application/json" }),
+      body: JSON.stringify({ expectedRevision: 1 }),
+    }, env);
+    const rows = sqlite.prepare("SELECT id FROM rms_notification_outbox WHERE event_type='payment_evidence_uploaded'").all() as Array<{ id: string }>;
+    const id = rows[0]!.id;
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const requestHeaders = new Headers(init?.headers);
+      expect(requestHeaders.has("Authorization")).toBe(true);
+      expect(requestHeaders.get("X-Line-Retry-Key")).toMatch(/^[0-9a-f-]{36}$/);
+      const payload = JSON.parse(String(init?.body)) as { to: string; messages: Array<{ text: string }> };
+      expect(payload.messages[0]?.text).toContain("BILL-20261130-0001");
+      expect(payload.messages[0]?.text).toContain("https://app.example.test/api/v1/staff/payment-evidence/11111111-1111-4111-8111-111111111111/file");
+      return new Response("LINE response bodies are not delivery evidence", { status: 200, headers: { "x-line-request-id": "line-request-1" } });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const disabledQueue = await app.request("http://localhost/api/v1/admin/rms-notifications", { headers: headers(manager) }, env);
+      expect((await disabledQueue.json() as { externalDeliveryEnabled: boolean }).externalDeliveryEnabled).toBe(false);
+      expect((await deliver(id, "provider-attempt-disabled-01")).status).toBe(403);
+      expect(fetcher).not.toHaveBeenCalled();
+
+      publishedLineSettings(sqlite, true);
+      const enabledQueue = await app.request("http://localhost/api/v1/admin/rms-notifications", { headers: headers(manager) }, env);
+      expect((await enabledQueue.json() as { externalDeliveryEnabled: boolean }).externalDeliveryEnabled).toBe(true);
+      const first = await deliver(id, "provider-attempt-accepted-01");
+      expect(first.status).toBe(200);
+      expect(await first.json()).toMatchObject({ state: "accepted", attempts: 1, revision: 2, created: true, synthetic: false });
+      const replay = await deliver(id, "provider-attempt-accepted-01");
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toMatchObject({ state: "accepted", created: false });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(sqlite.prepare("SELECT state, accepted_at IS NOT NULL AS accepted, delivered_at FROM rms_notification_outbox WHERE id=?").get(id))
+        .toEqual({ state: "accepted", accepted: 1, delivered_at: null });
+      expect(sqlite.prepare("SELECT attempt_kind, outcome, result_state, provider_request_id FROM rms_notification_attempts WHERE outbox_id=?").get(id))
+        .toEqual({ attempt_kind: "provider", outcome: "accepted", result_state: "accepted", provider_request_id: "line-request-1" });
+      expect(sqlite.prepare("SELECT status FROM bill_payments WHERE id='payment-evidence'").get()).toEqual({ status: "pending" });
+      const listed = await app.request("http://localhost/api/v1/admin/rms-notifications", { headers: headers(manager) }, env);
+      const listing = await listed.text();
+      expect(listing).not.toContain("synthetic-line-token");
+      expect(listing).not.toContain("synthetic-recipient");
+      expect((await app.request("http://localhost/api/v1/staff/payment-evidence/11111111-1111-4111-8111-111111111111/file", {}, env)).status).toBe(401);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps verified payment truth unchanged when its notification permanently fails", async () => {
