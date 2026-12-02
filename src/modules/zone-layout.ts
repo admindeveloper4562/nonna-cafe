@@ -236,10 +236,21 @@ async function openDiningSession(context: RequestContext, access: ZoneAccess, in
         JSON.stringify({ sessionId, revision: table.revision + 1 })));
   }
   try {
-    const results = await access.db.batch(statements);
-    if (results.some((result) => result.meta.changes !== 1)) return apiFailure(context, "CONFLICT", "The table allocation or waiting list changed. Reload and try again.", 409);
+    // D1 batch metadata can include trigger writes, so validate the committed rows instead of aggregate changes.
+    await access.db.batch(statements);
   } catch {
     return apiFailure(context, "CONFLICT", "The table allocation changed. Reload the floor plan and try again.", 409);
+  }
+  const persisted = await access.db.prepare(`SELECT
+      EXISTS (SELECT 1 FROM dining_sessions WHERE id = ? AND status = 'active' AND is_synthetic = 1) AS sessionExists,
+      (SELECT COUNT(*) FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
+        WHERE allocation.session_id = ? AND allocation.operation_id = ? AND allocation.released_at IS NULL
+          AND allocation.is_synthetic = 1 AND table_row.operational_status = 'occupied') AS allocatedTableCount,
+      ${waitlist ? `(SELECT COUNT(*) FROM waitlist_entries WHERE id = ? AND status = 'seated' AND seated_session_id = ? AND revision = ?) AS waitlistSeated` : `1 AS waitlistSeated`}`)
+    .bind(sessionId, sessionId, operationId, ...(waitlist ? [waitlist.id, sessionId, waitlist.revision + 1] : []))
+    .first<{ sessionExists: number; allocatedTableCount: number; waitlistSeated: number }>();
+  if (!persisted || persisted.sessionExists !== 1 || persisted.allocatedTableCount !== selected.results.length || persisted.waitlistSeated !== 1) {
+    return apiFailure(context, "CONFLICT", "The table allocation or waiting list changed. Reload and try again.", 409);
   }
   context.header("Cache-Control", "no-store");
   if (waitlist) return context.json(WaitlistSeatResultSchema.parse({
