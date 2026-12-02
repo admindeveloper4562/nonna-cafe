@@ -8,6 +8,7 @@ import {
   ServiceDayReconciliationResultSchema,
   ServiceDayPaperPaymentInputSchema,
   ServiceDayPaperPaymentResultSchema,
+  RmsNotificationServiceDaySummaryResultSchema,
   type ServiceDayRecoveryInput,
   type ServiceDayReconciliationInput,
   type ServiceDayPaperPaymentInput,
@@ -15,6 +16,12 @@ import {
 
 export function getCurrentServiceDay() {
   return request("/api/v1/staff/service-days/current", ServiceDayCurrentSchema);
+}
+
+export function queueServiceDayNotificationSummary(id: string, csrfToken: string) {
+  return request(`/api/v1/staff/service-days/${encodeURIComponent(id)}/notification-summary`, RmsNotificationServiceDaySummaryResultSchema, {
+    method: "POST", headers: { "X-CSRF-Token": csrfToken },
+  });
 }
 
 export function openServiceDay(csrfToken: string) {
