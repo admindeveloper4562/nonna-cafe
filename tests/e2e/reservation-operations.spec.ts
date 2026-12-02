@@ -68,7 +68,7 @@ async function apiMutation(page: Page, url: string, method: string, body: unknow
   }, { path: url, methodName: method, payload: body, token: csrf });
 }
 
-test("guest can cancel a confirmed reservation with a table and releases it with guest provenance", async ({ page, request }) => {
+test("guest cancellation releases its table after a concurrent layout revision change", async ({ page, request }) => {
   await page.goto("/en/reservations");
   const reservation = await createRequest(request, 2, "203.0.113.75");
   const date = futureBangkokDate();
@@ -96,15 +96,29 @@ test("guest can cancel a confirmed reservation with a table and releases it with
   }, manager.body.csrfToken!);
   expect(assignment).toMatchObject({ status: 200, body: { revision: 3, tableIds: [tableId] } });
 
-  const cancelled = await request.post(`/api/v1/reservations/${reservation.statusToken}/cancel`);
-  expect(cancelled.status(), await cancelled.text()).toBe(200);
-  expect(await cancelled.json()).toMatchObject({ reference: reservation.reference, status: "cancelled" });
+  const tableRevisionBeforeRace = localSql(`SELECT revision FROM dining_tables WHERE id='${tableId}'`)[0]?.results?.[0]?.revision as number;
+  const trigger = `guest_cancel_layout_revision_race_${crypto.randomUUID().replaceAll("-", "")}`;
+  localSql(`CREATE TRIGGER ${trigger} BEFORE UPDATE OF status ON reservation_requests
+    WHEN OLD.id='${row!.id}' AND NEW.status='cancelled'
+    BEGIN
+      UPDATE dining_tables SET layout_x=layout_x+1, revision=revision+1, updated_at=NEW.updated_at
+        WHERE id='${tableId}' AND operational_status='reserved';
+    END`);
+  try {
+    const cancelled = await request.post(`/api/v1/reservations/${reservation.statusToken}/cancel`);
+    expect(cancelled.status(), await cancelled.text()).toBe(200);
+    expect(await cancelled.json()).toMatchObject({ reference: reservation.reference, status: "cancelled" });
+  } finally {
+    localSql(`DROP TRIGGER IF EXISTS ${trigger}`);
+  }
   const tableState = await page.evaluate(async (id) => {
     const response = await fetch("/api/v1/staff/tables/cleaning");
     const body = await response.json() as { tables: Array<{ id: string; status: string }> };
     return body.tables.find((item) => item.id === id)?.status;
   }, tableId);
   expect(tableState).toBe("available");
+  expect(localSql(`SELECT revision FROM dining_tables WHERE id='${tableId}'`)[0]?.results?.[0]?.revision)
+    .toBe(tableRevisionBeforeRace + 2);
   const release = localSql(`SELECT released_by AS releasedBy, release_actor_type AS releaseActorType, release_reason AS releaseReason FROM reservation_table_allocations WHERE reservation_id='${row!.id}' AND table_id='${tableId}'`)[0]?.results?.[0];
   expect(release).toMatchObject({ releasedBy: null, releaseActorType: "guest", releaseReason: "cancelled" });
 });
