@@ -1,19 +1,19 @@
 # Current project checkpoint
 
-Document version: 0.2.72
+Document version: 0.2.73
 Updated: 2026-12-02
 
 ## Git and candidate
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical `develop`: `988a1405a1e3720b9ca173f35fe95aaba3a3486a` (PRs #1–#42 merged).
-- Draft integration PR #43: `596ee2aa75739a8cdd33bba5d54da0e6e83cb317`, based on current develop; full checks have not run on this exact head.
-- Draft PR #44 receipt documents: `b73f0e94de3e6c6ec6c6edcc018edca183d64502`; exact engineering run `46792622495` and frozen-spec run `46792622489` passed. Review found receipt line truncation above 200 lines; fix the invariant before integration.
-- Working branch `codex/dec02-final-engineering-package` is published and clean at the stated PR #43 head. No force push or production deploy.
+- Canonical `develop`: `7a00243765971e681bdffb943987ee32f57371a1` (PRs #1–#44 merged).
+- Draft integration PR #43: current coherent candidate is being published to `develop` and is not yet qualified. The earlier draft-guard run on `4a5a0343ab3c31056fb71768044386ac4b9c5a34` deliberately skipped application qualification and is not a pass. Record the exact ready-head SHA and run IDs after qualification.
+- PR #44 receipt documents are integrated. Exact engineering run `46792622495` and frozen-spec run `46792622489` passed its prior head; migration 0063 adds the receipt completeness invariant and was applied to staging by guarded run `46808703232`.
+- Candidate branch `codex/dec02-final-engineering-package` is published. Candidate merge commit `5e4e139` includes the synthetic payment-evidence access/restore slice; no force push or production deploy.
 
 ## Owner amendment and target
 
-Owner amendment DEC-004 and mutable effective requirements v0.19.0 are published in this candidate. Target 0.19.0 is **Engineering Completion and Owner Configuration Readiness**, not a qualification claim. The registry is 0.2.72 with 101 tasks: 91 complete, 10 in progress and 0 not started.
+Owner decisions DEC-004–DEC-007 and mutable effective requirements v0.19.0 are published in this candidate. Target 0.19.0 is **Engineering Completion and Owner Configuration Readiness**, not a qualification claim. The registry is 0.2.73 with 101 tasks: 91 complete, 10 in progress and 0 not started.
 
 Email verification is approved for applicable owner/marketing identities and manager recovery. Authenticator-app MFA is owner-deferred; email verification is not MFA. Use the owner's verified `astarianhq.com` domain and fixed proposed sender `NONNA Café <nonna@astarianhq.com>` with live delivery disabled. Do not expose secrets or send actual messages. Unknown restaurant, employee, bank and tax values remain unset.
 
@@ -21,13 +21,13 @@ Email verification is approved for applicable owner/marketing identities and man
 
 - Existing staging Preview: https://staging-nonna.admin-developer4562.workers.dev
 - The Preview remains health-only: `/healthz` returns HTTP 200 and application routes return HTTP 404. Production resources are untouched.
-- Integrated develop and staging D1 are through migration 0061. Candidate PR #43 contains 0062 receipt documents and 0063 waitlist. Migrations 0064–0067 are reserved for staff orders, event conversion/ledger and email verification; no remote migration has been applied.
+- Integrated develop and staging D1 are through migration 0063. Candidate PR #43 contains migrations 0064–0074 for waitlist, staff-entered orders, event conversion/deposits, email/provider acceptance, weekly reports, employee privacy and synthetic payment-evidence access/restore. These are candidate-only and not applied remotely.
 - CLOUD-001 runtime network policy is verified `restricted`/`enforced`; the allowlisted registry was reachable, the harmless unlisted destination was denied, and GitHub/Wrangler authentication passed with output suppressed. Publisher confirmation of exact published Codex Cloud setup/start fields and private visibility remains open.
 
 ## Work in progress
 
-- PR #43 combines reporting, readiness, table/waitlist/QR operations, receipt code, provider adapters and owner decision records. It is not qualified.
-- Feature work is in isolated branches for CMS/onboarding, manual staff orders/event conversion, deposit and receipt integrity, employee email verification, provider adapters and operational notifications.
+- PR #43 combines reporting, readiness, table/waitlist/QR operations, receipts, employee lifecycle, email/provider adapters, operational notifications, settlement/deposit reporting, and synthetic privacy restore. It is not qualified.
+- Exact full CI and frozen-spec verification are the next merge gate. After integration, run the authorized staging migration/smoke workflow and confirm the same health-only URL boundary.
 - Full E2E, migration and release qualification must run remotely against the final exact candidate. Existing evidence is preserved in `docs/implementation/EVIDENCE.md`; unchanged suites were not repeated locally.
 
 ## External gates
@@ -36,4 +36,4 @@ Actual restaurant setup, employee enrollment, physical iPad/printer testing, ban
 
 ## Exact next task
 
-Integrate the line-cap completeness guard with the receipt candidate, then continue the iPad setup wizard and protected payment/tax editors while email verification and provider work proceed. Qualify only a coherent exact candidate; keep staging health-only and production untouched.
+Reconcile any final source-backed CMS/provider/acceptance gap, then qualify PR #43 at its exact ready head, integrate and check the guarded staging migration/health-only run. The next development task after v0.19 engineering is external owner configuration through the protected iPad CMS, not production deployment. See `docs/handover/IPAD_OWNER_SETUP.md`.

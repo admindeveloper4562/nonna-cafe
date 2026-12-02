@@ -2,7 +2,7 @@
 
 Document version: 0.1.3
 Updated: 2026-12-02
-Status: pending owner review of actual business configuration and external acceptance; owner amendments are recorded in DEC-004
+Status: pending owner review of actual business configuration and external acceptance; owner decisions are recorded in DEC-004–DEC-007
 
 This checklist gathers evidence needed to replace development examples with approved restaurant information. Unchecked values remain unpublished or clearly identified as development content.
 

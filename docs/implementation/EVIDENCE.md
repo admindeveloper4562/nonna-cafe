@@ -1,13 +1,15 @@
 # Verification evidence
 
-Document version: 0.2.72
+Document version: 0.2.73
 Updated: 2026-12-02
 
-## 2026-12-02 — v0.19 owner amendment and current integration candidates
+## 2026-12-02 — v0.19 candidate checkpoint
 
-- Owner decisions are recorded in `docs/implementation/decisions/DEC-004-owner-amendments-v0.3.0.md`; mutable effective requirements target 0.19.0. The owner approved email verification and temporarily approved `NONNA Café <nonna@astarianhq.com>` for future transactional delivery, deferred authenticator-app MFA, and reserved actual restaurant, bank and tax values for later. No provider message was sent and no credentials were accessed.
-- Canonical develop is `988a1405a1e3720b9ca173f35fe95aaba3a3486a`. Draft PR #43 head `596ee2aa75739a8cdd33bba5d54da0e6e83cb317` has not had exact full qualification. PR #44 exact head `b73f0e94de3e6c6ec6c6edcc018edca183d64502` passed engineering run `46792622495` and frozen-spec run `46792622489`. During code review, a missing database-enforced 200-line bill cap was found while the receipt snapshot query limits output to 200 lines; integration is held until the receipt cannot silently omit financial lines.
-- This workspace has no `node_modules`; no local full suite or reinstall was performed. Previous full-suite evidence remains preserved. Candidate migrations 0062–0063 are not applied remotely; staging remains health-only through 0061, and production is untouched.
+- Owner policy is recorded in DEC-004–DEC-007 and mutable effective requirements v0.19.0. `astarianhq.com` is approved only for future disabled-by-default NONNA transactional email; website domain remains unchanged. Email verification is not MFA; authenticator-app MFA is deferred. Actual business, employee, bank and tax values remain unset. No provider message was sent and no secret was accessed or printed.
+- Canonical develop is `7a00243765971e681bdffb943987ee32f57371a1`; PRs #1–#44 are merged. PR #44's immutable receipts and 0063 completeness guard are integrated; staging run `46808703232` applied 0062–0063. The PR #43 v0.19 candidate includes migrations 0064–0074; those migrations are not applied remotely, and production is untouched.
+- Draft-only run `46822379730` on earlier head `4a5a0343ab3c31056fb71768044386ac4b9c5a34` passed its candidate and frozen-spec guard checks but intentionally skipped application jobs and failed the draft-only quality guard. It is not a qualification run. Exact ready-head engineering/frozen qualification remains pending.
+- Focused package evidence: billing/report packages ran 33 tests across six files with TypeScript and targeted ESLint; auth/reservation email packages ran nine tests with ESLint, typecheck, build and migration replay through 0073; privacy 0074 ran six focused tests plus TypeScript/ESLint, and the build passed before the final development-only guard (not rerun after that guard). The new payment-evidence E2E and provider-dashboard CMS E2Es were added but not locally run. Off-screen alert tests were added but not locally run. These are branch-level results, not the exact combined candidate result.
+- The current workspace has no `node_modules`; no dependency reinstall or full local suite was performed. Prior full-check and clean-checkout evidence remains preserved and was not repeated. New provider-source review found no authorized requestor-contact contract for privacy-request email and no incident/escalation source for critical alerts; RESEND-001 remains partial for those paths.
 
 ## 2026-12-01 — PR #35 integration and CFG-001 readiness continuation
 
