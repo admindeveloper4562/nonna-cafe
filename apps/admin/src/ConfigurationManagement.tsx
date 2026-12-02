@@ -177,7 +177,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
         </div>
         <div className="admin-provider-readiness">
           <h3>สถานะตัวเชื่อมต่อ</h3>
-          <p>Resend รองรับงานยืนยัน/กู้คืนอีเมลสังเคราะห์ และ LINE ใช้ outbox งาน RMS ในสภาพแวดล้อมพัฒนา สถานะนี้ตรวจเพียงว่ามี runtime bindings ที่จำเป็นและ flag หรือไม่ โดยไม่เปิดเผยค่า credential หรือทดสอบการเชื่อมต่อ ปิดการส่งจริงไว้โดยค่าเริ่มต้น; dashboard, DNS และ live delivery ต้องผ่านการอนุมัติและทดสอบแยกต่างหาก</p>
+          <p>Resend รองรับการยืนยัน/กู้คืนตัวตนสังเคราะห์และอีเมลสถานะการจอง; privacy request และ critical incident ยังไม่มีแหล่งเหตุการณ์ที่อนุมัติให้ส่ง. LINE ใช้ outbox งาน RMS ในสภาพแวดล้อมพัฒนา. สถานะนี้ตรวจเพียง runtime bindings และ flag โดยไม่เปิดเผย credential หรือทดสอบการเชื่อมต่อ; ปิดการส่งจริงไว้โดยค่าเริ่มต้น และต้องอนุมัติ/ทดสอบ dashboard, DNS และ live delivery แยกต่างหาก</p>
           <ul>{readiness.providers.map((provider) => (
             <li key={provider.provider}>
               <strong>{provider.provider === "resend" ? "Resend" : "LINE"}</strong>
