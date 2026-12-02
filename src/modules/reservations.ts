@@ -13,6 +13,7 @@ import {
   ReservationTransitionInputSchema,
   ReservationConfigurationSchema,
   ReservationPolicySchema,
+  ReservationPublicConfigurationSchema,
   ReservationPolicyEditInputSchema,
   ReservationSettingsWorkflowInputSchema,
   ReservationZoneEditInputSchema,
@@ -209,6 +210,167 @@ reservationApi.get("/reservations/:token", async (context) => {
   return context.json(ReservationStatusSchema.parse({ ...row, synthetic: Boolean(row.synthetic) }));
 });
 
+reservationApi.get("/reservation-config/public", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const policy = await localPolicy(environment.db);
+  if (!policy) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published reservation settings are unavailable.", 503);
+  const today = bangkokToday();
+  const latestDate = bangkokDateAfter(today, policy.maxAdvanceDays);
+  const [zones, windows, blackouts] = await Promise.all([
+    environment.db.prepare(`SELECT id, name_th AS nameTh, name_en AS nameEn FROM zones
+      WHERE active = 1 AND is_synthetic = 1 ORDER BY id`).all<{ id: string; nameTh: string; nameEn: string }>(),
+    environment.db.prepare(`SELECT window.zone_id AS zoneId, window.weekday,
+        window.starts_at_local AS startsAtLocal, window.ends_at_local AS endsAtLocal,
+        window.duration_minutes AS durationMinutes
+      FROM reservation_service_windows window
+      WHERE window.active = 1 AND window.is_synthetic = 1
+        AND (window.zone_id IS NULL OR EXISTS (SELECT 1 FROM zones zone
+          WHERE zone.id = window.zone_id AND zone.active = 1 AND zone.is_synthetic = 1))
+      ORDER BY window.weekday, window.starts_at_local, window.zone_id`).all(),
+    environment.db.prepare(`SELECT business_date AS businessDate, zone_id AS zoneId
+      FROM reservation_blackouts WHERE active = 1 AND is_synthetic = 1
+        AND business_date BETWEEN ? AND ? ORDER BY business_date, zone_id LIMIT 500`)
+      .bind(today, latestDate).all<{ businessDate: string; zoneId: string | null }>(),
+  ]);
+  context.header("Cache-Control", "no-store");
+  context.header("Referrer-Policy", "no-referrer");
+  return context.json(ReservationPublicConfigurationSchema.parse({
+    policy,
+    zones: zones.results,
+    serviceWindows: windows.results.map((window) => ({ ...window, zoneId: window.zoneId ?? null })),
+    blackouts: blackouts.results.map((blackout) => ({ ...blackout, zoneId: blackout.zoneId ?? null })),
+  }));
+});
+
+reservationApi.post("/reservations/:token/cancel", async (context) => {
+  const environment = reservationEnvironment(context);
+  if (environment instanceof Response) return environment;
+  const token = context.req.param("token");
+  if (!/^[a-f0-9]{64}$/i.test(token)) return reservationNotFound(context);
+  if (context.req.header("origin") && context.req.header("origin") !== new URL(context.req.url).origin) {
+    return apiFailure(context, "CSRF_REJECTED", "The request origin could not be verified.", 403);
+  }
+  const now = new Date().toISOString();
+  const limited = await consumeRateLimit(environment.db, "status", context.req.header("cf-connecting-ip") ?? "local-development", now, 30, 10);
+  if (!limited) return apiFailure(context, "RATE_LIMITED", "Too many reservation actions. Wait a little before trying again.", 429);
+  const tokenHash = await sha256(token);
+  const request = await environment.db.prepare(`SELECT id, public_reference AS reference, locale,
+      business_date AS businessDate, requested_time_local AS requestedTimeLocal, party_size AS partySize,
+      status, revision, starts_at_utc AS startsAtUtc, updated_at AS updatedAt,
+      status_token_expires_at AS tokenExpiresAt,
+      contact_type AS contactType, is_synthetic AS synthetic
+    FROM reservation_requests
+    WHERE status_token_hash = ? AND status_token_expires_at > ?
+      AND status_token_revoked_at IS NULL AND is_synthetic = 1 LIMIT 1`)
+    .bind(tokenHash, now).first<{ id: string; reference: string; locale: "th-TH" | "en";
+      businessDate: string; requestedTimeLocal: string; partySize: number; status: ReservationStatus["status"];
+      revision: number; startsAtUtc: string; updatedAt: string; tokenExpiresAt: string; contactType: string; synthetic: number }>();
+  if (!request) return reservationNotFound(context);
+  if (request.status === "cancelled") {
+    context.header("Cache-Control", "no-store");
+    context.header("Referrer-Policy", "no-referrer");
+    context.header("X-Robots-Tag", "noindex, nofollow");
+    return context.json(ReservationStatusSchema.parse({ ...request, synthetic: Boolean(request.synthetic) }));
+  }
+  if (!(["pending", "confirmed"] as const).includes(request.status as "pending" | "confirmed")) {
+    return apiFailure(context, "CONFLICT", "This reservation cannot be cancelled online.", 409);
+  }
+  const policy = await localPolicy(environment.db);
+  if (!policy) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published reservation settings are unavailable.", 503);
+  const startAt = Date.parse(request.startsAtUtc);
+  if (!Number.isFinite(startAt)) return apiFailure(context, "SERVICE_UNAVAILABLE", "The reservation schedule is unavailable.", 503);
+  if (Date.parse(now) > startAt - policy.cancellationDeadlineMinutes * 60000) {
+    return apiFailure(context, "CONFLICT", "The online cancellation deadline has passed.", 409);
+  }
+  const assignments = await environment.db.prepare(`SELECT assignment.id, assignment.table_id AS tableId,
+      table_row.revision AS tableRevision
+    FROM reservation_table_allocations assignment JOIN dining_tables table_row ON table_row.id = assignment.table_id
+    WHERE assignment.reservation_id = ? AND assignment.released_at IS NULL ORDER BY assignment.table_id`)
+    .bind(request.id).all<{ id: string; tableId: string; tableRevision: number }>();
+  const nextRevision = request.revision + 1;
+  const statements = [
+    environment.db.prepare(`UPDATE reservation_requests SET status = 'cancelled', revision = ?, updated_at = ?
+      WHERE id = ? AND status = ? AND revision = ? AND is_synthetic = 1`)
+      .bind(nextRevision, now, request.id, request.status, request.revision),
+    environment.db.prepare(`INSERT INTO reservation_events
+      (id, reservation_id, event_key, prior_state, next_state, actor_id, reason_code, request_id, occurred_at, revision)
+      SELECT ?, ?, ?, ?, 'cancelled', NULL, 'customer_requested', ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'cancelled' AND revision = ?)
+        AND NOT EXISTS (SELECT 1 FROM reservation_events WHERE reservation_id = ? AND revision = ?)`)
+      .bind(crypto.randomUUID(), request.id, `customer:${request.id}:${nextRevision}`, request.status,
+        context.get("requestId"), now, nextRevision, request.id, nextRevision, request.id, nextRevision),
+    environment.db.prepare(`UPDATE reservation_allocations SET released_at = ?, release_reason = 'customer_cancelled'
+      WHERE reservation_id = ? AND released_at IS NULL AND EXISTS
+        (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'cancelled' AND revision = ?)`)
+      .bind(now, request.id, request.id, nextRevision),
+    environment.db.prepare(`UPDATE notification_outbox SET state = 'cancelled',
+        last_error_code = 'superseded_reservation_update', lease_until = NULL, updated_at = ?
+      WHERE reservation_id = ? AND channel = 'email' AND provider_state = 'not_submitted'
+        AND state IN ('pending', 'retry') AND EXISTS (
+          SELECT 1 FROM reservation_events event WHERE event.reservation_id = notification_outbox.reservation_id
+            AND event.revision < ?)
+        AND EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND is_synthetic = 1)`)
+      .bind(now, request.id, nextRevision, request.id),
+    environment.db.prepare(`INSERT INTO notification_outbox
+      (id, reservation_id, event_type, channel, state, idempotency_key, attempts, created_at, updated_at)
+      SELECT ?, id, 'reservation.cancelled', ?, 'pending', ?, 0, ?, ? FROM reservation_requests
+      WHERE id = ? AND status = 'cancelled' AND revision = ?
+        AND NOT EXISTS (SELECT 1 FROM notification_outbox WHERE idempotency_key = ?)`)
+      .bind(crypto.randomUUID(), reservationNotificationChannel(true, request.contactType, "cancelled"),
+        `reservation-change:${request.id}:${nextRevision}`, now, now, request.id, nextRevision,
+        `reservation-change:${request.id}:${nextRevision}`),
+    environment.db.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, NULL, 'reservation.customer_cancelled', 'reservation', ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'cancelled' AND revision = ?)
+        AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'reservation' AND entity_id = ?
+          AND action = 'reservation.customer_cancelled')`)
+      .bind(crypto.randomUUID(), request.id, context.get("requestId"), now,
+        JSON.stringify({ actorType: "status_token_holder", reasonCode: "customer_requested", revision: nextRevision,
+          releasedTableIds: assignments.results.map(({ tableId }) => tableId) }), request.id, nextRevision, request.id),
+  ];
+  for (const assignment of assignments.results) {
+    statements.push(
+      environment.db.prepare(`UPDATE reservation_table_allocations SET released_at = ?, release_reason = 'cancelled', release_actor_type = 'guest'
+        WHERE id = ? AND released_at IS NULL AND EXISTS
+          (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'cancelled' AND revision = ?)`)
+        .bind(now, assignment.id, request.id, nextRevision),
+      environment.db.prepare(`UPDATE dining_tables SET operational_status = 'available', revision = revision + 1, updated_at = ?
+        WHERE id = ? AND operational_status = 'reserved' AND revision = ? AND EXISTS (
+          SELECT 1 FROM reservation_table_allocations WHERE id = ? AND released_at = ? AND release_reason = 'cancelled'
+            AND release_actor_type = 'guest')`)
+        .bind(now, assignment.tableId, assignment.tableRevision, assignment.id, now),
+    );
+  }
+  let result: D1Result[];
+  try {
+    result = await environment.db.batch(statements);
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The reservation could not be cancelled. Check its current status.", 503);
+  }
+  if (result[0]?.meta.changes !== 1) {
+    const latest = await environment.db.prepare(`SELECT public_reference AS reference, locale,
+        business_date AS businessDate, requested_time_local AS requestedTimeLocal, party_size AS partySize,
+        status, updated_at AS updatedAt, is_synthetic AS synthetic
+      FROM reservation_requests WHERE status_token_hash = ? AND status_token_expires_at > ?
+        AND status_token_revoked_at IS NULL AND is_synthetic = 1 LIMIT 1`)
+      .bind(tokenHash, new Date().toISOString()).first<Record<string, unknown>>();
+    if (latest?.status === "cancelled") {
+      context.header("Cache-Control", "no-store");
+      context.header("Referrer-Policy", "no-referrer");
+      context.header("X-Robots-Tag", "noindex, nofollow");
+      return context.json(ReservationStatusSchema.parse({ ...latest, synthetic: Boolean(latest.synthetic) }));
+    }
+    return apiFailure(context, "CONFLICT", "The reservation changed before cancellation. Check its current status.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  context.header("Referrer-Policy", "no-referrer");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  return context.json(ReservationStatusSchema.parse({ ...request, status: "cancelled", updatedAt: now,
+    synthetic: Boolean(request.synthetic) }));
+});
+
 reservationApi.get("/staff/reservations", async (context) => {
   const environment = reservationEnvironment(context);
   if (environment instanceof Response) return environment;
@@ -374,7 +536,7 @@ reservationApi.post("/staff/reservations/:id/tables", async (context) => {
     .bind(nextRevision, now, operationId, id, input.expectedRevision)];
   for (const assignment of previous.results.filter(({ tableId }) => !nextSet.has(tableId))) {
     statements.push(
-      environment.db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?, release_reason = 'reassigned'
+      environment.db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?, release_reason = 'reassigned', release_actor_type = 'staff'
         WHERE id = ? AND released_at IS NULL AND EXISTS (SELECT 1 FROM reservation_requests
           WHERE id = ? AND status = 'confirmed' AND revision = ? AND table_assignment_operation_id = ?)`)
         .bind(actor.user.id, now, assignment.id, id, nextRevision, operationId),
@@ -849,7 +1011,7 @@ reservationApi.patch("/staff/reservations/:id/status", async (context) => {
       .bind(now, input.reasonCode, id, id, nextState, nextRevision));
   }
   if (input.action === "arrived") {
-    statements.push(environment.db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?, release_reason = 'guest_arrived'
+    statements.push(environment.db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?, release_reason = 'guest_arrived', release_actor_type = 'staff'
       WHERE reservation_id = ? AND released_at IS NULL AND EXISTS
         (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'arrived' AND revision = ?)`)
       .bind(actor.user.id, now, id, id, nextRevision));
@@ -867,7 +1029,7 @@ reservationApi.patch("/staff/reservations/:id/status", async (context) => {
   if (["cancel", "no_show"].includes(input.action)) {
     const releaseReason = input.action === "cancel" ? "cancelled" : "no_show";
     for (const assignment of assigned.results) statements.push(
-      environment.db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?, release_reason = ?
+      environment.db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?, release_reason = ?, release_actor_type = 'staff'
         WHERE id = ? AND released_at IS NULL AND EXISTS (SELECT 1 FROM reservation_requests
           WHERE id = ? AND status = ? AND revision = ?)`)
         .bind(actor.user.id, now, releaseReason, assignment.id, id, nextState, nextRevision),
@@ -1016,6 +1178,12 @@ function selectionFailure(context: RequestContext, error: ReservationTableSelect
 function bangkokToday() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
+}
+
+function bangkokDateAfter(date: string, days: number) {
+  const value = new Date(`${date}T12:00:00+07:00`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
 }
 
 function isDate(value: string) {

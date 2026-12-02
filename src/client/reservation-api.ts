@@ -3,9 +3,11 @@ import {
   ReservationReceiptSchema,
   ReservationRequestInputSchema,
   ReservationStatusSchema,
+  ReservationPublicConfigurationSchema,
   type ReservationReceipt,
   type ReservationRequestInput,
   type ReservationStatus,
+  type ReservationPublicConfiguration,
 } from "../../packages/contracts/src";
 
 export class ReservationApiError extends Error {
@@ -26,6 +28,14 @@ export async function submitReservation(input: ReservationRequestInput, idempote
 
 export async function fetchReservationStatus(token: string): Promise<ReservationStatus> {
   return request(`/api/v1/reservations/${encodeURIComponent(token)}`, ReservationStatusSchema, { method: "GET" });
+}
+
+export async function fetchPublicReservationConfiguration(): Promise<ReservationPublicConfiguration> {
+  return request("/api/v1/reservation-config/public", ReservationPublicConfigurationSchema, { method: "GET" });
+}
+
+export async function cancelReservation(token: string): Promise<ReservationStatus> {
+  return request(`/api/v1/reservations/${encodeURIComponent(token)}/cancel`, ReservationStatusSchema, { method: "POST" });
 }
 
 async function request<S extends { parse: (data: unknown) => unknown }>(path: string, schema: S, init: RequestInit) {
