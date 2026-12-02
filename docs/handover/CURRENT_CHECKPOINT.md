@@ -1,42 +1,43 @@
 # Current project checkpoint
 
-Document version: 0.2.71
+Document version: 0.2.73
 Updated: 2026-12-02
 
-## Canonical repository state
+## Git and candidate
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch: develop
-- Integrated commit: 34152edb95838988a45d77daac8d5d8f9160ee48
-- Integrated tree: c11d57c182a9ebe80ff105f4872f97baa7e301be
-- PRs #1–#40 are merged. Application 0.1.0 remains unreleased; specifications 0.1.0 and 0.2.0 are immutable.
-- PR #40 exact head: 5e26ae97105ab140336f2c40271e68c4a0f301fe; base 55b04196a305b7f52831e9cd823eeb9d2bf0247b. Engineering run 46778241920 and frozen-spec run 46778241833 passed. The merge tree equals the candidate tree.
-- Staging run 46779508896 passed exact provenance, no-pending-migrations check, health-only Preview deployment and smoke. URL: https://staging-nonna.admin-developer4562.workers.dev. /healthz returned HTTP 200; /, /admin/, /staff/, /api/v1/auth and /api/v1/admin returned HTTP 404. Production was untouched.
+- Canonical `develop`: `7a00243765971e681bdffb943987ee32f57371a1`; PRs #1–#44 are merged.
+- PR #43 targets `develop`; published application candidate head: `12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c`. Draft-guard engineering run `46828151999` validated the candidate metadata but intentionally skipped application jobs and failed the draft quality guard; it is not qualification. Frozen-spec run `46828152009` passed on this head. Full qualification has not run.
+- PR #44 immutable receipts and receipt-line migration 0063 are integrated. Prior exact PR #44 engineering/frozen runs `46792622495` / `46792622489` passed; staging run `46808703232` applied 0062–0063.
+- No force push was used. Candidate migrations 0064–0074 are not applied remotely.
 
-## Latest engineering evidence
+## Owner amendment and target
 
-The PR #40 engineering workflow took 393 seconds wall time and approximately 12.87 summed runner-minutes. It passed 135 unit tests and 75 Playwright cases across Chromium, Firefox and WebKit. One cleaning-carrier test timed out once at its default 5-second expectation and passed on retry. The focused test now uses a 15-second wait; exact hosted verification of this change is pending.
+Owner decisions DEC-004–DEC-007 and effective requirements v0.19.0 are published. The target means **Engineering Completion and Owner Configuration Readiness**, not qualification, a 1.0.0 release, or production authorization.
 
-The workflow restored the same npm cache in all four setup jobs. npm ci took 6–9 seconds; browser installation took 13–76 seconds. E2E group durations were 254 seconds for core, 79 seconds for privacy/settings, and 198 seconds for restaurant-day. Synthetic recovery passed with 61 migrations, 8 R2 objects and 13 hashed backup files. This is local synthetic Miniflare D1/R2 evidence; it does not measure provider-native RPO/RTO. See docs/implementation/EVIDENCE.md.
+The owner approved email verification and deferred authenticator-app MFA. Email verification is not MFA. The temporary Resend sender is `NONNA Café <nonna@astarianhq.com>`; monitored reply-to remains unsupplied. Actual business, menu, employee, bank, tax and media values remain unset. No live provider message was sent.
 
-## Task state
+## Infrastructure and migration state
 
-Registry 0.2.71 has 98 tasks: 91 complete, 7 in progress and 0 not started. RMS-01 synthetic employee identity and authorization is complete. Synthetic acceptance for tables, kitchen, beverages, fulfillment, billing, payments, evidence, disabled LINE outbox, service day and reconciliation is integrated. RMSQA-001 remains open until the focused wait adjustment is verified on an exact full candidate without a flaky retry.
+- Existing health-only staging Preview: https://staging-nonna.admin-developer4562.workers.dev
+- Previously verified boundary: `/healthz` returns HTTP 200; application routes return HTTP 404. Production is untouched.
+- Canonical develop and staging D1 are through 0063. PR #43 candidate contains 0064–0074 for waitlist, manual orders, private-event conversion/deposits, email/provider acceptance, weekly reporting, employee privacy dispositions and synthetic payment-evidence access/restore.
+- No candidate migration, full application exposure, production deployment, unrelated DNS/provider change, new resource, or additional charge has occurred.
 
-CLOUD-001 is runtime-verified and remains open only for publisher confirmation of owner-private visibility and exact setup/start editor values. The current environment showed restricted/enforced networking, allowed npm registry HTTP 200, unlisted example.org HTTP 403, GitHub identity and Wrangler authentication. Credential outputs were suppressed.
+## CLOUD-001
 
-## Current candidate work
+Runtime acceptance is verified in this task: restricted/enforced egress, allowed registry HTTP 200, harmless unlisted `example.org` denied at proxy CONNECT with HTTP 403, GitHub and Wrangler authentication successful with output suppressed. No credential value was printed. Publisher-only confirmation of owner-private visibility and exact published setup/start editor values remains open.
 
-The current workspace branch is chore/nonna-final-checkpoint, based on the integrated develop tree above. It contains a focused test wait adjustment and this task/status reconciliation. Exact candidate checks are pending. No migration was added. The exact test candidate must pass engineering and frozen-spec checks before integration.
+## Candidate work and verification
 
-## Remaining work and gates
+PR #43 includes source-backed readiness for 15 configuration categories, resumable iPad owner setup, an approved payment-QR picker, protected bank/tax/receipt settings, waitlist and staff-entered orders, weekly/year-long aggregate reporting, event deposit credit, email verification, disabled-by-default Resend/LINE adapters, privacy pagination and synthetic restore reconciliation. Source tests were added for year-long monthly reporting and CMS/media selection.
 
-1. Verify the cleaning-carrier test change in a full exact candidate run and remove the observed flaky retry.
-2. Continue CFG-001/CFG-002 using the existing revisioned settings model and source-backed readiness; keep unsupplied business information missing.
-3. Complete remaining synthetic privacy/photo lifecycle requirements without activating deletion or retention policy before owner/legal approval.
-4. Keep the health-only staging boundary. Do not apply unqualified migrations, expose application routes, touch production or change application version.
-5. Keep physical iPad, owner publication, actual restaurant settings, legal privacy, privileged MFA, independent security review, provider-native recovery and production approval as separate gates.
+Full engineering and exact-candidate qualification are pending. Focused privacy checks passed on its isolated source branch; the new report and CMS browser assertions have not yet run remotely. Full local suites were not repeated because dependencies are absent.
 
-## Exact next development task
+## Remaining external gates
 
-RMSQA-001: verify the focused cleaning-carrier wait adjustment on a ready full candidate without a flaky retry. Then continue CFG-001/CFG-002.
+Actual restaurant configuration and employee enrollment; protected application activation; physical iPad/printer acceptance; bank/tax verification; monitored reply-to; live Resend/LINE delivery; owner/legal privacy activation; independent security assessment; provider-native encrypted recovery; branding/media publication; production domain and explicit production approval. Authenticator-app MFA remains owner-deferred with residual risk. Production deployment and application release 1.0.0 remain prohibited.
+
+## Next action
+
+Finish the concise status/documentation checkpoint, mark PR #43 ready, qualify its exact head remotely, resolve only actual failures, integrate without rewriting history, then verify the existing guarded staging migration/health-only workflow. See [IPAD_OWNER_SETUP.md](IPAD_OWNER_SETUP.md) for the owner continuation path.

@@ -30,17 +30,20 @@ function testDatabase() {
     CREATE TABLE role_permissions(role TEXT,capability TEXT,PRIMARY KEY(role,capability));
     CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT,entity_type TEXT,entity_id TEXT,
       request_id TEXT,occurred_at TEXT,details_json TEXT);
+    CREATE TABLE settings_revisions(id TEXT PRIMARY KEY,setting_key TEXT,revision INTEGER,value_json TEXT,state TEXT);
     CREATE TABLE bills(id TEXT PRIMARY KEY,session_id TEXT,bill_reference TEXT,status TEXT,revision INTEGER,portion_revision INTEGER,
       subtotal_satang INTEGER,discount_satang INTEGER,total_satang INTEGER,currency TEXT,is_synthetic INTEGER,
       idempotency_key TEXT,request_hash TEXT,requested_by TEXT,request_id TEXT,requested_at TEXT,created_at TEXT,updated_at TEXT);
     CREATE TABLE bill_payments(id TEXT PRIMARY KEY,bill_id TEXT,method TEXT,status TEXT,revision INTEGER,
       idempotency_key TEXT,request_hash TEXT,transaction_reference TEXT,claimed_amount_satang INTEGER,
       received_amount_satang INTEGER,change_satang INTEGER,submitted_by TEXT,verified_by TEXT,
-      rejection_reason TEXT,created_at TEXT,verified_at TEXT);
+      rejection_reason TEXT,created_at TEXT,verified_at TEXT,private_event_deposit_id TEXT);
+    CREATE TABLE private_event_deposits(id TEXT PRIMARY KEY,private_event_id TEXT,received_amount_satang INTEGER,change_satang INTEGER);
     CREATE TABLE bill_portion_sets(id TEXT PRIMARY KEY,bill_id TEXT,revision INTEGER,mode TEXT,base_bill_revision INTEGER,
       created_by TEXT,created_at TEXT,UNIQUE(bill_id,revision));
-    CREATE TABLE bill_portions(id TEXT PRIMARY KEY,portion_set_id TEXT,position INTEGER,amount_satang INTEGER,label TEXT);
-    CREATE TABLE order_items(id TEXT PRIMARY KEY,option_snapshot_json TEXT NOT NULL DEFAULT '[]');
+    CREATE TABLE bill_portions(id TEXT PRIMARY KEY,portion_set_id TEXT,position INTEGER,amount_satang INTEGER,label TEXT,private_event_id TEXT);
+    CREATE TABLE orders(id TEXT PRIMARY KEY,private_event_id TEXT);
+    CREATE TABLE order_items(id TEXT PRIMARY KEY,order_id TEXT,option_snapshot_json TEXT NOT NULL DEFAULT '[]');
     CREATE TABLE bill_lines(source_order_item_id TEXT PRIMARY KEY,bill_id TEXT,item_name_snapshot TEXT,locale TEXT,
       preparation_station TEXT,quantity INTEGER,unit_price_satang INTEGER,total_satang INTEGER,special_instructions TEXT,
       takeaway INTEGER,source_status TEXT,created_at TEXT);
@@ -78,9 +81,10 @@ function testDatabase() {
   sqlite.prepare(`INSERT INTO bills VALUES ('bill-1','session-1','BILL-20261130-0001','outstanding',1,1,10000,0,10000,
     'THB',1,'request-key-00000001','${"a".repeat(64)}','manager-1','request-1',?,?,?)`).run(now, now, now);
   sqlite.prepare(`INSERT INTO bill_portion_sets VALUES ('set-1','bill-1',1,'single',1,'manager-1',?)`).run(now);
-  sqlite.prepare("INSERT INTO bill_portions VALUES ('portion-1','set-1',1,10000,NULL)").run();
+  sqlite.prepare("INSERT INTO bill_portions VALUES ('portion-1','set-1',1,10000,NULL,NULL)").run();
   sqlite.prepare("INSERT INTO bill_tips VALUES ('bill-1',0,1)").run();
-  sqlite.prepare("INSERT INTO order_items VALUES ('line-1','[]')").run();
+  sqlite.prepare("INSERT INTO orders VALUES ('order-1',NULL)").run();
+  sqlite.prepare("INSERT INTO order_items VALUES ('line-1','order-1','[]')").run();
   sqlite.prepare("INSERT INTO bill_lines VALUES ('line-1','bill-1','Synthetic item','th-TH','food',1,10000,10000,'',0,'accepted',?)").run(now);
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),

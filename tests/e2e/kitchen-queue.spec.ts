@@ -86,11 +86,12 @@ test("food orders move through the authorized kitchen queue with an audited revi
   await expect(page.getByRole("heading", { name: "คิวครัวอาหาร" })).toBeVisible();
   const food = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารไทย" }) });
   const secondFood = page.locator(".staff-kitchen__card").filter({ hasText: setup.displayId }).filter({ has: page.getByRole("heading", { name: "ตัวอย่างจานอาหารอีสาน" }) });
-  const readCourseStatus = () => page.evaluate(async () => {
+  const guestCourseLeaksPreparationStatus = () => page.evaluate(async () => {
     const response = await fetch("/api/v1/public/dining/current");
-    const body = await response.json() as { orders: Array<{ status: string; items: Array<{ name: string }> }> };
-    return body.orders.find((order) => order.items.some((item) => item.name === "ตัวอย่างจานอาหารไทย")
-      && order.items.some((item) => item.name === "ตัวอย่างจานอาหารอีสาน"))?.status;
+    const body = await response.json() as { orders: Array<{ items: Array<{ name: string }> } & Record<string, unknown>> };
+    const course = body.orders.find((order) => order.items.some((item) => item.name === "ตัวอย่างจานอาหารไทย")
+      && order.items.some((item) => item.name === "ตัวอย่างจานอาหารอีสาน"));
+    return Boolean(course && Object.prototype.hasOwnProperty.call(course, "status"));
   });
   await expect(food).toBeVisible();
   await expect(secondFood).toBeVisible();
@@ -142,11 +143,11 @@ test("food orders move through the authorized kitchen queue with an audited revi
   await expect(pausedFood.getByText("กำลังเตรียม")).toBeVisible();
   await pausedFood.getByRole("button", { name: "อาหารพร้อม" }).click();
   await expect(pausedFood.getByText("พร้อมส่ง")).toBeVisible();
-  expect(await readCourseStatus()).toBe("partially_ready");
+  expect(await guestCourseLeaksPreparationStatus()).toBe(false);
   await secondFood.getByRole("button", { name: "รับรายการ" }).click();
   await secondFood.getByRole("button", { name: "เริ่มเตรียม" }).click();
   await secondFood.getByRole("button", { name: "อาหารพร้อม" }).click();
-  expect(await readCourseStatus()).toBe("ready");
+  expect(await guestCourseLeaksPreparationStatus()).toBe(false);
 
   const resumeLogin = await createSession(page, "dev-manager");
   expect(resumeLogin.status).toBe(201);

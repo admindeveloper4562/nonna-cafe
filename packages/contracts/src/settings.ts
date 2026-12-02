@@ -2,6 +2,29 @@ import { z } from "zod";
 
 const secureUrl = z.string().trim().url().max(500).refine((value) => value.startsWith("https://"), "Use an HTTPS link.").nullable();
 const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).nullable();
+const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const time = Date.parse(`${value}T00:00:00.000Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}, "Use a real calendar date.");
+const BusinessDateOverrideSchema = z.object({
+  date: calendarDate,
+  status: z.enum(["unknown", "closed", "open"]),
+  opensAt: localTime,
+  closesAt: localTime,
+}).strict();
+const BusinessDateOverridesSchema = z.array(BusinessDateOverrideSchema).max(366).superRefine((overrides, context) => {
+  const dates = overrides.map((override) => override.date);
+  if (new Set(dates).size !== dates.length) context.addIssue({ code: "custom", message: "Only one hours override is allowed per date." });
+  for (const [index, override] of overrides.entries()) {
+    if (override.status === "unknown") context.addIssue({ code: "custom", message: "Choose whether the date is closed or open for special hours.", path: [index, "status"] });
+    if (override.status === "open" && (!override.opensAt || !override.closesAt || override.closesAt <= override.opensAt)) {
+      context.addIssue({ code: "custom", message: "Open date overrides need valid opening and closing times.", path: [index] });
+    }
+    if (override.status === "closed" && (override.opensAt || override.closesAt)) {
+      context.addIssue({ code: "custom", message: "Closed date overrides cannot include opening times.", path: [index] });
+    }
+  }
+}).default([]);
 
 export const ServiceItemPolicySchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("unconfigured") }).strict(),
@@ -9,11 +32,57 @@ export const ServiceItemPolicySchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("menu_item"), menuItemId: z.string().trim().min(1).max(128) }).strict(),
 ]).default({ mode: "unconfigured" });
 
+export const PaymentDestinationSchema = z.object({
+  bankName: z.string().trim().min(1).max(120).nullable().default(null),
+  accountHolderName: z.string().trim().min(1).max(120).nullable().default(null),
+  accountNumber: z.string().trim().min(4).max(34).regex(/^[0-9 -]+$/).nullable().default(null),
+  promptPayIdentifier: z.string().trim().min(8).max(24).regex(/^[0-9+ -]+$/).nullable().default(null),
+  instructionsTh: z.string().trim().max(500).nullable().default(null),
+  instructionsEn: z.string().trim().max(500).nullable().default(null),
+}).strict().default({ bankName: null, accountHolderName: null, accountNumber: null, promptPayIdentifier: null, instructionsTh: null, instructionsEn: null });
+
+export const TaxConfigurationSchema = z.object({
+  registrationStatus: z.enum(["unconfigured", "registered", "not_registered"]).default("unconfigured"),
+  treatment: z.enum(["unconfigured", "vat_inclusive", "vat_exclusive", "not_applicable"]).default("unconfigured"),
+  registeredNameTh: z.string().trim().min(1).max(160).nullable().default(null),
+  registeredNameEn: z.string().trim().min(1).max(160).nullable().default(null),
+  registeredAddressTh: z.string().trim().min(1).max(500).nullable().default(null),
+  registeredAddressEn: z.string().trim().min(1).max(500).nullable().default(null),
+  taxpayerId: z.string().trim().min(1).max(32).regex(/^[0-9 -]+$/).nullable().default(null),
+  branchCode: z.string().trim().min(1).max(10).regex(/^[0-9A-Z-]+$/).nullable().default(null),
+  taxInvoiceIssuance: z.literal(false).default(false),
+}).strict().default({ registrationStatus: "unconfigured", treatment: "unconfigured", registeredNameTh: null, registeredNameEn: null,
+  registeredAddressTh: null, registeredAddressEn: null, taxpayerId: null, branchCode: null, taxInvoiceIssuance: false });
+
+export const ReceiptConfigurationSchema = z.object({
+  displayNameTh: z.string().trim().min(1).max(160).nullable().default(null),
+  displayNameEn: z.string().trim().min(1).max(160).nullable().default(null),
+  addressTh: z.string().trim().min(1).max(500).nullable().default(null),
+  addressEn: z.string().trim().min(1).max(500).nullable().default(null),
+  paperWidthMm: z.union([z.literal(58), z.literal(80)]).nullable().default(null),
+  printerModel: z.string().trim().min(1).max(120).nullable().default(null),
+  manualFallbackEnabled: z.boolean().nullable().default(null),
+  manualFallbackInstructionsTh: z.string().trim().max(500).nullable().default(null),
+  manualFallbackInstructionsEn: z.string().trim().max(500).nullable().default(null),
+  numberFormat: z.literal("REC-YYYYMMDD-XXXX").default("REC-YYYYMMDD-XXXX"),
+}).strict().default({ displayNameTh: null, displayNameEn: null, addressTh: null, addressEn: null,
+  paperWidthMm: null, printerModel: null, manualFallbackEnabled: null, manualFallbackInstructionsTh: null,
+  manualFallbackInstructionsEn: null, numberFormat: "REC-YYYYMMDD-XXXX" });
+
 export const PaymentPolicySchema = z.object({
-  acceptedMethods: z.array(z.enum(["cash", "bank_transfer"])).max(2).refine((methods) => new Set(methods).size === methods.length).default([]),
+  acceptedMethods: z.array(z.enum(["cash", "bank_transfer", "promptpay"])).max(3).refine((methods) => new Set(methods).size === methods.length).default([]),
   officialQrMediaAssetId: z.string().trim().min(1).max(128).nullable().default(null),
   vatRatePercent: z.number().min(0).max(100).nullable().default(null),
-}).strict().default({ acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null });
+  destination: PaymentDestinationSchema,
+  tax: TaxConfigurationSchema,
+  receipt: ReceiptConfigurationSchema,
+}).strict().default({ acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null,
+  destination: { bankName: null, accountHolderName: null, accountNumber: null, promptPayIdentifier: null, instructionsTh: null, instructionsEn: null },
+  tax: { registrationStatus: "unconfigured", treatment: "unconfigured", registeredNameTh: null, registeredNameEn: null,
+    registeredAddressTh: null, registeredAddressEn: null, taxpayerId: null, branchCode: null, taxInvoiceIssuance: false },
+  receipt: { displayNameTh: null, displayNameEn: null, addressTh: null, addressEn: null, paperWidthMm: null,
+    printerModel: null, manualFallbackEnabled: null, manualFallbackInstructionsTh: null, manualFallbackInstructionsEn: null,
+    numberFormat: "REC-YYYYMMDD-XXXX" } });
 
 export const RestaurantSettingsSchema = z.object({
   displayNameTh: z.string().trim().min(1).max(120).nullable(),
@@ -23,6 +92,8 @@ export const RestaurantSettingsSchema = z.object({
   addressTh: z.string().trim().min(1).max(500).nullable(),
   addressEn: z.string().trim().min(1).max(500).nullable(),
   directionsUrl: secureUrl,
+  parkingInstructionsTh: z.string().trim().min(1).max(500).nullable().default(null),
+  parkingInstructionsEn: z.string().trim().min(1).max(500).nullable().default(null),
   openingHours: z.array(z.object({
     weekday: z.number().int().min(0).max(6),
     status: z.enum(["unknown", "closed", "open"]),
@@ -41,6 +112,7 @@ export const RestaurantSettingsSchema = z.object({
       }
     }
   }),
+  dateOverrides: BusinessDateOverridesSchema,
   socialLinks: z.object({ facebook: secureUrl, instagram: secureUrl, tiktok: secureUrl, line: secureUrl }).strict(),
   enabledLanguages: z.array(z.enum(["th", "en"])).min(1).max(2).refine((values) => new Set(values).size === values.length && values.includes("th")),
   orderingDeviceLimit: z.number().int().min(1).max(100).default(20),
@@ -68,7 +140,10 @@ export const AdminSettingsPatchInputSchema = z.object({
   addressTh: RestaurantSettingsSchema.shape.addressTh.optional(),
   addressEn: RestaurantSettingsSchema.shape.addressEn.optional(),
   directionsUrl: RestaurantSettingsSchema.shape.directionsUrl.optional(),
+  parkingInstructionsTh: RestaurantSettingsSchema.shape.parkingInstructionsTh.removeDefault().optional(),
+  parkingInstructionsEn: RestaurantSettingsSchema.shape.parkingInstructionsEn.removeDefault().optional(),
   openingHours: RestaurantSettingsSchema.shape.openingHours.optional(),
+  dateOverrides: RestaurantSettingsSchema.shape.dateOverrides.removeDefault().optional(),
   socialLinks: RestaurantSettingsSchema.shape.socialLinks.optional(),
   enabledLanguages: RestaurantSettingsSchema.shape.enabledLanguages.optional(),
   orderingDeviceLimit: RestaurantSettingsSchema.shape.orderingDeviceLimit.removeDefault().optional(),
@@ -100,7 +175,37 @@ export const AdminSettingsPatchResultSchema = z.object({
   effectiveFlags: z.object({ reservationRequestsEnabled: z.boolean() }).strict(),
 });
 
-export const PublicRestaurantSettingsSchema = z.object({ revision: z.number().int().positive(), locale: z.enum(["th", "en"]), displayName: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), address: z.string().nullable(), directionsUrl: secureUrl, openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks, icePolicy: ServiceItemPolicySchema, takeawayPackagingPolicy: ServiceItemPolicySchema, synthetic: z.literal(true) });
+export const QrOrderingSuspensionSchema = z.object({
+  suspended: z.boolean(),
+  revision: z.number().int().nonnegative(),
+}).strict();
+
+export const QrOrderingSuspensionValueSchema = QrOrderingSuspensionSchema.pick({ suspended: true });
+
+export const QrOrderingSuspensionInputSchema = z.object({
+  suspended: z.boolean(),
+  expectedRevision: z.number().int().nonnegative(),
+}).strict();
+
+export const PublicPaymentSettingsSchema = z.object({
+  acceptedMethods: z.array(z.enum(["cash", "bank_transfer", "promptpay"])).min(1).max(3),
+  bankName: z.string().nullable(),
+  accountHolderName: z.string().nullable(),
+  bankAccountNumber: z.string().nullable(),
+  promptPayIdentifier: z.string().nullable(),
+  instructions: z.string().nullable(),
+  approvedQrUrl: z.string().startsWith("/media/assets/").max(500).nullable(),
+  promptPayLedgerMethod: z.literal("bank_transfer").nullable(),
+}).strict();
+
+export const PublicRestaurantSettingsSchema = z.object({
+  revision: z.number().int().positive(), locale: z.enum(["th", "en"]), displayName: z.string().nullable(), phone: z.string().nullable(),
+  email: z.string().nullable(), address: z.string().nullable(), directionsUrl: secureUrl,
+  openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks,
+  dateOverrides: RestaurantSettingsSchema.shape.dateOverrides.optional(), parkingInstructions: z.string().nullable().optional(),
+  icePolicy: ServiceItemPolicySchema, takeawayPackagingPolicy: ServiceItemPolicySchema,
+  payment: PublicPaymentSettingsSchema.optional(), synthetic: z.literal(true),
+});
 
 const PreparationStationNameSchema = z.string().trim().min(1).max(100).nullable();
 
@@ -139,7 +244,23 @@ export const RestaurantSettingsVerificationResultSchema = z.object({
   verifiedAt: z.string().datetime(),
 }).strict();
 
-export const ConfigurationReadinessStatusSchema = z.enum(["missing", "configured", "invalid", "verified", "approved"]);
+export const PaymentDestinationVerificationInputSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  verifiedMethods: z.array(z.enum(["bank_transfer", "promptpay"])).min(1).max(2)
+    .refine((methods) => new Set(methods).size === methods.length),
+  confirmed: z.literal(true),
+}).strict();
+
+export const PaymentDestinationVerificationResultSchema = z.object({
+  revision: z.number().int().positive(),
+  status: z.literal("verified"),
+  verifiedAt: z.string().datetime(),
+  verifiedMethods: z.array(z.enum(["bank_transfer", "promptpay"])).min(1).max(2),
+}).strict();
+
+export const ConfigurationReadinessStatusSchema = z.enum([
+  "missing", "configured", "invalid", "pending_verification", "verified", "approved", "externally_blocked",
+]);
 
 const ConfigurationReadinessCategorySchema = z.object({
   status: ConfigurationReadinessStatusSchema,
@@ -173,7 +294,8 @@ export const AdminConfigurationReadinessSchema = z.object({
   configuration: EffectiveConfigurationReadinessSchema,
   providers: z.array(z.object({
     provider: z.enum(["resend", "line"]),
-    status: z.enum(["not_integrated", "connected", "verification_unavailable"]),
+    adapterStatus: z.enum(["not_installed", "installed"]),
+    status: z.enum(["missing", "configured", "pending_verification", "verified", "connected", "externally_blocked"]),
     setupUrl: z.string().url().max(500),
   }).strict()).length(2),
 }).strict();
@@ -187,3 +309,5 @@ export type PublicRestaurantSettings = z.infer<typeof PublicRestaurantSettingsSc
 export type PreparationStationsSettings = z.infer<typeof PreparationStationsSettingsSchema>;
 export type AdminPreparationStations = z.infer<typeof AdminPreparationStationsSchema>;
 export type AdminConfigurationReadiness = z.infer<typeof AdminConfigurationReadinessSchema>;
+export type QrOrderingSuspension = z.infer<typeof QrOrderingSuspensionSchema>;
+export type QrOrderingSuspensionInput = z.infer<typeof QrOrderingSuspensionInputSchema>;

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { AdminReportQuerySchema, AdminReportSchema, type AdminReport, type AdminReportQuery } from "../../packages/contracts/src";
+import { AdminReportQuerySchema, AdminReportSchema, PreparedWeeklySettlementReportSchema,
+  type AdminReport, type AdminReportQuery } from "../../packages/contracts/src";
 import { analyticsPeriod } from "../marketing/analytics-period";
 import { apiFailure, getActor, hasCapability, type RequestEnvironment } from "./auth";
 
@@ -13,6 +14,13 @@ type FinancialRow = { day: string; valueBasis: Basis; revenueSatang: number | nu
   verificationState: "verified" | "estimated" | "unverified"; revision: number };
 type CampaignRow = { campaignSlug: string; synthetic: number; linkOpens: number; qrOpens: number;
   reservationRequests: number; confirmedRequests: number; arrivedReservations: number; redemptions: number };
+type SettlementTotals = {
+  serviceDays: number; settledRevenueSatang: number; cashReceivedSatang: number; cashChangeSatang: number;
+  cashSettledSatang: number; bankTransferSettledSatang: number; tipSatang: number; refundSatang: number;
+  refundedTipSatang: number; discountSatang: number; depositSettledSatang: number; depositHeldSatang: number;
+  verifiedPayments: number; cancelledOrders: number;
+  replacedOrders: number; recoveredPayments: number;
+};
 type ReportRow = AdminReport["rows"][number];
 type MutableDaily = Omit<ReportRow, "averageFeedbackRating"> & { averageFeedbackRating: number | null; ratingTotal: number };
 
@@ -27,10 +35,10 @@ adminReportsApi.get("/admin/reports", async (context) => {
     from: context.req.query("from"), to: context.req.query("to"), type: context.req.query("type"),
     basis: context.req.query("basis"), format: context.req.query("format"),
   });
-  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a report and a valid range of up to 93 Bangkok calendar days.", 400);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid report period (daily and other reports up to 93 days; weekly, monthly and settlement up to 366 days).", 400);
   const query = parsed.data;
   const canReadFinancials = hasCapability(actor, "metrics:read");
-  if (query.type === "financial" && !canReadFinancials) return apiFailure(context, "FORBIDDEN", "This account cannot export financial records.", 403);
+  if ((query.type === "financial" || query.type === "settlement") && !canReadFinancials) return apiFailure(context, "FORBIDDEN", "This account cannot export financial records.", 403);
   if (query.type === "feedback" && !hasCapability(actor, "feedback:aggregate")) return apiFailure(context, "FORBIDDEN", "This account cannot view feedback aggregates.", 403);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
 
@@ -38,11 +46,14 @@ adminReportsApi.get("/admin/reports", async (context) => {
     const window = analyticsPeriod(query.from, query.to);
     const result = query.type === "campaign"
       ? await campaignReport(context.env.DB, query, window.endUtc)
-      : await dailyReport(context.env.DB, query, window.startUtc, window.endUtc, canReadFinancials);
+      : query.type === "settlement"
+        ? await settlementReport(context.env.DB, query, window.startUtc, window.endUtc)
+        : await dailyReport(context.env.DB, query, window.startUtc, window.endUtc, canReadFinancials);
     const response = AdminReportSchema.parse({
       reportVersion: "0.1.0", type: query.type,
       period: { from: query.from, to: query.to, timeZone: "Asia/Bangkok", granularity: reportGranularity(query.type) },
-      basis: query.basis, generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type),
+      basis: query.type === "settlement" && query.basis === "both" ? "synthetic" : query.basis,
+      generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type),
       rows: result.rows, truncated: result.truncated,
     });
     if (query.format === "csv") {
@@ -57,6 +68,56 @@ adminReportsApi.get("/admin/reports", async (context) => {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
   }
 });
+
+adminReportsApi.get("/admin/reports/prepared-weekly", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to view prepared reports.", 401);
+  if (!hasCapability(actor, "analytics:read") || !hasCapability(actor, "metrics:read")) {
+    return apiFailure(context, "FORBIDDEN", "This account cannot view prepared settlement reports.", 403);
+  }
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
+
+  try {
+    const row = await context.env.DB.prepare(`SELECT week_start_date AS weekStartDate, week_end_date AS weekEndDate,
+      prepared_at AS preparedAt, scheduled_time AS scheduledTime, cron_expression AS cronExpression, report_json AS reportJson
+      FROM weekly_settlement_report_snapshots ORDER BY week_start_date DESC LIMIT 1`).first<{
+        weekStartDate: string; weekEndDate: string; preparedAt: string; scheduledTime: string;
+        cronExpression: string; reportJson: string;
+      }>();
+    if (!row) return apiFailure(context, "NOT_FOUND", "No weekly settlement report has been prepared.", 404);
+    const snapshot = PreparedWeeklySettlementReportSchema.parse({
+      weekStartDate: row.weekStartDate,
+      weekEndDate: row.weekEndDate,
+      preparedAt: row.preparedAt,
+      scheduledTime: row.scheduledTime,
+      cronExpression: row.cronExpression,
+      report: JSON.parse(row.reportJson) as unknown,
+    });
+    return context.json(snapshot);
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
+  }
+});
+
+export async function buildWeeklySettlementReport(
+  db: D1Database,
+  weekStartDate: string,
+  weekEndDate: string,
+  generatedAt = new Date().toISOString(),
+): Promise<AdminReport> {
+  const query = AdminReportQuerySchema.parse({
+    from: weekStartDate, to: weekEndDate, type: "settlement", basis: "synthetic", format: "json",
+  });
+  const window = analyticsPeriod(weekStartDate, weekEndDate);
+  const result = await settlementReport(db, query, window.startUtc, window.endUtc);
+  return AdminReportSchema.parse({
+    reportVersion: "0.1.0", type: "settlement",
+    period: { from: weekStartDate, to: weekEndDate, timeZone: "Asia/Bangkok", granularity: "weekly" },
+    basis: "synthetic", generatedAt, definitions: reportDefinitions("settlement"),
+    rows: result.rows, truncated: result.truncated,
+  });
+}
 
 async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string, canReadFinancials: boolean) {
   const financialQuery = canReadFinancials ? db.prepare(`SELECT metric.business_date AS day, revision.value_basis AS valueBasis,
@@ -142,6 +203,167 @@ async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: st
   const filtered = [...daily.values()].filter((row) => query.basis === "both" || row.basis === query.basis);
   const grouped = aggregate(filtered, query.type === "weekly" || query.type === "monthly" ? query.type : "daily", query.from, query.to);
   return { rows: grouped.map((row) => projectRow(row, query.type, canReadFinancials)), truncated: false };
+}
+
+async function settlementReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string) {
+  // The service-day ledger is synthetic-only today; never label it as actual settlement data.
+  if (query.basis === "actual") return { rows: [], truncated: false };
+  const [days, payments, deposits, refunds, discounts, orderChanges, recoveries] = await Promise.all([
+    db.prepare("SELECT business_date AS day FROM service_days WHERE is_synthetic = 1 AND business_date >= ? AND business_date <= ? ORDER BY business_date")
+      .bind(query.from, query.to).all<{ day: string }>(),
+    db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT payment.id) AS verifiedPayments,
+      SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
+      SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.change_satang ELSE 0 END) AS cashChangeSatang,
+      SUM(allocation.settledSatang) AS settledRevenueSatang,
+      SUM(CASE WHEN payment.private_event_deposit_id IS NOT NULL THEN allocation.settledSatang ELSE 0 END) AS depositSettledSatang,
+      SUM(CASE WHEN payment.method = 'cash' THEN allocation.settledSatang ELSE 0 END) AS cashSettledSatang,
+      SUM(CASE WHEN payment.method = 'bank_transfer' THEN allocation.settledSatang ELSE 0 END) AS bankTransferSettledSatang,
+      SUM(allocation.tipSatang) AS tipSatang
+      FROM service_day_attributions attribution
+      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1
+      JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.status = 'verified'
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+      JOIN (SELECT payment_id, SUM(amount_satang) AS settledSatang, SUM(tip_satang) AS tipSatang
+        FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
+      WHERE attribution.is_synthetic = 1 AND attribution.event_type = 'payment.verified'
+        AND day.business_date >= ? AND day.business_date <= ?
+      GROUP BY day.business_date ORDER BY day.business_date`)
+      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+    db.prepare(`SELECT day.business_date AS day,
+      SUM(CASE WHEN deposit.method = 'cash' THEN deposit.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
+      SUM(CASE WHEN deposit.method = 'cash' THEN deposit.change_satang ELSE 0 END) AS cashChangeSatang,
+      SUM(CASE WHEN deposit.status IN ('verified_held', 'owner_review') THEN deposit.amount_satang ELSE 0 END) AS depositHeldSatang
+      FROM private_event_deposits deposit JOIN service_days day
+        ON day.id = deposit.received_service_day_id AND day.is_synthetic = 1
+      WHERE deposit.is_synthetic = 1 AND day.business_date >= ? AND day.business_date <= ?
+        AND deposit.status IN ('verified_held', 'owner_review', 'applied')
+      GROUP BY day.business_date ORDER BY day.business_date`)
+      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+    db.prepare(`SELECT day.business_date AS day, SUM(refund.amount_satang) AS refundSatang,
+        SUM(refund.tip_satang) AS refundedTipSatang
+      FROM service_day_refund_attributions attribution
+      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1
+      JOIN bill_refunds refund ON refund.id = attribution.refund_id
+      JOIN bills bill ON bill.id = refund.bill_id AND bill.is_synthetic = 1
+      WHERE day.business_date >= ? AND day.business_date <= ? GROUP BY day.business_date`)
+      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+    db.prepare(`SELECT date(adjustment.created_at, '+7 hours') AS day, SUM(adjustment.amount_satang) AS discountSatang
+      FROM bill_adjustments adjustment JOIN bills bill ON bill.id = adjustment.bill_id AND bill.is_synthetic = 1
+      WHERE adjustment.created_at >= ? AND adjustment.created_at < ? GROUP BY day`)
+      .bind(startUtc, endUtc).all<Record<string, string | number | null>>(),
+    db.prepare(`SELECT date(change.created_at, '+7 hours') AS day,
+        COUNT(DISTINCT CASE WHEN change.action = 'customer_cancel' THEN change.source_order_id END) AS cancelledOrders,
+        COUNT(DISTINCT CASE WHEN change.action = 'customer_edit' THEN change.source_order_id END) AS replacedOrders
+      FROM order_change_history change JOIN orders source ON source.id = change.source_order_id AND source.is_synthetic = 1
+      WHERE change.created_at >= ? AND change.created_at < ? GROUP BY day`)
+      .bind(startUtc, endUtc).all<Record<string, string | number | null>>(),
+    db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT recovery.payment_id) AS recoveredPayments
+      FROM service_day_recoveries recovery JOIN service_days day ON day.id = recovery.service_day_id AND day.is_synthetic = 1
+      JOIN bill_payments payment ON payment.id = recovery.payment_id
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+      WHERE day.business_date >= ? AND day.business_date <= ? GROUP BY day.business_date`)
+      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+  ]);
+
+  const daily = new Map<string, SettlementTotals>();
+  for (const row of days.results) daily.set(row.day, emptySettlementTotals(1));
+  for (const row of payments.results) {
+    const target = settlementDay(daily, String(row.day));
+    target.verifiedPayments = safeInteger(row.verifiedPayments);
+    target.cashReceivedSatang = safeInteger(row.cashReceivedSatang);
+    target.cashChangeSatang = safeInteger(row.cashChangeSatang);
+    target.settledRevenueSatang = safeInteger(row.settledRevenueSatang);
+    target.depositSettledSatang = safeInteger(row.depositSettledSatang);
+    target.cashSettledSatang = safeInteger(row.cashSettledSatang);
+    target.bankTransferSettledSatang = safeInteger(row.bankTransferSettledSatang);
+    target.tipSatang = safeInteger(row.tipSatang);
+  }
+  for (const row of deposits.results) {
+    const target = settlementDay(daily, String(row.day));
+    target.cashReceivedSatang = addSafe(target.cashReceivedSatang, safeInteger(row.cashReceivedSatang));
+    target.cashChangeSatang = addSafe(target.cashChangeSatang, safeInteger(row.cashChangeSatang));
+    target.depositHeldSatang = safeInteger(row.depositHeldSatang);
+  }
+  for (const row of refunds.results) {
+    const target = settlementDay(daily, String(row.day));
+    target.refundSatang = safeInteger(row.refundSatang);
+    target.refundedTipSatang = safeInteger(row.refundedTipSatang);
+  }
+  for (const row of discounts.results) settlementDay(daily, String(row.day)).discountSatang = safeInteger(row.discountSatang);
+  for (const row of orderChanges.results) {
+    const target = settlementDay(daily, String(row.day));
+    target.cancelledOrders = safeInteger(row.cancelledOrders);
+    target.replacedOrders = safeInteger(row.replacedOrders);
+  }
+  for (const row of recoveries.results) settlementDay(daily, String(row.day)).recoveredPayments = safeInteger(row.recoveredPayments);
+
+  const expectedDays = new Map<string, number>();
+  for (const day of businessDates(query.from, query.to)) {
+    const period = bucket(day, "weekly", query.from, query.to).label;
+    expectedDays.set(period, (expectedDays.get(period) ?? 0) + 1);
+  }
+  const weekly = new Map<string, SettlementTotals>();
+  for (const [day, row] of daily) {
+    const period = bucket(day, "weekly", query.from, query.to).label;
+    const target = weekly.get(period) ?? emptySettlementTotals(0);
+    target.serviceDays += row.serviceDays;
+    for (const field of settlementMoneyFields) target[field] = addSafe(target[field], row[field]);
+    for (const field of settlementCountFields) target[field] = addSafe(target[field], row[field]);
+    weekly.set(period, target);
+  }
+  return {
+    rows: [...weekly].map(([period, values]) => ({
+      ...projectRow(emptyDaily(period, "synthetic"), "settlement", true),
+      expectedDays: expectedDays.get(period) ?? 0,
+      recordDays: values.serviceDays,
+      settledRevenueSatang: values.settledRevenueSatang,
+      cashReceivedSatang: values.cashReceivedSatang,
+      cashChangeSatang: values.cashChangeSatang,
+      cashSettledSatang: values.cashSettledSatang,
+      bankTransferSettledSatang: values.bankTransferSettledSatang,
+      tipSatang: values.tipSatang,
+      refundSatang: values.refundSatang,
+      refundedTipSatang: values.refundedTipSatang,
+      discountSatang: values.discountSatang,
+      depositSettledSatang: values.depositSettledSatang,
+      depositHeldSatang: values.depositHeldSatang,
+      verifiedPayments: values.verifiedPayments,
+      cancelledOrders: values.cancelledOrders,
+      replacedOrders: values.replacedOrders,
+      recoveredPayments: values.recoveredPayments,
+    })),
+    truncated: false,
+  };
+}
+
+const settlementMoneyFields = ["settledRevenueSatang", "cashReceivedSatang", "cashChangeSatang", "cashSettledSatang",
+  "bankTransferSettledSatang", "tipSatang", "refundSatang", "refundedTipSatang", "discountSatang",
+  "depositSettledSatang", "depositHeldSatang"] as const;
+const settlementCountFields = ["verifiedPayments", "cancelledOrders", "replacedOrders", "recoveredPayments"] as const;
+
+function emptySettlementTotals(serviceDays: number): SettlementTotals {
+  return { serviceDays, settledRevenueSatang: 0, cashReceivedSatang: 0, cashChangeSatang: 0, cashSettledSatang: 0,
+    bankTransferSettledSatang: 0, tipSatang: 0, refundSatang: 0, refundedTipSatang: 0, discountSatang: 0,
+    depositSettledSatang: 0, depositHeldSatang: 0,
+    verifiedPayments: 0, cancelledOrders: 0, replacedOrders: 0, recoveredPayments: 0 };
+}
+
+function settlementDay(days: Map<string, SettlementTotals>, day: string) {
+  let row = days.get(day);
+  if (!row) { row = emptySettlementTotals(0); days.set(day, row); }
+  return row;
+}
+
+function safeInteger(value: number | string | null | undefined) {
+  const parsed = value == null ? 0 : Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) throw new Error("Settlement total exceeds a safe integer.");
+  return parsed;
+}
+
+function addSafe(left: number, right: number) {
+  const result = left + right;
+  if (!Number.isSafeInteger(result)) throw new Error("Settlement total exceeds a safe integer.");
+  return result;
 }
 
 async function campaignReport(db: D1Database, query: AdminReportQuery, endUtc: string) {
@@ -232,6 +454,7 @@ function projectRow(row: MutableDaily, type: AdminReportQuery["type"], canReadFi
   const blankFinance = { recordDays: null, revenueDays: null, transactionDays: null, guestDays: null, marketingCostDays: null,
     revenueSatang: null, transactions: null, guests: null, marketingCostSatang: null, sourceTypes: [], verificationStates: [], revisionCount: null };
   if (type === "financial") return { ...base, ...blankActivity };
+  if (type === "settlement") return { ...base, ...blankActivity, ...blankFinance, financialStatus: "not_applicable" };
   if (type === "reservation") return { ...base, eventRecords: null, pageViews: null, menuViews: null, redemptions: null, reviewedFeedback: null, averageFeedbackRating: null,
     ...blankFinance, financialStatus: "not_applicable" };
   if (type === "feedback") return { ...base, ...blankActivity, reviewedFeedback: row.reviewedFeedback, averageFeedbackRating: row.averageFeedbackRating,
@@ -277,13 +500,17 @@ function reportDefinitions(type: AdminReportQuery["type"]): string[] {
     reservation: ["คำขอจัดตามวันสร้าง; ยืนยัน/มาถึงนับสถานะของคำขอเดียวกันถึง exclusive end ของช่วง." , "party size เป็นขนาดกลุ่มที่ขอ/จองไว้ ไม่ใช่จำนวนแขกจริง; ไม่รวมข้อมูลติดต่อ."],
     feedback: ["เฉพาะ feedback ที่ผ่าน moderation เป็น reviewed; export นี้มีแต่จำนวนและคะแนนเฉลี่ย ไม่รวมข้อความ."],
     financial: ["เฉพาะ daily-metric revision ที่อนุมัติ; actual ต้อง verified และ synthetic แยกจาก actual." , "ยอดเป็น satang; null คือไม่ทราบ/ไม่มี revision. รายได้ไม่ถูกจัดสรรให้ campaign และไม่ใช่กำไร."],
+    settlement: ["ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูลสังเคราะห์เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.",
+      "Tips, refunds, discounts, cancelled/replaced orders และ paper-recovery references แสดงแยก. Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ.",
+      "Applied event deposits are included in settled revenue and shown as a subset. Held or owner-review deposits are not revenue until applied and are grouped by receipt service day.",
+      "Held amounts reflect status when generated; immutable weekly snapshots preserve their as-of value. สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok และตัดตามช่วงที่เลือก. วันที่ไม่มี service-day/record จะไม่มีแถว; ค่า 0 ในวันที่มี service-day หมายถึงไม่พบระเบียนชนิดนั้น."],
     completeness: ["Coverage คือจำนวนวันที่มี approved revision/value; missing means not recorded, not zero." , "Event logs may be incomplete and do not represent unique visitors."],
   };
   return definitions[type];
 }
 
 function reportGranularity(type: AdminReportQuery["type"]): AdminReport["period"]["granularity"] {
-  return type === "campaign" ? "campaign" : type === "weekly" ? "weekly" : type === "monthly" ? "monthly" : "daily";
+  return type === "campaign" ? "campaign" : type === "weekly" || type === "settlement" ? "weekly" : type === "monthly" ? "monthly" : "daily";
 }
 
 function toCsv(report: AdminReport) {
@@ -300,6 +527,13 @@ function toCsv(report: AdminReport) {
     ["marketingCostSatang", "marketing_cost_satang"], ["financialStatus", "financial_status"],
     ["sourceTypes", "metric_source_types"], ["verificationStates", "verification_states"], ["revisionCount", "revision_count"],
     ["linkOpens", "server_redirect_link_opens"], ["qrOpens", "server_redirect_qr_opens"], ["attributedRevenueSatang", "campaign_attributed_revenue_satang"],
+    ["settledRevenueSatang", "verified_settled_revenue_satang"], ["cashReceivedSatang", "cash_tendered_satang"],
+    ["cashChangeSatang", "cash_change_satang"], ["cashSettledSatang", "verified_cash_allocated_satang"],
+    ["bankTransferSettledSatang", "verified_bank_transfer_allocated_satang"], ["tipSatang", "verified_tips_satang"],
+    ["refundSatang", "refund_satang"], ["refundedTipSatang", "refunded_tip_satang"], ["discountSatang", "discount_satang"],
+    ["depositSettledSatang", "event_deposit_credit_applied_subset_of_settled_revenue_satang"],
+    ["depositHeldSatang", "verified_event_deposit_held_unapplied_at_receipt_service_day_satang"], ["verifiedPayments", "verified_payment_count"],
+    ["cancelledOrders", "customer_cancelled_orders"], ["replacedOrders", "customer_order_replacements"], ["recoveredPayments", "paper_recovery_reference_count_not_revenue"],
   ];
   const metadata = [
     ["Report", report.type], ["Range ICT", `${report.period.from}..${report.period.to}`],

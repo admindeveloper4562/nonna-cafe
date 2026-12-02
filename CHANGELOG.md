@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.63
+Document version: 0.2.73
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Owner-directed v0.19.0 engineering batch — 2026-12-02
+
+- The owner defined v0.19.0 as Engineering Completion and Owner Configuration Readiness; DEC-007 records the approved temporary sender, email verification/MFA deferral and future owner configuration. Frozen specifications remain unchanged.
+- PR #44 is merged and migrations 0062–0063 are staging-applied. PR #43 now integrates the candidate through migration 0074: owner CMS readiness/setup, waitlist and staff orders, receipt/settlement/deposit reporting, employee lifecycle, synthetic email/LINE adapters, browser alert affordances and development-only evidence access/restore. Exact ready-head qualification is pending; no real message, production deployment, remote candidate migration or production resource change occurred.
+- The 0.2.73 registry records 101 tasks: 91 complete, 10 in progress, 0 not started. RESEND-001 remains partial where no approved privacy-request recipient or critical-incident source exists.
 
 ### PR #35 integration and employee/configuration checkpoint — 2026-12-01
 

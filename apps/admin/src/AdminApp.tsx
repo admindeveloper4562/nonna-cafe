@@ -48,6 +48,7 @@ import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
 import { EmployeeManagement } from "./EmployeeManagement";
 import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
+import { AccountAccessPanel } from "./AccountAccessPanel";
 import { ZoneManagement } from "./ZoneManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
@@ -152,7 +153,7 @@ export function AdminApp() {
 
         {sidebarOpen && <button className="admin-sidebar-scrim" type="button" aria-label="ปิดเมนู" onClick={() => setSidebarOpen(false)} />}
         <main id="admin-main" className="admin-main">
-          {section === "Overview" && <Overview />}
+          {section === "Overview" && <Overview session={session} />}
           {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
           {section === "Digital Menu" && <MenuManagement session={session} />}
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
@@ -163,7 +164,7 @@ export function AdminApp() {
           {section === "Employees" && (can(session, "employees:read") ? <EmployeeManagement session={session} /> : <RestrictedSection name="Employees" />)}
           {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
-          {section === "Settings" && (can(session, "settings:read") ? <><RestaurantSettingsManagement session={session} /><ConfigurationManagement session={session} /></> : <RestrictedSection name="Settings" />)}
+          {section === "Settings" && (can(session, "settings:read") ? <><RestaurantSettingsManagement session={session} /><ConfigurationManagement session={session} onNavigate={(target) => setSection(target as Section)} /></> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
@@ -201,7 +202,7 @@ function DevSignIn({ accounts, error, busy, onSignIn, onAuthenticated }: { accou
   );
 }
 
-function Overview() {
+function Overview({ session }: { session: AdminSession }) {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => { void getAdminOverview().then(setData).catch(() => setError(true)); }, []);
@@ -223,6 +224,7 @@ function Overview() {
           <span className="admin-review-badge">รอตรวจสอบ</span>
         </div>
       </>}
+      <AccountAccessPanel session={session} />
     </section>
   );
 }

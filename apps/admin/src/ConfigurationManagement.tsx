@@ -24,17 +24,40 @@ const statusLabels: Record<AdminConfigurationReadiness["configuration"]["categor
   missing: "ยังไม่ได้กำหนด",
   configured: "บันทึกแล้ว",
   invalid: "ข้อมูลไม่ถูกต้อง",
+  pending_verification: "รอตรวจสอบ",
   verified: "ตรวจสอบแล้ว",
   approved: "อนุมัติแล้ว",
+  externally_blocked: "รอการดำเนินการภายนอก",
 };
 
 const providerLabels: Record<AdminConfigurationReadiness["providers"][number]["status"], string> = {
-  not_integrated: "ยังไม่มีตัวเชื่อมต่อในแอป",
+  missing: "ยังไม่ได้กำหนด",
+  configured: "ตั้งค่าแล้ว",
+  pending_verification: "รอตรวจสอบ",
+  verified: "ตรวจสอบแล้ว",
   connected: "เชื่อมต่อแล้ว",
-  verification_unavailable: "ยังตรวจสอบการเชื่อมต่อไม่ได้",
+  externally_blocked: "ยังไม่อนุญาตให้เชื่อมต่อจริง",
 };
 
-export function ConfigurationManagement({ session }: { session: AdminSession }) {
+const setupSteps: { category: keyof AdminConfigurationReadiness["configuration"]["categories"]; section: string }[] = [
+  { category: "governance", section: "Settings" },
+  { category: "business-identity", section: "Settings" },
+  { category: "brand-media-website", section: "Pages" },
+  { category: "identity-security-access", section: "Users and Permissions" },
+  { category: "employees-permissions", section: "Employees" },
+  { category: "reservations-events", section: "Reservations" },
+  { category: "zones-tables-dining", section: "Zones and Tables" },
+  { category: "qr-orders-service", section: "Digital Menu" },
+  { category: "preparation-delivery-cleaning", section: "Settings" },
+  { category: "billing-settlement-evidence", section: "Settings" },
+  { category: "dashboards-ipad-cms", section: "Analytics" },
+  { category: "marketing-bi", section: "Marketing" },
+  { category: "privacy-lifecycle", section: "Privacy & Data" },
+  { category: "infrastructure-integrations", section: "System Health" },
+  { category: "backup-continuity-handover", section: "System Health" },
+];
+
+export function ConfigurationManagement({ session, onNavigate }: { session: AdminSession; onNavigate?: (section: string) => void }) {
   const owner = session.user.role === "owner";
   const [stations, setStations] = useState<AdminPreparationStations | null>(null);
   const [readiness, setReadiness] = useState<AdminConfigurationReadiness | null>(null);
@@ -115,6 +138,7 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !readiness || !stations ? <p className="admin-inline-loading" role="status">กำลังโหลดสถานะการตั้งค่า…</p> : <>
+      {owner && <OwnerSetupResume readiness={readiness} onNavigate={onNavigate} />}
       <section className="admin-configuration-panel" aria-labelledby="configuration-readiness-heading">
         <div className="admin-configuration-panel__heading">
           <div><p className="admin-kicker">ข้อกำหนด v0.2.0</p><h2 id="configuration-readiness-heading">สถานะการตั้งค่า 15 หมวด</h2></div>
@@ -129,15 +153,23 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
               {key === "privacy-lifecycle" && <small>อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย</small>}
               {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
-              {key === "billing-settlement-evidence" && <small>อ่านจากวิธีรับชำระที่บันทึกไว้เท่านั้น ไม่ยืนยันรายการเงินจริง การกระทบยอด ภาษี หรือการเก็บหลักฐาน</small>}
+              {key === "billing-settlement-evidence" && <small>โอน/PromptPay ต้องมีปลายทาง; readiness คงรอตรวจสอบจนมีหลักฐานยืนยันอิสระ. VAT ที่ไม่ทราบไม่ขัดขวางข้อมูลร้านและใบเสร็จยังเป็นเอกสารธรรมดา</small>}
               {key === "zones-tables-dining" && <small>สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน</small>}
               {key === "preparation-delivery-cleaning" && <small>ต้องมีชื่อสถานีอาหารและเครื่องดื่ม พร้อมนโยบายน้ำแข็งและบรรจุภัณฑ์ที่ระบุแล้ว</small>}
               {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
+              {key === "governance" && <small>อ่านจาก revision สังเคราะห์ที่เผยแพร่พร้อม audit โดย owner; ไม่ใช่การอนุมัตินโยบายจริงหรือกฎหมาย</small>}
+              {key === "identity-security-access" && <small>การยืนยันอีเมลยังเป็นงานสังเคราะห์ในเครื่อง; การเปิดใช้ตัวตนจริงและการตรวจความปลอดภัยเป็น gate ภายนอก โดย MFA ผ่านแอปถูกเลื่อนตามการตัดสินใจของเจ้าของ</small>}
+              {key === "dashboards-ipad-cms" && <small>อ่านจาก revision CMS ที่บันทึกไว้; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
+              {key === "marketing-bi" && <small>ต้องมีแคมเปญสังเคราะห์ที่กำลังทำงาน, analytics สังเคราะห์ และ daily metric ที่ owner อนุมัติ; ไม่ยืนยันผลธุรกิจจริง</small>}
+              {key === "infrastructure-integrations" && <small>ตรวจพบ D1 และ R2 local bindings เท่านั้น; ไม่ทดสอบการเชื่อมต่อภายนอก และ Resend/LINE ยังปิดการส่งจริง</small>}
+              {key === "backup-continuity-handover" && <small>การกู้คืนในเครื่องไม่ยืนยัน encrypted backup/restore ของผู้ให้บริการ; ต้องทดสอบและอนุมัติจากภายนอกก่อนเปิดใช้จริง</small>}
+              {key === "backup-continuity-handover" && <small>ยังไม่มีหลักฐานสำรอง/กู้คืนจากผู้ให้บริการที่บันทึกในระบบ; การทดสอบ local ไม่ยืนยัน RPO/RTO</small>}
               <small>{value.revision === null
                 ? ["reservations-events", "preparation-delivery-cleaning"].includes(key)
                   ? value.status === "missing" ? "ยังมีข้อมูลที่ต้องกำหนด" : "อ้างอิงหลาย revision"
-                  : key === "brand-media-website" && value.status === "configured" ? "อ่านจากหน้าที่เผยแพร่ ไม่ใช่ revision การตั้งค่าเดียว"
+                  : key === "infrastructure-integrations" && value.status === "configured" ? "ตรวจพบ D1 และ R2 local bindings"
+                    : key === "brand-media-website" && value.status === "configured" ? "อ่านจากหน้าที่เผยแพร่ ไม่ใช่ revision การตั้งค่าเดียว"
                     : "ยังไม่มี revision"
                 : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>
             </article>
@@ -145,12 +177,15 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
         </div>
         <div className="admin-provider-readiness">
           <h3>สถานะตัวเชื่อมต่อ</h3>
-          <p>สถานะบอกเฉพาะการเชื่อมต่อแอป ไม่เปิดเผย credential และไม่ยืนยันสถานะบัญชีผู้ให้บริการ</p>
+          <p>Resend รองรับการยืนยัน/กู้คืนตัวตนสังเคราะห์และอีเมลสถานะการจอง; privacy request และ critical incident ยังไม่มีแหล่งเหตุการณ์ที่อนุมัติให้ส่ง. LINE ใช้ outbox งาน RMS ในสภาพแวดล้อมพัฒนา. สถานะนี้ตรวจเพียง runtime bindings และ flag โดยไม่เปิดเผย credential หรือทดสอบการเชื่อมต่อ; ปิดการส่งจริงไว้โดยค่าเริ่มต้น. ใช้แดชบอร์ดภายนอกเพื่อตรวจ sender domain และ reply-to ที่เฝ้าดูอยู่; ให้ผู้ดูแลที่ได้รับอนุญาตจัดการ credential ใน managed secret store เท่านั้น</p>
           <ul>{readiness.providers.map((provider) => (
             <li key={provider.provider}>
               <strong>{provider.provider === "resend" ? "Resend" : "LINE"}</strong>
+              <span>Adapter: {provider.adapterStatus === "installed" ? "ติดตั้งในแอปแล้ว" : "ไม่มี"}</span>
               <span>{providerLabels[provider.status]}</span>
-              <a href={provider.setupUrl} target="_blank" rel="noreferrer">เปิดหน้าตั้งค่าผู้ให้บริการ</a>
+              <a href={provider.setupUrl} target="_blank" rel="noreferrer" aria-label={`เปิดแดชบอร์ด ${provider.provider === "resend" ? "Resend" : "LINE"}`}>
+                {provider.provider === "resend" ? "เปิดโดเมนและผู้ส่งใน Resend" : "เปิด LINE Developers Console"}
+              </a>
             </li>
           ))}</ul>
         </div>
@@ -172,13 +207,35 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
           </fieldset>)}
           <div className="admin-form-actions">
             <button className="admin-primary-button" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่างสถานี"}</button>
-            {owner && stations.latest?.state === "draft" && readiness.configuration.categories["preparation-delivery-cleaning"].status === "configured" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ตรวจสอบข้อมูลใน revision</button>}
+            {owner && stations.latest?.state === "draft" && (readiness.configuration.categories["preparation-delivery-cleaning"].status === "configured" || readiness.configuration.categories["preparation-delivery-cleaning"].status === "pending_verification") && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ตรวจสอบข้อมูลใน revision</button>}
             {owner && stations.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
             {owner && stations.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
           </div>
         </form>
       </section>
     </>}
+  </section>;
+}
+
+function OwnerSetupResume({ readiness, onNavigate }: { readiness: AdminConfigurationReadiness; onNavigate?: (section: string) => void }) {
+  const complete = new Set(["configured", "verified", "approved"]);
+  const externalOnly = new Set<keyof AdminConfigurationReadiness["configuration"]["categories"]>([
+    "identity-security-access", "backup-continuity-handover",
+  ]);
+  const ownerSteps = setupSteps.filter(({ category }) => !externalOnly.has(category));
+  const completed = ownerSteps.filter(({ category }) => complete.has(readiness.configuration.categories[category].status)).length;
+  const next = ownerSteps.find(({ category }) => !complete.has(readiness.configuration.categories[category].status));
+  const nextStatus = next ? readiness.configuration.categories[next.category].status : null;
+  const unresolvedIsExternal = nextStatus === "externally_blocked" || next?.category === "identity-security-access" || next?.category === "backup-continuity-handover";
+  return <section className="admin-configuration-panel admin-owner-setup" aria-labelledby="owner-setup-heading">
+    <div className="admin-configuration-panel__heading"><div><p className="admin-kicker">เจ้าของร้าน · ตั้งค่าต่อได้ทุกครั้งที่กลับมา</p><h2 id="owner-setup-heading">ตั้งค่าร้านบน iPad</h2></div><span>{completed} / {ownerSteps.length} ขั้นในแอปมีข้อมูลพร้อมใช้</span></div>
+    <p>ความคืบหน้าอ่านจาก revision และข้อมูลที่บันทึกไว้ หน้านี้ไม่สร้างชุดตั้งค่าแยก; กลับมาที่ Settings เพื่อทำขั้นถัดไปหลังบันทึกหรือเผยแพร่</p>
+    <progress aria-label="ความคืบหน้าการตั้งค่าร้าน" max={ownerSteps.length} value={completed} />
+    {next ? <div className="admin-owner-setup__next">
+      <div><strong>ขั้นถัดไป: {categoryLabels[next.category]}</strong><small>สถานะ: {statusLabels[nextStatus!]}. {unresolvedIsExternal ? "บางส่วนต้องรอการยืนยันจากเจ้าของหรือผู้ให้บริการภายนอก; หน้าจอนี้จะไม่เปลี่ยนสถานะให้เอง." : "บันทึกผ่านหน้าที่เชื่อมไว้ แล้วระบบจะคำนวณความคืบหน้าใหม่."}</small></div>
+      {onNavigate && <button className="admin-secondary-button" type="button" onClick={() => onNavigate(next.section)}>{next.section === "Settings" ? "ทำต่อในหน้านี้" : `เปิด ${next.section}`}</button>}
+    </div> : <p role="status">ทุกขั้นที่ทำได้จากหน้าจอในแอปมีข้อมูลแล้ว; MFA, การตรวจความปลอดภัย, iPad จริง, ผู้ให้บริการและการกู้คืนยังแสดงแยกด้านล่าง</p>}
+    <small>หมวดตัวตน/MFA และ backup/recovery เป็น gate ภายนอก จึงไม่ขวางขั้นตั้งค่าที่เจ้าของทำต่อใน CMS ได้</small>
   </section>;
 }
 

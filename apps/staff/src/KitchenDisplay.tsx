@@ -19,6 +19,12 @@ import {
   type PreparationStationsSettings,
 } from "../../../packages/contracts/src";
 import { ManagerOrderCorrection } from "./ManagerOrderCorrection";
+import {
+  notifyStaffWhenOffScreen,
+  requestStaffNotificationPermission,
+  staffNotificationPermission,
+  type StaffNotificationPermission,
+} from "./staff-notifications";
 import { elapsedPreparationSeconds, formatPreparationElapsed } from "./kitchen-timing";
 import "./kitchen-display.css";
 
@@ -45,6 +51,8 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const [newOrderAnnouncement, setNewOrderAnnouncement] = useState("");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundNotice, setSoundNotice] = useState("");
+  const [notificationPermission, setNotificationPermission] = useState<StaffNotificationPermission>(() => staffNotificationPermission());
+  const [notificationNotice, setNotificationNotice] = useState("");
   const [clockNow, setClockNow] = useState(() => Date.now());
   const canPauseStation = session.capabilities.includes("*") || session.capabilities.includes("settings:write");
   const canReviewIssues = (session.user.role === "owner" || session.user.role === "manager") && canPauseStation;
@@ -77,17 +85,20 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       if (sequence !== reloadSequence.current) return;
       const nextOrderIds = new Set(nextItems.map((item) => item.orderId));
       const previous = previousOrderIds.current;
-      if (!isBeverage && previous) {
+      if (previous) {
         const newlyArrived = [...nextOrderIds].filter((id) => !previous.has(id));
         if (newlyArrived.length > 0) {
-          const countLabel = newlyArrived.length === 1
-            ? "มีคำสั่งซื้ออาหารใหม่ 1 รายการ"
-            : `มีคำสั่งซื้ออาหารใหม่ ${newlyArrived.length} รายการ`;
-          const arrivedAt = new Intl.DateTimeFormat("th-TH", {
-            timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit",
-          }).format(new Date());
-          setNewOrderAnnouncement(`${countLabel} · เวลา ${arrivedAt}`);
-          if (soundEnabledRef.current) playNewOrderCue(audioContext.current);
+          if (!isBeverage) {
+            const countLabel = newlyArrived.length === 1
+              ? "มีคำสั่งซื้ออาหารใหม่ 1 รายการ"
+              : `มีคำสั่งซื้ออาหารใหม่ ${newlyArrived.length} รายการ`;
+            const arrivedAt = new Intl.DateTimeFormat("th-TH", {
+              timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit",
+            }).format(new Date());
+            setNewOrderAnnouncement(`${countLabel} · เวลา ${arrivedAt}`);
+            if (soundEnabledRef.current) playNewOrderCue(audioContext.current);
+          }
+          notifyStaffWhenOffScreen("kitchen");
         }
       }
       previousOrderIds.current = nextOrderIds;
@@ -101,15 +112,19 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
 
   useEffect(() => {
     let active = true;
-    const refreshWhenVisible = () => {
-      if (active && document.visibilityState === "visible") void reload();
+    let timer = 0;
+    const refreshWhenAvailable = () => {
+      if (!active) return;
+      const visible = document.visibilityState === "visible";
+      if (visible || staffNotificationPermission() === "granted") void reload();
+      timer = window.setTimeout(refreshWhenAvailable, visible ? 10_000 : 60_000);
     };
-    refreshWhenVisible();
-    const timer = window.setInterval(refreshWhenVisible, 10_000);
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") void reload(); };
+    refreshWhenAvailable();
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [reload]);
@@ -162,6 +177,14 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     } catch {
       setSoundNotice("เปิดเสียงไม่ได้ · ตรวจสอบการตั้งค่าเสียงของเบราว์เซอร์");
     }
+  }
+
+  async function enableOffScreenNotifications() {
+    const permission = await requestStaffNotificationPermission();
+    setNotificationPermission(permission);
+    setNotificationNotice(permission === "granted" ? "เปิดการแจ้งเตือนของเบราว์เซอร์แล้ว · ต้องเปิดหน้าคิวทิ้งไว้" :
+      permission === "denied" ? "เบราว์เซอร์ปิดการแจ้งเตือนไว้ · เปลี่ยนสิทธิ์ได้ในการตั้งค่าเบราว์เซอร์" :
+        permission === "unsupported" ? "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน" : "ยังไม่ได้อนุญาตการแจ้งเตือน");
   }
 
   async function transition(item: KitchenQueueItem, action: Action) {
@@ -254,9 +277,14 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   return <section className="staff-kitchen" aria-labelledby="preparation-title">
     <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{stationLabel}</h1></div><div className="staff-kitchen__controls">
       {!isBeverage && <button className="staff-button staff-button--quiet" type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()}>{soundEnabled ? "ปิดเสียงแจ้งเตือน" : "เปิดเสียงแจ้งเตือน"}</button>}
+      <button className="staff-button staff-button--quiet" type="button" disabled={notificationPermission !== "default"} aria-pressed={notificationPermission === "granted"} onClick={() => void enableOffScreenNotifications()}>
+        {notificationPermission === "granted" ? "เปิดการแจ้งเตือนนอกจอแล้ว" : notificationPermission === "denied" ? "อนุญาตแจ้งเตือนในการตั้งค่าเบราว์เซอร์" : notificationPermission === "unsupported" ? "เบราว์เซอร์ไม่รองรับการแจ้งเตือน" : "เปิดการแจ้งเตือนเมื่อลดหน้าต่าง"}
+      </button>
       <button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button>
     </div></div>
     <p className="staff-kitchen__note">ข้อมูลสังเคราะห์สำหรับทดสอบ · ระบบไม่แสดงการเตรียมอาหารหรือส่งออเดอร์ให้ร้านจริง</p>
+    {notificationNotice && <p className="staff-kitchen__sound-status" role="status">{notificationNotice}</p>}
+    <p className="staff-kitchen__sound-status">การแจ้งเตือนนอกจอเป็นแบบ best-effort; เปิดหน้านี้ค้างไว้ และระบบปฏิบัติการอาจพักแท็บเบื้องหลัง</p>
     {!isBeverage && soundNotice && <p className="staff-kitchen__sound-status" role="status">{soundNotice}</p>}
     {!isBeverage && newOrderAnnouncement && <div className="staff-kitchen__new-order"><p role="status" aria-live="polite" aria-atomic="true">{newOrderAnnouncement}</p>
       <button className="staff-button staff-button--quiet" type="button" onClick={() => setNewOrderAnnouncement("")}>ปิดการแจ้งเตือน</button>

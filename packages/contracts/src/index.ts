@@ -116,6 +116,17 @@ export {
   ZoneEditInputSchema,
 } from "./zone-layout";
 export type { AdminZoneLayout, DiningTable, StaffTableOperations, StaffDiningSessions, DiningSessionCreateResult } from "./zone-layout";
+export {
+  WaitlistStatusSchema,
+  WaitlistEntrySchema,
+  WaitlistListSchema,
+  WaitlistCreateInputSchema,
+  WaitlistTransitionInputSchema,
+  WaitlistSeatInputSchema,
+  WaitlistMutationResultSchema,
+  WaitlistSeatResultSchema,
+} from "./waitlist";
+export type { WaitlistEntry, WaitlistStatus, WaitlistList, WaitlistCreateInput, WaitlistTransitionInput, WaitlistSeatInput, WaitlistSeatResult } from "./waitlist";
 export { GuestTableResolutionSchema } from "./guest-ordering";
 export type { GuestTableResolution } from "./guest-ordering";
 export { AdminSystemHealthSchema } from "./system-health";
@@ -132,6 +143,10 @@ export {
   PrivacyPolicyDraftInputSchema,
   PrivacyHoldInputSchema,
   PrivacyExceptionInputSchema,
+  EmployeeRetentionPhotoSchema,
+  EmployeeRetentionMetadataSchema,
+  EmployeeRetentionDispositionInputSchema,
+  EmployeeRetentionDispositionResultSchema,
   PrivacyAdminResponseSchema,
   PrivacyRequestResultSchema,
   PrivacyRequestDetailSchema,
@@ -143,8 +158,8 @@ export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrend
 export type { AnalyticsFunnelReport, AnalyticsTrendReport } from "./analytics-reports";
 export { CampaignAttributionReportSchema } from "./analytics-attribution";
 export type { CampaignAttributionReport } from "./analytics-attribution";
-export { AdminReportQuerySchema, AdminReportSchema, AdminReportTypeSchema } from "./admin-reports";
-export type { AdminReport, AdminReportQuery } from "./admin-reports";
+export { AdminReportQuerySchema, AdminReportSchema, AdminReportTypeSchema, PreparedWeeklySettlementReportSchema } from "./admin-reports";
+export type { AdminReport, AdminReportQuery, PreparedWeeklySettlementReport } from "./admin-reports";
 export {
   DailyMetricValuesSchema,
   DailyMetricWriteSchema,
@@ -272,6 +287,13 @@ export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, Re
 export {
   AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositCreateInputSchema,
+  PrivateEventDepositListSchema,
+  PrivateEventDepositRejectInputSchema,
+  PrivateEventDepositResultSchema,
+  PrivateEventDepositSchema,
+  PrivateEventDepositStatusSchema,
+  PrivateEventDepositVerifyInputSchema,
   PrivateEventDepositPolicyDraftInputSchema,
   PrivateEventDepositPolicyDraftResultSchema,
   PrivateEventDepositPolicyInputSchema,
@@ -281,6 +303,7 @@ export {
   PrivateEventDepositPolicyWorkflowInputSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
+  PrivateEventPreorderConversionInputSchema,
   PrivateEventPreorderLineInputSchema,
   PrivateEventPreorderLineSchema,
   PrivateEventPreordersDraftInputSchema,
@@ -289,7 +312,7 @@ export {
   PrivateEventStatusSchema,
   PrivateEventSchema,
 } from "./private-events";
-export type { PrivateEvent, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
+export type { PrivateEvent, PrivateEventDeposit, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,
@@ -301,6 +324,7 @@ export {
   NotificationProcessResultSchema,
   NotificationRetryInputSchema,
   NotificationQueueSchema,
+  ReservationEmailSubmissionResultSchema,
 } from "./feedback";
 export type { FeedbackSubmission, FeedbackReceipt, AdminFeedbackEntry, AdminFeedbackSummary } from "./feedback";
 export {
@@ -310,8 +334,12 @@ export {
   RmsNotificationQueueSchema,
   RmsNotificationProcessInputSchema,
   RmsNotificationProcessResultSchema,
+  RmsNotificationDeliveryInputSchema,
+  RmsNotificationDeliveryResultSchema,
+  RmsNotificationServiceDaySummaryPayloadSchema,
+  RmsNotificationServiceDaySummaryResultSchema,
 } from "./rms-notifications";
-export type { RmsNotification, RmsNotificationProcessInput } from "./rms-notifications";
+export type { RmsNotification, RmsNotificationProcessInput, RmsNotificationDeliveryInput, RmsNotificationServiceDaySummaryPayload } from "./rms-notifications";
 export {
   ServiceItemPolicySchema,
   PaymentPolicySchema,
@@ -323,15 +351,20 @@ export {
   AdminRestaurantSettingsSchema,
   PublicRestaurantSettingsSchema,
   PreparationStationsSettingsSchema,
+  QrOrderingSuspensionSchema,
+  QrOrderingSuspensionValueSchema,
+  QrOrderingSuspensionInputSchema,
   PreparationStationsDraftInputSchema,
   AdminPreparationStationsSchema,
   PreparationStationsVerificationResultSchema,
   RestaurantSettingsVerificationResultSchema,
+  PaymentDestinationVerificationInputSchema,
+  PaymentDestinationVerificationResultSchema,
   ConfigurationReadinessStatusSchema,
   EffectiveConfigurationReadinessSchema,
   AdminConfigurationReadinessSchema,
 } from "./settings";
-export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, QrOrderingSuspensionInput } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

@@ -1,4 +1,4 @@
-import { GuestTableResolutionSchema, RestaurantSettingsSchema } from "../../packages/contracts/src";
+import { GuestTableResolutionSchema, QrOrderingSuspensionValueSchema, RestaurantSettingsSchema, type QrOrderingSuspension } from "../../packages/contracts/src";
 import { apiFailure, isLocalDevelopment, type RequestContext } from "./auth";
 
 export async function resolveGuestTable(context: RequestContext) {
@@ -8,6 +8,9 @@ export async function resolveGuestTable(context: RequestContext) {
   if (context.req.header("origin") !== new URL(context.req.url).origin) {
     return apiFailure(context, "CSRF_REJECTED", "The table request could not be verified.", 403);
   }
+  const suspension = await readQrOrderingSuspension(context.env.DB);
+  if (!suspension) return apiFailure(context, "SERVICE_UNAVAILABLE", "Table ordering configuration is unavailable.", 503);
+  if (suspension.suspended) return unavailable(context);
 
   const locator = context.req.param("locator");
   if (typeof locator !== "string" || !/^[a-f0-9]{48}$/.test(locator)) return unavailable(context);
@@ -49,6 +52,8 @@ export async function activeGuestSession(context: RequestContext) {
   if (!isLocalDevelopment(context) || !context.env.DB) return null;
   const token = readGuestCookie(context.req.header("cookie"));
   if (!token) return null;
+  const suspension = await readQrOrderingSuspension(context.env.DB);
+  if (!suspension || suspension.suspended) return null;
   return context.env.DB.prepare(`SELECT guest.id AS guestDeviceSessionId, guest.session_id AS sessionId,
       guest.is_synthetic AS synthetic
     FROM guest_device_sessions guest
@@ -62,6 +67,17 @@ export async function activeGuestSession(context: RequestContext) {
         WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
           AND allocation.operation_id = session.last_operation_id AND table_row.operational_status <> 'occupied')
     LIMIT 1`).bind(await hash(token)).first<{ guestDeviceSessionId: string; sessionId: string; synthetic: number }>();
+}
+
+export async function readQrOrderingSuspension(db: D1Database): Promise<QrOrderingSuspension | null> {
+  const row = await db.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions
+    WHERE setting_key = 'qr_ordering_emergency' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
+    .first<{ revision: number; valueJson: string }>();
+  if (!row) return { suspended: false, revision: 0 };
+  try {
+    const value = QrOrderingSuspensionValueSchema.parse(JSON.parse(row.valueJson));
+    return { suspended: value.suspended, revision: row.revision };
+  } catch { return null; }
 }
 
 async function resolveCurrentTable(db: D1Database, locator: string) {

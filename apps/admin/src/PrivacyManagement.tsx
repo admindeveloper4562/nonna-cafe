@@ -4,17 +4,19 @@ import type { PrivacyAdminResponse, PrivacyRequestInput } from "../../../src/cli
 import {
   activateRetentionPolicy, createRetentionException, createPrivacyHold, createPrivacyRequest, draftRetentionPolicy,
   executePrivacyRequest, getPrivacyManagement, getPrivacyRequest, liftPrivacyHold, reconcileRestoredPrivacyData,
-  resolvePrivacyRequest, revokeRetentionException, verifyPrivacyRequest,
+  resolvePrivacyRequest, revokeRetentionException, verifyPrivacyRequest, disposeEmployeePhoto, minimizeFormerEmployeeMetadata,
 } from "../../../src/client/privacy-api";
 import "./privacy.css";
 
 type Props = { session: AdminSession };
 type RecordType = "reservation" | "feedback" | "staff";
+type RequestRecordType = PrivacyRequestInput["recordType"];
 type RequestType = "access" | "correction" | "delete" | "anonymize" | "offboard" | "revoke_token";
 
 export function PrivacyManagement({ session }: Props) {
   const [data, setData] = useState<PrivacyAdminResponse | null>(null);
   const [recordType, setRecordType] = useState<RecordType>("reservation");
+  const [requestRecordType, setRequestRecordType] = useState<RequestRecordType>("reservation");
   const [requestType, setRequestType] = useState<RequestType>("access");
   const [targetId, setTargetId] = useState("");
   const [correctionValue, setCorrectionValue] = useState("");
@@ -29,6 +31,7 @@ export function PrivacyManagement({ session }: Props) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<unknown>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+  const [restoreCursor, setRestoreCursor] = useState<string | null>(null);
 
   async function refresh() {
     setError("");
@@ -50,13 +53,14 @@ export function PrivacyManagement({ session }: Props) {
     finally { setBusy(false); }
   }
 
-  function allowedRequestTypes(type: RecordType): RequestType[] {
+  function allowedRequestTypes(type: RequestRecordType): RequestType[] {
     return type === "reservation" ? ["access", "correction", "delete", "anonymize", "revoke_token"]
-      : type === "feedback" ? ["access", "correction", "delete", "anonymize"] : ["access", "correction", "offboard"];
+      : type === "feedback" ? ["access", "correction", "delete", "anonymize"]
+        : type === "staff" ? ["access", "correction", "offboard"] : ["access"];
   }
 
-  function changeRecordType(type: RecordType) {
-    setRecordType(type);
+  function changeRequestRecordType(type: RequestRecordType) {
+    setRequestRecordType(type);
     setRequestType(allowedRequestTypes(type)[0]!);
     setCorrectionValue("");
   }
@@ -64,11 +68,12 @@ export function PrivacyManagement({ session }: Props) {
   function buildRequest(): PrivacyRequestInput {
     let correction: Record<string, string | null> | undefined;
     if (requestType === "correction") {
-      if (recordType === "reservation") correction = { guestName: correctionValue };
-      else if (recordType === "feedback") correction = { comment: correctionValue };
-      else correction = { displayName: correctionValue };
+      if (requestRecordType === "reservation") correction = { guestName: correctionValue };
+      else if (requestRecordType === "feedback") correction = { comment: correctionValue };
+      else if (requestRecordType === "staff") correction = { displayName: correctionValue };
+      else throw new Error("Payment evidence supports access requests only.");
     }
-    return PrivacyRequestInputSchema.parse({ idempotencyKey: crypto.randomUUID(), requestType, recordType, targetId: targetId.trim(), correction });
+    return PrivacyRequestInputSchema.parse({ idempotencyKey: crypto.randomUUID(), requestType, recordType: requestRecordType, targetId: targetId.trim(), correction });
   }
 
   return <section className="admin-view privacy-view">
@@ -81,6 +86,40 @@ export function PrivacyManagement({ session }: Props) {
         <article className="admin-panel"><span>สิทธิ์เปิดใช้ข้อมูลจริง</span><strong>{data.policyActivationAllowed ? "ตรวจจากนโยบายและ environment" : "ปิดอยู่ · ต้องอนุมัตินโยบายก่อน"}</strong></article>
         <article className="admin-panel"><span>eligible ตามนโยบายทดสอบ</span><strong>{Object.values(data.retention.eligibleCounts).reduce((sum, count) => sum + count, 0)} รายการ</strong></article>
       </div>
+      <section className="admin-panel privacy-panel" aria-labelledby="employee-retention-title">
+        <div><h2 id="employee-retention-title">Employee retention disposition</h2>
+          <p>รายการสังเคราะห์เท่านั้น · รูปแทนที่ครบ 30 วัน, รูปพนักงานลาออกครบ 90 วัน และ metadata ครบ 365 วัน ต้องให้ owner สั่งดำเนินการเอง · legal hold ที่ active จะบล็อก</p></div>
+        <h3>Private employee photos</h3>
+        <div className="privacy-policy-list" aria-live="polite">{data.retention.employeePhotos.length === 0 && <p>ไม่มีรูปพนักงานสังเคราะห์</p>}
+          {data.retention.employeePhotos.map((photo) => <article key={photo.photoId}>
+            <strong>{photo.employeeId} · {photo.reasonCode ?? "ยังไม่มีวันเริ่มเก็บรักษา"}</strong>
+            <span>{photo.dispositionStatus === "disposed" ? "Disposed" : photo.dispositionStatus === "disposing" ? "Disposition pending" : photo.eligible ? "Eligible for owner review" : "Retained"}</span>
+            {photo.eligibleAt && <span>Eligible after {new Date(photo.eligibleAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</span>}
+            {photo.activeLegalHold && <span>LEGAL HOLD · disposition blocked</span>}
+            {photo.activeException && <span>Retention exception · disposition blocked</span>}
+            {photo.dispositionStatus !== "disposed" && photo.eligibleAt && <button className="admin-secondary-button" type="button"
+              disabled={busy || (!photo.eligible && photo.dispositionStatus !== "disposing")}
+              onClick={() => { if (window.confirm(`Dispose private synthetic photo for ${photo.employeeId}?`)) {
+                void run(() => disposeEmployeePhoto(photo.photoId, photo.eligibleAt!, session.csrfToken), "Disposed the private synthetic employee photo");
+              } }}>Dispose photo</button>}
+          </article>)}
+        </div>
+        <h3>Former employee metadata</h3>
+        <div className="privacy-policy-list" aria-live="polite">{data.retention.employeeMetadata.length === 0 && <p>ไม่มี metadata พนักงานสังเคราะห์ที่ลาออก</p>}
+          {data.retention.employeeMetadata.map((employee) => <article key={employee.employeeRecordId}>
+            <strong>{employee.employeeId} · staff metadata 365 days after resignation</strong>
+            <span>{employee.dispositionStatus === "disposed" ? "Minimized" : employee.eligible ? "Eligible for owner review" : "Retained"}</span>
+            <span>Eligible after {new Date(employee.eligibleAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</span>
+            {employee.activeLegalHold && <span>LEGAL HOLD · minimization blocked</span>}
+            {employee.activeException && <span>Retention exception · minimization blocked</span>}
+            {employee.dispositionStatus === "retained" && <button className="admin-secondary-button" type="button"
+              disabled={busy || !employee.eligible}
+              onClick={() => { if (window.confirm(`Minimize synthetic staff metadata for ${employee.employeeId}? The account will be disabled and identifying fields will be redacted.`)) {
+                void run(() => minimizeFormerEmployeeMetadata(employee.employeeRecordId, employee.eligibleAt, session.csrfToken), "Minimized synthetic former-employee metadata");
+              } }}>Minimize metadata</button>}
+          </article>)}
+        </div>
+      </section>
       <section className="admin-panel privacy-panel" aria-labelledby="privacy-inventory-title">
         <div><h2 id="privacy-inventory-title">Data inventory &amp; purpose</h2><p>Retention values shown here are synthetic test values and are not a legal or owner policy.</p></div>
         <div className="privacy-policy-list">{data.inventory.map((item) => {
@@ -114,8 +153,8 @@ export function PrivacyManagement({ session }: Props) {
         <form className="admin-form-grid" onSubmit={(event) => { event.preventDefault(); void run(async () => {
           const created = await createPrivacyRequest(buildRequest(), session.csrfToken); setTargetId(""); setCorrectionValue(""); return created;
         }, "เพิ่มคำขอในคิวแล้ว"); }}>
-          <label>ประเภทข้อมูล<select value={recordType} onChange={(event) => changeRecordType(event.target.value as RecordType)}><option value="reservation">Reservation</option><option value="feedback">Feedback</option><option value="staff">Staff account</option></select></label>
-          <label>การดำเนินการ<select value={requestType} onChange={(event) => setRequestType(event.target.value as RequestType)}>{allowedRequestTypes(recordType).map((type) => <option key={type} value={type}>{requestName[type]}</option>)}</select></label>
+          <label>ประเภทข้อมูล<select value={requestRecordType} onChange={(event) => changeRequestRecordType(event.target.value as RequestRecordType)}><option value="reservation">Reservation</option><option value="feedback">Feedback</option><option value="staff">Staff account</option><option value="payment_evidence">Payment evidence metadata (no image)</option></select></label>
+          <label>การดำเนินการ<select value={requestType} onChange={(event) => setRequestType(event.target.value as RequestType)}>{allowedRequestTypes(requestRecordType).map((type) => <option key={type} value={type}>{requestName[type]}</option>)}</select></label>
           <label className="privacy-wide">Record ID<input value={targetId} onChange={(event) => setTargetId(event.target.value)} maxLength={80} required autoComplete="off" /></label>
           {requestType === "correction" && <label className="privacy-wide">ค่าที่ลูกค้าขอให้แก้<input value={correctionValue} onChange={(event) => setCorrectionValue(event.target.value)} maxLength={1000} required /></label>}
           <div className="admin-form-actions privacy-wide"><button className="admin-primary-button" disabled={busy || !targetId.trim()}>เพิ่มคำขอ</button></div>
@@ -156,13 +195,19 @@ export function PrivacyManagement({ session }: Props) {
           <label>หมดอายุ (ไม่บังคับ)<input type="datetime-local" value={exceptionExpiry} onChange={(event) => setExceptionExpiry(event.target.value)} /></label>
           <div className="admin-form-actions privacy-wide"><button className="admin-secondary-button" disabled={busy || !targetId.trim()}>เพิ่ม retention exception</button></div>
         </form>
-        <div className="privacy-policy-list">{data.holds.map((hold) => <article key={hold.id}><strong>{hold.recordType} · {hold.reasonCode}</strong><span>{hold.active ? "Active hold" : "Lifted"}</span><span>rev {hold.revision}</span>{hold.active && <button className="admin-secondary-button" disabled={busy} onClick={() => void run(() => liftPrivacyHold(hold.id, hold.revision, session.csrfToken), "ยกเลิก hold แล้ว")}>ยกเลิก hold</button>}</article>)}</div>
+        <div className="privacy-policy-list">{data.holds.map((hold) => <article key={hold.id}><strong>{hold.recordType} · {hold.reasonCode}</strong><span>record {hold.recordId}</span><span>{hold.active ? "Active hold" : "Lifted"}</span><span>rev {hold.revision}</span>{hold.active && <button className="admin-secondary-button" disabled={busy} onClick={() => void run(() => liftPrivacyHold(hold.id, hold.revision, session.csrfToken), "ยกเลิก hold แล้ว")}>ยกเลิก hold</button>}</article>)}</div>
         <div className="privacy-policy-list">{data.exceptions.map((item) => <article key={item.id}><strong>{item.recordType} · {item.reasonCode}</strong><span>{item.expiresAt ? `ถึง ${item.expiresAt}` : "ไม่กำหนดวันหมดอายุ"}</span><span>{item.active ? "Active" : "Revoked"}</span>{item.active && <button className="admin-secondary-button" disabled={busy} onClick={() => void run(() => revokeRetentionException(item.id, item.revision, session.csrfToken), "ยกเลิก exception แล้ว")}>ยกเลิก exception</button>}</article>)}</div>
       </section>
       <section className="admin-panel privacy-panel"><div><h2>Backup restore reconciliation</h2><p>ก่อนเปิดระบบหลัง restore ให้เทียบ append-only privacy ledger ใน private R2 กับฐานข้อมูลที่กู้คืน</p></div>
         <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => {
-          if (window.confirm("ดำเนินการกับข้อมูลสังเคราะห์ที่ถูกลบหรือเพิกถอนตาม privacy ledger หรือไม่?")) void run(() => reconcileRestoredPrivacyData(session.csrfToken), "ตรวจสอบ privacy ledger แล้ว");
-        }}>Run restore reconciliation</button>
+          if (window.confirm("ดำเนินการกับข้อมูลสังเคราะห์ในหน้าปัจจุบันของ privacy ledger หรือไม่? หากยังมีหน้าถัดไป ให้กดต่อเพื่อดำเนินการต่อ")) {
+            void run(async () => {
+              const reconciled = await reconcileRestoredPrivacyData(session.csrfToken, restoreCursor);
+              setRestoreCursor(reconciled.paymentEvidence.nextCursor);
+              return reconciled;
+            }, "ตรวจสอบหน้า privacy ledger แล้ว");
+          }
+        }}>{restoreCursor ? "Continue restore reconciliation" : "Run restore reconciliation"}</button>
       </section>
     </>}
   </section>;

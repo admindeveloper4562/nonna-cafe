@@ -1,13 +1,22 @@
 import { z } from "zod";
-import { AnalyticsFunnelQuerySchema } from "./analytics-reports";
+import { BusinessDaySchema } from "./analytics-reports";
 
-export const AdminReportTypeSchema = z.enum(["daily", "weekly", "monthly", "campaign", "reservation", "feedback", "financial", "completeness"]);
+export const AdminReportTypeSchema = z.enum(["daily", "weekly", "monthly", "campaign", "reservation", "feedback", "financial", "settlement", "completeness"]);
 export const AdminReportBasisSchema = z.enum(["actual", "synthetic", "both"]);
-export const AdminReportQuerySchema = AnalyticsFunnelQuerySchema.extend({
+export const AdminReportQuerySchema = z.object({
+  from: BusinessDaySchema,
+  to: BusinessDaySchema,
   type: AdminReportTypeSchema,
   basis: AdminReportBasisSchema.default("both"),
   format: z.enum(["json", "csv"]).default("json"),
-}).strict();
+}).strict().superRefine(({ from, to, type }, context) => {
+  const first = Date.parse(`${from}T00:00:00.000Z`);
+  const last = Date.parse(`${to}T00:00:00.000Z`);
+  const maxDays = type === "weekly" || type === "monthly" || type === "settlement" ? 366 : 93;
+  if (last < first || last - first > (maxDays - 1) * 24 * 60 * 60 * 1000) {
+    context.addIssue({ code: "custom", message: `Report range must be between 1 and ${maxDays} Bangkok calendar days.` });
+  }
+});
 
 const count = z.number().int().nonnegative();
 const money = z.number().int().safe().nonnegative().nullable();
@@ -44,6 +53,21 @@ const ReportRowSchema = z.object({
   linkOpens: nullableCount,
   qrOpens: nullableCount,
   attributedRevenueSatang: z.null(),
+  settledRevenueSatang: money.optional(),
+  cashReceivedSatang: money.optional(),
+  cashChangeSatang: money.optional(),
+  cashSettledSatang: money.optional(),
+  bankTransferSettledSatang: money.optional(),
+  tipSatang: money.optional(),
+  refundSatang: money.optional(),
+  refundedTipSatang: money.optional(),
+  discountSatang: money.optional(),
+  depositSettledSatang: money.optional(),
+  depositHeldSatang: money.optional(),
+  verifiedPayments: nullableCount.optional(),
+  cancelledOrders: nullableCount.optional(),
+  replacedOrders: nullableCount.optional(),
+  recoveredPayments: nullableCount.optional(),
 });
 
 export const AdminReportSchema = z.object({
@@ -57,5 +81,20 @@ export const AdminReportSchema = z.object({
   truncated: z.boolean(),
 });
 
+export const PreparedWeeklySettlementReportSchema = z.object({
+  weekStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  weekEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  preparedAt: z.string().datetime(),
+  scheduledTime: z.string().datetime(),
+  cronExpression: z.literal("15 17 * * 0"),
+  report: AdminReportSchema,
+}).strict().refine((snapshot) => snapshot.report.type === "settlement"
+  && snapshot.report.basis === "synthetic"
+  && snapshot.report.period.timeZone === "Asia/Bangkok"
+  && snapshot.report.period.from === snapshot.weekStartDate
+  && snapshot.report.period.to === snapshot.weekEndDate
+  && snapshot.report.period.granularity === "weekly", "Invalid weekly settlement snapshot provenance");
+
 export type AdminReport = z.infer<typeof AdminReportSchema>;
 export type AdminReportQuery = z.infer<typeof AdminReportQuerySchema>;
+export type PreparedWeeklySettlementReport = z.infer<typeof PreparedWeeklySettlementReportSchema>;

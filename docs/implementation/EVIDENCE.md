@@ -1,7 +1,15 @@
 # Verification evidence
 
-Document version: 0.2.70
+Document version: 0.2.73
 Updated: 2026-12-02
+
+## 2026-12-02 — v0.19 candidate checkpoint
+
+- Owner policy is recorded in DEC-004–DEC-007 and mutable effective requirements v0.19.0. `astarianhq.com` is approved only for future disabled-by-default NONNA transactional email; website domain remains unchanged. Email verification is not MFA; authenticator-app MFA is deferred. Actual business, employee, bank and tax values remain unset. No provider message was sent and no secret was accessed or printed.
+- Canonical develop is `7a00243765971e681bdffb943987ee32f57371a1`; PRs #1–#44 are merged. PR #44's immutable receipts and 0063 completeness guard are integrated; staging run `46808703232` applied 0062–0063. The PR #43 v0.19 candidate includes migrations 0064–0074; those migrations are not applied remotely, and production is untouched.
+- Draft-only run `46822379730` on earlier head `4a5a0343ab3c31056fb71768044386ac4b9c5a34` passed its candidate and frozen-spec guard checks but intentionally skipped application jobs and failed the draft-only quality guard. It is not a qualification run. Exact ready-head engineering/frozen qualification remains pending.
+- Focused package evidence: billing/report packages ran 33 tests across six files with TypeScript and targeted ESLint; auth/reservation email packages ran nine tests with ESLint, typecheck, build and migration replay through 0073; privacy 0074 ran six focused tests plus TypeScript/ESLint, and the build passed before the final development-only guard (not rerun after that guard). The new payment-evidence E2E and provider-dashboard CMS E2Es were added but not locally run. Off-screen alert tests were added but not locally run. These are branch-level results, not the exact combined candidate result.
+- The current workspace has no `node_modules`; no dependency reinstall or full local suite was performed. Prior full-check and clean-checkout evidence remains preserved and was not repeated. New provider-source review found no authorized requestor-contact contract for privacy-request email and no incident/escalation source for critical alerts; RESEND-001 remains partial for those paths.
 
 ## 2026-12-01 — PR #35 integration and CFG-001 readiness continuation
 
@@ -523,3 +531,14 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - In this current Cloud task, managed status was connected/current and restricted/enforced. A credential-free request to registry.npmjs.org returned HTTP 200 and an unlisted example.org CONNECT was rejected at proxy HTTP 403. GitHub identity and Wrangler authentication succeeded with output suppressed; no credential values were printed. Owner-private publisher visibility and exact setup/start editor fields remain unobservable.
 - Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and application build. It was not repeated.
 - A focused 15-second wait is being prepared for the cleaning-carrier UI assertion. It is not qualified until the exact candidate reruns without a flaky retry.
+
+## 2026-12-02 — v0.19 candidate checkpoint before qualification
+
+- PR #43 is published from `develop` base `7a00243765971e681bdffb943987ee32f57371a1`; candidate source head `12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c` is still draft. Candidate tree includes migrations 0064–0074; none has been applied remotely. Current staging remains the prior health-only Preview at migration 0063.
+- Latest draft guard engineering run `46828151999` on `12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c` passed candidate metadata validation but intentionally skipped static/unit and all browser jobs; the draft `quality` check failed by design. Frozen-spec run `46828152009` passed on the same head. Neither the earlier draft guard (`46827441155`) nor this guard is full qualification evidence.
+- Added type-level range coverage and year-long leap-year monthly aggregation test for `/admin/reports`. Weekly, monthly and settlement reports accept up to 366 days; other report types and analytics remain capped at 93. These new tests have not run locally or remotely on the current candidate; dependencies are absent in the workspace.
+- CMS now selects the payment QR from owner-approved, rights-reviewed media with a derivative, instead of requiring a copied asset ID. Isolated branch `4128b661899cf06e2f4cb012a9e0c7f0778b7d45` passed `git diff --check`; its new E2E assertions have not run.
+- Privacy pagination branch `6988bc22ef33cedd2c4d3f02bb53120f05149865` passed 7 focused unit tests, typecheck, targeted ESLint, build and `git diff --check`. Its 101-marker test verifies two bounded requests; current PR #43 includes the cherry-picked fix, which remains pending exact remote qualification.
+- Provider review found no safe source contract for privacy-request or critical-incident email. `RESEND-001` remains partial; no recipient is inferred and delivery stays disabled. Authenticator-app MFA remains owner-deferred; email verification is not MFA.
+- Formal Codex Security scan MCP tools were not exposed in this Cloud task, so no formal scan is claimed. The lead reviewed changed auth, provider, payment, privacy, migration and deployment paths manually; exact engineering CI remains the automated gate.
+- No local full test suite, dependency installation, remote migration, provider send, production action, unrelated DNS change or additional spend occurred. Prior clean-checkout and PR #40 evidence remains preserved above.

@@ -57,6 +57,10 @@ export function verifyBillPayment(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/payments/${encodeURIComponent(id)}/verify`, BillPaymentResultSchema,
     { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }
+export function applyPrivateEventDeposit(eventId: string, depositId: string, csrf: string) {
+  return request(`/api/v1/staff/private-events/${encodeURIComponent(eventId)}/deposits/${encodeURIComponent(depositId)}/apply`,
+    BillPaymentResultSchema, { method: "POST", headers: headers(csrf), body: "{}" });
+}
 export function getPaymentReceipt(id: string) {
   return request(`/api/v1/staff/payments/${encodeURIComponent(id)}/receipt`, PaymentReceiptSchema);
 }

@@ -1,8 +1,20 @@
 # PROJECT NONNA engineering report
 
 Report date: 2026-12-02
-Scope: latest fully integrated application candidate before the focused E2E wait adjustment
+Scope: historical sections retain earlier checkpoints; current v0.19.0 candidate addendum is below
 Repository: https://github.com/admindeveloper4562/nonna-cafe
+
+## v0.19.0 candidate addendum — 2026-12-02
+
+Milestone 0.19.0 is **Engineering Completion and Owner Configuration Readiness**, not a release or qualification claim. Application version remains 0.1.0 and frozen specification 0.2.0 is unchanged. Owner decisions DEC-004–DEC-007 approve synthetic engineering for the ordinary iPad CMS, protected payment/tax configuration, email verification and reviewed privacy lifecycles; authenticator-app MFA is deferred. Actual restaurant, employee, bank and tax values remain unset.
+
+- Canonical `develop` is `7a00243765971e681bdffb943987ee32f57371a1`; PRs #1–#44 are merged. PR #44's immutable receipts and migration 0063 completeness guard are integrated. Draft PR #43 is currently at `12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c`; it adds source-backed 15-category readiness, resumable iPad setup, an approved payment-QR picker, year-long aggregate reporting and privacy restore pagination. Exact remote qualification is pending.
+- The candidate includes migrations 0064–0074 for waitlist, staff-entered orders, event conversion/deposits, email and provider acceptance, weekly settlement snapshots, employee privacy and synthetic payment-evidence access/restore. Candidate migrations are not applied remotely.
+- Registry 0.2.73 contains 101 tasks: 91 complete, 10 in progress, 0 not started. RESEND-001 remains partial because privacy requests lack an approved requester-address contract and system health has no incident/escalation source. RMSQA-001 remains partial until the exact scenario evidence is reconciled.
+- Latest staging evidence is run `46808703232`: existing Worker `nonna`, Preview `https://staging-nonna.admin-developer4562.workers.dev`, migrations 0062–0063, `/healthz` HTTP 200 and application routes HTTP 404. Production is untouched. The health-only boundary remains mandatory.
+- Current draft guard engineering run `46827441155` intentionally skipped application checks; its failed `quality` guard is not an application failure or qualification. Frozen-spec run `46827441154` passed. Full engineering/frozen-spec qualification for the exact ready PR #43 head remains pending. Source-package test results and their limits are recorded in `docs/implementation/EVIDENCE.md`.
+
+See [`FINAL_ENGINEERING_STATUS.md`](FINAL_ENGINEERING_STATUS.md) for the final exact candidate, test runs, implementation matrices and owner handover once the current qualification completes.
 
 ## Executive checkpoint
 

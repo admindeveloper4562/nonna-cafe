@@ -35,7 +35,10 @@ employeesAdminApi.get("/admin/employees", async (context) => {
         WHEN credential.setup_expires_at <= ? THEN 'expired' ELSE 'pending' END AS pinSetupStatus,
       credential.setup_expires_at AS pinSetupExpiresAt,
       (SELECT photo.uploaded_at FROM employee_profile_photos photo
-        WHERE photo.employee_record_id = e.id AND photo.replaced_at IS NULL LIMIT 1) AS profilePhotoUploadedAt,
+        WHERE photo.employee_record_id = e.id AND photo.replaced_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM employee_retention_dispositions disposition
+            WHERE disposition.photo_id = photo.id AND disposition.status = 'disposed')
+        LIMIT 1) AS profilePhotoUploadedAt,
       e.revision
     FROM employee_records e LEFT JOIN users u ON u.id = e.user_id
     LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id
@@ -135,7 +138,9 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
     FROM employee_id_history WHERE employee_record_id = ? ORDER BY assigned_at DESC`)
     .bind(context.req.param("id")).all();
   const profilePhotos = await context.env.DB!.prepare(`SELECT content_type AS contentType, byte_size AS byteSize,
-      uploaded_at AS uploadedAt, replaced_at AS replacedAt
+      uploaded_at AS uploadedAt, replaced_at AS replacedAt,
+      COALESCE((SELECT disposition.status FROM employee_retention_dispositions disposition
+        WHERE disposition.photo_id = employee_profile_photos.id), 'retained') AS dispositionStatus
     FROM employee_profile_photos WHERE employee_record_id = ? ORDER BY uploaded_at DESC LIMIT 100`)
     .bind(context.req.param("id")).all();
   context.header("Cache-Control", "no-store");
@@ -223,6 +228,8 @@ employeesAdminApi.get("/admin/employees/:id/photo", async (context) => {
       photo.byte_size AS byteSize FROM employee_profile_photos photo
     JOIN employee_records employee ON employee.id = photo.employee_record_id
     WHERE employee.id = ? AND photo.replaced_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM employee_retention_dispositions disposition
+        WHERE disposition.photo_id = photo.id AND disposition.status = 'disposed')
       AND (? = 'owner' OR employee.supervisor_user_id = ?)
       AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) LIMIT 1`)
     .bind(context.req.param("id"), actor.user.role, actor.user.id, actor.user.role)

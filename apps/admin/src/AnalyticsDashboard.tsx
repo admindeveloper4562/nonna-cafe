@@ -173,7 +173,7 @@ export function AnalyticsDashboard({ session }: { session: AdminSession }) {
           </section>}
         </>
       )}
-      {!loading && report && <ReportsAndExports from={applied.from} to={applied.to} session={session} />}
+      {!loading && report && <ReportsAndExports key={`${applied.from}:${applied.to}`} from={applied.from} to={applied.to} session={session} />}
       <DailyMetricsManagement session={session} />
     </section>
   );

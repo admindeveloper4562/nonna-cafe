@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AdminReport } from "../../../packages/contracts/src";
-import { adminReportUrl, getAdminReport } from "../../../src/client/admin-reports-api";
+import { adminReportUrl, getAdminReport, getPreparedWeeklySettlementReport } from "../../../src/client/admin-reports-api";
 import { PublicApiError } from "../../../src/client/public-api";
 
 type ReportType = AdminReport["type"];
@@ -8,12 +8,14 @@ type Basis = AdminReport["basis"];
 const reportLabels: Array<[ReportType, string]> = [
   ["daily", "ภาพรวมรายวัน"], ["weekly", "ภาพรวมรายสัปดาห์"], ["monthly", "ภาพรวมรายเดือน"],
   ["campaign", "หลักฐานแคมเปญ"], ["reservation", "คำขอจอง"], ["feedback", "ความเห็นที่ผ่านการตรวจ"],
-  ["financial", "ข้อมูลการเงิน"], ["completeness", "ความครบถ้วนของข้อมูล"],
+  ["financial", "ข้อมูลการเงิน"], ["settlement", "ยอดชำระจริงรายสัปดาห์"], ["completeness", "ความครบถ้วนของข้อมูล"],
 ];
 
 export function ReportsAndExports({ from, to, session }: { from: string; to: string; session: { capabilities: string[] } }) {
   const [type, setType] = useState<ReportType>("daily");
   const [basis, setBasis] = useState<Basis>("synthetic");
+  const [reportFrom, setReportFrom] = useState(from);
+  const [reportTo, setReportTo] = useState(to);
   const [report, setReport] = useState<AdminReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,25 +24,48 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
 
   async function generate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setLoading(true); setError("");
-    try { setReport(await getAdminReport({ from, to, type, basis, format: "json" })); }
+    const first = Date.parse(`${reportFrom}T00:00:00.000Z`);
+    const last = Date.parse(`${reportTo}T00:00:00.000Z`);
+    const maxDays = ["weekly", "monthly", "settlement"].includes(type) ? 366 : 93;
+    if (!Number.isFinite(first) || !Number.isFinite(last) || last < first || last - first > (maxDays - 1) * 86400000) {
+      setReport(null); setError(`กรุณาเลือกช่วงรายงานไม่เกิน ${maxDays} วัน`); setLoading(false); return;
+    }
+    try { setReport(await getAdminReport({ from: reportFrom, to: reportTo, type, basis, format: "json" })); }
     catch (reason) { setReport(null); setError(reason instanceof PublicApiError && reason.status === 403 ? "บัญชีนี้ไม่มีสิทธิ์สร้างรายงานประเภทนี้" : "สร้างรายงานไม่สำเร็จ กรุณาลองใหม่"); }
     finally { setLoading(false); }
   }
 
-  const csvUrl = report ? adminReportUrl({ from, to, type, basis, format: "csv" }) : "";
+  async function loadPreparedWeekly() {
+    setLoading(true); setError("");
+    try { setReport((await getPreparedWeeklySettlementReport()).report); }
+    catch (reason) {
+      setReport(null);
+      setError(reason instanceof PublicApiError && reason.status === 404
+        ? "ยังไม่มีรายงานชำระเงินรายสัปดาห์ที่เตรียมไว้"
+        : "โหลดรายงานที่เตรียมไว้ไม่สำเร็จ กรุณาลองใหม่");
+    } finally { setLoading(false); }
+  }
+
+  const csvUrl = report ? adminReportUrl({ from: report.period.from, to: report.period.to,
+    type: report.type, basis: report.basis, format: "csv" }) : "";
   return <section className="analytics-block analytics-reports" aria-labelledby="analytics-reports-title">
-    <div className="analytics-heading"><div><p className="admin-kicker">BI-007 · BOUNDED REPORTS</p><h2 id="analytics-reports-title">รายงานและส่งออก</h2></div><span>ช่วงข้อมูล ICT {from}–{to}</span></div>
-    <p className="analytics-note">รายงานใช้เฉพาะข้อมูลที่จัดเก็บในช่วงวันที่นี้; CSV ไม่รวมข้อมูลติดต่อหรือข้อความ feedback.</p>
+    <div className="analytics-heading"><div><p className="admin-kicker">BI-007 · BOUNDED REPORTS</p><h2 id="analytics-reports-title">รายงานและส่งออก</h2></div><span>ช่วงรายงาน ICT {reportFrom}–{reportTo}</span></div>
+    <p className="analytics-note">รายงานใช้เฉพาะข้อมูลที่จัดเก็บในช่วงวันที่ที่เลือก; รายวันและประเภทอื่นจำกัด 93 วัน ส่วนรายสัปดาห์ รายเดือน และยอดชำระจำกัด 366 วัน. CSV ไม่รวมข้อมูลติดต่อหรือข้อความ feedback.</p>
     <form className="analytics-report-controls" onSubmit={(event) => void generate(event)}>
+      <label>ตั้งแต่วันที่<input type="date" value={reportFrom} max={reportTo} required onChange={(event) => setReportFrom(event.target.value)} /></label>
+      <label>ถึงวันที่<input type="date" value={reportTo} min={reportFrom} required onChange={(event) => setReportTo(event.target.value)} /></label>
       <label>ประเภทรายงาน<select value={type} onChange={(event) => setType(event.target.value as ReportType)}>
         {reportLabels.map(([value, label]) => <option key={value} value={value}
-          disabled={(value === "financial" && !canReadFinancials) || (value === "feedback" && !canAggregateFeedback)}>{label}</option>)}
+          disabled={(["financial", "settlement"].includes(value) && !canReadFinancials) || (value === "feedback" && !canAggregateFeedback)}>{label}</option>)}
       </select></label>
       <label>ชุดข้อมูล<select value={basis} onChange={(event) => setBasis(event.target.value as Basis)}>
         <option value="synthetic">สังเคราะห์</option><option value="actual">ไม่ทำเครื่องหมายสังเคราะห์</option><option value="both">แยกทั้งสองชุด</option>
       </select></label>
       <button className="admin-primary-button" type="submit" disabled={loading}>{loading ? "กำลังสร้าง…" : "สร้างรายงาน"}</button>
     </form>
+    {canReadFinancials && <button className="admin-secondary-button" type="button" onClick={() => void loadPreparedWeekly()} disabled={loading}>
+      {loading ? "กำลังโหลด…" : "ดูรายงานชำระเงินสัปดาห์ล่าสุดที่เตรียมไว้"}
+    </button>}
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {report && <div className="analytics-report-output" aria-live="polite">
       <div className="analytics-report-meta"><p>{reportLabels.find(([value]) => value === report.type)?.[1]} · {report.period.from}–{report.period.to} · {report.period.timeZone} · {report.basis}</p>
@@ -59,6 +84,7 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
 function ReportTable({ report }: { report: AdminReport }) {
   const columns: Array<[keyof AdminReport["rows"][number], string, (value: unknown) => string]> = report.type === "campaign"
     ? [["campaignSlug", "แคมเปญ", valueText], ["basis", "ชุดข้อมูล", valueText], ["linkOpens", "เปิดลิงก์", valueText], ["qrOpens", "เปิด QR", valueText], ["reservationRequests", "คำขอ", valueText], ["confirmedRequests", "ยืนยัน", valueText], ["arrivedReservations", "มาถึง", valueText], ["redemptions", "แลกคูปอง", valueText], ["attributedRevenueSatang", "รายได้ที่ระบุได้ · satang", valueText]]
+    : report.type === "settlement" ? [["period", "สัปดาห์ ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["settledRevenueSatang", "ยอดที่ชำระแล้ว · satang", valueText], ["cashReceivedSatang", "เงินสดที่รับ · satang", valueText], ["cashChangeSatang", "เงินทอน · satang", valueText], ["cashSettledSatang", "เงินสดจัดสรรสุทธิ · satang", valueText], ["bankTransferSettledSatang", "โอนเงินที่ยืนยัน · satang", valueText], ["tipSatang", "ทิป · satang", valueText], ["refundSatang", "คืนเงิน · satang", valueText], ["refundedTipSatang", "คืนทิป · satang", valueText], ["discountSatang", "ส่วนลด · satang", valueText], ["depositSettledSatang", "มัดจำงานเลี้ยงที่จัดสรรแล้ว · satang (รวมอยู่ในยอดที่ชำระแล้ว)", valueText], ["depositHeldSatang", "มัดจำที่พักไว้เพื่อเจ้าของพิจารณา · satang", valueText], ["verifiedPayments", "รายการชำระที่ยืนยัน", valueText], ["cancelledOrders", "ยกเลิก", valueText], ["replacedOrders", "แก้ไขรายการ", valueText], ["recoveredPayments", "อ้างอิงกระดาษที่กู้คืน", valueText]]
     : report.type === "financial" ? [["period", "ช่วง ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["revenueSatang", "รายได้ · satang", valueText], ["transactions", "ธุรกรรม", valueText], ["guests", "ลูกค้า", valueText], ["marketingCostSatang", "ค่าใช้จ่ายการตลาด · satang", valueText], ["financialStatus", "ความครบถ้วน", valueText], ["sourceTypes", "ที่มาชนิด", valueText], ["verificationStates", "การตรวจสอบ", valueText], ["revisionCount", "revisions", valueText]]
       : report.type === "reservation" ? [["period", "ช่วง ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["reservationRequests", "คำขอ", valueText], ["confirmedRequests", "ยืนยัน", valueText], ["arrivedReservations", "มาถึง", valueText], ["requestedPartySize", "party size ที่ขอ", valueText], ["arrivedPartySizeBooked", "party size ที่จองในคำขอมาถึง", valueText]]
         : report.type === "feedback" ? [["period", "ช่วง ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["reviewedFeedback", "ความเห็นที่ผ่านการตรวจ", valueText], ["averageFeedbackRating", "คะแนนเฉลี่ย 1–5", valueRating]]

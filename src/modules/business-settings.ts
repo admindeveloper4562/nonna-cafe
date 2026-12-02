@@ -4,9 +4,14 @@ import {
   AdminPreparationStationsSchema,
   AdminRestaurantSettingsSchema,
   AdminSettingsPatchInputSchema,
+  QrOrderingSuspensionInputSchema,
+  QrOrderingSuspensionSchema,
   PrivateEventDepositPolicySchema,
   AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
+  PaymentPolicySchema,
+  PaymentDestinationVerificationInputSchema,
+  PaymentDestinationVerificationResultSchema,
   PreparationStationsDraftInputSchema,
   PreparationStationsVerificationResultSchema,
   PreparationStationsSettingsSchema,
@@ -20,6 +25,7 @@ import {
   type RestaurantSettings,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { readQrOrderingSuspension } from "./guest-ordering";
 
 export const businessSettingsApi = new Hono<RequestEnvironment>();
 
@@ -27,12 +33,41 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
   if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   const locale = context.req.query("locale") ?? "th";
   if (locale !== "th" && locale !== "en") return apiFailure(context, "INVALID_REQUEST", "Choose Thai or English.", 400);
-  const row = await context.env.DB.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions
+  const row = await context.env.DB.prepare(`SELECT id, revision, value_json AS valueJson FROM settings_revisions
     WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
-    .first<{ revision: number; valueJson: string }>();
+    .first<{ id: string; revision: number; valueJson: string }>();
   if (!row) return apiFailure(context, "NOT_FOUND", "Restaurant details have not been published.", 404);
   const settings = parseSettings(row.valueJson);
   if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published restaurant details are unavailable.", 503);
+  const ownerVerified = await context.env.DB.prepare(`SELECT 1 AS verified FROM audit_events event
+    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    WHERE event.entity_type = 'setting' AND event.entity_id = ? AND event.action = 'settings.restaurant_profile.verified'
+    LIMIT 1`).bind(row.id).first<{ verified: number }>();
+  const destinationCheck = await context.env.DB.prepare(`SELECT details_json AS detailsJson FROM audit_events event
+    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    WHERE event.entity_type = 'setting' AND event.entity_id = ?
+      AND event.action = 'settings.restaurant_profile.payment_destination.verified'
+    ORDER BY event.occurred_at DESC LIMIT 1`).bind(row.id).first<{ detailsJson: string }>();
+  const verifiedMethods = verifiedDestinationMethods(destinationCheck?.detailsJson ?? null, row.revision);
+  const qrAvailable = !settings.paymentPolicy.officialQrMediaAssetId
+    || (Boolean(context.env.MEDIA) && context.env.MEDIA_PUBLISHING_ENABLED === "true"
+      && await isApprovedPaymentQrAsset(context.env.DB, settings.paymentPolicy.officialQrMediaAssetId, true));
+  const transferReady = isPaymentPolicyConfigured(settings.paymentPolicy) && qrAvailable;
+  const publicMethods = settings.paymentPolicy.acceptedMethods.filter((method) =>
+    method === "cash" || (transferReady && verifiedMethods.includes(method)));
+  const payment = ownerVerified && publicMethods.length > 0
+    ? {
+      acceptedMethods: publicMethods,
+      bankName: publicMethods.includes("bank_transfer") ? settings.paymentPolicy.destination.bankName : null,
+      accountHolderName: publicMethods.some((method) => method === "bank_transfer" || method === "promptpay")
+        ? settings.paymentPolicy.destination.accountHolderName : null,
+      bankAccountNumber: publicMethods.includes("bank_transfer") ? settings.paymentPolicy.destination.accountNumber : null,
+      promptPayIdentifier: publicMethods.includes("promptpay") ? settings.paymentPolicy.destination.promptPayIdentifier : null,
+      instructions: locale === "th" ? settings.paymentPolicy.destination.instructionsTh : settings.paymentPolicy.destination.instructionsEn,
+      approvedQrUrl: transferReady && settings.paymentPolicy.officialQrMediaAssetId
+        ? `/media/assets/${encodeURIComponent(settings.paymentPolicy.officialQrMediaAssetId)}` : null,
+      promptPayLedgerMethod: publicMethods.includes("promptpay") ? "bank_transfer" as const : null,
+    } : undefined;
   context.header("Cache-Control", "no-store");
   context.header("X-Robots-Tag", "noindex, nofollow");
   return context.json(PublicRestaurantSettingsSchema.parse({
@@ -43,9 +78,14 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
     address: locale === "th" ? settings.addressTh : settings.addressEn,
     directionsUrl: settings.directionsUrl,
     openingHours: settings.openingHours,
+    ...(ownerVerified ? {
+      dateOverrides: settings.dateOverrides,
+      parkingInstructions: locale === "th" ? settings.parkingInstructionsTh : settings.parkingInstructionsEn,
+    } : {}),
     socialLinks: settings.socialLinks,
     icePolicy: settings.icePolicy,
     takeawayPackagingPolicy: settings.takeawayPackagingPolicy,
+    ...(payment ? { payment } : {}),
     synthetic: true,
   }));
 });
@@ -53,6 +93,55 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
 businessSettingsApi.get("/admin/restaurant-settings", async (context) => adminSettings(context, true));
 
 businessSettingsApi.get("/admin/settings", async (context) => adminSettings(context));
+
+businessSettingsApi.get("/admin/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await settingsActor(context, "settings:read");
+  if (actor instanceof Response) return actor;
+  const suspension = await readQrOrderingSuspension(context.env.DB!);
+  if (!suspension) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  return context.json(QrOrderingSuspensionSchema.parse(suspension));
+});
+
+businessSettingsApi.patch("/admin/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await settingsActor(context, "settings:write", true);
+  if (actor instanceof Response) return actor;
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the QR ordering safety update.", body.kind === "large" ? 413 : 400);
+  const parsed = QrOrderingSuspensionInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the QR ordering safety update.", 422);
+  const db = context.env.DB!;
+  const current = await readQrOrderingSuspension(db);
+  if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  if (parsed.data.expectedRevision !== current.revision) return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+  if (parsed.data.suspended === current.suspended) return context.json(QrOrderingSuspensionSchema.parse(current));
+
+  const id = crypto.randomUUID();
+  const revision = current.revision + 1;
+  const now = new Date().toISOString();
+  try {
+    const results = await db.batch<{ id: string; revision: number }>([
+      db.prepare(`INSERT INTO settings_revisions
+        (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+        SELECT ?, 'qr_ordering_emergency', ?, ?, 'published', ?, ?, ?
+        WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'), 0) = ?
+        RETURNING id, revision`)
+        .bind(id, revision, JSON.stringify({ suspended: parsed.data.suspended }), actor.user.id, now, now, current.revision),
+      db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'setting', 'qr_ordering_emergency', ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'qr_ordering_emergency'
+          AND revision = ? AND state = 'published') RETURNING id`)
+        .bind(crypto.randomUUID(), actor.user.id, parsed.data.suspended ? "settings.qr_ordering.suspended" : "settings.qr_ordering.resumed",
+          context.get("requestId"), now, JSON.stringify({ suspended: parsed.data.suspended, revision }), id, revision),
+    ]);
+    if (results[0]?.results[0]?.id !== id || results[1]?.results[0]?.id === undefined) {
+      return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+    }
+  } catch { return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409); }
+  return context.json(QrOrderingSuspensionSchema.parse({ suspended: parsed.data.suspended, revision }));
+});
 
 businessSettingsApi.patch("/admin/settings", async (context) => {
   const actor = await settingsActor(context, "settings:write", true);
@@ -63,7 +152,7 @@ businessSettingsApi.patch("/admin/settings", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the settings fields.", 422,
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "settings", [issue.message]])));
   const updates = Object.fromEntries(Object.entries(parsed.data).filter(([key]) => key !== "expectedRevision"));
-  const managerFields = new Set(["displayNameTh", "displayNameEn", "phone", "email", "addressTh", "addressEn", "directionsUrl", "openingHours", "enabledLanguages", "orderingDeviceLimit", "reservationRequestsEnabled"]);
+  const managerFields = new Set(["displayNameTh", "displayNameEn", "phone", "email", "addressTh", "addressEn", "directionsUrl", "parkingInstructionsTh", "parkingInstructionsEn", "openingHours", "dateOverrides", "enabledLanguages", "orderingDeviceLimit", "reservationRequestsEnabled"]);
   if (actor.user.role !== "owner" && Object.keys(updates).some((key) => !managerFields.has(key))) {
     return apiFailure(context, "FORBIDDEN", "This setting requires owner authorization.", 403);
   }
@@ -179,6 +268,7 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
   const settings = parseSettings(row.valueJson);
   if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "The restaurant revision is invalid and cannot be verified.", 503);
   if (!isRestaurantProfileConfigured(settings)) return apiFailure(context, "INVALID_REQUEST", "Set the restaurant name and an open or closed status for all seven weekdays before verification.", 422);
+  if (!isPaymentPolicyConfigured(settings.paymentPolicy)) return apiFailure(context, "INVALID_REQUEST", "Complete the selected bank or PromptPay destination before verification.", 422);
   if (settings.paymentPolicy.officialQrMediaAssetId
     && !await isApprovedPaymentQrAsset(context.env.DB!, settings.paymentPolicy.officialQrMediaAssetId, context.env.APP_ENV === "development")) {
     return apiFailure(context, "INVALID_REQUEST", "The referenced payment QR image is no longer approved or available.", 422);
@@ -221,6 +311,63 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
   return context.json(RestaurantSettingsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: now }));
 });
 
+businessSettingsApi.post("/admin/restaurant-settings/:revision/verify-payment-destination", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  const revision = Number(context.req.param("revision"));
+  if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid restaurant settings revision.", 400);
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the payment destination verification request.", body.kind === "large" ? 413 : 400);
+  const parsed = PaymentDestinationVerificationInputSchema.safeParse(body.value);
+  if (!parsed.success || parsed.data.expectedRevision !== revision) {
+    return apiFailure(context, "INVALID_REQUEST", "Confirm the exact restaurant revision and selected transfer methods.", 422);
+  }
+  const [row, latest] = await Promise.all([
+    context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions
+      WHERE setting_key = 'restaurant_profile' AND revision = ? LIMIT 1`).bind(revision)
+      .first<{ id: string; valueJson: string; state: "draft" | "approved" | "published" | "archived" }>(),
+    context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'")
+      .first<{ revision: number | null }>(),
+  ]);
+  if (!row || row.state !== "draft" || latest?.revision !== revision) {
+    return apiFailure(context, "CONFLICT", "Only the latest draft can record a destination check. Save a new draft if its destination changed.", 409);
+  }
+  const settings = parseSettings(row.valueJson);
+  if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "The restaurant revision is invalid and cannot be verified.", 503);
+  const requiredMethods = settings.paymentPolicy.acceptedMethods.filter((method): method is "bank_transfer" | "promptpay" => method === "bank_transfer" || method === "promptpay").sort();
+  const verifiedMethods = [...parsed.data.verifiedMethods].sort();
+  if (!requiredMethods.length || requiredMethods.join(",") !== verifiedMethods.join(",") || !isPaymentPolicyConfigured(settings.paymentPolicy)) {
+    return apiFailure(context, "INVALID_REQUEST", "Verify every selected transfer destination after its details are complete.", 422);
+  }
+  const previous = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt, details_json AS detailsJson FROM audit_events
+    WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.restaurant_profile.payment_destination.verified'
+    ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string; detailsJson: string }>();
+  if (previous) {
+    const previousMethods = verifiedDestinationMethods(previous.detailsJson, revision);
+    if (previousMethods.sort().join(",") !== requiredMethods.join(",")) {
+      return apiFailure(context, "CONFLICT", "The recorded destination check does not match this revision.", 409);
+    }
+    return context.json(PaymentDestinationVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: previous.verifiedAt, verifiedMethods }));
+  }
+  const now = new Date().toISOString();
+  try {
+    const result = await context.env.DB!.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'settings.restaurant_profile.payment_destination.verified', 'setting', ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'restaurant_profile'
+        AND revision = ? AND state = 'draft'
+        AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'restaurant_profile'))
+        AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = ?
+          AND action = 'settings.restaurant_profile.payment_destination.verified')`)
+      .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now,
+        JSON.stringify({ revision, verifiedMethods, verification: "owner_attested_external_check" }), row.id, revision, row.id).run();
+    if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The destination or settings revision changed. Reload before confirming.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "The destination check could not be recorded.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json(PaymentDestinationVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: now, verifiedMethods }));
+});
+
 businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (context) => {
   const actor = await owner(context, true);
   if (actor instanceof Response) return actor;
@@ -234,6 +381,13 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (
   const state = action === "approve" ? "approved" : "published";
   const previousState = action === "approve" ? "draft" : "approved";
   const now = new Date().toISOString();
+  const workflowRow = await context.env.DB!.prepare(`SELECT id FROM settings_revisions
+    WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = ? LIMIT 1`)
+    .bind(revision, previousState).first<{ id: string }>();
+  const ownerVerified = workflowRow && await context.env.DB!.prepare(`SELECT 1 AS verified FROM audit_events
+    WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.restaurant_profile.verified' LIMIT 1`)
+    .bind(workflowRow.id).first<{ verified: number }>();
+  if (!ownerVerified) return apiFailure(context, "CONFLICT", "Verify this exact owner settings revision before approval or publication.", 409);
   if (action === "publish") {
     const row = await context.env.DB!.prepare(`SELECT value_json AS valueJson FROM settings_revisions
       WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = 'approved'`).bind(revision).first<{ valueJson: string }>();
@@ -413,12 +567,14 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle, brandWebsite] = await Promise.all([
+  const now = new Date().toISOString();
+  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle, brandWebsite, governanceEvidence, marketingBi] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy', 'private_event_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
-    context.env.DB!.prepare(`SELECT entity_id AS revisionId, MAX(occurred_at) AS verifiedAt FROM audit_events
-      WHERE entity_type = 'setting' AND action IN ('settings.preparation_stations.verified', 'settings.restaurant_profile.verified', 'settings.private_event_policy.verified') GROUP BY entity_id`)
+    context.env.DB!.prepare(`SELECT event.entity_id AS revisionId, MAX(event.occurred_at) AS verifiedAt FROM audit_events event
+      JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+      WHERE event.entity_type = 'setting' AND event.action IN ('settings.preparation_stations.verified', 'settings.restaurant_profile.verified', 'settings.private_event_policy.verified') GROUP BY event.entity_id`)
       .all<{ revisionId: string; verifiedAt: string }>(),
     context.env.DB!.prepare(`SELECT 1 AS configured FROM zones
       JOIN dining_tables ON dining_tables.zone_id = zones.id
@@ -464,8 +620,37 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
       JOIN content_page_revisions revision ON revision.id = publication.revision_id AND revision.page_id = page.id
       WHERE page.kind = 'page' AND page.archived_at IS NULL AND revision.state = 'published'
       LIMIT 1`).first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT 1 AS configured FROM settings_revisions revision
+      WHERE revision.setting_key = 'restaurant_profile' AND revision.state = 'published'
+        AND EXISTS (SELECT 1 FROM audit_events event
+          JOIN users owner ON owner.id = event.actor_id AND owner.role = 'owner'
+          WHERE event.entity_type = 'setting' AND event.entity_id = CAST(revision.revision AS TEXT)
+            AND event.action = 'settings.restaurant.published')
+      LIMIT 1`).first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT
+      EXISTS (SELECT 1 FROM campaigns campaign JOIN campaign_revisions revision
+        ON revision.campaign_id = campaign.id AND revision.revision = campaign.revision AND revision.state = 'active'
+        WHERE campaign.is_synthetic = 1 AND campaign.status = 'active' AND campaign.start_at <= ? AND campaign.end_at > ?)
+      AND EXISTS (SELECT 1 FROM analytics_events WHERE is_synthetic = 1)
+      AND EXISTS (SELECT 1 FROM daily_metrics metric JOIN daily_metric_revisions revision
+        ON revision.daily_metric_id = metric.id AND revision.revision = metric.current_revision
+        JOIN users approving_owner ON approving_owner.id = revision.approved_by AND approving_owner.role = 'owner'
+        WHERE metric.approved_revision = metric.current_revision AND revision.value_basis = 'synthetic'
+          AND revision.approval_state = 'approved')
+      AS configured`).bind(now, now).first<{ configured: number }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
+  const destinationVerifications = await context.env.DB!.prepare(`SELECT event.entity_id AS revisionId, event.occurred_at AS verifiedAt,
+      event.details_json AS detailsJson
+    FROM audit_events event JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    WHERE event.entity_type = 'setting' AND event.action = 'settings.restaurant_profile.payment_destination.verified'
+    ORDER BY event.occurred_at DESC`).all<{ revisionId: string; verifiedAt: string; detailsJson: string }>();
+  const destinationVerificationEvidence = new Map<string, { verifiedAt: string; detailsJson: string }>();
+  for (const verification of destinationVerifications.results ?? []) {
+    if (!destinationVerificationEvidence.has(verification.revisionId)) {
+      destinationVerificationEvidence.set(verification.revisionId, { verifiedAt: verification.verifiedAt, detailsJson: verification.detailsJson });
+    }
+  }
   const latest = new Map<string, ReadinessRevisionRow>();
   const effective = new Map<string, ReadinessRevisionRow>();
   for (const row of rows.results ?? []) {
@@ -473,26 +658,41 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     if (row.state === "published" && !effective.has(row.settingKey)) effective.set(row.settingKey, row);
   }
   const categories = emptyReadinessCategories();
+  categories["identity-security-access"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+  categories["backup-continuity-handover"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+  if (context.env.DB && context.env.MEDIA && context.env.PRIVATE_MEDIA) {
+    categories["infrastructure-integrations"] = { status: "configured", revision: null, lastVerifiedAt: null };
+  }
+  const profile = latest.get("restaurant_profile");
+  if (governanceEvidence && profile) {
+    categories.governance = readinessCategory(profile, parseSettings(profile.valueJson) !== null, true,
+      verificationTimes.get(profile.id) ?? null);
+  }
+  if (marketingBi?.configured) categories["marketing-bi"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (brandWebsite) categories["brand-media-website"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (privacyLifecycle?.configured) categories["privacy-lifecycle"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (employeeConfiguration) categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
+  const cmsSettings = [latest.get("restaurant_profile"), latest.get("preparation_stations")].filter((row): row is ReadinessRevisionRow => Boolean(row));
+  if (cmsSettings.length) {
+    categories["dashboards-ipad-cms"] = combineReadiness(...cmsSettings.map((row) => {
+      const valid = row.settingKey === "restaurant_profile" ? parseSettings(row.valueJson) !== null : parsePreparationStations(row.valueJson) !== null;
+      return readinessCategory(row, valid, valid, verificationTimes.get(row.id) ?? null);
+    }));
+  }
   const effectiveProfile = effective.get("restaurant_profile");
   if (effectiveProfile && !parseSettings(effectiveProfile.valueJson)) {
     categories["qr-orders-service"] = { status: "invalid", revision: null, lastVerifiedAt: null };
   } else if (qrOrderSources?.routedStations === 2 && qrOrderSources.hasQrTable) {
     categories["qr-orders-service"] = { status: "configured", revision: null, lastVerifiedAt: null };
   }
-  const profile = effectiveProfile ?? latest.get("restaurant_profile");
   if (profile) {
     const settings = parseSettings(profile.valueJson);
     categories["business-identity"] = readinessCategory(
       profile, settings !== null, settings !== null && isRestaurantProfileConfigured(settings), verificationTimes.get(profile.id) ?? null,
     );
-    categories["billing-settlement-evidence"] = readinessCategory(
-      profile, settings !== null, settings !== null && settings.paymentPolicy.acceptedMethods.length > 0,
-      verificationTimes.get(profile.id) ?? null,
-    );
+    categories["billing-settlement-evidence"] = paymentReadiness(profile, settings,
+      verificationTimes.get(profile.id) ?? null, destinationVerificationEvidence.get(profile.id) ?? null);
   }
   const preparationReadiness: ReadinessCategory[] = [];
   const stations = effective.get("preparation_stations") ?? latest.get("preparation_stations");
@@ -537,11 +737,26 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   return context.json(AdminConfigurationReadinessSchema.parse({
     configuration: { schemaVersion: "0.2.0", environment: "synthetic", categories },
     providers: [
-      { provider: "resend", status: "not_integrated", setupUrl: "https://resend.com/docs/dashboard/api-keys/introduction" },
-      { provider: "line", status: "not_integrated", setupUrl: "https://developers.line.biz/console/" },
+      { provider: "resend", adapterStatus: "installed",
+        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO"]),
+        setupUrl: "https://resend.com/domains" },
+      { provider: "line", adapterStatus: "installed",
+        status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
+        setupUrl: "https://developers.line.biz/console/" },
     ],
   }));
 });
+
+export function maskedProviderStatus(env: unknown, deliveryFlags: readonly string[], requiredBindings: readonly string[]) {
+  if (!env || typeof env !== "object") return "missing" as const;
+  const bindings = env as Record<string, unknown>;
+  const deliveryEnabled = deliveryFlags.some((flag) => bindings[flag] === "true");
+  const configured = requiredBindings.map((name) => typeof bindings[name] === "string" && Boolean((bindings[name] as string).trim()));
+  const count = configured.filter(Boolean).length;
+  if (count === 0) return deliveryEnabled ? "externally_blocked" as const : "missing" as const;
+  if (count < requiredBindings.length) return "externally_blocked" as const;
+  return deliveryEnabled ? "pending_verification" as const : "configured" as const;
+}
 
 async function owner(context: RequestContext, mutation = false) {
   if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
@@ -564,9 +779,9 @@ async function settingsActor(context: RequestContext, capability: "settings:read
 function emptySettings(): RestaurantSettings {
   return RestaurantSettingsSchema.parse({
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
-    directionsUrl: null, openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
+    directionsUrl: null, parkingInstructionsTh: null, parkingInstructionsEn: null, openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })), dateOverrides: [],
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"], orderingDeviceLimit: 20,
-    reservationRequestsEnabled: false, paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null }, emailNotificationsEnabled: false, lineNotificationsEnabled: false,
+    reservationRequestsEnabled: false, paymentPolicy: PaymentPolicySchema.parse({}), emailNotificationsEnabled: false, lineNotificationsEnabled: false,
     privacyContact: null, privacyNoticeUrl: null,
     icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   });
@@ -595,7 +810,7 @@ function redactSettings(settings: RestaurantSettings, redact: boolean): Restaura
     lineNotificationsEnabled: false,
     privacyContact: null,
     privacyNoticeUrl: null,
-    paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null },
+    paymentPolicy: PaymentPolicySchema.parse({}),
   } : settings;
 }
 
@@ -631,11 +846,10 @@ function parsePrivateEventDepositPolicy(json: string) {
 type ReadinessCategory = AdminConfigurationReadiness["configuration"]["categories"]["governance"];
 
 function combineReadiness(...categories: ReadinessCategory[]) {
-  if (categories.some((category) => category.status === "invalid")) {
-    return { status: "invalid" as const, revision: null, lastVerifiedAt: null };
-  }
   type Status = AdminConfigurationReadiness["configuration"]["categories"]["governance"]["status"];
-  const order: Record<Status, number> = { invalid: -1, missing: 0, configured: 1, verified: 2, approved: 3 };
+  const order: Record<Status, number> = {
+    invalid: -1, missing: 0, externally_blocked: 1, pending_verification: 2, configured: 3, verified: 4, approved: 5,
+  };
   const status = categories.reduce<Status>((leastReady, category) =>
     order[category.status] < order[leastReady] ? category.status : leastReady, "approved");
   const lastVerifiedAt = categories.map((category) => category.lastVerifiedAt).filter((value): value is string => value !== null).sort().at(-1) ?? null;
@@ -685,9 +899,88 @@ function emptyReadinessCategories(): ReadinessCategories {
 function readinessCategory(row: ReadinessRevisionRow, valid: boolean, configured: boolean, verifiedAt: string | null = null) {
   const status = !valid ? "invalid" as const
     : !configured || row.state === "archived" ? "missing" as const
-      : row.state === "approved" || row.state === "published" ? "approved" as const
-        : verifiedAt ? "verified" as const : "configured" as const;
+      : verifiedAt && (row.state === "approved" || row.state === "published") ? "approved" as const
+        : verifiedAt ? "verified" as const
+          : row.state === "approved" || row.state === "published" || row.state === "draft" ? "pending_verification" as const
+            : "configured" as const;
   return { status, revision: row.revision, lastVerifiedAt: verifiedAt };
+}
+
+function isPaymentPolicyConfigured(policy: RestaurantSettings["paymentPolicy"]) {
+  if (!policy.acceptedMethods.some((method) => method === "bank_transfer" || method === "promptpay")) return true;
+  const destination = policy.destination;
+  const bankConfigured = !policy.acceptedMethods.includes("bank_transfer")
+    || Boolean((destination.bankName && destination.accountHolderName && destination.accountNumber) || policy.officialQrMediaAssetId);
+  const promptPayConfigured = !policy.acceptedMethods.includes("promptpay")
+    || Boolean((destination.promptPayIdentifier && destination.accountHolderName) || policy.officialQrMediaAssetId);
+  return bankConfigured && promptPayConfigured;
+}
+
+function verifiedDestinationMethods(detailsJson: string | null, revision: number): string[] {
+  if (!detailsJson) return [];
+  try {
+    const details = JSON.parse(detailsJson) as { revision?: unknown; verifiedMethods?: unknown; verification?: unknown };
+    if (details.revision !== revision || details.verification !== "owner_attested_external_check"
+      || !Array.isArray(details.verifiedMethods) || details.verifiedMethods.length < 1 || details.verifiedMethods.length > 2
+      || details.verifiedMethods.some((method) => method !== "bank_transfer" && method !== "promptpay")
+      || new Set(details.verifiedMethods).size !== details.verifiedMethods.length) return [];
+    return details.verifiedMethods as string[];
+  } catch { return []; }
+}
+
+function isTaxConfigurationValid(tax: RestaurantSettings["paymentPolicy"]["tax"], vatRatePercent: number | null) {
+  if (tax.registrationStatus === "unconfigured") return true;
+  if (tax.registrationStatus === "not_registered") return tax.treatment === "not_applicable" && vatRatePercent === null;
+  return Boolean(tax.taxpayerId && (tax.registeredNameTh || tax.registeredNameEn)
+    && (tax.registeredAddressTh || tax.registeredAddressEn)
+    && ["vat_inclusive", "vat_exclusive"].includes(tax.treatment)
+    && vatRatePercent !== null);
+}
+
+function paymentReadiness(row: ReadinessRevisionRow, settings: RestaurantSettings | null, profileVerifiedAt: string | null,
+  destinationEvidence: { verifiedAt: string; detailsJson: string } | null) {
+  if (!settings) return readinessCategory(row, false, false, profileVerifiedAt);
+  const requiredMethods = settings.paymentPolicy.acceptedMethods
+    .filter((method): method is "bank_transfer" | "promptpay" => method === "bank_transfer" || method === "promptpay").sort();
+  const auditedMethods = verifiedDestinationMethods(destinationEvidence?.detailsJson ?? null, row.revision).sort();
+  const destinationVerifiedAt = requiredMethods.length > 0 && requiredMethods.join(",") === auditedMethods.join(",")
+    ? destinationEvidence?.verifiedAt ?? null : null;
+  const lastVerifiedAt = [profileVerifiedAt, destinationVerifiedAt].filter((value): value is string => value !== null).sort().at(-1) ?? null;
+  if (!settings.paymentPolicy.acceptedMethods.length) return readinessCategory(row, true, false, lastVerifiedAt);
+  if (!isPaymentPolicyConfigured(settings.paymentPolicy)) {
+    return { status: "missing" as const, revision: row.revision, lastVerifiedAt };
+  }
+  if (settings.paymentPolicy.tax.registrationStatus === "unconfigured") {
+    return { status: "pending_verification" as const, revision: row.revision, lastVerifiedAt };
+  }
+  if (!isTaxConfigurationValid(settings.paymentPolicy.tax, settings.paymentPolicy.vatRatePercent)) {
+    return { status: "missing" as const, revision: row.revision, lastVerifiedAt };
+  }
+  if (!isReceiptConfigurationComplete(settings.paymentPolicy.receipt)) {
+    return { status: "missing" as const, revision: row.revision, lastVerifiedAt };
+  }
+  const transferSelected = settings.paymentPolicy.acceptedMethods.some((method) => method === "bank_transfer" || method === "promptpay");
+  if (settings.paymentPolicy.tax.registrationStatus === "registered") {
+    return { status: "pending_verification" as const, revision: row.revision, lastVerifiedAt };
+  }
+  if (transferSelected) {
+    if (!destinationVerifiedAt || !profileVerifiedAt) {
+      return { status: "pending_verification" as const, revision: row.revision, lastVerifiedAt };
+    }
+    return { status: row.state === "published" ? "approved" as const : "verified" as const,
+      revision: row.revision, lastVerifiedAt };
+  }
+  if (settings.paymentPolicy.acceptedMethods.every((method) => method === "cash")) {
+    return { status: row.state === "published" ? "configured" as const : "pending_verification" as const,
+      revision: row.revision, lastVerifiedAt };
+  }
+  return readinessCategory(row, true, true, lastVerifiedAt);
+}
+
+function isReceiptConfigurationComplete(receipt: RestaurantSettings["paymentPolicy"]["receipt"]) {
+  return Boolean((receipt.displayNameTh || receipt.displayNameEn) && receipt.paperWidthMm !== null
+    && receipt.manualFallbackEnabled !== null
+    && (receipt.manualFallbackEnabled === false || receipt.manualFallbackInstructionsTh || receipt.manualFallbackInstructionsEn));
 }
 
 function audit(context: RequestContext, actorId: string, action: string, revision: number, state: string, now: string) {

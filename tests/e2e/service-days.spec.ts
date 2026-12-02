@@ -368,6 +368,15 @@ test("an open service day spans Bangkok midnight and attributes late payments wi
   expect(closedCash?.record?.countedSatang).toBe(flow.discountedBillTotalSatang);
   expect(Object.values(closed.blockers).every((count) => count === 0)).toBe(true);
 
+  const queueSummary = page.getByRole("button", { name: "เพิ่มสรุปเข้าคิว" });
+  await expect(queueSummary).toBeVisible();
+  const summaryResponsePromise = page.waitForResponse((response) => response.request().method() === "POST"
+    && response.url().includes(`/api/v1/staff/service-days/${flow.serviceDayId}/notification-summary`));
+  await queueSummary.click();
+  const summaryResponse = await summaryResponsePromise;
+  expect(summaryResponse.status(), await summaryResponse.text()).toBe(201);
+  await expect(page.getByRole("status")).toContainText("เพิ่มสรุปวันบริการเข้าคิว LINE แล้ว");
+
   const receptionistStatus = await page.evaluate(async () => {
     await fetch("/api/v1/auth/dev/session", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: "dev-staff" }),

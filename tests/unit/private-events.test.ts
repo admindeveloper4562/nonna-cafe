@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
-import { PrivateEventPreordersDraftInputSchema } from "../../packages/contracts/src";
+import { PrivateEventDepositCreateInputSchema, PrivateEventPreordersDraftInputSchema } from "../../packages/contracts/src";
 import { privateEventsApi } from "../../src/modules/private-events";
 
 const databases: DatabaseSync[] = [];
@@ -55,14 +55,26 @@ function createDatabase() {
     CREATE TABLE menu_items(id TEXT PRIMARY KEY, is_synthetic INTEGER, archived_at TEXT, published_revision INTEGER);
     CREATE TABLE menu_categories(id TEXT PRIMARY KEY, is_synthetic INTEGER, active INTEGER, state TEXT, archived_at TEXT);
     CREATE TABLE menu_item_revisions(item_id TEXT, revision INTEGER, state TEXT, available INTEGER, sold_out INTEGER,
-      category_id TEXT REFERENCES menu_categories(id), PRIMARY KEY(item_id, revision));
+      category_id TEXT REFERENCES menu_categories(id), price_satang INTEGER, option_choices_json TEXT, preparation_station TEXT,
+      PRIMARY KEY(item_id, revision));
     CREATE TABLE menu_translations(item_id TEXT, revision INTEGER, locale TEXT, state TEXT, name TEXT,
       PRIMARY KEY(item_id, revision, locale));
-    CREATE TABLE orders(id TEXT PRIMARY KEY, session_id TEXT, total_satang INTEGER);
+    CREATE TABLE preparation_station_controls(station TEXT, is_synthetic INTEGER, is_paused INTEGER);
+    CREATE TABLE preparation_item_availability(menu_item_id TEXT, station TEXT, is_synthetic INTEGER, is_sold_out INTEGER);
+    CREATE TABLE orders(id TEXT PRIMARY KEY, session_id TEXT, guest_device_session_id TEXT,
+      entry_source TEXT NOT NULL DEFAULT 'guest', entered_by TEXT, idempotency_key TEXT NOT NULL UNIQUE,
+      request_hash TEXT NOT NULL, status TEXT NOT NULL, revision INTEGER NOT NULL, total_satang INTEGER NOT NULL,
+      currency TEXT NOT NULL, locale TEXT NOT NULL, is_synthetic INTEGER NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE order_items(id TEXT PRIMARY KEY, order_id TEXT, menu_item_id TEXT, menu_revision INTEGER,
+      item_name_snapshot TEXT, locale TEXT, preparation_station TEXT, unit_price_satang INTEGER,
+      quantity INTEGER, line_total_satang INTEGER, special_instructions TEXT, takeaway INTEGER,
+      option_snapshot_json TEXT, is_synthetic INTEGER, created_at TEXT);
+    CREATE TABLE order_change_history(action TEXT, source_order_id TEXT, replacement_order_id TEXT, session_id TEXT);
     CREATE TABLE bills(id TEXT PRIMARY KEY, session_id TEXT, total_satang INTEGER);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0055_private_events_and_preorders.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0057_private_event_deposit_policy.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0066_private_event_preorder_conversion.sql"), "utf8"));
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
     async batch(statements: D1PreparedStatement[]) {
@@ -93,7 +105,9 @@ function createDatabase() {
   sqlite.prepare("INSERT INTO reservation_allocations VALUES ('allocation-1', ?, 'zone-synthetic', NULL, NULL, ?)").run(reservationId, now);
   sqlite.prepare("INSERT INTO menu_categories VALUES ('category-1',1,1,'published',NULL)").run();
   sqlite.prepare("INSERT INTO menu_items VALUES ('item-noodle',1,NULL,1)").run();
-  sqlite.prepare("INSERT INTO menu_item_revisions VALUES ('item-noodle',1,'published',1,0,'category-1')").run();
+  sqlite.prepare(`INSERT INTO menu_item_revisions
+    (item_id,revision,state,available,sold_out,category_id,price_satang,option_choices_json,preparation_station)
+    VALUES ('item-noodle',1,'published',1,0,'category-1',2200,'[]','food')`).run();
   sqlite.prepare("INSERT INTO menu_translations VALUES ('item-noodle',1,'th-TH','published','ก๋วยเตี๋ยวจำลอง')").run();
   sqlite.prepare("INSERT INTO menu_translations VALUES ('item-noodle',1,'en','published','Synthetic noodles')").run();
 
@@ -127,6 +141,14 @@ afterEach(() => {
 });
 
 describe("private event reservation integration", () => {
+  it("takes the deposit amount from its published policy and validates the tender reference", () => {
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "cash" }).success).toBe(true);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "cash", amountSatang: 1000 }).success).toBe(false);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "bank_transfer" }).success).toBe(false);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "bank_transfer", transactionReference: "BANK-TEST-1" }).success).toBe(true);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "cash", transactionReference: "BANK-TEST-1" }).success).toBe(false);
+  });
+
   it("keeps event and preorder records contact-free and non-financial through confirmed arrival", async () => {
     const fixture = createDatabase();
     currentApp = fixture.app;
@@ -186,7 +208,8 @@ describe("private event reservation integration", () => {
 
     const preorders = await request(managerToken, `/api/v1/admin/private-events/${event.id}/preorders`);
     expect(preorders.status).toBe(200);
-    expect(await preorders.json()).toMatchObject({
+    const arrivedPreorders = await preorders.json() as { event: { revision: number } };
+    expect(arrivedPreorders).toMatchObject({
       event: { status: "arrived", diningSessionId: "00000000-0000-4000-8000-000000000503", preorderStatus: "pending_conversion" },
       conversionStatus: "pending_conversion",
       items: [{ itemName: "ก๋วยเตี๋ยวจำลอง", quantity: 2 }],
@@ -202,6 +225,50 @@ describe("private event reservation integration", () => {
     const persisted = fixture.sqlite.prepare("SELECT status, dining_session_id AS sessionId, preorder_status AS preorderStatus FROM private_events WHERE id = ?")
       .get(event.id) as { status: string; sessionId: string; preorderStatus: string };
     expect(persisted).toEqual({ status: "arrived", sessionId: "00000000-0000-4000-8000-000000000503", preorderStatus: "pending_conversion" });
+
+    fixture.sqlite.prepare(`INSERT INTO menu_item_revisions
+      (item_id,revision,state,available,sold_out,category_id,price_satang,option_choices_json,preparation_station)
+      VALUES ('item-noodle',2,'published',1,0,'category-1',2350,'[]','food')`).run();
+    fixture.sqlite.prepare("INSERT INTO menu_translations VALUES ('item-noodle',2,'th-TH','published','ก๋วยเตี๋ยวจำลองปรับปรุง')").run();
+    fixture.sqlite.prepare("UPDATE menu_items SET published_revision = 2 WHERE id = 'item-noodle'").run();
+
+    const review = await request(managerToken, `/api/v1/admin/private-events/${event.id}/preorders/convert`, {
+      method: "POST", body: JSON.stringify({ expectedRevision: arrivedPreorders.event.revision }),
+    });
+    expect(review.status).toBe(200);
+    expect(await review.json()).toMatchObject({
+      event: { preorderStatus: "requires_review", preorderReviewReason: "menu_changed", preorderOrderId: null },
+      conversionStatus: "manual_review_required",
+    });
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+
+    const staffCannotConvert = await request(staffToken, `/api/v1/admin/private-events/${event.id}/preorders/convert`, {
+      method: "POST", body: JSON.stringify({ expectedRevision: arrivedPreorders.event.revision + 1, acceptCurrentMenu: true }),
+    });
+    expect(staffCannotConvert.status).toBe(403);
+    const conversion = await request(managerToken, `/api/v1/admin/private-events/${event.id}/preorders/convert`, {
+      method: "POST", body: JSON.stringify({ expectedRevision: arrivedPreorders.event.revision + 1, acceptCurrentMenu: true }),
+    });
+    expect(conversion.status).toBe(200);
+    const converted = await conversion.json() as { event: { preorderOrderId: string; revision: number } };
+    expect(converted).toMatchObject({ event: { preorderStatus: "converted", preorderReviewReason: "menu_changed", preorderOrderTotalSatang: 4700 } });
+    expect(fixture.sqlite.prepare(`SELECT entry_source AS entrySource, private_event_id AS privateEventId,
+      guest_device_session_id AS guestDeviceSessionId, entered_by AS enteredBy, total_satang AS totalSatang
+      FROM orders WHERE id = ?`).get(converted.event.preorderOrderId)).toEqual({
+      entrySource: "event_preorder", privateEventId: event.id, guestDeviceSessionId: null, enteredBy: "manager-1", totalSatang: 4700,
+    });
+    expect(fixture.sqlite.prepare("SELECT menu_revision AS menuRevision, unit_price_satang AS unitPriceSatang FROM order_items WHERE order_id = ?")
+      .get(converted.event.preorderOrderId)).toEqual({ menuRevision: 2, unitPriceSatang: 2350 });
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM bills").get()).toEqual({ count: 0 });
+
+    const replay = await request(managerToken, `/api/v1/admin/private-events/${event.id}/preorders/convert`, {
+      method: "POST", body: JSON.stringify({ expectedRevision: arrivedPreorders.event.revision + 1 }),
+    });
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ event: { preorderStatus: "converted", preorderOrderId: converted.event.preorderOrderId } });
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 1 });
+    expect(fixture.sqlite.prepare(`SELECT COUNT(*) AS count FROM audit_events
+      WHERE action = 'private_event.preorders.converted' AND entity_id = ?`).get(event.id)).toEqual({ count: 1 });
   });
 
   it("captures only an owner-published deposit policy revision and keeps it through arrival", async () => {

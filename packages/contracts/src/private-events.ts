@@ -52,6 +52,9 @@ export const PrivateEventSchema = z.object({
   diningSessionId: z.string().uuid().nullable(),
   preorderStatus: PrivateEventPreorderStatusSchema,
   preorderRevision: z.number().int().nonnegative(),
+  preorderOrderId: z.string().uuid().nullable(),
+  preorderOrderTotalSatang: z.number().int().nonnegative().nullable(),
+  preorderReviewReason: z.enum(["menu_changed", "menu_unavailable", "locale_mismatch"]).nullable(),
   depositPolicyRevision: z.number().int().positive().nullable(),
   depositPolicy: PrivateEventDepositPolicySchema,
   depositPolicyStatus: z.enum(["unconfigured", "no_deposit", "fixed_amount"]),
@@ -86,6 +89,31 @@ export const PrivateEventPreordersDraftInputSchema = z.object({
 });
 
 export const PrivateEventPreorderApprovalInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
+export const PrivateEventDepositStatusSchema = z.enum(["pending", "verified_held", "applied", "owner_review", "rejected"]);
+export const PrivateEventDepositSchema = z.object({
+  id: z.string().uuid(), privateEventId: z.string().uuid(), amountSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  method: z.enum(["cash", "bank_transfer"]), status: PrivateEventDepositStatusSchema, revision: z.number().int().positive(),
+  transactionReference: z.string().max(120).nullable(), receivedAmountSatang: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+  changeSatang: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), serviceDayId: z.string().nullable(),
+  submittedBy: z.string().min(1), verifiedBy: z.string().nullable(), appliedPaymentId: z.string().nullable(),
+  rejectionReason: z.string().nullable(), ownerReviewReason: z.string().nullable(),
+  createdAt: z.string().datetime(), verifiedAt: z.string().datetime().nullable(), appliedAt: z.string().datetime().nullable(),
+}).strict();
+export const PrivateEventDepositListSchema = z.object({ privateEventId: z.string().uuid(), deposits: z.array(PrivateEventDepositSchema).max(10), synthetic: z.literal(true) }).strict();
+export const PrivateEventDepositCreateInputSchema = z.object({ method: z.enum(["cash", "bank_transfer"]),
+  transactionReference: z.string().trim().min(1).max(120).nullable().default(null) }).strict().superRefine((value, context) => {
+  if (value.method === "bank_transfer" && !value.transactionReference) context.addIssue({ code: "custom", path: ["transactionReference"], message: "A transfer reference is required." });
+  if (value.method === "cash" && value.transactionReference) context.addIssue({ code: "custom", path: ["transactionReference"], message: "Cash deposits do not use a transfer reference." });
+});
+export const PrivateEventDepositVerifyInputSchema = z.object({ expectedRevision: z.number().int().positive(),
+  receivedAmountSatang: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).strict();
+export const PrivateEventDepositRejectInputSchema = z.object({ expectedRevision: z.number().int().positive(),
+  reason: z.string().trim().min(1).max(300) }).strict();
+export const PrivateEventDepositResultSchema = z.object({ deposit: PrivateEventDepositSchema, created: z.boolean() }).strict();
+export const PrivateEventPreorderConversionInputSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  acceptCurrentMenu: z.boolean().default(false),
+}).strict();
 export const PrivateEventDepositPolicyVerificationResultSchema = z.object({
   revision: z.number().int().positive(), status: z.literal("verified"), verifiedAt: z.string().datetime(),
 }).strict();
@@ -105,11 +133,12 @@ export const PrivateEventPreorderLineSchema = z.object({
 export const PrivateEventPreordersSchema = z.object({
   event: PrivateEventSchema,
   items: z.array(PrivateEventPreorderLineSchema).max(20),
-  conversionStatus: z.enum(["not_ready", "pending_conversion", "manual_review_required"]),
+  conversionStatus: z.enum(["not_ready", "pending_conversion", "manual_review_required", "converted"]),
   synthetic: z.literal(true),
 });
 
 export type PrivateEvent = z.infer<typeof PrivateEventSchema>;
+export type PrivateEventDeposit = z.infer<typeof PrivateEventDepositSchema>;
 export type PrivateEventPreorderLine = z.infer<typeof PrivateEventPreorderLineSchema>;
 export type PrivateEventDepositPolicy = z.infer<typeof PrivateEventDepositPolicySchema>;
 export type PrivateEventDepositPolicyInput = z.infer<typeof PrivateEventDepositPolicyInputSchema>;

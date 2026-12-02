@@ -10,18 +10,27 @@ import {
   PrivacyRequestResultSchema,
   PrivacyResolveInputSchema,
   PrivacyVerifyInputSchema,
+  EmployeeRetentionDispositionInputSchema,
+  EmployeeRetentionDispositionResultSchema,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 const ledgerPrefix = "private/privacy-tombstones/v1/";
+const evidenceDispositionPrefix = "private/privacy-dispositions/v1/payment-evidence/";
+const retentionDayMs = 86_400_000;
 const recordTypes = ["reservation", "feedback", "staff"] as const;
 type RecordType = typeof recordTypes[number];
+type RequestRecordType = RecordType | "payment_evidence";
 type Operation = "delete" | "anonymize" | "offboard";
 const ledgerSchema = z.object({
   version: z.literal(1), recordType: z.enum(recordTypes), targetHash: z.string().regex(/^[a-f0-9]{64}$/),
   operation: z.enum(["delete", "anonymize", "offboard", "revoke_token"]), requestId: z.string().uuid(),
   requestCreatedAt: z.string().datetime(), isSynthetic: z.boolean(),
+}).strict();
+const evidenceDispositionLedgerSchema = z.object({
+  version: z.literal(1), recordType: z.literal("payment_evidence"), targetHash: z.string().regex(/^[a-f0-9]{64}$/),
+  authorizedAt: z.string().datetime(), isSynthetic: z.literal(true),
 }).strict();
 
 type Target = { id: string; revision: number; isSynthetic: boolean; role?: string; tokenRevoked?: string | null };
@@ -31,7 +40,7 @@ type PrivacyPolicyRow = {
 };
 type PrivacyRequestRow = {
   id: string; idempotencyKey: string; requestType: "access" | "correction" | Operation | "revoke_token";
-  recordType: RecordType; targetId: string | null; targetHash: string; targetRevision: number;
+  recordType: RequestRecordType; targetId: string | null; targetHash: string; targetRevision: number;
   correctionJson: string | null; identityStatus: "pending" | "verified" | "rejected";
   status: "open" | "approved" | "completed" | "denied"; decisionCode: string | null;
   isSynthetic: number; createdAt: string; revision: number; approvedBy: string | null;
@@ -57,12 +66,16 @@ privacyApi.get("/admin/privacy", async (context) => {
           request.identity_status AS identityStatus, request.status, request.decision_code AS decisionCode,
           request.assigned_to AS assignedTo, request.revision, request.created_at AS createdAt,
           request.resolved_at AS resolvedAt,
-          EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = request.record_type
-          AND hold.record_id = request.target_id AND hold.active = 1 AND hold.is_synthetic = request.is_synthetic) AS legalHold
+          CASE WHEN request.record_type = 'payment_evidence' THEN EXISTS (
+            SELECT 1 FROM payment_evidence_legal_holds hold WHERE hold.evidence_id = request.target_id
+              AND hold.active = 1 AND hold.is_synthetic = request.is_synthetic)
+            ELSE EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = request.record_type
+              AND hold.record_id = request.target_id AND hold.active = 1 AND hold.is_synthetic = request.is_synthetic)
+          END AS legalHold
         FROM privacy_requests request WHERE request.is_synthetic = ?
         ORDER BY CASE request.status WHEN 'open' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, request.created_at DESC LIMIT 200`)
         .bind(synthetic).all<Record<string, unknown>>(),
-      db.prepare(`SELECT id, record_type AS recordType, reason_code AS reasonCode, active, revision, created_at AS createdAt
+      db.prepare(`SELECT id, record_type AS recordType, record_id AS recordId, reason_code AS reasonCode, active, revision, created_at AS createdAt
         FROM privacy_legal_holds WHERE is_synthetic = ? ORDER BY active DESC, created_at DESC LIMIT 100`).bind(synthetic).all<Record<string, unknown>>(),
       db.prepare(`SELECT id, record_type AS recordType, reason_code AS reasonCode, expires_at AS expiresAt, active, revision, created_at AS createdAt
         FROM privacy_retention_exceptions WHERE is_synthetic = ? ORDER BY active DESC, created_at DESC LIMIT 100`).bind(synthetic).all<Record<string, unknown>>(),
@@ -76,6 +89,7 @@ privacyApi.get("/admin/privacy", async (context) => {
     }))) as Record<RecordType, number>;
     const configured = recordTypes.every((type) => active.has(type));
     const externalApproval = context.env.APP_ENV !== "production" || privacyPolicyApproved(context);
+    const employeeRetention = await loadEmployeeRetention(context);
     context.header("Cache-Control", "no-store");
     return context.json(PrivacyAdminResponseSchema.parse({
       policyActivationAllowed: externalApproval && configured,
@@ -84,11 +98,153 @@ privacyApi.get("/admin/privacy", async (context) => {
       requests: requests.results.map((row) => ({ ...row, legalHold: Boolean(row.legalHold) })),
       holds: holds.results.map((row) => ({ ...row, active: Boolean(row.active) })),
       exceptions: exceptions.results.map((row) => ({ ...row, active: Boolean(row.active) })),
-      retention: { configured, eligibleCounts },
+      retention: { configured, eligibleCounts, ...employeeRetention },
     }));
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Privacy management is temporarily unavailable.", 503);
   }
+});
+
+privacyApi.post("/admin/privacy/employee-photos/:id/dispose", async (context) => {
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  if (context.env.APP_ENV !== "development") return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const bucket = context.env.PRIVATE_MEDIA;
+  if (!bucket) return apiFailure(context, "SERVICE_UNAVAILABLE", "Private employee photo storage is unavailable.", 503);
+  const input = await readInput(context, EmployeeRetentionDispositionInputSchema, 1024);
+  if (input instanceof Response) return input;
+  const db = context.env.DB!;
+  const photoId = context.req.param("id");
+  const row = await loadPhotoDisposition(db, photoId);
+  if (!row) return apiFailure(context, "NOT_FOUND", "The synthetic employee photo was not found.", 404);
+  if (row.dispositionStatus === "disposed") {
+    return context.json(EmployeeRetentionDispositionResultSchema.parse({ id: photoId, dispositionType: "employee_photo", status: "disposed" }));
+  }
+  if (row.activeLegalHold || row.activeException) return apiFailure(context, "CONFLICT", "An active hold or retention exception blocks photo disposition.", 409);
+  const eligibility = photoEligibility(row);
+  if (!eligibility.eligibleAt || eligibility.eligibleAt !== input.expectedEligibilityAt || Date.parse(eligibility.eligibleAt) > Date.now()) {
+    return apiFailure(context, "CONFLICT", "The photo has not reached its current retention eligibility date.", 409);
+  }
+
+  if (row.dispositionStatus !== "disposing") {
+    const now = new Date().toISOString();
+    try {
+      const result = await db.batch([
+        db.prepare(`INSERT INTO employee_retention_dispositions
+          (id, employee_record_id, photo_id, disposition_type, reason_code, eligibility_at, status,
+           requested_by, requested_at, is_synthetic)
+          VALUES (?, ?, ?, 'employee_photo', ?, ?, 'disposing', ?, ?, 1)`)
+          .bind(crypto.randomUUID(), row.employeeRecordId, photoId, eligibility.reasonCode!, eligibility.eligibleAt, actor.user.id, now),
+        employeeRetentionAudit(context, actor, "employee.profile-photo.disposition-started", row.employeeRecordId,
+          { photoId, reasonCode: eligibility.reasonCode }, now,
+          "SELECT 1 FROM employee_retention_dispositions WHERE photo_id = ? AND status = 'disposing'", [photoId]),
+      ]);
+      if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
+        return apiFailure(context, "CONFLICT", "The photo changed or its retention eligibility was blocked.", 409);
+      }
+    } catch { return apiFailure(context, "CONFLICT", "The photo changed or its retention eligibility was blocked.", 409); }
+  }
+
+  try { await bucket.delete(row.objectKey); }
+  catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Photo disposition is pending. Retry after private storage recovers.", 503); }
+  const now = new Date().toISOString();
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE employee_retention_dispositions SET status = 'disposed', disposed_by = ?, disposed_at = ?
+        WHERE photo_id = ? AND status = 'disposing' AND is_synthetic = 1
+          AND NOT EXISTS (SELECT 1 FROM privacy_legal_holds hold JOIN employee_records employee
+            ON employee.id = employee_retention_dispositions.employee_record_id
+            WHERE hold.record_type = 'staff' AND hold.record_id IN (employee.id, employee.user_id)
+              AND hold.active = 1 AND hold.is_synthetic = 1)
+          AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception JOIN employee_records employee
+            ON employee.id = employee_retention_dispositions.employee_record_id
+            WHERE exception.record_type = 'staff' AND exception.record_id IN (employee.id, employee.user_id)
+              AND exception.active = 1 AND exception.is_synthetic = 1
+              AND (exception.expires_at IS NULL OR exception.expires_at > ?))`)
+        .bind(actor.user.id, now, photoId, now),
+      employeeRetentionAudit(context, actor, "employee.profile-photo.disposed", row.employeeRecordId,
+        { photoId, reasonCode: eligibility.reasonCode }, now,
+        "SELECT 1 FROM employee_retention_dispositions WHERE photo_id = ? AND status = 'disposed'", [photoId]),
+    ]);
+    if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
+      return apiFailure(context, "CONFLICT", "A legal hold or retention exception now blocks photo disposition.", 409);
+    }
+  } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "The photo was removed; retry to finalize its audit record.", 503); }
+  return context.json(EmployeeRetentionDispositionResultSchema.parse({ id: photoId, dispositionType: "employee_photo", status: "disposed" }));
+});
+
+privacyApi.post("/admin/privacy/employees/:id/minimize", async (context) => {
+  const actor = await owner(context, true);
+  if (actor instanceof Response) return actor;
+  if (context.env.APP_ENV !== "development") return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const input = await readInput(context, EmployeeRetentionDispositionInputSchema, 1024);
+  if (input instanceof Response) return input;
+  const db = context.env.DB!;
+  const employeeRecordId = context.req.param("id");
+  const existing = await db.prepare(`SELECT id FROM employee_retention_dispositions
+    WHERE employee_record_id = ? AND disposition_type = 'staff_metadata' LIMIT 1`)
+    .bind(employeeRecordId).first<{ id: string }>();
+  if (existing) return context.json(EmployeeRetentionDispositionResultSchema.parse({
+    id: existing.id, dispositionType: "staff_metadata", status: "disposed",
+  }));
+  const employee = await loadStaffMetadataDisposition(db, employeeRecordId);
+  if (!employee) return apiFailure(context, "NOT_FOUND", "The synthetic former employee was not found.", 404);
+  if (employee.activeLegalHold || employee.activeException) return apiFailure(context, "CONFLICT", "An active hold or retention exception blocks metadata minimization.", 409);
+  if (!employee.eligibleAt || employee.eligibleAt !== input.expectedEligibilityAt || Date.parse(employee.eligibleAt) > Date.now()) {
+    return apiFailure(context, "CONFLICT", "Staff metadata has not reached its current retention eligibility date.", 409);
+  }
+
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE employee_records SET full_name = 'Former employee', nickname = NULL,
+        email = 'former+' || id || '@invalid.nonna.local', phone = NULL, position = 'Former employee',
+        supervisor_user_id = NULL, internal_notes = NULL, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND revision = ? AND employment_status = 'resigned' AND classification <> 'O'
+          AND NOT EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
+            AND hold.record_id IN (employee_records.id, employee_records.user_id) AND hold.active = 1 AND hold.is_synthetic = 1)
+          AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
+            AND exception.record_id IN (employee_records.id, employee_records.user_id) AND exception.active = 1
+            AND exception.is_synthetic = 1 AND (exception.expires_at IS NULL OR exception.expires_at > ?))`)
+        .bind(now, employeeRecordId, employee.employeeRevision, now),
+      db.prepare(`UPDATE users SET email = 'former+' || id || '@invalid.nonna.local', display_name = 'Former employee',
+        status = 'disabled', provider_subject = NULL, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND revision = ? AND auth_provider = 'development' AND role <> 'owner'
+          AND EXISTS (SELECT 1 FROM employee_records WHERE id = ? AND user_id = users.id
+            AND revision = ? AND full_name = 'Former employee')`)
+        .bind(now, employee.userId, employee.userRevision, employeeRecordId, employee.employeeRevision + 1),
+      db.prepare(`UPDATE account_auth_credentials SET password_salt = NULL, password_hash = NULL, password_iterations = NULL,
+        verified_email_hash = NULL, email_verified_at = NULL, failed_attempts = 0, locked_until = NULL,
+        revision = revision + 1, updated_at = ? WHERE user_id = ?`)
+        .bind(now, employee.userId),
+      db.prepare(`UPDATE employee_auth_credentials SET activated_at = NULL, pin_salt = NULL, pin_hash = NULL,
+        pin_iterations = NULL, failed_attempts = 0, locked_until = NULL, credential_revision = credential_revision + 1,
+        last_operation_id = ?, reset_by = ?, updated_at = ? WHERE employee_record_id = ?`)
+        .bind(id, actor.user.id, now, employeeRecordId),
+      db.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(now, employee.userId),
+      db.prepare(`UPDATE auth_email_tokens SET token_hash = lower(hex(randomblob(32))), email_hash = lower(hex(randomblob(32))),
+        revoked_at = COALESCE(revoked_at, ?),
+        delivery_status = CASE WHEN delivery_status = 'pending' THEN 'failed' ELSE delivery_status END
+        WHERE user_id = ? OR employee_record_id = ?`)
+        .bind(now, employee.userId, employeeRecordId),
+      db.prepare(`INSERT INTO employee_retention_dispositions
+        (id, employee_record_id, photo_id, disposition_type, reason_code, eligibility_at, status,
+         requested_by, requested_at, disposed_by, disposed_at, is_synthetic)
+        VALUES (?, ?, NULL, 'staff_metadata', 'staff_metadata_365_days', ?, 'disposed', ?, ?, ?, ?, 1)`)
+        .bind(id, employeeRecordId, employee.eligibleAt, actor.user.id, now, actor.user.id, now),
+      employeeRetentionAudit(context, actor, "employee.staff-metadata.minimized", employeeRecordId,
+        { employeeId: employee.employeeId, reasonCode: "staff_metadata_365_days" }, now,
+        "SELECT 1 FROM employee_retention_dispositions WHERE id = ? AND disposition_type = 'staff_metadata' AND status = 'disposed'", [id]),
+    ]);
+    if (result[0]?.meta.changes !== 1 || (employee.userId && result[1]?.meta.changes !== 1)
+      || (employee.hasAccountAuthCredentials && result[2]?.meta.changes !== 1)
+      || (employee.hasAuthEmailTokens && (result[5]?.meta.changes ?? 0) < 1)
+      || result[6]?.meta.changes !== 1 || result[7]?.meta.changes !== 1) {
+      return apiFailure(context, "CONFLICT", "The employee or retention eligibility changed. Refresh before trying again.", 409);
+    }
+  } catch { return apiFailure(context, "CONFLICT", "Metadata minimization could not be completed safely.", 409); }
+  return context.json(EmployeeRetentionDispositionResultSchema.parse({ id, dispositionType: "staff_metadata", status: "disposed" }));
 });
 
 privacyApi.get("/admin/privacy/requests/:id", async (context) => {
@@ -169,7 +325,8 @@ privacyApi.post("/admin/privacy/requests", async (context) => {
   if (parsed instanceof Response) return parsed;
   const target = await findTarget(context, parsed.recordType, parsed.targetId);
   if (!target || (context.env.APP_ENV === "production" && target.isSynthetic)
-    || (context.env.APP_ENV === "development" && !target.isSynthetic)) {
+    || (context.env.APP_ENV === "development" && !target.isSynthetic)
+    || (parsed.recordType === "payment_evidence" && context.env.APP_ENV !== "development")) {
     return apiFailure(context, "NOT_FOUND", "The eligible record was not found.", 404);
   }
   if (parsed.recordType === "staff" && target.role === "owner" && parsed.requestType === "offboard") {
@@ -178,7 +335,7 @@ privacyApi.post("/admin/privacy/requests", async (context) => {
   if (parsed.requestType === "revoke_token" && target.tokenRevoked) {
     return apiFailure(context, "CONFLICT", "The reservation status token is already revoked.", 409);
   }
-  if (!await policyAvailable(context, parsed.recordType, target.isSynthetic)) {
+  if (parsed.recordType !== "payment_evidence" && !await policyAvailable(context, parsed.recordType, target.isSynthetic)) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "An authorized retention policy is required before processing this request.", 503);
   }
   const db = context.env.DB!;
@@ -193,7 +350,7 @@ privacyApi.post("/admin/privacy/requests", async (context) => {
     context.header("Cache-Control", "no-store");
     return context.json(PrivacyRequestResultSchema.parse({ ...prior, id: prior.id }));
   }
-  if (await db.prepare("SELECT 1 AS found FROM privacy_tombstones WHERE record_type = ? AND target_hash = ? LIMIT 1")
+  if (parsed.recordType !== "payment_evidence" && await db.prepare("SELECT 1 AS found FROM privacy_tombstones WHERE record_type = ? AND target_hash = ? LIMIT 1")
     .bind(parsed.recordType, targetHash).first()) {
     return apiFailure(context, "CONFLICT", "This record has already been deleted or anonymized.", 409);
   }
@@ -266,7 +423,8 @@ privacyApi.post("/admin/privacy/requests/:id/resolve", async (context) => {
     return denyRequest(context, actor, request, parsed.expectedRevision, held ? "legal_hold" : "declined");
   }
   if (request.identityStatus !== "verified") return apiFailure(context, "FORBIDDEN", "Verify the requester before approval.", 403);
-  if (!request.targetId || !await policyAvailable(context, request.recordType, Boolean(request.isSynthetic))) {
+  if (!request.targetId || (request.recordType !== "payment_evidence"
+      && !await policyAvailable(context, request.recordType, Boolean(request.isSynthetic)))) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "An authorized retention policy is required before approval.", 503);
   }
   if (await hasLegalHold(db, request.recordType, request.targetId, Boolean(request.isSynthetic))) {
@@ -307,7 +465,8 @@ privacyApi.post("/admin/privacy/requests/:id/execute", async (context) => {
   if (request.status !== "approved" || request.revision !== body.expectedRevision || !request.targetId) {
     return apiFailure(context, "CONFLICT", "Approve the current request before executing it.", 409);
   }
-  if (!await policyAvailable(context, request.recordType, Boolean(request.isSynthetic))) {
+  if (request.recordType !== "payment_evidence"
+      && !await policyAvailable(context, request.recordType, Boolean(request.isSynthetic))) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "An authorized retention policy is required before execution.", 503);
   }
   if (await hasLegalHold(db, request.recordType, request.targetId, Boolean(request.isSynthetic))) {
@@ -331,6 +490,9 @@ privacyApi.post("/admin/privacy/requests/:id/execute", async (context) => {
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The request changed during execution.", 409);
     context.header("Cache-Control", "no-store");
     return context.json(PrivacyRequestResultSchema.parse({ id, status: "completed", identityStatus: request.identityStatus, revision: body.expectedRevision + 1, record }));
+  }
+  if (request.recordType === "payment_evidence") {
+    return apiFailure(context, "CONFLICT", "Payment evidence supports access review only.", 409);
   }
   if (request.requestType === "correction") {
     let correction: Record<string, string | null>;
@@ -388,7 +550,8 @@ privacyApi.post("/admin/privacy/holds", async (context) => {
   if (actor instanceof Response) return actor;
   const parsed = await readInput(context, PrivacyHoldInputSchema, 2048);
   if (parsed instanceof Response) return parsed;
-  const target = await findTarget(context, parsed.recordType, parsed.recordId);
+  const target = await findTarget(context, parsed.recordType, parsed.recordId)
+    ?? (parsed.recordType === "staff" ? await findEmployeeHoldTarget(context, parsed.recordId) : null);
   if (!target || (context.env.APP_ENV === "development" && !target.isSynthetic)) return apiFailure(context, "NOT_FOUND", "The eligible record was not found.", 404);
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
@@ -428,7 +591,8 @@ privacyApi.post("/admin/privacy/exceptions", async (context) => {
   if (actor instanceof Response) return actor;
   const parsed = await readInput(context, PrivacyExceptionInputSchema, 2048);
   if (parsed instanceof Response) return parsed;
-  const target = await findTarget(context, parsed.recordType, parsed.recordId);
+  const target = await findTarget(context, parsed.recordType, parsed.recordId)
+    ?? (parsed.recordType === "staff" ? await findEmployeeHoldTarget(context, parsed.recordId) : null);
   if (!target || (context.env.APP_ENV === "development" && !target.isSynthetic)) return apiFailure(context, "NOT_FOUND", "The eligible record was not found.", 404);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -466,12 +630,25 @@ privacyApi.post("/admin/privacy/exceptions/:id/revoke", async (context) => {
 privacyApi.post("/admin/privacy/reconcile-restored", async (context) => {
   const actor = await owner(context, true);
   if (actor instanceof Response) return actor;
+  const input = await readInput(context, z.object({
+    paymentEvidenceCursor: z.string().min(1).max(2048).nullable().optional(),
+  }).strict(), 4096);
+  if (input instanceof Response) return input;
   if (!context.env.MEDIA) return apiFailure(context, "SERVICE_UNAVAILABLE", "The private privacy ledger is unavailable.", 503);
   if (!privacyPolicyGate(context.env.APP_ENV, privacyPolicyApproved(context), context.env.APP_ENV !== "production")) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "An authorized privacy policy is required before reconciliation.", 503);
   }
   try {
-    const result = await reconcileRestoredData(context, actor);
+    const privacy = await reconcileRestoredData(context, actor);
+    const paymentEvidence = await reconcilePaymentEvidenceDispositions(context, actor, input.paymentEvidenceCursor ?? undefined);
+    const result = {
+      ...privacy,
+      applied: privacy.applied + paymentEvidence.applied,
+      remaining: privacy.remaining + paymentEvidence.remaining,
+      scannedRecords: privacy.scannedRecords + paymentEvidence.scannedRecords,
+      complete: privacy.complete && paymentEvidence.complete,
+      paymentEvidence,
+    };
     context.header("Cache-Control", "no-store");
     return context.json(result);
   } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Restore reconciliation could not be completed safely.", 503); }
@@ -497,14 +674,171 @@ async function readInput<T>(context: RequestContext, schema: z.ZodType<T>, maxBy
   return parsed.data;
 }
 
-async function findTarget(context: RequestContext, recordType: RecordType, id: string): Promise<Target | null> {
+async function findTarget(context: RequestContext, recordType: RequestRecordType, id: string): Promise<Target | null> {
   const sql = recordType === "reservation"
     ? "SELECT id, privacy_revision AS revision, is_synthetic AS isSynthetic, status_token_revoked_at AS tokenRevoked FROM reservation_requests WHERE id = ?"
     : recordType === "feedback"
       ? "SELECT id, revision, is_synthetic AS isSynthetic FROM customer_feedback WHERE id = ?"
-      : "SELECT id, revision, CASE WHEN auth_provider = 'development' THEN 1 ELSE 0 END AS isSynthetic, role FROM users WHERE id = ?";
+      : recordType === "staff"
+        ? "SELECT id, revision, CASE WHEN auth_provider = 'development' THEN 1 ELSE 0 END AS isSynthetic, role FROM users WHERE id = ?"
+        : "SELECT id, revision, is_synthetic AS isSynthetic FROM bill_payment_evidence WHERE id = ?";
   const row = await context.env.DB!.prepare(sql).bind(id).first<{ id: string; revision: number; isSynthetic: number; role?: string; tokenRevoked?: string | null }>();
   return row ? { ...row, isSynthetic: Boolean(row.isSynthetic) } : null;
+}
+
+async function findEmployeeHoldTarget(context: RequestContext, id: string): Promise<Target | null> {
+  const row = await context.env.DB!.prepare(`SELECT employee.id, employee.revision, 1 AS isSynthetic
+    FROM employee_records employee LEFT JOIN users user ON user.id = employee.user_id
+    WHERE employee.id = ? AND employee.classification <> 'O' AND employee.user_id IS NOT NULL
+      AND user.auth_provider = 'development' AND user.role <> 'owner' LIMIT 1`)
+    .bind(id).first<{ id: string; revision: number; isSynthetic: number }>();
+  return row ? { ...row, isSynthetic: true } : null;
+}
+
+type EmployeePhotoRetentionRow = {
+  photoId: string; employeeRecordId: string; employeeId: string; userId: string | null; objectKey: string;
+  uploadedAt: string; replacedAt: string | null; terminatedAt: string | null;
+  dispositionStatus: "retained" | "disposing" | "disposed"; activeLegalHold: number; activeException: number;
+};
+type EmployeeMetadataRetentionRow = {
+  employeeRecordId: string; employeeId: string; userId: string | null; employeeRevision: number; userRevision: number | null;
+  terminatedAt: string; eligibleAt?: string | null; activeLegalHold: number; activeException: number;
+  dispositionId?: string | null; hasAccountAuthCredentials?: number; hasAuthEmailTokens?: number;
+};
+
+async function loadEmployeeRetention(context: RequestContext) {
+  if (context.env.APP_ENV !== "development") return { employeePhotos: [], employeeMetadata: [] };
+  const db = context.env.DB!;
+  const now = new Date().toISOString();
+  const terminationAt = `COALESCE((SELECT event.occurred_at FROM audit_events event
+      WHERE event.entity_type = 'employee_record' AND event.entity_id = employee.id
+        AND event.action = 'employee.employment.status.changed'
+        AND json_extract(event.details_json, '$.employmentStatus') = 'resigned'
+      ORDER BY event.occurred_at DESC LIMIT 1), employee.updated_at)`;
+  const [photos, employees] = await Promise.all([
+    db.prepare(`SELECT photo.id AS photoId, photo.employee_record_id AS employeeRecordId,
+        employee.employee_id AS employeeId, employee.user_id AS userId, photo.object_key AS objectKey,
+        photo.uploaded_at AS uploadedAt, photo.replaced_at AS replacedAt,
+        CASE WHEN employee.employment_status = 'resigned' THEN ${terminationAt} ELSE NULL END AS terminatedAt,
+        COALESCE(disposition.status, 'retained') AS dispositionStatus,
+        EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
+          AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = 1) AS activeLegalHold,
+        EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
+          AND exception.record_id IN (employee.id, employee.user_id) AND exception.active = 1 AND exception.is_synthetic = 1
+          AND (exception.expires_at IS NULL OR exception.expires_at > ?)) AS activeException
+      FROM employee_profile_photos photo JOIN employee_records employee ON employee.id = photo.employee_record_id
+      LEFT JOIN users user ON user.id = employee.user_id
+      LEFT JOIN employee_retention_dispositions disposition ON disposition.photo_id = photo.id
+      WHERE photo.is_synthetic = 1 AND employee.user_id IS NOT NULL
+        AND user.auth_provider = 'development' AND user.role <> 'owner'
+      ORDER BY photo.uploaded_at DESC LIMIT 100`).bind(now).all<EmployeePhotoRetentionRow>(),
+    db.prepare(`SELECT employee.id AS employeeRecordId, employee.employee_id AS employeeId, employee.user_id AS userId,
+        employee.revision AS employeeRevision, user.revision AS userRevision,
+        ${terminationAt} AS terminatedAt, disposition.id AS dispositionId,
+        EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
+          AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = 1) AS activeLegalHold,
+        EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
+          AND exception.record_id IN (employee.id, employee.user_id) AND exception.active = 1 AND exception.is_synthetic = 1
+          AND (exception.expires_at IS NULL OR exception.expires_at > ?)) AS activeException
+      FROM employee_records employee LEFT JOIN users user ON user.id = employee.user_id
+      LEFT JOIN employee_retention_dispositions disposition ON disposition.employee_record_id = employee.id
+        AND disposition.disposition_type = 'staff_metadata'
+      WHERE employee.employment_status = 'resigned' AND employee.classification <> 'O'
+        AND employee.user_id IS NOT NULL AND user.auth_provider = 'development' AND user.role <> 'owner'
+      ORDER BY employee.updated_at DESC LIMIT 100`).bind(now).all<EmployeeMetadataRetentionRow>(),
+  ]);
+  const employeePhotos = photos.results.map((row) => {
+    const eligibility = photoEligibility(row);
+    const held = Boolean(row.activeLegalHold);
+    const excepted = Boolean(row.activeException);
+    return {
+      photoId: row.photoId, employeeRecordId: row.employeeRecordId, employeeId: row.employeeId,
+      uploadedAt: row.uploadedAt, replacedAt: row.replacedAt, terminatedAt: row.terminatedAt,
+      reasonCode: eligibility.reasonCode, eligibleAt: eligibility.eligibleAt,
+      eligible: row.dispositionStatus === "retained" && !held && !excepted && Boolean(eligibility.eligibleAt)
+        && Date.parse(eligibility.eligibleAt!) <= Date.now(),
+      activeLegalHold: held, activeException: excepted, dispositionStatus: row.dispositionStatus,
+    };
+  });
+  const employeeMetadata = employees.results.map((row) => {
+    const eligibleAt = addRetentionDays(row.terminatedAt, 365);
+    const held = Boolean(row.activeLegalHold);
+    const excepted = Boolean(row.activeException);
+    return {
+      employeeRecordId: row.employeeRecordId, employeeId: row.employeeId,
+      terminatedAt: row.terminatedAt, eligibleAt: eligibleAt ?? row.terminatedAt,
+      eligible: !row.dispositionId && !held && !excepted && Boolean(eligibleAt) && Date.parse(eligibleAt!) <= Date.now(),
+      activeLegalHold: held, activeException: excepted,
+      dispositionStatus: row.dispositionId ? "disposed" as const : "retained" as const,
+    };
+  });
+  return { employeePhotos, employeeMetadata };
+}
+
+function addRetentionDays(timestamp: string | null, days: number) {
+  const parsed = timestamp ? Date.parse(timestamp) : Number.NaN;
+  return Number.isFinite(parsed) ? new Date(parsed + days * retentionDayMs).toISOString() : null;
+}
+
+function photoEligibility(row: Pick<EmployeePhotoRetentionRow, "replacedAt" | "terminatedAt">) {
+  const candidates = [
+    { reasonCode: "photo_replaced_30_days" as const, eligibleAt: addRetentionDays(row.replacedAt, 30) },
+    { reasonCode: "former_employee_photo_90_days" as const, eligibleAt: addRetentionDays(row.terminatedAt, 90) },
+  ].filter((candidate) => candidate.eligibleAt !== null)
+    .sort((left, right) => Date.parse(left.eligibleAt!) - Date.parse(right.eligibleAt!));
+  return candidates[0] ?? { reasonCode: null, eligibleAt: null };
+}
+
+async function loadPhotoDisposition(db: D1Database, photoId: string) {
+  return db.prepare(`SELECT photo.id AS photoId, photo.employee_record_id AS employeeRecordId,
+      employee.employee_id AS employeeId, employee.user_id AS userId, photo.object_key AS objectKey,
+      photo.uploaded_at AS uploadedAt, photo.replaced_at AS replacedAt,
+      CASE WHEN employee.employment_status = 'resigned' THEN COALESCE((SELECT event.occurred_at FROM audit_events event
+        WHERE event.entity_type = 'employee_record' AND event.entity_id = employee.id
+          AND event.action = 'employee.employment.status.changed'
+          AND json_extract(event.details_json, '$.employmentStatus') = 'resigned'
+        ORDER BY event.occurred_at DESC LIMIT 1), employee.updated_at) ELSE NULL END AS terminatedAt,
+      COALESCE(disposition.status, 'retained') AS dispositionStatus,
+      EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
+        AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = 1) AS activeLegalHold,
+      EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
+        AND exception.record_id IN (employee.id, employee.user_id) AND exception.active = 1 AND exception.is_synthetic = 1
+        AND (exception.expires_at IS NULL OR exception.expires_at > ?)) AS activeException
+    FROM employee_profile_photos photo JOIN employee_records employee ON employee.id = photo.employee_record_id
+    LEFT JOIN users user ON user.id = employee.user_id
+    LEFT JOIN employee_retention_dispositions disposition ON disposition.photo_id = photo.id
+    WHERE photo.id = ? AND photo.is_synthetic = 1 AND employee.user_id IS NOT NULL
+      AND user.auth_provider = 'development' AND user.role <> 'owner' LIMIT 1`).bind(new Date().toISOString(), photoId).first<EmployeePhotoRetentionRow>();
+}
+
+async function loadStaffMetadataDisposition(db: D1Database, employeeRecordId: string) {
+  const now = new Date().toISOString();
+  const row = await db.prepare(`SELECT employee.id AS employeeRecordId, employee.employee_id AS employeeId,
+      employee.user_id AS userId, employee.revision AS employeeRevision, user.revision AS userRevision,
+      EXISTS (SELECT 1 FROM account_auth_credentials credential WHERE credential.user_id = employee.user_id) AS hasAccountAuthCredentials,
+      EXISTS (SELECT 1 FROM auth_email_tokens token WHERE token.user_id = employee.user_id OR token.employee_record_id = employee.id) AS hasAuthEmailTokens,
+      COALESCE((SELECT event.occurred_at FROM audit_events event WHERE event.entity_type = 'employee_record'
+        AND event.entity_id = employee.id AND event.action = 'employee.employment.status.changed'
+        AND json_extract(event.details_json, '$.employmentStatus') = 'resigned'
+        ORDER BY event.occurred_at DESC LIMIT 1), employee.updated_at) AS terminatedAt,
+      EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
+        AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = 1) AS activeLegalHold,
+      EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
+        AND exception.record_id IN (employee.id, employee.user_id) AND exception.active = 1 AND exception.is_synthetic = 1
+        AND (exception.expires_at IS NULL OR exception.expires_at > ?)) AS activeException
+    FROM employee_records employee LEFT JOIN users user ON user.id = employee.user_id
+    WHERE employee.id = ? AND employee.employment_status = 'resigned' AND employee.classification <> 'O'
+      AND employee.user_id IS NOT NULL AND user.auth_provider = 'development' AND user.role <> 'owner' LIMIT 1`)
+    .bind(now, employeeRecordId).first<EmployeeMetadataRetentionRow>();
+  return row ? { ...row, eligibleAt: addRetentionDays(row.terminatedAt, 365) } : null;
+}
+
+function employeeRetentionAudit(context: RequestContext, actor: Actor, action: string, employeeRecordId: string,
+  details: object, now: string, guard: string, guardValues: Array<string | number>) {
+  return context.env.DB!.prepare(`INSERT INTO audit_events
+    (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    SELECT ?, ?, ?, 'employee_record', ?, ?, ?, ? WHERE EXISTS (${guard})`)
+    .bind(crypto.randomUUID(), actor.user.id, action, employeeRecordId, context.get("requestId"), now, JSON.stringify(details), ...guardValues);
 }
 
 async function policyAvailable(context: RequestContext, recordType: RecordType, synthetic: boolean) {
@@ -522,16 +856,36 @@ export function privacyPolicyGate(environment: string, approvedSignal: boolean, 
   return environment === "production" ? approvedSignal && !syntheticPolicy : syntheticPolicy;
 }
 
-async function hasLegalHold(db: D1Database, recordType: RecordType, id: string, synthetic: boolean) {
-  return Boolean(await db.prepare(`SELECT 1 AS found FROM privacy_legal_holds
-    WHERE record_type = ? AND record_id = ? AND active = 1 AND is_synthetic = ? LIMIT 1`)
-    .bind(recordType, id, Number(synthetic)).first());
+async function hasLegalHold(db: D1Database, recordType: RequestRecordType, id: string, synthetic: boolean) {
+  const query = recordType === "payment_evidence"
+    ? "SELECT 1 AS found FROM payment_evidence_legal_holds WHERE evidence_id = ? AND active = 1 AND is_synthetic = ? LIMIT 1"
+    : "SELECT 1 AS found FROM privacy_legal_holds WHERE record_type = ? AND record_id = ? AND active = 1 AND is_synthetic = ? LIMIT 1";
+  return Boolean(await db.prepare(query)
+    .bind(...(recordType === "payment_evidence" ? [id, Number(synthetic)] : [recordType, id, Number(synthetic)])).first());
 }
 
-async function hashTarget(recordType: RecordType, id: string) {
+async function hashTarget(recordType: RequestRecordType, id: string) {
   const bytes = new TextEncoder().encode(`${recordType}:${id}`);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Preserve only a previously authorized evidence-object disposition; bill and payment records remain intact.
+export async function recordPaymentEvidenceDisposition(context: RequestContext, evidenceId: string, authorizedAt: string) {
+  const bucket = context.env.MEDIA;
+  if (!bucket) throw new Error("privacy disposition ledger binding is missing");
+  const targetHash = await hashTarget("payment_evidence", evidenceId);
+  const entry = evidenceDispositionLedgerSchema.parse({
+    version: 1, recordType: "payment_evidence", targetHash, authorizedAt, isSynthetic: true,
+  });
+  const key = `${evidenceDispositionPrefix}${targetHash}.json`;
+  const current = await bucket.get(key);
+  if (current) {
+    const parsed = evidenceDispositionLedgerSchema.safeParse(JSON.parse(await current.text()));
+    if (!parsed.success || parsed.data.targetHash !== targetHash) throw new Error("privacy disposition ledger key collision");
+    return;
+  }
+  await bucket.put(key, JSON.stringify(entry), { httpMetadata: { contentType: "application/json", cacheControl: "private, no-store" } });
 }
 
 function audit(context: RequestContext, actor: Actor, action: string, id: string, details: object, now: string, guard?: string, guardValues: Array<string | number> = []) {
@@ -559,7 +913,7 @@ async function denyRequest(context: RequestContext, actor: Actor, request: Priva
   return context.json({ id: request.id, status: "denied", identityStatus: request.identityStatus, revision: expectedRevision + 1 }, status);
 }
 
-async function readPrivateRecord(context: RequestContext, type: RecordType, id: string) {
+async function readPrivateRecord(context: RequestContext, type: RequestRecordType, id: string) {
   if (type === "reservation") return context.env.DB!.prepare(`SELECT id, public_reference AS publicReference, locale, business_date AS businessDate,
       requested_time_local AS requestedTime, party_size AS partySize, guest_name AS guestName, contact_type AS contactType,
       contact_value AS contactValue, special_request AS specialRequest, status, created_at AS createdAt, updated_at AS updatedAt
@@ -567,12 +921,20 @@ async function readPrivateRecord(context: RequestContext, type: RecordType, id: 
   if (type === "feedback") return context.env.DB!.prepare(`SELECT id, public_reference AS publicReference, locale, overall_rating AS overallRating,
       food_rating AS foodRating, service_rating AS serviceRating, atmosphere_rating AS atmosphereRating, comment,
       notice_version AS noticeVersion, created_at AS createdAt FROM customer_feedback WHERE id = ?`).bind(id).first<Record<string, unknown>>();
-  return context.env.DB!.prepare(`SELECT id, email, display_name AS displayName, role, status, auth_provider AS provider, created_at AS createdAt
+  if (type === "staff") return context.env.DB!.prepare(`SELECT id, email, display_name AS displayName, role, status, auth_provider AS provider, created_at AS createdAt
     FROM users WHERE id = ?`).bind(id).first<Record<string, unknown>>();
+  return context.env.DB!.prepare(`SELECT evidence.id, evidence.bill_id AS billId, evidence.payment_id AS paymentId,
+      evidence.status, evidence.content_type AS contentType, evidence.byte_size AS byteSize,
+      evidence.uploaded_at AS uploadedAt, evidence.reviewed_at AS reviewedAt,
+      payment.status AS paymentStatus, payment.verified_at AS paymentClosedAt,
+      evidence.disposition_status AS dispositionStatus
+    FROM bill_payment_evidence evidence JOIN bill_payments payment ON payment.id = evidence.payment_id
+    WHERE evidence.id = ? AND evidence.is_synthetic = 1 LIMIT 1`).bind(id).first<Record<string, unknown>>();
 }
 
 function correctionStatement(context: RequestContext, request: PrivacyRequestRow, values: Record<string, string | null>, now: string) {
   const type = request.recordType;
+  if (type === "payment_evidence") return null;
   const fields = type === "reservation"
     ? { guestName: "guest_name", contactType: "contact_type", contactValue: "contact_value", specialRequest: "special_request" }
     : type === "feedback" ? { comment: "comment" } : { displayName: "display_name", email: "email" };
@@ -709,6 +1071,102 @@ async function listLedger(context: RequestContext) {
     if (pages > 10) throw new Error("privacy ledger page limit exceeded");
   } while (cursor);
   return entries;
+}
+
+async function listEvidenceDispositionLedger(context: RequestContext, cursor?: string) {
+  const bucket = context.env.MEDIA;
+  if (!bucket) throw new Error("privacy disposition ledger binding is missing");
+  const entries: z.infer<typeof evidenceDispositionLedgerSchema>[] = [];
+  const page = await bucket.list({ prefix: evidenceDispositionPrefix, cursor, limit: 100 });
+  for (const object of page.objects) {
+    const body = await bucket.get(object.key);
+    if (!body) throw new Error("payment evidence disposition marker is missing");
+    const parsed = evidenceDispositionLedgerSchema.safeParse(JSON.parse(await body.text()));
+    if (!parsed.success || object.key !== `${evidenceDispositionPrefix}${parsed.data.targetHash}.json`) {
+      throw new Error("payment evidence disposition ledger integrity check failed");
+    }
+    entries.push(parsed.data);
+  }
+  if (page.truncated && (!page.cursor || page.cursor.length > 2048)) throw new Error("payment evidence disposition page cursor is invalid");
+  return { entries, nextCursor: page.truncated ? page.cursor! : null };
+}
+
+async function reconcilePaymentEvidenceDispositions(context: RequestContext, actor: Actor, cursor?: string) {
+  const { entries, nextCursor: pageCursor } = await listEvidenceDispositionLedger(context, cursor);
+  if (!entries.length) return { applied: 0, remaining: 0, complete: pageCursor === null, scannedRecords: 0, nextCursor: pageCursor };
+  const db = context.env.DB!;
+  const privateMedia = context.env.PRIVATE_MEDIA;
+  if (!privateMedia) throw new Error("private payment evidence storage is unavailable");
+  const byHash = new Map(entries.map((entry) => [entry.targetHash, entry]));
+  const matched = new Map<string, {
+    id: string; objectKey: string; revision: number; dispositionStatus: "retained" | "disposing" | "disposed"; activeHold: number;
+  }>();
+  let offset = 0;
+  while (true) {
+    const page = await db.prepare(`SELECT evidence.id, evidence.object_key AS objectKey, evidence.revision,
+        evidence.disposition_status AS dispositionStatus,
+        EXISTS (SELECT 1 FROM payment_evidence_legal_holds hold
+          WHERE hold.evidence_id = evidence.id AND hold.active = 1) AS activeHold
+      FROM bill_payment_evidence evidence WHERE evidence.is_synthetic = 1 ORDER BY evidence.id LIMIT 500 OFFSET ?`)
+      .bind(offset).all<{ id: string; objectKey: string; revision: number; dispositionStatus: "retained" | "disposing" | "disposed"; activeHold: number }>();
+    for (const row of page.results) {
+      if (++offset > 50_000) throw new Error("payment evidence restore reconciliation record bound exceeded");
+      const hash = await hashTarget("payment_evidence", row.id);
+      if (byHash.has(hash)) matched.set(hash, row);
+    }
+    if (page.results.length < 500) break;
+  }
+
+  let applied = 0;
+  let blocked = entries.length - matched.size > 0;
+  for (const entry of entries) {
+    const row = matched.get(entry.targetHash);
+    if (!row || row.activeHold) { blocked = true; break; }
+    if (row.dispositionStatus !== "disposed") {
+      let expectedRevision = row.revision;
+      if (row.dispositionStatus === "retained") {
+        const started = await db.prepare(`UPDATE bill_payment_evidence SET disposition_status = 'disposing',
+            disposition_requested_by = ?, disposition_requested_at = ?, revision = revision + 1
+          WHERE id = ? AND revision = ? AND disposition_status = 'retained' AND is_synthetic = 1
+            AND NOT EXISTS (SELECT 1 FROM payment_evidence_legal_holds WHERE evidence_id = ? AND active = 1)`)
+          .bind(actor.user.id, entry.authorizedAt, row.id, row.revision, row.id).run();
+        if (started.meta.changes !== 1) { blocked = true; break; }
+        expectedRevision += 1;
+      }
+      if (row.dispositionStatus !== "disposing" && row.dispositionStatus !== "retained") { blocked = true; break; }
+      try { await privateMedia.delete(row.objectKey); }
+      catch { blocked = true; break; }
+      const now = new Date().toISOString();
+      const result = await db.batch([
+        db.prepare(`UPDATE bill_payment_evidence SET disposition_status = 'disposed', disposed_by = ?, disposed_at = ?, revision = revision + 1
+          WHERE id = ? AND revision = ? AND disposition_status = 'disposing' AND is_synthetic = 1`)
+          .bind(actor.user.id, now, row.id, expectedRevision),
+        db.prepare(`INSERT INTO audit_events
+          (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+          SELECT ?, ?, 'privacy.payment_evidence.disposition-reconciled', 'payment_evidence', ?, ?, ?, json_object('authorizedAt', ?)
+          WHERE EXISTS (SELECT 1 FROM bill_payment_evidence WHERE id = ? AND disposition_status = 'disposed')`)
+          .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now, entry.authorizedAt, row.id),
+      ]);
+      if (result[0]?.meta.changes !== 1) { blocked = true; break; }
+    } else {
+      try {
+        const restoredObject = await privateMedia.head(row.objectKey);
+        if (restoredObject) await privateMedia.delete(row.objectKey);
+        const auditId = `privacy-payment-evidence-reconciled-${await hashTarget("payment_evidence", `${entry.targetHash}:${entry.authorizedAt}`)}`;
+        await db.prepare(`INSERT OR IGNORE INTO audit_events
+          (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+          SELECT ?, ?, 'privacy.payment_evidence.restore-reconciled', 'payment_evidence', ?, ?, ?, json_object('authorizedAt', ?, 'restoredObjectPresent', ?)
+          WHERE EXISTS (SELECT 1 FROM bill_payment_evidence WHERE id = ? AND disposition_status = 'disposed' AND is_synthetic = 1)`)
+          .bind(auditId, actor.user.id, entry.targetHash, context.get("requestId"), new Date().toISOString(),
+            entry.authorizedAt, Number(Boolean(restoredObject)), row.id).run();
+      }
+      catch { blocked = true; break; }
+    }
+    applied += 1;
+  }
+  const remaining = entries.length - applied;
+  const nextCursor = blocked ? cursor ?? null : pageCursor;
+  return { applied, remaining, complete: remaining === 0 && nextCursor === null, scannedRecords: offset, nextCursor };
 }
 
 async function reconcileRestoredData(context: RequestContext, actor: Actor) {

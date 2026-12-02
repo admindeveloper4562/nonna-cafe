@@ -1,37 +1,37 @@
 # Project status
 
-Document version: 0.2.71
+Document version: 0.2.73
 Updated: 2026-12-02
 
 Application version: 0.1.0 (unreleased)
 Effective specification: 0.2.0 (immutable)
-Engineering target: 0.18.0, not qualified
+Engineering target: 0.19.0 — Engineering Completion and Owner Configuration Readiness; not qualified
 
 ## Integrated checkpoint
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch: develop at 34152edb95838988a45d77daac8d5d8f9160ee48. PRs #1–#40 are merged. Latest app candidate PR #40 head 5e26ae97105ab140336f2c40271e68c4a0f301fe passed exact engineering run 46778241920 and frozen-spec run 46778241833. The merge tree c11d57c182a9ebe80ff105f4872f97baa7e301be matches the qualified candidate tree.
+- Canonical branch: `develop` at `7a00243765971e681bdffb943987ee32f57371a1`. PRs #1–#44 are merged. Draft PR #43 targets `develop` at `12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c`; exact full qualification is pending. PR #44 is integrated; guarded staging run 46808703232 applied migrations 0062–0063.
 - PR #40 added source-backed preparation, delivery and cleaning readiness. It added no migration.
 - Post-merge staging run 46779508896 passed exact provenance and deployed the existing health-only Preview. No migrations were pending. The Preview returned HTTP 200 at /healthz and HTTP 404 at /, /admin/, /staff/, /api/v1/auth and /api/v1/admin. Production is untouched.
 - Existing Preview: https://staging-nonna.admin-developer4562.workers.dev
 
 ## CLOUD-001
 
-Runtime acceptance is verified in this task: the managed environment reports connected/current and restricted/enforced outbound policy; the allowlisted npm registry returned HTTP 200 and unlisted example.org was denied at proxy CONNECT with HTTP 403. GitHub identity and Wrangler authentication succeeded with outputs suppressed. No credential values were printed.
+Runtime acceptance is verified in this task: restricted/enforced outbound policy, allowed registry HTTP 200, harmless unlisted `example.org` denied at proxy CONNECT with HTTP 403, and GitHub/Wrangler authentication successful with output suppressed. No credential value was printed.
 
 Reusable setup/start instructions and the WebKit library workaround remain documented in docs/handover/CODEX_CLOUD.md. CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact published setup/start editor values.
 
 ## Acceptance and qualification
 
-The reconciled registry has 98 tasks: 91 complete, 7 in progress and 0 not started (92.9%). Synthetic acceptance is complete for RMS-01, table operations, kitchen, beverages, fulfillment, billing, payments, private payment evidence, durable disabled LINE outbox, service days and reconciliation. RMSQA-001 remains in progress until the focused cleaning-carrier wait adjustment passes an exact full candidate run without a flaky retry. CFG-001, CFG-002, EMP-003, PRIV-005, QA-005 and CLOUD-001 retain open work or external gates.
+Registry 0.2.73 tracks 101 tasks: 91 complete, 10 in progress and 0 not started (90.1%). The v0.19 candidate adds source-backed readiness, resumable owner setup, an approved payment-QR picker, protected bank/tax/receipt settings, waitlist and staff-entered orders, immutable receipts, year-long monthly reports, weekly settlement reports, event-deposit allocation, email verification, disabled-by-default Resend/LINE adapters and paginated synthetic privacy restore reconciliation. Exact qualification remains pending. Owner decisions are recorded in DEC-004–DEC-007; email verification is not MFA and production identity remains gated.
 
-PR #40 engineering verified 135 unit tests and 75 Playwright cases across Chromium, Firefox and WebKit. The core job reported one cleaning-carrier test flaky after an initial 5-second lookup timeout; it passed on retry. The current branch widens only that assertion to 15 seconds. No local full suite was run.
+PR #40 engineering verified 135 unit tests and 75 Playwright cases across Chromium, Firefox and WebKit. One cleaning-carrier case timed out once and passed on retry; the focused wait adjustment was later integrated through a qualified follow-up. The current v0.19 candidate has not run full engineering qualification. Prior clean-checkout evidence remains preserved and was not repeated.
 
 ## Milestones
 
 | Milestone | Engineering state |
 | --- | --- |
-| 0.10.0 Employees and central configuration | In progress: CFG-001/CFG-002 and privacy/photo policy gaps |
+| 0.10.0 Employees and central configuration | Candidate includes resumable CMS setup, employee lifecycle and synthetic email verification; exact qualification pending |
 | 0.11.0 Tables and dining sessions | Synthetic implementation integrated; not release-qualified |
 | 0.12.0 QR ordering and customer service | Synthetic implementation integrated; not release-qualified |
 | 0.13.0 Kitchen and beverages | Synthetic implementation integrated; not release-qualified |
@@ -39,13 +39,14 @@ PR #40 engineering verified 135 unit tests and 75 Playwright cases across Chromi
 | 0.15.0 Billing and payments | Synthetic implementation integrated; not release-qualified |
 | 0.16.0 LINE and reconciliation | Synthetic implementation integrated; live provider remains disabled |
 | 0.17.0 Integrated RMS | Synthetic integration present; RMSQA-001 remains open |
-| 0.18.0 Final qualification | In progress; not qualified |
+| 0.18.0 Previous RMS target | Candidate work carries forward; not independently qualified |
+| 0.19.0 Engineering completion and owner configuration readiness | In progress; exact candidate qualification pending |
 | 1.0.0 Production release | Not started; explicit owner approval required |
 
 ## External gates
 
-Actual restaurant values and publication, physical iPad acceptance, owner/legal privacy policy, privileged MFA, independent security review, provider-native backup/recovery, and production authorization remain open. Synthetic acceptance does not establish staging app exposure or production qualification.
+Actual restaurant values, employee enrollment, bank/tax setup, physical iPad and printer acceptance, monitored reply-to, live Resend/LINE delivery, owner/legal privacy activation, independent security review, provider-native recovery, brand publication and production authorization remain open. Authenticator-app MFA is deferred by the owner with residual risk recorded. Synthetic acceptance does not establish staging app exposure or production qualification.
 
 ## Next task
 
-RMSQA-001: verify the focused cleaning-carrier wait adjustment on an exact full candidate with no flaky retry. Then continue CFG-001/CFG-002 through the existing revisioned CMS model, leaving unsupplied business values unset. See docs/handover/CURRENT_CHECKPOINT.md.
+Mark the coherent PR #43 candidate ready, qualify its exact head remotely, resolve actual failures, integrate without rewriting history, and verify the existing guarded health-only staging job. See docs/handover/CURRENT_CHECKPOINT.md.

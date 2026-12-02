@@ -10,6 +10,8 @@ import {
   ServiceDayRecoveryResultSchema,
   ServiceDayReconciliationInputSchema,
   ServiceDayReconciliationResultSchema,
+  RmsNotificationServiceDaySummaryPayloadSchema,
+  RmsNotificationServiceDaySummaryResultSchema,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
@@ -41,6 +43,7 @@ serviceDaysApi.get("/staff/service-days/current", async (context) => {
       JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
       LEFT JOIN service_day_recoveries recovery ON recovery.payment_id = payment.id
       WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+        AND payment.private_event_deposit_id IS NULL
       ORDER BY payment.verified_at DESC, payment.id LIMIT 100`)
       .bind(day.id).all<RecoveryPaymentRow>()).results.map((row) => ({
         paymentId: row.paymentId, billReference: row.billReference, method: row.method,
@@ -377,6 +380,68 @@ serviceDaysApi.post("/staff/service-days/:id/reconcile", async (context) => {
   return context.json(ServiceDayReconciliationResultSchema.parse({ record: created, created: true }), 201);
 });
 
+serviceDaysApi.post("/staff/service-days/:id/notification-summary", async (context) => {
+  const access = await authorize(context, true);
+  if (access instanceof Response) return access;
+  if ((access.actor.user.role !== "owner" && access.actor.user.role !== "manager")
+    || !hasCapability(access.actor, "rms:notifications:manage")) {
+    return apiFailure(context, "FORBIDDEN", "Only an authorized owner or manager can queue a settlement summary.", 403);
+  }
+
+  const serviceDayId = context.req.param("id");
+  const eventKey = `service-day-summary:${serviceDayId}`;
+  const existing = await loadServiceDayNotificationSummary(access.db, eventKey);
+  if (existing) {
+    context.header("Cache-Control", "no-store");
+    return context.json(RmsNotificationServiceDaySummaryResultSchema.parse({ ...existing, created: false }));
+  }
+  const day = await access.db.prepare(`SELECT id, business_date AS businessDate, status FROM service_days
+    WHERE id = ? AND is_synthetic = 1 LIMIT 1`).bind(serviceDayId).first<{ id: string; businessDate: string; status: string }>();
+  if (!day) return apiFailure(context, "NOT_FOUND", "The synthetic service day was not found.", 404);
+  if (day.status !== "closed") return apiFailure(context, "CONFLICT", "Close the service day before queuing its summary.", 409);
+  const reconciliations = await getReconciliationStatuses(access.db, serviceDayId);
+  if (reconciliations.some((item) => item.status === "required" || item.status === "stale")) {
+    return apiFailure(context, "CONFLICT", "Refresh reconciliation for the closed service day before queuing its summary.", 409);
+  }
+
+  const id = crypto.randomUUID().replaceAll("-", "");
+  const now = new Date().toISOString();
+  try {
+    const summary = await getServiceDayNotificationSummary(access.db, serviceDayId, day.businessDate);
+    await access.db.batch([
+      access.db.prepare(`INSERT OR IGNORE INTO rms_notification_outbox
+        (id, event_key, event_type, channel, payment_id, evidence_id, bill_id, bill_reference_snapshot,
+         service_day_id, service_day_date_snapshot, payload_json, state, attempt_count, max_attempts,
+         next_attempt_at, last_error_code, created_at, updated_at, revision, is_synthetic)
+        VALUES (?, ?, 'service_day_summary', 'line', NULL, NULL, NULL, NULL, ?, ?, ?, 'pending', 0, 4,
+          NULL, NULL, ?, ?, 1, 1)`)
+        .bind(id, eventKey, serviceDayId, day.businessDate, JSON.stringify(summary), now, now),
+      access.db.prepare(`INSERT OR IGNORE INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'rms.notification.service_day_summary_created', 'service_day_notification', outbox.id, ?, ?,
+          json_object('businessDate', outbox.service_day_date_snapshot,
+            'verifiedPayments', json_extract(outbox.payload_json, '$.verifiedPayments'),
+            'settledRevenueSatang', json_extract(outbox.payload_json, '$.settledRevenueSatang'))
+        FROM rms_notification_outbox outbox WHERE outbox.event_key = ?`)
+        .bind(`service-day-summary-${serviceDayId}`, access.actor.user.id, context.get("requestId"), now, eventKey),
+    ]);
+  } catch {
+    const raced = await loadServiceDayNotificationSummary(access.db, eventKey);
+    if (raced) return context.json(RmsNotificationServiceDaySummaryResultSchema.parse({ ...raced, created: false }));
+    return apiFailure(context, "CONFLICT", "The service-day summary could not be queued; verify that the closed day remains reconciled.", 409);
+  }
+
+  const created = await loadServiceDayNotificationSummary(access.db, eventKey, id);
+  if (created) {
+    context.header("Cache-Control", "no-store");
+    return context.json(RmsNotificationServiceDaySummaryResultSchema.parse({ ...created, created: true }), 201);
+  }
+  const persisted = await loadServiceDayNotificationSummary(access.db, eventKey);
+  if (!persisted) return apiFailure(context, "CONFLICT", "The service day changed before its summary could be persisted.", 409);
+  context.header("Cache-Control", "no-store");
+  return context.json(RmsNotificationServiceDaySummaryResultSchema.parse({ ...persisted, created: false }));
+});
+
 serviceDaysApi.post("/staff/service-days/open", async (context) => {
   const access = await authorize(context, true);
   if (access instanceof Response) return access;
@@ -505,7 +570,10 @@ async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: 
         JOIN bill_payments payment ON payment.id = attribution.entity_id
         JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
         WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
-          AND payment.status = 'verified' AND payment.method = ?)
+          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL)
+      + (SELECT COUNT(*) FROM private_event_deposits deposit
+        WHERE deposit.received_service_day_id = ? AND deposit.method = ?
+          AND deposit.status IN ('verified_held', 'owner_review', 'applied'))
       + (SELECT COUNT(*) FROM service_day_refund_attributions refund
         WHERE refund.service_day_id = ? AND refund.method = ?) AS paymentCount,
       COALESCE((SELECT SUM(payment.received_amount_satang - payment.change_satang)
@@ -513,14 +581,82 @@ async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: 
         JOIN bill_payments payment ON payment.id = attribution.entity_id
         JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
         WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
-          AND payment.status = 'verified' AND payment.method = ?), 0)
+          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL), 0)
+      + COALESCE((SELECT SUM(deposit.received_amount_satang - deposit.change_satang)
+        FROM private_event_deposits deposit WHERE deposit.received_service_day_id = ? AND deposit.method = ?
+          AND deposit.status IN ('verified_held', 'owner_review', 'applied')), 0)
       - COALESCE((SELECT SUM(refund.amount_satang) FROM service_day_refund_attributions refund
         WHERE refund.service_day_id = ? AND refund.method = ?), 0) AS expectedSatang`)
-    .bind(serviceDayId, method, serviceDayId, method, serviceDayId, method, serviceDayId, method).first<PaymentSnapshotRow>();
+    .bind(serviceDayId, method, serviceDayId, method, serviceDayId, method,
+      serviceDayId, method, serviceDayId, method, serviceDayId, method).first<PaymentSnapshotRow>();
   return {
     paymentCount: Number(snapshot?.paymentCount ?? 0),
     expectedSatang: Number(snapshot?.expectedSatang ?? 0),
   };
+}
+
+async function getServiceDayNotificationSummary(db: D1Database, serviceDayId: string, businessDate: string) {
+  const [payments, refunds, recoveries] = await Promise.all([
+    db.prepare(`SELECT COUNT(DISTINCT payment.id) AS verifiedPayments,
+        COALESCE(SUM(allocation.amount_satang), 0) AS settledRevenueSatang,
+        COALESCE(SUM(CASE WHEN payment.method = 'cash' THEN payment.received_amount_satang ELSE 0 END), 0) AS cashReceivedSatang,
+        COALESCE(SUM(CASE WHEN payment.method = 'cash' THEN payment.change_satang ELSE 0 END), 0) AS cashChangeSatang,
+        COALESCE(SUM(CASE WHEN payment.method = 'cash' THEN allocation.amount_satang ELSE 0 END), 0) AS cashSettledSatang,
+        COALESCE(SUM(CASE WHEN payment.method = 'bank_transfer' THEN allocation.amount_satang ELSE 0 END), 0) AS bankTransferSettledSatang,
+        COALESCE(SUM(allocation.tip_satang), 0) AS tipSatang
+      FROM service_day_attributions attribution
+      JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.status = 'verified'
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+      JOIN (SELECT payment_id, SUM(amount_satang) AS amount_satang, SUM(tip_satang) AS tip_satang
+        FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
+      WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'`)
+      .bind(serviceDayId).first<SettlementSummaryPaymentRow>(),
+    db.prepare(`SELECT COALESCE(SUM(refund.amount_satang), 0) AS refundSatang,
+        COALESCE(SUM(refund.tip_satang), 0) AS refundedTipSatang
+      FROM service_day_refund_attributions attribution
+      JOIN bill_refunds refund ON refund.id = attribution.refund_id
+      JOIN bills bill ON bill.id = refund.bill_id AND bill.is_synthetic = 1
+      WHERE attribution.service_day_id = ?`).bind(serviceDayId).first<SettlementSummaryRefundRow>(),
+    db.prepare(`SELECT COUNT(DISTINCT payment_id) AS recoveredPayments FROM service_day_recoveries WHERE service_day_id = ?`)
+      .bind(serviceDayId).first<CountRow>(),
+  ]);
+  return RmsNotificationServiceDaySummaryPayloadSchema.parse({
+    businessDate,
+    verifiedPayments: summaryInteger(payments?.verifiedPayments),
+    settledRevenueSatang: summaryInteger(payments?.settledRevenueSatang),
+    cashReceivedSatang: summaryInteger(payments?.cashReceivedSatang),
+    cashChangeSatang: summaryInteger(payments?.cashChangeSatang),
+    cashSettledSatang: summaryInteger(payments?.cashSettledSatang),
+    bankTransferSettledSatang: summaryInteger(payments?.bankTransferSettledSatang),
+    tipSatang: summaryInteger(payments?.tipSatang),
+    refundSatang: summaryInteger(refunds?.refundSatang),
+    refundedTipSatang: summaryInteger(refunds?.refundedTipSatang),
+    recoveredPayments: summaryInteger(recoveries?.count),
+  });
+}
+
+async function loadServiceDayNotificationSummary(db: D1Database, eventKey: string, id?: string) {
+  const row = id
+    ? await db.prepare(`SELECT id, service_day_id AS serviceDayId, service_day_date_snapshot AS businessDate,
+        state, revision, payload_json AS payloadJson FROM rms_notification_outbox WHERE id = ? AND event_key = ? LIMIT 1`)
+      .bind(id, eventKey).first<ServiceDayNotificationRow>()
+    : await db.prepare(`SELECT id, service_day_id AS serviceDayId, service_day_date_snapshot AS businessDate,
+        state, revision, payload_json AS payloadJson FROM rms_notification_outbox WHERE event_key = ? LIMIT 1`)
+      .bind(eventKey).first<ServiceDayNotificationRow>();
+  if (!row) return null;
+  let payload: unknown;
+  try { payload = JSON.parse(row.payloadJson); }
+  catch { return null; }
+  const summary = RmsNotificationServiceDaySummaryPayloadSchema.safeParse(payload);
+  if (!summary.success) return null;
+  return { id: row.id, serviceDayId: row.serviceDayId, businessDate: row.businessDate,
+    state: row.state, revision: row.revision, summary: summary.data };
+}
+
+function summaryInteger(value: number | string | null | undefined) {
+  const result = value == null ? 0 : Number(value);
+  if (!Number.isSafeInteger(result) || result < 0) throw new Error("Service-day summary total exceeds the safe integer range.");
+  return result;
 }
 
 function emptyReconciliationStatuses() {
@@ -834,6 +970,15 @@ type ServiceDayRow = {
 type CountRow = { count: number };
 type RevisionRow = { revision: number };
 type PaymentSnapshotRow = { paymentCount: number; expectedSatang: number };
+type SettlementSummaryPaymentRow = {
+  verifiedPayments: number | string; settledRevenueSatang: number | string; cashReceivedSatang: number | string;
+  cashChangeSatang: number | string; cashSettledSatang: number | string;
+  bankTransferSettledSatang: number | string; tipSatang: number | string;
+};
+type SettlementSummaryRefundRow = { refundSatang: number | string; refundedTipSatang: number | string };
+type ServiceDayNotificationRow = {
+  id: string; serviceDayId: string; businessDate: string; state: string; revision: number; payloadJson: string;
+};
 type ReconciliationRow = {
   id: string; serviceDayId: string; method: "cash" | "bank_transfer"; revision: number;
   expectedPaymentCount: number; expectedSatang: number; countedSatang: number;

@@ -4,8 +4,11 @@ import {
   AdminSystemHealthSchema,
   NotificationProcessResultSchema,
   NotificationQueueSchema,
+  ReservationEmailSubmissionResultSchema,
   RmsNotificationQueueSchema,
   RmsNotificationProcessResultSchema,
+  RmsNotificationDeliveryInputSchema,
+  RmsNotificationDeliveryResultSchema,
 } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
@@ -59,6 +62,12 @@ export async function retrySyntheticNotification(id: string, expectedAttempts: n
   });
 }
 
+export async function sendReservationEmail(id: string, csrf: string) {
+  return request(`/api/v1/admin/notifications/${encodeURIComponent(id)}/send-email`, ReservationEmailSubmissionResultSchema, {
+    method: "POST", headers: { "X-CSRF-Token": csrf },
+  });
+}
+
 export async function getRmsNotificationQueue() {
   return request("/api/v1/admin/rms-notifications", RmsNotificationQueueSchema);
 }
@@ -74,6 +83,14 @@ export async function processRmsNotification(
     method: "POST",
     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": idempotencyKey },
     body: JSON.stringify({ expectedRevision, syntheticOutcome }),
+  });
+}
+
+export async function deliverRmsNotification(id: string, expectedRevision: number, csrf: string, idempotencyKey: string) {
+  return request(`/api/v1/admin/rms-notifications/${encodeURIComponent(id)}/deliver`, RmsNotificationDeliveryResultSchema, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(RmsNotificationDeliveryInputSchema.parse({ expectedRevision })),
   });
 }
 

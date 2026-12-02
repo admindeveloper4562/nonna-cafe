@@ -93,8 +93,15 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const sessions = await call(api, origin, "/api/v1/staff/dining-sessions", 200);
   const walkIn = (sessions.sessions as Array<{ id: string; partySize: number }>).find((item) => item.id === session.id);
   expect(walkIn?.partySize).toBe(3); // Headcount only; the session contract contains no customer identity fields.
+  const staffOrder = await call(api, origin, `/api/v1/staff/dining-sessions/${String(session.id)}/orders`, 201, "POST", {
+    locale: "th-TH", items: [{ itemId: "item-sample-coffee", quantity: 1 }],
+  }, String(manager.csrfToken), crypto.randomUUID());
+  expect(staffOrder.totalSatang).toBe(coffee!.priceSatang);
 
   await call(api, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 200, "POST");
+  const customerBeforeOrder = await call(api, origin, "/api/v1/public/dining/current", 200);
+  expect((customerBeforeOrder.orders as Array<{ orderId: string }>).some((item) => item.orderId === staffOrder.id)).toBe(false);
+  expect(customerBeforeOrder.totalSatang).toBe(0);
   const order = await call(api, origin, "/api/v1/public/orders", 201, "POST", {
     locale: "th-TH", items: [{ itemId: "item-sample-thai-dish", quantity: 1 }, { itemId: "item-sample-coffee", quantity: 1 }],
   }, undefined, crypto.randomUUID());
@@ -103,6 +110,8 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   await call(secondGuest.request, origin, `/api/v1/public/tables/${table!.qrLocator}/resolve`, 200, "POST");
   const shared = await call(secondGuest.request, origin, "/api/v1/public/dining/current", 200);
   expect((shared.orders as Array<{ orderId: string }>).some((item) => item.orderId === order.id)).toBe(true);
+  expect((shared.orders as Array<{ orderId: string }>).some((item) => item.orderId === staffOrder.id)).toBe(false);
+  expect(shared.totalSatang).toBe(order.totalSatang);
 
   await page.goto(`/order/${table!.qrLocator}`);
   await expect(page.getByRole("heading", { name: `โต๊ะ ${table!.displayId}` })).toBeVisible();
@@ -198,6 +207,15 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const beverageQueue = await call(api, origin, "/api/v1/staff/beverages/orders", 200);
   const beverage = (beverageQueue.items as Array<{ id: string; orderId: string; revision: number }>).find((item) => item.orderId === order.id);
   expect(beverage).toBeTruthy();
+  const staffBeverage = (beverageQueue.items as Array<{ id: string; orderId: string; revision: number }>)
+    .find((item) => item.orderId === staffOrder.id);
+  expect(staffBeverage).toBeTruthy();
+  let staffBeverageRevision = staffBeverage!.revision;
+  for (const action of ["accept", "start", "ready", "delivered"] as const) {
+    const updated = await call(api, origin, `/api/v1/staff/beverages/items/${staffBeverage!.id}/transition`, 200, "POST",
+      { expectedRevision: staffBeverageRevision, action }, String(receptionist.csrfToken));
+    staffBeverageRevision = Number(updated.revision);
+  }
   let beverageRevision = beverage!.revision;
   for (const action of ["accept", "start", "ready", "delivered"] as const) {
     const updated = await call(api, origin, `/api/v1/staff/beverages/items/${beverage!.id}/transition`, 200, "POST",
@@ -244,17 +262,45 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
 
   const billId = String(bill.billId);
   const beforePayment = await call(api, origin, `/api/v1/staff/billing/${billId}`, 200);
-  const billDetail = beforePayment.bill as { totalSatang: number };
+  const billDetail = beforePayment.bill as { subtotalSatang: number; discountSatang: number; totalSatang: number };
+  const billLines = beforePayment.lines as Array<{ totalSatang: number }>;
+  expect(billLines.reduce((sum, line) => sum + line.totalSatang, 0)).toBe(billDetail.subtotalSatang);
+  expect(billDetail.subtotalSatang - billDetail.discountSatang).toBe(billDetail.totalSatang);
+  await call(secondGuest.request, origin, `/api/v1/staff/billing/${billId}`, 401);
+  const staffBillLine = (beforePayment.lines as Array<{ id: string; totalSatang: number }>).find((line) => line.id === staffBeverage!.id);
+  expect(staffBillLine?.totalSatang).toBe(coffee!.priceSatang);
   const payment = await call(api, origin, `/api/v1/staff/billing/${billId}/payments`, 201, "POST", {
     method: "cash", claimedAmountSatang: billDetail.totalSatang, transactionReference: null,
   }, String(receptionist.csrfToken), crypto.randomUUID());
   const portions = beforePayment.portions as Array<{ id: string; amountSatang: number }>;
   expect(portions).toHaveLength(1);
   const managerVerifier = await login("dev-manager");
-  await call(api, origin, `/api/v1/staff/payments/${String(payment.paymentId)}/verify`, 200, "POST", {
+  const verification = await call(api, origin, `/api/v1/staff/payments/${String(payment.paymentId)}/verify`, 200, "POST", {
     expectedRevision: 1, portionId: portions[0]!.id, amountSatang: portions[0]!.amountSatang,
     tipSatang: 0, receivedAmountSatang: portions[0]!.amountSatang,
   }, String(managerVerifier.csrfToken));
+  const receipt = await call(api, origin, `/api/v1/staff/payments/${String(payment.paymentId)}/receipt`, 200);
+  const receiptSnapshot = receipt.snapshot as {
+    schemaVersion: number; documentType: string; isTaxDocument: boolean; timezone: string;
+    bill: { reference: string; currency: string; subtotalSatang: number; discountSatang: number; totalSatang: number };
+    lines: Array<{ name: string; quantity: number; unitPriceSatang: number; totalSatang: number }>;
+    payment: { method: string; billAmountSatang: number; tipSatang: number; receivedAmountSatang: number; changeSatang: number };
+  };
+  await call(secondGuest.request, origin, `/api/v1/staff/payments/${String(payment.paymentId)}/receipt`, 401);
+  expect(receipt.receiptReference).toMatch(/^REC-[0-9]{8}-[0-9]{4}$/);
+  expect(verification.receiptReference).toBe(receipt.receiptReference);
+  expect(receiptSnapshot).toMatchObject({
+    schemaVersion: 1, documentType: "ordinary_receipt", isTaxDocument: false, timezone: "Asia/Bangkok",
+    bill: { reference: bill.reference, currency: "THB", totalSatang: billDetail.totalSatang },
+    payment: { method: "cash", billAmountSatang: portions[0]!.amountSatang, tipSatang: 0,
+      receivedAmountSatang: portions[0]!.amountSatang, changeSatang: 0 },
+  });
+  expect(receiptSnapshot.lines.reduce((sum, line) => sum + line.totalSatang, 0))
+    .toBe(receiptSnapshot.bill.subtotalSatang);
+  expect(receiptSnapshot.bill.subtotalSatang - receiptSnapshot.bill.discountSatang)
+    .toBe(receiptSnapshot.bill.totalSatang);
+  expect(receiptSnapshot.payment.billAmountSatang + receiptSnapshot.payment.changeSatang)
+    .toBe(receiptSnapshot.payment.receivedAmountSatang);
   const settled = await call(api, origin, `/api/v1/staff/billing/${billId}`, 200);
   expect((settled.bill as { status: string }).status).toBe("settled");
   expect(await readTableStatus()).toBe("paid");
@@ -307,9 +353,36 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const finalTable = (finalLayout.zones as Array<{ tables: Array<{ id: string; status: string }> }>).flatMap((item) => item.tables).find((item) => item.id === table!.id);
   expect(finalTable?.status).toBe("available");
   const finalDay = await call(api, origin, "/api/v1/staff/service-days/current", 200);
-  const openDay = finalDay.serviceDay as { id: string; status: string; revision: number };
+  const openDay = finalDay.serviceDay as { id: string; status: string; revision: number; openedAt: string };
   expect(openDay).toMatchObject({ id: serviceDayId, status: "open" });
-  const cashReconciliation = (finalDay.reconciliations as Array<{
+  const verifiedRecoveryPayment = (finalDay.recoveryPayments as Array<{
+    paymentId: string; verifiedAt: string; recovery: Json | null;
+  }>).find((item) => item.paymentId === String(payment.paymentId));
+  expect(verifiedRecoveryPayment).toBeTruthy();
+  const paperReference = `RD-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  const recoveryKey = `restaurant-day-recovery-${crypto.randomUUID()}`;
+  const originalOccurredAt = new Date((Date.parse(openDay.openedAt) + Date.parse(verifiedRecoveryPayment!.verifiedAt)) / 2).toISOString();
+  const recovered = await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/recoveries`, 201, "POST", {
+    paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  }, String(managerAtClose.csrfToken), recoveryKey);
+  expect(recovered.created).toBe(true);
+  expect(recovered.record).toMatchObject({
+    serviceDayId, paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  });
+  const recoveryReplay = await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/recoveries`, 200, "POST", {
+    paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  }, String(managerAtClose.csrfToken), recoveryKey);
+  expect(recoveryReplay.created).toBe(false);
+  await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/recoveries`, 409, "POST", {
+    paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  }, String(managerAtClose.csrfToken), `duplicate-recovery-${crypto.randomUUID()}`);
+  const recoveredDay = await call(api, origin, "/api/v1/staff/service-days/current", 200);
+  const recordedRecovery = (recoveredDay.recoveryPayments as Array<{
+    paymentId: string; receivedSatang: number; recovery: Json | null;
+  }>).find((item) => item.paymentId === String(payment.paymentId));
+  expect(recordedRecovery?.recovery).toMatchObject({ paperReference, originalOccurredAt });
+  expect(recordedRecovery?.receivedSatang).toBe(billDetail.totalSatang);
+  const cashReconciliation = (recoveredDay.reconciliations as Array<{
     method: string; expectedPaymentCount: number; expectedSatang: number; status: string;
   }>).find((item) => item.method === "cash");
   expect(cashReconciliation).toMatchObject({
@@ -320,6 +393,7 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
     expectedSatang: cashReconciliation!.expectedSatang, countedSatang: billDetail.totalSatang, varianceReason: "",
   }, String(managerAtClose.csrfToken), crypto.randomUUID());
   expect(reconciliation.created).toBe(true);
+  expect(await call(api, origin, `/api/v1/staff/payments/${String(payment.paymentId)}/receipt`, 200)).toEqual(receipt);
   const closedDay = await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/close`, 200, "POST", {
     expectedRevision: openDay.revision,
   }, String(managerAtClose.csrfToken));

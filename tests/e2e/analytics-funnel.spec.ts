@@ -10,9 +10,11 @@ test("analytics keeps engagement, reservation cohort and redemptions separate on
   await page.getByRole("button", { name: /Synthetic Marketing/ }).click();
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Analytics" }).click();
+  const dashboard = page.locator(".analytics-dashboard");
   await expect(page.getByRole("heading", { name: "เส้นทางจากเนื้อหาสู่การมาเยือน" })).toBeVisible();
-  await page.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
-  await page.getByLabel("ถึงวันที่").fill("2026-11-27");
+  const analyticsRange = dashboard.locator("form.analytics-range");
+  await analyticsRange.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
+  await analyticsRange.getByLabel("ถึงวันที่").fill("2026-11-27");
   await page.getByRole("button", { name: "แสดงข้อมูล" }).click();
   await expect(page.getByRole("heading", { name: "เทียบช่วงก่อนหน้าที่มีจำนวนวันเท่ากัน" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "แนวโน้มรายวัน" })).toBeVisible();
@@ -65,8 +67,10 @@ test("authorized manager can calculate separate conservative, base and optimisti
   await page.goto("/admin/");
   await page.getByRole("button", { name: /Synthetic Manager/ }).click();
   await page.getByRole("button", { name: "Analytics" }).click();
-  await page.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
-  await page.getByLabel("ถึงวันที่").fill("2026-11-27");
+  const dashboard = page.locator(".analytics-dashboard");
+  const analyticsRange = dashboard.locator("form.analytics-range");
+  await analyticsRange.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
+  await analyticsRange.getByLabel("ถึงวันที่").fill("2026-11-27");
   await page.getByRole("button", { name: "แสดงข้อมูล" }).click();
   await expect(page.getByRole("heading", { name: "จำลองผลลัพธ์ทางการเงิน" })).toBeVisible();
   await page.getByLabel("ลูกค้าเฉลี่ยต่อวัน").fill("10");
@@ -107,4 +111,6 @@ test("authorized manager can calculate separate conservative, base and optimisti
   await page.getByLabel("ประเภทรายงาน").selectOption("campaign");
   await page.getByRole("button", { name: "สร้างรายงาน" }).click();
   await expect(page.getByRole("table", { name: /campaign · \d+ แถว/ })).toBeVisible();
+  await page.getByRole("button", { name: "ดูรายงานชำระเงินสัปดาห์ล่าสุดที่เตรียมไว้" }).click();
+  await expect(page.getByRole("alert")).toHaveText("ยังไม่มีรายงานชำระเงินรายสัปดาห์ที่เตรียมไว้");
 });

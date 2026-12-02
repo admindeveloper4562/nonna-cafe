@@ -65,9 +65,14 @@ export const NotificationProcessResultSchema = z.object({ processed: z.number().
 export const NotificationRetryInputSchema = z.object({ expectedAttempts: z.number().int().min(1).max(4) }).strict();
 
 export const NotificationQueueSchema = z.object({
-  totals: z.object({ pending: z.number().int().nonnegative(), retry: z.number().int().nonnegative(), sending: z.number().int().nonnegative(), failed: z.number().int().nonnegative(), delivered: z.number().int().nonnegative() }),
-  items: z.array(z.object({ id: z.string().uuid(), reference: z.string(), eventType: z.string(), state: z.enum(["pending", "sending", "retry", "failed", "delivered"]), attempts: z.number().int().nonnegative(), errorCode: z.string().nullable(), updatedAt: z.string().datetime() })),
+  totals: z.object({ pending: z.number().int().nonnegative(), retry: z.number().int().nonnegative(), sending: z.number().int().nonnegative(), failed: z.number().int().nonnegative(), delivered: z.number().int().nonnegative(), emailPending: z.number().int().nonnegative(), emailRetry: z.number().int().nonnegative(), providerAccepted: z.number().int().nonnegative() }),
+  items: z.array(z.object({ id: z.string().uuid(), reference: z.string(), eventType: z.string(), channel: z.enum(["synthetic", "email"]), state: z.enum(["pending", "sending", "retry", "failed", "delivered", "accepted"]), attempts: z.number().int().nonnegative(), errorCode: z.string().nullable(), updatedAt: z.string().datetime(), nextAttemptAt: z.string().datetime().nullable(), leaseUntil: z.string().datetime().nullable(), providerRequestId: z.string().nullable() })),
+  emailDeliveryEnabled: z.boolean(),
   synthetic: z.literal(true),
+});
+
+export const ReservationEmailSubmissionResultSchema = z.object({
+  id: z.string().uuid(), state: z.literal("accepted"), providerRequestId: z.string().nullable(), providerAccepted: z.literal(true),
 });
 
 export type FeedbackSubmission = z.infer<typeof FeedbackSubmissionSchema>;

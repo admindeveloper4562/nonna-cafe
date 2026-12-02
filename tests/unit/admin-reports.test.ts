@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { AdminReportSchema } from "../../packages/contracts/src";
+import { AdminReportQuerySchema, AdminReportSchema } from "../../packages/contracts/src";
+import { prepareWeeklySettlementSnapshot, weeklySettlementCron } from "../../src/modules/weekly-settlement-snapshots";
 import worker from "../../src/worker";
 
 type Rows = {
@@ -8,6 +11,13 @@ type Rows = {
   feedback?: Record<string, string | number | null>[];
   financials?: Record<string, string | number | null>[];
   campaigns?: Record<string, string | number | null>[];
+  serviceDays?: Record<string, string | number | null>[];
+  settlements?: Record<string, string | number | null>[];
+  deposits?: Record<string, string | number | null>[];
+  refunds?: Record<string, string | number | null>[];
+  discounts?: Record<string, string | number | null>[];
+  orderChanges?: Record<string, string | number | null>[];
+  recoveries?: Record<string, string | number | null>[];
 };
 
 function setup(role: string, rows: Rows = {}) {
@@ -24,6 +34,13 @@ function setup(role: string, rows: Rows = {}) {
               : [{ capability: "analytics:read" }, ...(role === "owner" || role === "manager" ? [{ capability: "metrics:read" }] : []),
                 ...(role === "owner" || role === "manager" || role === "marketing" ? [{ capability: "feedback:aggregate" }] : [])] };
             queries.push(sql);
+            if (sql.includes("FROM service_days WHERE business_date")) return { results: rows.serviceDays ?? [] };
+            if (sql.includes("FROM service_day_attributions attribution")) return { results: rows.settlements ?? [] };
+            if (sql.includes("FROM private_event_deposits deposit")) return { results: rows.deposits ?? [] };
+            if (sql.includes("bill_refunds refund")) return { results: rows.refunds ?? [] };
+            if (sql.includes("FROM bill_adjustments adjustment")) return { results: rows.discounts ?? [] };
+            if (sql.includes("FROM order_change_history change")) return { results: rows.orderChanges ?? [] };
+            if (sql.includes("FROM service_day_recoveries recovery")) return { results: rows.recoveries ?? [] };
             if (sql.includes("WITH evidence AS")) return { results: rows.campaigns ?? [] };
             if (sql.includes("FROM analytics_events")) return { results: rows.events ?? [] };
             if (sql.includes("FROM reservation_requests")) return { results: rows.reservations ?? [] };
@@ -49,6 +66,25 @@ async function request(role: string, params: string, rows: Rows = {}) {
 }
 
 describe("bounded administration reports", () => {
+  it("allows a bounded year for aggregate reports while retaining the daily range limit", () => {
+    const year = { from: "2024-01-01", to: "2024-12-31" };
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "monthly" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "weekly" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "settlement" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ ...year, type: "daily" }).success).toBe(false);
+    expect(AdminReportQuerySchema.safeParse({ from: "2024-01-01", to: "2025-01-01", type: "monthly" }).success).toBe(false);
+  });
+
+  it("builds month buckets for a leap-year report from the existing daily sources", async () => {
+    const { response } = await request("manager", "from=2024-01-01&to=2024-12-31&type=monthly&basis=synthetic");
+    expect(response.status).toBe(200);
+    const report = AdminReportSchema.parse(await response.json());
+    expect(report.rows).toHaveLength(12);
+    expect(report.rows[0]).toMatchObject({ period: "2024-01", expectedDays: 31, basis: "synthetic" });
+    expect(report.rows[1]).toMatchObject({ period: "2024-02", expectedDays: 29, basis: "synthetic" });
+    expect(report.rows.at(-1)).toMatchObject({ period: "2024-12", expectedDays: 31, basis: "synthetic" });
+  });
+
   it("aggregates daily records with completeness and approved financial provenance", async () => {
     const { response } = await request("manager", "from=2026-11-26&to=2026-11-27&type=daily&basis=synthetic", {
       events: [{ day: "2026-11-26", synthetic: 1, eventRecords: 3, pageViews: 2, menuViews: 1 }],
@@ -92,6 +128,183 @@ describe("bounded administration reports", () => {
     const month = AdminReportSchema.parse(await monthly.response.json());
     expect(month.rows).toHaveLength(1);
     expect(month.rows[0]).toMatchObject({ period: "2026-11", expectedDays: 2, eventRecords: 5, pageViews: 3 });
+  });
+
+  it("reports weekly settlement from verified allocations without counting recovery twice", async () => {
+    const { response, queries } = await request("manager", "from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic", {
+      serviceDays: [{ day: "2026-11-26" }, { day: "2026-11-27" }],
+      settlements: [{ day: "2026-11-26", verifiedPayments: 2, cashReceivedSatang: 50000, cashChangeSatang: 10000,
+        settledRevenueSatang: 40000, depositSettledSatang: 10000, cashSettledSatang: 30000,
+        bankTransferSettledSatang: 10000, tipSatang: 2000 }],
+      deposits: [{ day: "2026-11-26", cashReceivedSatang: 5000, cashChangeSatang: 500, depositHeldSatang: 8000 }],
+      refunds: [{ day: "2026-11-27", refundSatang: 1000, refundedTipSatang: 100 }],
+      discounts: [{ day: "2026-11-26", discountSatang: 500 }],
+      orderChanges: [{ day: "2026-11-27", cancelledOrders: 1, replacedOrders: 1 }],
+      recoveries: [{ day: "2026-11-26", recoveredPayments: 1 }],
+    });
+    expect(response.status).toBe(200);
+    const report = AdminReportSchema.parse(await response.json());
+    expect(report.period.granularity).toBe("weekly");
+    expect(report.rows).toHaveLength(1);
+    expect(report.rows[0]).toMatchObject({ basis: "synthetic", period: "2026-11-26..2026-11-27",
+      settledRevenueSatang: 40000, cashReceivedSatang: 55000, cashChangeSatang: 10500, cashSettledSatang: 30000,
+      bankTransferSettledSatang: 10000, tipSatang: 2000, refundSatang: 1000, refundedTipSatang: 100,
+      discountSatang: 500, depositSettledSatang: 10000, depositHeldSatang: 8000, verifiedPayments: 2, cancelledOrders: 1,
+      replacedOrders: 1, recoveredPayments: 1 });
+    expect(report.definitions.join(" ")).toContain("Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ");
+    expect(queries.some((sql) => sql.includes("payment.status = 'verified'") && sql.includes("bill_payment_allocations"))).toBe(true);
+    expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
+      && sql.includes("day.business_date >= ?") && sql.includes("day.business_date <= ?"))).toBe(true);
+    expect(queries.some((sql) => sql.includes("private_event_deposit_id IS NULL"))).toBe(true);
+  });
+
+  it("labels synthetic-only settlement and describes applied versus held deposits in CSV", async () => {
+    const rows = {
+      serviceDays: [{ day: "2026-11-26" }],
+      settlements: [{ day: "2026-11-26", verifiedPayments: 1, cashReceivedSatang: 0, cashChangeSatang: 0,
+        settledRevenueSatang: 40000, depositSettledSatang: 10000, cashSettledSatang: 30000,
+        bankTransferSettledSatang: 10000, tipSatang: 0 }],
+      deposits: [{ day: "2026-11-26", cashReceivedSatang: 5000, cashChangeSatang: 0, depositHeldSatang: 8000 }],
+    };
+    const { response } = await request("manager", "from=2026-11-26&to=2026-11-26&type=settlement&basis=both", rows);
+    expect(response.status).toBe(200);
+    const report = AdminReportSchema.parse(await response.json());
+    expect(report.basis).toBe("synthetic");
+    expect(report.rows[0]).toMatchObject({ basis: "synthetic", depositSettledSatang: 10000, depositHeldSatang: 8000 });
+    expect(report.definitions.join(" ")).toContain("Applied event deposits are included in settled revenue and shown as a subset");
+    expect(report.definitions.join(" ")).toContain("Held or owner-review deposits are not revenue until applied");
+
+    const { response: csvResponse } = await request("manager",
+      "from=2026-11-26&to=2026-11-26&type=settlement&basis=both&format=csv", rows);
+    const csv = await csvResponse.text();
+    expect(csv).toContain('"Source basis","synthetic"');
+    expect(csv).toContain("event_deposit_credit_applied_subset_of_settled_revenue_satang");
+    expect(csv).toContain("verified_event_deposit_held_unapplied_at_receipt_service_day_satang");
+    expect(csv).not.toContain("verified_event_deposit_satang_unavailable");
+  });
+
+  it("excludes actual service-day rows from every synthetic settlement source", async () => {
+    const sqlite = new DatabaseSync(":memory:");
+    const now = new Date().toISOString();
+    const token = "synthetic-session";
+    const queries: string[] = [];
+    sqlite.exec(`
+      CREATE TABLE users (id TEXT, email TEXT, display_name TEXT, role TEXT, status TEXT, auth_provider TEXT);
+      CREATE TABLE sessions (id TEXT, user_id TEXT, token_hash TEXT, csrf_token TEXT, issued_at TEXT,
+        expires_at TEXT, last_seen_at TEXT, revoked_at TEXT, auth_method TEXT);
+      CREATE TABLE employee_records (id TEXT, user_id TEXT, employment_status TEXT, classification TEXT);
+      CREATE TABLE employee_auth_credentials (employee_record_id TEXT, activated_at TEXT, pin_hash TEXT);
+      CREATE TABLE role_permissions (role TEXT, capability TEXT);
+      CREATE TABLE service_days (id TEXT, business_date TEXT, is_synthetic INTEGER);
+      CREATE TABLE service_day_attributions (id TEXT, service_day_id TEXT, event_type TEXT, entity_id TEXT, is_synthetic INTEGER);
+      CREATE TABLE bills (id TEXT, is_synthetic INTEGER);
+      CREATE TABLE bill_payments (id TEXT, bill_id TEXT, method TEXT, status TEXT, received_amount_satang INTEGER,
+        change_satang INTEGER, private_event_deposit_id TEXT);
+      CREATE TABLE bill_payment_allocations (payment_id TEXT, amount_satang INTEGER, tip_satang INTEGER);
+      CREATE TABLE private_event_deposits (id TEXT, is_synthetic INTEGER, received_service_day_id TEXT, method TEXT,
+        received_amount_satang INTEGER, change_satang INTEGER, amount_satang INTEGER, status TEXT);
+      CREATE TABLE service_day_refund_attributions (refund_id TEXT, service_day_id TEXT, method TEXT, amount_satang INTEGER, occurred_at TEXT);
+      CREATE TABLE bill_refunds (id TEXT, bill_id TEXT, amount_satang INTEGER, tip_satang INTEGER);
+      CREATE TABLE bill_adjustments (bill_id TEXT, amount_satang INTEGER, created_at TEXT);
+      CREATE TABLE orders (id TEXT, is_synthetic INTEGER);
+      CREATE TABLE order_change_history (source_order_id TEXT, action TEXT, created_at TEXT);
+      CREATE TABLE service_day_recoveries (service_day_id TEXT, payment_id TEXT);
+      CREATE TABLE weekly_settlement_report_snapshots (week_start_date TEXT PRIMARY KEY, week_end_date TEXT,
+        prepared_at TEXT, scheduled_time TEXT, cron_expression TEXT, report_json TEXT);
+    `);
+    const statement = sqlite.prepare.bind(sqlite);
+    statement("INSERT INTO users VALUES ('manager','manager@example.test','Manager','manager','active','development')").run();
+    statement("INSERT INTO sessions VALUES ('session','manager',?,?,?, ?,?,NULL,'development')")
+      .run(createHash("sha256").update(token).digest("hex"), "csrf", now,
+        new Date(Date.now() + 60_000).toISOString(), now);
+    statement("INSERT INTO role_permissions VALUES ('manager','analytics:read'),('manager','metrics:read')").run();
+    statement("INSERT INTO service_days VALUES ('synthetic-day','2026-11-26',1),('actual-day','2026-11-27',0)").run();
+    statement("INSERT INTO bills VALUES ('synthetic-bill',1),('actual-bill',0)").run();
+    statement(`INSERT INTO bill_payments VALUES
+      ('synthetic-payment','synthetic-bill','cash','verified',12000,2000,NULL),
+      ('actual-payment','actual-bill','cash','verified',100000,0,NULL)`).run();
+    statement(`INSERT INTO bill_payment_allocations VALUES
+      ('synthetic-payment',10000,0),('actual-payment',90000,0)`).run();
+    statement(`INSERT INTO service_day_attributions VALUES
+      ('synthetic-attribution','synthetic-day','payment.verified','synthetic-payment',1),
+      ('actual-attribution','actual-day','payment.verified','actual-payment',0)`).run();
+    statement(`INSERT INTO private_event_deposits VALUES
+      ('synthetic-deposit',1,'synthetic-day','cash',3000,0,3000,'verified_held'),
+      ('actual-deposit',0,'actual-day','cash',80000,0,80000,'verified_held')`).run();
+    statement(`INSERT INTO bill_refunds VALUES
+      ('synthetic-refund','synthetic-bill',1000,100),('actual-refund','actual-bill',7000,700)`).run();
+    statement(`INSERT INTO service_day_refund_attributions VALUES
+      ('synthetic-refund','synthetic-day','cash',1000,'2026-11-26T08:00:00.000Z'),
+      ('actual-refund','actual-day','cash',7000,'2026-11-27T08:00:00.000Z')`).run();
+    statement(`INSERT INTO bill_adjustments VALUES
+      ('synthetic-bill',500,'2026-11-26T08:00:00.000Z'),('actual-bill',9000,'2026-11-27T08:00:00.000Z')`).run();
+    statement("INSERT INTO orders VALUES ('synthetic-order',1),('actual-order',0)").run();
+    statement(`INSERT INTO order_change_history VALUES
+      ('synthetic-order','customer_cancel','2026-11-26T08:00:00.000Z'),
+      ('synthetic-order','customer_edit','2026-11-26T08:01:00.000Z'),
+      ('actual-order','customer_cancel','2026-11-27T08:00:00.000Z'),
+      ('actual-order','customer_edit','2026-11-27T08:01:00.000Z')`).run();
+    statement(`INSERT INTO service_day_recoveries VALUES
+      ('synthetic-day','synthetic-payment'),('actual-day','actual-payment')`).run();
+
+    const DB = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        const prepared = {
+          bind(...next: unknown[]) { values = next; return prepared; },
+          async first<T>() { return (sqlite.prepare(sql).get(...values as never[]) as T | undefined) ?? null; },
+          async all<T>() {
+            queries.push(sql);
+            return { results: sqlite.prepare(sql).all(...values as never[]) as T[] };
+          },
+          async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...values as never[]).changes) } }; },
+        };
+        return prepared;
+      },
+    } as unknown as D1Database;
+    try {
+      const response = await worker.request("http://localhost/api/v1/admin/reports?from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic", {
+        headers: { cookie: `nonna_session=${token}` },
+      }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB } as unknown as Env);
+      expect(response.status).toBe(200);
+      const report = AdminReportSchema.parse(await response.json());
+      expect(report.rows).toHaveLength(1);
+      expect(report.rows[0]).toMatchObject({ recordDays: 1, settledRevenueSatang: 10000,
+        cashReceivedSatang: 15000, cashChangeSatang: 2000, refundSatang: 1000, discountSatang: 500,
+        depositHeldSatang: 3000, cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
+      expect(queries.some((sql) => sql.includes("FROM service_days WHERE is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("attribution.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("deposit.is_synthetic = 1") && sql.includes("day.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
+        && sql.includes("day.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("bill_adjustments") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("order_change_history") && sql.includes("source.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("service_day_recoveries")
+        && sql.includes("day.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+
+      const prepared = await prepareWeeklySettlementSnapshot(DB, {
+        scheduledTime: Date.parse("2026-11-29T17:15:00.000Z"), cron: weeklySettlementCron,
+      }, now);
+      expect(prepared.report.period).toMatchObject({ from: "2026-11-23", to: "2026-11-29", granularity: "weekly" });
+      expect(prepared.report.rows).toHaveLength(1);
+      expect(prepared.report.rows[0]).toMatchObject({ recordDays: 1, settledRevenueSatang: 10000,
+        cashReceivedSatang: 15000, refundSatang: 1000, discountSatang: 500, depositHeldSatang: 3000,
+        cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("restricts weekly settlement reports to financial roles and does not claim synthetic ledger as actual", async () => {
+    const denied = await request("marketing", "from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic");
+    expect(denied.response.status).toBe(403);
+    expect(denied.queries).toHaveLength(0);
+    const actual = await request("manager", "from=2026-11-26&to=2026-11-27&type=settlement&basis=actual", {
+      serviceDays: [{ day: "2026-11-26" }],
+    });
+    const report = AdminReportSchema.parse(await actual.response.json());
+    expect(report.rows).toEqual([]);
+    expect(actual.queries).toHaveLength(0);
   });
 
   it("supports CSV only after authorization and escapes formula-leading campaign names", async () => {

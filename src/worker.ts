@@ -6,6 +6,7 @@ import { publicApi } from "./modules/public-api";
 import { adminApi } from "./modules/admin-api";
 import { authApi } from "./modules/auth";
 import { employeeAuthApi } from "./modules/employee-auth";
+import { credentialAuthApi } from "./modules/credential-auth";
 import { reservationApi } from "./modules/reservations";
 import { feedbackNotificationApi } from "./modules/feedback-notifications";
 import { businessSettingsApi } from "./modules/business-settings";
@@ -31,6 +32,7 @@ import { serviceDaysApi } from "./modules/service-days";
 import { serviceRequestsApi } from "./modules/service-requests";
 import { privateEventsApi } from "./modules/private-events";
 import { rmsNotificationApi } from "./modules/rms-notifications";
+import { handleWeeklySettlementScheduled } from "./modules/weekly-settlement-snapshots";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -79,6 +81,7 @@ app.get("/media/assets/:id", async (context) => {
 app.route("/api/v1/public", publicApi);
 app.route("/api/v1/auth", authApi);
 app.route("/api/v1/auth", employeeAuthApi);
+app.route("/api/v1/auth", credentialAuthApi);
 app.route("/api/v1/admin", adminApi);
 app.route("/api/v1/admin", marketingCampaignsApi);
 app.route("/api/v1/admin", marketingCalendarApi);
@@ -145,4 +148,4 @@ function errorResponse(
   return context.json(payload, status, { "Cache-Control": "no-store" });
 }
 
-export default app;
+export default Object.assign(app, { scheduled: handleWeeklySettlementScheduled });

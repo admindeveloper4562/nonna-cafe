@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AdminSettingsPatchInputSchema, PaymentPolicySchema } from "../../packages/contracts/src";
+import { AdminSettingsPatchInputSchema, PaymentPolicySchema, RestaurantSettingsSchema } from "../../packages/contracts/src";
 
 describe("partial restaurant settings updates", () => {
   it("does not reapply defaults to omitted fields", () => {
@@ -12,10 +12,38 @@ describe("partial restaurant settings updates", () => {
     expect(patch).toEqual({ expectedRevision: 5, icePolicy: { mode: "included" } });
   });
 
-  it("leaves payment, QR and VAT values unset until valid owner configuration", () => {
-    expect(PaymentPolicySchema.parse({})).toEqual({ acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null });
-    expect(PaymentPolicySchema.safeParse({ acceptedMethods: ["cash", "cash"], officialQrMediaAssetId: null, vatRatePercent: 7 }).success).toBe(false);
+  it("leaves payment, destination, tax and receipt facts unset until owner configuration", () => {
+    const empty = PaymentPolicySchema.parse({});
+    expect(empty.acceptedMethods).toEqual([]);
+    expect(empty.officialQrMediaAssetId).toBeNull();
+    expect(empty.vatRatePercent).toBeNull();
+    expect(empty.destination).toMatchObject({ bankName: null, accountHolderName: null, accountNumber: null, promptPayIdentifier: null });
+    expect(empty.tax).toMatchObject({ registrationStatus: "unconfigured", treatment: "unconfigured", taxpayerId: null, taxInvoiceIssuance: false });
+    expect(empty.receipt).toMatchObject({ paperWidthMm: null, printerModel: null, manualFallbackEnabled: null, numberFormat: "REC-YYYYMMDD-XXXX" });
+    expect(PaymentPolicySchema.safeParse({ acceptedMethods: ["cash", "cash"] }).success).toBe(false);
+    expect(PaymentPolicySchema.safeParse({ acceptedMethods: ["promptpay"], destination: { promptPayIdentifier: "0812345678", accountHolderName: "Synthetic owner" } }).success).toBe(true);
     expect(PaymentPolicySchema.safeParse({ acceptedMethods: ["bank_transfer"], officialQrMediaAssetId: "approved-asset", vatRatePercent: null }).success).toBe(true);
-    expect(PaymentPolicySchema.safeParse({ acceptedMethods: ["cash"], officialQrMediaAssetId: null, vatRatePercent: 101 }).success).toBe(false);
+    expect(PaymentPolicySchema.safeParse({ acceptedMethods: ["cash"], vatRatePercent: 101 }).success).toBe(false);
+    expect(PaymentPolicySchema.safeParse({ tax: { taxInvoiceIssuance: true } }).success).toBe(false);
+  });
+
+  it("validates unique real-date overrides and leaves parking instructions unset", () => {
+    const overrides = RestaurantSettingsSchema.shape.dateOverrides;
+    expect(RestaurantSettingsSchema.shape.parkingInstructionsTh.parse(undefined)).toBeNull();
+    expect(RestaurantSettingsSchema.shape.parkingInstructionsEn.parse(undefined)).toBeNull();
+    expect(overrides.parse(undefined)).toEqual([]);
+    expect(overrides.safeParse([{ date: "2027-02-29", status: "closed", opensAt: null, closesAt: null }]).success).toBe(false);
+    expect(overrides.safeParse([{ date: "2027-12-25", status: "unknown", opensAt: null, closesAt: null }]).success).toBe(false);
+    expect(overrides.safeParse([
+      { date: "2027-12-25", status: "closed", opensAt: null, closesAt: null },
+      { date: "2027-12-25", status: "closed", opensAt: null, closesAt: null },
+    ]).success).toBe(false);
+    expect(overrides.safeParse([{ date: "2027-12-25", status: "open", opensAt: null, closesAt: "16:00" }]).success).toBe(false);
+    expect(overrides.parse([{ date: "2027-12-25", status: "open", opensAt: "10:00", closesAt: "16:00" }])).toEqual([
+      { date: "2027-12-25", status: "open", opensAt: "10:00", closesAt: "16:00" },
+    ]);
+    expect(AdminSettingsPatchInputSchema.parse({ expectedRevision: 5, parkingInstructionsTh: "Use the marked entrance", dateOverrides: [] })).toEqual({
+      expectedRevision: 5, parkingInstructionsTh: "Use the marked entrance", dateOverrides: [],
+    });
   });
 });

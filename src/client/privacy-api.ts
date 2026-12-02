@@ -5,6 +5,8 @@ import {
   PrivacyRequestResultSchema,
   PrivacyResolveInputSchema,
   PrivacyVerifyInputSchema,
+  EmployeeRetentionDispositionInputSchema,
+  EmployeeRetentionDispositionResultSchema,
   type PrivacyAdminResponse,
   type PrivacyRequestInput,
 } from "../../packages/contracts/src";
@@ -43,8 +45,19 @@ export function createRetentionException(input: { recordType: string; recordId: 
 export function revokeRetentionException(id: string, expectedRevision: number, csrf: string) {
   return mutate(`/api/v1/admin/privacy/exceptions/${encodeURIComponent(id)}/revoke`, { expectedRevision }, csrf, mutationResult);
 }
-export function reconcileRestoredPrivacyData(csrf: string) {
-  return mutate("/api/v1/admin/privacy/reconcile-restored", {}, csrf, z.object({ applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int() }));
+export function reconcileRestoredPrivacyData(csrf: string, paymentEvidenceCursor?: string | null) {
+  return mutate("/api/v1/admin/privacy/reconcile-restored", { paymentEvidenceCursor: paymentEvidenceCursor ?? null }, csrf, z.object({
+    applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int(),
+    paymentEvidence: z.object({ applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int(), nextCursor: z.string().max(2048).nullable() }),
+  }));
+}
+export function disposeEmployeePhoto(id: string, expectedEligibilityAt: string, csrf: string) {
+  return mutate(`/api/v1/admin/privacy/employee-photos/${encodeURIComponent(id)}/dispose`,
+    EmployeeRetentionDispositionInputSchema.parse({ expectedEligibilityAt }), csrf, EmployeeRetentionDispositionResultSchema);
+}
+export function minimizeFormerEmployeeMetadata(id: string, expectedEligibilityAt: string, csrf: string) {
+  return mutate(`/api/v1/admin/privacy/employees/${encodeURIComponent(id)}/minimize`,
+    EmployeeRetentionDispositionInputSchema.parse({ expectedEligibilityAt }), csrf, EmployeeRetentionDispositionResultSchema);
 }
 
 async function mutate<T>(path: string, body: unknown, csrf: string, schema: z.ZodType<T>): Promise<T> {
