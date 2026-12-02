@@ -45,10 +45,10 @@ export function createRetentionException(input: { recordType: string; recordId: 
 export function revokeRetentionException(id: string, expectedRevision: number, csrf: string) {
   return mutate(`/api/v1/admin/privacy/exceptions/${encodeURIComponent(id)}/revoke`, { expectedRevision }, csrf, mutationResult);
 }
-export function reconcileRestoredPrivacyData(csrf: string) {
-  return mutate("/api/v1/admin/privacy/reconcile-restored", {}, csrf, z.object({
+export function reconcileRestoredPrivacyData(csrf: string, paymentEvidenceCursor?: string | null) {
+  return mutate("/api/v1/admin/privacy/reconcile-restored", { paymentEvidenceCursor: paymentEvidenceCursor ?? null }, csrf, z.object({
     applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int(),
-    paymentEvidence: z.object({ applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int() }),
+    paymentEvidence: z.object({ applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int(), nextCursor: z.string().max(2048).nullable() }),
   }));
 }
 export function disposeEmployeePhoto(id: string, expectedEligibilityAt: string, csrf: string) {

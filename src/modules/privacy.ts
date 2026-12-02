@@ -630,13 +630,17 @@ privacyApi.post("/admin/privacy/exceptions/:id/revoke", async (context) => {
 privacyApi.post("/admin/privacy/reconcile-restored", async (context) => {
   const actor = await owner(context, true);
   if (actor instanceof Response) return actor;
+  const input = await readInput(context, z.object({
+    paymentEvidenceCursor: z.string().min(1).max(2048).nullable().optional(),
+  }).strict(), 4096);
+  if (input instanceof Response) return input;
   if (!context.env.MEDIA) return apiFailure(context, "SERVICE_UNAVAILABLE", "The private privacy ledger is unavailable.", 503);
   if (!privacyPolicyGate(context.env.APP_ENV, privacyPolicyApproved(context), context.env.APP_ENV !== "production")) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "An authorized privacy policy is required before reconciliation.", 503);
   }
   try {
     const privacy = await reconcileRestoredData(context, actor);
-    const paymentEvidence = await reconcilePaymentEvidenceDispositions(context, actor);
+    const paymentEvidence = await reconcilePaymentEvidenceDispositions(context, actor, input.paymentEvidenceCursor ?? undefined);
     const result = {
       ...privacy,
       applied: privacy.applied + paymentEvidence.applied,
@@ -1069,34 +1073,27 @@ async function listLedger(context: RequestContext) {
   return entries;
 }
 
-async function listEvidenceDispositionLedger(context: RequestContext) {
+async function listEvidenceDispositionLedger(context: RequestContext, cursor?: string) {
   const bucket = context.env.MEDIA;
   if (!bucket) throw new Error("privacy disposition ledger binding is missing");
   const entries: z.infer<typeof evidenceDispositionLedgerSchema>[] = [];
-  let cursor: string | undefined;
-  let pages = 0;
-  do {
-    const page = await bucket.list({ prefix: evidenceDispositionPrefix, cursor, limit: 1000 });
-    for (const object of page.objects) {
-      if (entries.length >= 10_000) throw new Error("payment evidence disposition ledger exceeds reconciliation bound");
-      const body = await bucket.get(object.key);
-      if (!body) throw new Error("payment evidence disposition marker is missing");
-      const parsed = evidenceDispositionLedgerSchema.safeParse(JSON.parse(await body.text()));
-      if (!parsed.success || object.key !== `${evidenceDispositionPrefix}${parsed.data.targetHash}.json`) {
-        throw new Error("payment evidence disposition ledger integrity check failed");
-      }
-      entries.push(parsed.data);
+  const page = await bucket.list({ prefix: evidenceDispositionPrefix, cursor, limit: 100 });
+  for (const object of page.objects) {
+    const body = await bucket.get(object.key);
+    if (!body) throw new Error("payment evidence disposition marker is missing");
+    const parsed = evidenceDispositionLedgerSchema.safeParse(JSON.parse(await body.text()));
+    if (!parsed.success || object.key !== `${evidenceDispositionPrefix}${parsed.data.targetHash}.json`) {
+      throw new Error("payment evidence disposition ledger integrity check failed");
     }
-    cursor = page.truncated ? page.cursor : undefined;
-    pages += 1;
-    if (pages > 10) throw new Error("payment evidence disposition ledger page limit exceeded");
-  } while (cursor);
-  return entries;
+    entries.push(parsed.data);
+  }
+  if (page.truncated && (!page.cursor || page.cursor.length > 2048)) throw new Error("payment evidence disposition page cursor is invalid");
+  return { entries, nextCursor: page.truncated ? page.cursor! : null };
 }
 
-async function reconcilePaymentEvidenceDispositions(context: RequestContext, actor: Actor) {
-  const entries = await listEvidenceDispositionLedger(context);
-  if (!entries.length) return { applied: 0, remaining: 0, complete: true, scannedRecords: 0 };
+async function reconcilePaymentEvidenceDispositions(context: RequestContext, actor: Actor, cursor?: string) {
+  const { entries, nextCursor: pageCursor } = await listEvidenceDispositionLedger(context, cursor);
+  if (!entries.length) return { applied: 0, remaining: 0, complete: pageCursor === null, scannedRecords: 0, nextCursor: pageCursor };
   const db = context.env.DB!;
   const privateMedia = context.env.PRIVATE_MEDIA;
   if (!privateMedia) throw new Error("private payment evidence storage is unavailable");
@@ -1121,10 +1118,10 @@ async function reconcilePaymentEvidenceDispositions(context: RequestContext, act
   }
 
   let applied = 0;
-  let remaining = entries.length - matched.size;
-  for (const entry of entries.slice(0, 100)) {
+  let blocked = entries.length - matched.size > 0;
+  for (const entry of entries) {
     const row = matched.get(entry.targetHash);
-    if (!row || row.activeHold) continue;
+    if (!row || row.activeHold) { blocked = true; break; }
     if (row.dispositionStatus !== "disposed") {
       let expectedRevision = row.revision;
       if (row.dispositionStatus === "retained") {
@@ -1133,12 +1130,12 @@ async function reconcilePaymentEvidenceDispositions(context: RequestContext, act
           WHERE id = ? AND revision = ? AND disposition_status = 'retained' AND is_synthetic = 1
             AND NOT EXISTS (SELECT 1 FROM payment_evidence_legal_holds WHERE evidence_id = ? AND active = 1)`)
           .bind(actor.user.id, entry.authorizedAt, row.id, row.revision, row.id).run();
-        if (started.meta.changes !== 1) { remaining += 1; continue; }
+        if (started.meta.changes !== 1) { blocked = true; break; }
         expectedRevision += 1;
       }
-      if (row.dispositionStatus !== "disposing" && row.dispositionStatus !== "retained") { remaining += 1; continue; }
+      if (row.dispositionStatus !== "disposing" && row.dispositionStatus !== "retained") { blocked = true; break; }
       try { await privateMedia.delete(row.objectKey); }
-      catch { remaining += 1; continue; }
+      catch { blocked = true; break; }
       const now = new Date().toISOString();
       const result = await db.batch([
         db.prepare(`UPDATE bill_payment_evidence SET disposition_status = 'disposed', disposed_by = ?, disposed_at = ?, revision = revision + 1
@@ -1150,15 +1147,16 @@ async function reconcilePaymentEvidenceDispositions(context: RequestContext, act
           WHERE EXISTS (SELECT 1 FROM bill_payment_evidence WHERE id = ? AND disposition_status = 'disposed')`)
           .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now, entry.authorizedAt, row.id),
       ]);
-      if (result[0]?.meta.changes !== 1) { remaining += 1; continue; }
+      if (result[0]?.meta.changes !== 1) { blocked = true; break; }
     } else {
       try { await privateMedia.delete(row.objectKey); }
-      catch { remaining += 1; continue; }
+      catch { blocked = true; break; }
     }
     applied += 1;
   }
-  remaining = Math.max(remaining, entries.length - Math.min(applied, 100));
-  return { applied, remaining, complete: remaining === 0, scannedRecords: offset };
+  const remaining = entries.length - applied;
+  const nextCursor = blocked ? cursor ?? null : pageCursor;
+  return { applied, remaining, complete: remaining === 0 && nextCursor === null, scannedRecords: offset, nextCursor };
 }
 
 async function reconcileRestoredData(context: RequestContext, actor: Actor) {

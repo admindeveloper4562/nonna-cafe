@@ -19,7 +19,7 @@ class SqliteStatement {
   }
 }
 
-function testDatabase(options: { paymentStatus?: "pending" | "verified"; evidenceStatus?: "pending" | "accepted" } = {}) {
+function testDatabase(options: { paymentStatus?: "pending" | "verified"; evidenceStatus?: "pending" | "accepted"; evidenceCount?: number } = {}) {
   const paymentStatus = options.paymentStatus ?? "verified";
   const evidenceStatus = options.evidenceStatus ?? "accepted";
   const sqlite = new DatabaseSync(":memory:");
@@ -74,6 +74,26 @@ function testDatabase(options: { paymentStatus?: "pending" | "verified"; evidenc
     sqlite.prepare("UPDATE bill_payments SET status='verified',verified_at=? WHERE id='payment-1'").run(paymentClosedAt);
     sqlite.prepare("UPDATE bills SET status='settled' WHERE id='bill-1'").run();
   }
+  const evidenceIds = [evidenceId];
+  const objectKeys = [`private/payment-evidence/v1/${evidenceId}/immutable.png`];
+  for (let index = 2; index <= (options.evidenceCount ?? 1); index++) {
+    const id = `10000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+    const billId = `bill-${index}`;
+    const paymentId = `payment-${index}`;
+    const objectKey = `private/payment-evidence/v1/${id}/immutable.png`;
+    sqlite.prepare("INSERT INTO bills VALUES (?,1,'outstanding',10000)").run(billId);
+    sqlite.prepare("INSERT INTO bill_payments VALUES (?,?,'bank_transfer','pending',NULL)").run(paymentId, billId);
+    sqlite.prepare(`INSERT INTO bill_payment_evidence
+      (id,bill_id,payment_id,object_key,content_type,byte_size,sha256,status,revision,idempotency_key,request_hash,
+        uploaded_by,uploaded_at,reviewed_by,reviewed_at,review_reason,is_synthetic)
+      VALUES (?,?,?,?,?,64,?,'accepted',3,?,?,'staff-1',?,'manager-1',?,NULL,1)`)
+      .run(id, billId, paymentId, objectKey, "image/png", "a".repeat(64), `evidence-upload-key-${String(index).padStart(4, "0")}`,
+        "b".repeat(64), now, now);
+    sqlite.prepare("UPDATE bill_payments SET status='verified',verified_at=? WHERE id=?").run(paymentClosedAt, paymentId);
+    sqlite.prepare("UPDATE bills SET status='settled' WHERE id=?").run(billId);
+    evidenceIds.push(id);
+    objectKeys.push(objectKey);
+  }
 
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
@@ -91,7 +111,7 @@ function testDatabase(options: { paymentStatus?: "pending" | "verified"; evidenc
     },
   } as unknown as D1Database;
   const deletedObjects: string[] = [];
-  const privateObjects = new Set([`private/payment-evidence/v1/${evidenceId}/immutable.png`]);
+  const privateObjects = new Set(objectKeys);
   const privateMedia = { delete: async (key: string) => { deletedObjects.push(key); privateObjects.delete(key); } };
   const ledgerObjects = new Map<string, string>();
   const media = {
@@ -100,9 +120,16 @@ function testDatabase(options: { paymentStatus?: "pending" | "verified"; evidenc
     },
     async get(key: string) { const value = ledgerObjects.get(key); return value === undefined ? null : { text: async () => value }; },
     async head(key: string) { return ledgerObjects.has(key) ? { key } : null; },
-    async list(options: { prefix: string }) { return { objects: [...ledgerObjects.keys()].filter((key) => key.startsWith(options.prefix)).map((key) => ({ key })), truncated: false }; },
+    async list(options: { prefix: string; cursor?: string; limit?: number }) {
+      const keys = [...ledgerObjects.keys()].filter((key) => key.startsWith(options.prefix)).sort();
+      const offset = Number(options.cursor ?? "0");
+      const limit = options.limit ?? 1000;
+      const objects = keys.slice(offset, offset + limit).map((key) => ({ key }));
+      const truncated = offset + objects.length < keys.length;
+      return { objects, truncated, ...(truncated ? { cursor: String(offset + objects.length) } : {}) };
+    },
   };
-  return { db, sqlite, tokens, privateMedia, privateObjects, deletedObjects, media, ledgerObjects };
+  return { db, sqlite, tokens, privateMedia, privateObjects, deletedObjects, media, ledgerObjects, evidenceIds };
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
@@ -297,4 +324,37 @@ it("reapplies a previously owner-authorized evidence disposition after a restore
   expect((sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='privacy.payment_evidence.disposition-reconciled'").get() as { count: number }).count).toBe(1);
   expect([...ledgerObjects.keys()].every((key) => !key.includes(evidenceId))).toBe(true);
   expect([...ledgerObjects.values()].every((value) => !value.includes(evidenceId) && !value.includes("object_key"))).toBe(true);
+});
+
+it("advances owner restore reconciliation across a ledger larger than one bounded page", async () => {
+  const { db, sqlite, tokens, media, privateMedia, privateObjects, deletedObjects, ledgerObjects, evidenceIds } = testDatabase({ evidenceCount: 101 });
+  const authorizedAt = new Date(Date.now() - 360 * 24 * 60 * 60 * 1000).toISOString();
+  for (const id of evidenceIds) {
+    const targetHash = createHash("sha256").update(`payment_evidence:${id}`).digest("hex");
+    ledgerObjects.set(`private/privacy-dispositions/v1/payment-evidence/${targetHash}.json`, JSON.stringify({
+      version: 1, recordType: "payment_evidence", targetHash, authorizedAt, isSynthetic: true,
+    }));
+  }
+  const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db, MEDIA: media, PRIVATE_MEDIA: privateMedia };
+  const call = (body: unknown) => worker.request("http://localhost/api/v1/admin/privacy/reconcile-restored", {
+    method: "POST",
+    headers: { Cookie: `nonna_session=${tokens.owner}`, Origin: "http://localhost", "Content-Type": "application/json", "X-CSRF-Token": "csrf-owner" },
+    body: JSON.stringify(body),
+  }, env as never);
+
+  const first = await call({});
+  expect(first.status, await first.clone().text()).toBe(200);
+  const firstResult = await first.json() as { complete: boolean; paymentEvidence: { applied: number; remaining: number; complete: boolean; nextCursor: string | null } };
+  expect(firstResult).toMatchObject({ complete: false, paymentEvidence: { applied: 100, remaining: 0, complete: false } });
+  expect(firstResult.paymentEvidence.nextCursor).toBeTruthy();
+  expect((sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_evidence WHERE disposition_status='disposed'").get() as { count: number }).count).toBe(100);
+
+  const second = await call({ paymentEvidenceCursor: firstResult.paymentEvidence.nextCursor });
+  expect(second.status, await second.clone().text()).toBe(200);
+  expect(await second.json()).toMatchObject({
+    complete: true, paymentEvidence: { applied: 1, remaining: 0, complete: true, nextCursor: null },
+  });
+  expect((sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_evidence WHERE disposition_status='disposed'").get() as { count: number }).count).toBe(101);
+  expect(deletedObjects).toHaveLength(101);
+  expect(privateObjects.size).toBe(0);
 });
