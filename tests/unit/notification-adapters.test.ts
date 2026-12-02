@@ -64,4 +64,14 @@ describe("external notification adapters", () => {
       code: "provider_request_rejected", retryable: true, message: "provider_request_rejected",
     });
   });
+
+  it("marks provider rate limits retryable without exposing response details", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("private provider detail", { status: 429 }));
+    const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-resend-secret", fetcher });
+
+    await expect(adapter.sendEmail({ idempotencyKey: "reservation-requested:reservation-1", from: "NONNA <test@example.invalid>",
+      to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" })).rejects.toMatchObject({
+      code: "provider_request_rejected", retryable: true, message: "provider_request_rejected",
+    });
+  });
 });

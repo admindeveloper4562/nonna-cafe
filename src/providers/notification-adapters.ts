@@ -81,7 +81,7 @@ async function send(fetcher: typeof fetch, url: string, credential: string, payl
     throw new ProviderAdapterError("provider_transport_failed", true);
   }
   const duplicateAccepted = response.status === 409 && Boolean(acceptedConflictHeader && response.headers.get(acceptedConflictHeader));
-  if (!response.ok && !duplicateAccepted) throw new ProviderAdapterError("provider_request_rejected", response.status >= 500);
+  if (!response.ok && !duplicateAccepted) throw new ProviderAdapterError("provider_request_rejected", response.status === 429 || response.status >= 500);
   return response;
 }
 
