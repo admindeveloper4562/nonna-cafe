@@ -22,6 +22,7 @@ export const BillRefundSchema = z.object({
 });
 
 export const StaffBillingSessionsSchema = z.object({
+  acceptedPaymentMethods: z.array(BillPaymentMethodSchema).max(2),
   sessions: z.array(z.object({
     id: z.string().min(1),
     revision: z.number().int().positive(),

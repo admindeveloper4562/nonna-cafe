@@ -28,6 +28,7 @@ import { readBoundedJsonBody } from "./request-body";
 import { buildBillPortions, buildPrivateEventBillPortions } from "./bill-split";
 import { calculateBillDiscount } from "./bill-adjustment";
 import { calculateRefundStatus } from "./bill-refund";
+import { effectiveBillingPaymentMethods } from "./business-settings";
 
 export const billingApi = new Hono<RequestEnvironment>();
 const idempotencyKeyPattern = /^[A-Za-z0-9_-]{16,100}$/;
@@ -36,6 +37,7 @@ billingApi.get("/staff/billing/sessions", async (context) => {
   const access = await authorize(context, "billing:read");
   if (access instanceof Response) return access;
   try {
+    const acceptedPaymentMethods = await effectiveBillingPaymentMethods(access.db, context.env.APP_ENV === "development");
     const sessions = await access.db.prepare(`SELECT session.id, session.revision AS sessionRevision, session.party_size AS partySize,
         bill.id AS billId, bill.bill_reference AS reference, bill.status, bill.revision,
         bill.total_satang AS totalSatang,
@@ -48,7 +50,7 @@ billingApi.get("/staff/billing/sessions", async (context) => {
       FROM dining_sessions session LEFT JOIN bills bill ON bill.session_id = session.id
       WHERE session.status = 'active' AND session.is_synthetic = 1
       ORDER BY session.opened_at DESC LIMIT 200`).all<SessionBillingRow>();
-    if (!sessions.results.length) return context.json({ sessions: [] });
+    if (!sessions.results.length) return context.json(StaffBillingSessionsSchema.parse({ acceptedPaymentMethods, sessions: [] }));
     const ids = sessions.results.map((session) => session.id);
     const tables = await access.db.prepare(`SELECT allocation.session_id AS sessionId,
         table_row.display_id AS displayId, zone.name_th AS zoneName,
@@ -59,7 +61,7 @@ billingApi.get("/staff/billing/sessions", async (context) => {
       ORDER BY zone.prefix, table_row.table_number`).bind(...ids).all<SessionTableRow>();
     const bySession = new Map<string, Array<{ displayId: string; zoneName: string; status: SessionTableRow["status"] }>>();
     for (const table of tables.results) bySession.set(table.sessionId, [...(bySession.get(table.sessionId) ?? []), { displayId: table.displayId, zoneName: table.zoneName, status: table.status }]);
-    return context.json(StaffBillingSessionsSchema.parse({ sessions: sessions.results.map((session) => ({
+    return context.json(StaffBillingSessionsSchema.parse({ acceptedPaymentMethods, sessions: sessions.results.map((session) => ({
       id: session.id,
       revision: session.sessionRevision,
       partySize: session.partySize,
@@ -699,6 +701,12 @@ billingApi.post("/staff/billing/:billId/payments", async (context) => {
     if (existing.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was already used for another payment.", 409);
     return context.json(BillPaymentResultSchema.parse({ paymentId: existing.paymentId, status: existing.status, revision: existing.revision, created: false }));
   }
+  let acceptedPaymentMethods: Array<"cash" | "bank_transfer">;
+  try { acceptedPaymentMethods = await effectiveBillingPaymentMethods(access.db, context.env.APP_ENV === "development"); }
+  catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "The published payment policy is unavailable.", 503); }
+  if (!acceptedPaymentMethods.includes(parsed.data.method)) {
+    return apiFailure(context, "INVALID_REQUEST", "This payment method is not enabled by the published restaurant policy.", 422);
+  }
   const reopenWindow = await access.db.prepare("SELECT 1 AS present FROM bill_reopen_requests WHERE bill_id = ? AND status = 'open' LIMIT 1")
     .bind(billId).first();
   if (reopenWindow) return apiFailure(context, "CONFLICT", "Complete the open table-ordering window before submitting a payment.", 409);
@@ -833,6 +841,14 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   }
   if (payment.status !== "pending" || payment.revision !== parsed.data.expectedRevision || !["outstanding", "partially_paid"].includes(payment.billStatus)) {
     return apiFailure(context, "CONFLICT", "The payment or bill changed. Reload before verification.", 409);
+  }
+  if (!payment.privateEventDepositId) {
+    let acceptedPaymentMethods: Array<"cash" | "bank_transfer">;
+    try { acceptedPaymentMethods = await effectiveBillingPaymentMethods(access.db, context.env.APP_ENV === "development"); }
+    catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "The published payment policy is unavailable.", 503); }
+    if (!acceptedPaymentMethods.includes(payment.method)) {
+      return apiFailure(context, "CONFLICT", "This payment method is no longer enabled by the published restaurant policy.", 409);
+    }
   }
   const portion = await access.db.prepare(`SELECT portion.amount_satang AS amountSatang, portion.position,
       portion.private_event_id AS privateEventId,

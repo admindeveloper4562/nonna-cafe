@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { publishSyntheticTransferPolicy } from "./helpers/payment-policy";
 
 test("synthetic transfer evidence stays private and retention deletion is owner- and time-gated", async ({ page }) => {
   await page.goto("/staff/");
+  await publishSyntheticTransferPolicy(page);
   const result = await page.evaluate(async () => {
     type Json = Record<string, unknown>;
     const call = async (path: string, method = "GET", body?: Json, csrf?: string, key?: string) => {

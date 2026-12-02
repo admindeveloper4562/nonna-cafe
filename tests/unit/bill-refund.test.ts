@@ -10,13 +10,19 @@ import worker from "../../src/worker";
 
 const databases: DatabaseSync[] = [];
 
-function restaurantSettings() {
+function restaurantSettings(acceptedMethods: Array<"cash" | "bank_transfer" | "promptpay"> = []) {
   return RestaurantSettingsSchema.parse({
     displayNameTh: "ร้านทดสอบ", displayNameEn: "Test Café", phone: null, email: null,
     addressTh: "ที่อยู่ธุรกิจ", addressEn: "Business address", directionsUrl: null,
     openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "closed", opensAt: null, closesAt: null })),
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"],
     orderingDeviceLimit: 20, reservationRequestsEnabled: false, paymentPolicy: PaymentPolicySchema.parse({
+      acceptedMethods,
+      destination: acceptedMethods.includes("bank_transfer") || acceptedMethods.includes("promptpay") ? {
+        bankName: "Synthetic Bank", accountHolderName: "Synthetic Owner", accountNumber: "1234567890",
+        promptPayIdentifier: acceptedMethods.includes("promptpay") ? "0812345678" : null,
+        instructionsTh: null, instructionsEn: null,
+      } : undefined,
       receipt: { displayNameTh: "ชื่อบนใบเสร็จ", displayNameEn: null, addressTh: null, addressEn: "Receipt address",
         paperWidthMm: 80, printerModel: null, manualFallbackEnabled: false, numberFormat: "REC-YYYYMMDD-XXXX" },
     }), emailNotificationsEnabled: false, lineNotificationsEnabled: false, privacyContact: null, privacyNoticeUrl: null,
@@ -47,8 +53,11 @@ function database(includeVerifiedPayment = true) {
     CREATE TABLE role_permissions(role TEXT,capability TEXT,PRIMARY KEY(role,capability));
     CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT,entity_type TEXT,entity_id TEXT,request_id TEXT,occurred_at TEXT,details_json TEXT);
     CREATE TABLE settings_revisions(id TEXT PRIMARY KEY,setting_key TEXT,revision INTEGER,value_json TEXT,state TEXT);
-    CREATE TABLE dining_sessions(id TEXT PRIMARY KEY,is_synthetic INTEGER,status TEXT,last_operation_id TEXT);
-    CREATE TABLE dining_tables(id TEXT PRIMARY KEY,operational_status TEXT,revision INTEGER,updated_at TEXT);
+    CREATE TABLE zones(id TEXT PRIMARY KEY,prefix TEXT,name_th TEXT);
+    CREATE TABLE dining_sessions(id TEXT PRIMARY KEY,is_synthetic INTEGER,status TEXT,last_operation_id TEXT,
+      revision INTEGER,party_size INTEGER,opened_at TEXT);
+    CREATE TABLE dining_tables(id TEXT PRIMARY KEY,zone_id TEXT,display_id TEXT,table_number INTEGER,
+      operational_status TEXT,revision INTEGER,updated_at TEXT);
     CREATE TABLE table_allocations(id TEXT PRIMARY KEY,session_id TEXT,table_id TEXT,released_at TEXT,operation_id TEXT);
     CREATE TABLE bills(id TEXT PRIMARY KEY,session_id TEXT,bill_reference TEXT,status TEXT,revision INTEGER,portion_revision INTEGER,
       subtotal_satang INTEGER,discount_satang INTEGER,total_satang INTEGER,currency TEXT,is_synthetic INTEGER,
@@ -85,6 +94,7 @@ function database(includeVerifiedPayment = true) {
   const now = new Date().toISOString();
   const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   for (const [id, email, display, role] of [
+    ["owner-1", "owner@example.test", "Owner", "owner"],
     ["manager-1", "manager@example.test", "Manager", "manager"],
     ["staff-1", "staff@example.test", "Staff", "staff"],
   ]) sqlite.prepare("INSERT INTO users VALUES (?,?,?,?,?,'development')").run(id, email, display, role, "active");
@@ -95,8 +105,9 @@ function database(includeVerifiedPayment = true) {
       `session-${userId}`, userId, createHash("sha256").update(token).digest("hex"), csrf, now, expiry, now,
     );
   }
-  sqlite.prepare("INSERT INTO dining_sessions VALUES ('session-1',1,'active','operation-1')").run();
-  sqlite.prepare("INSERT INTO dining_tables VALUES ('table-1','paying',1,?)").run(now);
+  sqlite.prepare("INSERT INTO zones VALUES ('zone-1','T','Synthetic test zone')").run();
+  sqlite.prepare("INSERT INTO dining_sessions VALUES ('session-1',1,'active','operation-1',1,1,?)").run(now);
+  sqlite.prepare("INSERT INTO dining_tables VALUES ('table-1','zone-1','T1',1,'paying',1,?)").run(now);
   sqlite.prepare("INSERT INTO table_allocations VALUES ('table-allocation-1','session-1','table-1',NULL,'operation-1')").run();
   sqlite.prepare(`INSERT INTO bills VALUES ('bill-1','session-1','BILL-20261130-0001','outstanding',1,1,10000,0,10000,
     'THB',1,'bill-request-key-00001','${"a".repeat(64)}','manager-1','request-1',?,?,?)`).run(now, now, now);
@@ -130,6 +141,24 @@ function database(includeVerifiedPayment = true) {
   return { db, sqlite, tokens };
 }
 
+function publishPaymentPolicy(sqlite: DatabaseSync, revision: number, acceptedMethods: Array<"cash" | "bank_transfer" | "promptpay">,
+  verifyTransfer = true) {
+  const id = `profile-${revision}`;
+  const now = new Date(Date.now() + revision * 1000).toISOString();
+  const transfers = acceptedMethods.filter((method): method is "bank_transfer" | "promptpay" => method !== "cash").sort();
+  sqlite.prepare("UPDATE settings_revisions SET state='archived' WHERE setting_key='restaurant_profile' AND state='published'").run();
+  sqlite.prepare("INSERT INTO settings_revisions VALUES (?,?,?,?, 'published')")
+    .run(id, "restaurant_profile", revision, JSON.stringify(restaurantSettings(acceptedMethods)));
+  const audit = sqlite.prepare(`INSERT INTO audit_events
+    (id,actor_id,action,entity_type,entity_id,request_id,occurred_at,details_json) VALUES (?,?,?,?,?,?,?,?)`);
+  audit.run(`verified-${revision}`, "owner-1", "settings.restaurant_profile.verified", "setting", id,
+    `request-${revision}`, now, JSON.stringify({ revision, basis: "owner_review", environment: "synthetic" }));
+  audit.run(`published-${revision}`, "owner-1", "settings.restaurant.published", "setting", String(revision),
+    `request-${revision}`, now, JSON.stringify({ revision }));
+  if (transfers.length && verifyTransfer) audit.run(`destination-${revision}`, "owner-1", "settings.restaurant_profile.payment_destination.verified",
+    "setting", id, `request-${revision}`, now, JSON.stringify({ revision, verifiedMethods: transfers, verification: "owner_attested_external_check" }));
+}
+
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
 
 describe("audited manual bill refunds", () => {
@@ -147,9 +176,7 @@ describe("audited manual bill refunds", () => {
 
   it("snapshots published issuer details on ordinary receipts without tax claims", async () => {
     const { db, sqlite, tokens } = database(false);
-    const configured = restaurantSettings();
-    sqlite.prepare("INSERT INTO settings_revisions VALUES ('profile-1','restaurant_profile',1,?,'published')")
-      .run(JSON.stringify(configured));
+    publishPaymentPolicy(sqlite, 1, ["cash"]);
 
     const submitted = await worker.request("http://localhost/api/v1/staff/billing/bill-1/payments", {
       method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
@@ -182,6 +209,65 @@ describe("audited manual bill refunds", () => {
       .run(JSON.stringify({ ...changed, displayNameEn: "Changed Café" }));
     const retrieved = await worker.request(receiptUrl, { headers: { Cookie: `nonna_session=${tokens.manager}` } }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
     expect(await retrieved.json()).toEqual(issued);
+  });
+
+  it("propagates owner-published payment methods and preserves settled history across disable and re-enable", async () => {
+    const { db, sqlite, tokens } = database(false);
+    publishPaymentPolicy(sqlite, 1, ["cash", "bank_transfer"], false);
+    const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never;
+    const readMethods = async () => {
+      const response = await worker.request("http://localhost/api/v1/staff/billing/sessions", {
+        headers: { Cookie: `nonna_session=${tokens.manager}` },
+      }, env);
+      expect(response.status).toBe(200);
+      return response.json() as Promise<{ acceptedPaymentMethods: Array<"cash" | "bank_transfer">; sessions: unknown[] }>;
+    };
+    const submitTransfer = (key: string) => worker.request("http://localhost/api/v1/staff/billing/bill-1/payments", {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
+        "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ method: "bank_transfer", claimedAmountSatang: 10000, transactionReference: `BANK-${key}` }),
+    }, env);
+    const unverifiedPolicy = await readMethods();
+    expect(unverifiedPolicy.acceptedPaymentMethods).toEqual(["cash"]);
+    expect(JSON.stringify(unverifiedPolicy)).not.toContain("Synthetic Bank");
+    expect((await submitTransfer("unverified-transfer-0001")).status).toBe(422);
+
+    publishPaymentPolicy(sqlite, 2, ["cash", "bank_transfer"]);
+    expect((await readMethods()).acceptedPaymentMethods).toEqual(["cash", "bank_transfer"]);
+    const pending = await submitTransfer("enabled-transfer-0002");
+    expect(pending.status).toBe(201);
+    const payment = await pending.json() as { paymentId: string };
+
+    publishPaymentPolicy(sqlite, 3, ["cash"]);
+    expect((await readMethods()).acceptedPaymentMethods).toEqual(["cash"]);
+    expect((await submitTransfer("disabled-transfer-0003")).status).toBe(422);
+    const disabledVerify = await worker.request(`http://localhost/api/v1/staff/payments/${payment.paymentId}/verify`, {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
+        "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 1, portionId: "portion-1", amountSatang: 10000, tipSatang: 0, receivedAmountSatang: 10000 }),
+    }, env);
+    expect(disabledVerify.status).toBe(409);
+    expect(sqlite.prepare("SELECT status FROM bill_payments WHERE id = ?").get(payment.paymentId)).toEqual({ status: "pending" });
+
+    publishPaymentPolicy(sqlite, 4, ["cash", "bank_transfer"]);
+    expect((await readMethods()).acceptedPaymentMethods).toEqual(["cash", "bank_transfer"]);
+    const verified = await worker.request(`http://localhost/api/v1/staff/payments/${payment.paymentId}/verify`, {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
+        "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 1, portionId: "portion-1", amountSatang: 10000, tipSatang: 0, receivedAmountSatang: 10000 }),
+    }, env);
+    expect(verified.status).toBe(200);
+    const receiptUrl = `http://localhost/api/v1/staff/payments/${payment.paymentId}/receipt`;
+    const beforeDisable = await worker.request(receiptUrl, { headers: { Cookie: `nonna_session=${tokens.manager}` } }, env);
+    expect(beforeDisable.status).toBe(200);
+    const historicalReceipt = await beforeDisable.json();
+
+    publishPaymentPolicy(sqlite, 5, ["cash"]);
+    expect((await readMethods()).acceptedPaymentMethods).toEqual(["cash"]);
+    const afterDisable = await worker.request(receiptUrl, { headers: { Cookie: `nonna_session=${tokens.manager}` } }, env);
+    expect(await afterDisable.json()).toEqual(historicalReceipt);
+    expect(sqlite.prepare("SELECT status,method FROM bill_payments WHERE id = ?").get(payment.paymentId))
+      .toEqual({ status: "verified", method: "bank_transfer" });
   });
 
   it("reopens a settled synthetic bill and table, preserves immutable payment history, and safely replays the same refund", async () => {
