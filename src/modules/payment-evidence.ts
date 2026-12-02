@@ -11,6 +11,7 @@ import {
   PaymentEvidenceUploadResultSchema,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { recordPaymentEvidenceDisposition } from "./privacy";
 import { readBoundedJsonBody } from "./request-body";
 
 const maxFileBytes = 5 * 1024 * 1024;
@@ -369,9 +370,11 @@ paymentEvidenceApi.post("/staff/payment-evidence/:id/dispose", async (context) =
   }
 
   try {
+    if (!evidence.dispositionRequestedAt) throw new Error("approved disposition timestamp is missing");
+    await recordPaymentEvidenceDisposition(context, id, evidence.dispositionRequestedAt);
     await context.env.PRIVATE_MEDIA.delete(evidence.objectKey);
   } catch {
-    return apiFailure(context, "SERVICE_UNAVAILABLE", "Disposition is pending. Retry after private storage recovers.", 503);
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Disposition is pending. Retry after private storage and its audit ledger recover.", 503);
   }
   const now = new Date().toISOString();
   try {

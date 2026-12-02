@@ -10,11 +10,13 @@ import "./privacy.css";
 
 type Props = { session: AdminSession };
 type RecordType = "reservation" | "feedback" | "staff";
+type RequestRecordType = PrivacyRequestInput["recordType"];
 type RequestType = "access" | "correction" | "delete" | "anonymize" | "offboard" | "revoke_token";
 
 export function PrivacyManagement({ session }: Props) {
   const [data, setData] = useState<PrivacyAdminResponse | null>(null);
   const [recordType, setRecordType] = useState<RecordType>("reservation");
+  const [requestRecordType, setRequestRecordType] = useState<RequestRecordType>("reservation");
   const [requestType, setRequestType] = useState<RequestType>("access");
   const [targetId, setTargetId] = useState("");
   const [correctionValue, setCorrectionValue] = useState("");
@@ -50,13 +52,14 @@ export function PrivacyManagement({ session }: Props) {
     finally { setBusy(false); }
   }
 
-  function allowedRequestTypes(type: RecordType): RequestType[] {
+  function allowedRequestTypes(type: RequestRecordType): RequestType[] {
     return type === "reservation" ? ["access", "correction", "delete", "anonymize", "revoke_token"]
-      : type === "feedback" ? ["access", "correction", "delete", "anonymize"] : ["access", "correction", "offboard"];
+      : type === "feedback" ? ["access", "correction", "delete", "anonymize"]
+        : type === "staff" ? ["access", "correction", "offboard"] : ["access"];
   }
 
-  function changeRecordType(type: RecordType) {
-    setRecordType(type);
+  function changeRequestRecordType(type: RequestRecordType) {
+    setRequestRecordType(type);
     setRequestType(allowedRequestTypes(type)[0]!);
     setCorrectionValue("");
   }
@@ -64,11 +67,12 @@ export function PrivacyManagement({ session }: Props) {
   function buildRequest(): PrivacyRequestInput {
     let correction: Record<string, string | null> | undefined;
     if (requestType === "correction") {
-      if (recordType === "reservation") correction = { guestName: correctionValue };
-      else if (recordType === "feedback") correction = { comment: correctionValue };
-      else correction = { displayName: correctionValue };
+      if (requestRecordType === "reservation") correction = { guestName: correctionValue };
+      else if (requestRecordType === "feedback") correction = { comment: correctionValue };
+      else if (requestRecordType === "staff") correction = { displayName: correctionValue };
+      else throw new Error("Payment evidence supports access requests only.");
     }
-    return PrivacyRequestInputSchema.parse({ idempotencyKey: crypto.randomUUID(), requestType, recordType, targetId: targetId.trim(), correction });
+    return PrivacyRequestInputSchema.parse({ idempotencyKey: crypto.randomUUID(), requestType, recordType: requestRecordType, targetId: targetId.trim(), correction });
   }
 
   return <section className="admin-view privacy-view">
@@ -148,8 +152,8 @@ export function PrivacyManagement({ session }: Props) {
         <form className="admin-form-grid" onSubmit={(event) => { event.preventDefault(); void run(async () => {
           const created = await createPrivacyRequest(buildRequest(), session.csrfToken); setTargetId(""); setCorrectionValue(""); return created;
         }, "เพิ่มคำขอในคิวแล้ว"); }}>
-          <label>ประเภทข้อมูล<select value={recordType} onChange={(event) => changeRecordType(event.target.value as RecordType)}><option value="reservation">Reservation</option><option value="feedback">Feedback</option><option value="staff">Staff account</option></select></label>
-          <label>การดำเนินการ<select value={requestType} onChange={(event) => setRequestType(event.target.value as RequestType)}>{allowedRequestTypes(recordType).map((type) => <option key={type} value={type}>{requestName[type]}</option>)}</select></label>
+          <label>ประเภทข้อมูล<select value={requestRecordType} onChange={(event) => changeRequestRecordType(event.target.value as RequestRecordType)}><option value="reservation">Reservation</option><option value="feedback">Feedback</option><option value="staff">Staff account</option><option value="payment_evidence">Payment evidence metadata (no image)</option></select></label>
+          <label>การดำเนินการ<select value={requestType} onChange={(event) => setRequestType(event.target.value as RequestType)}>{allowedRequestTypes(requestRecordType).map((type) => <option key={type} value={type}>{requestName[type]}</option>)}</select></label>
           <label className="privacy-wide">Record ID<input value={targetId} onChange={(event) => setTargetId(event.target.value)} maxLength={80} required autoComplete="off" /></label>
           {requestType === "correction" && <label className="privacy-wide">ค่าที่ลูกค้าขอให้แก้<input value={correctionValue} onChange={(event) => setCorrectionValue(event.target.value)} maxLength={1000} required /></label>}
           <div className="admin-form-actions privacy-wide"><button className="admin-primary-button" disabled={busy || !targetId.trim()}>เพิ่มคำขอ</button></div>

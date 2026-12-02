@@ -3,7 +3,7 @@
 Document version: 0.1.17
 Updated: 2026-12-02
 
-Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #44 and guarded staging run `46808703232`. Migrations 0064–0073 are candidate migrations across active packages and are not applied remotely. They preserve synthetic-only qualification; LINE, auth email, and reservation email provider delivery remain disabled by default. No remote migration is authorized for candidate-only files. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
+Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #44 and guarded staging run `46808703232`. Migrations 0064–0074 are candidate migrations across active packages and are not applied remotely. They preserve synthetic-only qualification; LINE, auth email, and reservation email provider delivery remain disabled by default. No remote migration is authorized for candidate-only files. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -80,6 +80,7 @@ Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #
 | 0071 | `0071_line_provider_acceptance.sql` | Distinct provider-accepted state and provider-attempt evidence while preserving the synthetic outbox; no live delivery enabled |
 | 0072 | `0072_auth_email_provider_acceptance.sql` | Persist bounded per-token delivery attempt and provider-acceptance state for local synthetic auth; not applied remotely |
 | 0073 | `0073_reservation_email_provider_acceptance.sql` | Add bounded provider acceptance evidence for synthetic reservation confirmation/update email events; local-only and disabled unless `RESERVATION_EMAIL_DELIVERY_ENABLED` plus managed `RESEND_API_KEY`/`RESEND_REPLY_TO` are present; not applied remotely |
+| 0074 | `0074_privacy_payment_evidence_requests.sql` | Extend the shared privacy request table for access-only synthetic payment-evidence requests while preserving existing request/tombstone data; no financial/evidence deletion operation added; candidate-only, not applied remotely |
 
 ## Fixture order
 
