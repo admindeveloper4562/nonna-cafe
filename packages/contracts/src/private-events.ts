@@ -52,6 +52,9 @@ export const PrivateEventSchema = z.object({
   diningSessionId: z.string().uuid().nullable(),
   preorderStatus: PrivateEventPreorderStatusSchema,
   preorderRevision: z.number().int().nonnegative(),
+  preorderOrderId: z.string().uuid().nullable(),
+  preorderOrderTotalSatang: z.number().int().nonnegative().nullable(),
+  preorderReviewReason: z.enum(["menu_changed", "menu_unavailable", "locale_mismatch"]).nullable(),
   depositPolicyRevision: z.number().int().positive().nullable(),
   depositPolicy: PrivateEventDepositPolicySchema,
   depositPolicyStatus: z.enum(["unconfigured", "no_deposit", "fixed_amount"]),
@@ -86,6 +89,10 @@ export const PrivateEventPreordersDraftInputSchema = z.object({
 });
 
 export const PrivateEventPreorderApprovalInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
+export const PrivateEventPreorderConversionInputSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  acceptCurrentMenu: z.boolean().default(false),
+}).strict();
 export const PrivateEventDepositPolicyVerificationResultSchema = z.object({
   revision: z.number().int().positive(), status: z.literal("verified"), verifiedAt: z.string().datetime(),
 }).strict();
@@ -105,7 +112,7 @@ export const PrivateEventPreorderLineSchema = z.object({
 export const PrivateEventPreordersSchema = z.object({
   event: PrivateEventSchema,
   items: z.array(PrivateEventPreorderLineSchema).max(20),
-  conversionStatus: z.enum(["not_ready", "pending_conversion", "manual_review_required"]),
+  conversionStatus: z.enum(["not_ready", "pending_conversion", "manual_review_required", "converted"]),
   synthetic: z.literal(true),
 });
 

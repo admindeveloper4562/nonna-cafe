@@ -4,7 +4,7 @@ type Readiness = {
   configuration: {
     categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }>;
   };
-  providers: Array<{ provider: string; status: string; setupUrl: string }>;
+  providers: Array<{ provider: string; adapterStatus: string; status: string; setupUrl: string }>;
 };
 
 async function login(page: Page, userId: string) {
@@ -53,11 +53,11 @@ test("configuration readiness uses persisted evidence and keeps unverified exter
   for (const key of ["governance", "identity-security-access", "dashboards-ipad-cms", "marketing-bi", "backup-continuity-handover"]) {
     expect(initialReadiness.configuration.categories[key]?.status).toBe("missing");
   }
-  expect(initialReadiness.providers.map(({ provider, status }) => ({ provider, status }))).toEqual([
-    { provider: "resend", status: "not_integrated" },
-    { provider: "line", status: "not_integrated" },
+  expect(initialReadiness.providers.map(({ provider, adapterStatus, status }) => ({ provider, adapterStatus, status }))).toEqual([
+    { provider: "resend", adapterStatus: "installed", status: "externally_blocked" },
+    { provider: "line", adapterStatus: "installed", status: "externally_blocked" },
   ]);
-  expect(initialReadiness.providers.every((provider) => Object.keys(provider).sort().join(",") === "provider,setupUrl,status")).toBe(true);
+  expect(initialReadiness.providers.every((provider) => Object.keys(provider).sort().join(",") === "adapterStatus,provider,setupUrl,status")).toBe(true);
 
   const owner = await login(page, "dev-owner");
   expect(owner.status).toBe(201);
@@ -70,10 +70,12 @@ test("configuration readiness uses persisted evidence and keeps unverified exter
     expect((await call(page, `/api/v1/admin/restaurant-settings/${revision}/${action}`, "POST", { expectedRevision: revision }, owner.body.csrfToken)).status).toBe(200);
   }
   const cmsReadiness = (await call(page, "/api/v1/admin/configuration/readiness")).body as Readiness;
-  expect(cmsReadiness.configuration.categories.governance.status).toBe("configured");
-  expect(cmsReadiness.configuration.categories["dashboards-ipad-cms"].status).toBe("configured");
+  expect(cmsReadiness.configuration.categories.governance.status).toBe("approved");
+  expect(cmsReadiness.configuration.categories["dashboards-ipad-cms"].status).toBe("approved");
   expect(cmsReadiness.configuration.categories["identity-security-access"].status).toBe("missing");
   expect(cmsReadiness.configuration.categories["backup-continuity-handover"].status).toBe("missing");
+  const publicSettings = (await call(page, "/api/v1/public/restaurant-settings?locale=th")).body as Record<string, unknown>;
+  expect(publicSettings).not.toHaveProperty("payment");
 
   const now = Date.now();
   const slug = `readiness-${now.toString(36)}`;
@@ -103,8 +105,8 @@ test("configuration readiness uses persisted evidence and keeps unverified exter
 
   const finalReadiness = (await call(page, "/api/v1/admin/configuration/readiness")).body as Readiness;
   expect(finalReadiness.configuration.categories["marketing-bi"].status).toBe("configured");
-  expect(finalReadiness.providers.map(({ provider, status }) => ({ provider, status }))).toEqual([
-    { provider: "resend", status: "not_integrated" },
-    { provider: "line", status: "not_integrated" },
+  expect(finalReadiness.providers.map(({ provider, adapterStatus, status }) => ({ provider, adapterStatus, status }))).toEqual([
+    { provider: "resend", adapterStatus: "installed", status: "externally_blocked" },
+    { provider: "line", adapterStatus: "installed", status: "externally_blocked" },
   ]);
 });
