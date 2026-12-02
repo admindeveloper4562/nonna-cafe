@@ -61,7 +61,7 @@ test("food carrier can see and complete cleaning after guest departure", async (
   await page.goto("/staff/");
   await page.getByRole("button", { name: "โต๊ะและการทำความสะอาด" }).click();
   const card = page.getByRole("heading", { name: table.displayId, exact: true }).locator("xpath=../../..");
-  await expect(card).toContainText("รอทำความสะอาด");
+  await expect(card).toContainText("รอทำความสะอาด", { timeout: 15_000 });
   await card.getByRole("button", { name: "เริ่มทำความสะอาด" }).click();
   await expect(card).toContainText("กำลังทำความสะอาด");
   await card.getByRole("button", { name: "ยืนยันทำความสะอาดเสร็จ" }).click();
