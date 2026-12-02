@@ -60,7 +60,7 @@ import "./admin.css";
 type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
 const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
   { name: "Overview", icon: LayoutDashboard, ready: true },
-  { name: "Website", icon: Leaf, ready: false },
+  { name: "Website", icon: Leaf, ready: true },
   { name: "Pages", icon: FileText, ready: true },
   { name: "Digital Menu", icon: UtensilsCrossed, ready: true },
   { name: "Media Studio", icon: Images, ready: true },
@@ -72,7 +72,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Content Studio", icon: FileText, ready: true },
   { name: "Analytics", icon: ChartNoAxesCombined, ready: true },
   { name: "Customer Feedback", icon: MessageSquare, ready: true },
-  { name: "Translations", icon: Languages, ready: false },
+  { name: "Translations", icon: Languages, ready: true },
   { name: "Users and Permissions", icon: Users, ready: true },
   { name: "Privacy & Data", icon: ShieldCheck, ready: true },
   { name: "Settings", icon: Settings, ready: true },
@@ -157,6 +157,7 @@ export function AdminApp() {
         {sidebarOpen && <button className="admin-sidebar-scrim" type="button" aria-label="ปิดเมนู" onClick={() => setSidebarOpen(false)} />}
         <main id="admin-main" className="admin-main">
           {section === "Overview" && <Overview session={session} />}
+          {section === "Website" && (can(session, "content:read") ? <WebsiteWorkspace session={session} onNavigate={(target) => setSection(target)} /> : <RestrictedSection name="Website" />)}
           {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
           {section === "Digital Menu" && <MenuManagement session={session} />}
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
@@ -167,6 +168,7 @@ export function AdminApp() {
           {section === "Employees" && (can(session, "employees:read") ? <EmployeeManagement session={session} /> : <RestrictedSection name="Employees" />)}
           {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
+          {section === "Translations" && (can(session, "content:read") ? <PagesCMS session={session} initialLocale="en" translationMode /> : <RestrictedSection name="Translations" />)}
           {section === "Settings" && (can(session, "settings:read") ? <><RestaurantSettingsManagement session={session} /><ConfigurationManagement session={session} onNavigate={(target) => setSection(target as Section)} /></> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
@@ -234,13 +236,27 @@ function Overview({ session }: { session: AdminSession }) {
 
 type PageDraft = { slug: string; kind: "page" | "experience"; title: string; description: string; blocks: ContentBlock[] };
 
-function PagesCMS({ session }: { session: AdminSession }) {
+function WebsiteWorkspace({ session, onNavigate }: { session: AdminSession; onNavigate: (target: Section) => void }) {
+  return <section className="admin-view">
+    <PageHeading eyebrow="เว็บไซต์ · revision และการอนุมัติ" title="Website & media" note="จัดการหน้าเว็บผ่าน editor เดิม และเลือกสื่อที่ผ่านการตรวจสิทธิ์ใน Media Studio; draft ยังไม่เผยแพร่" />
+    <div className="admin-health-grid">
+      <article className="admin-panel"><p>Pages</p><strong>Thai and English revisions</strong><small>แก้ไขเนื้อหา SEO และบล็อกสื่อ; ต้องผ่าน review, approve และ publish</small>
+        <button className="admin-primary-button" type="button" disabled={!can(session, "content:read")} onClick={() => onNavigate("Pages")}>เปิด Page CMS</button></article>
+      <article className="admin-panel"><p>Approved media</p><strong>Owner-reviewed assets</strong><small>จัดการ media review, replacement และ publication permissions ในระบบเดิม</small>
+        <button className="admin-primary-button" type="button" disabled={!can(session, "media:read")} onClick={() => onNavigate("Media Studio")}>เปิด Media Studio</button></article>
+    </div>
+  </section>;
+}
+
+function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }: {
+  session: AdminSession; initialLocale?: "th-TH" | "en"; translationMode?: boolean;
+}) {
   const [pages, setPages] = useState<AdminPageRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [media, setMedia] = useState<AdminMediaResponse["assets"]>([]);
   const [menuItems, setMenuItems] = useState<AdminMenuResponse["items"]>([]);
   const [selectedSlug, setSelectedSlug] = useState("");
-  const [locale, setLocale] = useState<"th-TH" | "en">("th-TH");
+  const [locale, setLocale] = useState<"th-TH" | "en">(initialLocale);
   const [draftEdit, setDraftEdit] = useState<{ key: string; value: PageDraft } | null>(null);
   const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminPageRevisions>>["revisions"] }>({ key: "", revisions: [] });
   const [newBlockType, setNewBlockType] = useState<"heading" | "paragraph" | "image" | "gallery" | "menu-highlights" | "cta">("paragraph");
@@ -342,7 +358,9 @@ function PagesCMS({ session }: { session: AdminSession }) {
 
   return (
     <section className="admin-view">
-      <PageHeading eyebrow="เนื้อหา · ฉบับสังเคราะห์ในเครื่อง" title="Pages · ระบบจัดการเนื้อหา" note="แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่" />
+      <PageHeading eyebrow={translationMode ? "Localization · English translation" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
+        title={translationMode ? "Translations · EN" : "Pages · ระบบจัดการเนื้อหา"}
+        note="แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่" />
       {notice && <p className="admin-success" role="status">{notice}</p>}
       {error && <p className="admin-alert" role="alert">{error}</p>}
       <div className="admin-cms-toolbar">

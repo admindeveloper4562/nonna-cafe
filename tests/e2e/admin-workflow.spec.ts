@@ -153,6 +153,15 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Website" }).click();
+  await expect(page.getByRole("heading", { name: "Website & media" })).toBeVisible();
+  await page.getByRole("button", { name: "เปิด Page CMS" }).click();
+  await expect(page.getByRole("heading", { name: "Pages · ระบบจัดการเนื้อหา" })).toBeVisible();
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Translations" }).click();
+  await expect(page.getByRole("heading", { name: "Translations · EN" })).toBeVisible();
+  await expect(page.getByLabel("ภาษาเนื้อหา")).toHaveValue("en");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Pages" }).click();
   await expect(page.getByRole("heading", { name: "Pages · ระบบจัดการเนื้อหา" })).toBeVisible();
   await page.getByRole("button", { name: "＋ สร้างหน้า" }).click();

@@ -158,7 +158,11 @@ function SiteExperience() {
       <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>
       <SiteHeader locale={locale} page={page} path={location.pathname} />
       <main id="main-content" className="page-transition" key={`${locale}-${page}-${routePath}`}>
-          {page === "home" && <HomePage locale={locale} onPhotoOpen={openPhoto} />}
+          {page === "home" && (import.meta.env.DEV
+            ? <HomePage locale={locale} onPhotoOpen={openPhoto} />
+            : <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
+                <PublishedPageRoute locale={locale} slug="home" homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />
+              </Suspense>)}
           {page === "story" && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
           {page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
