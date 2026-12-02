@@ -174,11 +174,14 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       WHERE attribution.event_type = 'payment.verified' AND day.business_date >= ? AND day.business_date <= ?
       GROUP BY day.business_date ORDER BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),
-    db.prepare(`SELECT date(refund.created_at, '+7 hours') AS day, SUM(refund.amount_satang) AS refundSatang,
+    db.prepare(`SELECT day.business_date AS day, SUM(refund.amount_satang) AS refundSatang,
         SUM(refund.tip_satang) AS refundedTipSatang
-      FROM bill_refunds refund JOIN bills bill ON bill.id = refund.bill_id AND bill.is_synthetic = 1
-      WHERE refund.created_at >= ? AND refund.created_at < ? GROUP BY day`)
-      .bind(startUtc, endUtc).all<Record<string, string | number | null>>(),
+      FROM service_day_refund_attributions attribution
+      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1
+      JOIN bill_refunds refund ON refund.id = attribution.refund_id
+      JOIN bills bill ON bill.id = refund.bill_id AND bill.is_synthetic = 1
+      WHERE day.business_date >= ? AND day.business_date <= ? GROUP BY day.business_date`)
+      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT date(adjustment.created_at, '+7 hours') AS day, SUM(adjustment.amount_satang) AS discountSatang
       FROM bill_adjustments adjustment JOIN bills bill ON bill.id = adjustment.bill_id AND bill.is_synthetic = 1
       WHERE adjustment.created_at >= ? AND adjustment.created_at < ? GROUP BY day`)

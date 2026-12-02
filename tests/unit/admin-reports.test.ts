@@ -32,7 +32,7 @@ function setup(role: string, rows: Rows = {}) {
             queries.push(sql);
             if (sql.includes("FROM service_days WHERE business_date")) return { results: rows.serviceDays ?? [] };
             if (sql.includes("FROM service_day_attributions attribution")) return { results: rows.settlements ?? [] };
-            if (sql.includes("FROM bill_refunds refund")) return { results: rows.refunds ?? [] };
+            if (sql.includes("bill_refunds refund")) return { results: rows.refunds ?? [] };
             if (sql.includes("FROM bill_adjustments adjustment")) return { results: rows.discounts ?? [] };
             if (sql.includes("FROM order_change_history change")) return { results: rows.orderChanges ?? [] };
             if (sql.includes("FROM service_day_recoveries recovery")) return { results: rows.recoveries ?? [] };
@@ -127,6 +127,8 @@ describe("bounded administration reports", () => {
       replacedOrders: 1, recoveredPayments: 1 });
     expect(report.definitions.join(" ")).toContain("Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ");
     expect(queries.some((sql) => sql.includes("payment.status = 'verified'") && sql.includes("bill_payment_allocations"))).toBe(true);
+    expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
+      && sql.includes("day.business_date >= ?") && sql.includes("day.business_date <= ?"))).toBe(true);
   });
 
   it("restricts weekly settlement reports to financial roles and does not claim synthetic ledger as actual", async () => {
