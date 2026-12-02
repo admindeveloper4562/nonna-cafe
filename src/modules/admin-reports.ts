@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { AdminReportQuerySchema, AdminReportSchema, type AdminReport, type AdminReportQuery } from "../../packages/contracts/src";
+import { AdminReportQuerySchema, AdminReportSchema, PreparedWeeklySettlementReportSchema,
+  type AdminReport, type AdminReportQuery } from "../../packages/contracts/src";
 import { analyticsPeriod } from "../marketing/analytics-period";
 import { apiFailure, getActor, hasCapability, type RequestEnvironment } from "./auth";
 
@@ -16,7 +17,8 @@ type CampaignRow = { campaignSlug: string; synthetic: number; linkOpens: number;
 type SettlementTotals = {
   serviceDays: number; settledRevenueSatang: number; cashReceivedSatang: number; cashChangeSatang: number;
   cashSettledSatang: number; bankTransferSettledSatang: number; tipSatang: number; refundSatang: number;
-  refundedTipSatang: number; discountSatang: number; verifiedPayments: number; cancelledOrders: number;
+  refundedTipSatang: number; discountSatang: number; depositSettledSatang: number; depositHeldSatang: number;
+  verifiedPayments: number; cancelledOrders: number;
   replacedOrders: number; recoveredPayments: number;
 };
 type ReportRow = AdminReport["rows"][number];
@@ -65,6 +67,56 @@ adminReportsApi.get("/admin/reports", async (context) => {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
   }
 });
+
+adminReportsApi.get("/admin/reports/prepared-weekly", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to view prepared reports.", 401);
+  if (!hasCapability(actor, "analytics:read") || !hasCapability(actor, "metrics:read")) {
+    return apiFailure(context, "FORBIDDEN", "This account cannot view prepared settlement reports.", 403);
+  }
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
+
+  try {
+    const row = await context.env.DB.prepare(`SELECT week_start_date AS weekStartDate, week_end_date AS weekEndDate,
+      prepared_at AS preparedAt, scheduled_time AS scheduledTime, cron_expression AS cronExpression, report_json AS reportJson
+      FROM weekly_settlement_report_snapshots ORDER BY week_start_date DESC LIMIT 1`).first<{
+        weekStartDate: string; weekEndDate: string; preparedAt: string; scheduledTime: string;
+        cronExpression: string; reportJson: string;
+      }>();
+    if (!row) return apiFailure(context, "NOT_FOUND", "No weekly settlement report has been prepared.", 404);
+    const snapshot = PreparedWeeklySettlementReportSchema.parse({
+      weekStartDate: row.weekStartDate,
+      weekEndDate: row.weekEndDate,
+      preparedAt: row.preparedAt,
+      scheduledTime: row.scheduledTime,
+      cronExpression: row.cronExpression,
+      report: JSON.parse(row.reportJson) as unknown,
+    });
+    return context.json(snapshot);
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
+  }
+});
+
+export async function buildWeeklySettlementReport(
+  db: D1Database,
+  weekStartDate: string,
+  weekEndDate: string,
+  generatedAt = new Date().toISOString(),
+): Promise<AdminReport> {
+  const query = AdminReportQuerySchema.parse({
+    from: weekStartDate, to: weekEndDate, type: "settlement", basis: "synthetic", format: "json",
+  });
+  const window = analyticsPeriod(weekStartDate, weekEndDate);
+  const result = await settlementReport(db, query, window.startUtc, window.endUtc);
+  return AdminReportSchema.parse({
+    reportVersion: "0.1.0", type: "settlement",
+    period: { from: weekStartDate, to: weekEndDate, timeZone: "Asia/Bangkok", granularity: "weekly" },
+    basis: "synthetic", generatedAt, definitions: reportDefinitions("settlement"),
+    rows: result.rows, truncated: result.truncated,
+  });
+}
 
 async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string, canReadFinancials: boolean) {
   const financialQuery = canReadFinancials ? db.prepare(`SELECT metric.business_date AS day, revision.value_basis AS valueBasis,
@@ -155,23 +207,35 @@ async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: st
 async function settlementReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string) {
   // The service-day ledger is synthetic-only today; never label it as actual settlement data.
   if (query.basis === "actual") return { rows: [], truncated: false };
-  const [days, payments, refunds, discounts, orderChanges, recoveries] = await Promise.all([
-    db.prepare("SELECT business_date AS day FROM service_days WHERE business_date >= ? AND business_date <= ? ORDER BY business_date")
+  const [days, payments, deposits, refunds, discounts, orderChanges, recoveries] = await Promise.all([
+    db.prepare("SELECT business_date AS day FROM service_days WHERE is_synthetic = 1 AND business_date >= ? AND business_date <= ? ORDER BY business_date")
       .bind(query.from, query.to).all<{ day: string }>(),
     db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT payment.id) AS verifiedPayments,
-      SUM(CASE WHEN payment.method = 'cash' THEN payment.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
-      SUM(CASE WHEN payment.method = 'cash' THEN payment.change_satang ELSE 0 END) AS cashChangeSatang,
+      SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
+      SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.change_satang ELSE 0 END) AS cashChangeSatang,
       SUM(allocation.settledSatang) AS settledRevenueSatang,
+      SUM(CASE WHEN payment.private_event_deposit_id IS NOT NULL THEN allocation.settledSatang ELSE 0 END) AS depositSettledSatang,
       SUM(CASE WHEN payment.method = 'cash' THEN allocation.settledSatang ELSE 0 END) AS cashSettledSatang,
       SUM(CASE WHEN payment.method = 'bank_transfer' THEN allocation.settledSatang ELSE 0 END) AS bankTransferSettledSatang,
       SUM(allocation.tipSatang) AS tipSatang
       FROM service_day_attributions attribution
-      JOIN service_days day ON day.id = attribution.service_day_id
+      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1
       JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.status = 'verified'
       JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
       JOIN (SELECT payment_id, SUM(amount_satang) AS settledSatang, SUM(tip_satang) AS tipSatang
         FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
-      WHERE attribution.event_type = 'payment.verified' AND day.business_date >= ? AND day.business_date <= ?
+      WHERE attribution.is_synthetic = 1 AND attribution.event_type = 'payment.verified'
+        AND day.business_date >= ? AND day.business_date <= ?
+      GROUP BY day.business_date ORDER BY day.business_date`)
+      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+    db.prepare(`SELECT day.business_date AS day,
+      SUM(CASE WHEN deposit.method = 'cash' THEN deposit.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
+      SUM(CASE WHEN deposit.method = 'cash' THEN deposit.change_satang ELSE 0 END) AS cashChangeSatang,
+      SUM(CASE WHEN deposit.status IN ('verified_held', 'owner_review') THEN deposit.amount_satang ELSE 0 END) AS depositHeldSatang
+      FROM private_event_deposits deposit JOIN service_days day
+        ON day.id = deposit.received_service_day_id AND day.is_synthetic = 1
+      WHERE deposit.is_synthetic = 1 AND day.business_date >= ? AND day.business_date <= ?
+        AND deposit.status IN ('verified_held', 'owner_review', 'applied')
       GROUP BY day.business_date ORDER BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day, SUM(refund.amount_satang) AS refundSatang,
@@ -193,7 +257,9 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       WHERE change.created_at >= ? AND change.created_at < ? GROUP BY day`)
       .bind(startUtc, endUtc).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT recovery.payment_id) AS recoveredPayments
-      FROM service_day_recoveries recovery JOIN service_days day ON day.id = recovery.service_day_id
+      FROM service_day_recoveries recovery JOIN service_days day ON day.id = recovery.service_day_id AND day.is_synthetic = 1
+      JOIN bill_payments payment ON payment.id = recovery.payment_id
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
       WHERE day.business_date >= ? AND day.business_date <= ? GROUP BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),
   ]);
@@ -206,9 +272,16 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
     target.cashReceivedSatang = safeInteger(row.cashReceivedSatang);
     target.cashChangeSatang = safeInteger(row.cashChangeSatang);
     target.settledRevenueSatang = safeInteger(row.settledRevenueSatang);
+    target.depositSettledSatang = safeInteger(row.depositSettledSatang);
     target.cashSettledSatang = safeInteger(row.cashSettledSatang);
     target.bankTransferSettledSatang = safeInteger(row.bankTransferSettledSatang);
     target.tipSatang = safeInteger(row.tipSatang);
+  }
+  for (const row of deposits.results) {
+    const target = settlementDay(daily, String(row.day));
+    target.cashReceivedSatang = addSafe(target.cashReceivedSatang, safeInteger(row.cashReceivedSatang));
+    target.cashChangeSatang = addSafe(target.cashChangeSatang, safeInteger(row.cashChangeSatang));
+    target.depositHeldSatang = safeInteger(row.depositHeldSatang);
   }
   for (const row of refunds.results) {
     const target = settlementDay(daily, String(row.day));
@@ -251,7 +324,8 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       refundSatang: values.refundSatang,
       refundedTipSatang: values.refundedTipSatang,
       discountSatang: values.discountSatang,
-      depositSettledSatang: null,
+      depositSettledSatang: values.depositSettledSatang,
+      depositHeldSatang: values.depositHeldSatang,
       verifiedPayments: values.verifiedPayments,
       cancelledOrders: values.cancelledOrders,
       replacedOrders: values.replacedOrders,
@@ -262,12 +336,14 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
 }
 
 const settlementMoneyFields = ["settledRevenueSatang", "cashReceivedSatang", "cashChangeSatang", "cashSettledSatang",
-  "bankTransferSettledSatang", "tipSatang", "refundSatang", "refundedTipSatang", "discountSatang"] as const;
+  "bankTransferSettledSatang", "tipSatang", "refundSatang", "refundedTipSatang", "discountSatang",
+  "depositSettledSatang", "depositHeldSatang"] as const;
 const settlementCountFields = ["verifiedPayments", "cancelledOrders", "replacedOrders", "recoveredPayments"] as const;
 
 function emptySettlementTotals(serviceDays: number): SettlementTotals {
   return { serviceDays, settledRevenueSatang: 0, cashReceivedSatang: 0, cashChangeSatang: 0, cashSettledSatang: 0,
     bankTransferSettledSatang: 0, tipSatang: 0, refundSatang: 0, refundedTipSatang: 0, discountSatang: 0,
+    depositSettledSatang: 0, depositHeldSatang: 0,
     verifiedPayments: 0, cancelledOrders: 0, replacedOrders: 0, recoveredPayments: 0 };
 }
 

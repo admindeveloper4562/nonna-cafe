@@ -32,6 +32,7 @@ import { serviceDaysApi } from "./modules/service-days";
 import { serviceRequestsApi } from "./modules/service-requests";
 import { privateEventsApi } from "./modules/private-events";
 import { rmsNotificationApi } from "./modules/rms-notifications";
+import { handleWeeklySettlementScheduled } from "./modules/weekly-settlement-snapshots";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -147,4 +148,4 @@ function errorResponse(
   return context.json(payload, status, { "Cache-Control": "no-store" });
 }
 
-export default app;
+export default Object.assign(app, { scheduled: handleWeeklySettlementScheduled });

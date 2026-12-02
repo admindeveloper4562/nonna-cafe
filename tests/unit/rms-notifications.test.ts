@@ -397,6 +397,28 @@ describe("synthetic RMS LINE outbox", () => {
     }
   });
 
+  it("does not send private evidence notifications without an HTTPS application origin", async () => {
+    const { app, env, sqlite, tokenEntries } = database();
+    publishedLineSettings(sqlite, true);
+    const manager = tokenEntries.find((entry) => entry.role === "manager")!;
+    const rows = sqlite.prepare("SELECT id FROM rms_notification_outbox WHERE event_type='payment_evidence_uploaded'").all() as Array<{ id: string }>;
+    const id = rows[0]!.id;
+    const fetcher = vi.fn(async () => new Response("unexpected", { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const response = await app.request(`http://localhost/api/v1/admin/rms-notifications/${id}/deliver`, {
+        method: "POST", headers: headers(manager, { "Idempotency-Key": "provider-no-origin-0001", "Content-Type": "application/json" }),
+        body: JSON.stringify({ expectedRevision: 1 }),
+      }, env);
+      expect(response.status).toBe(403);
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(sqlite.prepare("SELECT state,attempt_count AS attempts FROM rms_notification_outbox WHERE id=?").get(id))
+        .toEqual({ state: "pending", attempts: 0 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps verified payment truth unchanged when its notification permanently fails", async () => {
     const { app, env, sqlite, tokenEntries } = database();
     const manager = tokenEntries.find((entry) => entry.role === "manager")!;

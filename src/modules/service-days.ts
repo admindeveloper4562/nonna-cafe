@@ -43,6 +43,7 @@ serviceDaysApi.get("/staff/service-days/current", async (context) => {
       JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
       LEFT JOIN service_day_recoveries recovery ON recovery.payment_id = payment.id
       WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
+        AND payment.private_event_deposit_id IS NULL
       ORDER BY payment.verified_at DESC, payment.id LIMIT 100`)
       .bind(day.id).all<RecoveryPaymentRow>()).results.map((row) => ({
         paymentId: row.paymentId, billReference: row.billReference, method: row.method,
@@ -569,7 +570,10 @@ async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: 
         JOIN bill_payments payment ON payment.id = attribution.entity_id
         JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
         WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
-          AND payment.status = 'verified' AND payment.method = ?)
+          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL)
+      + (SELECT COUNT(*) FROM private_event_deposits deposit
+        WHERE deposit.received_service_day_id = ? AND deposit.method = ?
+          AND deposit.status IN ('verified_held', 'owner_review', 'applied'))
       + (SELECT COUNT(*) FROM service_day_refund_attributions refund
         WHERE refund.service_day_id = ? AND refund.method = ?) AS paymentCount,
       COALESCE((SELECT SUM(payment.received_amount_satang - payment.change_satang)
@@ -577,10 +581,14 @@ async function getPaymentSnapshot(db: D1Database, serviceDayId: string, method: 
         JOIN bill_payments payment ON payment.id = attribution.entity_id
         JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
         WHERE attribution.service_day_id = ? AND attribution.event_type = 'payment.verified'
-          AND payment.status = 'verified' AND payment.method = ?), 0)
+          AND payment.status = 'verified' AND payment.method = ? AND payment.private_event_deposit_id IS NULL), 0)
+      + COALESCE((SELECT SUM(deposit.received_amount_satang - deposit.change_satang)
+        FROM private_event_deposits deposit WHERE deposit.received_service_day_id = ? AND deposit.method = ?
+          AND deposit.status IN ('verified_held', 'owner_review', 'applied')), 0)
       - COALESCE((SELECT SUM(refund.amount_satang) FROM service_day_refund_attributions refund
         WHERE refund.service_day_id = ? AND refund.method = ?), 0) AS expectedSatang`)
-    .bind(serviceDayId, method, serviceDayId, method, serviceDayId, method, serviceDayId, method).first<PaymentSnapshotRow>();
+    .bind(serviceDayId, method, serviceDayId, method, serviceDayId, method,
+      serviceDayId, method, serviceDayId, method, serviceDayId, method).first<PaymentSnapshotRow>();
   return {
     paymentCount: Number(snapshot?.paymentCount ?? 0),
     expectedSatang: Number(snapshot?.expectedSatang ?? 0),

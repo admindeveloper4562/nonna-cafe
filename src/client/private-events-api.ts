@@ -2,6 +2,11 @@ import {
   AdminPrivateEventDepositPolicySchema,
   ApiErrorSchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositCreateInputSchema,
+  PrivateEventDepositListSchema,
+  PrivateEventDepositRejectInputSchema,
+  PrivateEventDepositResultSchema,
+  PrivateEventDepositVerifyInputSchema,
   PrivateEventDepositPolicyDraftInputSchema,
   PrivateEventDepositPolicyDraftResultSchema,
   PrivateEventListSchema,
@@ -64,6 +69,27 @@ export function approvePrivateEventPreorders(id: string, expectedRevision: numbe
   return mutate(`${basePath}/${encodeURIComponent(id)}/preorders/approve`, "POST", body, session, PrivateEventPreordersSchema);
 }
 
+export function getPrivateEventDeposits(id: string) {
+  return request(`${basePath}/${encodeURIComponent(id)}/deposits`, undefined, PrivateEventDepositListSchema);
+}
+
+export function createPrivateEventDeposit(id: string, input: unknown, session: AdminSession, key: string) {
+  const body = PrivateEventDepositCreateInputSchema.parse(input);
+  return request(`${basePath}/${encodeURIComponent(id)}/deposits`, {
+    method: "POST", body: JSON.stringify(body), csrfToken: session.csrfToken, idempotencyKey: key,
+  }, PrivateEventDepositResultSchema);
+}
+
+export function verifyPrivateEventDeposit(id: string, depositId: string, input: unknown, session: AdminSession) {
+  const body = PrivateEventDepositVerifyInputSchema.parse(input);
+  return mutate(`${basePath}/${encodeURIComponent(id)}/deposits/${encodeURIComponent(depositId)}/verify`, "POST", body, session, PrivateEventDepositResultSchema);
+}
+
+export function rejectPrivateEventDeposit(id: string, depositId: string, input: unknown, session: AdminSession) {
+  const body = PrivateEventDepositRejectInputSchema.parse(input);
+  return mutate(`${basePath}/${encodeURIComponent(id)}/deposits/${encodeURIComponent(depositId)}/reject`, "POST", body, session, PrivateEventDepositResultSchema);
+}
+
 export function convertPrivateEventPreorders(id: string, input: unknown, session: AdminSession) {
   const body = PrivateEventPreorderConversionInputSchema.parse(input);
   return mutate(`${basePath}/${encodeURIComponent(id)}/preorders/convert`, "POST", body, session, PrivateEventPreordersSchema);
@@ -75,7 +101,7 @@ function mutate<T>(path: string, method: string, body: unknown, session: AdminSe
 
 async function request<T>(
   path: string,
-  options: { method: string; body: string; csrfToken: string } | undefined,
+  options: { method: string; body: string; csrfToken: string; idempotencyKey?: string } | undefined,
   schema: z.ZodType<T>,
 ): Promise<T> {
   const response = await fetch(path, {
@@ -83,7 +109,8 @@ async function request<T>(
     cache: "no-store",
     headers: {
       Accept: "application/json",
-      ...(options ? { "Content-Type": "application/json", "X-CSRF-Token": options.csrfToken } : {}),
+      ...(options ? { "Content-Type": "application/json", "X-CSRF-Token": options.csrfToken,
+        ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}) } : {}),
     },
     ...(options ? { method: options.method, body: options.body } : {}),
   });

@@ -658,6 +658,8 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     if (row.state === "published" && !effective.has(row.settingKey)) effective.set(row.settingKey, row);
   }
   const categories = emptyReadinessCategories();
+  categories["identity-security-access"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+  categories["backup-continuity-handover"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
   if (context.env.DB && context.env.MEDIA && context.env.PRIVATE_MEDIA) {
     categories["infrastructure-integrations"] = { status: "configured", revision: null, lastVerifiedAt: null };
   }
@@ -735,11 +737,25 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   return context.json(AdminConfigurationReadinessSchema.parse({
     configuration: { schemaVersion: "0.2.0", environment: "synthetic", categories },
     providers: [
-      { provider: "resend", adapterStatus: "installed", status: "externally_blocked", setupUrl: "https://resend.com/docs/dashboard/api-keys/introduction" },
-      { provider: "line", adapterStatus: "installed", status: "externally_blocked", setupUrl: "https://developers.line.biz/console/" },
+      { provider: "resend", adapterStatus: "installed",
+        status: maskedProviderStatus(context.env, "RESEND_DELIVERY_ENABLED", ["RESEND_API_KEY", "RESEND_REPLY_TO"]),
+        setupUrl: "https://resend.com/docs/dashboard/api-keys/introduction" },
+      { provider: "line", adapterStatus: "installed",
+        status: maskedProviderStatus(context.env, "LINE_DELIVERY_ENABLED", ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
+        setupUrl: "https://developers.line.biz/console/" },
     ],
   }));
 });
+
+export function maskedProviderStatus(env: unknown, deliveryFlag: string, requiredBindings: readonly string[]) {
+  if (!env || typeof env !== "object") return "missing" as const;
+  const bindings = env as Record<string, unknown>;
+  const configured = requiredBindings.map((name) => typeof bindings[name] === "string" && Boolean((bindings[name] as string).trim()));
+  const count = configured.filter(Boolean).length;
+  if (count === 0) return "missing" as const;
+  if (count < requiredBindings.length) return "externally_blocked" as const;
+  return bindings[deliveryFlag] === "true" ? "pending_verification" as const : "configured" as const;
+}
 
 async function owner(context: RequestContext, mutation = false) {
   if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
