@@ -1,20 +1,19 @@
 # NONNA — Full gap audit crosswalk
 
-Document revision: 0.1.0 | Date: 2026-12-02 | Task: TRACE-001 follow-up / QA-005.
+Document revision: 0.1.1 | Date: 2026-12-02 | Task: TRACE-001 follow-up / QA-005.
 
 This is the sanitized repository crosswalk for the owner's private NONNA-DELTA-001 v0.1.0 working delivery addendum. The original frozen specifications and business configuration remain unchanged and authoritative. This inventory contains 251 audit entries across 17 categories; overlapping entries are not 251 independent features. No private configuration values, secrets, actual employee/customer records or private Notion page content beyond this sanitized engineering register are included.
 
 ## Baseline and evidence
 
-- Integrated develop: `c4d3ecf350363214a1ebb67db9182458ce37dd6c`, registry 0.2.73; 74 integrated migrations. PR #43 merged. The register has 91 complete of 101 existing tasks; that is not overall release readiness.
-- PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), `8b1f72df5d3de9f40a574aa8792d432b65bad765`: engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; 77 synthetic migrations. Still unmerged at snapshot.
-- PR [#46](https://github.com/admindeveloper4562/nonna-cafe/pull/46), `52496bca71937623a7024764b1ced13dafe3aad9`: draft reversal candidate, migration 0078; no complete exact-head qualification.
-- PR [#47](https://github.com/admindeveloper4562/nonna-cafe/pull/47), `04cf2b4d74999195eb8d28d9260d4885b8188958`: draft zone edit and synthetic QR warning/guard follow-up; no executed browser qualification; actual QR origin and physical acceptance remain open.
+- Integrated develop: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`, registry 0.2.74; 77 integrated migrations. PR #43 is merged. The registry records 91 complete of 101 existing tasks; that is not overall release readiness.
+- PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), source `8b1f72df5d3de9f40a574aa8792d432b65bad765`, is merged; its merge has the same tree. Engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; frozen-spec run `46889635484` passed. Staging run `46914403652` passed the migration/deploy and health-only smoke steps.
+- PR [#46](https://github.com/admindeveloper4562/nonna-cafe/pull/46), `52496bca71937623a7024764b1ced13dafe3aad9`, PR [#47](https://github.com/admindeveloper4562/nonna-cafe/pull/47), `04cf2b4d74999195eb8d28d9260d4885b8188958`, and PR [#48](https://github.com/admindeveloper4562/nonna-cafe/pull/48), `08639c0c0bc8e00a3c795bdd157b145bb47bebfe`, remain draft sources preserved on the consolidated candidate branch. Their source is not integrated to `develop` and exact combined qualification is pending.
 - Owner configuration, real provider delivery, actual protected access, independent security, physical acceptance, actual backup/restore and production approval remain separate. No production deployment or live messaging is authorized by this file.
 
 ## Reading the register
 
-Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points at existing canonical tasks for implementation reuse and evidence discovery. It is a provisional crosswalk, not a claim those tasks already cover the additional gap: add a scoped task if the existing acceptance is narrower. A completed task may have complete synthetic acceptance and an open actual-operation gap. Candidate reference means related implementation is present on a PR and requires row-specific review against the criterion, not closure. Even a successful aggregate CI run does not certify every listed row. Unmarked rows retain their original baseline status pending review. Do not overwrite original classifications when recording subsequent evidence. Keep exact SHA, test ID/run, environment and reviewer in the mutable registry/evidence records after integration.
+Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points at existing canonical tasks for implementation reuse and evidence discovery. It is a provisional crosswalk, not a claim those tasks already cover the additional gap: add a scoped task if the existing acceptance is narrower. A completed task may have complete synthetic acceptance and an open actual-operation gap. Candidate reference means related implementation is present on an open PR or consolidated branch and requires row-specific review against the criterion, not closure. PR #45 is integrated, but its aggregate result does not close every related row automatically. Even a successful aggregate CI run does not certify every listed row. Unmarked rows retain their original baseline status pending review. Do not overwrite original classifications when recording subsequent evidence. Keep exact SHA, test ID/run, environment and reviewer in the mutable registry/evidence records after integration.
 
 ## Proposed milestone routing
 

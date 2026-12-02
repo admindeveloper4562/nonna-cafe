@@ -12,7 +12,7 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [tableQr, setTableQr] = useState<{ zoneId: string; displayId: string; url: string; dataUrl: string } | null>(null);
+  const [tableQr, setTableQr] = useState<{ zoneId: string; displayId: string; url: string; dataUrl: string; synthetic: boolean } | null>(null);
 
   async function reload() {
     setError("");
@@ -50,9 +50,9 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   }
   async function showTableQr(zoneId: string, table: DiningTable) {
     setError(""); setTableQr(null);
-    // Production and protected staging exports require separately qualified origins and table provenance.
-    if (!table.synthetic || !["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)) {
-      setError("ยังไม่อนุญาตให้ส่งออก QR สำหรับการใช้งานจริงหรือการใช้งานระยะไกล");
+    // Synthetic QR output is for local review only; authorized actual tables use the protected admin origin.
+    if (table.synthetic && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)) {
+      setError("ไม่สามารถส่งออก QR ตัวอย่างจากเว็บไซต์ระยะไกลได้");
       return;
     }
     try {
@@ -61,7 +61,7 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
       const dataUrl = await toDataURL(url, {
         errorCorrectionLevel: "Q", margin: 2, width: 480, color: { dark: "#263B2A", light: "#FFFFFFFF" },
       });
-      setTableQr({ zoneId, displayId: table.displayId, url, dataUrl });
+      setTableQr({ zoneId, displayId: table.displayId, url, dataUrl, synthetic: table.synthetic });
     } catch { setError("สร้าง QR โต๊ะไม่ได้ กรุณาลองอีกครั้ง"); }
   }
   async function addCompatibility(event: FormEvent<HTMLFormElement>) {
@@ -114,12 +114,12 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
         </form>)}</div>
         {tableQr?.zoneId === zone.id && <aside className="admin-table-qr" aria-label={`QR ถาวรสำหรับโต๊ะ ${tableQr.displayId}`}>
           <h3>QR ถาวรสำหรับ {tableQr.displayId}</h3>
-          <p><strong>QR ทดสอบเท่านั้น · SYNTHETIC / NOT FOR PRODUCTION</strong></p>
+          {tableQr.synthetic && <p><strong>QR ทดสอบเท่านั้น · SYNTHETIC / NOT FOR PRODUCTION</strong></p>}
           <p>พิมพ์ซ้ำได้โดยใช้ตัวระบุเดิม · ใช้สั่งได้เมื่อโต๊ะมีเซสชันที่เปิดอยู่</p>
           <img className="admin-table-qr__image" src={tableQr.dataUrl} alt={`QR สั่งอาหารสำหรับโต๊ะ ${tableQr.displayId}`} />
           <code className="admin-table-qr__url">{tableQr.url}</code>
           <div className="admin-table-qr__actions">
-            <a href={tableQr.dataUrl} download={`nonna-synthetic-table-${tableQr.displayId}.png`}>ดาวน์โหลด PNG</a>
+            <a href={tableQr.dataUrl} download={`nonna-${tableQr.synthetic ? "synthetic-" : ""}table-${tableQr.displayId}.png`}>ดาวน์โหลด PNG</a>
             <button type="button" onClick={() => window.print()}>พิมพ์ QR {tableQr.displayId}</button>
           </div>
         </aside>}

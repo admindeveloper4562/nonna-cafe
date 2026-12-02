@@ -149,11 +149,20 @@ test("predefined CMS routes render their Thai and English published pages", asyn
       blocks: [{ type: "paragraph", text: `Published content for ${locale} ${slug}.` }], synthetic: false,
     } });
   });
+  await page.route((url) => new URL(url).pathname === "/api/v1/public/restaurant-settings", async (route) => {
+    const locale = new URL(route.request().url()).searchParams.get("locale") as "th" | "en";
+    await route.fulfill({ json: {
+      revision: 1, locale, displayName: null, phone: null, email: null, address: null, directionsUrl: null,
+      openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
+      socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, dateOverrides: [],
+      parkingInstructions: null, icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" }, synthetic: true,
+    } });
+  });
 
   const routes = [
-    ["/events", "events", "th-TH"], ["/journal", "journal", "th-TH"], ["/contact", "contact", "th-TH"],
+    ["/events", "events", "th-TH"], ["/journal", "journal", "th-TH"], ["/contact", "contact", "th-TH"], ["/visit", "visit", "th-TH"],
     ["/policies/privacy", "privacy", "th-TH"], ["/policies/terms", "terms", "th-TH"],
-    ["/en/events", "events", "en"], ["/en/journal", "journal", "en"], ["/en/contact", "contact", "en"],
+    ["/en/events", "events", "en"], ["/en/journal", "journal", "en"], ["/en/contact", "contact", "en"], ["/en/visit", "visit", "en"],
     ["/en/policies/privacy", "privacy", "en"], ["/en/policies/terms", "terms", "en"],
   ] as const;
   for (const [path, slug, locale] of routes) {
@@ -161,6 +170,11 @@ test("predefined CMS routes render their Thai and English published pages", asyn
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await expect(page.getByRole("heading", { level: 1, name: `CMS ${locale} ${slug}` })).toBeVisible();
     await expect(page.locator(".cms-public-page")).toContainText(`Published content for ${locale} ${slug}.`);
+    if (slug === "visit") {
+      await expect(page.locator(".visit-page .visit-settings")).toBeVisible();
+      await expect(page.locator(".visit-page .visit-settings")).toContainText(locale === "en" ? "Location awaiting confirmation" : "สถานที่ตั้งรอการยืนยัน");
+      await expect(page.locator(".visit-page .feedback-synthetic")).toBeVisible();
+    }
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${new URL(page.url()).origin}${path}`);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
     expect(requests).toContainEqual({ slug, locale });

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.73",
+  "registryVersion": "0.2.74",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.19.0",
   "specificationBaseline": "0.1.0",
@@ -1911,7 +1911,8 @@
         "Separate local evidence from owner, hosted, staging, physical-device and production gates."
       ],
       "evidence": [
-        "docs/implementation/TRACEABILITY.md records six work packages, Phase 6 gates, missing PRIV-001 task and candidate limitations."
+        "docs/implementation/TRACEABILITY.md records six work packages, Phase 6 gates, missing PRIV-001 task and candidate limitations.",
+        "2026-12-02: PR #48 imports a sanitized 251-ID/17-category NONNA-DELTA-001 crosswalk with original classifications. PR #48 remains draft and no gap is closed solely from the crosswalk or aggregate PR #45 checks."
       ]
     },
     {
@@ -1991,18 +1992,19 @@
         "2026-11-29: 0.9.0 remains unqualified. Foundation PR integration CI passed; RMS v0.2.0 criteria are registered under WP-07–WP-16 and not yet qualified.",
         "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate.",
         "2026-12-01: PR #32 exact candidate engineering run 46737620458 and frozen-spec run 46737619878 passed; develop merge 04033041eb380aa7ab4d7e8e3872ccf35e33dfc7 retained the candidate tree, and staging provenance/health-only run 46740986652 passed. This does not qualify the full application or close independent security, privacy, device, owner or production gates.",
-        "2026-12-02: PR #44 has merged to develop at 7a00243765971e681bdffb943987ee32f57371a1. Current PR #43 candidate includes migrations 0062–0074 and the owner iPad, email/provider, finance, operational-notification and privacy slices. Draft guard run 46822379730 on earlier head 4a5a0343ab3c31056fb71768044386ac4b9c5a34 passed its candidate/baseline guard jobs but intentionally skipped application checks and had the expected draft-only quality guard failure; it is not qualification evidence. Exact ready-head engineering and frozen-spec qualification is pending."
+        "2026-12-02: PR #44 has merged to develop at 7a00243765971e681bdffb943987ee32f57371a1. Current PR #43 candidate includes migrations 0062–0074 and the owner iPad, email/provider, finance, operational-notification and privacy slices. Draft guard run 46822379730 on earlier head 4a5a0343ab3c31056fb71768044386ac4b9c5a34 passed its candidate/baseline guard jobs but intentionally skipped application checks and had the expected draft-only quality guard failure; it is not qualification evidence. Exact ready-head engineering and frozen-spec qualification is pending.",
+        "2026-12-02: PR #45 is integrated at ae06a5fb81652dfa2c83514acb1cd782a386b2a1 with tree identity to qualified head 8b1f72df5d3de9f40a574aa8792d432b65bad765; runs 46889635359/46889635484 passed and staging run 46914403652 passed guarded deploy/smoke. PR #43 is merged. The consolidated PR #49 candidate is not yet published or qualified; current browser regressions have not run locally because node_modules is absent."
       ],
       "targetMilestone": "0.19.0",
       "verification": {
         "implementation": "in-progress",
-        "ci": "pending exact candidate",
+        "ci": "pending exact consolidated ready candidate",
         "staging": "not-run for candidate",
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Run full engineering and frozen-spec qualification against one exact ready PR #43 head and bind evidence to its SHA.",
-        "Reconcile P0 implementation failures; keep physical iPad, actual business configuration, legal/privacy, independent security, provider-native recovery and production approval as separate external gates."
+        "Publish and run complete engineering and frozen-spec qualification on one exact consolidated ready PR head; bind every result to its SHA.",
+        "Reconcile actual failures; keep physical iPad, actual business configuration, legal/privacy, independent security, provider-native recovery and production approval as separate gates."
       ]
     },
     {
@@ -2729,7 +2731,8 @@
         "2026-11-30 local code SHA d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: migration 0050 adds guarded pre-settlement reopen/amend/reclose and a receptionist BillingDesk action. tests/e2e/bill-reopen.spec.ts passed 3/3 Chromium; focused bill tests passed 9/9 across four files. npm run check passed at this code SHA. Migration 0050 passed fresh synthetic setup and a local SQLite simulation from 0049 with ten fixtures; D1 upgrade and staging remain unqualified.",
         "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed.",
         "2026-12-01: PR #19 locally fixes paper-recovery linking to require the exact bank-transfer reference and atomically guard existing-bill revision, zero-tip state and absence of prior payments. Unit tests cover mismatched references and a simulated stale-tip race; the focused unit suite passed. Exact remote qualification remains pending.",
-        "2026-12-02: Synthetic integer-satang conservation, splits, partial allocations, separate tips, correction/reopen and settlement are covered by billing, split-control, concurrency and restaurant-day tests. Exact PR #40 engineering/frozen checks passed (46778241920/46778241833); integration tree matched develop. See docs/implementation/EVIDENCE.md#2026-12-02-pr-40-service-readiness-and-integrated-checkpoint."
+        "2026-12-02: Synthetic integer-satang conservation, splits, partial allocations, separate tips, correction/reopen and settlement are covered by billing, split-control, concurrency and restaurant-day tests. Exact PR #40 engineering/frozen checks passed (46778241920/46778241833); integration tree matched develop. See docs/implementation/EVIDENCE.md#2026-12-02-pr-40-service-readiness-and-integrated-checkpoint.",
+        "2026-12-02: PR #46 source contains manager-authorized append-only false payment-verification reversal, not a refund; original payments and receipts remain immutable. The source branch reported 43 focused unit tests passed, but the merged-into-candidate exact full qualification remains pending. Closed-day, event-deposit, refund and recovery guards require exact candidate CI evidence."
       ],
       "verification": {
         "implementation": "passed",
@@ -2766,7 +2769,8 @@
         "2026-11-30 hosted exact-head CI passed at d42d3fc75eccaf56f8978a5d6c96cbae8e02d28a: quality runs 46419128728 and 46419120621; 37 Vitest files/102 tests, 64 grouped Playwright tests, production build and synthetic recovery passed. Frozen-baseline runs 46419128710 and 46419120585 passed. Staging-preview was skipped; no D1 staging migration was performed.",
         "2026-12-01: PR #19 locally fixes paper-recovery linking to require the exact bank-transfer reference and atomically guard existing-bill revision, zero-tip state and absence of prior payments. Unit tests cover mismatched references and a simulated stale-tip race; the focused unit suite passed. Exact remote qualification remains pending.",
         "2026-12-01: PR #19 exact head ab35563eebaa5e3eceeb43c6ab9b071d396df8ab passed engineering run 46661005778 attempt 2 and frozen-spec run 46661005284, merged at fd50fd3c7f5a7f3bcf171941cf827d87203131c8 with matching tree, and post-merge health-only staging run 46663611901 passed. Application staging exposure remains disabled; broader acceptance is still partial.",
-        "2026-12-02: Synthetic cash/change, verified transfer, duplicate reference/allocation defense and correction/refund history are covered by billing and payment-evidence tests. Exact PR #40 engineering/frozen checks passed (46778241920/46778241833); integration tree matched develop. See docs/implementation/EVIDENCE.md#2026-12-02-pr-40-service-readiness-and-integrated-checkpoint."
+        "2026-12-02: Synthetic cash/change, verified transfer, duplicate reference/allocation defense and correction/refund history are covered by billing and payment-evidence tests. Exact PR #40 engineering/frozen checks passed (46778241920/46778241833); integration tree matched develop. See docs/implementation/EVIDENCE.md#2026-12-02-pr-40-service-readiness-and-integrated-checkpoint.",
+        "2026-12-02: PR #46 source contains a no-refund ledger reversal for false verification. Its prior 43 focused unit tests are branch-level evidence only; the consolidated candidate is pending exact qualification."
       ],
       "verification": {
         "implementation": "passed",
@@ -2991,15 +2995,16 @@
         "Keep physical iPad, independent security, owner acceptance and production release as separate evidence gates."
       ],
       "affectedModules": "all applications; Worker; migrations; tests; CI; recovery",
-      "targetMilestone": "0.18.0",
+      "targetMilestone": "0.19.0",
       "evidence": [
         "2026-12-02: Exact PR #40 engineering/frozen runs 46778241920/46778241833 passed with 135 unit tests and 75 Playwright cases across Chromium/Firefox/WebKit; one cleaning-carrier case timed out once and passed on retry. Synthetic recovery passed 61 migrations/8 R2 objects. A focused wait adjustment awaits exact remote checks.",
-        "2026-12-02: Candidate adds receipt, settlement/deposit, provider and notification work, plus development-only payment-evidence privacy request/hold coverage in tests/e2e/payment-evidence.spec.ts. The added browser assertions have not run locally; exact PR #43 CI is pending. Broader integrated QA-RMS-01–18 and physical/external acceptance remain distinct."
+        "2026-12-02: Candidate adds receipt, settlement/deposit, provider and notification work, plus development-only payment-evidence privacy request/hold coverage in tests/e2e/payment-evidence.spec.ts. The added browser assertions have not run locally; exact PR #43 CI is pending. Broader integrated QA-RMS-01–18 and physical/external acceptance remain distinct.",
+        "2026-12-02: PR #45 contributes 87 browser cases across website, privacy/settings and restaurant-day groups; its exact run passed with 220 unit tests (307 total). This does not certify QA-RMS-01–18 individually. Current consolidated candidate adds a staff-cancellation race, published visit settings and actual-table QR regression; those tests await exact remote CI."
       ],
       "verification": {
         "implementation": "partial",
-        "local": "current added E2E not run",
-        "ci": "pending exact candidate",
+        "local": "current added regression E2E not run; node_modules absent",
+        "ci": "pending exact consolidated candidate",
         "staging": "health-only only; no candidate app exposure",
         "production": "not-qualified"
       },
@@ -3191,7 +3196,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop is 7a00243765971e681bdffb943987ee32f57371a1 (PR #44 is merged). Draft PR #43 is based on develop and currently published at 12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c. It includes migrations 0064–0074, owner CMS/payment QR selection, year-long aggregate reporting, waitlist/manual orders, event deposits, email/provider adapters and paginated synthetic privacy restore. Exact full engineering and frozen-spec qualification remains pending; prior draft-guard jobs are not passes. No candidate migration, live provider message, production deployment, unrelated DNS/provider change or paid resource change occurred.",
+  "candidateStatus": "Canonical develop is ae06a5fb81652dfa2c83514acb1cd782a386b2a1. PR #43 is merged and PR #45 is merged with exact source-tree identity; runs 46889635359/46889635484 passed. PRs #46–#48 remain open drafts. Their history is preserved on feature/dec02-integrated-qualification with the payment-verification reversal, zone/QR correction and sanitized gap crosswalk. Focused fixes for the guest-cancellation audit race, published visit details and actual-table QR export are written; local dependencies are absent, so current tests are pending. The consolidated exact-head engineering and frozen-spec checks have not run. Candidate migration 0078 is not applied remotely. Production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3370,21 +3375,23 @@
     }
   ],
   "checkpoint": {
-    "branch": "codex/dec02-final-engineering-package",
-    "commit": "12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c",
-    "tree": "982e5b1a7c50ab319c1d5c9095ab4d07fe3fbee1",
+    "branch": "develop",
+    "commit": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
+    "tree": "c335d89dd83e7c32a8012f3c70f1ef0ac370def8",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
-    "merged": false,
-    "remoteBase": "7a00243765971e681bdffb943987ee32f57371a1",
-    "pullRequest": 43,
+    "merged": true,
+    "remoteBase": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
+    "pullRequest": 45,
     "workingTreeDirty": true,
-    "workingTreeNote": "Final status and report documentation is being updated before PR #43 is marked ready; exact candidate checks remain pending.",
-    "sourceCommit": "12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c",
-    "integratedDevelopSha": "7a00243765971e681bdffb943987ee32f57371a1",
+    "workingTreeNote": "A consolidated candidate is being prepared on feature/dec02-integrated-qualification; the canonical develop checkpoint itself remains clean at the recorded SHA.",
+    "sourceCommit": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
+    "integratedDevelopSha": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "openPullRequests": [
-      43
+      46,
+      47,
+      48
     ]
   },
   "blockers": [
@@ -4064,19 +4071,19 @@
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-02",
-    "baseDevelopSha": "7a00243765971e681bdffb943987ee32f57371a1",
-    "sourceFeatureBranch": "codex/dec02-final-engineering-package",
+    "baseDevelopSha": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
+    "sourceFeatureBranch": "feature/dec02-integrated-qualification",
     "sourceFeatureMerge": null,
-    "localSourceCheckpoint": "4e8d8d2d378f4a873c42d5f2db58aa0956ea5572",
-    "mergePolicy": "Preserve history; qualify exact ready PR head/base/tree; use guarded health-only staging; never apply an unqualified migration or touch production.",
+    "localSourceCheckpoint": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "taskCountAfterSemanticUnion": 101,
     "published": false,
-    "pullRequest": "#43 draft; current exact full qualification pending",
+    "activePullRequest": null,
+    "mergePolicy": "Preserve PR #46–#48 history; qualify one exact ready candidate; never force-push or apply migration 0078 before guarded qualification.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "Earlier draft-only PR #43 run 46822379730 did not run application qualification; exact ready-head CI is pending. PR #44 historical checks 46792622495/46792622489 passed, and merged/staged migrations 0062–0063 are current.",
-    "sourceImplementationCommit": "4e8d8d2d378f4a873c42d5f2db58aa0956ea5572"
+    "latestQualification": "PR #45 exact runs 46889635359/46889635484 passed and merge tree is identical; staging run 46914403652 passed provenance, migration/deploy and health-only smoke. Current consolidated candidate PR is not yet published or qualified.",
+    "sourceImplementationCommit": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",

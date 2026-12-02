@@ -8,17 +8,6 @@ import { trackPublicEvent } from "../../../src/client/analytics";
 
 export default function StatusPage({ locale, page, homePath }: { locale: Locale; page: Page; homePath: string }) {
   const text = copy[locale];
-  const [visitSettings, setVisitSettings] = useState<PublicRestaurantSettings | null>(null);
-  const [visitLoaded, setVisitLoaded] = useState(false);
-  useEffect(() => {
-    if (page !== "visit") return;
-    let active = true;
-    void fetch(`/api/v1/public/restaurant-settings?locale=${locale}`, { credentials: "omit", referrerPolicy: "no-referrer" })
-      .then(async (response) => response.ok ? PublicRestaurantSettingsSchema.parse(await response.json()) : null)
-      .then((settings) => { if (active) { setVisitSettings(settings); setVisitLoaded(true); } })
-      .catch(() => { if (active) { setVisitSettings(null); setVisitLoaded(true); } });
-    return () => { active = false; };
-  }, [locale, page]);
   const title: Record<Page, string> = {
     home: "", story: text.storyPage, menu: text.menuPage, experiences: text.experiencePage,
     gallery: text.galleryPage, reservations: text.reservationsPage, feedback: text.feedbackPage, promotions: text.navPromotions, events: text.eventsPage,
@@ -28,7 +17,7 @@ export default function StatusPage({ locale, page, homePath }: { locale: Locale;
   if (page === "not-found") {
     return <section className="status-page page-width"><p className="eyebrow eyebrow--dark">404 / NONNA</p><h1>{text.notFoundTitle}</h1><p>{text.notFoundBody}</p><Link className="text-link" to={homePath}>{text.backHome}<span aria-hidden="true">↗</span></Link></section>;
   }
-  if (page === "visit") return <VisitPage locale={locale} settings={visitSettings} loaded={visitLoaded} homePath={homePath} />;
+  if (page === "visit") return <VisitPage locale={locale} homePath={homePath} />;
   return (
     <section className="status-page page-width">
       <p className="eyebrow eyebrow--dark">{text.development}</p>
@@ -40,12 +29,23 @@ export default function StatusPage({ locale, page, homePath }: { locale: Locale;
   );
 }
 
-function VisitPage({ locale, settings, loaded, homePath }: { locale: Locale; settings: PublicRestaurantSettings | null; loaded: boolean; homePath: string }) {
+export function VisitPage({ locale, homePath, headingLevel = 1 }: { locale: Locale; homePath: string; headingLevel?: 1 | 2 }) {
+  const [settings, setSettings] = useState<PublicRestaurantSettings | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void fetch(`/api/v1/public/restaurant-settings?locale=${locale}`, { credentials: "omit", referrerPolicy: "no-referrer" })
+      .then(async (response) => response.ok ? PublicRestaurantSettingsSchema.parse(await response.json()) : null)
+      .then((value) => { if (active) { setSettings(value); setLoaded(true); } })
+      .catch(() => { if (active) { setSettings(null); setLoaded(true); } });
+    return () => { active = false; };
+  }, [locale]);
   const text = copy[locale];
   const days = locale === "th" ? ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"] : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   return <section className="status-page visit-page page-width">
     <p className="eyebrow eyebrow--dark">{text.visitKicker}</p>
-    <h1>{text.visitPage}</h1>
+    <Heading>{text.visitPage}</Heading>
     <p className="status-page__lead">{text.visitBody}</p>
     {!loaded && <p role="status">{text.loading}</p>}
     {settings && <>

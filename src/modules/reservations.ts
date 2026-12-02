@@ -323,12 +323,15 @@ reservationApi.post("/reservations/:token/cancel", async (context) => {
     environment.db.prepare(`INSERT INTO audit_events
       (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
       SELECT ?, NULL, 'reservation.customer_cancelled', 'reservation', ?, ?, ?, ?
-      WHERE EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'cancelled' AND revision = ?)
+      WHERE EXISTS (SELECT 1 FROM reservation_events
+        WHERE reservation_id = ? AND event_key = ? AND request_id = ?
+          AND actor_id IS NULL AND reason_code = 'customer_requested' AND next_state = 'cancelled')
         AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'reservation' AND entity_id = ?
           AND action = 'reservation.customer_cancelled')`)
       .bind(crypto.randomUUID(), request.id, context.get("requestId"), now,
         JSON.stringify({ actorType: "status_token_holder", reasonCode: "customer_requested", revision: nextRevision,
-          releasedTableIds: assignments.results.map(({ tableId }) => tableId) }), request.id, nextRevision, request.id),
+          releasedTableIds: assignments.results.map(({ tableId }) => tableId) }), request.id,
+        `customer:${request.id}:${nextRevision}`, context.get("requestId"), request.id),
   ];
   for (const assignment of assignments.results) {
     statements.push(

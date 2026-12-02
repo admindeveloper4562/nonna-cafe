@@ -160,3 +160,34 @@ test("a stale guest cancellation preserves a concurrently created confirmation e
     localSql(`DROP TRIGGER IF EXISTS ${trigger}`);
   }
 });
+
+test("a concurrent staff cancellation is not attributed to the guest token holder", async ({ request }) => {
+  const created = await request.post("/api/v1/reservations", {
+    headers: { "Idempotency-Key": crypto.randomUUID() }, data: await requestBody(request),
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const receipt = await created.json() as { statusToken: string; reference: string };
+  const reservationId = localSql(`SELECT id FROM reservation_requests WHERE public_reference='${receipt.reference}'`)[0]?.results?.[0]?.id as string;
+  expect(reservationId).toBeTruthy();
+
+  const trigger = `guest_cancel_staff_race_${crypto.randomUUID().replaceAll("-", "")}`;
+  localSql(`CREATE TRIGGER ${trigger} BEFORE UPDATE OF status ON reservation_requests
+    WHEN OLD.id='${reservationId}' AND OLD.status='pending' AND NEW.status='cancelled'
+    BEGIN
+      UPDATE reservation_requests SET status='cancelled', revision=OLD.revision+1, updated_at=NEW.updated_at WHERE id=OLD.id;
+      INSERT INTO reservation_events (id,reservation_id,event_key,prior_state,next_state,actor_id,reason_code,request_id,occurred_at,revision)
+        VALUES ('${crypto.randomUUID()}','${reservationId}','staff-cancel:${reservationId}','pending','cancelled',NULL,'staff_cancelled','staff-race-test',NEW.updated_at,OLD.revision+1);
+      SELECT RAISE(IGNORE);
+    END`);
+
+  try {
+    const cancellation = await request.post(`/api/v1/reservations/${receipt.statusToken}/cancel`);
+    expect(cancellation.status()).toBe(200);
+    expect(localSql(`SELECT event_key,request_id FROM reservation_events WHERE reservation_id='${reservationId}' AND next_state='cancelled'`)[0]?.results?.[0])
+      .toMatchObject({ event_key: `staff-cancel:${reservationId}`, request_id: "staff-race-test" });
+    expect(localSql(`SELECT COUNT(*) AS count FROM audit_events
+      WHERE action='reservation.customer_cancelled' AND entity_id='${reservationId}'`)[0]?.results?.[0]?.count).toBe(0);
+  } finally {
+    localSql(`DROP TRIGGER IF EXISTS ${trigger}`);
+  }
+});

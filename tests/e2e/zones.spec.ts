@@ -125,7 +125,7 @@ test("manager configures a synthetic zone, tables and compatible pair with guard
   }, { csrf: manager.body.csrfToken!, tableId: first.id, otherTableId: second.id });
   expect(results).toEqual({ duplicate: 409, firstEdit: 200, staleEdit: 409, locator: first.qrLocator });
 
-  // Exercise the export guard with a mocked non-synthetic record, not real restaurant data.
+  // Exercise actual-table export with a mocked non-synthetic record, not real restaurant data.
   await page.route("**/api/v1/admin/zones", async (route) => {
     const response = await route.fetch();
     const mockedLayout = await response.json() as { zones: Array<{ tables: Array<{ id: string; synthetic: boolean }> }> };
@@ -137,8 +137,13 @@ test("manager configures a synthetic zone, tables and compatible pair with guard
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Zones and Tables" }).click();
   await zoneCard.getByRole("button", { name: `แสดง QR ${first.displayId}` }).click();
-  await expect(page.locator(".admin-zone-management .admin-alert")).toContainText("ยังไม่อนุญาตให้ส่งออก QR");
-  await expect(page.locator(".admin-table-qr")).toHaveCount(0);
+  const actualQr = page.locator(".admin-table-qr");
+  await expect(actualQr).toBeVisible();
+  await expect(actualQr.getByText("QR ทดสอบเท่านั้น · SYNTHETIC / NOT FOR PRODUCTION")).toHaveCount(0);
+  const [actualDownload] = await Promise.all([
+    page.waitForEvent("download"), actualQr.getByRole("link", { name: "ดาวน์โหลด PNG" }).click(),
+  ]);
+  expect(actualDownload.suggestedFilename()).toBe(`nonna-table-${first.displayId}.png`);
   await page.unroute("**/api/v1/admin/zones");
 
   const marketing = await login(page, "dev-marketing");
