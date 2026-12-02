@@ -5,6 +5,7 @@ import { maskedProviderStatus } from "../../src/modules/business-settings";
 it("reports only masked provider configuration states", () => {
   const required = ["API_KEY", "REPLY_TO"];
   expect(maskedProviderStatus({}, ["ENABLED"], required)).toBe("missing");
+  expect(maskedProviderStatus({ ENABLED: "true" }, ["ENABLED"], required)).toBe("externally_blocked");
   expect(maskedProviderStatus({ API_KEY: "synthetic" }, ["ENABLED"], required)).toBe("externally_blocked");
   expect(maskedProviderStatus({ API_KEY: "synthetic", REPLY_TO: "synthetic@example.test" }, ["ENABLED"], required)).toBe("configured");
   expect(maskedProviderStatus({ API_KEY: "synthetic", REPLY_TO: "synthetic@example.test", ENABLED: "true" }, ["ENABLED"], required)).toBe("pending_verification");

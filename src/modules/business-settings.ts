@@ -750,11 +750,12 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
 export function maskedProviderStatus(env: unknown, deliveryFlags: readonly string[], requiredBindings: readonly string[]) {
   if (!env || typeof env !== "object") return "missing" as const;
   const bindings = env as Record<string, unknown>;
+  const deliveryEnabled = deliveryFlags.some((flag) => bindings[flag] === "true");
   const configured = requiredBindings.map((name) => typeof bindings[name] === "string" && Boolean((bindings[name] as string).trim()));
   const count = configured.filter(Boolean).length;
-  if (count === 0) return "missing" as const;
+  if (count === 0) return deliveryEnabled ? "externally_blocked" as const : "missing" as const;
   if (count < requiredBindings.length) return "externally_blocked" as const;
-  return deliveryFlags.some((flag) => bindings[flag] === "true") ? "pending_verification" as const : "configured" as const;
+  return deliveryEnabled ? "pending_verification" as const : "configured" as const;
 }
 
 async function owner(context: RequestContext, mutation = false) {
