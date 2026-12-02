@@ -161,7 +161,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
                 {employee.pinSetupExpiresAt && <small>หมดเวลาตั้งค่า {new Date(employee.pinSetupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</small>}
               </div>}
               {histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].history.map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}
-              {histories[employee.id]?.profilePhotos.map((photo) => <p className="admin-employee-photo-history" key={photo.uploadedAt}>{photo.contentType} · {new Date(photo.uploadedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {photo.replacedAt ? "ถูกแทนที่" : "ปัจจุบัน"}</p>)}
+              {histories[employee.id]?.profilePhotos.map((photo) => <p className="admin-employee-photo-history" key={photo.uploadedAt}>{photo.contentType} · {new Date(photo.uploadedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {photo.dispositionStatus === "disposed" ? "ลบตามกำหนดแล้ว" : photo.dispositionStatus === "disposing" ? "รอลบจาก private storage" : photo.replacedAt ? "ถูกแทนที่" : "ปัจจุบัน"}</p>)}
             </form>
           </details>;
         })}

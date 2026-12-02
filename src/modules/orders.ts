@@ -84,7 +84,11 @@ guestOrdersApi.post("/staff/dining-sessions/:sessionId/orders", async (context) 
 
 export type InternalOrderOrigin =
   | { entrySource: "staff"; enteredBy: string }
-  | { entrySource: "event_preorder"; enteredBy: string; privateEventId: string };
+  | { entrySource: "event_preorder"; enteredBy: string; privateEventId: string;
+      expectedEventRevision: number; expectedPreorderRevision: number;
+      expectedPreorderStatus: "pending_conversion" | "requires_review";
+      expectedMenuRevisions: Array<{ itemId: string; revision: number }>;
+      acceptCurrentMenu: boolean };
 type OrderOrigin =
   | { entrySource: "guest"; guestDeviceSessionId: string; enteredBy: null }
   | (InternalOrderOrigin & { guestDeviceSessionId: null });
@@ -127,7 +131,10 @@ async function submitOrder(
   };
   const requestHash = await digest(origin.entrySource === "guest"
     ? JSON.stringify(parsedInput.data) : JSON.stringify({ entrySource: origin.entrySource,
-      ...(origin.entrySource === "event_preorder" ? { privateEventId: origin.privateEventId } : {}), input: orderInput }));
+      ...(origin.entrySource === "event_preorder" ? { privateEventId: origin.privateEventId,
+        expectedPreorderRevision: origin.expectedPreorderRevision,
+        expectedPreorderStatus: origin.expectedPreorderStatus, expectedMenuRevisions: origin.expectedMenuRevisions } : {}),
+      input: orderInput }));
   const previous = await db.prepare(`SELECT id, request_hash AS requestHash, total_satang AS totalSatang,
       (SELECT count(*) FROM order_items item WHERE item.order_id = orders.id) AS lineCount
     FROM orders WHERE session_id = ? AND idempotency_key = ? LIMIT 1`)
@@ -160,6 +167,12 @@ async function submitOrder(
     if (rows.size !== ids.length) return apiFailure(context, "INVALID_REQUEST", "One or more items are unavailable for ordering.", 422);
     const pricedLines = priceOrderItems(orderInput.items, rows);
     if (!pricedLines) return apiFailure(context, "INVALID_REQUEST", "One or more menu options are no longer available.", 422);
+    if (origin.entrySource === "event_preorder") {
+      const expectedMenu = new Map(origin.expectedMenuRevisions.map((line) => [line.itemId, line.revision]));
+      if (expectedMenu.size !== pricedLines.length || pricedLines.some(({ input: line, menuItem }) => expectedMenu.get(line.itemId) !== menuItem.revision)) {
+        return apiFailure(context, "CONFLICT", "The published menu changed. Review the preorder again before conversion.", 409);
+      }
+    }
     const totalSatang = pricedLines.reduce((total, line) => total + line.unitPriceSatang * line.input.quantity, 0);
     if (!Number.isSafeInteger(totalSatang)) return apiFailure(context, "INVALID_REQUEST", "The order total is outside the supported range.", 422);
 
@@ -171,7 +184,7 @@ async function submitOrder(
     const eventColumns = origin.entrySource === "event_preorder" ? ", private_event_id" : "";
     const eventValues = origin.entrySource === "event_preorder" ? ", ?" : "";
     const eventBindings = origin.entrySource === "event_preorder" ? [origin.privateEventId] : [];
-    await db.batch([
+    const statements = [
       db.prepare(`INSERT INTO orders
         (id, session_id, guest_device_session_id, entry_source, entered_by${eventColumns}, idempotency_key, request_hash,
          status, revision, total_satang, currency, locale, is_synthetic, created_at)
@@ -192,7 +205,26 @@ async function submitOrder(
         .bind(crypto.randomUUID(), origin.enteredBy, auditAction, id, context.get("requestId"), now,
           JSON.stringify({ lineCount: ids.length, totalSatang, entrySource: origin.entrySource,
             ...(origin.entrySource === "event_preorder" ? { privateEventId: origin.privateEventId } : {}) })),
-    ]);
+    ];
+    if (origin.entrySource === "event_preorder") {
+      const reviewedAt = origin.acceptCurrentMenu ? now : null;
+      statements.push(db.prepare(`UPDATE private_events SET preorder_order_id = ?, preorder_converted_by = ?,
+          preorder_converted_at = ?, preorder_reviewed_by = ?, preorder_reviewed_at = ?,
+          preorder_status = CASE WHEN revision = ? AND status = 'arrived' AND dining_session_id = ?
+            AND preorder_status = ? AND preorder_revision = ? AND preorder_order_id IS NULL
+            THEN 'converted' ELSE 'conversion_conflict' END,
+          revision = revision + 1, updated_at = ? WHERE id = ?`)
+        .bind(id, origin.enteredBy, now, reviewedAt ? origin.enteredBy : null, reviewedAt,
+          origin.expectedEventRevision, sessionId, origin.expectedPreorderStatus, origin.expectedPreorderRevision,
+          now, origin.privateEventId));
+      statements.push(db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'private_event.preorders.converted', 'private_event', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM private_events WHERE id = ? AND preorder_status = 'converted' AND preorder_order_id = ?)`)
+        .bind(crypto.randomUUID(), origin.enteredBy, origin.privateEventId, context.get("requestId"), now,
+          JSON.stringify({ preorderRevision: origin.expectedPreorderRevision, orderId: id, totalSatang,
+            acceptedCurrentMenu: origin.acceptCurrentMenu }), origin.privateEventId, id));
+    }
+    await db.batch(statements);
     return context.json(receipt, 201);
   } catch (error) {
     const raced = await db.prepare(`SELECT id, request_hash AS requestHash, total_satang AS totalSatang,
