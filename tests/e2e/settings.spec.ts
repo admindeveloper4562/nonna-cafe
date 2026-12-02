@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PaymentPolicySchema } from "../../packages/contracts/src";
 
 async function login(page: Page, userId: string) {
   return page.evaluate(async (id) => {
@@ -36,11 +37,12 @@ async function setQrSuspension(page: Page, suspended: boolean, expectedRevision:
 function emptySettings() {
   return {
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
-    directionsUrl: null,
+    directionsUrl: null, parkingInstructionsTh: null, parkingInstructionsEn: null,
     openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "unknown", opensAt: null, closesAt: null })),
+    dateOverrides: [],
     socialLinks: { facebook: null, instagram: null, tiktok: null, line: null },
     enabledLanguages: ["th", "en"], orderingDeviceLimit: 20, reservationRequestsEnabled: false,
-    paymentPolicy: { acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null },
+    paymentPolicy: PaymentPolicySchema.parse({}),
     emailNotificationsEnabled: false, lineNotificationsEnabled: false, privacyContact: null, privacyNoticeUrl: null,
     icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   };
@@ -72,6 +74,8 @@ test("configuration readiness reflects employee and permission records without e
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "ตั้งค่าร้านบน iPad" })).toBeVisible();
+  await expect(page.locator(".admin-owner-setup progress")).toHaveAttribute("max", "13");
   await expect(page.getByRole("heading", { name: "สถานะการตั้งค่า 15 หมวด" })).toBeVisible();
   await expect(page.getByText("อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย")).toBeVisible();
   await expect(page.getByText("แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล")).toBeVisible();
@@ -232,7 +236,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   expect(initialReadiness.body.configuration.categories["billing-settlement-evidence"]).toMatchObject({ status: "missing", revision: 5 });
   expect(initialReadiness.body.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "missing", revision: null });
   expect(initialReadiness.body.configuration.categories["reservations-events"]).toEqual({ status: "missing", revision: null, lastVerifiedAt: null });
-  expect(Object.keys(initialReadiness.body.providers[0] ?? {}).sort()).toEqual(["provider", "setupUrl", "status"]);
+  expect(Object.keys(initialReadiness.body.providers[0] ?? {}).sort()).toEqual(["adapterStatus", "provider", "setupUrl", "status"]);
 
   await expect(page.getByRole("heading", { name: "ความพร้อมและสถานีปฏิบัติงาน" })).toBeVisible();
   await page.getByLabel("ชื่อสถานีครัว ภาษาไทย").fill("ครัวทดสอบ");
@@ -332,7 +336,11 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   });
   const paymentSettings = {
     ...paymentProfile.latest.settings,
-    paymentPolicy: { ...paymentProfile.latest.settings.paymentPolicy, acceptedMethods: ["cash"] },
+    paymentPolicy: {
+      ...paymentProfile.latest.settings.paymentPolicy,
+      acceptedMethods: ["cash"],
+      receipt: { ...paymentProfile.latest.settings.paymentPolicy.receipt, displayNameTh: "Synthetic receipt", paperWidthMm: 58, manualFallbackEnabled: false },
+    },
   };
   const paymentDraft = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", {
     expectedRevision: paymentProfile.latestRevision, settings: paymentSettings,
@@ -346,8 +354,13 @@ test("restaurant settings stay versioned, truthful and development-only", async 
     configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   });
   expect(paymentReadiness.configuration.categories["billing-settlement-evidence"]).toMatchObject({
-    status: "approved", revision: paymentRevision, lastVerifiedAt: expect.any(String),
+    status: "pending_verification", revision: paymentRevision, lastVerifiedAt: expect.any(String),
   });
+  const publicPayment = await page.evaluate(async () => await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as {
+    payment?: { acceptedMethods: string[]; bankAccountNumber: string | null; promptPayIdentifier: string | null };
+  });
+  expect(publicPayment.payment?.acceptedMethods).toEqual(["cash"]);
+  expect(publicPayment.payment).toMatchObject({ bankAccountNumber: null, promptPayIdentifier: null });
 });
 
 test("owner cannot verify a service policy that references a non-published menu item", async ({ page }) => {
@@ -372,53 +385,107 @@ test("owner cannot verify a service policy that references a non-published menu 
   expect((await mutate(page, `/api/v1/admin/restaurant-settings/${revision}/verify`, { expectedRevision: revision }, owner.body.csrfToken!)).status).toBe(422);
 });
 
-test("payment settings are owner-reviewed, validated, and excluded from public and manager projections", async ({ page }) => {
+test("owner resumes revisioned setup and publishes verified date, parking, and payment projections", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/");
   expect((await login(page, "dev-owner")).status).toBe(201);
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
-  const paymentBaseline = await page.evaluate(async () => await (await fetch("/api/v1/admin/restaurant-settings")).json() as {
-    latest: { state: string; settings: { paymentPolicy: { acceptedMethods: string[] } } } | null;
-    current: { settings: { paymentPolicy: { acceptedMethods: string[] } } } | null;
-  });
-  const savedMethods = paymentBaseline.latest?.settings.paymentPolicy.acceptedMethods
-    ?? paymentBaseline.current?.settings.paymentPolicy.acceptedMethods
-    ?? [];
+  await page.getByLabel("ชื่อภาษาไทย").fill("Synthetic payment setup");
+  await page.getByLabel("คำแนะนำเรื่องที่จอดรถ ภาษาไทย").fill("Synthetic parking instructions");
+  await page.getByLabel("Parking instructions in English").fill("Synthetic parking instructions in English");
+  for (const day of ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"]) {
+    await page.getByLabel(`สถานะ ${day}`).selectOption("closed");
+  }
+  await page.getByRole("button", { name: "เพิ่มวันหยุดหรือเวลาเปิดพิเศษ" }).click();
+  await page.getByLabel("วันพิเศษ วันที่ 1").fill("2027-12-25");
+  await page.getByLabel("สถานะวันหยุดพิเศษ 1").selectOption("open");
+  await page.getByLabel("เวลาเปิดพิเศษ 1").fill("10:00");
+  await page.getByLabel("เวลาปิดพิเศษ 1").fill("16:00");
   await expect(page.getByLabel("อัตรา VAT (%)")).toHaveValue("");
   await expect(page.getByLabel("รหัสภาพ QR รับชำระที่อนุมัติแล้ว")).toHaveValue("");
   await page.getByLabel("เงินสด").setChecked(true);
-  await page.getByLabel("โอนธนาคาร / พร้อมเพย์").setChecked(true);
-  await expect(page.getByText("สถานะวิธีชำระจาก revision")).toContainText(
-    savedMethods.length === 0
-      ? "ยังไม่ได้กำหนด"
-      : paymentBaseline.latest?.state === "approved" || paymentBaseline.latest?.state === "published"
-        ? "อนุมัติใน local"
-        : "บันทึกเป็นร่าง",
-  );
+  await page.getByRole("checkbox", { name: "โอนธนาคาร" }).setChecked(true);
+  await page.getByRole("checkbox", { name: "พร้อมเพย์" }).setChecked(true);
+  await page.getByLabel("ธนาคาร · เว้นว่างหากยังไม่เลือกโอนธนาคาร").fill("Synthetic Bank");
+  await page.getByLabel("ชื่อบัญชีรับโอน").fill("Synthetic account holder");
+  await page.getByLabel("เลขบัญชี · ซ่อนค่าเมื่อแสดงบนหน้าจอ").fill("1234567890");
+  await page.getByLabel("หมายเลขพร้อมเพย์ · ซ่อนค่าเมื่อแสดงบนหน้าจอ").fill("0812345678");
+  await page.getByLabel("ชื่อที่แสดงบนใบเสร็จ ภาษาไทย").fill("Synthetic receipt");
+  await page.getByLabel("ความกว้างกระดาษ").selectOption("58");
+  await page.getByLabel("มีขั้นตอนสำรองด้วยกระดาษ").selectOption("false");
   await page.getByRole("button", { name: "บันทึกร่าง revision ใหม่" }).click();
   await expect(page.locator(".admin-success")).toContainText("บันทึก revision");
+  await expect(page.getByText("สถานะวิธีชำระจาก revision")).toContainText("รอการยืนยันปลายทางหรือการตั้งค่าภาษีที่ยังไม่ทราบ");
 
   const persisted = await page.evaluate(async () => {
     const admin = await fetch("/api/v1/admin/restaurant-settings").then((response) => response.json()) as {
-      latestRevision: number; latest: { state: string; settings: { paymentPolicy: { acceptedMethods: string[]; officialQrMediaAssetId: string | null; vatRatePercent: number | null } } };
+      latestRevision: number; latest: { state: string; settings: { paymentPolicy: { acceptedMethods: string[]; officialQrMediaAssetId: string | null; vatRatePercent: number | null; destination: { accountNumber: string | null; promptPayIdentifier: string | null }; tax: { registrationStatus: string; taxInvoiceIssuance: boolean } } } };
     };
     const publicSettings = await fetch("/api/v1/public/restaurant-settings?locale=th").then((response) => response.json()) as Record<string, unknown>;
     return { admin, publicSettings };
   });
-  expect(persisted.admin.latest.settings.paymentPolicy).toEqual({
-    acceptedMethods: ["cash", "bank_transfer"], officialQrMediaAssetId: null, vatRatePercent: null,
+  expect(persisted.admin.latest.settings.paymentPolicy).toMatchObject({
+    acceptedMethods: ["cash", "bank_transfer", "promptpay"], officialQrMediaAssetId: null, vatRatePercent: null,
+    destination: { accountNumber: "1234567890", promptPayIdentifier: "0812345678" },
+    tax: { registrationStatus: "unconfigured", taxInvoiceIssuance: false },
   });
+  await expect(page.getByLabel("เลขบัญชี · ซ่อนค่าเมื่อแสดงบนหน้าจอ")).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("หมายเลขพร้อมเพย์ · ซ่อนค่าเมื่อแสดงบนหน้าจอ")).toHaveAttribute("type", "password");
   expect(persisted.admin.latest.state).toBe("draft");
   expect(persisted.publicSettings).not.toHaveProperty("paymentPolicy");
+  expect(JSON.stringify(persisted.publicSettings)).not.toContain("1234567890");
+  expect(JSON.stringify(persisted.publicSettings)).not.toContain("0812345678");
+
+  await page.locator(".admin-business-settings").getByRole("button", { name: "ยืนยันข้อมูลร้านและเวลาเปิดบริการ" }).click();
+  await page.locator(".admin-business-settings").getByRole("button", { name: "ตรวจทาน revision" }).click();
+  await page.locator(".admin-business-settings").getByRole("button", { name: "เผยแพร่ในเครื่อง" }).click();
+  let publishedSettings = await page.evaluate(async () => await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as {
+    dateOverrides?: Array<{ date: string; status: string; opensAt: string | null; closesAt: string | null }>;
+    parkingInstructions?: string;
+    payment?: { acceptedMethods: string[]; bankName: string | null; bankAccountNumber: string | null; promptPayIdentifier: string | null; promptPayLedgerMethod: string | null };
+  });
+  expect(publishedSettings.dateOverrides).toEqual([{ date: "2027-12-25", status: "open", opensAt: "10:00", closesAt: "16:00" }]);
+  expect(publishedSettings.parkingInstructions).toBe("Synthetic parking instructions");
+  expect(publishedSettings.payment?.acceptedMethods).toEqual(["cash"]);
+  expect(publishedSettings.payment).toMatchObject({ bankAccountNumber: null, promptPayIdentifier: null });
+
+  await page.locator(".admin-business-settings").getByRole("button", { name: "บันทึกร่าง revision ใหม่" }).click();
+  await expect(page.locator(".admin-success")).toContainText("บันทึก revision");
+  await page.getByRole("checkbox", { name: /ฉันตรวจสอบปลายทางที่เลือกทั้งหมด/ }).check();
+  await page.getByRole("button", { name: "บันทึกผลตรวจปลายทางแยกจากข้อมูลร้าน" }).click();
+  await expect(page.locator(".admin-success")).toContainText("บันทึกผลตรวจปลายทาง");
+  await page.locator(".admin-business-settings").getByRole("button", { name: "ยืนยันข้อมูลร้านและเวลาเปิดบริการ" }).click();
+  await page.locator(".admin-business-settings").getByRole("button", { name: "ตรวจทาน revision" }).click();
+  await page.locator(".admin-business-settings").getByRole("button", { name: "เผยแพร่ในเครื่อง" }).click();
+  publishedSettings = await page.evaluate(async () => await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as {
+    dateOverrides?: Array<{ date: string; status: string; opensAt: string | null; closesAt: string | null }>;
+    parkingInstructions?: string;
+    payment?: { acceptedMethods: string[]; bankName: string | null; bankAccountNumber: string | null; promptPayIdentifier: string | null; promptPayLedgerMethod: string | null };
+  });
+  expect(publishedSettings.dateOverrides).toEqual([{ date: "2027-12-25", status: "open", opensAt: "10:00", closesAt: "16:00" }]);
+  expect(publishedSettings.parkingInstructions).toBe("Synthetic parking instructions");
+  expect(publishedSettings.payment).toMatchObject({
+    acceptedMethods: ["cash", "bank_transfer", "promptpay"], bankName: "Synthetic Bank",
+    bankAccountNumber: "1234567890", promptPayIdentifier: "0812345678", promptPayLedgerMethod: "bank_transfer",
+  });
+  const publishedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string }> };
+  });
+  expect(publishedReadiness.configuration.categories["billing-settlement-evidence"].status).toBe("pending_verification");
 
   const manager = await login(page, "dev-manager");
   const managerView = await page.evaluate(async () => await (await fetch("/api/v1/admin/settings")).json() as {
-    redacted: boolean; latest: { settings: { paymentPolicy: { acceptedMethods: string[]; officialQrMediaAssetId: string | null; vatRatePercent: number | null } } };
+    redacted: boolean; latest: { settings: { paymentPolicy: { acceptedMethods: string[]; officialQrMediaAssetId: string | null; vatRatePercent: number | null; destination: { accountNumber: string | null; promptPayIdentifier: string | null }; tax: { taxInvoiceIssuance: boolean } } } };
   });
   expect(managerView.redacted).toBe(true);
-  expect(managerView.latest.settings.paymentPolicy).toEqual({ acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null });
+  expect(managerView.latest.settings.paymentPolicy).toMatchObject({
+    acceptedMethods: [], officialQrMediaAssetId: null, vatRatePercent: null,
+    destination: { accountNumber: null, promptPayIdentifier: null }, tax: { taxInvoiceIssuance: false },
+  });
+  expect(JSON.stringify(managerView)).not.toContain("1234567890");
+  expect(JSON.stringify(managerView)).not.toContain("0812345678");
   const managerMutation = await page.evaluate(async ({ csrf, expectedRevision }) => (await fetch("/api/v1/admin/settings", {
     method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
     body: JSON.stringify({ expectedRevision, paymentPolicy: { acceptedMethods: ["cash"], officialQrMediaAssetId: null, vatRatePercent: null } }),
@@ -426,9 +493,12 @@ test("payment settings are owner-reviewed, validated, and excluded from public a
   expect(managerMutation).toBe(403);
 
   const owner = await login(page, "dev-owner");
+  const current = await page.evaluate(async () => await (await fetch("/api/v1/admin/restaurant-settings")).json() as {
+    latestRevision: number; latest: { settings: ReturnType<typeof emptySettings> };
+  });
   const invalidQr = await mutate(page, "/api/v1/admin/restaurant-settings/drafts", {
-    expectedRevision: persisted.admin.latestRevision,
-    settings: { ...persisted.admin.latest.settings, paymentPolicy: { ...persisted.admin.latest.settings.paymentPolicy, officialQrMediaAssetId: "unapproved-media-id" } },
+    expectedRevision: current.latestRevision,
+    settings: { ...current.latest.settings, paymentPolicy: { ...current.latest.settings.paymentPolicy, officialQrMediaAssetId: "unapproved-media-id" } },
   }, owner.body.csrfToken!);
   expect(invalidQr.status).toBe(422);
 });
