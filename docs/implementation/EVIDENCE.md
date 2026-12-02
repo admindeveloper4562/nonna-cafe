@@ -555,4 +555,4 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 
 - PR #49 is published as a draft at `a9130effe58fa69a313fb3f2366f4d3bd7ca2be7`, base `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`. It retains merge commits for PR #46, #47 and #48; those original PRs remain open drafts.
 - The source-derived route and journey inventory is in `docs/handover/ROUTES_AND_USER_FLOWS.md`. It records `/admin/` and `/staff/` as development-authenticated only and health-only staging as the current remote boundary. It also notes that the current source has no anonymous private-event request endpoint.
-- The PR #49 source package commit is not yet the exact ready-for-review candidate head: the current documentation checkpoint is being added to the draft before readiness. No full application checks have run for the combined candidate.
+- The PR #49 documentation checkpoint is published on the draft branch; use its current GitHub PR head for exact qualification. The current full engineering and frozen-spec checks have not run. No full application checks have run for the combined candidate.

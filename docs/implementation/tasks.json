@@ -3386,8 +3386,8 @@
     "merged": true,
     "remoteBase": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "pullRequest": 45,
-    "workingTreeDirty": true,
-    "workingTreeNote": "Canonical develop remains ae06a5f; the current worktree is on draft PR #49 and contains a documentation update awaiting commit/push.",
+    "workingTreeDirty": false,
+    "workingTreeNote": "The published candidate worktree is clean on feature/dec02-integrated-qualification; canonical develop remains at the recorded merge SHA.",
     "sourceCommit": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "integratedDevelopSha": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "openPullRequests": [
