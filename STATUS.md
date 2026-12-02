@@ -10,20 +10,20 @@ Engineering target: 0.19.0 — Engineering Completion and Owner Configuration Re
 ## Integrated checkpoint
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch: `develop` at `7a00243765971e681bdffb943987ee32f57371a1`. PRs #1–#44 are merged. Open draft PR #43 targets `develop`; current published head is `5e4e139` (full SHA recorded in the handover checkpoint) and is not qualified. PR #44 is integrated; its receipt completeness guard is migration 0063, and guarded staging run 46808703232 applied migrations 0062–0063.
+- Canonical branch: `develop` at `7a00243765971e681bdffb943987ee32f57371a1`. PRs #1–#44 are merged. Draft PR #43 targets `develop` at `12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c`; exact full qualification is pending. PR #44 is integrated; guarded staging run 46808703232 applied migrations 0062–0063.
 - PR #40 added source-backed preparation, delivery and cleaning readiness. It added no migration.
 - Post-merge staging run 46779508896 passed exact provenance and deployed the existing health-only Preview. No migrations were pending. The Preview returned HTTP 200 at /healthz and HTTP 404 at /, /admin/, /staff/, /api/v1/auth and /api/v1/admin. Production is untouched.
 - Existing Preview: https://staging-nonna.admin-developer4562.workers.dev
 
 ## CLOUD-001
 
-Runtime acceptance is verified in this task: the managed environment reports connected/current and restricted/enforced outbound policy; the allowlisted npm registry returned HTTP 200 and unlisted example.org was denied at proxy CONNECT with HTTP 403. GitHub identity and Wrangler authentication succeeded with outputs suppressed. No credential values were printed.
+Runtime acceptance is verified in this task: restricted/enforced outbound policy, allowed registry HTTP 200, harmless unlisted `example.org` denied at proxy CONNECT with HTTP 403, and GitHub/Wrangler authentication successful with output suppressed. No credential value was printed.
 
 Reusable setup/start instructions and the WebKit library workaround remain documented in docs/handover/CODEX_CLOUD.md. CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact published setup/start editor values.
 
 ## Acceptance and qualification
 
-Registry 0.2.73 tracks 101 tasks: 91 complete, 10 in progress and 0 not started (90.1%). The v0.19 candidate adds source-backed readiness, resumable owner setup, protected bank/tax/receipt settings, waitlist and staff-entered orders, immutable receipts, weekly settlement reporting, event-deposit allocation, email verification, disabled-by-default Resend/LINE adapters and synthetic privacy restore reconciliation. Exact qualification remains pending. Owner decisions are recorded in DEC-004–DEC-007; email verification is not MFA and production identity remains gated.
+Registry 0.2.73 tracks 101 tasks: 91 complete, 10 in progress and 0 not started (90.1%). The v0.19 candidate adds source-backed readiness, resumable owner setup, an approved payment-QR picker, protected bank/tax/receipt settings, waitlist and staff-entered orders, immutable receipts, year-long monthly reports, weekly settlement reports, event-deposit allocation, email verification, disabled-by-default Resend/LINE adapters and paginated synthetic privacy restore reconciliation. Exact qualification remains pending. Owner decisions are recorded in DEC-004–DEC-007; email verification is not MFA and production identity remains gated.
 
 PR #40 engineering verified 135 unit tests and 75 Playwright cases across Chromium, Firefox and WebKit. One cleaning-carrier case timed out once and passed on retry; the focused wait adjustment was later integrated through a qualified follow-up. The current v0.19 candidate has not run full engineering qualification. Prior clean-checkout evidence remains preserved and was not repeated.
 
@@ -49,4 +49,4 @@ Actual restaurant values, employee enrollment, bank/tax setup, physical iPad and
 
 ## Next task
 
-Reconcile any final source-backed CMS/provider/acceptance gap, then qualify PR #43 at its exact ready head, integrate without rewriting history, and verify the guarded health-only staging job. See docs/handover/CURRENT_CHECKPOINT.md.
+Mark the coherent PR #43 candidate ready, qualify its exact head remotely, resolve actual failures, integrate without rewriting history, and verify the existing guarded health-only staging job. See docs/handover/CURRENT_CHECKPOINT.md.

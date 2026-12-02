@@ -3191,7 +3191,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop is 7a00243765971e681bdffb943987ee32f57371a1 (PR #44 is merged). Draft PR #43 is based on develop and integrates PR #44 plus migrations 0064–0074, CMS owner setup, operational work, financial reports/deposits, synthetic email/provider adapters and privacy restore reconciliation. Current local integration head is 4e8d8d2d378f4a873c42d5f2db58aa0956ea5572 before the documentation checkpoint; exact full engineering/frozen-spec qualification remains pending. The earlier draft-guard run is not qualification evidence. No staging candidate migration, production deployment, live provider message, unrelated DNS change or paid resource change occurred.",
+  "candidateStatus": "Canonical develop is 7a00243765971e681bdffb943987ee32f57371a1 (PR #44 is merged). Draft PR #43 is based on develop and currently published at 12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c. It includes migrations 0064–0074, owner CMS/payment QR selection, year-long aggregate reporting, waitlist/manual orders, event deposits, email/provider adapters and paginated synthetic privacy restore. Exact full engineering and frozen-spec qualification remains pending; prior draft-guard jobs are not passes. No candidate migration, live provider message, production deployment, unrelated DNS/provider change or paid resource change occurred.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3371,17 +3371,17 @@
   ],
   "checkpoint": {
     "branch": "codex/dec02-final-engineering-package",
-    "commit": "4e8d8d2d378f4a873c42d5f2db58aa0956ea5572",
-    "tree": "pending documentation checkpoint",
+    "commit": "12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c",
+    "tree": "982e5b1a7c50ab319c1d5c9095ab4d07fe3fbee1",
     "applicationVersion": "0.1.0",
     "localOnly": false,
-    "pushed": false,
+    "pushed": true,
     "merged": false,
     "remoteBase": "7a00243765971e681bdffb943987ee32f57371a1",
     "pullRequest": 43,
     "workingTreeDirty": true,
-    "workingTreeNote": "Owner decision/status documentation is being reconciled before publishing the final exact candidate. Full current-candidate qualification is pending.",
-    "sourceCommit": "4e8d8d2d378f4a873c42d5f2db58aa0956ea5572",
+    "workingTreeNote": "Final status and report documentation is being updated before PR #43 is marked ready; exact candidate checks remain pending.",
+    "sourceCommit": "12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c",
     "integratedDevelopSha": "7a00243765971e681bdffb943987ee32f57371a1",
     "openPullRequests": [
       43
@@ -3495,8 +3495,8 @@
     {
       "id": "BLK-018",
       "state": "in-progress",
-      "summary": "Canonical develop is 7a00243765971e681bdffb943987ee32f57371a1; PR #44 is merged. Draft PR #43 currently integrates the v0.19 candidate through migration 0074. Exact ready-head CI is pending. Staging remains health-only and through migration 0063; production is untouched.",
-      "ownerAction": "Complete exact remote engineering/frozen-spec qualification, integrate the qualified tree, and verify the guarded staging migration/health-only smoke. Preserve remaining actual-owner, device, privacy/legal, provider, security, recovery and production gates.",
+      "summary": "Canonical develop is 7a00243765971e681bdffb943987ee32f57371a1; draft PR #43 is published at 12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c and includes candidate migrations 0064–0074. Exact ready-head engineering/frozen-spec qualification is pending. Staging remains health-only through migration 0063; production is untouched.",
+      "ownerAction": "Finish the final documentation checkpoint, qualify exact PR #43 head remotely, integrate without rewriting history, and verify the guarded staging migration/health-only smoke. Preserve actual-owner, device, privacy/legal, provider, security, recovery and production gates.",
       "status": "in-progress",
       "task": "QA-005/CFG-001/CFG-002/CFG-003/EMP-003/PRIV-005/RMSQA-001/AUTH-EMAIL-001/RESEND-001"
     }
@@ -4235,7 +4235,8 @@
     "sourcePullRequestHead": "pending final push",
     "sourcePullRequestMerge": null,
     "exactHeadEngineeringRun": null,
-    "exactHeadFrozenSpecRun": null,
+    "exactHeadFrozenSpecRun": 46828152009,
+    "latestDraftGuardEngineeringRun": 46828151999,
     "postMergeStagingRun": null,
     "taskRegistryVersion": "0.2.73",
     "taskCounts": {
@@ -4249,18 +4250,18 @@
     "nextDevelopmentTask": "Publish the complete candidate, mark PR #43 ready, evaluate exact remote qualification, integrate the passing tree, and verify the health-only staging workflow."
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "pending final documentation checkpoint; PR #43 exact ready head to be recorded",
+    "sourceCommit": "12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c",
     "integratedDevelopSha": "7a00243765971e681bdffb943987ee32f57371a1",
     "pullRequest": 43,
     "baseSha": "7a00243765971e681bdffb943987ee32f57371a1",
     "exactHeadEngineeringRun": null,
     "exactHeadFrozenSpecRun": null,
     "postMergeStagingRun": null,
-    "candidateTree": "pending publication",
+    "candidateTree": "982e5b1a7c50ab319c1d5c9095ab4d07fe3fbee1",
     "mergeTree": null,
-    "engineering": "Pending exact ready-head qualification. The prior draft-only run 46822379730 skipped application jobs and is not a pass.",
-    "staging": "Existing Preview is health-only at https://staging-nonna.admin-developer4562.workers.dev. Latest prior staging run 46808703232 applied 0062–0063 and verified /healthz 200 and application-route 404. Candidate migrations 0064–0074 are not applied.",
-    "migrations": "Canonical develop/staging 0001–0063; candidate 0064–0074; candidate migrations are not applied remotely.",
+    "engineering": "Pending exact ready-head full qualification. Draft guard run 46828151999 validated candidate metadata but intentionally skipped application jobs and failed the draft quality guard; this is not a pass. Frozen-spec run 46828152009 passed on source head 12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c.",
+    "staging": "Existing Preview is health-only at https://staging-nonna.admin-developer4562.workers.dev. Prior run 46808703232 applied 0062–0063 and verified /healthz 200 and application-route 404. Candidate migrations 0064–0074 are not applied.",
+    "migrations": "Canonical develop/staging 0001–0063; PR #43 candidate 0064–0074; candidate migrations are not applied remotely.",
     "production": "untouched",
     "performance": "No current-candidate timing available; PR #40 timing remains in previousQualifiedIntegrationEvidence."
   },
