@@ -1,19 +1,19 @@
 # NONNA — Full gap audit crosswalk
 
-Document revision: 0.1.4 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
+Document revision: 0.1.5 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
 
 This is the sanitized repository crosswalk for the owner's private NONNA-DELTA-001 v0.1.0 working delivery addendum. The original frozen specifications and business configuration remain unchanged and authoritative. This inventory contains 251 audit entries across 17 categories; overlapping entries are not 251 independent features. No private configuration values, secrets, actual employee/customer records or private Notion page content beyond this sanitized engineering register are included.
 
 ## Baseline and evidence
 
-- Integrated develop: `500b69078a55b3a6bd85d29a9b00765c23f06f13`, registry 0.2.76; 78 integrated migrations. PR #49 is merged. Integrated run `46929285113` failed 1 of 311 checks. PR #50's exact source candidate subsequently passed run `46940898697` and frozen-spec run `46940898553` (311/311), but remains unmerged while its current checkpoint-document head is requalified. The registry records 91 complete of 101 existing tasks; that is not overall release readiness or closure of the 251 audited entries.
+- Integrated develop: bed393b3346aa5afa9226fd3c206c725457c4eaf, tree 72b7c6e6972d9db6418e85008f4d4b95cc06be0b; registry 0.2.76; 78 migrations. PR #53 head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 has the same tree and passed engineering 46971570966 and frozen-spec 46971570959. The exact run recorded 227 unit and 88 browser scenarios, with one core scenario passing on retry. Guarded staging run 46973219445 passed. The registry has 91 complete and 10 in progress of 101; that is not overall release readiness or closure of the 251 audited entries.
 - PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), source `8b1f72df5d3de9f40a574aa8792d432b65bad765`, is merged; its merge has the same tree. Engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; frozen-spec run `46889635484` passed. Staging run `46914403652` passed the migration/deploy and health-only smoke steps.
-- GitHub lists PRs #46, #47 and #48 as merged at the PR #49 integration checkpoint. Their implementation is represented in the consolidated PR #49 tree; their original heads are not independent qualification evidence. PR #49's exact tree passed, while integrated qualification failed 1/311. Do not describe #46–#48 as separate qualified integrations.
+- PR #49 is the integration boundary for implementation originally developed through PRs #46–#48. Their source is represented in the consolidated #49 tree; they are not claimed as individually merged, and their original heads are not separate qualification boundaries. PR #49's candidate passed, the first integrated run failed 1/311, and the later PR #53 exact tree now passes the service-day correction and staging smoke.
 - Owner configuration, real provider delivery, actual protected access, independent security, physical acceptance, actual backup/restore and production approval remain separate. No production deployment or live messaging is authorized by this file.
 
 ## Reading the register
 
-Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points at existing canonical tasks for implementation reuse and evidence discovery. It is a provisional crosswalk, not a claim those tasks already cover the additional gap: add a scoped task if the existing acceptance is narrower. A completed task may have complete synthetic acceptance and an open actual-operation gap. Candidate reference means related implementation exists in source history and requires row-specific review against the criterion, not closure. PR #49 is integrated, but the integrated aggregate failed 1/311; its merge does not close every related row automatically. Even a successful aggregate CI run would not certify every listed row. This 0.1.3 update corrects only rows directly affected by the reported integration; remaining rows still require evidence-based review. Do not overwrite original classifications when recording subsequent evidence. Keep exact SHA, test ID/run, environment and reviewer in the mutable registry/evidence records after integration.
+Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points to existing canonical tasks for implementation reuse and evidence discovery. It is provisional, not a claim that those tasks cover each gap. A completed task may have synthetic acceptance while actual-operation acceptance remains open. PR #49 and PR #53 are integrated; PR #50 corrected the reported 1/311 service-day test synchronization issue. Only rows with directly inspected evidence are updated below. Successful aggregate CI does not certify every row. Do not overwrite original classifications. This is not a completed 251-row independent audit; unresolved rows remain open.
 
 ## Proposed milestone routing
 
@@ -80,7 +80,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | PUB-03 | Verify | Acknowledgement | Accurate submission result and approved delivery where applicable. | NOTIFY-001, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PUB-04 | Verify | Resolution/audit | Authorized status transitions and history. | PRIV-005, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PUB-05 | Verify | Contact retention | 90 days after resolution subject to holds and approved activation. | PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
-| PUB-06 | Partial | Feedback notice | Active approved notice revision, not hardcoded synthetic version. | FEEDBACK-001, PRIV-005 | Unreconciled |
+| PUB-06 | Partial | Feedback notice | Active approved notice revision, not hardcoded synthetic version. | FEEDBACK-001, PRIV-005 | PR #53 is integrated at bed393b3346aa5afa9226fd3c206c725457c4eaf. UI/API bind consent to the currently published localized revision, fail closed without a notice and reject stale consent; exact engineering/frozen-spec runs 46971570966/46971570959 passed. Owner/legal notice approval remains external. |
 | PUB-07 | Development-only | Actual feedback submission | Actual data path protected by publication and privacy gates. | FEEDBACK-001, PRIV-005 | Unreconciled |
 | PUB-08 | Development-only | Actual feedback moderation | Scoped real records and aggregate-only marketing access. | FEEDBACK-002, PRIV-005 | Unreconciled |
 
@@ -114,7 +114,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | CFG-G-01 | Partial | Field-to-consumer matrix | Every ordinary setting mapped to schema, editor, publication, server consumer, UI and test. | CFG-001, CFG-002, CFG-003 | Unreconciled |
 | CFG-G-02 | Verify | Persistence and validation | Draft, verify, approve, publish, stale revision and authorization tested. | CFG-001, SETTINGS-001 | Unreconciled |
 | CFG-G-03 | Verify | Public projections | Only approved effective settings rendered; no private field leakage. | CFG-001, SETTINGS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
-| CFG-G-04 | Verify | Operational enforcement | New orders/reservations/payments obey current effective settings. | CFG-001, SETTINGS-001 | PR #45 is integrated; row-level review remains. PR #47 code is integrated via #49; exact integrated qualification is incomplete. |
+| CFG-G-04 | Verify | Operational enforcement | New orders/reservations/payments obey current effective settings. | CFG-001, SETTINGS-001 | The exact-qualified integrated tree includes the previously reviewed PR #45 and #49 implementation; candidate-level checks passed in 46971570966. This row still needs per-setting consumer/role and missing-value evidence before closure. |
 | CFG-G-05 | Verify | Historical snapshot invariants | Settings updates cannot rewrite old order prices, payments or receipts. | CFG-001, BILL-001, PAY-001 | Unreconciled |
 | CFG-G-06 | Partial | Actual vs synthetic readiness | Separate data provenance and verified status; unknown not zero. | CFG-002 | Unreconciled |
 | CFG-G-07 | Verify | No routine terminal work | Owner can edit business data via iPad without code or redeploy. | CFG-003 | Unreconciled |
@@ -124,20 +124,20 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| AUTH-G-01 | Development-only | Session resolver | Implement qualified non-local actor resolution; preserve isolated local sessions. | AUTH-001, AUTH-002, AUTH-EMAIL-001, SEC-001 | Unreconciled |
-| AUTH-G-02 | Missing | Initial owner provisioning | Secure authorized bootstrap, no public enrollment or default account. | AUTH-002, AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-03 | Development-only | Owner password sign-in | Actual account path with throttling and session controls. | AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-04 | Development-only | Email verification | One-use expiring credentials and verified recipient; no MFA claim. | AUTH-EMAIL-001, RESEND-001 | Unreconciled |
-| AUTH-G-05 | Development-only | Password recovery | Verified recovery, session revocation and audit. | AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-06 | Development-only | Manager email/PIN recovery | Preserve owner hierarchy and revocation. | EMP-002, AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-07 | Development-only | Employee setup/sign-in | Actual approved ID/PIN lifecycle; no public synthetic account claims. | EMP-002, RMS-01 | Unreconciled |
-| AUTH-G-08 | Verify | Logout/revocation | Actual expiry, role change and disabled/resigned account tests. | AUTH-002, RMS-01 | Unreconciled |
-| AUTH-G-09 | External | Protected remote staging | Application-side access qualification, synthetic only. | CLOUD-001, SEC-001 | Unreconciled |
-| AUTH-G-10 | Verify | Identity separation | No development provider or session accepted in actual mode. | AUTH-001, SEC-001 | Unreconciled |
-| AUTH-G-11 | External | Universal setup PIN risk | Independent review of approved approved temporary enrollment policy. | EMP-002, SEC-001 | Unreconciled |
-| AUTH-G-12 | External | Permanent QR risk | Independent review of copied-link/occupied-session residual risks. | QR-001, SEC-001 | Unreconciled |
-| AUTH-G-13 | Owner decision | Deferred MFA release policy | Resolve frozen production gate explicitly; email verification is not MFA. | AUTH-EMAIL-001, SEC-001 | Unreconciled |
-| AUTH-G-14 | External | Independent technical review | Candidate-bound findings resolved and documented. | SEC-001, QA-005 | Unreconciled |
+| AUTH-G-01 | Development-only | Session resolver | Implement qualified non-local actor resolution; preserve isolated local sessions. | AUTH-001, AUTH-002, AUTH-EMAIL-001, SEC-001 | Partial: `getActor` accepts only loopback development sessions. No protected non-local resolver exists (`src/modules/auth.ts`; `tests/unit/auth.test.ts`). |
+| AUTH-G-02 | Missing | Initial owner provisioning | Secure authorized bootstrap, no public enrollment or default account. | AUTH-002, AUTH-EMAIL-001 | Missing: no remote owner bootstrap path or non-default initial credential flow exists. |
+| AUTH-G-03 | Development-only | Owner password sign-in | Actual account path with throttling and session controls. | AUTH-EMAIL-001 | Synthetic-only: password setup/sign-in is `/dev/*`, requires loopback development and `auth_provider='development'`; no remote account path (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-04 | Development-only | Email verification | One-use expiring credentials and verified recipient; no MFA claim. | AUTH-EMAIL-001, RESEND-001 | Synthetic-only: hashed, single-use expiring verification tokens and delivery state exist in migrations 0067/0072; issuance and mailbox/provider execution are development-only. Email verification is not MFA (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-05 | Development-only | Password recovery | Verified recovery, session revocation and audit. | AUTH-EMAIL-001 | Synthetic-only: verified local recovery rotates the password and revokes sessions; remote recovery is unavailable (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-06 | Development-only | Manager email/PIN recovery | Preserve owner hierarchy and revocation. | EMP-002, AUTH-EMAIL-001 | Synthetic-only: manager recovery checks employee identity and is confined to local development; remote recovery remains unavailable (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-07 | Development-only | Employee setup/sign-in | Actual approved ID/PIN lifecycle; no public synthetic account claims. | EMP-002, RMS-01 | Synthetic-only: setup and PIN login require local development; hosted staging smoke confirms `/api/v1/auth` remains unavailable. Actual employee identity is not implemented (`src/modules/employee-auth.ts`; `tests/unit/employee-auth.test.ts`). |
+| AUTH-G-08 | Verify | Logout/revocation | Actual expiry, role change and disabled/resigned account tests. | AUTH-002, RMS-01 | Local synthetic behavior: session expiry/idle bounds and employment/session revocation are implemented and tested. Non-local identity lifecycle remains unimplemented (`src/modules/auth.ts`; `tests/unit/auth.test.ts`; `tests/unit/employee-auth.test.ts`). |
+| AUTH-G-09 | External | Protected remote staging | Application-side access qualification, synthetic only. | CLOUD-001, SEC-001 | Externally pending: guarded staging run 46973219445 deploys the health-only worker and verifies app routes return 404. No protected application staging candidate has been exposed or qualified. |
+| AUTH-G-10 | Verify | Identity separation | No development provider or session accepted in actual mode. | AUTH-001, SEC-001 | Partial, fail-closed evidence: development account/session and credential routes return 404 outside loopback; `getActor` rejects non-local requests. There is no actual identity provider to qualify (`tests/unit/auth.test.ts`; `tests/unit/credential-auth.test.ts`; `tests/unit/employee-auth.test.ts`). |
+| AUTH-G-11 | External | Universal setup PIN risk | Independent review of approved temporary enrollment policy. | EMP-002, SEC-001 | Externally pending: the synthetic setup flow is covered; independent review and actual identity acceptance have not occurred. |
+| AUTH-G-12 | External | Permanent QR risk | Independent review of copied-link/occupied-session residual risks. | QR-001, SEC-001 | Externally pending: the approved occupied-only permanent QR design remains; copied-link risk has not received independent review. |
+| AUTH-G-13 | Owner decision | Deferred MFA release policy | Resolve frozen production gate explicitly; email verification is not MFA. | AUTH-EMAIL-001, SEC-001 | Owner decision recorded in DEC-004 and DEC-007: authenticator-app MFA is deferred for engineering; email verification is not MFA. Production residual-risk acceptance remains a release gate. |
+| AUTH-G-14 | External | Independent technical review | Candidate-bound findings resolved and documented. | SEC-001, QA-005 | Externally pending: no candidate-bound independent security report is recorded. |
 
 ## RMS-G — target 0.22.0
 
@@ -154,7 +154,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | RMS-G-09 | Development-only | Settlement | Actual verified payments, immutable financial ledger. | BILL-001, PAY-001 | Unreconciled |
 | RMS-G-10 | Development-only | Employee authorization | Actual role, employment and session checks. | RMS-01, AUTH-EMAIL-001 | Unreconciled |
 | RMS-G-11 | Verify | Environment isolation | No synthetic/actual or staging/production cross-read/write. | AUTH-001, SEC-001 | Unreconciled |
-| RMS-G-12 | Partial | QR export origin | Verified canonical production origin and matching production locator; label staging QR clearly. | ZONE-001, QR-001 | Zone-prefix edit and synthetic QR safeguards from PR #47 are integrated via #49; exact integrated qualification is incomplete. Actual-origin and physical printing acceptance remain open. |
+| RMS-G-12 | Partial | QR export origin | Verified canonical production origin and matching production locator; label staging QR clearly. | ZONE-001, QR-001 | Zone-prefix preservation and synthetic QR safeguards from consolidated PR #49 are in the exact-qualified integrated tree (engineering 46971570966, frozen specs 46971570959). Actual production-origin QR and physical printing acceptance remain open. |
 | RMS-G-13 | Verify | Stale connection and recovery | Visible failed/pending/committed states; paper fallback. | RECON-001, RMSQA-001 | Unreconciled |
 | RMS-G-14 | Verify | Notifications | Audible and visible role events with blocked-audio fallback. | KDS-001, BEV-001, SERV-001, FUL-001, CLEAN-001 | Unreconciled |
 | RMS-G-15 | Verify | Manager overview | Occupancy, delayed orders, pending bills and operational exceptions. | ADMIN-001, BI-005 | Unreconciled |
@@ -188,7 +188,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | FIN-G-08 | Partial | Taxpayer/branch fields | Render only applicable approved values; ordinary receipt not falsely tax invoice. | BILL-001, CFG-003 | Unreconciled |
 | FIN-G-09 | Verify | Paper width | Configurable print layout with manual fallback; physical printer later. | BILL-001, CFG-003 | Unreconciled |
 | FIN-G-10 | Verify | Customer digital receipt | Scoped delivery/retrieval without leaking another session or collecting new unnecessary data. | BILL-001, QR-001 | Unreconciled |
-| FIN-G-11 | Partial | Incorrect settled-bill correction | Audited manager correction preserving receipts and payment history; existing reopen only outstanding. | BILL-001, PAY-001, RECON-001 | PR #46 source preserved in consolidated #49; exact qualification pending; not integrated. |
+| FIN-G-11 | Partial | Incorrect settled-bill correction | Audited manager correction preserving receipts and payment history; existing reopen only outstanding. | BILL-001, PAY-001, RECON-001 | PR #49 consolidated PR #46's audited false-verification reversal; migration 0078 records the correction without deleting original payment or receipt history. The integrated tree and staging migration are verified in runs 46971570966 and 46973219445. This reverses a false verification; it is not a customer refund. |
 | FIN-G-12 | Development-only | Actual verification | Actual manager/owner verifies funds; receipt issued once. | PAY-001, EVID-001 | Unreconciled |
 | FIN-G-13 | External | Physical receipt printer | Actual paper, browser and device acceptance. | BILL-001, RMSQA-001 | Unreconciled |
 | FIN-G-14 | Owner input | Tax invoice compliance | Supply actual tax data and qualified requirements before activation. | CFG-003, BILL-001 | Unreconciled |
@@ -197,7 +197,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| BI-G-01 | Development-only | Actual settlement reports | Actual data query currently returns empty; implement source-backed verified totals. | BI-007, RECON-001 | PR #46 source preserved in consolidated #49; exact qualification pending; not integrated. |
+| BI-G-01 | Development-only | Actual settlement reports | Actual data query currently returns empty; implement source-backed verified totals. | BI-007, RECON-001 | The integrated query in src/modules/admin-reports.ts calculates verified settlement totals and separates methods, tips, discounts, refunds, deposits and recovered records for synthetic service days. Its is_synthetic = 1 guards mean actual-operation reporting remains unqualified; no live data acceptance is claimed. |
 | BI-G-02 | Development-only | Weekly snapshots | Synthetic basis hardcoded; separate actual report generation. | BI-007, OPS-002 | Unreconciled |
 | BI-G-03 | Partial | Quarterly reporting | Correct calendar aggregation and comparable periods. | BI-007 | Unreconciled |
 | BI-G-04 | Partial | Yearly reporting | Correct calendar aggregation and safe bounded ranges. | BI-007 | Unreconciled |
@@ -253,7 +253,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | PRIV-G-01 | Missing | Thai policy | Approved text rendered through public CMS route. | PRIV-005, WEB-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-02 | Missing | English policy | Reviewed translation rendered. | PRIV-005, WEB-005, I18N-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-03 | Partial | Reservation notice | Active revision and recorded acceptance. | PRIV-001, WEB-006 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
-| PRIV-G-04 | Partial | Feedback notice | Active revision and recorded acceptance. | PRIV-005, FEEDBACK-001 | Unreconciled |
+| PRIV-G-04 | Partial | Feedback notice | Active revision and recorded acceptance. | PRIV-005, FEEDBACK-001 | PR #53 head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 is integrated at bed393b3346aa5afa9226fd3c206c725457c4eaf; current-locale publication is required, missing policy fails closed and stale consent is rejected. Exact engineering/frozen-spec runs 46971570966/46971570959 passed. Actual notice approval and production activation remain external. |
 | PRIV-G-05 | Missing | Contact privacy | Purpose, data minimization, retention and request linkage. | PRIV-005, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-06 | Missing | Internal notifications | Use owner-approved Gmail address; no sensitive payload. | PRIV-005, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-07 | Verify | Requester response | Owner verifies requester against recorded contact before disclosure. | PRIV-005, SEC-001 | Unreconciled |
@@ -336,7 +336,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-11 | Verify | Payment destination | Only current approved verified values exposed. | CFG-003, PAY-001 | Unreconciled |
 | QA-G-12 | Verify | Tax and receipt fields | Approved policy, rounding and immutable history. | CFG-003, BILL-001 | Unreconciled |
 | QA-G-13 | Verify | Digital receipt access | Correct recipient/session and no historical leakage. | BILL-001, QR-001 | Unreconciled |
-| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | Integrated through PR #49 migration 0078; PR #49 exact candidate passed runs 46926788145/46928169398. Integrated run 46929285113 failed only the service-day browser scenario, but row-specific authorization/conservation acceptance is not separately closed here. |
+| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | Migration 0078 provides an audited false-verification reversal and preserves payment/receipt history. Exact integrated tree passed in PR #53 engineering run 46971570966. This row remains open pending row-specific authorization/conservation review; the action does not refund funds actually received. |
 | QA-G-15 | Verify | Event custom menu | Approved scope and immutable price snapshots. | EVT-001, MENU-002 | Unreconciled |
 | QA-G-16 | Verify | Per-table event settlement | Conservation and deposit allocated once. | EVT-001, BILL-001 | Unreconciled |
 | QA-G-17 | Verify | Actual financial aggregation | Actual records, refunds, tips, deposit liabilities and dedup. | BI-007, RECON-001 | Unreconciled |
@@ -347,21 +347,21 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-22 | Verify | Non-local authentication | Authorized actual path, secure sessions and denied invalid requests. | AUTH-EMAIL-001, SEC-001 | Unreconciled |
 | QA-G-23 | Verify | Environment isolation | Staging/actual isolation and no local bypass. | SEC-001, RMSQA-001 | Unreconciled |
 | QA-G-24 | External | Physical iPad | Portrait/landscape and full owner/staff workflow. | RMSQA-001, CFG-003 | Unreconciled |
-| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | Synthetic export labeling is integrated via #49; the PR #50 exact candidate passed 311/311, but physical QR scanning/printing remains untested. |
+| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | Synthetic QR export labeling and zone-prefix preservation are in the exact-qualified integrated tree (engineering 46971570966, frozen specs 46971570959). Physical QR scanning/printing remains untested. |
 | QA-G-26 | External | Actual printer | Print receipt and manual fallback. | BILL-001, RMSQA-001 | Unreconciled |
 | QA-G-27 | External | Actual Resend/LINE | Controlled approved delivery, restricted group and quota. | RESEND-001, LINE-001, RMSQA-001 | Unreconciled |
 | QA-G-28 | External | Independent security | Exact candidate report and no unresolved critical/high findings. | SEC-001, QA-005 | Unreconciled |
 | QA-G-29 | External | Provider restore | Encrypted isolated restore, RPO/RTO and rollback. | OPS-001, QA-005 | Unreconciled |
 | QA-G-30 | External | Full restaurant rehearsal | Customer-to-finance and outage recovery with all roles. | RMSQA-001 | Unreconciled |
 | QA-G-31 | External | Final performance/accessibility | Current exact candidate, actual device/network and reduced motion. | PERF-002, QA-005 | Unreconciled |
-| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | PR #50 change e104dd3a4c71c3f42a30aa36108f8b2218f81e96 asserts the UI-requested open-day API state, waits for the loaded card and retains the heading plus Bangkok-midnight/UTC payment assertions. Exact candidate 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 46940898697/46940898553 (311/311); current docs-refresh head requires requalification and remains unmerged. |
+| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | PR #50 waits for and asserts the service-day API's expected open record, then checks the loaded heading and retains Bangkok-midnight/UTC payment assertions. Exact integrated tree PR #53 passed engineering 46971570966 and frozen-spec 46971570959. The original failing trace is unavailable; no broader QA row is auto-closed. |
 
 ## Next engineering actions
 
-1. Qualify the exact current PR #50 head from live GitHub metadata. The last observed pre-refresh head `394b2107f53856ed0731849c41d63c4a1b07c4b1` had no workflow result; this evidence refresh advances the PR branch. Preserve the Bangkok-midnight and payment-attribution assertions.
-2. After merge, verify integrated-tree provenance and complete guarded staging migration/deploy/smoke for 0078; keep the application Preview health-only.
-3. Continue row-level review using the existing field-to-consumer matrix and task mappings; do not bulk-close rows based on PR merge status.
-4. Advance protected non-local actual operation only through explicit scoped authorization; retain synthetic-only safeguards until that path is qualified.
+1. Continue AUTH-G-01/02 protected owner identity engineering from live develop `bed393b3346aa5afa9226fd3c206c725457c4eaf`; preserve loopback-only development routes and do not enable the health-only staging application.
+2. Keep staging on the guarded health-only worker. Its latest verified smoke is run 46973219445; migration 0078 was applied in guarded run 46957003852, and the later run reported no pending migrations.
+3. Extend the existing row-level gap review with implementation, exact test, integration and external evidence; do not bulk-close entries from PR merge or aggregate CI state.
+4. Reuse the existing configuration-consumer matrix and task mappings when advancing ordinary CMS and operations requirements.
 5. Close mandatory gaps only with exact implementation and test evidence; use the Notion G01–G13 definitions for release qualification and stop at G13 for explicit owner approval.
 
 Limitations: this document is a complete ID-level import with provisional existing-task routing, not a fresh line-by-line 251-item audit or an independent release qualification. Per-row source/test links and canonical status updates are still required as work is accepted. All confidential owner values remain in protected configuration.

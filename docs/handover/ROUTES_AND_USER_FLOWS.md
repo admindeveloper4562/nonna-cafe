@@ -1,6 +1,6 @@
 # Routes and user flows
 
-Source snapshot: PR #49 candidate based on `develop` `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`. This inventory is derived from `apps/web/src/App.tsx`, `apps/admin/src/AdminApp.tsx`, `apps/staff/src/StaffApp.tsx`, and the router mounts in `src/worker.ts`. API path suffixes and handlers live in the listed module files; use those declarations as the exact method/path authority when changing an endpoint. The SPA UI does not currently expose route-specific public paths for each CMS section in the administration app; section selection is client-side state.
+Source snapshot: integrated develop bed393b3346aa5afa9226fd3c206c725457c4eaf, tree 72b7c6e6972d9db6418e85008f4d4b95cc06be0b. The feedback UI/API now require the current published localized privacy revision and fail closed when none exists. This inventory is derived from apps/web/src/App.tsx, apps/admin/src/AdminApp.tsx, apps/staff/src/StaffApp.tsx, and the router mounts in src/worker.ts. API path suffixes and handlers live in the listed module files; use those declarations as the exact method/path authority when changing an endpoint. The SPA UI does not currently expose route-specific public paths for each CMS section in the administration app; section selection is client-side state.
 
 ## Browser routes
 

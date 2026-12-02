@@ -1,6 +1,6 @@
 # NONNA owner setup on iPad
 
-Checkpoint updated 2026-12-03: PR #50's service-day correction passed its exact 311-test engineering run and frozen-spec check, but it is not merged and the updated checkpoint-document head still needs exact requalification. The only staging Preview remains health-only. Do not enter actual business, employee, bank, or tax data until a protected application URL has passed its required qualification and owner activation.
+Checkpoint updated 2026-12-03: develop is bed393b3346aa5afa9226fd3c206c725457c4eaf. PR #53's exact tree passed engineering run 46971570966 and frozen-spec run 46971570959; guarded staging run 46973219445 passed the health-only Preview smoke with migration 0078 already applied. Application routes remain unavailable. Do not enter actual business, employee, bank, or tax data until protected application access has separately passed its qualification and owner activation.
 
 This guide describes owner tasks in the CMS. It does not mean the current Cloudflare Preview is an active restaurant application. The master delivery roadmap is [NONNA-DELTA-001](https://app.notion.com/p/42a6d0ef3a02814d80d1c6a0d57994c3); the current owner-directed continuation is recorded in [DEC-008](../implementation/decisions/DEC-008-master-continuation-v0.3.3.md).
 
