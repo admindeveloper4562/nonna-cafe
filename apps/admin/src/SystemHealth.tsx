@@ -79,7 +79,7 @@ export function SystemHealth({ session }: { session: AdminSession }) {
     </>}
     {queue && <section className="admin-panel admin-health-panel" aria-labelledby="system-alerts-title">
       <h2 id="system-alerts-title">Internal privacy and system notifications</h2>
-      <p>ผู้รับที่อนุมัติ: {queue.recipient}. การส่งจริง {queue.deliveryEnabled ? "เปิดตาม runtime settings" : "ปิดอยู่"}; domain verification เพียงอย่างเดียวไม่ส่งอีเมล</p>
+      <p>ผู้รับแบบ managed runtime: {queue.recipientConfigured ? "กำหนดแล้ว" : "ยังไม่กำหนด"}. การส่งจริง {queue.deliveryEnabled ? "เปิดตาม runtime settings" : "ปิดอยู่"}; domain verification เพียงอย่างเดียวไม่ส่งอีเมล</p>
       {queue.items.length === 0 ? <p>ยังไม่มี notification record ที่สร้างจากเหตุการณ์จริง</p> : <ul>
         {queue.items.map((item) => <li className={targetIncidentId && item.cmsPath.includes(targetIncidentId) ? "admin-notification-target" : undefined} key={item.id}>
           <span><strong>{item.classification.replaceAll("_", " ")}</strong><br />{item.reference} · {item.state} · {item.attempts}/{item.maxAttempts}<br />{new Date(item.occurredAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}{item.isSynthetic ? " · synthetic" : " · actual"}{item.errorCode ? ` · ${item.errorCode}` : ""}</span>

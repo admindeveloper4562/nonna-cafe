@@ -5,7 +5,7 @@ import { createResendAdapter, ProviderAdapterError } from "../providers/notifica
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
-const approvedRecipient = "admin.developer4562@gmail.com";
+const recipientKey = "owner-operations";
 const maxAttempts = 4;
 export const systemNotificationCron = "*/5 * * * *";
 const maxScheduledBatch = 10;
@@ -14,6 +14,7 @@ type Runtime = Env & {
   RESEND_DELIVERY_ENABLED?: string;
   RESEND_API_KEY?: string;
   RESEND_REPLY_TO?: string;
+  SYSTEM_NOTIFICATION_RECIPIENT?: string;
   NONNA_APPLICATION_BASE_URL?: string;
 };
 type NotificationRow = {
@@ -46,7 +47,7 @@ systemNotificationApi.get("/admin/system-notifications", async (context) => {
         nextAttemptAt: row.nextAttemptAt ?? null, errorCode: row.errorCode ?? null,
         providerAcceptedAt: row.providerAcceptedAt ?? null })),
       deliveryEnabled: notificationDeliveryReady(env),
-      recipient: approvedRecipient,
+      recipientConfigured: configuredRecipient(env) !== null,
     }));
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The system notification queue is unavailable.", 503);
@@ -107,7 +108,8 @@ export async function dispatchSystemNotification(db: D1Database, env: Runtime, i
   if ((expectedRevision !== undefined && row.revision !== expectedRevision) || row.attempts >= row.maxAttempts
     || (row.nextAttemptAt && row.nextAttemptAt > startedAt)) return { kind: "deferred" as const };
   const message = notificationMessage(row, env.NONNA_APPLICATION_BASE_URL);
-  if (!message) return { kind: "disabled" as const };
+  const recipient = row.recipient === recipientKey ? configuredRecipient(env) : null;
+  if (!message || !recipient) return { kind: "disabled" as const };
   const attemptNumber = row.attempts + 1;
   const idempotencyKey = `nonna-system:${row.eventKey}`;
   let outcome: "accepted" | "transient_failure" | "permanent_failure";
@@ -115,7 +117,7 @@ export async function dispatchSystemNotification(db: D1Database, env: Runtime, i
   let providerRequestId: string | null = null;
   try {
     const submission = await createResendAdapter({ deliveryEnabled: "true", apiKey: env.RESEND_API_KEY,
-      replyTo: env.RESEND_REPLY_TO, fetcher }).sendEmail({ idempotencyKey, to: [row.recipient], ...message });
+      replyTo: env.RESEND_REPLY_TO, fetcher }).sendEmail({ idempotencyKey, to: [recipient], ...message });
     outcome = submission.accepted ? "accepted" : "permanent_failure";
     providerRequestId = safeRequestId(submission.providerRequestId);
     if (!submission.accepted) errorCode = "provider_request_rejected";
@@ -221,7 +223,12 @@ function notificationMessage(row: NotificationRow, baseUrl: string | undefined) 
 function notificationDeliveryReady(env: Runtime) {
   return env.SYSTEM_NOTIFICATION_DELIVERY_ENABLED === "true" && env.RESEND_DELIVERY_ENABLED === "true"
     && Boolean(env.RESEND_API_KEY?.trim()) && Boolean(env.RESEND_REPLY_TO?.trim())
-    && Boolean(applicationOrigin(env.NONNA_APPLICATION_BASE_URL));
+    && configuredRecipient(env) !== null && Boolean(applicationOrigin(env.NONNA_APPLICATION_BASE_URL));
+}
+
+function configuredRecipient(env: Runtime) {
+  const value = env.SYSTEM_NOTIFICATION_RECIPIENT?.trim();
+  return value && z.string().email().max(254).safeParse(value).success ? value : null;
 }
 
 function applicationOrigin(value: string | undefined) {

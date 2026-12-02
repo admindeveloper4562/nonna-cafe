@@ -65,7 +65,7 @@ describe("system notification records", () => {
     expect(rows.map((row) => row.classification)).toEqual([
       "privacy_request_received", "privacy_owner_action_required", "privacy_request_lifecycle",
     ]);
-    expect(rows[0]).toMatchObject({ reference: "PRV-12345678", recipient: "admin.developer4562@gmail.com", state: "pending" });
+    expect(rows[0]).toMatchObject({ reference: "PRV-12345678", recipient: "owner-operations", state: "pending" });
     expect(rows[0]?.cms_path).toBe("/admin/privacy?section=privacy&request=12345678-1234-4123-8123-123456789abc");
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM system_notification_outbox WHERE event_key LIKE 'privacy-request:%'").get())
       .toEqual({ count: 3 });
@@ -95,7 +95,7 @@ describe("system notification records", () => {
     const notification = sqlite.prepare("SELECT id, revision FROM system_notification_outbox LIMIT 1").get() as { id: string; revision: number };
     const fetcher = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as { to: string[]; subject: string; text: string; from: string };
-      expect(body.to).toEqual(["admin.developer4562@gmail.com"]);
+      expect(body.to).toEqual(["ops@example.test"]);
       expect(body.from).toBe("NONNA Café <nonna@astarianhq.com>");
       expect(body.text).toContain("https://admin.nonnacafe.cc.cd/admin/privacy?section=privacy&request=");
       expect(body.text).not.toMatch(/requester@example\.test|private-photo-001|secret-token-001|password-1234/i);
@@ -103,6 +103,7 @@ describe("system notification records", () => {
     });
     const disabled = await dispatchSystemNotification(db, {
       APP_ENV: "development", RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
+      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
       NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/",
     } as unknown as Env, notification.id, notification.revision, fetcher);
     expect(disabled.kind).toBe("disabled");
@@ -111,6 +112,7 @@ describe("system notification records", () => {
     const accepted = await dispatchSystemNotification(db, {
       APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
       RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
+      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
       NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/",
     } as unknown as Env, notification.id, notification.revision, fetcher);
     expect(accepted).toMatchObject({ kind: "complete", state: "accepted", attempts: 1, revision: 2 });
@@ -127,6 +129,7 @@ describe("system notification records", () => {
     const result = await dispatchSystemNotification(db, {
       APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
       RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
+      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
       NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/",
     } as unknown as Env, notification.id, notification.revision, fetcher as typeof fetch);
     expect(result).toMatchObject({ kind: "complete", state: "retry", attempts: 1 });
@@ -148,6 +151,7 @@ describe("system notification records", () => {
     const event = { scheduledTime: Date.now(), cron: systemNotificationCron };
     const env = { APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
       RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
+      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
       NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB: db } as unknown as Env;
     const disabled = await handleSystemNotificationsScheduled(event, { ...env, SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "false" }, fetcher);
     expect(disabled).toEqual({ kind: "skipped" });

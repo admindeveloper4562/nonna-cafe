@@ -738,7 +738,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     configuration: { schemaVersion: "0.2.0", environment: "synthetic", categories },
     providers: [
       { provider: "resend", adapterStatus: "installed",
-        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO"]),
+        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT"]),
         setupUrl: "https://resend.com/domains" },
       { provider: "line", adapterStatus: "installed",
         status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),

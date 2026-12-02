@@ -20,8 +20,8 @@ CREATE TABLE system_notification_outbox (
   record_type TEXT CHECK (record_type IS NULL OR record_type IN ('reservation', 'feedback', 'staff', 'payment_evidence')),
   request_status TEXT CHECK (request_status IS NULL OR request_status IN ('open', 'approved', 'completed', 'denied')),
   incident_type TEXT CHECK (incident_type IS NULL OR incident_type IN ('backup_failure', 'recovery_failure', 'critical_operational')),
-  recipient TEXT NOT NULL DEFAULT 'admin.developer4562@gmail.com'
-    CHECK (recipient = 'admin.developer4562@gmail.com'),
+  recipient TEXT NOT NULL DEFAULT 'owner-operations'
+    CHECK (recipient = 'owner-operations'),
   occurred_at TEXT NOT NULL,
   is_synthetic INTEGER NOT NULL CHECK (is_synthetic IN (0, 1)),
   state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'retry', 'accepted', 'failed')),

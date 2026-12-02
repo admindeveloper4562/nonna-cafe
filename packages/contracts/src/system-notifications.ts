@@ -25,7 +25,7 @@ export const SystemNotificationItemSchema = z.object({
 export const SystemNotificationQueueSchema = z.object({
   items: z.array(SystemNotificationItemSchema).max(100),
   deliveryEnabled: z.boolean(),
-  recipient: z.string().email(),
+  recipientConfigured: z.boolean(),
 });
 export const SystemNotificationIncidentInputSchema = z.object({
   classification: z.enum(["backup_failure", "recovery_failure", "critical_operational"]),
