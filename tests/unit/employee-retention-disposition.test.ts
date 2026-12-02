@@ -83,6 +83,7 @@ function setup() {
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0058_employee_profile_photos.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0067_auth_email_recovery.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0070_employee_retention_dispositions.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0072_auth_email_provider_acceptance.sql"), "utf8"));
 
   const now = new Date().toISOString();
   sqlite.prepare(`INSERT INTO users VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
@@ -272,6 +273,36 @@ it("blocks photo disposition under a legal hold and uses termination age for for
   expect(former.status, await former.clone().text()).toBe(200);
   expect(await former.json()).toMatchObject({ id: "photo-former", status: "disposed" });
   expect(deletedObjects).toContain("private/employee-media/v1/photo-former/photo.png");
+});
+
+it("recreates the staff-metadata guard after the auth-token table rebuild", () => {
+  const { sqlite } = setup();
+  const terminatedAt = sqlite.prepare("SELECT occurred_at AS at FROM audit_events WHERE id='former-metadata-termination'").get()!.at as string;
+  const eligibilityAt = new Date(Date.parse(terminatedAt) + 365 * duration).toISOString();
+  const requestedAt = new Date().toISOString();
+
+  sqlite.prepare(`UPDATE employee_records SET full_name='Former employee', nickname=NULL, phone=NULL, position='Former employee',
+    email='former+employee-former-metadata@invalid.nonna.local', supervisor_user_id=NULL, internal_notes=NULL
+    WHERE id='employee-former-metadata'`).run();
+  sqlite.prepare(`UPDATE users SET status='disabled', display_name='Former employee',
+    email='former+former-metadata-staff@invalid.nonna.local', provider_subject=NULL WHERE id='former-metadata-staff'`).run();
+  sqlite.prepare(`UPDATE employee_auth_credentials SET activated_at=NULL, pin_salt=NULL, pin_hash=NULL, pin_iterations=NULL
+    WHERE employee_record_id='employee-former-metadata'`).run();
+  sqlite.prepare(`UPDATE account_auth_credentials SET password_salt=NULL, password_hash=NULL, password_iterations=NULL,
+    verified_email_hash=NULL, email_verified_at=NULL, failed_attempts=0, locked_until=NULL
+    WHERE user_id='former-metadata-staff'`).run();
+  sqlite.prepare("UPDATE sessions SET revoked_at=? WHERE user_id='former-metadata-staff'").run(requestedAt);
+
+  expect(sqlite.prepare("SELECT COUNT(*) AS active FROM auth_email_tokens WHERE user_id='former-metadata-staff' AND revoked_at IS NULL").get())
+    .toMatchObject({ active: 2 });
+  expect(() => sqlite.prepare(`INSERT INTO employee_retention_dispositions
+    (id, employee_record_id, photo_id, disposition_type, reason_code, eligibility_at, status,
+      requested_by, requested_at, disposed_by, disposed_at, is_synthetic)
+    VALUES ('unsafe-metadata-disposition', 'employee-former-metadata', NULL, 'staff_metadata',
+      'staff_metadata_365_days', ?, 'disposed', 'owner', ?, 'owner', ?, 1)`)
+    .run(eligibilityAt, requestedAt, requestedAt)).toThrow(/employee_retention_disposition_not_eligible/);
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM employee_retention_dispositions WHERE id='unsafe-metadata-disposition'").get())
+    .toMatchObject({ count: 0 });
 });
 
 it("prevents a new hold or exception from racing a photo already in two-phase disposition", () => {
