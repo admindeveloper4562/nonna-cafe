@@ -12,6 +12,7 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [tableQr, setTableQr] = useState<{ zoneId: string; displayId: string; url: string; dataUrl: string } | null>(null);
 
   async function reload() {
     setError("");
@@ -46,6 +47,17 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   async function saveTable(event: FormEvent<HTMLFormElement>, table: DiningTable) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
     await run(() => editDiningTable(table.id, { expectedRevision: table.revision, capacity: Number(form.get("capacity")), layoutX: Number(form.get("layoutX")), layoutY: Number(form.get("layoutY")) }, session.csrfToken), `บันทึก ${table.displayId} แล้ว`);
+  }
+  async function showTableQr(zoneId: string, table: DiningTable) {
+    setError("");
+    try {
+      const { toDataURL } = await import("qrcode");
+      const url = new URL(`/order/${table.qrLocator}`, window.location.origin).href;
+      const dataUrl = await toDataURL(url, {
+        errorCorrectionLevel: "Q", margin: 2, width: 480, color: { dark: "#263B2A", light: "#FFFFFFFF" },
+      });
+      setTableQr({ zoneId, displayId: table.displayId, url, dataUrl });
+    } catch { setError("สร้าง QR โต๊ะไม่ได้ กรุณาลองอีกครั้ง"); }
   }
   async function addCompatibility(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const element = event.currentTarget; const form = new FormData(element);
@@ -92,8 +104,19 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
           <label>ที่นั่ง<input name="capacity" type="number" min={1} max={30} defaultValue={table.capacity} /></label>
           <label>X<input name="layoutX" type="number" min={0} max={100} defaultValue={table.layoutX} /></label>
           <label>Y<input name="layoutY" type="number" min={0} max={100} defaultValue={table.layoutY} /></label>
+          <button type="button" disabled={busy} onClick={() => void showTableQr(zone.id, table)}>แสดง QR {table.displayId}</button>
           <button type="submit" disabled={busy}>บันทึกผัง</button>
         </form>)}</div>
+        {tableQr?.zoneId === zone.id && <aside className="admin-table-qr" aria-label={`QR ถาวรสำหรับโต๊ะ ${tableQr.displayId}`}>
+          <h3>QR ถาวรสำหรับ {tableQr.displayId}</h3>
+          <p>พิมพ์ซ้ำได้โดยใช้ตัวระบุเดิม · ใช้สั่งได้เมื่อโต๊ะมีเซสชันที่เปิดอยู่</p>
+          <img className="admin-table-qr__image" src={tableQr.dataUrl} alt={`QR สั่งอาหารสำหรับโต๊ะ ${tableQr.displayId}`} />
+          <code className="admin-table-qr__url">{tableQr.url}</code>
+          <div className="admin-table-qr__actions">
+            <a href={tableQr.dataUrl} download={`nonna-table-${tableQr.displayId}.png`}>ดาวน์โหลด PNG</a>
+            <button type="button" onClick={() => window.print()}>พิมพ์ QR {tableQr.displayId}</button>
+          </div>
+        </aside>}
       </article>)}</div>
       {tables.length > 1 && <section className="admin-compatibility">
         <h2>กำหนดคู่โต๊ะที่เชื่อมกันได้</h2><p>ใช้ได้เฉพาะโต๊ะว่างในโซนเดียวกัน; การจัดกลุ่มขณะให้บริการจะถูกควบคุมในงาน dining session</p>

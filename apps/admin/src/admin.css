@@ -550,6 +550,14 @@
 .admin-zone-table-list { display: grid; gap: .5rem; }
 .admin-zone-table-list form { grid-template-columns: minmax(6rem, 1.2fr) repeat(3, minmax(4.5rem, .65fr)) auto; padding: .7rem; }
 .admin-zone-table-list span { align-self: center; color: #596451; font-size: .7rem; }
+.admin-table-qr { display: grid; justify-items: center; gap: .65rem; margin-top: .8rem; border: 1px solid rgb(38 59 42 / 16%); padding: 1rem; color: #263b2a; background: #fffdf8; text-align: center; }
+.admin-table-qr h3, .admin-table-qr p { margin: 0; }
+.admin-table-qr h3 { font: 500 1.15rem/1.25 "Noto Serif Thai", Georgia, serif; }
+.admin-table-qr p { color: #596451; font-size: .75rem; }
+.admin-table-qr__image { width: min(100%, 18rem); aspect-ratio: 1; object-fit: contain; background: #fff; }
+.admin-table-qr__url { max-width: 100%; overflow-wrap: anywhere; font-size: .72rem; }
+.admin-table-qr__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem; }
+.admin-table-qr__actions a { display: inline-flex; min-height: 2.8rem; align-items: center; border: 1px solid #263b2a; padding: .55rem .85rem; color: #263b2a; font-size: .76rem; font-weight: 700; text-decoration: none; }
 .admin-compatibility { display: grid; gap: .6rem; padding: 1rem; border: 1px solid rgb(38 59 42 / 14%); background: #fffdf8; }
 .admin-compatibility ul { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .admin-compatibility li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid rgb(38 59 42 / 9%); font-size: .75rem; }
@@ -573,4 +581,13 @@
   .admin-notification-panel > header { align-items: start; flex-direction: column; }
   .admin-settings-hours > div { grid-template-columns: minmax(4rem, .6fr) minmax(8rem, 1fr); }
   .admin-user-list > article { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { margin: 12mm; }
+  body * { visibility: hidden !important; }
+  .admin-table-qr, .admin-table-qr * { visibility: visible !important; }
+  .admin-table-qr { position: fixed; inset: 0; align-content: center; border: 0; background: #fff; break-inside: avoid; }
+  .admin-table-qr__image { width: 76mm; height: 76mm; }
+  .admin-table-qr__actions { display: none !important; }
 }
