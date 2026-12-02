@@ -86,6 +86,32 @@ function request(db: D1Database, token: string, csrf: string, key: string, value
   }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
 }
 
+function reversePaymentRequest(db: D1Database, token: string, csrf: string, key: string, value: Record<string, unknown>) {
+  return worker.request("http://localhost/api/v1/staff/billing/paper-existing-bill/payment-verification-reversals", {
+    method: "POST",
+    headers: { Origin: "http://localhost", Cookie: `nonna_session=${token}`, "X-CSRF-Token": csrf,
+      "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify(value),
+  }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+}
+
+function issueExistingPaymentReceipt(sqlite: DatabaseSync, issuedAt: string, method: "cash" | "bank_transfer" = "bank_transfer") {
+  const receiptDate = (sqlite.prepare("SELECT strftime('%Y%m%d',?,'+7 hours') AS date").get(issuedAt) as { date: string }).date;
+  const snapshot = JSON.stringify({
+    schemaVersion: 1, documentType: "ordinary_receipt", isTaxDocument: false, timezone: "Asia/Bangkok",
+    bill: { reference: "BILL-20261201-0801", currency: "THB", subtotalSatang: 18500, discountSatang: 0, totalSatang: 18500 },
+    lines: [{ name: "Sample recommendation", locale: "en", quantity: 1, unitPriceSatang: 18500, totalSatang: 18500, optionChoices: [] }],
+    payment: { method, billAmountSatang: 18500, tipSatang: 0,
+      receivedAmountSatang: 18500, changeSatang: 0, portionPosition: 1 },
+  });
+  const hash = createHash("sha256").update(snapshot).digest("hex");
+  sqlite.prepare("INSERT INTO bill_receipt_reference_sequences (receipt_date,last_number) VALUES (?,1)").run(receiptDate);
+  sqlite.prepare(`INSERT INTO bill_payment_receipts
+    (id,payment_id,bill_id,receipt_date,receipt_reference,issued_at,snapshot_json,snapshot_sha256,issued_by,request_id,created_at)
+    VALUES ('paper-existing-receipt','paper-existing-payment','paper-existing-bill',?,? ,?,?,?,'dev-manager','receipt-test',?)`)
+    .run(receiptDate, `REC-${receiptDate}-0001`, issuedAt, snapshot, hash, issuedAt);
+}
+
 function paperInput(originalOccurredAt: string, overrides: Record<string, unknown> = {}) {
   return {
     paperReference: "PAPER-DAY-2026-001", totalSatang: 24500,
@@ -95,7 +121,8 @@ function paperInput(originalOccurredAt: string, overrides: Record<string, unknow
   };
 }
 
-function seedExistingBill(sqlite: DatabaseSync, openedAt: string, originalAt: string, recordedAt: string, withPayment = true) {
+function seedExistingBill(sqlite: DatabaseSync, openedAt: string, originalAt: string, recordedAt: string,
+  withPayment = true, method: "cash" | "bank_transfer" = "bank_transfer") {
   sqlite.prepare(`INSERT INTO dining_tables
     (id,zone_id,table_number,display_id,capacity,layout_x,layout_y,qr_locator,operational_status,revision,is_synthetic,created_at,updated_at)
     VALUES ('paper-existing-table','zone-test-a',81,'ZA-81',4,40,40,'qr-paper-existing-table','available',1,1,?,?)`)
@@ -134,8 +161,9 @@ function seedExistingBill(sqlite: DatabaseSync, openedAt: string, originalAt: st
   sqlite.prepare(`INSERT INTO bill_payments
     (id,bill_id,method,status,revision,idempotency_key,request_hash,transaction_reference,claimed_amount_satang,
      submitted_by,created_at)
-    VALUES ('paper-existing-payment','paper-existing-bill','bank_transfer','pending',1,'paper-existing-pay-key-01',
-      lower(hex(zeroblob(32))),'BANK-EXISTING-2026-001',18500,'dev-manager',?)`).run(originalAt);
+    VALUES ('paper-existing-payment','paper-existing-bill',?,'pending',1,'paper-existing-pay-key-01',
+      lower(hex(zeroblob(32))),?,18500,'dev-manager',?)`).run(method,
+    method === "bank_transfer" ? "BANK-EXISTING-2026-001" : null, originalAt);
   sqlite.prepare(`UPDATE bill_payments SET status='verified',revision=revision+1,received_amount_satang=18500,
     change_satang=0,verified_by='dev-manager',verified_at=? WHERE id='paper-existing-payment'`).run(recordedAt);
   sqlite.prepare(`INSERT INTO bill_payment_allocations
@@ -247,5 +275,111 @@ describe("paper bill and payment recovery API", () => {
       .toEqual({ amount_satang: 100 });
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments WHERE bill_id='paper-existing-bill'").get()).toEqual({ count: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM service_day_recoveries").get()).toEqual({ count: 0 });
+  });
+});
+
+describe("incorrect payment verification correction", () => {
+  it("reverses only the payment ledger effect, preserves the original payment and receipt, and permits a replacement settlement", async () => {
+    const { db, sqlite, openedAt, originalAt, recordedAt } = database();
+    seedExistingBill(sqlite, openedAt, originalAt, recordedAt);
+    issueExistingPaymentReceipt(sqlite, recordedAt);
+    const beforeReceipt = sqlite.prepare(`SELECT snapshot_json AS snapshot, snapshot_sha256 AS hash, receipt_reference AS reference
+      FROM bill_payment_receipts WHERE payment_id='paper-existing-payment'`).get();
+    const body = { expectedRevision: 2, paymentId: "paper-existing-payment", reason: "Transfer evidence was not received",
+      confirmIncorrectVerification: true };
+
+    const denied = await reversePaymentRequest(db, staffToken, csrfStaff, "payment-reversal-unauthorized-01", body);
+    expect(denied.status).toBe(403);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_reversals").get()).toEqual({ count: 0 });
+
+    const first = await reversePaymentRequest(db, managerToken, csrfManager, "payment-reversal-correction-01", body);
+    expect(first.status).toBe(201);
+    expect(await first.json()).toMatchObject({ billId: "paper-existing-bill", status: "outstanding", revision: 3, created: true });
+    expect(sqlite.prepare("SELECT status,revision,total_satang AS total FROM bills WHERE id='paper-existing-bill'").get())
+      .toEqual({ status: "outstanding", revision: 3, total: 18500 });
+    expect(sqlite.prepare("SELECT status,revision,received_amount_satang AS received FROM bill_payments WHERE id='paper-existing-payment'").get())
+      .toEqual({ status: "verified", revision: 2, received: 18500 });
+    expect(sqlite.prepare("SELECT operational_status AS status FROM dining_tables WHERE id='paper-existing-table'").get())
+      .toEqual({ status: "paying" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_refunds WHERE payment_id='paper-existing-payment'").get()).toEqual({ count: 0 });
+    expect(sqlite.prepare(`SELECT reason,actor_id AS actor,amount_satang AS amount,tip_satang AS tip FROM bill_payment_reversals`)
+      .get()).toEqual({ reason: "Transfer evidence was not received", actor: "dev-manager", amount: 18500, tip: 0 });
+    expect(sqlite.prepare(`SELECT action,entity_type,entity_id,details_json FROM audit_events
+      WHERE action='billing.payment.verification_reversed'`).get()).toMatchObject({
+      action: "billing.payment.verification_reversed", entity_type: "payment", entity_id: "paper-existing-payment",
+    });
+    const auditDetails = JSON.parse((sqlite.prepare(`SELECT details_json AS details FROM audit_events
+      WHERE action='billing.payment.verification_reversed'`).get() as { details: string }).details) as Record<string, unknown>;
+    expect(auditDetails).toMatchObject({ correctionType: "ledger_verification_reversal_no_refund",
+      paymentMethod: "bank_transfer", cashRefundRecorded: false });
+    expect(sqlite.prepare(`SELECT snapshot_json AS snapshot,snapshot_sha256 AS hash,receipt_reference AS reference
+      FROM bill_payment_receipts WHERE payment_id='paper-existing-payment'`).get()).toEqual(beforeReceipt);
+
+    const replay = await reversePaymentRequest(db, managerToken, csrfManager, "payment-reversal-correction-01", body);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ status: "outstanding", revision: 3, created: false });
+    expect((await reversePaymentRequest(db, managerToken, csrfManager, "payment-reversal-correction-01",
+      { ...body, reason: "Different reason" })).status).toBe(409);
+    expect((await reversePaymentRequest(db, managerToken, csrfManager, "payment-reversal-correction-02", body)).status).toBe(409);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_reversals").get()).toEqual({ count: 1 });
+
+    const submitted = await worker.request("http://localhost/api/v1/staff/billing/paper-existing-bill/payments", {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${managerToken}`, "X-CSRF-Token": csrfManager,
+        "Content-Type": "application/json", "Idempotency-Key": "payment-replacement-submit-01" },
+      body: JSON.stringify({ method: "cash", claimedAmountSatang: 18500, transactionReference: null }),
+    }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+    expect(submitted.status).toBe(201);
+    const { paymentId } = await submitted.json() as { paymentId: string };
+    const verified = await worker.request(`http://localhost/api/v1/staff/payments/${paymentId}/verify`, {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${managerToken}`, "X-CSRF-Token": csrfManager,
+        "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 1, portionId: "portion-paper-existing-bill", amountSatang: 18500,
+        tipSatang: 0, receivedAmountSatang: 18500 }),
+    }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+    expect(verified.status).toBe(200);
+    expect(sqlite.prepare("SELECT status,revision FROM bills WHERE id='paper-existing-bill'").get()).toEqual({ status: "settled", revision: 4 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_receipts WHERE bill_id='paper-existing-bill'").get()).toEqual({ count: 2 });
+    expect(sqlite.prepare(`SELECT snapshot_json AS snapshot,snapshot_sha256 AS hash,receipt_reference AS reference
+      FROM bill_payment_receipts WHERE payment_id='paper-existing-payment'`).get()).toEqual(beforeReceipt);
+  });
+
+  it("serializes concurrent attempts to reverse the same verified payment", async () => {
+    const { db, sqlite, openedAt, originalAt, recordedAt } = database();
+    seedExistingBill(sqlite, openedAt, originalAt, recordedAt);
+    const body = { expectedRevision: 2, paymentId: "paper-existing-payment", reason: "Duplicate review race",
+      confirmIncorrectVerification: true };
+    const responses = await Promise.all([
+      reversePaymentRequest(db, managerToken, csrfManager, "payment-reversal-race-a-0001", body),
+      reversePaymentRequest(db, managerToken, csrfManager, "payment-reversal-race-b-0001", body),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_reversals").get()).toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT status,revision FROM bills WHERE id='paper-existing-bill'").get())
+      .toEqual({ status: "outstanding", revision: 3 });
+  });
+
+  it("supports a falsely verified cash payment as a no-refund ledger correction", async () => {
+    const { db, sqlite, openedAt, originalAt, recordedAt } = database();
+    seedExistingBill(sqlite, openedAt, originalAt, recordedAt, true, "cash");
+    issueExistingPaymentReceipt(sqlite, recordedAt, "cash");
+    const beforeReceipt = sqlite.prepare(`SELECT snapshot_json AS snapshot,snapshot_sha256 AS hash,receipt_reference AS reference
+      FROM bill_payment_receipts WHERE payment_id='paper-existing-payment'`).get();
+    const response = await reversePaymentRequest(db, managerToken, csrfManager, "payment-reversal-cash-01", {
+      expectedRevision: 2, paymentId: "paper-existing-payment", reason: "Cash verification was entered in error",
+      confirmIncorrectVerification: true,
+    });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ status: "outstanding", revision: 3, created: true });
+    expect(sqlite.prepare("SELECT method,status,received_amount_satang AS received FROM bill_payments WHERE id='paper-existing-payment'").get())
+      .toEqual({ method: "cash", status: "verified", received: 18500 });
+    expect(sqlite.prepare("SELECT status,total_satang AS total FROM bills WHERE id='paper-existing-bill'").get())
+      .toEqual({ status: "outstanding", total: 18500 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_refunds WHERE payment_id='paper-existing-payment'").get()).toEqual({ count: 0 });
+    expect(sqlite.prepare(`SELECT snapshot_json AS snapshot,snapshot_sha256 AS hash,receipt_reference AS reference
+      FROM bill_payment_receipts WHERE payment_id='paper-existing-payment'`).get()).toEqual(beforeReceipt);
+    const auditDetails = JSON.parse((sqlite.prepare(`SELECT details_json AS details FROM audit_events
+      WHERE action='billing.payment.verification_reversed'`).get() as { details: string }).details) as Record<string, unknown>;
+    expect(auditDetails).toMatchObject({ correctionType: "ledger_verification_reversal_no_refund",
+      paymentMethod: "cash", cashRefundRecorded: false });
   });
 });

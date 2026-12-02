@@ -1,43 +1,34 @@
 # Current project checkpoint
 
-Document version: 0.2.73
-Updated: 2026-12-02
+Document version: 0.2.75
+Updated: 2026-12-02 23:10 ICT
 
-## Git and candidate
+## Repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical `develop`: `7a00243765971e681bdffb943987ee32f57371a1`; PRs #1–#44 are merged.
-- PR #43 targets `develop`; published application candidate head: `12dc1babf21f1d5cde48810a6dca8f3e01cf0c6c`. Draft-guard engineering run `46828151999` validated the candidate metadata but intentionally skipped application jobs and failed the draft quality guard; it is not qualification. Frozen-spec run `46828152009` passed on this head. Full qualification has not run.
-- PR #44 immutable receipts and receipt-line migration 0063 are integrated. Prior exact PR #44 engineering/frozen runs `46792622495` / `46792622489` passed; staging run `46808703232` applied 0062–0063.
-- No force push was used. Candidate migrations 0064–0074 are not applied remotely.
+- Canonical `develop`: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1` (PR #45 merge). PR #43 is also merged; the prior registry reference to it as an outstanding candidate was stale.
+- PR #45 source head `8b1f72df5d3de9f40a574aa8792d432b65bad765` has the same tree as its merge on `develop`: `c335d89dd83e7c32a8012f3c70f1ef0ac370def8`.
+- PR #45 exact engineering/frozen-spec runs `46889635359` / `46889635484` passed. The reported result is 220 unit tests and 87 browser tests (307 total), plus synthetic recovery and zero reported dependency vulnerabilities.
+- PR #45 staging workflow `46914403652` passed provenance, the migration/deploy step, and health-only smoke. The integrated-requalification job correctly skipped on exact artifact provenance. Production was untouched.
 
-## Owner amendment and target
+## Active work
 
-Owner decisions DEC-004–DEC-007 and effective requirements v0.19.0 are published. The target means **Engineering Completion and Owner Configuration Readiness**, not qualification, a 1.0.0 release, or production authorization.
+- Consolidated PR #49: https://github.com/admindeveloper4562/nonna-cafe/pull/49, ready for review on `feature/dec02-integrated-qualification`. It is based on `ae06a5f` and preserves merge ancestry from #46–#48. The source PRs remain open drafts and are not described as merged. Exact head: use live PR metadata. Frozen-spec run `46920080101` passed. Initial exact engineering run `46920080217` failed two unit cases (221 passed, 2 failed): replacement settlement used bank transfer despite the local cash-only default, and the isolated recovery fixture omitted the payment-reversal table now read by the route. Both fixture assumptions are corrected on the latest candidate source; exact requalification is pending.
+- Current follow-ups fix guest cancellation audit attribution under a staff-cancellation race, render published `/visit` structured settings, and allow authorized actual-table QR export while retaining synthetic warnings and local-only synthetic exports.
+- New focused browser regressions are written. This workspace has no `node_modules`; they have not run locally. The initial exact run passed the privacy/settings browser group; other browser groups were still running at this checkpoint. The 43 focused tests previously reported for PR #46 are branch-level evidence, not qualification of this combined tree.
+- The 251-entry / 17-category `FULL_GAP_AUDIT.md` is an ID-level crosswalk. It does not mean 251 gaps have been independently reconciled or closed.
 
-The owner approved email verification and deferred authenticator-app MFA. Email verification is not MFA. The temporary Resend sender is `NONNA Café <nonna@astarianhq.com>`; monitored reply-to remains unsupplied. Actual business, menu, employee, bank, tax and media values remain unset. No live provider message was sent.
+## Configuration and release state
 
-## Infrastructure and migration state
+- Registry 0.2.73 currently records 101 tasks: 91 complete, 10 in progress, zero not started. These are engineering task counts, not release readiness.
+- Application remains 0.1.0 unreleased; immutable specifications remain 0.1.0 and 0.2.0. v0.19.0 is Engineering Completion and Owner Configuration Readiness, not a qualified release or production authorization.
+- Integrated `develop` contains migrations 0001–0077. Candidate migration 0078 is not applied remotely. The #45 staging run's apply step passed; a direct migration-history read-back is still pending.
+- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. The guarded CI smoke checks `/healthz` 200 and application routes 404. Direct access from this restricted-egress task is denied by the outbound proxy, so no separate live request is claimed.
 
-- Existing health-only staging Preview: https://staging-nonna.admin-developer4562.workers.dev
-- Previously verified boundary: `/healthz` returns HTTP 200; application routes return HTTP 404. Production is untouched.
-- Canonical develop and staging D1 are through 0063. PR #43 candidate contains 0064–0074 for waitlist, manual orders, private-event conversion/deposits, email/provider acceptance, weekly reporting, employee privacy dispositions and synthetic payment-evidence access/restore.
-- No candidate migration, full application exposure, production deployment, unrelated DNS/provider change, new resource, or additional charge has occurred.
+## Open gates
 
-## CLOUD-001
-
-Runtime acceptance is verified in this task: restricted/enforced egress, allowed registry HTTP 200, harmless unlisted `example.org` denied at proxy CONNECT with HTTP 403, GitHub and Wrangler authentication successful with output suppressed. No credential value was printed. Publisher-only confirmation of owner-private visibility and exact published setup/start editor values remains open.
-
-## Candidate work and verification
-
-PR #43 includes source-backed readiness for 15 configuration categories, resumable iPad owner setup, an approved payment-QR picker, protected bank/tax/receipt settings, waitlist and staff-entered orders, weekly/year-long aggregate reporting, event deposit credit, email verification, disabled-by-default Resend/LINE adapters, privacy pagination and synthetic restore reconciliation. Source tests were added for year-long monthly reporting and CMS/media selection.
-
-Full engineering and exact-candidate qualification are pending. Focused privacy checks passed on its isolated source branch; the new report and CMS browser assertions have not yet run remotely. Full local suites were not repeated because dependencies are absent.
-
-## Remaining external gates
-
-Actual restaurant configuration and employee enrollment; protected application activation; physical iPad/printer acceptance; bank/tax verification; monitored reply-to; live Resend/LINE delivery; owner/legal privacy activation; independent security assessment; provider-native encrypted recovery; branding/media publication; production domain and explicit production approval. Authenticator-app MFA remains owner-deferred with residual risk. Production deployment and application release 1.0.0 remain prohibited.
+Publisher confirmation for CLOUD-001; actual business/menu/employee/bank/tax values; owner publication approval; physical iPad and printer; monitored email reply-to; live Resend and LINE delivery; privacy/legal activation; independent security review; provider-native recovery; production domain and explicit production approval. Authenticator-app MFA is owner-deferred; email verification is not MFA. No production deployment, live message, secret change, or new infrastructure was performed.
 
 ## Next action
 
-Finish the concise status/documentation checkpoint, mark PR #43 ready, qualify its exact head remotely, resolve only actual failures, integrate without rewriting history, then verify the existing guarded staging migration/health-only workflow. See [IPAD_OWNER_SETUP.md](IPAD_OWNER_SETUP.md) for the owner continuation path.
+Finish exact remote engineering qualification on PR #49's latest head. Merge only after required checks pass; then verify integrated-tree provenance and the guarded staging boundary. The next dependency-ready task after this candidate is the remaining row-level reconciliation in `FULL_GAP_AUDIT.md` against the exact integrated evidence.

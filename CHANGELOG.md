@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.73
+Document version: 0.2.74
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #45 integrated; candidate consolidation — 2026-12-02
+
+- PR #45 merged to `develop` at `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; its source tree matches the merge. Engineering/frozen-spec runs `46889635359` / `46889635484` passed (220 unit and 87 browser tests). Guarded staging workflow `46914403652` passed provenance, migration/deploy and health-only smoke.
+- PR #43 is merged. PRs #46–#48 remain drafts; their history is preserved on a consolidated candidate branch. The candidate adds a false-verification ledger reversal, zone edit/QR correction, gap crosswalk and focused audit/visit/QR regressions. Exact consolidated checks remain pending; candidate migration 0078 is not applied.
+- No new current-candidate tests ran locally because dependencies are absent. Production, live provider delivery, credentials and frozen specifications were not changed.
 
 ### Owner-directed v0.19.0 engineering batch — 2026-12-02
 

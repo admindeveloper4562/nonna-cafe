@@ -211,7 +211,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await expect(page.locator(".admin-business-settings [role='status']")).toContainText("เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
   await page.goto("/en/visit");
   await expect(page.getByRole("heading", { level: 1, name: "Visit us" })).toBeVisible();
-  await expect(page.getByText("Synthetic local settings, not restaurant-approved information.")).toBeVisible();
+  await expect(page.locator("#main-content").getByText("Synthetic local settings, not restaurant-approved information.")).toBeVisible();
   await expect(page.locator(".visit-settings").getByText("Location awaiting confirmation")).toBeVisible();
 
   const delegated = await login(page, "dev-manager");

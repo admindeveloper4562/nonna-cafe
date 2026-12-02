@@ -67,6 +67,10 @@ function testDatabase() {
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0044_audited_bill_refunds.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0062_billing_receipt_snapshots.sql"), "utf8"));
+  sqlite.exec(`CREATE TABLE bill_payment_reversals (id TEXT PRIMARY KEY,bill_id TEXT,payment_id TEXT,allocation_id TEXT,
+    portion_id TEXT,amount_satang INTEGER,tip_satang INTEGER,reason TEXT,actor_id TEXT,created_at TEXT,
+    bill_revision_before INTEGER,bill_revision_after INTEGER,status_before TEXT,status_after TEXT,
+    idempotency_key TEXT,request_hash TEXT)`);
   const now = new Date().toISOString();
   const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   sqlite.prepare("INSERT INTO users VALUES ('manager-1','manager@example.test','Manager','manager','active','development')").run();

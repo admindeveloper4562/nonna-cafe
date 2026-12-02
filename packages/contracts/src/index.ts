@@ -30,6 +30,9 @@ export {
   BillDiscountInputSchema,
   BillDiscountResultSchema,
   BillPaymentMethodSchema,
+  BillPaymentVerificationReversalInputSchema,
+  BillPaymentVerificationReversalResultSchema,
+  BillPaymentVerificationReversalSchema,
   BillRefundInputSchema,
   BillRefundResultSchema,
   BillRefundSchema,
@@ -47,7 +50,7 @@ export {
   BillTipResultSchema,
   StaffBillingSessionsSchema,
 } from "./billing";
-export type { BillDetail, BillPaymentSubmitInput, BillRefund, BillRefundInput, BillSplitInput, PaymentReceipt, PaymentReceiptSnapshot } from "./billing";
+export type { BillDetail, BillPaymentSubmitInput, BillPaymentVerificationReversal, BillPaymentVerificationReversalInput, BillRefund, BillRefundInput, BillSplitInput, PaymentReceipt, PaymentReceiptSnapshot } from "./billing";
 export {
   PaymentEvidenceDispositionInputSchema,
   PaymentEvidenceDispositionResultSchema,

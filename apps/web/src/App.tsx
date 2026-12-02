@@ -75,6 +75,7 @@ const menuItems: { page: Page; label: keyof typeof copy.th }[] = [
   { page: "visit", label: "navVisit" },
 ];
 const StatusPage = lazy(() => import("./StatusPage"));
+const PublishedVisitPage = lazy(() => import("./StatusPage").then((module) => ({ default: module.VisitPage })));
 const MenuPage = lazy(() => import("./MenuPage").then((module) => ({ default: module.MenuPage })));
 const ReservationPage = lazy(() => import("./ReservationPage").then((module) => ({ default: module.ReservationPage })));
 const FeedbackPage = lazy(() => import("./FeedbackPage").then((module) => ({ default: module.FeedbackPage })));
@@ -423,7 +424,11 @@ function PublishedPageRoute({ locale, slug, unpublishedPage, homePath, onPhotoOp
     <h1>{page.title}</h1>
     {page.description && <p className="cms-public-page__description">{page.description}</p>}
     <PublishedContentBlocks page={page} locale={locale} onPhotoOpen={onPhotoOpen} />
-  </div>{slug === "experiences" && <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />}</article>;
+  </div>{slug === "experiences" && <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />}
+    {slug === "visit" && <Suspense fallback={<section className="status-page page-width"><p role="status">{copy[locale].loading}</p></section>}>
+      <PublishedVisitPage locale={locale} homePath={homePath} headingLevel={2} />
+    </Suspense>}
+  </article>;
 }
 
 function PublishedExperiences({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {

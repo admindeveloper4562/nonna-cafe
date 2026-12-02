@@ -37,6 +37,7 @@ function database() {
     CREATE TABLE bills(id TEXT PRIMARY KEY,bill_reference TEXT,is_synthetic INTEGER);
     CREATE TABLE bill_payments(id TEXT PRIMARY KEY,bill_id TEXT,method TEXT,status TEXT,
       received_amount_satang INTEGER,change_satang INTEGER,verified_at TEXT);
+    CREATE TABLE bill_payment_reversals(payment_id TEXT PRIMARY KEY);
     CREATE TABLE service_day_attributions(id TEXT PRIMARY KEY,service_day_id TEXT,event_type TEXT,entity_id TEXT,occurred_at TEXT,is_synthetic INTEGER);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0054_service_day_recovery_provenance.sql"), "utf8"));

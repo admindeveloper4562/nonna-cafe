@@ -30,3 +30,7 @@ All ordinary business information must be editable through the protected CMS usi
 ## Reporting and records
 
 Settlement reporting derives only from verified payment allocations and approved recovery provenance. Event deposits credit the final bill and remain a subset of settled revenue. Tax-invoice issuance stays disabled until actual business/tax requirements are configured and accepted; ordinary receipts must not claim tax-invoice status. Historical issued documents remain immutable.
+
+## False payment verification correction
+
+Apply [DEC-009](decisions/DEC-009-false-payment-verification-reversal-v0.3.4.md): an incorrectly verified payment may be corrected only through an append-only, audited ledger reversal. Preserve the original payment and receipt, label the receipt historical, and do not represent the reversal as a cash refund or bank transfer. A real refund remains a separate action; overcharged-bill adjustments are outside this correction workflow.
