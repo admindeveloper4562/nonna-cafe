@@ -125,6 +125,22 @@ test("manager configures a synthetic zone, tables and compatible pair with guard
   }, { csrf: manager.body.csrfToken!, tableId: first.id, otherTableId: second.id });
   expect(results).toEqual({ duplicate: 409, firstEdit: 200, staleEdit: 409, locator: first.qrLocator });
 
+  // Exercise the export guard with a mocked non-synthetic record, not real restaurant data.
+  await page.route("**/api/v1/admin/zones", async (route) => {
+    const response = await route.fetch();
+    const mockedLayout = await response.json() as { zones: Array<{ tables: Array<{ id: string; synthetic: boolean }> }> };
+    const mockedTable = mockedLayout.zones.flatMap((item) => item.tables).find((table) => table.id === first.id);
+    if (mockedTable) mockedTable.synthetic = false;
+    await route.fulfill({ response, json: mockedLayout });
+  });
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Zones and Tables" }).click();
+  await zoneCard.getByRole("button", { name: `แสดง QR ${first.displayId}` }).click();
+  await expect(page.locator(".admin-zone-management .admin-alert")).toContainText("ยังไม่อนุญาตให้ส่งออก QR");
+  await expect(page.locator(".admin-table-qr")).toHaveCount(0);
+  await page.unroute("**/api/v1/admin/zones");
+
   const marketing = await login(page, "dev-marketing");
   expect(marketing.status).toBe(201);
   expect(await page.evaluate(async () => (await fetch("/api/v1/admin/zones")).status)).toBe(403);
