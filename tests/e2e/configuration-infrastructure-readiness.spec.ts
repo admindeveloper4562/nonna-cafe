@@ -56,8 +56,8 @@ test("configuration readiness uses persisted evidence and exposes external accep
   expect(initialReadiness.configuration.categories["identity-security-access"].status).toBe("externally_blocked");
   expect(initialReadiness.configuration.categories["backup-continuity-handover"].status).toBe("externally_blocked");
   expect(initialReadiness.providers.map(({ provider, adapterStatus, status }) => ({ provider, adapterStatus, status }))).toEqual([
-    { provider: "resend", adapterStatus: "installed", status: "externally_blocked" },
-    { provider: "line", adapterStatus: "installed", status: "externally_blocked" },
+    { provider: "resend", adapterStatus: "installed", status: "missing" },
+    { provider: "line", adapterStatus: "installed", status: "missing" },
   ]);
   expect(initialReadiness.providers.every((provider) => Object.keys(provider).sort().join(",") === "adapterStatus,provider,setupUrl,status")).toBe(true);
 
@@ -108,7 +108,7 @@ test("configuration readiness uses persisted evidence and exposes external accep
   const finalReadiness = (await call(page, "/api/v1/admin/configuration/readiness")).body as Readiness;
   expect(finalReadiness.configuration.categories["marketing-bi"].status).toBe("configured");
   expect(finalReadiness.providers.map(({ provider, adapterStatus, status }) => ({ provider, adapterStatus, status }))).toEqual([
-    { provider: "resend", adapterStatus: "installed", status: "externally_blocked" },
-    { provider: "line", adapterStatus: "installed", status: "externally_blocked" },
+    { provider: "resend", adapterStatus: "installed", status: "missing" },
+    { provider: "line", adapterStatus: "installed", status: "missing" },
   ]);
 });

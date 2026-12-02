@@ -168,6 +168,10 @@ rmsNotificationApi.post("/admin/rms-notifications/:id/deliver", async (context) 
 
   const lineConfig = await lineDeliveryConfiguration(context.env, access.db);
   if (!lineConfig) return apiFailure(context, "FORBIDDEN", "LINE delivery is disabled for this local workspace.", 403);
+  const evidenceUrl = paymentEvidenceUrl(lineConfig.applicationBaseUrl, current.evidenceId);
+  if (current.evidenceId && !evidenceUrl) {
+    return apiFailure(context, "FORBIDDEN", "A secure evidence URL is required before this notification can be sent.", 403);
+  }
   const retryKey = stableLineRetryKey(id);
   if (!retryKey) return apiFailure(context, "SERVICE_UNAVAILABLE", "The notification identifier cannot be used for a safe provider retry.", 503);
 
@@ -182,7 +186,7 @@ rmsNotificationApi.post("/admin/rms-notifications/:id/deliver", async (context) 
       deliveryEnabled: lineConfig.deliveryEnabled,
       channelAccessToken: lineConfig.channelAccessToken,
     }).sendText({ retryKey, recipientId: lineConfig.recipientId,
-      text: lineMessage(current.eventType, current.billReference, paymentEvidenceUrl(lineConfig.applicationBaseUrl, current.evidenceId), current.payloadJson) });
+      text: lineMessage(current.eventType, current.billReference, evidenceUrl, current.payloadJson) });
     outcome = submission.accepted ? "accepted" : "permanent_failure";
     providerRequestId = safeProviderRequestId(submission.providerRequestId);
     if (!submission.accepted) failureCode = "provider_request_rejected";

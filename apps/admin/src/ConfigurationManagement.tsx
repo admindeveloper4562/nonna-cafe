@@ -177,7 +177,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
         </div>
         <div className="admin-provider-readiness">
           <h3>สถานะตัวเชื่อมต่อ</h3>
-          <p>พบ adapter ใน source code แต่ยังไม่ได้เชื่อมกับ outbox และปิดการส่งจริงไว้ งานตั้งค่า dashboard, DNS และการยืนยัน live delivery เป็นงานภายนอก ระบบไม่อ่าน credential เพื่อทดสอบสถานะ</p>
+          <p>Resend รองรับงานยืนยัน/กู้คืนอีเมลสังเคราะห์ และ LINE ใช้ outbox งาน RMS ในสภาพแวดล้อมพัฒนา สถานะนี้ตรวจเพียงว่ามี runtime bindings ที่จำเป็นและ flag หรือไม่ โดยไม่เปิดเผยค่า credential หรือทดสอบการเชื่อมต่อ ปิดการส่งจริงไว้โดยค่าเริ่มต้น; dashboard, DNS และ live delivery ต้องผ่านการอนุมัติและทดสอบแยกต่างหาก</p>
           <ul>{readiness.providers.map((provider) => (
             <li key={provider.provider}>
               <strong>{provider.provider === "resend" ? "Resend" : "LINE"}</strong>
