@@ -328,8 +328,10 @@ export {
   RmsNotificationQueueSchema,
   RmsNotificationProcessInputSchema,
   RmsNotificationProcessResultSchema,
+  RmsNotificationDeliveryInputSchema,
+  RmsNotificationDeliveryResultSchema,
 } from "./rms-notifications";
-export type { RmsNotification, RmsNotificationProcessInput } from "./rms-notifications";
+export type { RmsNotification, RmsNotificationProcessInput, RmsNotificationDeliveryInput } from "./rms-notifications";
 export {
   ServiceItemPolicySchema,
   PaymentPolicySchema,

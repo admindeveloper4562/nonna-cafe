@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { AdminSession, StaffDiningSessions, StaffTableOperations, WaitlistEntry } from "../../../packages/contracts/src";
-import { addStaffWaitlist, closeStaffDiningSession, createWalkInDiningSession, getStaffDiningSessions, getStaffTableOperations, getStaffWaitlist, moveStaffDiningSession, seatStaffWaitlistEntry, updateStaffTableStatus, updateStaffWaitlist } from "../../../src/client/zone-layout-api";
+import type { AdminSession, GuestOrderInput, PublicMenuItem, StaffDiningSessions, StaffTableOperations, WaitlistEntry } from "../../../packages/contracts/src";
+import { fetchAllPublicMenu } from "../../../src/client/public-api";
+import { addStaffWaitlist, closeStaffDiningSession, createWalkInDiningSession, getStaffDiningSessions, getStaffTableOperations, getStaffWaitlist, moveStaffDiningSession, seatStaffWaitlistEntry, submitStaffDiningOrder, updateStaffTableStatus, updateStaffWaitlist } from "../../../src/client/zone-layout-api";
 
 function floorPoint(table: StaffTableOperations["tables"][number]) {
   return { x: Math.max(8, Math.min(92, table.layoutX)), y: Math.max(10, Math.min(90, table.layoutY)) };
@@ -17,6 +18,9 @@ function hasFloorCollisions(tables: StaffTableOperations["tables"]) {
 export function TableCleaning({ session }: { session: AdminSession }) {
   const [tables, setTables] = useState<StaffTableOperations["tables"]>([]);
   const [sessions, setSessions] = useState<StaffDiningSessions["sessions"]>([]);
+  const [orderMenu, setOrderMenu] = useState<PublicMenuItem[]>([]);
+  const [orderMenuError, setOrderMenuError] = useState(false);
+  const [orderMenuRetry, setOrderMenuRetry] = useState(0);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
@@ -51,6 +55,15 @@ export function TableCleaning({ session }: { session: AdminSession }) {
     catch { if (isMounted.current) setError("โหลดสถานะโต๊ะไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
     finally { if (isMounted.current) setLoading(false); }
   }, [canReadDining]);
+
+  useEffect(() => {
+    if (!canManageDining) return;
+    let active = true;
+    void fetchAllPublicMenu("th-TH").then((menu) => {
+      if (active) { setOrderMenu(menu.items); setOrderMenuError(false); }
+    }).catch(() => { if (active) setOrderMenuError(true); });
+    return () => { active = false; };
+  }, [canManageDining, orderMenuRetry]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -239,6 +252,8 @@ export function TableCleaning({ session }: { session: AdminSession }) {
       {sessions.length ? <div className="staff-table-grid">{sessions.map((active) => <article className="staff-table-card" key={active.id}>
         <div className="staff-table-card__heading"><div><p className="staff-eyebrow">SESSION · {active.openedAt}</p><h3>{active.partySize} คน</h3></div><span className="staff-state staff-state--occupied">กำลังใช้บริการ</span></div>
         <p>{active.tables.map((table) => `${table.displayId} · ${table.zoneName}`).join(" / ")}</p>
+        <ManualStaffOrder sessionId={active.id} csrfToken={session.csrfToken} menuItems={orderMenu} menuLoadFailed={orderMenuError}
+          onRetryMenu={() => setOrderMenuRetry((attempt) => attempt + 1)} />
         <form className="staff-session-move" onSubmit={(event) => void moveSession(event, active)}>
           <fieldset><legend>ย้ายทั้งกลุ่มไปยังโต๊ะว่างที่เข้ากันได้</legend>
             {availableTables.length ? availableTables.map((table) => <label key={table.id}><input type="checkbox" name="tableIds" value={table.id} />{table.displayId} · {table.capacity} ที่นั่ง · {table.zoneName}</label>) : <span>ไม่มีโต๊ะว่าง</span>}
@@ -265,6 +280,100 @@ export function TableCleaning({ session }: { session: AdminSession }) {
     </section> : <p className="staff-empty">ไม่มีโต๊ะสังเคราะห์ที่ต้องดำเนินการ</p>}
   </section>;
 }
+
+type ManualOrderLine = { item: PublicMenuItem; quantity: number; specialInstructions: string; takeaway: boolean; optionChoiceIds: string[] };
+
+function ManualStaffOrder({ sessionId, csrfToken, menuItems, menuLoadFailed, onRetryMenu }: {
+  sessionId: string; csrfToken: string; menuItems: PublicMenuItem[]; menuLoadFailed: boolean; onRetryMenu: () => void;
+}) {
+  const [selectedItemId, setSelectedItemId] = useState("");
+  const [items, setItems] = useState<ManualOrderLine[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const pendingKey = useRef<{ fingerprint: string; key: string } | null>(null);
+  const orderable = menuItems.filter((item) => item.orderable && item.available && !item.soldOut);
+
+  function addItem() {
+    const item = orderable.find((candidate) => candidate.id === selectedItemId);
+    if (!item || items.length >= 30) return;
+    setItems((current) => {
+      const existing = current.find((line) => line.item.id === item.id);
+      if (existing) return current.map((line) => line.item.id === item.id ? { ...line, quantity: Math.min(20, line.quantity + 1) } : line);
+      return [...current, { item, quantity: 1, specialInstructions: "", takeaway: false, optionChoiceIds: [] }];
+    });
+    setSelectedItemId(""); setNotice(""); setError("");
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !items.length) return;
+    const input: GuestOrderInput = {
+      locale: "th-TH",
+      items: items.map(({ item, quantity, specialInstructions, takeaway, optionChoiceIds }) => ({
+        itemId: item.id, quantity, specialInstructions, takeaway, optionChoiceIds,
+      })),
+    };
+    const fingerprint = JSON.stringify(input);
+    const existingKey = pendingKey.current;
+    const requestKey = existingKey?.fingerprint === fingerprint ? existingKey.key : crypto.randomUUID();
+    if (existingKey?.fingerprint !== fingerprint) pendingKey.current = { fingerprint, key: requestKey };
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const receipt = await submitStaffDiningOrder(sessionId, input, csrfToken, requestKey);
+      pendingKey.current = null; setItems([]);
+      setNotice(`ส่งรายการแล้ว · ${receipt.lineCount} รายการ · ${formatOrderPrice(receipt.totalSatang)}`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "ส่งรายการไม่ได้ กรุณาลองอีกครั้ง");
+    } finally { setBusy(false); }
+  }
+
+  return <details className="staff-manual-order">
+    <summary>บันทึกรายการให้โต๊ะนี้</summary>
+    <p>พนักงานบันทึกรายการจากเมนูที่เผยแพร่ ระบบจะตรวจราคาและความพร้อมก่อนส่งเข้าคิว</p>
+    {menuLoadFailed ? <div className="staff-error" role="alert"><p>โหลดเมนูไม่ได้ กรุณาลองอีกครั้ง</p>
+      <button className="staff-button staff-button--quiet" type="button" onClick={onRetryMenu}>ลองโหลดเมนูอีกครั้ง</button></div>
+      : !orderable.length ? <p className="staff-empty">ไม่มีรายการเมนูที่พร้อมสั่ง</p> : <form onSubmit={(event) => void submit(event)}>
+        <label>เลือกรายการเมนู
+          <select value={selectedItemId} onChange={(event) => setSelectedItemId(event.target.value)}>
+            <option value="">เลือกรายการ</option>
+            {orderable.filter((item) => !items.some((line) => line.item.id === item.id)).map((item) =>
+              <option value={item.id} key={item.id}>{item.name} · {formatOrderPrice(item.priceSatang)}</option>)}
+          </select>
+        </label>
+        <button className="staff-button staff-button--quiet" type="button" onClick={addItem} disabled={!selectedItemId || items.length >= 30}>เพิ่มรายการ</button>
+        {items.map((line) => <fieldset className="staff-manual-order__line" key={line.item.id}>
+          <legend>{line.item.name} · {formatOrderPrice(line.item.priceSatang)}</legend>
+          <label>จำนวน
+            <input type="number" min="1" max="20" required value={line.quantity} disabled={busy}
+              onChange={(event) => setItems((current) => current.map((candidate) => candidate.item.id === line.item.id
+                ? { ...candidate, quantity: Math.max(1, Math.min(20, Number(event.target.value) || 1)) } : candidate))} />
+          </label>
+          {line.item.optionChoices.length > 0 && <fieldset className="staff-manual-order__choices"><legend>ตัวเลือกเพิ่มเติม</legend>{line.item.optionChoices.map((choice) =>
+            <label key={choice.id}><input type="checkbox" checked={line.optionChoiceIds.includes(choice.id)} disabled={busy}
+              onChange={(event) => setItems((current) => current.map((candidate) => candidate.item.id === line.item.id
+                ? { ...candidate, optionChoiceIds: event.target.checked
+                  ? [...candidate.optionChoiceIds, choice.id] : candidate.optionChoiceIds.filter((id) => id !== choice.id) } : candidate))} />
+              {choice.name} · {formatOrderPrice(choice.addPriceSatang)}</label>)}</fieldset>}
+          <label>คำขอเพิ่มเติม<textarea rows={2} maxLength={300} value={line.specialInstructions} disabled={busy}
+            onChange={(event) => setItems((current) => current.map((candidate) => candidate.item.id === line.item.id
+              ? { ...candidate, specialInstructions: event.target.value } : candidate))} /></label>
+          <label><input type="checkbox" checked={line.takeaway} disabled={busy}
+            onChange={(event) => setItems((current) => current.map((candidate) => candidate.item.id === line.item.id
+              ? { ...candidate, takeaway: event.target.checked } : candidate))} /> นำกลับ</label>
+          <button className="staff-button staff-button--quiet" type="button" disabled={busy}
+            onClick={() => setItems((current) => current.filter((candidate) => candidate.item.id !== line.item.id))}>นำออก</button>
+        </fieldset>)}
+        {error && <p className="staff-error" role="alert">{error}</p>}
+        {notice && <p className="staff-notice" role="status" aria-live="polite">{notice}</p>}
+        <button className="staff-button" type="submit" disabled={busy || !items.length}>
+          {busy ? "กำลังส่ง…" : "ส่งรายการเข้าคิวครัวและเครื่องดื่ม"}
+        </button>
+      </form>}
+  </details>;
+}
+
+function formatOrderPrice(satang: number) { return `฿${(satang / 100).toFixed(2)}`; }
 
 function tableStatusLabel(status: string) {
   return ({ available: "ว่าง", reserved: "สำรองแล้ว", occupied: "กำลังใช้บริการ", paying: "กำลังชำระเงิน", paid: "ชำระแล้ว", needs_cleaning: "รอทำความสะอาด", cleaning: "กำลังทำความสะอาด", unavailable: "ปิดใช้งาน" })[status] ?? status;

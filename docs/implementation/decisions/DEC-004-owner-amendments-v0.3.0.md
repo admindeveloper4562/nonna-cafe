@@ -21,4 +21,3 @@
 - Keep credentials in managed runtime secrets. Never put provider credentials or bank account data in CMS-readable settings or public Git.
 - Keep ordinary business setup available from the iPad CMS; no terminal, source edit, hand-authored JSON, manual SQL, rebuild or redeployment for routine configuration.
 - Distinguish policy approval, configuration, technical verification, legal acceptance, external testing and production authorization in status and reports.
-
