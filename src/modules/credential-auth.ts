@@ -30,19 +30,24 @@ type AuthEmailSink = { sendEmail(message: AuthEmailMessage): Promise<{ accepted:
 type AuthEmailBindings = Env & {
   AUTH_EMAIL_SINK?: AuthEmailSink;
   AUTH_EMAIL_FETCHER?: typeof fetch;
+  AUTH_EMAIL_LIVE_ENABLED?: string;
   RESEND_DELIVERY_ENABLED?: string;
   RESEND_API_KEY?: string;
   RESEND_REPLY_TO?: string;
 };
 type AuthEmailDelivery = { deliveryStatus: "delivered" | "provider_accepted"; providerRequestId: string | null };
 type AuthPurpose = "account_email_verification" | "account_password_recovery" | "manager_email_verification" | "manager_pin_recovery";
-type AuthUser = { id: string; email: string; role: "owner" | "marketing" | "manager"; revision: number };
+type AuthUser = {
+  id: string; email: string; role: "owner" | "marketing" | "manager"; revision: number; isSynthetic?: number;
+  verifiedEmailHash?: string | null; emailVerifiedAt?: string | null;
+};
 type AuthEmployee = { id: string; revision: number };
 type AuthTokenRow = {
   id: string; userId: string; employeeRecordId: string | null; purpose: AuthPurpose;
   emailHash: string; userRevision: number; employeeRevision: number | null; expiresAt: string;
   consumedAt: string | null; revokedAt: string | null; deliveryStatus: "pending" | "provider_accepted" | "delivered" | "failed";
   email: string; userStatus: string; authProvider: string; role: string; currentUserRevision: number;
+  isSynthetic: number; userIsSynthetic: number;
   verifiedEmailHash: string | null; verifiedAt: string | null; credentialRevision: number | null; employeeStatus: string | null;
   employeeClassification: string | null; currentEmployeeRevision: number | null;
 };
@@ -73,8 +78,9 @@ credentialAuthApi.post("/dev/password/setup", async (context) => {
   if (input instanceof Response) return input;
   if (input.password !== input.passwordConfirmation) return apiFailure(context, "INVALID_REQUEST", "Password confirmation must match.", 422);
   const db = context.env.DB!;
-  const current = await db.prepare(`SELECT id, email, role, revision FROM users
-    WHERE id = ? AND status = 'active' AND auth_provider = 'development' AND role IN ('owner', 'marketing')`)
+  const current = await db.prepare(`SELECT id, email, role, revision, is_synthetic AS isSynthetic FROM users
+    WHERE id = ? AND status = 'active' AND auth_provider = 'development' AND is_synthetic = 1
+      AND role IN ('owner', 'marketing')`)
     .bind(actor.user.id).first<AuthUser>();
   if (!current) return apiFailure(context, "FORBIDDEN", "This local account cannot use email and password sign-in.", 403);
   const existing = await db.prepare("SELECT password_hash AS passwordHash FROM account_auth_credentials WHERE user_id = ?")
@@ -104,15 +110,37 @@ credentialAuthApi.post("/dev/email/verification/request", async (context) => {
   return accepted(context);
 });
 
-credentialAuthApi.post("/dev/email/verification/complete", async (context) => {
-  if (!await localPost(context)) return notFound(context);
+credentialAuthApi.post("/protected/email/verification/request", async (context) => {
+  if (!await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
+  const input = await readInput(context, emailRequestSchema);
+  if (input instanceof Response) return input;
+  const user = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic,
+      credential.verified_email_hash AS verifiedEmailHash, credential.email_verified_at AS emailVerifiedAt
+    FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
+    WHERE lower(user.email) = ? AND user.status = 'active' AND user.auth_provider = 'development'
+      AND user.is_synthetic = 0 AND user.role IN ('owner', 'marketing')
+      AND credential.password_hash IS NOT NULL LIMIT 1`)
+    .bind(input.email).first<AuthUser>();
+  if (user && !await emailMatches(context, user.id, user.email)) await issueToken(context, user, "account_email_verification");
+  return accepted(context);
+});
+
+credentialAuthApi.post("/dev/email/verification/complete", (context) => completeEmailVerification(context, true));
+credentialAuthApi.post("/protected/email/verification/complete", (context) => completeEmailVerification(context, false));
+
+async function completeEmailVerification(context: RequestContext, syntheticOnly: boolean) {
+  if (syntheticOnly ? !await localPost(context) : !await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
   const input = await readInput(context, tokenSchema);
   if (input instanceof Response) return input;
-  const token = await loadToken(context, input.token, "account_email_verification")
-    ?? await loadToken(context, input.token, "manager_email_verification");
+  const isSynthetic = syntheticOnly ? 1 : 0;
+  const token = await loadToken(context, input.token, "account_email_verification", isSynthetic)
+    ?? (syntheticOnly ? await loadToken(context, input.token, "manager_email_verification", 1) : null);
   if (!token || !await tokenIsCurrent(token, false)) return expired(context);
   const now = new Date().toISOString();
-  const result = await context.env.DB!.batch([
+  const statements = [
     context.env.DB!.prepare(`UPDATE account_auth_credentials SET verified_email_hash = ?, email_verified_at = ?,
       revision = revision + 1, updated_at = ? WHERE user_id = ? AND revision = ? AND EXISTS (
         SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at IS NULL AND revoked_at IS NULL
@@ -122,13 +150,29 @@ credentialAuthApi.post("/dev/email/verification/complete", async (context) => {
       AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
       AND EXISTS (SELECT 1 FROM account_auth_credentials WHERE user_id = ? AND verified_email_hash = ? AND email_verified_at = ?)`)
       .bind(now, token.id, now, token.userId, token.emailHash, now),
-    auditStatement(context, token.userId, "auth.email.verified", token.userId, { role: token.role }, now,
-      "SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?", [token.id, now]),
-  ]);
+  ];
+  if (!syntheticOnly) statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
+      (user_id, auth_method, created_at, activated_at)
+    SELECT ?, 'email_password', ?, ? WHERE EXISTS (
+      SELECT 1 FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
+      WHERE user.id = ? AND user.status = 'active' AND user.is_synthetic = 0
+        AND user.role IN ('owner', 'marketing') AND credential.password_hash IS NOT NULL
+        AND credential.email_verified_at = ? AND credential.verified_email_hash = ?)`)
+    .bind(token.userId, now, now, token.userId, now, token.emailHash));
+  statements.push(auditStatement(context, token.userId, "auth.email.verified", token.userId, { role: token.role }, now,
+    "SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?", [token.id, now]));
+  const result = await context.env.DB.batch(statements).catch(() => null);
+  if (!result) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
   if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) return expired(context);
+  if (!syntheticOnly) {
+    const identity = await context.env.DB.prepare(`SELECT 1 AS present FROM protected_auth_identities
+      WHERE user_id = ? AND auth_method = 'email_password' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      .bind(token.userId).first<{ present: number }>();
+    if (!identity) return expired(context);
+  }
   context.header("Cache-Control", "no-store");
   return context.json({ verified: true });
-});
+}
 
 credentialAuthApi.post("/dev/password/session", (context) => passwordSession(context, false));
 credentialAuthApi.post("/protected/password/session", (context) => passwordSession(context, true));
@@ -350,6 +394,7 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
   const rawToken = randomToken();
   const tokenHash = await digest(rawToken);
   const emailHash = await digest(user.email.trim().toLowerCase());
+  const isSynthetic = user.isSynthetic ?? 1;
   const expiresAt = new Date(now.getTime() + tokenLifetimeMs).toISOString();
   const allowed = await db.prepare(`INSERT INTO auth_email_rate_limits
       (user_id, window_started_at, request_count, last_requested_at, last_request_id)
@@ -374,11 +419,11 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
       db.prepare(`INSERT INTO auth_email_tokens
         (id, user_id, employee_record_id, purpose, token_hash, email_hash, user_revision, employee_revision,
          request_id, created_at, expires_at, delivery_status, is_synthetic)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1 WHERE EXISTS (
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ? WHERE EXISTS (
           SELECT 1 FROM users user WHERE user.id = ? AND user.revision = ? AND user.email = ?
-            AND user.status = 'active' AND user.auth_provider = 'development')`)
+            AND user.status = 'active' AND user.auth_provider = 'development' AND user.is_synthetic = ?)`)
         .bind(tokenId, user.id, employee?.id ?? null, purpose, tokenHash, emailHash, user.revision, employee?.revision ?? null,
-          context.get("requestId"), createdAt, expiresAt, user.id, user.revision, user.email),
+          context.get("requestId"), createdAt, expiresAt, isSynthetic, user.id, user.revision, user.email, isSynthetic),
       auditStatement(context, null, "auth.email.delivery.queued", user.id, { purpose }, createdAt,
         "SELECT 1 FROM auth_email_tokens WHERE id = ? AND delivery_status = 'pending'", [tokenId]),
     ]);
@@ -419,7 +464,6 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
 }
 
 async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage, tokenId: string): Promise<AuthEmailDelivery> {
-  if (!isLocalDevelopment(context)) throw new Error("auth email is local only");
   const bindings = context.env as AuthEmailBindings;
   const sink = bindings.AUTH_EMAIL_SINK;
   if (sink) {
@@ -428,7 +472,8 @@ async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage,
     if (result.accepted !== true) throw new Error("mock email was not accepted");
     return { deliveryStatus: "delivered", providerRequestId: null };
   }
-  if (bindings.RESEND_DELIVERY_ENABLED === "true") {
+  if (bindings.AUTH_EMAIL_LIVE_ENABLED === "true" && bindings.RESEND_DELIVERY_ENABLED === "true"
+      && (context.env.APP_ENV === "staging" || bindings.AUTH_EMAIL_FETCHER)) {
     const adapter = createResendAdapter({
       deliveryEnabled: bindings.RESEND_DELIVERY_ENABLED,
       apiKey: bindings.RESEND_API_KEY,
@@ -449,6 +494,7 @@ async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage,
     }
     throw new Error("provider email attempt limit reached");
   }
+  if (!isLocalDevelopment(context)) throw new Error("auth email delivery is disabled");
   await recordDeliveryAttempt(context, tokenId);
   pruneMailbox();
   localMailbox.push({ ...message, createdAt: Date.now() });
@@ -465,16 +511,19 @@ async function recordDeliveryAttempt(context: RequestContext, tokenId: string) {
 }
 
 async function loadUser(context: RequestContext, id: string, roles: Array<"owner" | "marketing" | "manager">) {
-  return context.env.DB!.prepare(`SELECT id, email, role, revision FROM users
-    WHERE id = ? AND status = 'active' AND auth_provider = 'development' AND role IN (${roles.map(() => "?").join(",")})`)
+  return context.env.DB!.prepare(`SELECT id, email, role, revision, is_synthetic AS isSynthetic FROM users
+    WHERE id = ? AND status = 'active' AND auth_provider = 'development' AND is_synthetic = 1
+      AND role IN (${roles.map(() => "?").join(",")})`)
     .bind(id, ...roles).first<AuthUser>();
 }
 
 async function managerSubject(context: RequestContext, userId: string) {
   const row = await context.env.DB!.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic,
       employee.id AS employeeId, employee.revision AS employeeRevision
     FROM users user JOIN employee_records employee ON employee.user_id = user.id
     WHERE user.id = ? AND user.role = 'manager' AND user.status = 'active' AND user.auth_provider = 'development'
+      AND user.is_synthetic = 1
       AND employee.classification = 'M' AND employee.email = user.email
       AND employee.employment_status NOT IN ('resigned', 'suspended') LIMIT 1`)
     .bind(userId).first<AuthUser & { employeeId: string; employeeRevision: number }>();
@@ -485,13 +534,14 @@ async function managerSubject(context: RequestContext, userId: string) {
     employee: { id: row.employeeId, revision: row.employeeRevision } };
 }
 
-async function loadToken(context: RequestContext, rawToken: string, purpose: AuthPurpose) {
+async function loadToken(context: RequestContext, rawToken: string, purpose: AuthPurpose, isSynthetic = 1) {
   const tokenHash = await digest(rawToken);
   return context.env.DB!.prepare(`SELECT token.id, token.user_id AS userId, token.employee_record_id AS employeeRecordId,
       token.purpose, token.email_hash AS emailHash,
       token.user_revision AS userRevision, token.employee_revision AS employeeRevision,
       token.expires_at AS expiresAt, token.consumed_at AS consumedAt, token.revoked_at AS revokedAt,
-      token.delivery_status AS deliveryStatus, user.email, user.status AS userStatus,
+      token.delivery_status AS deliveryStatus, token.is_synthetic AS isSynthetic,
+      user.is_synthetic AS userIsSynthetic, user.email, user.status AS userStatus,
       user.auth_provider AS authProvider, user.role, user.revision AS currentUserRevision,
       credential.verified_email_hash AS verifiedEmailHash, credential.email_verified_at AS verifiedAt,
       credential.revision AS credentialRevision,
@@ -500,14 +550,15 @@ async function loadToken(context: RequestContext, rawToken: string, purpose: Aut
     FROM auth_email_tokens token JOIN users user ON user.id = token.user_id
     LEFT JOIN account_auth_credentials credential ON credential.user_id = user.id
     LEFT JOIN employee_records employee ON employee.id = token.employee_record_id
-    WHERE token.token_hash = ? AND token.purpose = ? AND token.is_synthetic = 1 LIMIT 1`)
-    .bind(tokenHash, purpose).first<AuthTokenRow>();
+    WHERE token.token_hash = ? AND token.purpose = ? AND token.is_synthetic = ? LIMIT 1`)
+    .bind(tokenHash, purpose, isSynthetic).first<AuthTokenRow>();
 }
 
 async function tokenIsCurrent(token: AuthTokenRow, requireVerified = false) {
   const now = new Date().toISOString();
   if (token.consumedAt || token.revokedAt || !["delivered", "provider_accepted"].includes(token.deliveryStatus) || token.expiresAt <= now
-    || token.userStatus !== "active" || token.authProvider !== "development" || token.currentUserRevision !== token.userRevision) return false;
+    || token.userStatus !== "active" || token.authProvider !== "development" || token.currentUserRevision !== token.userRevision
+    || token.isSynthetic !== token.userIsSynthetic) return false;
   const currentEmailHash = await digest(token.email.trim().toLowerCase());
   if (!constantTimeEqual(currentEmailHash, token.emailHash)) return false;
   if (token.employeeRecordId && (token.employeeClassification !== "M" || !token.currentEmployeeRevision

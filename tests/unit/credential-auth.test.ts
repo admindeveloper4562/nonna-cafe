@@ -20,7 +20,7 @@ class SqliteStatement {
   }
 }
 
-function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false) {
+function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false, seedProtectedOwner = false) {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys=ON");
@@ -30,7 +30,10 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false) 
       revision INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE employee_records(id TEXT PRIMARY KEY,user_id TEXT,employee_id TEXT NOT NULL,classification TEXT NOT NULL,
       full_name TEXT NOT NULL,email TEXT NOT NULL,employment_status TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,
-      updated_at TEXT NOT NULL);
+      updated_at TEXT NOT NULL,nickname TEXT,phone TEXT,position TEXT,supervisor_user_id TEXT,internal_notes TEXT);
+    CREATE TABLE employee_profile_photos(id TEXT PRIMARY KEY,employee_record_id TEXT,is_synthetic INTEGER,replaced_at TEXT);
+    CREATE TABLE privacy_legal_holds(record_type TEXT,record_id TEXT,active INTEGER,is_synthetic INTEGER);
+    CREATE TABLE privacy_retention_exceptions(record_type TEXT,record_id TEXT,active INTEGER,is_synthetic INTEGER,expires_at TEXT);
     CREATE TABLE sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       token_hash TEXT NOT NULL UNIQUE,csrf_token TEXT NOT NULL,issued_at TEXT NOT NULL,expires_at TEXT NOT NULL,
       revoked_at TEXT,last_seen_at TEXT,auth_method TEXT NOT NULL DEFAULT 'development'
@@ -45,7 +48,10 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false) 
       entity_id TEXT NOT NULL,request_id TEXT NOT NULL,occurred_at TEXT NOT NULL,details_json TEXT NOT NULL);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0067_auth_email_recovery.sql"), "utf8"));
-  sqlite.exec(`CREATE TABLE employee_retention_dispositions (id TEXT PRIMARY KEY);
+  sqlite.exec(`CREATE TABLE employee_retention_dispositions (
+      id TEXT PRIMARY KEY, employee_record_id TEXT, photo_id TEXT, disposition_type TEXT, reason_code TEXT,
+      eligibility_at TEXT, status TEXT, requested_by TEXT, requested_at TEXT, disposed_by TEXT, disposed_at TEXT,
+      is_synthetic INTEGER);
     CREATE TRIGGER employee_retention_disposition_insert_guard BEFORE INSERT ON employee_retention_dispositions
       BEGIN SELECT RAISE(ABORT, 'placeholder_guard'); END;`);
   const now = new Date().toISOString();
@@ -64,6 +70,31 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false) 
     VALUES('legacy-token','dev-owner','account_email_verification',?,?,1,'legacy-request',?,?,'delivered')`)
     .run("a".repeat(64), "b".repeat(64), now, new Date(Date.now() + 60_000).toISOString());
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0072_auth_email_provider_acceptance.sql"), "utf8"));
+  sqlite.exec(`ALTER TABLE users ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 1 CHECK (is_synthetic IN (0,1));
+    CREATE TRIGGER user_synthetic_status_immutable BEFORE UPDATE OF is_synthetic ON users
+      WHEN NEW.is_synthetic <> OLD.is_synthetic BEGIN SELECT RAISE(ABORT,'user_synthetic_status_immutable'); END;
+    CREATE TABLE protected_auth_identities(user_id TEXT PRIMARY KEY REFERENCES users(id),
+      auth_method TEXT NOT NULL CHECK(auth_method IN ('email_password','employee_pin')),
+      is_synthetic INTEGER NOT NULL DEFAULT 0 CHECK(is_synthetic=0),created_at TEXT NOT NULL,activated_at TEXT NOT NULL);
+    CREATE TRIGGER protected_auth_identity_insert_guard BEFORE INSERT ON protected_auth_identities
+      WHEN NOT EXISTS(SELECT 1 FROM users user JOIN account_auth_credentials credential ON credential.user_id=user.id
+        WHERE user.id=NEW.user_id AND user.status='active' AND user.is_synthetic=0
+          AND user.role IN ('owner','marketing') AND NEW.auth_method='email_password'
+          AND credential.password_hash IS NOT NULL AND credential.email_verified_at IS NOT NULL
+          AND credential.verified_email_hash IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT,'protected_auth_identity_requires_verified_active_account'); END;
+    CREATE TRIGGER protected_auth_identity_immutable BEFORE UPDATE ON protected_auth_identities
+      BEGIN SELECT RAISE(ABORT,'protected_auth_identity_immutable'); END;`);
+  if (seedProtectedOwner) {
+    sqlite.prepare(`INSERT INTO users(id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
+      VALUES('protected-owner','protected-owner@nonna.test','Owner','owner','active','development',?,?,0)`)
+      .run(now, now);
+    const salt = "11".repeat(16);
+    const passwordHash = createHash("sha256").update("protected-owner-password").digest("hex");
+    sqlite.prepare(`INSERT INTO account_auth_credentials(user_id,password_salt,password_hash,password_iterations,updated_at)
+      VALUES('protected-owner',?,?,200000,?)`).run(salt, passwordHash, now);
+  }
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0080_protected_auth_email_verification.sql"), "utf8"));
   sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
     pin_iterations,created_at,updated_at) VALUES('employee-manager',?,'${now}','${"a".repeat(32)}','${"b".repeat(64)}',200000,?,?)`)
     .run(new Date(Date.now() + 86_400_000).toISOString(), now, now);
@@ -93,9 +124,10 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false) 
     AUTH_EMAIL_SINK: { async sendEmail(message: MailMessage) { messages.push(message); return { accepted: true as const }; } },
     ...bindings };
   const request = (path: string, body: unknown, actor?: "owner" | "manager") => worker.request(
-    `http://localhost/api/v1/auth${path}`,
+    `${env.APP_ENV === "staging" ? "https://staging-nonna.test" : "http://localhost"}/api/v1/auth${path}`,
     { method: "POST", headers: {
-      Origin: "http://localhost", "Content-Type": "application/json",
+      Origin: env.APP_ENV === "staging" ? "https://staging-nonna.test" : "http://localhost",
+      "Content-Type": "application/json",
       ...(actor === "owner" ? { Cookie: `nonna_session=${ownerToken}`, "X-CSRF-Token": "csrf-owner" } : {}),
       ...(actor === "manager" ? { Cookie: `nonna_session=${managerToken}`, "X-CSRF-Token": "csrf-manager" } : {}),
     }, body: JSON.stringify(body) }, env as never,
@@ -228,6 +260,40 @@ it("keeps email-password routes unavailable outside local development", async ()
   expect(response.status).toBe(404);
 });
 
+it("verifies a protected owner email once before granting a non-synthetic password session", async () => {
+  const { sqlite, messages, request } = setup({
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+  }, false, true);
+  const salt = "22".repeat(16);
+  const passwordHash = await deriveSecretHash("protected-owner-password", fromHex(salt), 200_000);
+  sqlite.prepare(`UPDATE account_auth_credentials SET password_salt=?,password_hash=?,password_iterations=200000
+    WHERE user_id='protected-owner'`).run(salt, passwordHash);
+
+  expect((await request("/protected/password/session", {
+    email: "protected-owner@nonna.test", password: "protected-owner-password",
+  })).status).toBe(401);
+  expect((await request("/protected/email/verification/request", {
+    email: "protected-owner@nonna.test",
+  })).status).toBe(202);
+  expect(messages).toHaveLength(1);
+  const token = rawToken(messages[0]!);
+  expect(sqlite.prepare(`SELECT is_synthetic AS synthetic,token_hash AS hash FROM auth_email_tokens`).get())
+    .toMatchObject({ synthetic: 0, hash: createHash("sha256").update(token).digest("hex") });
+  expect((await request("/protected/email/verification/complete", { token })).status).toBe(200);
+  expect((await request("/protected/email/verification/complete", { token })).status).toBe(410);
+  expect(sqlite.prepare(`SELECT auth_method AS method,is_synthetic AS synthetic,activated_at AS activated
+    FROM protected_auth_identities WHERE user_id='protected-owner'`).get())
+    .toMatchObject({ method: "email_password", synthetic: 0, activated: expect.any(String) });
+
+  const login = await request("/protected/password/session", {
+    email: "protected-owner@nonna.test", password: "protected-owner-password",
+  });
+  expect(login.status).toBe(201);
+  expect(login.headers.get("set-cookie")).toContain("Secure");
+  expect(sqlite.prepare(`SELECT auth_method AS method FROM sessions
+    WHERE user_id='protected-owner' AND auth_method='email_password'`).get()).toMatchObject({ method: "email_password" });
+});
+
 it("preserves existing token delivery state and the role-scope insert guard in migration 0072", () => {
   const { sqlite } = setup({}, true);
   const legacy = sqlite.prepare(`SELECT delivery_status AS delivery,delivery_attempt_count AS attempts,
@@ -250,7 +316,7 @@ it("uses the fixed-sender Resend adapter only when explicitly enabled and keeps 
   const { sqlite, request } = setup({
     AUTH_EMAIL_SINK: undefined,
     AUTH_EMAIL_FETCHER: fetcher,
-    RESEND_DELIVERY_ENABLED: "true",
+    AUTH_EMAIL_LIVE_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
     RESEND_API_KEY: "synthetic-resend-key",
     RESEND_REPLY_TO: "support@nonna.test",
   });
@@ -295,7 +361,8 @@ it("retries one transient provider failure with the same key and persists the bo
   };
   const { sqlite, request } = setup({
     AUTH_EMAIL_SINK: undefined, AUTH_EMAIL_FETCHER: fetcher,
-    RESEND_DELIVERY_ENABLED: "true", RESEND_API_KEY: "synthetic-resend-key", RESEND_REPLY_TO: "support@nonna.test",
+    AUTH_EMAIL_LIVE_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
+    RESEND_API_KEY: "synthetic-resend-key", RESEND_REPLY_TO: "support@nonna.test",
   });
 
   expect((await request("/dev/password/setup", {
@@ -318,7 +385,8 @@ it("stops after two transient provider attempts and revokes the undelivered toke
   };
   const { sqlite, request } = setup({
     AUTH_EMAIL_SINK: undefined, AUTH_EMAIL_FETCHER: fetcher,
-    RESEND_DELIVERY_ENABLED: "true", RESEND_API_KEY: "synthetic-resend-key", RESEND_REPLY_TO: "support@nonna.test",
+    AUTH_EMAIL_LIVE_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
+    RESEND_API_KEY: "synthetic-resend-key", RESEND_REPLY_TO: "support@nonna.test",
   });
 
   expect((await request("/dev/password/setup", {
@@ -333,7 +401,7 @@ it("stops after two transient provider attempts and revokes the undelivered toke
   expect((token as { acceptedAt: string | null }).acceptedAt).toBeNull();
 });
 
-it("keeps Resend disabled when no explicit delivery flag is present", async () => {
+it("keeps Resend disabled without separate live-send authorization", async () => {
   let fetchCount = 0;
   const fetcher: typeof fetch = async () => {
     fetchCount += 1;
@@ -342,6 +410,7 @@ it("keeps Resend disabled when no explicit delivery flag is present", async () =
   const { sqlite, request, mailbox } = setup({
     AUTH_EMAIL_SINK: undefined,
     AUTH_EMAIL_FETCHER: fetcher,
+    RESEND_DELIVERY_ENABLED: "true",
     RESEND_API_KEY: "synthetic-resend-key",
   });
 
