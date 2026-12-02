@@ -31,6 +31,7 @@ export function PrivacyManagement({ session }: Props) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<unknown>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+  const [restoreCursor, setRestoreCursor] = useState<string | null>(null);
 
   async function refresh() {
     setError("");
@@ -199,8 +200,14 @@ export function PrivacyManagement({ session }: Props) {
       </section>
       <section className="admin-panel privacy-panel"><div><h2>Backup restore reconciliation</h2><p>ก่อนเปิดระบบหลัง restore ให้เทียบ append-only privacy ledger ใน private R2 กับฐานข้อมูลที่กู้คืน</p></div>
         <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => {
-          if (window.confirm("ดำเนินการกับข้อมูลสังเคราะห์ที่ถูกลบหรือเพิกถอนตาม privacy ledger หรือไม่?")) void run(() => reconcileRestoredPrivacyData(session.csrfToken), "ตรวจสอบ privacy ledger แล้ว");
-        }}>Run restore reconciliation</button>
+          if (window.confirm("ดำเนินการกับข้อมูลสังเคราะห์ในหน้าปัจจุบันของ privacy ledger หรือไม่? หากยังมีหน้าถัดไป ให้กดต่อเพื่อดำเนินการต่อ")) {
+            void run(async () => {
+              const reconciled = await reconcileRestoredPrivacyData(session.csrfToken, restoreCursor);
+              setRestoreCursor(reconciled.paymentEvidence.nextCursor);
+              return reconciled;
+            }, "ตรวจสอบหน้า privacy ledger แล้ว");
+          }
+        }}>{restoreCursor ? "Continue restore reconciliation" : "Run restore reconciliation"}</button>
       </section>
     </>}
   </section>;
