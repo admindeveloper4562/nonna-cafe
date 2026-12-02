@@ -4,7 +4,7 @@ import type { PrivacyAdminResponse, PrivacyRequestInput } from "../../../src/cli
 import {
   activateRetentionPolicy, createRetentionException, createPrivacyHold, createPrivacyRequest, draftRetentionPolicy,
   executePrivacyRequest, getPrivacyManagement, getPrivacyRequest, liftPrivacyHold, reconcileRestoredPrivacyData,
-  resolvePrivacyRequest, revokeRetentionException, verifyPrivacyRequest,
+  resolvePrivacyRequest, revokeRetentionException, verifyPrivacyRequest, disposeEmployeePhoto, minimizeFormerEmployeeMetadata,
 } from "../../../src/client/privacy-api";
 import "./privacy.css";
 
@@ -81,6 +81,40 @@ export function PrivacyManagement({ session }: Props) {
         <article className="admin-panel"><span>สิทธิ์เปิดใช้ข้อมูลจริง</span><strong>{data.policyActivationAllowed ? "ตรวจจากนโยบายและ environment" : "ปิดอยู่ · ต้องอนุมัตินโยบายก่อน"}</strong></article>
         <article className="admin-panel"><span>eligible ตามนโยบายทดสอบ</span><strong>{Object.values(data.retention.eligibleCounts).reduce((sum, count) => sum + count, 0)} รายการ</strong></article>
       </div>
+      <section className="admin-panel privacy-panel" aria-labelledby="employee-retention-title">
+        <div><h2 id="employee-retention-title">Employee retention disposition</h2>
+          <p>รายการสังเคราะห์เท่านั้น · รูปแทนที่ครบ 30 วัน, รูปพนักงานลาออกครบ 90 วัน และ metadata ครบ 365 วัน ต้องให้ owner สั่งดำเนินการเอง · legal hold ที่ active จะบล็อก</p></div>
+        <h3>Private employee photos</h3>
+        <div className="privacy-policy-list" aria-live="polite">{data.retention.employeePhotos.length === 0 && <p>ไม่มีรูปพนักงานสังเคราะห์</p>}
+          {data.retention.employeePhotos.map((photo) => <article key={photo.photoId}>
+            <strong>{photo.employeeId} · {photo.reasonCode ?? "ยังไม่มีวันเริ่มเก็บรักษา"}</strong>
+            <span>{photo.dispositionStatus === "disposed" ? "Disposed" : photo.dispositionStatus === "disposing" ? "Disposition pending" : photo.eligible ? "Eligible for owner review" : "Retained"}</span>
+            {photo.eligibleAt && <span>Eligible after {new Date(photo.eligibleAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</span>}
+            {photo.activeLegalHold && <span>LEGAL HOLD · disposition blocked</span>}
+            {photo.activeException && <span>Retention exception · disposition blocked</span>}
+            {photo.dispositionStatus !== "disposed" && photo.eligibleAt && <button className="admin-secondary-button" type="button"
+              disabled={busy || (!photo.eligible && photo.dispositionStatus !== "disposing")}
+              onClick={() => { if (window.confirm(`Dispose private synthetic photo for ${photo.employeeId}?`)) {
+                void run(() => disposeEmployeePhoto(photo.photoId, photo.eligibleAt!, session.csrfToken), "Disposed the private synthetic employee photo");
+              } }}>Dispose photo</button>}
+          </article>)}
+        </div>
+        <h3>Former employee metadata</h3>
+        <div className="privacy-policy-list" aria-live="polite">{data.retention.employeeMetadata.length === 0 && <p>ไม่มี metadata พนักงานสังเคราะห์ที่ลาออก</p>}
+          {data.retention.employeeMetadata.map((employee) => <article key={employee.employeeRecordId}>
+            <strong>{employee.employeeId} · staff metadata 365 days after resignation</strong>
+            <span>{employee.dispositionStatus === "disposed" ? "Minimized" : employee.eligible ? "Eligible for owner review" : "Retained"}</span>
+            <span>Eligible after {new Date(employee.eligibleAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</span>
+            {employee.activeLegalHold && <span>LEGAL HOLD · minimization blocked</span>}
+            {employee.activeException && <span>Retention exception · minimization blocked</span>}
+            {employee.dispositionStatus === "retained" && <button className="admin-secondary-button" type="button"
+              disabled={busy || !employee.eligible}
+              onClick={() => { if (window.confirm(`Minimize synthetic staff metadata for ${employee.employeeId}? The account will be disabled and identifying fields will be redacted.`)) {
+                void run(() => minimizeFormerEmployeeMetadata(employee.employeeRecordId, employee.eligibleAt, session.csrfToken), "Minimized synthetic former-employee metadata");
+              } }}>Minimize metadata</button>}
+          </article>)}
+        </div>
+      </section>
       <section className="admin-panel privacy-panel" aria-labelledby="privacy-inventory-title">
         <div><h2 id="privacy-inventory-title">Data inventory &amp; purpose</h2><p>Retention values shown here are synthetic test values and are not a legal or owner policy.</p></div>
         <div className="privacy-policy-list">{data.inventory.map((item) => {
@@ -156,7 +190,7 @@ export function PrivacyManagement({ session }: Props) {
           <label>หมดอายุ (ไม่บังคับ)<input type="datetime-local" value={exceptionExpiry} onChange={(event) => setExceptionExpiry(event.target.value)} /></label>
           <div className="admin-form-actions privacy-wide"><button className="admin-secondary-button" disabled={busy || !targetId.trim()}>เพิ่ม retention exception</button></div>
         </form>
-        <div className="privacy-policy-list">{data.holds.map((hold) => <article key={hold.id}><strong>{hold.recordType} · {hold.reasonCode}</strong><span>{hold.active ? "Active hold" : "Lifted"}</span><span>rev {hold.revision}</span>{hold.active && <button className="admin-secondary-button" disabled={busy} onClick={() => void run(() => liftPrivacyHold(hold.id, hold.revision, session.csrfToken), "ยกเลิก hold แล้ว")}>ยกเลิก hold</button>}</article>)}</div>
+        <div className="privacy-policy-list">{data.holds.map((hold) => <article key={hold.id}><strong>{hold.recordType} · {hold.reasonCode}</strong><span>record {hold.recordId}</span><span>{hold.active ? "Active hold" : "Lifted"}</span><span>rev {hold.revision}</span>{hold.active && <button className="admin-secondary-button" disabled={busy} onClick={() => void run(() => liftPrivacyHold(hold.id, hold.revision, session.csrfToken), "ยกเลิก hold แล้ว")}>ยกเลิก hold</button>}</article>)}</div>
         <div className="privacy-policy-list">{data.exceptions.map((item) => <article key={item.id}><strong>{item.recordType} · {item.reasonCode}</strong><span>{item.expiresAt ? `ถึง ${item.expiresAt}` : "ไม่กำหนดวันหมดอายุ"}</span><span>{item.active ? "Active" : "Revoked"}</span>{item.active && <button className="admin-secondary-button" disabled={busy} onClick={() => void run(() => revokeRetentionException(item.id, item.revision, session.csrfToken), "ยกเลิก exception แล้ว")}>ยกเลิก exception</button>}</article>)}</div>
       </section>
       <section className="admin-panel privacy-panel"><div><h2>Backup restore reconciliation</h2><p>ก่อนเปิดระบบหลัง restore ให้เทียบ append-only privacy ledger ใน private R2 กับฐานข้อมูลที่กู้คืน</p></div>

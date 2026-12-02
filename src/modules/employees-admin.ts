@@ -135,7 +135,9 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
     FROM employee_id_history WHERE employee_record_id = ? ORDER BY assigned_at DESC`)
     .bind(context.req.param("id")).all();
   const profilePhotos = await context.env.DB!.prepare(`SELECT content_type AS contentType, byte_size AS byteSize,
-      uploaded_at AS uploadedAt, replaced_at AS replacedAt
+      uploaded_at AS uploadedAt, replaced_at AS replacedAt,
+      COALESCE((SELECT disposition.status FROM employee_retention_dispositions disposition
+        WHERE disposition.photo_id = employee_profile_photos.id), 'retained') AS dispositionStatus
     FROM employee_profile_photos WHERE employee_record_id = ? ORDER BY uploaded_at DESC LIMIT 100`)
     .bind(context.req.param("id")).all();
   context.header("Cache-Control", "no-store");
