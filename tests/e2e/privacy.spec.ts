@@ -59,9 +59,29 @@ test("owner completes verified access, correction, revocation, deletion, legal h
   expect(owner.status).toBe(201);
   const csrf = owner.body.csrfToken!;
   const privacy = await page.evaluate(async () => await (await fetch("/api/v1/admin/privacy")).json() as {
-    retention: { eligibleCounts: { reservation: number } };
+    retention: { eligibleCounts: { reservation: number; staff: number } };
     inventory: Array<{ recordType: string; sourceTable: string; accessClass: string; retentionClass: string }>;
   });
+  const initiallyEligibleStaff = privacy.retention.eligibleCounts.staff;
+
+  // Retention for former employees starts at the employment transition, not account creation.
+  const recentResignation = new Date(Date.now() - 5 * 86_400_000).toISOString();
+  const oldResignation = new Date(Date.now() - 100 * 86_400_000).toISOString();
+  localSql(`
+    UPDATE users SET status = 'disabled', created_at = '2000-01-01T00:00:00.000Z', updated_at = '${recentResignation}' WHERE id = 'dev-staff';
+    UPDATE employee_records SET employment_status = 'resigned', created_at = '2000-01-01T00:00:00.000Z', updated_at = '${recentResignation}', revision = revision + 1 WHERE id = 'synthetic-employee-receptionist';
+    INSERT OR REPLACE INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      VALUES ('privacy-staff-retention-transition', 'dev-owner', 'employee.employment.status.changed', 'employee_record',
+        'synthetic-employee-receptionist', 'privacy-staff-retention-transition', '${recentResignation}', '{"employmentStatus":"resigned"}')
+  `);
+  const afterRecentResignation = await page.evaluate(async () => await (await fetch("/api/v1/admin/privacy")).json() as typeof privacy);
+  expect(afterRecentResignation.retention.eligibleCounts.staff).toBe(initiallyEligibleStaff);
+  localSql(`UPDATE employee_records SET updated_at = '${oldResignation}' WHERE id = 'synthetic-employee-receptionist';
+    UPDATE users SET updated_at = '${oldResignation}' WHERE id = 'dev-staff';
+    UPDATE audit_events SET occurred_at = '${oldResignation}' WHERE id = 'privacy-staff-retention-transition'`);
+  const afterOldResignation = await page.evaluate(async () => await (await fetch("/api/v1/admin/privacy")).json() as typeof privacy);
+  expect(afterOldResignation.retention.eligibleCounts.staff).toBe(initiallyEligibleStaff + 1);
+
   expect(privacy.inventory.find((item) => item.recordType === "staff")).toMatchObject({
     sourceTable: expect.stringContaining("employee_records"),
     accessClass: "employee_owner_manager",
