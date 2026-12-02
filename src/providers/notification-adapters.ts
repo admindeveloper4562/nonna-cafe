@@ -14,11 +14,12 @@ export class ProviderAdapterError extends Error {
 
 export type ProviderSubmission = { accepted: true; providerRequestId?: string };
 // The caller must reuse the outbox item's stable key on every retry.
-export type EmailMessage = { idempotencyKey: string; from: string; to: string[]; subject: string; text: string };
+export type EmailMessage = { idempotencyKey: string; to: string[]; subject: string; text: string };
 // LINE retry keys must be stable hexadecimal UUIDs across retries.
 export type LineTextMessage = { retryKey: string; recipientId: string; text: string };
 
 type AdapterConfig = { deliveryEnabled?: string; fetcher?: typeof fetch };
+const resendSender = "NONNA Café <nonna@astarianhq.com>";
 
 /**
  * These adapters are not wired to the synthetic outboxes. Callers must pass the
@@ -32,13 +33,13 @@ export function createResendAdapter(config: AdapterConfig & { apiKey?: string })
     async sendEmail(message: EmailMessage): Promise<ProviderSubmission> {
       assertReady(config.deliveryEnabled, config.apiKey);
       if (!message.idempotencyKey.trim() || message.idempotencyKey.length > 256
-        || !message.from.trim() || !message.to.length || message.to.some((recipient) => !recipient.trim())
+        || !message.to.length || message.to.some((recipient) => !recipient.trim())
         || !message.subject.trim() || !message.text.trim()) {
         throw new ProviderAdapterError("invalid_message");
       }
       const { idempotencyKey, ...payload } = message;
-      const response = await send(fetcher, "https://api.resend.com/emails", config.apiKey!, payload,
-        { "Idempotency-Key": idempotencyKey });
+      const response = await send(fetcher, "https://api.resend.com/emails", config.apiKey!,
+        { from: resendSender, ...payload }, { "Idempotency-Key": idempotencyKey });
       const result = await response.json().catch(() => null) as { id?: unknown } | null;
       return { accepted: true, ...(typeof result?.id === "string" ? { providerRequestId: result.id } : {}) };
     },

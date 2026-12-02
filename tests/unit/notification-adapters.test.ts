@@ -7,7 +7,7 @@ describe("external notification adapters", () => {
     const disabled = createResendAdapter({ apiKey: "test-key", fetcher });
     const missingToken = createLineAdapter({ deliveryEnabled: "true", fetcher });
 
-    await expect(disabled.sendEmail({ idempotencyKey: "test-1", from: "test@example.invalid", to: ["guest@example.invalid"], subject: "Test", text: "Test" }))
+    await expect(disabled.sendEmail({ idempotencyKey: "test-1", to: ["guest@example.invalid"], subject: "Test", text: "Test" }))
       .rejects.toMatchObject({ code: "delivery_disabled" });
     await expect(missingToken.sendText({ retryKey: "123e4567-e89b-12d3-a456-426614174000", recipientId: "U123", text: "Test" }))
       .rejects.toMatchObject({ code: "credential_missing" });
@@ -18,11 +18,11 @@ describe("external notification adapters", () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ id: "resend-1" }), { status: 200 }));
     const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-resend-secret", fetcher });
 
-    await expect(adapter.sendEmail({ idempotencyKey: "reservation-requested:reservation-1", from: "NONNA <test@example.invalid>", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }))
+    await expect(adapter.sendEmail({ idempotencyKey: "reservation-requested:reservation-1", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }))
       .resolves.toEqual({ accepted: true, providerRequestId: "resend-1" });
     expect(fetcher).toHaveBeenCalledWith("https://api.resend.com/emails", expect.objectContaining({
       method: "POST", headers: { Authorization: "Bearer test-resend-secret", "Content-Type": "application/json", "Idempotency-Key": "reservation-requested:reservation-1" },
-      body: JSON.stringify({ from: "NONNA <test@example.invalid>", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }),
+      body: JSON.stringify({ from: "NONNA Café <nonna@astarianhq.com>", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }),
     }));
   });
 
