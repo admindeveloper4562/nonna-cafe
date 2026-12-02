@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import type { RequestEnvironment } from "../../src/modules/auth";
 import { paymentEvidenceUrl, rmsNotificationApi, resolveProviderState, resolveSyntheticState } from "../../src/modules/rms-notifications";
 import { paymentEvidenceApi } from "../../src/modules/payment-evidence";
+import { serviceDaysApi } from "../../src/modules/service-days";
 
 const databases: DatabaseSync[] = [];
 
@@ -33,9 +34,17 @@ function database(withProviderMigration = true) {
     CREATE TABLE employee_auth_credentials(employee_record_id TEXT,user_id TEXT,activated_at TEXT,pin_hash TEXT);
     CREATE TABLE role_permissions(role TEXT,capability TEXT,PRIMARY KEY(role,capability));
     CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT,entity_type TEXT,entity_id TEXT,request_id TEXT,occurred_at TEXT,details_json TEXT);
+    CREATE TABLE service_days(id TEXT PRIMARY KEY,business_date TEXT,status TEXT,revision INTEGER,is_synthetic INTEGER);
+    CREATE TABLE service_day_attributions(id TEXT PRIMARY KEY,service_day_id TEXT,event_type TEXT,entity_id TEXT,occurred_at TEXT,is_synthetic INTEGER);
+    CREATE TABLE service_day_reconciliations(id TEXT PRIMARY KEY,service_day_id TEXT,method TEXT,revision INTEGER,
+      expected_payment_count INTEGER,expected_satang INTEGER,counted_satang INTEGER,variance_reason TEXT,actor_id TEXT,created_at TEXT);
+    CREATE TABLE service_day_refund_attributions(refund_id TEXT PRIMARY KEY,service_day_id TEXT,method TEXT,amount_satang INTEGER,occurred_at TEXT);
+    CREATE TABLE service_day_recoveries(id TEXT PRIMARY KEY,service_day_id TEXT,payment_id TEXT);
+    CREATE TABLE bill_payment_allocations(id TEXT PRIMARY KEY,payment_id TEXT,amount_satang INTEGER,tip_satang INTEGER);
+    CREATE TABLE bill_refunds(id TEXT PRIMARY KEY,bill_id TEXT,payment_id TEXT,method TEXT,amount_satang INTEGER,tip_satang INTEGER);
     CREATE TABLE bills(id TEXT PRIMARY KEY,bill_reference TEXT,is_synthetic INTEGER NOT NULL);
     CREATE TABLE bill_payments(id TEXT PRIMARY KEY,bill_id TEXT NOT NULL,method TEXT NOT NULL,status TEXT NOT NULL,
-      created_at TEXT NOT NULL,verified_at TEXT);
+      created_at TEXT NOT NULL,verified_at TEXT,received_amount_satang INTEGER NOT NULL DEFAULT 0,change_satang INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE bill_payment_evidence(id TEXT PRIMARY KEY,bill_id TEXT NOT NULL,payment_id TEXT NOT NULL,
       status TEXT NOT NULL,is_synthetic INTEGER NOT NULL,uploaded_at TEXT NOT NULL);
     CREATE TABLE settings_revisions(id TEXT PRIMARY KEY,setting_key TEXT NOT NULL,revision INTEGER NOT NULL,value_json TEXT NOT NULL,state TEXT NOT NULL,author_id TEXT,created_at TEXT);
@@ -59,12 +68,14 @@ function database(withProviderMigration = true) {
       `session-${role}`, id, createHash("sha256").update(token).digest("hex"), csrf, now, expiry, now,
     );
   }
-  sqlite.prepare("INSERT INTO role_permissions VALUES ('owner','*'),('marketing','rms:notifications:manage'),('staff','rms:notifications:manage')").run();
+  sqlite.prepare("INSERT INTO role_permissions VALUES ('owner','*'),('manager','service-days:manage'),('marketing','rms:notifications:manage'),('staff','rms:notifications:manage')").run();
 
   sqlite.prepare("INSERT INTO bills VALUES ('bill-1','BILL-20261130-0001',1)").run();
-  sqlite.prepare("INSERT INTO bill_payments VALUES ('payment-evidence','bill-1','bank_transfer','pending',?,NULL)").run(now);
-  sqlite.prepare("INSERT INTO bill_payments VALUES ('payment-verified','bill-1','bank_transfer','pending',?,NULL)").run(now);
-  sqlite.prepare("INSERT INTO bill_payments VALUES ('payment-rejected','bill-1','bank_transfer','pending',?,NULL)").run(now);
+  const addPayment = sqlite.prepare(`INSERT INTO bill_payments (id,bill_id,method,status,created_at,verified_at)
+    VALUES (?, 'bill-1','bank_transfer','pending',?,NULL)`);
+  addPayment.run("payment-evidence", now);
+  addPayment.run("payment-verified", now);
+  addPayment.run("payment-rejected", now);
   sqlite.prepare("INSERT INTO bill_payment_evidence VALUES ('11111111-1111-4111-8111-111111111111','bill-1','payment-evidence','uploading',1,?)").run(now);
   sqlite.prepare("UPDATE bill_payment_evidence SET status='pending' WHERE id='11111111-1111-4111-8111-111111111111'").run();
   sqlite.prepare("UPDATE bill_payments SET status='verified',verified_at=? WHERE id='payment-verified'").run(now);
@@ -90,6 +101,7 @@ function database(withProviderMigration = true) {
   app.use("*", async (context, next) => { context.set("requestId", "line-notification-test"); await next(); });
   app.route("/api/v1", rmsNotificationApi);
   app.route("/api/v1", paymentEvidenceApi);
+  app.route("/api/v1", serviceDaysApi);
   const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", LINE_DELIVERY_ENABLED: "true",
     LINE_CHANNEL_ACCESS_TOKEN: "synthetic-line-token", LINE_RECIPIENT_ID: "synthetic-recipient", DB: db } as unknown as Env;
   return { app, db, env, sqlite, tokenEntries };
@@ -226,6 +238,112 @@ describe("synthetic RMS LINE outbox", () => {
     expect(paymentEvidenceUrl("http://app.example.test", "11111111-1111-4111-8111-111111111111")).toBeNull();
     expect(paymentEvidenceUrl("https://app.example.test", "11111111-1111-4111-8111-111111111111"))
       .toBe("https://app.example.test/api/v1/staff/payment-evidence/11111111-1111-4111-8111-111111111111/file");
+  });
+
+  it("queues one aggregate-only manager summary from a closed and reconciled synthetic service day", async () => {
+    const { app, env: baseEnv, sqlite, tokenEntries } = database();
+    const dayId = "synthetic-day-summary";
+    const businessDate = "2026-11-30";
+    sqlite.prepare("INSERT INTO service_days VALUES (?, ?, 'closed', 2, 1)").run(dayId, businessDate);
+    sqlite.prepare(`INSERT INTO bill_payments
+      (id,bill_id,method,status,created_at,verified_at,received_amount_satang,change_satang)
+      VALUES ('payment-summary','bill-1','cash','verified',?,?,1000,100)`).run(new Date().toISOString(), new Date().toISOString());
+    sqlite.prepare("INSERT INTO service_day_attributions VALUES ('attr-summary',?,'payment.verified','payment-summary',?,1)")
+      .run(dayId, new Date().toISOString());
+    sqlite.prepare("INSERT INTO bill_payment_allocations VALUES ('allocation-summary','payment-summary',800,100)").run();
+    sqlite.prepare(`INSERT INTO service_day_reconciliations
+      (id,service_day_id,method,revision,expected_payment_count,expected_satang,counted_satang,variance_reason,actor_id,created_at)
+      VALUES ('cash-reconciliation',?,'cash',1,1,900,900,NULL,'manager-1',?)`).run(dayId, new Date().toISOString());
+
+    const manager = tokenEntries.find((entry) => entry.role === "manager")!;
+    const staff = tokenEntries.find((entry) => entry.role === "staff")!;
+    const path = `http://localhost/api/v1/staff/service-days/${dayId}/notification-summary`;
+    const queue = async (user: typeof manager, runtime = baseEnv) => app.request(path, {
+      method: "POST", headers: headers(user),
+    }, runtime);
+    expect((await queue(staff)).status).toBe(403);
+
+    sqlite.prepare("INSERT INTO service_days VALUES ('open-summary-day','2026-12-01','open',1,1)").run();
+    expect((await app.request("http://localhost/api/v1/staff/service-days/open-summary-day/notification-summary", {
+      method: "POST", headers: headers(manager),
+    }, baseEnv)).status).toBe(409);
+    sqlite.prepare("INSERT INTO service_days VALUES ('closed-unreconciled','2026-11-29','closed',2,1)").run();
+    sqlite.prepare(`INSERT INTO bill_payments
+      (id,bill_id,method,status,created_at,verified_at,received_amount_satang,change_satang)
+      VALUES ('payment-unreconciled','bill-1','bank_transfer','verified',?,?,500,0)`).run(new Date().toISOString(), new Date().toISOString());
+    sqlite.prepare("INSERT INTO service_day_attributions VALUES ('attr-unreconciled','closed-unreconciled','payment.verified','payment-unreconciled',?,1)")
+      .run(new Date().toISOString());
+    expect((await app.request("http://localhost/api/v1/staff/service-days/closed-unreconciled/notification-summary", {
+      method: "POST", headers: headers(manager),
+    }, baseEnv)).status).toBe(409);
+    const directInsert = sqlite.prepare(`INSERT INTO rms_notification_outbox
+      (id,event_key,event_type,channel,payment_id,evidence_id,bill_id,bill_reference_snapshot,
+       service_day_id,service_day_date_snapshot,payload_json,created_at,updated_at,revision,is_synthetic)
+      VALUES (?,'service-day-summary:' || ?, 'service_day_summary','line',NULL,NULL,NULL,NULL,?,?,?, ?, ?,1,1)`);
+    const emptySummary = JSON.stringify({ businessDate: "2026-12-01", verifiedPayments: 0, settledRevenueSatang: 0,
+      cashReceivedSatang: 0, cashChangeSatang: 0, cashSettledSatang: 0, bankTransferSettledSatang: 0,
+      tipSatang: 0, refundSatang: 0, refundedTipSatang: 0, recoveredPayments: 0 });
+    expect(() => directInsert.run("a".repeat(32), "open-summary-day", "open-summary-day", "2026-12-01", emptySummary,
+      new Date().toISOString(), new Date().toISOString())).toThrow(/rms_notification_requires_synthetic_payment_event/);
+    const unreconciledSummary = JSON.stringify({ ...JSON.parse(emptySummary), businessDate: "2026-11-29" });
+    expect(() => directInsert.run("b".repeat(32), "closed-unreconciled", "closed-unreconciled", "2026-11-29", unreconciledSummary,
+      new Date().toISOString(), new Date().toISOString())).toThrow(/rms_notification_requires_synthetic_payment_event/);
+
+    const created = await queue(manager);
+    expect(created.status).toBe(201);
+    const result = await created.json() as { id: string; created: boolean; summary: Record<string, number | string> };
+    expect(result).toMatchObject({
+      serviceDayId: dayId, businessDate, state: "pending", created: true,
+      summary: { businessDate, verifiedPayments: 1, settledRevenueSatang: 800, cashReceivedSatang: 1000,
+        cashChangeSatang: 100, cashSettledSatang: 800, bankTransferSettledSatang: 0, tipSatang: 100,
+        refundSatang: 0, refundedTipSatang: 0, recoveredPayments: 0 },
+    });
+    expect(result.id).toMatch(/^[a-f0-9]{32}$/);
+    const replay = await queue(manager);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ id: result.id, created: false });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM rms_notification_outbox WHERE event_type='service_day_summary'").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='rms.notification.service_day_summary_created'").get())
+      .toEqual({ count: 1 });
+    const listed = await app.request("http://localhost/api/v1/admin/rms-notifications", { headers: headers(manager) }, baseEnv);
+    expect(listed.status).toBe(200);
+    const listedQueue = await listed.json() as { items: Array<Record<string, unknown>> };
+    expect(listedQueue.items.find((item) => item.id === result.id)).toMatchObject({
+      eventType: "service_day_summary", billReference: null, serviceDayDate: businessDate,
+    });
+
+    const env = { ...baseEnv, NONNA_APPLICATION_BASE_URL: "https://app.example.test" } as unknown as Env;
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const payload = JSON.parse(String(init?.body)) as { to: string; messages: Array<{ text: string }> };
+      const message = payload.messages[0]?.text ?? "";
+      expect(message).toContain(businessDate);
+      expect(message).toContain("ยืนยัน 1 รายการ");
+      expect(message).toContain("ยอดชำระ 800 สตางค์");
+      expect(message).not.toContain(dayId);
+      expect(message).not.toContain("payment-summary");
+      expect(message).not.toContain("BILL-20261130-0001");
+      return new Response("mock LINE acceptance", { status: 200, headers: { "x-line-request-id": "summary-request-1" } });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const deliverPath = `http://localhost/api/v1/admin/rms-notifications/${result.id}/deliver`;
+      const deliver = (key: string) => app.request(deliverPath, {
+        method: "POST", headers: headers(manager, { "Idempotency-Key": key, "Content-Type": "application/json" }),
+        body: JSON.stringify({ expectedRevision: 1 }),
+      }, env);
+      expect((await deliver("summary-disabled-attempt-01")).status).toBe(403);
+      expect(fetcher).not.toHaveBeenCalled();
+      publishedLineSettings(sqlite, true);
+      expect((await deliver("summary-provider-attempt-01")).status).toBe(200);
+      expect((await deliver("summary-provider-attempt-01")).status).toBe(200);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(sqlite.prepare("SELECT state,delivered_at FROM rms_notification_outbox WHERE id=?").get(result.id))
+        .toEqual({ state: "accepted", delivered_at: null });
+      expect(sqlite.prepare("SELECT status FROM bill_payments WHERE id='payment-summary'").get()).toEqual({ status: "verified" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps provider delivery disabled until explicit local configuration and records acceptance, not delivery", async () => {
