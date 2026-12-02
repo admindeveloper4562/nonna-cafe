@@ -457,6 +457,8 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   const manager = await login(page, "dev-manager");
   const managerCsrf = manager.body.csrfToken!;
   const beforeFeedback = await page.evaluate(async () => await (await fetch("/api/v1/admin/feedback/summary")).json() as { total: number; synthetic: number; averageOverall: number | null });
+  localSql(`INSERT OR REPLACE INTO page_publications (page_id, locale, revision_id, published_at)
+    VALUES ('page_privacy', 'en', 'fixture-privacy-en-001', '2026-12-03T00:00:00.000Z')`);
   const privacyResponse = await request.get("/api/v1/public/pages/privacy?locale=en");
   expect(privacyResponse.status()).toBe(200);
   const privacyPage = await privacyResponse.json() as { revision: number };
