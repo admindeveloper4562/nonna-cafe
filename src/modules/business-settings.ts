@@ -4,6 +4,8 @@ import {
   AdminPreparationStationsSchema,
   AdminRestaurantSettingsSchema,
   AdminSettingsPatchInputSchema,
+  QrOrderingSuspensionInputSchema,
+  QrOrderingSuspensionSchema,
   PrivateEventDepositPolicySchema,
   AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
@@ -20,6 +22,7 @@ import {
   type RestaurantSettings,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { readQrOrderingSuspension } from "./guest-ordering";
 
 export const businessSettingsApi = new Hono<RequestEnvironment>();
 
@@ -53,6 +56,55 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
 businessSettingsApi.get("/admin/restaurant-settings", async (context) => adminSettings(context, true));
 
 businessSettingsApi.get("/admin/settings", async (context) => adminSettings(context));
+
+businessSettingsApi.get("/admin/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await settingsActor(context, "settings:read");
+  if (actor instanceof Response) return actor;
+  const suspension = await readQrOrderingSuspension(context.env.DB!);
+  if (!suspension) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  return context.json(QrOrderingSuspensionSchema.parse(suspension));
+});
+
+businessSettingsApi.patch("/admin/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await settingsActor(context, "settings:write", true);
+  if (actor instanceof Response) return actor;
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the QR ordering safety update.", body.kind === "large" ? 413 : 400);
+  const parsed = QrOrderingSuspensionInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the QR ordering safety update.", 422);
+  const db = context.env.DB!;
+  const current = await readQrOrderingSuspension(db);
+  if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  if (parsed.data.expectedRevision !== current.revision) return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+  if (parsed.data.suspended === current.suspended) return context.json(QrOrderingSuspensionSchema.parse(current));
+
+  const id = crypto.randomUUID();
+  const revision = current.revision + 1;
+  const now = new Date().toISOString();
+  try {
+    const results = await db.batch<{ id: string; revision: number }>([
+      db.prepare(`INSERT INTO settings_revisions
+        (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+        SELECT ?, 'qr_ordering_emergency', ?, ?, 'published', ?, ?, ?
+        WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'), 0) = ?
+        RETURNING id, revision`)
+        .bind(id, revision, JSON.stringify({ suspended: parsed.data.suspended }), actor.user.id, now, now, current.revision),
+      db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'setting', 'qr_ordering_emergency', ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'qr_ordering_emergency'
+          AND revision = ? AND state = 'published') RETURNING id`)
+        .bind(crypto.randomUUID(), actor.user.id, parsed.data.suspended ? "settings.qr_ordering.suspended" : "settings.qr_ordering.resumed",
+          context.get("requestId"), now, JSON.stringify({ suspended: parsed.data.suspended, revision }), id, revision),
+    ]);
+    if (results[0]?.results[0]?.id !== id || results[1]?.results[0]?.id === undefined) {
+      return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+    }
+  } catch { return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409); }
+  return context.json(QrOrderingSuspensionSchema.parse({ suspended: parsed.data.suspended, revision }));
+});
 
 businessSettingsApi.patch("/admin/settings", async (context) => {
   const actor = await settingsActor(context, "settings:write", true);

@@ -1,6 +1,7 @@
 import {
   AdminZoneLayoutSchema, DiningTableSchema, DiningZoneSchema, TableCompatibilitySchema,
   StaffTableOperationsSchema, StaffDiningSessionsSchema, DiningSessionCreateResultSchema, DiningSessionMoveResultSchema, DiningSessionCloseResultSchema,
+  WaitlistEntrySchema, WaitlistListSchema, WaitlistMutationResultSchema, WaitlistSeatResultSchema,
   type AdminZoneLayout,
 } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
@@ -29,6 +30,16 @@ export function updateStaffTableStatus(id: string, body: unknown, csrf: string) 
   return request(`/api/v1/staff/tables/${encodeURIComponent(id)}/status`, undefined, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }
 export function getStaffDiningSessions() { return request("/api/v1/staff/dining-sessions", StaffDiningSessionsSchema); }
+export function getStaffWaitlist() { return request("/api/v1/staff/waitlist", WaitlistListSchema); }
+export function addStaffWaitlist(body: unknown, csrf: string) {
+  return request("/api/v1/staff/waitlist", WaitlistEntrySchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function updateStaffWaitlist(id: string, body: unknown, csrf: string) {
+  return request(`/api/v1/staff/waitlist/${encodeURIComponent(id)}/status`, WaitlistMutationResultSchema, { method: "PATCH", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function seatStaffWaitlistEntry(id: string, body: unknown, csrf: string) {
+  return request(`/api/v1/staff/waitlist/${encodeURIComponent(id)}/seat`, WaitlistSeatResultSchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
 export function createWalkInDiningSession(body: unknown, csrf: string) {
   return request("/api/v1/staff/dining-sessions", DiningSessionCreateResultSchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }

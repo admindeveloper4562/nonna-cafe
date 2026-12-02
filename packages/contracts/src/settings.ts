@@ -100,6 +100,18 @@ export const AdminSettingsPatchResultSchema = z.object({
   effectiveFlags: z.object({ reservationRequestsEnabled: z.boolean() }).strict(),
 });
 
+export const QrOrderingSuspensionSchema = z.object({
+  suspended: z.boolean(),
+  revision: z.number().int().nonnegative(),
+}).strict();
+
+export const QrOrderingSuspensionValueSchema = QrOrderingSuspensionSchema.pick({ suspended: true });
+
+export const QrOrderingSuspensionInputSchema = z.object({
+  suspended: z.boolean(),
+  expectedRevision: z.number().int().nonnegative(),
+}).strict();
+
 export const PublicRestaurantSettingsSchema = z.object({ revision: z.number().int().positive(), locale: z.enum(["th", "en"]), displayName: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), address: z.string().nullable(), directionsUrl: secureUrl, openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks, icePolicy: ServiceItemPolicySchema, takeawayPackagingPolicy: ServiceItemPolicySchema, synthetic: z.literal(true) });
 
 const PreparationStationNameSchema = z.string().trim().min(1).max(100).nullable();
@@ -187,3 +199,5 @@ export type PublicRestaurantSettings = z.infer<typeof PublicRestaurantSettingsSc
 export type PreparationStationsSettings = z.infer<typeof PreparationStationsSettingsSchema>;
 export type AdminPreparationStations = z.infer<typeof AdminPreparationStationsSchema>;
 export type AdminConfigurationReadiness = z.infer<typeof AdminConfigurationReadinessSchema>;
+export type QrOrderingSuspension = z.infer<typeof QrOrderingSuspensionSchema>;
+export type QrOrderingSuspensionInput = z.infer<typeof QrOrderingSuspensionInputSchema>;
