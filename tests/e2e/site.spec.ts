@@ -131,14 +131,23 @@ test("predefined CMS routes render their Thai and English published pages", asyn
   expect(requests.at(-1)).toEqual({ slug: "privacy", locale: "en" });
   await expect(page.getByText("Restaurant-reviewed information is not available yet, so this page is not active.")).toBeVisible();
   await expect(page.locator(".cms-public-page")).toHaveCount(0);
+  await page.goto("/policies/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "นโยบายความเป็นส่วนตัว" })).toBeVisible();
+  await expect(page.locator(".status-page__lead")).toHaveText("หน้านี้ยังไม่มีข้อมูลที่ร้านตรวจทานแล้ว จึงยังไม่เปิดใช้งาน");
+  await expect(page.locator(".cms-public-page")).toHaveCount(0);
 
   unavailableSlug = "missing-page";
   await page.goto("/missing-page");
   await expect(page.getByRole("heading", { level: 1, name: "ไม่พบหน้านี้" })).toBeVisible();
   expect(requests.at(-1)).toEqual({ slug: "missing-page", locale: "th-TH" });
+  await page.goto("/en/missing-page");
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  expect(requests.at(-1)).toEqual({ slug: "missing-page", locale: "en" });
   const requestsBeforeNestedUnknownPath = requests.length;
   await page.goto("/unrecognized/path");
   await expect(page.getByRole("heading", { level: 1, name: "ไม่พบหน้านี้" })).toBeVisible();
+  await page.goto("/en/unrecognized/path");
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   expect(requests).toHaveLength(requestsBeforeNestedUnknownPath);
 });
 
