@@ -11,11 +11,14 @@ CREATE TABLE bill_payment_receipts (
   bill_id TEXT NOT NULL REFERENCES bills(id) ON DELETE RESTRICT,
   receipt_date TEXT NOT NULL CHECK (length(receipt_date) = 8 AND receipt_date NOT GLOB '*[^0-9]*'),
   receipt_reference TEXT NOT NULL UNIQUE CHECK (
-    receipt_reference GLOB 'REC-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]'
+    length(receipt_reference) = 17
+    AND substr(receipt_reference, 1, 4) = 'REC-'
     AND substr(receipt_reference, 5, 8) = receipt_date
+    AND substr(receipt_reference, 13, 1) = '-'
+    AND substr(receipt_reference, 14, 4) NOT GLOB '*[^0-9]*'
   ),
   issued_at TEXT NOT NULL,
-  snapshot_json TEXT NOT NULL CHECK (length(snapshot_json) <= 65536 AND json_valid(snapshot_json)),
+  snapshot_json TEXT NOT NULL CHECK (length(snapshot_json) <= 80000 AND json_valid(snapshot_json)),
   snapshot_sha256 TEXT NOT NULL CHECK (length(snapshot_sha256) = 64 AND snapshot_sha256 NOT GLOB '*[^a-f0-9]*'),
   issued_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   request_id TEXT NOT NULL,

@@ -100,6 +100,37 @@ test("receptionist uploads private transfer evidence and manager reviews then ve
   await managerPayment.getByRole("button", { name: "ตรวจและยืนยัน" }).click();
   await expect(managerPayment).toContainText("ยืนยันแล้ว");
   await expect(page.getByRole("heading", { name: "ชำระครบ" })).toBeVisible();
+  const printReceipt = managerPayment.getByRole("button", { name: /พิมพ์ใบเสร็จ REC-/ });
+  await expect(printReceipt).toBeVisible();
+  await printReceipt.click();
+  await page.emulateMedia({ media: "print" });
+  const printDocument = page.locator(".staff-billing__print-document");
+  await expect(printDocument).toBeVisible();
+  const printLayout = await printDocument.evaluate((element) => {
+    const line = element.querySelector<HTMLElement>(".staff-billing__print-line");
+    const billing = element.closest<HTMLElement>(".staff-billing");
+    return {
+      documentPosition: getComputedStyle(element).position,
+      lineBreakInside: line ? getComputedStyle(line).breakInside : null,
+      appHeaderDisplay: getComputedStyle(document.querySelector(".staff-topbar")!).display,
+      billingPadding: getComputedStyle(billing!).padding,
+    };
+  });
+  expect(printLayout).toEqual({ documentPosition: "static", lineBreakInside: "avoid", appHeaderDisplay: "none", billingPadding: "0px" });
+  await printDocument.evaluate((element) => {
+    const sample = element.querySelector<HTMLElement>(".staff-billing__print-line");
+    if (!sample) throw new Error("Receipt print layout did not include a line item.");
+    const totals = element.querySelector("dl");
+    for (let index = 0; index < 120; index += 1) {
+      const clone = sample.cloneNode(true) as HTMLElement;
+      clone.querySelector("span")!.textContent = `Synthetic receipt line ${index} ${"long item name ".repeat(8)}`;
+      element.insertBefore(clone, totals);
+    }
+  });
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  const pageCount = (Buffer.from(pdf).toString("latin1").match(/\/Type\s*\/Page\b/g) ?? []).length;
+  expect(pageCount).toBeGreaterThan(1);
+  await page.emulateMedia({ media: "screen" });
 
   await page.goto("/admin/");
   await page.getByRole("button", { name: "Reservations" }).click();

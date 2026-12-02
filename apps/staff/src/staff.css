@@ -180,18 +180,23 @@
 .staff-billing__empty .staff-button { min-height: 3rem; }
 .staff-billing__print-document { display: none; }
 @media print {
-  @page { size: 80mm auto; margin: 4mm; }
+  @page { size: auto; margin: 6mm; }
   body * { visibility: hidden !important; }
+  .staff-app:has(.staff-billing__print-document) { display: block !important; min-height: 0; padding: 0; background: #fff; }
+  .staff-app:has(.staff-billing__print-document) > :not(.staff-billing) { display: none !important; }
+  .staff-billing:has(.staff-billing__print-document) { display: block !important; width: auto; margin: 0; padding: 0; }
+  .staff-billing:has(.staff-billing__print-document) > :not(.staff-billing__print-document) { display: none !important; }
+  .staff-app:has(.staff-billing__print-document), .staff-billing:has(.staff-billing__print-document) { visibility: visible !important; }
   .staff-billing__print-document, .staff-billing__print-document * { visibility: visible !important; }
-  .staff-billing__print-document { position: fixed; inset: 0 auto auto 0; display: block !important; width: 72mm; color: #000; background: #fff; font: 10pt/1.35 sans-serif; }
+  .staff-billing__print-document { position: static; display: block !important; width: min(72mm, 100%); margin: 0 auto; color: #000; background: #fff; font: 10pt/1.35 sans-serif; }
   .staff-billing__print-document h1 { margin: 0 0 .2rem; font-size: 15pt; text-align: center; }
   .staff-billing__print-document p { margin: .2rem 0; text-align: center; overflow-wrap: anywhere; }
   .staff-billing__print-document > p:nth-child(3) { font-size: 8pt; }
-  .staff-billing__print-line { display: flex; justify-content: space-between; gap: .4rem; border-bottom: 1px dotted #777; padding: .4rem 0; }
+  .staff-billing__print-line { display: flex; justify-content: space-between; gap: .4rem; border-bottom: 1px dotted #777; padding: .4rem 0; break-inside: avoid; page-break-inside: avoid; }
   .staff-billing__print-line span { min-width: 0; }
   .staff-billing__print-line small { display: block; font-size: 8pt; }
   .staff-billing__print-line b { white-space: nowrap; }
-  .staff-billing__print-document dl { margin: .5rem 0 0; border-top: 1px solid; padding-top: .25rem; }
+  .staff-billing__print-document dl { margin: .5rem 0 0; border-top: 1px solid; padding-top: .25rem; break-inside: avoid; page-break-inside: avoid; }
   .staff-billing__print-document dl div { display: flex; justify-content: space-between; gap: .5rem; padding: .1rem 0; }
   .staff-billing__print-document dd { margin: 0; text-align: right; }
 }
