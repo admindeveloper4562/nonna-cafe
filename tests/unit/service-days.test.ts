@@ -21,6 +21,7 @@ function database() {
     CREATE TABLE bill_tips (bill_id TEXT PRIMARY KEY REFERENCES bills(id), amount_satang INTEGER);
     CREATE TABLE bill_payments (id TEXT PRIMARY KEY, bill_id TEXT REFERENCES bills(id), method TEXT, status TEXT, received_amount_satang INTEGER, change_satang INTEGER, created_at TEXT, verified_at TEXT, private_event_deposit_id TEXT);
     CREATE TABLE bill_payment_allocations (id TEXT PRIMARY KEY, payment_id TEXT REFERENCES bill_payments(id), amount_satang INTEGER, tip_satang INTEGER);
+    CREATE TABLE bill_payment_reversals (id TEXT PRIMARY KEY, bill_id TEXT, payment_id TEXT, amount_satang INTEGER, tip_satang INTEGER);
     CREATE TABLE private_event_deposits (id TEXT PRIMARY KEY, received_service_day_id TEXT, method TEXT, status TEXT, received_amount_satang INTEGER, change_satang INTEGER);
   `);
   const migration = readFileSync(resolve(process.cwd(), "migrations/0041_service_days.sql"), "utf8");

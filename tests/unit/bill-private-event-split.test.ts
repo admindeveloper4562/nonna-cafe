@@ -36,6 +36,7 @@ function fixture(discountSatang = 0) {
       submitted_by TEXT,verified_by TEXT,rejection_reason TEXT,created_at TEXT,verified_at TEXT,private_event_deposit_id TEXT);
     CREATE TABLE bill_payment_allocations(id TEXT PRIMARY KEY,payment_id TEXT,portion_id TEXT,amount_satang INTEGER,tip_satang INTEGER,created_at TEXT);
     CREATE TABLE bill_refunds(id TEXT PRIMARY KEY,bill_id TEXT,portion_id TEXT,amount_satang INTEGER,tip_satang INTEGER);
+    CREATE TABLE bill_payment_reversals(id TEXT PRIMARY KEY,bill_id TEXT,payment_id TEXT,portion_id TEXT,amount_satang INTEGER,tip_satang INTEGER);
     CREATE TABLE orders(id TEXT PRIMARY KEY,private_event_id TEXT);
     CREATE TABLE order_items(id TEXT PRIMARY KEY,order_id TEXT,option_snapshot_json TEXT NOT NULL DEFAULT '[]');
     CREATE TABLE bill_lines(source_order_item_id TEXT PRIMARY KEY,bill_id TEXT,item_name_snapshot TEXT,locale TEXT,preparation_station TEXT,

@@ -226,6 +226,7 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       JOIN (SELECT payment_id, SUM(amount_satang) AS settledSatang, SUM(tip_satang) AS tipSatang
         FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
       WHERE attribution.is_synthetic = 1 AND attribution.event_type = 'payment.verified'
+        AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id)
         AND day.business_date >= ? AND day.business_date <= ?
       GROUP BY day.business_date ORDER BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),

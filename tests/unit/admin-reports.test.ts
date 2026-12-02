@@ -220,6 +220,7 @@ describe("bounded administration reports", () => {
     statement("INSERT INTO role_permissions VALUES ('manager','analytics:read'),('manager','metrics:read')").run();
     statement("INSERT INTO service_days VALUES ('synthetic-day','2026-11-26',1),('actual-day','2026-11-27',0)").run();
     statement("INSERT INTO bills VALUES ('synthetic-bill',1),('actual-bill',0)").run();
+    statement("CREATE TABLE bill_payment_reversals(id TEXT PRIMARY KEY,bill_id TEXT,payment_id TEXT,amount_satang INTEGER,tip_satang INTEGER)").run();
     statement(`INSERT INTO bill_payments VALUES
       ('synthetic-payment','synthetic-bill','cash','verified',12000,2000,NULL),
       ('actual-payment','actual-bill','cash','verified',100000,0,NULL)`).run();
@@ -274,6 +275,8 @@ describe("bounded administration reports", () => {
         depositHeldSatang: 3000, cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
       expect(queries.some((sql) => sql.includes("FROM service_days WHERE is_synthetic = 1"))).toBe(true);
       expect(queries.some((sql) => sql.includes("attribution.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("FROM service_day_attributions attribution")
+        && sql.includes("NOT EXISTS (SELECT 1 FROM bill_payment_reversals"))).toBe(true);
       expect(queries.some((sql) => sql.includes("deposit.is_synthetic = 1") && sql.includes("day.is_synthetic = 1"))).toBe(true);
       expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
         && sql.includes("day.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
