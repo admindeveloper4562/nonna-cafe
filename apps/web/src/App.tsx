@@ -85,6 +85,7 @@ const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) =>
 const AnalyticsPageView = analyticsEnabled ? lazy(() => import("./AnalyticsPageView").then((module) => ({ default: module.AnalyticsPageView }))) : null;
 const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
 const StaffApp = lazy(() => import("../../staff/src/StaffApp").then((module) => ({ default: module.StaffApp })));
+const ContactPageView = lazy(() => import("./ContactPage").then((module) => ({ default: module.ContactPage })));
 
 export function App() {
   return <BrowserRouter><SiteExperience /></BrowserRouter>;
@@ -181,6 +182,7 @@ function SiteExperience() {
           {cmsSlug && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
             {(!import.meta.env.DEV || !["story", "experiences", "gallery"].includes(page)) && <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />}
           </Suspense>}
+          {page === "contact" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ContactPageView locale={locale} /></Suspense>}
           {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && !cmsSlug && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
