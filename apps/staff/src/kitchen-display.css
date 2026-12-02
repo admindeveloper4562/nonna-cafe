@@ -1,7 +1,7 @@
 /* Generated using AppDeploy UI skill */
 .staff-kitchen__controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; }
 .staff-kitchen__sound-status { margin: 0 0 .75rem; color: #536048; font-size: .9rem; }
-.staff-kitchen__new-order { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; padding: .85rem 1rem; border: 2px solid var(--color-rice); border-radius: .65rem; background: #eef2e4; color: var(--color-forest); }
+.staff-kitchen__new-order { position: sticky; z-index: 9; top: 5.4rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; padding: .85rem 1rem; border: 2px solid var(--color-rice); border-radius: .65rem; background: #eef2e4; color: var(--color-forest); }
 .staff-kitchen__new-order p { margin: 0; font-weight: 750; }
 .staff-kitchen__new-order .staff-button { min-height: 2.75rem; }
 .staff-kitchen__issues { margin-block: 1rem; padding: 1rem; border: 1px solid rgb(38 59 42 / 20%); background: #fffdf8; }
