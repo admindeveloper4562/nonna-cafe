@@ -4,10 +4,12 @@ import { maskedProviderStatus } from "../../src/modules/business-settings";
 
 it("reports only masked provider configuration states", () => {
   const required = ["API_KEY", "REPLY_TO"];
-  expect(maskedProviderStatus({}, "ENABLED", required)).toBe("missing");
-  expect(maskedProviderStatus({ API_KEY: "synthetic" }, "ENABLED", required)).toBe("externally_blocked");
-  expect(maskedProviderStatus({ API_KEY: "synthetic", REPLY_TO: "synthetic@example.test" }, "ENABLED", required)).toBe("configured");
-  expect(maskedProviderStatus({ API_KEY: "synthetic", REPLY_TO: "synthetic@example.test", ENABLED: "true" }, "ENABLED", required)).toBe("pending_verification");
+  expect(maskedProviderStatus({}, ["ENABLED"], required)).toBe("missing");
+  expect(maskedProviderStatus({ API_KEY: "synthetic" }, ["ENABLED"], required)).toBe("externally_blocked");
+  expect(maskedProviderStatus({ API_KEY: "synthetic", REPLY_TO: "synthetic@example.test" }, ["ENABLED"], required)).toBe("configured");
+  expect(maskedProviderStatus({ API_KEY: "synthetic", REPLY_TO: "synthetic@example.test", ENABLED: "true" }, ["ENABLED"], required)).toBe("pending_verification");
+  expect(maskedProviderStatus({ API_KEY: "synthetic", REPLY_TO: "synthetic@example.test", RESERVATION_EMAIL_DELIVERY_ENABLED: "true" },
+    ["ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED"], required)).toBe("pending_verification");
 });
 
 it("keeps the new configuration and station-label APIs unavailable outside synthetic development", async () => {

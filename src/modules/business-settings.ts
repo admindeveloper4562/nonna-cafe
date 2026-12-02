@@ -738,23 +738,23 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     configuration: { schemaVersion: "0.2.0", environment: "synthetic", categories },
     providers: [
       { provider: "resend", adapterStatus: "installed",
-        status: maskedProviderStatus(context.env, "RESEND_DELIVERY_ENABLED", ["RESEND_API_KEY", "RESEND_REPLY_TO"]),
+        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO"]),
         setupUrl: "https://resend.com/docs/dashboard/api-keys/introduction" },
       { provider: "line", adapterStatus: "installed",
-        status: maskedProviderStatus(context.env, "LINE_DELIVERY_ENABLED", ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
+        status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
         setupUrl: "https://developers.line.biz/console/" },
     ],
   }));
 });
 
-export function maskedProviderStatus(env: unknown, deliveryFlag: string, requiredBindings: readonly string[]) {
+export function maskedProviderStatus(env: unknown, deliveryFlags: readonly string[], requiredBindings: readonly string[]) {
   if (!env || typeof env !== "object") return "missing" as const;
   const bindings = env as Record<string, unknown>;
   const configured = requiredBindings.map((name) => typeof bindings[name] === "string" && Boolean((bindings[name] as string).trim()));
   const count = configured.filter(Boolean).length;
   if (count === 0) return "missing" as const;
   if (count < requiredBindings.length) return "externally_blocked" as const;
-  return bindings[deliveryFlag] === "true" ? "pending_verification" as const : "configured" as const;
+  return deliveryFlags.some((flag) => bindings[flag] === "true") ? "pending_verification" as const : "configured" as const;
 }
 
 async function owner(context: RequestContext, mutation = false) {
