@@ -151,6 +151,19 @@ test("predefined CMS routes render their Thai and English published pages", asyn
   expect(requests).toHaveLength(requestsBeforeNestedUnknownPath);
 });
 
+test("contact form stays disabled until a localized privacy notice is published", async ({ page }) => {
+  for (const [path, heading, unavailable] of [
+    ["/contact", "ติดต่อ NONNA", "ยังส่งข้อความไม่ได้"],
+    ["/en/contact", "Contact NONNA", "Message submission is unavailable"],
+  ]) {
+    await page.goto(path);
+    const contact = page.locator(".contact-page");
+    await expect(contact.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(contact.getByRole("status")).toContainText(unavailable);
+    await expect(contact.getByRole("button", { name: /ส่งข้อความ|Send message/ })).toBeDisabled();
+  }
+});
+
 test("admin APIs deny requests without a development session", async ({ request }) => {
   const response = await request.get("/api/v1/admin/menu");
   expect(response.status()).toBe(401);
