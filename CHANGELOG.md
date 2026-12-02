@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.74
+Document version: 0.2.77
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #54 integration and privacy evidence reconciliation — 2026-12-03
+
+- PR #54 merged at `75bdeeecb52c3650a774bf5a107c547401fef5c6`, with the same tree as exact-qualified head `6ee97f0c387e47d1917a051db0034ed1a885e2f2`. Engineering run `46981058019` and frozen-spec run `46981057830` passed; Codex review found no issues. The change adds a regression test for the health-only staging Worker and updates selected authentication gap evidence; it changes no runtime source.
+- Registry 0.2.77 closes `PRIV-005` engineering acceptance based on integrated purpose/access/retention classes, access-only synthetic privacy requests, legal-hold checks and owner-controlled manual disposition. Production retention activation and real-data deletion remain owner/legal gates. Counts: 92 complete and 9 in progress of 101.
+- PR #53 remains the latest runtime candidate and passed engineering `46971570966`, frozen specs `46971570959`, and guarded staging run `46973219445`. The staging Preview remains health-only. Application 0.1.0 remains unreleased, v0.19.0 is not qualified, and production is untouched.
 
 ### PR #45 integrated; candidate consolidation — 2026-12-02
 

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.76",
+  "registryVersion": "0.2.77",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.19.0",
   "specificationBaseline": "0.1.0",
@@ -2928,7 +2928,7 @@
       "id": "PRIV-005",
       "workPackage": "WP-08",
       "title": "Extend privacy inventory and retention to RMS records",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "EMP-001",
         "PAY-001"
@@ -2952,20 +2952,19 @@
         "2026-12-01: PR #23 code source df05e4b5ac59763220149f1afcaae0fa602453f9 adds migration 0059 with explicit purpose, access and retention classes for the employee/photo inventory and private payment evidence. It reuses the existing privacy management endpoint and payment-evidence legal-hold records; payment evidence remains outside the current data-subject request enum pending policy review. Synthetic fresh-D1 browser verification passed privacy E2E 1/1 and payment-evidence E2E 1/1; the latter checks the existing 360-day time gate and active legal-hold denial. TypeScript, targeted ESLint and diff check passed. This is a draft candidate; no remote migration, purge, real retention period or production policy activation is claimed.",
         "2026-12-01: PR #23 integrated at 038e23d149604e566861947deef8f316b540b259. Exact engineering run 46700235130 and frozen-spec run 46700234870 passed; develop merge tree matches the qualified candidate. Staging run 46705917870 applied migration 0059 and passed health-only Preview smoke. No automatic purge, actual retention policy, or production change was introduced.",
         "2026-12-02: Local candidate on feature/priv005-payment-evidence, based on integration head 4a5a0343ab3c31056fb71768044386ac4b9c5a34, adds migration 0074 for access-only synthetic payment-evidence requests, reuses payment_evidence_legal_holds for request blocking, and stores hashed append-only R2 markers so explicit owner restore reconciliation can reapply already-authorized 360-day manual evidence-object disposition. Access responses exclude object keys, image bytes and content hashes; payment/tax financial records have no delete operation. Targeted tests (6/6), TypeScript, targeted ESLint and build pass locally; branch is not integrated or remotely qualified, and migration 0074 is not applied remotely. No real data, production retention policy or automatic deletion is activated.",
-        "2026-12-02: Candidate migration 0074 adds development-only synthetic access requests for payment evidence, reuses existing holds, returns metadata without bytes/object keys, and records hashed R2 markers for explicit restore reconciliation of an already owner-authorized 360-day object disposition. Focused unit/privacy tests 6/6 plus TypeScript and ESLint passed on the isolated source branch; its final guard had no post-guard build rerun. A payment-evidence browser scenario was added to PR #43 but has not yet run. No deletion or migration was applied remotely."
+        "2026-12-02: Candidate migration 0074 adds development-only synthetic access requests for payment evidence, reuses existing holds, returns metadata without bytes/object keys, and records hashed R2 markers for explicit restore reconciliation of an already owner-authorized 360-day object disposition. Focused unit/privacy tests 6/6 plus TypeScript and ESLint passed on the isolated source branch; its final guard had no post-guard build rerun. A payment-evidence browser scenario was added to PR #43 but has not yet run. No deletion or migration was applied remotely.",
+        "2026-12-03: PR #43's payment-evidence privacy implementation is integrated. Its exact candidate head 5ceb1eda7199ae0e04ee3e038da3d257308eecd3 passed engineering run 46837780107 and frozen-spec run 46837780110.",
+        "2026-12-03: The later integrated PR #53 candidate (head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9; integrated at bed393b3346aa5afa9226fd3c206c725457c4eaf) passed engineering 46971570966 and frozen-spec 46971570959; the full unit/browser suites include the access-only payment-evidence request, active-hold denial, restricted response and manual disposition/restore coverage. Guarded staging run 46973219445 reported no migrations pending after 0078; 0074 is integrated. No real-data deletion or production policy activation is claimed."
       ],
       "verification": {
-        "implementation": "implemented candidate",
-        "local": "focused tests passed on source branch; added E2E pending",
-        "ci": "pending exact candidate",
-        "staging": "not-run for candidate",
+        "implementation": "integrated synthetic privacy lifecycle",
+        "local": "Focused privacy and payment-evidence tests are present; no new local test run is claimed for this checkpoint.",
+        "ci": "PR #43 exact runs 46837780107/46837780110 passed; integrated PR #53 exact runs 46971570966/46971570959 passed, including the complete unit/browser suites.",
+        "staging": "Guarded run 46973219445 passed the health-only Preview smoke and reported no migrations pending through 0078; no application privacy route is exposed in staging.",
         "production": "not-qualified"
       },
-      "coverageNote": "Employee/profile-photo and private payment-evidence inventory has purpose/access/retention classes. This candidate extends synthetic access requests and restore reconciliation while reusing existing payment-evidence holds and owner-only 360-day disposition. Actual production retention policy/legal approval, remote qualification and all production actions remain gated.",
-      "remainingAcceptance": [
-        "Exact remote unit/browser/migration/recovery qualification of the candidate extension.",
-        "Keep real-data disposition, policy activation and financial/tax record deletion disabled pending owner/legal and external recovery acceptance."
-      ]
+      "coverageNote": "Purpose/access/retention classes, access-only synthetic requests, legal-hold blocking, safe metadata responses, append-only disposition evidence and restore reconciliation are integrated and qualified synthetically. Automatic deletion remains disabled; real-data disposition, policy activation and legal/owner approval remain external gates.",
+      "remainingAcceptance": []
     },
     {
       "id": "RMSQA-001",
@@ -3205,7 +3204,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop is 500b69078a55b3a6bd85d29a9b00765c23f06f13. PR #49 is merged and its exact candidate passed engineering/frozen-spec runs recorded in this registry. Integrated run 46929285113 failed 1 of 311 checks (restaurant-day/website 26/27) and skipped staging. PR #50 service-day test synchronization candidate head 3be61e7dc8287bc6327def7b393a6cd59f41c3df / tree 731b6a81fcbe91ac24880587ab86bec5f140764a passed engineering run 46940898697 and frozen-spec run 46940898553 (311/311). The current checkpoint refresh on PR #50 is a newer, pending exact candidate. Do not merge until its exact engineering/frozen checks and applicable review process pass.",
+  "candidateStatus": "Canonical develop 75bdeeecb52c3650a774bf5a107c547401fef5c6 (tree a88a2e36f481b1b6d80c5482540d52e7094944c2). PR #53 exact application candidate and guarded staging smoke passed; PR #54 exact engineering run 46981058019 and frozen-spec run 46981057830 passed and merged at 75bdee. The PR #54 merge tree exactly matches its tested head. No open PRs. v0.19.0 remains unqualified; production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3254,8 +3253,7 @@
       "status": "candidate-not-qualified",
       "openTasks": [
         "QA-005",
-        "CLOUD-001",
-        "PRIV-005"
+        "CLOUD-001"
       ],
       "evidence": "PR #1 merged into develop at b7067a03b6e31d7aa54555d2cb60d87b135643ba; local 0.9.0 qualification still has privacy, independent staging security and Codex Cloud gates."
     },
@@ -3266,7 +3264,6 @@
       "openTasks": [
         "CFG-001",
         "CFG-002",
-        "PRIV-005",
         "EMP-003"
       ]
     },
@@ -3368,7 +3365,6 @@
         "AUTH-EMAIL-001",
         "RESEND-001",
         "EMP-003",
-        "PRIV-005",
         "RMSQA-001",
         "QA-005",
         "CLOUD-001"
@@ -3385,24 +3381,21 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "tree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
+    "commit": "75bdeeecb52c3650a774bf5a107c547401fef5c6",
+    "tree": "a88a2e36f481b1b6d80c5482540d52e7094944c2",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": true,
-    "remoteBase": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "pullRequest": 49,
+    "remoteBase": "bed393b3346aa5afa9226fd3c206c725457c4eaf",
+    "pullRequest": 54,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop remains the integrated PR #49 tree. PR #50 current head is 394b2107f53856ed0731849c41d63c4a1b07c4b1 with no exact checks; prior head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed. PR #51 is a separate test-only local-auth guard candidate at b150b4e6afde6b1fc1b6ee0df574aa5615903052.",
-    "sourceCommit": "de54f3770b01c81c8263bea7e23e95a64151e2c1",
-    "integratedDevelopSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "sourceTree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
-    "pullRequestTree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
-    "openPullRequests": [
-      50,
-      51
-    ]
+    "workingTreeNote": "Canonical develop is clean at the PR #54 merge. The working doc-only checkpoint is being prepared separately; no source PR is open.",
+    "sourceCommit": "6ee97f0c387e47d1917a051db0034ed1a885e2f2",
+    "integratedDevelopSha": "75bdeeecb52c3650a774bf5a107c547401fef5c6",
+    "sourceTree": "a88a2e36f481b1b6d80c5482540d52e7094944c2",
+    "pullRequestTree": "a88a2e36f481b1b6d80c5482540d52e7094944c2",
+    "openPullRequests": []
   },
   "blockers": [
     {
@@ -4084,24 +4077,21 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.76",
+  "version": "0.2.77",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-03",
-    "baseDevelopSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "sourceFeatureBranch": "fix/service-day-e2e-initialization",
-    "sourceFeatureMerge": null,
-    "sourceImplementationCommit": "e104dd3a4c71c3f42a30aa36108f8b2218f81e96",
-    "pullRequest": 50,
-    "activePullRequest": "PR #50 is open; prior head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 311/311. Last observed pre-refresh head 394b2107f53856ed0731849c41d63c4a1b07c4b1 had no runs; this report refresh advances its branch tip. PR #51 is open with focused 5/5 auth regression and no remote checks.",
-    "openSourcePullRequests": [
-      50,
-      51
-    ],
-    "mergePolicy": "Do not merge PR #50 without exact engineering and frozen-spec qualification. After merge, prove integrated provenance and run guarded staging; never force-push or deploy production.",
+    "baseDevelopSha": "75bdeeecb52c3650a774bf5a107c547401fef5c6",
+    "sourceFeatureBranch": "security/staging-health-only-regression",
+    "sourceFeatureMerge": "75bdeeecb52c3650a774bf5a107c547401fef5c6",
+    "sourceImplementationCommit": "6ee97f0c387e47d1917a051db0034ed1a885e2f2",
+    "pullRequest": 54,
+    "activePullRequest": null,
+    "openSourcePullRequests": [],
+    "mergePolicy": "Preserve history; use the protected PR merge process and exact-head checks. Keep staging health-only and production untouched.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #50 prior head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 311/311 and frozen specs. Current #50 head 394b2107f53856ed0731849c41d63c4a1b07c4b1 and #51 head b150b4e6afde6b1fc1b6ee0df574aa5615903052 have no Actions runs/checks. Develop run 46929285113 failed 310/311 and skipped staging.",
+    "latestQualification": "PR #54 exact engineering run 46981058019 and frozen-spec run 46981057830 passed; merge commit 75bdee has the same tree as tested head 6ee97f0. Prior runtime and staging evidence is PR #53 / 46973219445.",
     "production": "untouched"
   },
   "phase8Evidence": {
@@ -4150,8 +4140,8 @@
     "staging": "Not run at this historical Phase 8 local checkpoint; current staging status is recorded in the current handoff."
   },
   "statusSummary": {
-    "complete": 91,
-    "inProgress": 10,
+    "complete": 92,
+    "inProgress": 9,
     "notStarted": 0
   },
   "activeTaskClaims": [
@@ -4235,13 +4225,13 @@
     }
   ],
   "nextDevelopmentTask": {
-    "taskId": "QA-005",
-    "title": "Qualify the refreshed PR #50 head, integrate on pass, prove integrated provenance, and verify guarded staging migration/deploy and smoke.",
+    "taskId": "AUTH-G-01 (existing AUTH-001/AUTH-002 mapping; no new registry task)",
+    "title": "Implement protected non-local owner/manager session resolution as a separate, disabled-by-default identity path.",
     "acceptanceNotes": [
-      "Fetch the live PR head and verify exact engineering and frozen-spec runs plus applicable review requirements.",
-      "Merge only through repository rules and preserve history; confirm the integrated tree is the qualified candidate tree or use the required integrated verification.",
-      "Run the existing guarded staging workflow and verify migration 0078, the named Preview URL, /healthz HTTP 200, application routes HTTP 404, and production untouched.",
-      "Then continue the protected non-local owner/manager administration design without weakening local synthetic guards."
+      "Inspect existing identity/session tables and route callers; do not alter or widen loopback-only development endpoints.",
+      "Keep actual bootstrap credentials out of source, tests, CMS responses and logs; do not create a public enrollment path.",
+      "Use an isolated synthetic environment to verify server-side session resolution, expiry, revocation, role changes and environment/data provenance.",
+      "Keep the existing staging Preview health-only and production untouched until the application-side security and owner activation gates pass."
     ]
   },
   "operatingAuthority": {
@@ -4257,85 +4247,52 @@
     "prepared": true,
     "date": "2026-12-03",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
-    "cloudEnvironment": "Runtime and publisher-side confirmation limits are documented in CODEX_CLOUD.md; publisher confirmation remains open.",
+    "cloudEnvironment": "Runtime execution is available; publisher-only confirmation remains tracked under CLOUD-001.",
     "canonicalBranch": "develop",
-    "canonicalSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "activeBranch": "fix/service-day-e2e-initialization",
-    "activePullRequest": 50,
-    "activePullRequestState": "PR #50 is open; its last observed pre-refresh head 394b2107f53856ed0731849c41d63c4a1b07c4b1 had no runs, and this report refresh advances the branch. PR #51 is open with focused local auth unit 5/5 and no remote checks.",
-    "sourcePullRequestHead": "Fetch live PR #50 metadata after publication; the currently documented, previously qualified candidate is 3be61e7dc8287bc6327def7b393a6cd59f41c3df.",
+    "canonicalSha": "75bdeeecb52c3650a774bf5a107c547401fef5c6",
+    "activeBranch": "docs/dec03-reconcile-qualified-evidence",
+    "activePullRequest": null,
+    "activePullRequestState": "No open GitHub pull requests at the last verified query.",
+    "sourcePullRequestHead": null,
     "sourcePullRequestMerge": null,
-    "exactHeadEngineeringRun": 46940898697,
-    "exactHeadEngineeringResult": "SUCCESS for pre-refresh head 3be61e7dc8287bc6327def7b393a6cd59f41c3df only; refreshed head pending.",
-    "exactHeadFrozenSpecRun": 46940898553,
-    "exactHeadFrozenSpecResult": "SUCCESS for pre-refresh head 3be61e7dc8287bc6327def7b393a6cd59f41c3df only; refreshed head pending.",
-    "integratedQualificationRun": 46929285113,
-    "postMergeStagingRun": null,
-    "taskRegistryVersion": "0.2.76",
+    "exactHeadEngineeringRun": 46981058019,
+    "exactHeadEngineeringResult": "SUCCESS for PR #54 head 6ee97f0c387e47d1917a051db0034ed1a885e2f2; merge tree identity verified.",
+    "exactHeadFrozenSpecRun": 46981057830,
+    "exactHeadFrozenSpecResult": "SUCCESS for the same exact PR #54 head.",
+    "integratedQualificationRun": 46971570966,
+    "postMergeStagingRun": 46973219445,
+    "taskRegistryVersion": "0.2.77",
     "taskCounts": {
       "total": 101,
-      "complete": 91,
-      "inProgress": 10,
+      "complete": 92,
+      "inProgress": 9,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Resolve exact-head Actions triggering, qualify PR #50 current head, integrate only on pass, verify integrated provenance and guarded staging migration 0078 plus health-only smoke. Keep PR #51 separate; continue remote-auth engineering without relaxing local guards."
+    "nextDevelopmentTask": "Implement AUTH-G-01 protected non-local owner/manager session resolution behind a disabled-by-default path; preserve local-only synthetic endpoints and the health-only staging boundary."
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "de54f3770b01c81c8263bea7e23e95a64151e2c1",
-    "integratedDevelopSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "pullRequest": 49,
-    "baseSha": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
+    "sourceCommit": "6ee97f0c387e47d1917a051db0034ed1a885e2f2",
+    "integratedDevelopSha": "75bdeeecb52c3650a774bf5a107c547401fef5c6",
+    "pullRequest": 54,
+    "baseSha": "bed393b3346aa5afa9226fd3c206c725457c4eaf",
     "exactHeadEngineeringRuns": [
-      46926788145,
-      46928169398
+      46981058019
     ],
     "exactHeadFrozenSpecRuns": [
-      46926788270,
-      46928167496
+      46981057830
     ],
-    "integratedQualificationWorkflowRun": 46929285113,
-    "candidateTree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
-    "mergeTree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
-    "engineering": "PR #49 exact head passed: 223 unit tests and 88 browser tests (311 total). Integrated run 46929285113 passed static/unit 223/223, core 54/54, privacy/settings 7/7, restaurant-day/website 26/27; aggregate 310/311 and failed.",
-    "staging": "Integrated staging deployment was skipped because aggregate qualification failed. No fresh migration read-back or smoke is claimed.",
-    "recovery": "Synthetic recovery passed through 78 migrations, 8 R2 objects and 13 hashed files in 30.182 seconds; production RPO/RTO not measured.",
-    "migrations": "Integrated develop 0001–0078. Staging last confirmed through 0077; migration 0078 not confirmed on staging.",
+    "candidateTree": "a88a2e36f481b1b6d80c5482540d52e7094944c2",
+    "mergeTree": "a88a2e36f481b1b6d80c5482540d52e7094944c2",
+    "engineering": "All jobs passed: candidate guard, static/unit, core browser, privacy/settings browser, restaurant-day/website browser, and aggregate quality. Test-count details were not re-extracted for this documentation/test-only candidate.",
+    "frozenSpec": "verify-baseline passed on the exact PR #54 head.",
+    "review": "Codex review completed on the exact head with no findings; GitHub merge succeeded through the normal protected merge API.",
+    "staging": "PR #54 changes are test/documentation only; no deployment was run for this PR. The application runtime remains the exact-qualified PR #53 tree and the health-only staging smoke passed in guarded run 46973219445.",
+    "recovery": "PR #53 exact engineering run 46971570966: 78 synthetic migrations, 8 R2 objects, 13 hashed files, 35.733 seconds; production RPO/RTO unmeasured.",
+    "migrations": "Integrated source inventory 0001-0078; guarded staging run 46973219445 reported no migrations pending after 0078.",
     "production": "untouched"
   },
-  "activeCandidateEvidence": {
-    "pullRequest": 50,
-    "branch": "fix/service-day-e2e-initialization",
-    "baseBranch": "develop",
-    "baseSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "sourceChangeCommit": "e104dd3a4c71c3f42a30aa36108f8b2218f81e96",
-    "sourceChangeTree": "a97e36cbcf3ed99ad85b4268f1586f0fdd299007",
-    "latestHead": "Last observed before this report refresh: 394b2107f53856ed0731849c41d63c4a1b07c4b1, with no exact checks. This report advances the PR branch; fetch live PR #50 metadata for the exact current SHA.",
-    "localEngineering": "Focused service-days Playwright passed 1/1; targeted ESLint and git diff --check passed.",
-    "engineeringRun": null,
-    "engineeringResult": "No exact workflow for the current report-refresh head. Prior exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed run 46940898697 (311/311).",
-    "frozenSpecRun": null,
-    "frozenSpecResult": "No exact frozen-spec run for the current report-refresh head. Prior exact head passed 46940898553.",
-    "integratedFailureRun": 46929285113,
-    "integratedFailureResult": "310/311 aggregate; restaurant-day/website 26/27; staging deployment skipped.",
-    "recovery": "78 synthetic migrations, 8 R2 objects, 13 hashed files, 30.182 seconds; production RPO/RTO not measured.",
-    "sourcePRs": [
-      50
-    ],
-    "sourcePRState": "PR #50 is open and current head has no exact checks. PR #51 is a separate test-only local-auth guard candidate, focused unit 5/5, remote checks absent. Changes from PRs #46–#48 were consolidated through PR #49; their original heads are not separate integrated qualification boundaries."
-  },
-  "parallelCandidateEvidence": {
-    "pullRequest": 51,
-    "branch": "test/remote-development-auth-guard",
-    "baseBranch": "develop",
-    "baseSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
-    "head": "b150b4e6afde6b1fc1b6ee0df574aa5615903052",
-    "tree": "12b5db523a8e3fc37fac28a9045f2cf721a4d04a",
-    "change": "Unit regression keeps /api/v1/auth/dev/accounts and /dev/session unavailable from staging host and production environment; no runtime code change.",
-    "localVerification": "npm test -- tests/unit/auth.test.ts passed 5/5; targeted ESLint and git diff --check passed.",
-    "engineeringRun": null,
-    "frozenSpecRun": null,
-    "state": "Open, exact remote workflows/checks absent."
-  },
+  "activeCandidateEvidence": null,
+  "parallelCandidateEvidence": null,
   "ownerDecisionAddendum": "docs/implementation/decisions/DEC-007-v0.19-owner-confirmation.md",
   "previousQualifiedIntegrationEvidence": {
     "sourceCommit": "5e26ae97105ab140336f2c40271e68c4a0f301fe",
@@ -4370,5 +4327,16 @@
         "runnerMinutesApprox": 26.18
       }
     }
+  },
+  "recentQualifiedIntegrationEvidence": {
+    "sourceCommit": "95c57250d924ce661e0e2dcc47ddaf472a9d57e9",
+    "integratedDevelopSha": "bed393b3346aa5afa9226fd3c206c725457c4eaf",
+    "pullRequest": 53,
+    "exactHeadEngineeringRun": 46971570966,
+    "exactHeadFrozenSpecRun": 46971570959,
+    "postMergeStagingRun": 46973219445,
+    "tree": "72b7c6e6972d9db6418e85008f4d4b95cc06be0b",
+    "engineering": "227 unit tests and 88 browser scenarios passed; aggregate quality passed; one transient core socket error passed on retry.",
+    "staging": "Exact tree provenance and guarded staging Preview deployment/smoke passed. /healthz returned HTTP 200 and application routes remained HTTP 404; no migrations pending after 0078. Production untouched."
   }
 }
