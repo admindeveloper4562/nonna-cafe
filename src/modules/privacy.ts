@@ -204,11 +204,20 @@ privacyApi.post("/admin/privacy/employees/:id/minimize", async (context) => {
           AND EXISTS (SELECT 1 FROM employee_records WHERE id = ? AND user_id = users.id
             AND revision = ? AND full_name = 'Former employee')`)
         .bind(now, employee.userId, employee.userRevision, employeeRecordId, employee.employeeRevision + 1),
+      db.prepare(`UPDATE account_auth_credentials SET password_salt = NULL, password_hash = NULL, password_iterations = NULL,
+        verified_email_hash = NULL, email_verified_at = NULL, failed_attempts = 0, locked_until = NULL,
+        revision = revision + 1, updated_at = ? WHERE user_id = ?`)
+        .bind(now, employee.userId),
       db.prepare(`UPDATE employee_auth_credentials SET activated_at = NULL, pin_salt = NULL, pin_hash = NULL,
         pin_iterations = NULL, failed_attempts = 0, locked_until = NULL, credential_revision = credential_revision + 1,
         last_operation_id = ?, reset_by = ?, updated_at = ? WHERE employee_record_id = ?`)
         .bind(id, actor.user.id, now, employeeRecordId),
       db.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(now, employee.userId),
+      db.prepare(`UPDATE auth_email_tokens SET token_hash = lower(hex(randomblob(32))), email_hash = lower(hex(randomblob(32))),
+        revoked_at = COALESCE(revoked_at, ?),
+        delivery_status = CASE WHEN delivery_status = 'pending' THEN 'failed' ELSE delivery_status END
+        WHERE user_id = ? OR employee_record_id = ?`)
+        .bind(now, employee.userId, employeeRecordId),
       db.prepare(`INSERT INTO employee_retention_dispositions
         (id, employee_record_id, photo_id, disposition_type, reason_code, eligibility_at, status,
          requested_by, requested_at, disposed_by, disposed_at, is_synthetic)
@@ -219,7 +228,9 @@ privacyApi.post("/admin/privacy/employees/:id/minimize", async (context) => {
         "SELECT 1 FROM employee_retention_dispositions WHERE id = ? AND disposition_type = 'staff_metadata' AND status = 'disposed'", [id]),
     ]);
     if (result[0]?.meta.changes !== 1 || (employee.userId && result[1]?.meta.changes !== 1)
-      || result[4]?.meta.changes !== 1 || result[5]?.meta.changes !== 1) {
+      || (employee.hasAccountAuthCredentials && result[2]?.meta.changes !== 1)
+      || (employee.hasAuthEmailTokens && (result[5]?.meta.changes ?? 0) < 1)
+      || result[6]?.meta.changes !== 1 || result[7]?.meta.changes !== 1) {
       return apiFailure(context, "CONFLICT", "The employee or retention eligibility changed. Refresh before trying again.", 409);
     }
   } catch { return apiFailure(context, "CONFLICT", "Metadata minimization could not be completed safely.", 409); }
@@ -661,7 +672,7 @@ type EmployeePhotoRetentionRow = {
 type EmployeeMetadataRetentionRow = {
   employeeRecordId: string; employeeId: string; userId: string | null; employeeRevision: number; userRevision: number | null;
   terminatedAt: string; eligibleAt?: string | null; activeLegalHold: number; activeException: number;
-  dispositionId: string | null;
+  dispositionId?: string | null; hasAccountAuthCredentials?: number; hasAuthEmailTokens?: number;
 };
 
 async function loadEmployeeRetention(context: RequestContext) {
@@ -773,6 +784,8 @@ async function loadStaffMetadataDisposition(db: D1Database, employeeRecordId: st
   const now = new Date().toISOString();
   const row = await db.prepare(`SELECT employee.id AS employeeRecordId, employee.employee_id AS employeeId,
       employee.user_id AS userId, employee.revision AS employeeRevision, user.revision AS userRevision,
+      EXISTS (SELECT 1 FROM account_auth_credentials credential WHERE credential.user_id = employee.user_id) AS hasAccountAuthCredentials,
+      EXISTS (SELECT 1 FROM auth_email_tokens token WHERE token.user_id = employee.user_id OR token.employee_record_id = employee.id) AS hasAuthEmailTokens,
       COALESCE((SELECT event.occurred_at FROM audit_events event WHERE event.entity_type = 'employee_record'
         AND event.entity_id = employee.id AND event.action = 'employee.employment.status.changed'
         AND json_extract(event.details_json, '$.employmentStatus') = 'resigned'

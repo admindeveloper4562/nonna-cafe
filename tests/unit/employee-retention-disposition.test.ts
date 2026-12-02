@@ -81,6 +81,7 @@ function setup() {
   sqlite.prepare(`INSERT INTO privacy_data_inventory VALUES
     ('staff', 'staff', 'users', 'Synthetic staff data', 1, 'employee_owner_manager', 'approved_policy_required')`).run();
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0058_employee_profile_photos.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0067_auth_email_recovery.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0070_employee_retention_dispositions.sql"), "utf8"));
 
   const now = new Date().toISOString();
@@ -89,21 +90,24 @@ function setup() {
   sqlite.prepare(`INSERT INTO users VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
     .run("manager", "manager@example.invalid", "Synthetic manager", "manager", now, now);
   for (const [id, token, csrf] of [["owner", ownerToken, ownerCsrf], ["manager", managerToken, managerCsrf]]) {
-    sqlite.prepare(`INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'development')`).run(
+    sqlite.prepare(`INSERT INTO sessions
+      (id, user_id, token_hash, csrf_token, issued_at, expires_at, last_seen_at, revoked_at, auth_method)
+      VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'development')`).run(
       `session-${id}`, id, createHash("sha256").update(token).digest("hex"), csrf,
       now, new Date(Date.now() + duration).toISOString(), now,
     );
     sqlite.prepare("INSERT INTO role_permissions VALUES (?, '*')").run(id === "owner" ? "owner" : "manager");
   }
 
-  function employee(id: string, userId: string, employmentStatus: "active" | "resigned", updatedAt: string) {
-    sqlite.prepare(`INSERT INTO users VALUES (?, ?, ?, 'staff', 'active', 'development', NULL, 1, ?, ?)`)
-      .run(userId, `${userId}@example.invalid`, "Synthetic employee", now, now);
+  function employee(id: string, userId: string, employmentStatus: "active" | "resigned", updatedAt: string,
+    role: "staff" | "manager" = "staff", classification: "R" | "M" = role === "manager" ? "M" : "R") {
+    sqlite.prepare(`INSERT INTO users VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
+      .run(userId, `${userId}@example.invalid`, "Synthetic employee", role, now, now);
     sqlite.prepare(`INSERT INTO employee_records
       (id, user_id, employee_id, classification, full_name, nickname, email, phone, position,
        internal_notes, employment_status, revision, created_at, updated_at)
-      VALUES (?, ?, ?, 'R', 'Synthetic employee', 'Synthetic', ?, '000-0000', 'Reception', 'synthetic notes', ?, 1, ?, ?)`)
-      .run(id, userId, `R${id.slice(-3)}`, `${userId}@example.invalid`, employmentStatus, updatedAt, updatedAt);
+      VALUES (?, ?, ?, ?, 'Synthetic employee', 'Synthetic', ?, '000-0000', 'Reception', 'synthetic notes', ?, 1, ?, ?)`)
+      .run(id, userId, `${classification}001`, classification, `${userId}@example.invalid`, employmentStatus, updatedAt, updatedAt);
     sqlite.prepare(`INSERT INTO employee_auth_credentials
       (employee_record_id, activated_at, pin_salt, pin_hash, pin_iterations, failed_attempts,
        locked_until, credential_revision, last_operation_id, updated_at)
@@ -115,7 +119,29 @@ function setup() {
   employee("employee-photo", "photo-staff", "active", activeUpdatedAt);
   employee("employee-held-photo", "held-staff", "active", activeUpdatedAt);
   employee("employee-former-photo", "former-photo-staff", "resigned", new Date(Date.now() - 91 * duration).toISOString());
-  employee("employee-former-metadata", "former-metadata-staff", "resigned", new Date(Date.now() - 366 * duration).toISOString());
+  employee("employee-former-metadata", "former-metadata-staff", "active", new Date(Date.now() - 366 * duration).toISOString(), "manager", "M");
+  const formerManagerEmail = "former-metadata-staff@example.invalid";
+  const formerManagerEmailHash = createHash("sha256").update(formerManagerEmail).digest("hex");
+  sqlite.prepare(`INSERT INTO account_auth_credentials
+    (user_id, password_salt, password_hash, password_iterations, verified_email_hash, email_verified_at,
+     failed_attempts, locked_until, revision, updated_at)
+    VALUES ('former-metadata-staff', ?, ?, 210000, ?, ?, 4, ?, 1, ?)`)
+    .run("f".repeat(32), "a".repeat(64), formerManagerEmailHash, now, new Date(Date.now() + duration).toISOString(), now);
+  const formerRecoveryToken = "d".repeat(64);
+  const priorVerificationToken = "e".repeat(64);
+  const expiresAt = new Date(Date.now() + duration).toISOString();
+  for (const [id, rawToken, purpose, consumedAt] of [
+    ["auth-token-recovery", formerRecoveryToken, "manager_pin_recovery", null],
+    ["auth-token-verification", priorVerificationToken, "manager_email_verification", now],
+  ] as const) {
+    sqlite.prepare(`INSERT INTO auth_email_tokens
+      (id, user_id, employee_record_id, purpose, token_hash, email_hash, user_revision, employee_revision,
+       request_id, created_at, expires_at, consumed_at, delivery_status, is_synthetic)
+      VALUES (?, 'former-metadata-staff', 'employee-former-metadata', ?, ?, ?, 1, 1, ?, ?, ?, ?, 'delivered', 1)`)
+      .run(id, purpose, createHash("sha256").update(rawToken).digest("hex"), formerManagerEmailHash,
+        `request-${id}`, now, expiresAt, consumedAt);
+  }
+  sqlite.prepare("UPDATE employee_records SET employment_status='resigned' WHERE id='employee-former-metadata'").run();
 
   const photo = (id: string, employeeId: string, replacedDaysAgo: number | null) => {
     const uploadedAt = new Date(Date.now() - 120 * duration).toISOString();
@@ -164,7 +190,7 @@ function setup() {
         "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body),
     }, env as never,
   );
-  return { sqlite, call, deletedObjects };
+  return { sqlite, call, deletedObjects, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash };
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
@@ -269,7 +295,7 @@ it("prevents a new hold or exception from racing a photo already in two-phase di
 });
 
 it("requires owner approval before 365-day synthetic staff metadata minimization", async () => {
-  const { sqlite, call } = setup();
+  const { sqlite, call, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash } = setup();
   const terminatedAt = sqlite.prepare("SELECT occurred_at AS at FROM audit_events WHERE id='former-metadata-termination'").get()!.at as string;
   const expectedEligibilityAt = new Date(Date.parse(terminatedAt) + 365 * duration).toISOString();
   const holdAt = new Date().toISOString();
@@ -282,7 +308,9 @@ it("requires owner approval before 365-day synthetic staff metadata minimization
   expect(sqlite.prepare("SELECT full_name FROM employee_records WHERE id='employee-former-metadata'").get()).toMatchObject({ full_name: "Synthetic employee" });
   sqlite.prepare("UPDATE privacy_legal_holds SET active=0, lifted_by='owner', lifted_at=? WHERE id='hold-metadata'").run(new Date().toISOString());
 
-  sqlite.prepare(`INSERT INTO sessions VALUES ('session-former-metadata', 'former-metadata-staff', ?, ?, ?, ?, ?, NULL, 'employee_pin')`)
+  sqlite.prepare(`INSERT INTO sessions
+    (id, user_id, token_hash, csrf_token, issued_at, expires_at, last_seen_at, revoked_at, auth_method)
+    VALUES ('session-former-metadata', 'former-metadata-staff', ?, ?, ?, ?, ?, NULL, 'employee_pin')`)
     .run(createHash("sha256").update("former-employee-pin-session").digest("hex"), "former-staff-csrf",
       new Date(Date.now() - 1000).toISOString(), new Date(Date.now() + duration).toISOString(), new Date().toISOString());
 
@@ -296,6 +324,24 @@ it("requires owner approval before 365-day synthetic staff metadata minimization
     .toMatchObject({ status: "disabled", email: "former+former-metadata-staff@invalid.nonna.local", provider_subject: null });
   expect(sqlite.prepare("SELECT activated_at, pin_hash, pin_salt FROM employee_auth_credentials WHERE employee_record_id='employee-former-metadata'").get())
     .toMatchObject({ activated_at: null, pin_hash: null, pin_salt: null });
+  expect(sqlite.prepare(`SELECT password_salt, password_hash, password_iterations, verified_email_hash,
+      email_verified_at, failed_attempts, locked_until FROM account_auth_credentials WHERE user_id='former-metadata-staff'`).get())
+    .toMatchObject({ password_salt: null, password_hash: null, password_iterations: null,
+      verified_email_hash: null, email_verified_at: null, failed_attempts: 0, locked_until: null });
+  const originalEmailHash = sqlite.prepare("SELECT COUNT(*) AS count FROM auth_email_tokens WHERE email_hash=?").get(formerManagerEmailHash) as { count: number };
+  const oldRecoveryHash = createHash("sha256").update(formerRecoveryToken).digest("hex");
+  const oldVerificationHash = createHash("sha256").update(priorVerificationToken).digest("hex");
+  const originalTokenHashes = sqlite.prepare("SELECT COUNT(*) AS count FROM auth_email_tokens WHERE token_hash IN (?, ?)")
+    .get(oldRecoveryHash, oldVerificationHash) as { count: number };
+  expect(originalEmailHash.count).toBe(0);
+  expect(originalTokenHashes.count).toBe(0);
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM auth_email_tokens WHERE user_id='former-metadata-staff' AND revoked_at IS NULL").get())
+    .toMatchObject({ count: 0 });
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM auth_email_tokens WHERE user_id='former-metadata-staff'").get())
+    .toMatchObject({ count: 2 });
+  const oldRecovery = await call(ownerToken, ownerCsrf, "/auth/dev/manager/pin-recovery/complete",
+    { token: formerRecoveryToken, pin: "123456", pinConfirmation: "123456" });
+  expect(oldRecovery.status).toBe(410);
   expect(sqlite.prepare("SELECT revoked_at FROM sessions WHERE id='session-former-metadata'").get())
     .toMatchObject({ revoked_at: expect.any(String) });
   expect(sqlite.prepare("SELECT action FROM audit_events WHERE action='employee.staff-metadata.minimized'").get()).toBeTruthy();

@@ -92,6 +92,13 @@ WHEN NEW.is_synthetic <> 1
         AND employee.user_id IS NOT NULL AND user.auth_provider = 'development' AND user.role <> 'owner'
         AND user.status = 'disabled' AND user.display_name = 'Former employee'
         AND user.email = 'former+' || user.id || '@invalid.nonna.local' AND user.provider_subject IS NULL
+        AND NOT EXISTS (SELECT 1 FROM account_auth_credentials credential WHERE credential.user_id = employee.user_id
+          AND (credential.password_salt IS NOT NULL OR credential.password_hash IS NOT NULL
+            OR credential.password_iterations IS NOT NULL OR credential.verified_email_hash IS NOT NULL
+            OR credential.email_verified_at IS NOT NULL))
+        AND NOT EXISTS (SELECT 1 FROM auth_email_tokens token
+          WHERE (token.user_id = employee.user_id OR token.employee_record_id = employee.id) AND token.revoked_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM sessions session WHERE session.user_id = employee.user_id AND session.revoked_at IS NULL)
         AND NOT EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
           AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = 1)
         AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
