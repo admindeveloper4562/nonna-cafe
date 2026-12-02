@@ -44,7 +44,7 @@ function setup() {
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE TABLE employee_auth_credentials (
-      employee_record_id TEXT PRIMARY KEY, activated_at TEXT, pin_salt TEXT, pin_hash TEXT, pin_iterations INTEGER,
+      employee_record_id TEXT PRIMARY KEY, setup_expires_at TEXT, activated_at TEXT, pin_salt TEXT, pin_hash TEXT, pin_iterations INTEGER,
       failed_attempts INTEGER NOT NULL, locked_until TEXT, credential_revision INTEGER NOT NULL,
       last_operation_id TEXT NOT NULL, reset_by TEXT, updated_at TEXT NOT NULL
     );
@@ -76,6 +76,9 @@ function setup() {
       expires_at TEXT, active INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
       approved_by TEXT, created_at TEXT NOT NULL,
       is_synthetic INTEGER NOT NULL
+    );
+    CREATE TABLE payment_evidence_legal_holds (
+      evidence_id TEXT NOT NULL, active INTEGER NOT NULL, is_synthetic INTEGER NOT NULL
     );
   `);
   sqlite.prepare(`INSERT INTO privacy_data_inventory VALUES
@@ -183,15 +186,22 @@ function setup() {
     },
   } as unknown as D1Database;
   const deletedObjects: string[] = [];
+  const photoReadAttempts: string[] = [];
   const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db,
-    PRIVATE_MEDIA: { delete: async (key: string) => { deletedObjects.push(key); } } };
+    PRIVATE_MEDIA: {
+      delete: async (key: string) => { deletedObjects.push(key); },
+      get: async (key: string) => { photoReadAttempts.push(key); return null; },
+    } };
   const call = (token: string, csrf: string, path: string, body: unknown) => worker.request(
     `http://localhost/api/v1${path}`, {
       method: "POST", headers: { Cookie: `nonna_session=${token}`, Origin: "http://localhost",
         "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body),
     }, env as never,
   );
-  return { sqlite, call, deletedObjects, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash };
+  const read = (token: string, path: string) => worker.request(`http://localhost/api/v1${path}`, {
+    method: "GET", headers: { Cookie: `nonna_session=${token}` },
+  }, env as never);
+  return { sqlite, call, read, deletedObjects, photoReadAttempts, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash };
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
@@ -255,7 +265,7 @@ it("returns source-backed synthetic photo and metadata eligibility without activ
 });
 
 it("blocks photo disposition under a legal hold and uses termination age for former photos", async () => {
-  const { sqlite, call, deletedObjects } = setup();
+  const { sqlite, call, read, deletedObjects, photoReadAttempts } = setup();
   const holdAt = new Date().toISOString();
   sqlite.prepare(`INSERT INTO privacy_legal_holds VALUES ('hold-photo', 'staff', 'employee-held-photo', 'legal_review', 1, 1, 'owner', ?, NULL, NULL, 1)`).run(holdAt);
   const heldReplacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='photo-held'").get()!.at as string;
@@ -273,6 +283,13 @@ it("blocks photo disposition under a legal hold and uses termination age for for
   expect(former.status, await former.clone().text()).toBe(200);
   expect(await former.json()).toMatchObject({ id: "photo-former", status: "disposed" });
   expect(deletedObjects).toContain("private/employee-media/v1/photo-former/photo.png");
+  const employees = await read(ownerToken, "/admin/employees");
+  expect(employees.status, await employees.clone().text()).toBe(200);
+  const employeeRows = await employees.json() as { employees: Array<{ id: string; profilePhotoUploadedAt: string | null }> };
+  expect(employeeRows.employees.find((employee) => employee.id === "employee-former-photo")?.profilePhotoUploadedAt).toBeNull();
+  const disposedPhoto = await read(ownerToken, "/admin/employees/employee-former-photo/photo");
+  expect(disposedPhoto.status).toBe(404);
+  expect(photoReadAttempts).toEqual([]);
 });
 
 it("recreates the staff-metadata guard after the auth-token table rebuild", () => {

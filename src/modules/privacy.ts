@@ -1149,7 +1149,17 @@ async function reconcilePaymentEvidenceDispositions(context: RequestContext, act
       ]);
       if (result[0]?.meta.changes !== 1) { blocked = true; break; }
     } else {
-      try { await privateMedia.delete(row.objectKey); }
+      try {
+        const restoredObject = await privateMedia.head(row.objectKey);
+        if (restoredObject) await privateMedia.delete(row.objectKey);
+        const auditId = `privacy-payment-evidence-reconciled-${await hashTarget("payment_evidence", `${entry.targetHash}:${entry.authorizedAt}`)}`;
+        await db.prepare(`INSERT OR IGNORE INTO audit_events
+          (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+          SELECT ?, ?, 'privacy.payment_evidence.restore-reconciled', 'payment_evidence', ?, ?, ?, json_object('authorizedAt', ?, 'restoredObjectPresent', ?)
+          WHERE EXISTS (SELECT 1 FROM bill_payment_evidence WHERE id = ? AND disposition_status = 'disposed' AND is_synthetic = 1)`)
+          .bind(auditId, actor.user.id, entry.targetHash, context.get("requestId"), new Date().toISOString(),
+            entry.authorizedAt, Number(Boolean(restoredObject)), row.id).run();
+      }
       catch { blocked = true; break; }
     }
     applied += 1;

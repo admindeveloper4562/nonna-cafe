@@ -112,7 +112,10 @@ function testDatabase(options: { paymentStatus?: "pending" | "verified"; evidenc
   } as unknown as D1Database;
   const deletedObjects: string[] = [];
   const privateObjects = new Set(objectKeys);
-  const privateMedia = { delete: async (key: string) => { deletedObjects.push(key); privateObjects.delete(key); } };
+  const privateMedia = {
+    async head(key: string) { return privateObjects.has(key) ? { key } : null; },
+    async delete(key: string) { deletedObjects.push(key); privateObjects.delete(key); },
+  };
   const ledgerObjects = new Map<string, string>();
   const media = {
     async put(key: string, value: string | ArrayBuffer | ArrayBufferView) {
@@ -357,4 +360,51 @@ it("advances owner restore reconciliation across a ledger larger than one bounde
   expect((sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_evidence WHERE disposition_status='disposed'").get() as { count: number }).count).toBe(101);
   expect(deletedObjects).toHaveLength(101);
   expect(privateObjects.size).toBe(0);
+});
+
+it("audits restored objects when the owner disposition already exists in the restored database", async () => {
+  const { db, sqlite, tokens, media, privateMedia, privateObjects, deletedObjects, ledgerObjects } = testDatabase();
+  sqlite.exec("DROP TRIGGER bill_payment_evidence_update_guard");
+  const authorizedAt = new Date(Date.now() - 360 * 24 * 60 * 60 * 1000).toISOString();
+  sqlite.prepare(`UPDATE bill_payment_evidence SET disposition_status='disposed', disposition_requested_by='owner-1',
+    disposition_requested_at=?, disposed_by='owner-1', disposed_at=?, revision=5 WHERE id=?`)
+    .run(authorizedAt, authorizedAt, evidenceId);
+  sqlite.prepare(`INSERT INTO audit_events
+    (id,actor_id,action,entity_type,entity_id,request_id,occurred_at,details_json)
+    VALUES ('original-disposition','owner-1','billing.payment_evidence.disposed','payment_evidence',?,'original',?,'{}')`)
+    .run(evidenceId, authorizedAt);
+  const targetHash = createHash("sha256").update(`payment_evidence:${evidenceId}`).digest("hex");
+  ledgerObjects.set(`private/privacy-dispositions/v1/payment-evidence/${targetHash}.json`, JSON.stringify({
+    version: 1, recordType: "payment_evidence", targetHash, authorizedAt, isSynthetic: true,
+  }));
+  const objectKey = `private/payment-evidence/v1/${evidenceId}/immutable.png`;
+  privateObjects.add(objectKey);
+  const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db, MEDIA: media, PRIVATE_MEDIA: privateMedia };
+  const call = () => worker.request("http://localhost/api/v1/admin/privacy/reconcile-restored", {
+    method: "POST",
+    headers: { Cookie: `nonna_session=${tokens.owner}`, Origin: "http://localhost", "Content-Type": "application/json", "X-CSRF-Token": "csrf-owner" },
+    body: JSON.stringify({}),
+  }, env as never);
+
+  const reconciled = await call();
+  expect(reconciled.status, await reconciled.clone().text()).toBe(200);
+  expect(await reconciled.json()).toMatchObject({ complete: true, paymentEvidence: { applied: 1, remaining: 0, complete: true } });
+  expect(privateObjects.has(objectKey)).toBe(false);
+  expect(deletedObjects).toEqual([objectKey]);
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='privacy.payment_evidence.restore-reconciled'").get())
+    .toMatchObject({ count: 1 });
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='billing.payment_evidence.disposed'").get())
+    .toMatchObject({ count: 1 });
+  const restoreAudit = sqlite.prepare(`SELECT entity_id AS entityId, details_json AS details
+    FROM audit_events WHERE action='privacy.payment_evidence.restore-reconciled'`).get() as { entityId: string; details: string };
+  expect(restoreAudit.entityId).toBe(targetHash);
+  expect(JSON.parse(restoreAudit.details)).toEqual({ authorizedAt, restoredObjectPresent: 1 });
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_evidence WHERE id=? AND disposition_status='disposed'").get(evidenceId))
+    .toMatchObject({ count: 1 });
+
+  const replay = await call();
+  expect(replay.status, await replay.clone().text()).toBe(200);
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='privacy.payment_evidence.restore-reconciled'").get())
+    .toMatchObject({ count: 1 });
+  expect(deletedObjects).toEqual([objectKey]);
 });
