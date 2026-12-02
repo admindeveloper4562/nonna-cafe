@@ -83,7 +83,7 @@ systemNotificationApi.post("/admin/system-health/incidents", async (context) => 
   const now = new Date().toISOString();
   try {
     const result = await createVerifiedSystemIncident(access.db, access.actor.user,
-      { ...input.data, isSynthetic: context.env.APP_ENV !== "production", now });
+      { ...input.data, isSynthetic: context.env.APP_ENV !== "production", requestId: context.get("requestId"), now });
     context.header("Cache-Control", "no-store");
     return context.json(SystemNotificationIncidentResultSchema.parse(result), 201);
   } catch {
@@ -189,6 +189,7 @@ export async function createVerifiedSystemIncident(db: D1Database, actor: { id: 
   classification: "backup_failure" | "recovery_failure" | "critical_operational";
   evidenceReference: string;
   isSynthetic: boolean;
+  requestId: string;
   now?: string;
 }) {
   const now = input.now ?? new Date().toISOString();
@@ -198,8 +199,9 @@ export async function createVerifiedSystemIncident(db: D1Database, actor: { id: 
       VALUES (?, ?, ?, ?, ?, ?)`).bind(id, input.classification, input.evidenceReference, actor.id, now, Number(input.isSynthetic)),
     db.prepare(`INSERT INTO audit_events
       (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-      VALUES (?, ?, 'system.incident.verified', 'system_incident', ?, NULL, ?, ?)`)
-      .bind(crypto.randomUUID(), actor.id, id, now, JSON.stringify({ classification: input.classification, evidenceReference: input.evidenceReference })),
+      VALUES (?, ?, 'system.incident.verified', 'system_incident', ?, ?, ?, ?)`)
+      .bind(crypto.randomUUID(), actor.id, id, input.requestId, now,
+        JSON.stringify({ classification: input.classification, evidenceReference: input.evidenceReference })),
   ]);
   return { id, reference: `INC-${id.replaceAll("-", "").slice(0, 8).toUpperCase()}`, verifiedAt: now };
 }

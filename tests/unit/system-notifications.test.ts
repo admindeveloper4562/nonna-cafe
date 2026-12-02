@@ -27,7 +27,7 @@ function database(seedBeforeMigration = false) {
     );
     CREATE TABLE audit_events(
       id TEXT PRIMARY KEY, actor_id TEXT, action TEXT NOT NULL, entity_type TEXT NOT NULL,
-      entity_id TEXT NOT NULL, request_id TEXT, occurred_at TEXT NOT NULL, details_json TEXT NOT NULL
+      entity_id TEXT NOT NULL, request_id TEXT NOT NULL, occurred_at TEXT NOT NULL, details_json TEXT NOT NULL
     );
   `);
   const insertPrivacy = () => sqlite.prepare("INSERT INTO privacy_requests VALUES (?, 'access', 'reservation', 'pending', 'open', 1, 1, ?, ?)")
@@ -81,12 +81,15 @@ describe("system notification records", () => {
   it("records only owner or manager verified critical incidents with durable deduplicated notices", async () => {
     const { db, sqlite } = database();
     const result = await createVerifiedSystemIncident(db, { id: "owner-1" }, {
-      classification: "recovery_failure", evidenceReference: "gh-run:46837780107", isSynthetic: true,
+      classification: "recovery_failure", evidenceReference: "incident:synthetic-recovery-failure-001", isSynthetic: true,
+      requestId: "request-incident-0001",
       now: "2026-12-02T10:12:00.000Z",
     });
     expect(sqlite.prepare("SELECT classification, reference, cms_path, is_synthetic FROM system_notification_outbox WHERE incident_type='recovery_failure'").get())
       .toMatchObject({ classification: "critical_system_incident", reference: result.reference,
         cms_path: `/admin/system-health?section=system-health&incident=${result.id}`, is_synthetic: 1 });
+    expect(sqlite.prepare("SELECT action, request_id FROM audit_events WHERE entity_id = ?").get(result.id))
+      .toEqual({ action: "system.incident.verified", request_id: "request-incident-0001" });
     expect(() => sqlite.prepare(`INSERT INTO system_incidents VALUES
       ('incident-2','backup_failure','backup-run:12345678','missing-user','2026-12-02T10:12:00Z',1)`).run()).toThrow();
   });
