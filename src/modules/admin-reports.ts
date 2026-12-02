@@ -52,7 +52,8 @@ adminReportsApi.get("/admin/reports", async (context) => {
     const response = AdminReportSchema.parse({
       reportVersion: "0.1.0", type: query.type,
       period: { from: query.from, to: query.to, timeZone: "Asia/Bangkok", granularity: reportGranularity(query.type) },
-      basis: query.basis, generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type),
+      basis: query.type === "settlement" && query.basis === "both" ? "synthetic" : query.basis,
+      generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type),
       rows: result.rows, truncated: result.truncated,
     });
     if (query.format === "csv") {
@@ -500,8 +501,9 @@ function reportDefinitions(type: AdminReportQuery["type"]): string[] {
     feedback: ["เฉพาะ feedback ที่ผ่าน moderation เป็น reviewed; export นี้มีแต่จำนวนและคะแนนเฉลี่ย ไม่รวมข้อความ."],
     financial: ["เฉพาะ daily-metric revision ที่อนุมัติ; actual ต้อง verified และ synthetic แยกจาก actual." , "ยอดเป็น satang; null คือไม่ทราบ/ไม่มี revision. รายได้ไม่ถูกจัดสรรให้ campaign และไม่ใช่กำไร."],
     settlement: ["ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูลสังเคราะห์เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.",
-      "Tips, refunds, discounts, cancelled/replaced orders และ paper-recovery references แสดงแยก. Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ. ไม่มีแหล่งชำระเงินมัดจำ event ที่ตรวจสอบได้ จึงแสดง null.",
-      "สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok และตัดตามช่วงที่เลือก. วันที่ไม่มี service-day/record จะไม่มีแถว; ค่า 0 ในวันที่มี service-day หมายถึงไม่พบระเบียนชนิดนั้น."],
+      "Tips, refunds, discounts, cancelled/replaced orders และ paper-recovery references แสดงแยก. Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ.",
+      "Applied event deposits are included in settled revenue and shown as a subset. Held or owner-review deposits are not revenue until applied and are grouped by receipt service day.",
+      "Held amounts reflect status when generated; immutable weekly snapshots preserve their as-of value. สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok และตัดตามช่วงที่เลือก. วันที่ไม่มี service-day/record จะไม่มีแถว; ค่า 0 ในวันที่มี service-day หมายถึงไม่พบระเบียนชนิดนั้น."],
     completeness: ["Coverage คือจำนวนวันที่มี approved revision/value; missing means not recorded, not zero." , "Event logs may be incomplete and do not represent unique visitors."],
   };
   return definitions[type];
@@ -529,7 +531,8 @@ function toCsv(report: AdminReport) {
     ["cashChangeSatang", "cash_change_satang"], ["cashSettledSatang", "verified_cash_allocated_satang"],
     ["bankTransferSettledSatang", "verified_bank_transfer_allocated_satang"], ["tipSatang", "verified_tips_satang"],
     ["refundSatang", "refund_satang"], ["refundedTipSatang", "refunded_tip_satang"], ["discountSatang", "discount_satang"],
-    ["depositSettledSatang", "verified_event_deposit_satang_unavailable"], ["verifiedPayments", "verified_payment_count"],
+    ["depositSettledSatang", "event_deposit_credit_applied_subset_of_settled_revenue_satang"],
+    ["depositHeldSatang", "verified_event_deposit_held_unapplied_at_receipt_service_day_satang"], ["verifiedPayments", "verified_payment_count"],
     ["cancelledOrders", "customer_cancelled_orders"], ["replacedOrders", "customer_order_replacements"], ["recoveredPayments", "paper_recovery_reference_count_not_revenue"],
   ];
   const metadata = [

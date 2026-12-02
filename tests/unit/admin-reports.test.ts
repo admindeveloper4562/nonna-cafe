@@ -158,6 +158,31 @@ describe("bounded administration reports", () => {
     expect(queries.some((sql) => sql.includes("private_event_deposit_id IS NULL"))).toBe(true);
   });
 
+  it("labels synthetic-only settlement and describes applied versus held deposits in CSV", async () => {
+    const rows = {
+      serviceDays: [{ day: "2026-11-26" }],
+      settlements: [{ day: "2026-11-26", verifiedPayments: 1, cashReceivedSatang: 0, cashChangeSatang: 0,
+        settledRevenueSatang: 40000, depositSettledSatang: 10000, cashSettledSatang: 30000,
+        bankTransferSettledSatang: 10000, tipSatang: 0 }],
+      deposits: [{ day: "2026-11-26", cashReceivedSatang: 5000, cashChangeSatang: 0, depositHeldSatang: 8000 }],
+    };
+    const { response } = await request("manager", "from=2026-11-26&to=2026-11-26&type=settlement&basis=both", rows);
+    expect(response.status).toBe(200);
+    const report = AdminReportSchema.parse(await response.json());
+    expect(report.basis).toBe("synthetic");
+    expect(report.rows[0]).toMatchObject({ basis: "synthetic", depositSettledSatang: 10000, depositHeldSatang: 8000 });
+    expect(report.definitions.join(" ")).toContain("Applied event deposits are included in settled revenue and shown as a subset");
+    expect(report.definitions.join(" ")).toContain("Held or owner-review deposits are not revenue until applied");
+
+    const { response: csvResponse } = await request("manager",
+      "from=2026-11-26&to=2026-11-26&type=settlement&basis=both&format=csv", rows);
+    const csv = await csvResponse.text();
+    expect(csv).toContain('"Source basis","synthetic"');
+    expect(csv).toContain("event_deposit_credit_applied_subset_of_settled_revenue_satang");
+    expect(csv).toContain("verified_event_deposit_held_unapplied_at_receipt_service_day_satang");
+    expect(csv).not.toContain("verified_event_deposit_satang_unavailable");
+  });
+
   it("excludes actual service-day rows from every synthetic settlement source", async () => {
     const sqlite = new DatabaseSync(":memory:");
     const now = new Date().toISOString();
