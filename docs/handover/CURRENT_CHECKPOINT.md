@@ -1,7 +1,7 @@
 # Current project checkpoint
 
 Document version: 0.2.74
-Updated: 2026-12-02 22:45 ICT
+Updated: 2026-12-02 23:05 ICT
 
 ## Repository
 
@@ -13,7 +13,7 @@ Updated: 2026-12-02 22:45 ICT
 
 ## Active work
 
-- Consolidated branch: `feature/dec02-integrated-qualification`, based on `ae06a5f`. It preserves merge ancestry from PRs #46–#48 and includes the configuration-consumer inventory. PR #46's false-verification reversal, PR #47's zone/QR correction, and PR #48's gap crosswalk remain separate open draft PRs until the consolidated candidate qualifies; they are not described as merged.
+- Consolidated PR #49: https://github.com/admindeveloper4562/nonna-cafe/pull/49, draft on `feature/dec02-integrated-qualification`. Published source checkpoint `a9130effe58fa69a313fb3f2366f4d3bd7ca2be7` is based on `ae06a5f` and preserves merge ancestry from #46–#48. The source PRs remain open drafts and are not described as merged. This checkpoint and route inventory update is being added to the draft before it is marked ready; inspect PR metadata for its latest exact head.
 - Current follow-ups fix guest cancellation audit attribution under a staff-cancellation race, render published `/visit` structured settings, and allow authorized actual-table QR export while retaining synthetic warnings and local-only synthetic exports.
 - New focused browser regressions are written. This workspace has no `node_modules`; they have not run locally. Exact combined qualification is pending. The 43 focused tests previously reported for PR #46 are branch-level evidence, not qualification of this combined tree.
 - The 251-entry / 17-category `FULL_GAP_AUDIT.md` is an ID-level crosswalk. It does not mean 251 gaps have been independently reconciled or closed.
@@ -31,4 +31,4 @@ Publisher confirmation for CLOUD-001; actual business/menu/employee/bank/tax val
 
 ## Next action
 
-Finish the focused regression review, publish the consolidated branch as PR #49, mark it ready only after exact-head contents are coherent, and use the protected remote engineering/frozen-spec checks. Merge only after required checks pass; then verify integrated-tree provenance and the guarded staging boundary. The next dependency-ready task after this candidate is the remaining row-level reconciliation in `FULL_GAP_AUDIT.md` against the exact integrated evidence.
+Finish the final focused review and mark PR #49 ready only after exact-head contents are coherent; use the protected remote engineering/frozen-spec checks. Merge only after required checks pass; then verify integrated-tree provenance and the guarded staging boundary. The next dependency-ready task after this candidate is the remaining row-level reconciliation in `FULL_GAP_AUDIT.md` against the exact integrated evidence.

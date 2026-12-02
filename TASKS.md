@@ -14,13 +14,13 @@ Registry 0.2.74: 101 tasks — 91 complete, 10 in progress, 0 not started (90.1%
 
 In progress: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-003, PRIV-005, RMSQA-001, AUTH-EMAIL-001 and RESEND-001.
 
-`develop` is `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; PRs #1–#45 are merged, including PR #43. PRs #46–#48 are still drafts. Their source histories are preserved in `feature/dec02-integrated-qualification` for one exact combined qualification; the branch is not yet qualified or merged.
+`develop` is `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; PRs #1–#45 are merged, including PR #43. PRs #46–#48 are still drafts. Their source histories are preserved in draft PR #49 on `feature/dec02-integrated-qualification` for one exact combined qualification; it is not yet qualified or merged.
 
 ## Current verification
 
 PR #45 exact source head `8b1f72df5d3de9f40a574aa8792d432b65bad765` and merge `ae06a5fb81652dfa2c83514acb1cd782a386b2a1` share tree `c335d89dd83e7c32a8012f3c70f1ef0ac370def8`. Runs `46889635359` (engineering) and `46889635484` (frozen specifications) passed. PR #45's staging run `46914403652` passed provenance, migration/deploy and health-only smoke steps. No production resource was touched.
 
-The combined candidate adds financial reversal, zone/QR, gap-crosswalk and focused regression work. Current new tests have not run locally because `node_modules` is absent. The full exact-head checks remain pending.
+The combined candidate adds financial reversal, zone/QR, gap-crosswalk and focused regression work. Current new tests have not run locally because `node_modules` is absent. The full exact-head checks remain pending. Source-derived browser and API route families are recorded in `docs/handover/ROUTES_AND_USER_FLOWS.md`; it identifies that a public private-event request API is not present.
 
 ## Open task boundaries
 

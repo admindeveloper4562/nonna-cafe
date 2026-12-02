@@ -14,7 +14,7 @@ Engineering target: 0.19.0 — Engineering Completion and Owner Configuration Re
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
 - `develop`: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; PRs #1–#45 are merged. PR #43 is merged as well; old documentation calling it outstanding is corrected.
 - PR #45 exact candidate tree is preserved in the merge. Engineering run `46889635359` and frozen-spec run `46889635484` passed (220 unit tests, 87 browser tests, 307 total). Staging workflow `46914403652` passed its provenance, migration/deploy and health-only smoke steps.
-- PRs #46, #47 and #48 remain open draft PRs. Their histories are preserved in a consolidated local candidate branch; none is represented as individually merged. Exact combined qualification has not yet run.
+- PRs #46–#48 remain open draft PRs. Their histories are preserved in consolidated PR #49 (`feature/dec02-integrated-qualification`); the source PRs are not represented as individually merged. PR #49 remains draft and exact combined qualification has not run.
 
 ## Registry and implementation state
 
@@ -34,4 +34,4 @@ The prior clean-checkout evidence remains historical and was not repeated. No cl
 
 Actual restaurant and payment/tax configuration, employee enrollment, owner content/media publication, physical iPad/printer acceptance, monitored reply-to, live Resend/LINE delivery, legal/privacy activation, independent security review, provider-native recovery, and explicit production approval remain open. CLOUD-001 still requires publisher-side confirmation of owner-private visibility and published setup/start values. Authenticator-app MFA remains deferred by the owner; email verification is not MFA.
 
-See [CURRENT_CHECKPOINT.md](docs/handover/CURRENT_CHECKPOINT.md) for the active branch, qualification and exact next task. The application remains unreleased; production deployment remains prohibited.
+See [CURRENT_CHECKPOINT.md](docs/handover/CURRENT_CHECKPOINT.md) and [ROUTES_AND_USER_FLOWS.md](docs/handover/ROUTES_AND_USER_FLOWS.md) for the active branch, route boundaries, qualification and exact next task. The application remains unreleased; production deployment remains prohibited.

@@ -1993,7 +1993,8 @@
         "2026-11-29: local integrated candidate 86ab2943094c3bbc28ef2748836178c4e62b76d8 passed npm run check (60 unit, 43 Playwright, build), baseline verification and 34-migration synthetic recovery. Publication/hosted CI and external gates remain separate.",
         "2026-12-01: PR #32 exact candidate engineering run 46737620458 and frozen-spec run 46737619878 passed; develop merge 04033041eb380aa7ab4d7e8e3872ccf35e33dfc7 retained the candidate tree, and staging provenance/health-only run 46740986652 passed. This does not qualify the full application or close independent security, privacy, device, owner or production gates.",
         "2026-12-02: PR #44 has merged to develop at 7a00243765971e681bdffb943987ee32f57371a1. Current PR #43 candidate includes migrations 0062–0074 and the owner iPad, email/provider, finance, operational-notification and privacy slices. Draft guard run 46822379730 on earlier head 4a5a0343ab3c31056fb71768044386ac4b9c5a34 passed its candidate/baseline guard jobs but intentionally skipped application checks and had the expected draft-only quality guard failure; it is not qualification evidence. Exact ready-head engineering and frozen-spec qualification is pending.",
-        "2026-12-02: PR #45 is integrated at ae06a5fb81652dfa2c83514acb1cd782a386b2a1 with tree identity to qualified head 8b1f72df5d3de9f40a574aa8792d432b65bad765; runs 46889635359/46889635484 passed and staging run 46914403652 passed guarded deploy/smoke. PR #43 is merged. The consolidated PR #49 candidate is not yet published or qualified; current browser regressions have not run locally because node_modules is absent."
+        "2026-12-02: PR #45 is integrated at ae06a5fb81652dfa2c83514acb1cd782a386b2a1 with tree identity to qualified head 8b1f72df5d3de9f40a574aa8792d432b65bad765; runs 46889635359/46889635484 passed and staging run 46914403652 passed guarded deploy/smoke. PR #43 is merged. The consolidated PR #49 candidate is not yet published or qualified; current browser regressions have not run locally because node_modules is absent.",
+        "2026-12-02: Consolidated PR #49 is published as draft on feature/dec02-integrated-qualification from integrated base ae06a5f. It preserves PR #46–#48 source history and includes the current audit/visit/QR fixes; exact head qualification remains pending."
       ],
       "targetMilestone": "0.19.0",
       "verification": {
@@ -2999,12 +3000,13 @@
       "evidence": [
         "2026-12-02: Exact PR #40 engineering/frozen runs 46778241920/46778241833 passed with 135 unit tests and 75 Playwright cases across Chromium/Firefox/WebKit; one cleaning-carrier case timed out once and passed on retry. Synthetic recovery passed 61 migrations/8 R2 objects. A focused wait adjustment awaits exact remote checks.",
         "2026-12-02: Candidate adds receipt, settlement/deposit, provider and notification work, plus development-only payment-evidence privacy request/hold coverage in tests/e2e/payment-evidence.spec.ts. The added browser assertions have not run locally; exact PR #43 CI is pending. Broader integrated QA-RMS-01–18 and physical/external acceptance remain distinct.",
-        "2026-12-02: PR #45 contributes 87 browser cases across website, privacy/settings and restaurant-day groups; its exact run passed with 220 unit tests (307 total). This does not certify QA-RMS-01–18 individually. Current consolidated candidate adds a staff-cancellation race, published visit settings and actual-table QR regression; those tests await exact remote CI."
+        "2026-12-02: PR #45 contributes 87 browser cases across website, privacy/settings and restaurant-day groups; its exact run passed with 220 unit tests (307 total). This does not certify QA-RMS-01–18 individually. Current consolidated candidate adds a staff-cancellation race, published visit settings and actual-table QR regression; those tests await exact remote CI.",
+        "2026-12-02: PR #49 draft preserves source commits from PRs #46–#48 and adds focused reservation, published visit and QR export regression cases. No full combined CI or local execution is claimed."
       ],
       "verification": {
         "implementation": "partial",
         "local": "current added regression E2E not run; node_modules absent",
-        "ci": "pending exact consolidated candidate",
+        "ci": "pending exact draft PR #49 ready head",
         "staging": "health-only only; no candidate app exposure",
         "production": "not-qualified"
       },
@@ -3196,7 +3198,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop is ae06a5fb81652dfa2c83514acb1cd782a386b2a1. PR #43 is merged and PR #45 is merged with exact source-tree identity; runs 46889635359/46889635484 passed. PRs #46–#48 remain open drafts. Their history is preserved on feature/dec02-integrated-qualification with the payment-verification reversal, zone/QR correction and sanitized gap crosswalk. Focused fixes for the guest-cancellation audit race, published visit details and actual-table QR export are written; local dependencies are absent, so current tests are pending. The consolidated exact-head engineering and frozen-spec checks have not run. Candidate migration 0078 is not applied remotely. Production is untouched.",
+  "candidateStatus": "Canonical develop is ae06a5fb81652dfa2c83514acb1cd782a386b2a1. PR #43 and #45 are merged; PR #45 exact runs 46889635359/46889635484 passed and its merge tree matches the source head. Draft PR #49 (feature/dec02-integrated-qualification) preserves the histories of open draft PRs #46–#48 and adds reservation-audit race, published-visit and QR-export corrections plus status/route documentation. It is not qualified; inspect the current exact PR head before marking ready. Current added regressions have not run locally because node_modules is absent. Candidate migration 0078 is not remotely applied. Production is untouched.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3385,13 +3387,14 @@
     "remoteBase": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "pullRequest": 45,
     "workingTreeDirty": true,
-    "workingTreeNote": "A consolidated candidate is being prepared on feature/dec02-integrated-qualification; the canonical develop checkpoint itself remains clean at the recorded SHA.",
+    "workingTreeNote": "Canonical develop remains ae06a5f; the current worktree is on draft PR #49 and contains a documentation update awaiting commit/push.",
     "sourceCommit": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "integratedDevelopSha": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "openPullRequests": [
       46,
       47,
-      48
+      48,
+      49
     ]
   },
   "blockers": [
@@ -4076,14 +4079,15 @@
     "sourceFeatureMerge": null,
     "localSourceCheckpoint": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
     "taskCountAfterSemanticUnion": 101,
-    "published": false,
-    "activePullRequest": null,
+    "published": true,
+    "activePullRequest": 49,
     "mergePolicy": "Preserve PR #46–#48 history; qualify one exact ready candidate; never force-push or apply migration 0078 before guarded qualification.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "cloudEnvironmentStatus": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #45 exact runs 46889635359/46889635484 passed and merge tree is identical; staging run 46914403652 passed provenance, migration/deploy and health-only smoke. Current consolidated candidate PR is not yet published or qualified.",
-    "sourceImplementationCommit": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1"
+    "latestQualification": "PR #45 exact runs 46889635359/46889635484 passed; staging 46914403652 passed provenance, migration/deploy and health-only smoke. PR #49 remains draft and unqualified.",
+    "sourceImplementationCommit": "ae06a5fb81652dfa2c83514acb1cd782a386b2a1",
+    "pullRequest": "#49 draft; exact full qualification pending"
   },
   "phase8Evidence": {
     "sourceCommit": "86ab2943094c3bbc28ef2748836178c4e62b76d8",
