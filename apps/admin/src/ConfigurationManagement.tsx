@@ -131,11 +131,12 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
               {key === "billing-settlement-evidence" && <small>อ่านจากวิธีรับชำระที่บันทึกไว้เท่านั้น ไม่ยืนยันรายการเงินจริง การกระทบยอด ภาษี หรือการเก็บหลักฐาน</small>}
               {key === "zones-tables-dining" && <small>สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน</small>}
+              {key === "preparation-delivery-cleaning" && <small>ต้องมีชื่อสถานีอาหารและเครื่องดื่ม พร้อมนโยบายน้ำแข็งและบรรจุภัณฑ์ที่ระบุแล้ว</small>}
               {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
               <small>{value.revision === null
-                ? key === "reservations-events" && (value.status === "configured" || value.status === "verified" || value.status === "approved")
-                  ? "นโยบายย่อยใช้ revision แยกกัน"
+                ? ["reservations-events", "preparation-delivery-cleaning"].includes(key)
+                  ? value.status === "missing" ? "ยังมีข้อมูลที่ต้องกำหนด" : "อ้างอิงหลาย revision"
                   : key === "brand-media-website" && value.status === "configured" ? "อ่านจากหน้าที่เผยแพร่ ไม่ใช่ revision การตั้งค่าเดียว"
                     : "ยังไม่มี revision"
                 : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>

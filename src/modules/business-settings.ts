@@ -494,13 +494,31 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
       verificationTimes.get(profile.id) ?? null,
     );
   }
+  const preparationReadiness: ReadinessCategory[] = [];
   const stations = effective.get("preparation_stations") ?? latest.get("preparation_stations");
   if (stations) {
     const settings = parsePreparationStations(stations.valueJson);
-    categories["preparation-delivery-cleaning"] = readinessCategory(
+    preparationReadiness.push(readinessCategory(
       stations, settings !== null, settings !== null && isPreparationStationsConfigured(settings), verificationTimes.get(stations.id) ?? null,
-    );
-  }
+    ));
+  } else preparationReadiness.push({ status: "missing", revision: null, lastVerifiedAt: null });
+  const serviceProfile = effectiveProfile ?? latest.get("restaurant_profile");
+  if (serviceProfile) {
+    const settings = parseSettings(serviceProfile.valueJson);
+    if (!settings) preparationReadiness.push(readinessCategory(serviceProfile, false, false));
+    else {
+      const [iceValid, packagingValid] = await Promise.all([
+        settings.icePolicy.mode !== "menu_item" || isPublishedOrderableMenuItem(context.env.DB!, settings.icePolicy.menuItemId),
+        settings.takeawayPackagingPolicy.mode !== "menu_item" || isPublishedOrderableMenuItem(context.env.DB!, settings.takeawayPackagingPolicy.menuItemId),
+      ]);
+      preparationReadiness.push(readinessCategory(
+        serviceProfile, iceValid && packagingValid,
+        settings.icePolicy.mode !== "unconfigured" && settings.takeawayPackagingPolicy.mode !== "unconfigured",
+        verificationTimes.get(serviceProfile.id) ?? null,
+      ));
+    }
+  } else preparationReadiness.push({ status: "missing", revision: null, lastVerifiedAt: null });
+  categories["preparation-delivery-cleaning"] = combineReadiness(...preparationReadiness);
   const reservationPolicy = effective.get("reservation_policy") ?? latest.get("reservation_policy");
   const privateEventPolicy = effective.get("private_event_policy") ?? latest.get("private_event_policy");
   if (reservationPolicy && privateEventPolicy) {
@@ -610,7 +628,9 @@ function parsePrivateEventDepositPolicy(json: string) {
   catch { return null; }
 }
 
-function combineReadiness(...categories: Array<ReturnType<typeof readinessCategory>>) {
+type ReadinessCategory = AdminConfigurationReadiness["configuration"]["categories"]["governance"];
+
+function combineReadiness(...categories: ReadinessCategory[]) {
   if (categories.some((category) => category.status === "invalid")) {
     return { status: "invalid" as const, revision: null, lastVerifiedAt: null };
   }
