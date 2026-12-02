@@ -307,9 +307,36 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   const finalTable = (finalLayout.zones as Array<{ tables: Array<{ id: string; status: string }> }>).flatMap((item) => item.tables).find((item) => item.id === table!.id);
   expect(finalTable?.status).toBe("available");
   const finalDay = await call(api, origin, "/api/v1/staff/service-days/current", 200);
-  const openDay = finalDay.serviceDay as { id: string; status: string; revision: number };
+  const openDay = finalDay.serviceDay as { id: string; status: string; revision: number; openedAt: string };
   expect(openDay).toMatchObject({ id: serviceDayId, status: "open" });
-  const cashReconciliation = (finalDay.reconciliations as Array<{
+  const verifiedRecoveryPayment = (finalDay.recoveryPayments as Array<{
+    paymentId: string; verifiedAt: string; recovery: Json | null;
+  }>).find((item) => item.paymentId === String(payment.paymentId));
+  expect(verifiedRecoveryPayment).toBeTruthy();
+  const paperReference = `RD-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  const recoveryKey = `restaurant-day-recovery-${crypto.randomUUID()}`;
+  const originalOccurredAt = new Date((Date.parse(openDay.openedAt) + Date.parse(verifiedRecoveryPayment!.verifiedAt)) / 2).toISOString();
+  const recovered = await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/recoveries`, 201, "POST", {
+    paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  }, String(managerAtClose.csrfToken), recoveryKey);
+  expect(recovered.created).toBe(true);
+  expect(recovered.record).toMatchObject({
+    serviceDayId, paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  });
+  const recoveryReplay = await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/recoveries`, 200, "POST", {
+    paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  }, String(managerAtClose.csrfToken), recoveryKey);
+  expect(recoveryReplay.created).toBe(false);
+  await call(api, origin, `/api/v1/staff/service-days/${serviceDayId}/recoveries`, 409, "POST", {
+    paymentId: String(payment.paymentId), paperReference, originalOccurredAt,
+  }, String(managerAtClose.csrfToken), `duplicate-recovery-${crypto.randomUUID()}`);
+  const recoveredDay = await call(api, origin, "/api/v1/staff/service-days/current", 200);
+  const recordedRecovery = (recoveredDay.recoveryPayments as Array<{
+    paymentId: string; receivedSatang: number; recovery: Json | null;
+  }>).find((item) => item.paymentId === String(payment.paymentId));
+  expect(recordedRecovery?.recovery).toMatchObject({ paperReference, originalOccurredAt });
+  expect(recordedRecovery?.receivedSatang).toBe(billDetail.totalSatang);
+  const cashReconciliation = (recoveredDay.reconciliations as Array<{
     method: string; expectedPaymentCount: number; expectedSatang: number; status: string;
   }>).find((item) => item.method === "cash");
   expect(cashReconciliation).toMatchObject({
