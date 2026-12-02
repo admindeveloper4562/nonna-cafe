@@ -88,6 +88,66 @@ test("localized reservation form stays unavailable until a real privacy page is 
   await expect(page.getByRole("button", { name: "Send request" })).toHaveCount(0);
 });
 
+test("public reservation form consumes published limits, windows, blackouts and localized labels", async ({ page }) => {
+  const reservationDate = futureBangkokDate(2);
+  const blackoutDate = futureBangkokDate(4);
+  const minLeadMinutes = Math.ceil((Date.parse(`${reservationDate}T12:45:00+07:00`) - Date.now()) / 60_000) - 10;
+  const configuration = {
+    policy: {
+      enabled: true,
+      minLeadMinutes,
+      maxAdvanceDays: 5,
+      minPartySize: 3,
+      maxPartySize: 5,
+      cancellationDeadlineMinutes: 120,
+      noticeVersion: "synthetic-reservation-notice-v1",
+    },
+    zones: [{ id: "synthetic-zone", nameTh: "โซนสังเคราะห์", nameEn: "Synthetic zone" }],
+    serviceWindows: Array.from({ length: 7 }, (_, weekday) => ({
+      zoneId: "synthetic-zone", weekday, startsAtLocal: "11:00", endsAtLocal: "17:00", durationMinutes: 60,
+    })),
+    blackouts: [{ businessDate: blackoutDate, zoneId: "synthetic-zone" }],
+  };
+  await page.route("**/api/v1/reservation-config/public", (route) => route.fulfill({ json: configuration }));
+  await page.route("**/api/v1/public/pages/privacy*", (route) => {
+    const locale = new URL(route.request().url()).searchParams.get("locale");
+    const isThai = locale === "th-TH";
+    return route.fulfill({ json: {
+      slug: "privacy", locale: isThai ? "th-TH" : "en", revision: 7,
+      title: isThai ? "ประกาศความเป็นส่วนตัวทดสอบ" : "Synthetic privacy notice",
+      description: "Synthetic browser fixture", blocks: [{ type: "paragraph", text: "Synthetic published notice only." }], synthetic: false,
+    } });
+  });
+
+  for (const language of [
+    { path: "/en/reservations", date: "Preferred date", time: "Preferred time", party: "Party size", seating: "Seating preference", consent: "I have read the published privacy notice", zone: "Synthetic zone", notice: "Synthetic privacy notice", privacyPath: "/en/policies/privacy" },
+    { path: "/reservations", date: "วันที่ต้องการ", time: "เวลาที่ต้องการ", party: "จำนวนผู้เข้าร่วม", seating: "ความต้องการด้านที่นั่ง", consent: "ฉันอ่านประกาศความเป็นส่วนตัวที่เผยแพร่แล้ว", zone: "โซนสังเคราะห์", notice: "ประกาศความเป็นส่วนตัวทดสอบ", privacyPath: "/policies/privacy" },
+  ]) {
+    await page.goto(language.path);
+    const date = page.getByLabel(language.date);
+    const party = page.getByLabel(language.party);
+    const seating = page.getByLabel(language.seating);
+    await expect(date).toHaveAttribute("min", futureBangkokDate(0));
+    await expect(date).toHaveAttribute("max", futureBangkokDate(5));
+    await expect(party.locator("option")).toHaveText(["3", "4", "5"]);
+    await expect(seating.locator('option[value="synthetic-zone"]')).toHaveText(language.zone);
+    await expect(page.getByRole("link", { name: language.notice })).toHaveAttribute("href", language.privacyPath);
+    await expect(page.getByLabel(language.consent)).toBeVisible();
+
+    await date.fill(reservationDate);
+    await seating.selectOption("synthetic-zone");
+    const time = page.getByLabel(language.time);
+    await expect(time.locator('option[value="12:30"]')).toHaveCount(0);
+    await expect(time.locator('option[value="12:45"]')).toHaveCount(1);
+    await expect(time.locator('option[value="16:00"]')).toHaveCount(1);
+    await expect(time.locator('option[value="16:15"]')).toHaveCount(0);
+
+    await date.fill(blackoutDate);
+    await expect(time).toBeDisabled();
+    await expect(time.locator('option[value="11:00"]')).toHaveCount(0);
+  }
+});
+
 test("guest cancellation is token-scoped, idempotent and respects the published deadline", async ({ request }) => {
   const config = await (await request.get("/api/v1/reservation-config/public")).json() as { policy: { cancellationDeadlineMinutes: number } };
   expect(config.policy.cancellationDeadlineMinutes).toBe(120);
