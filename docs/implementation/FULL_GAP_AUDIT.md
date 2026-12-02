@@ -124,20 +124,20 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 | Gap ID | Original classification | Requirement | Completion criterion | Existing task routing | Candidate review |
 | --- | --- | --- | --- | --- | --- |
-| AUTH-G-01 | Development-only | Session resolver | Implement qualified non-local actor resolution; preserve isolated local sessions. | AUTH-001, AUTH-002, AUTH-EMAIL-001, SEC-001 | Unreconciled |
-| AUTH-G-02 | Missing | Initial owner provisioning | Secure authorized bootstrap, no public enrollment or default account. | AUTH-002, AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-03 | Development-only | Owner password sign-in | Actual account path with throttling and session controls. | AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-04 | Development-only | Email verification | One-use expiring credentials and verified recipient; no MFA claim. | AUTH-EMAIL-001, RESEND-001 | Unreconciled |
-| AUTH-G-05 | Development-only | Password recovery | Verified recovery, session revocation and audit. | AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-06 | Development-only | Manager email/PIN recovery | Preserve owner hierarchy and revocation. | EMP-002, AUTH-EMAIL-001 | Unreconciled |
-| AUTH-G-07 | Development-only | Employee setup/sign-in | Actual approved ID/PIN lifecycle; no public synthetic account claims. | EMP-002, RMS-01 | Unreconciled |
-| AUTH-G-08 | Verify | Logout/revocation | Actual expiry, role change and disabled/resigned account tests. | AUTH-002, RMS-01 | Unreconciled |
-| AUTH-G-09 | External | Protected remote staging | Application-side access qualification, synthetic only. | CLOUD-001, SEC-001 | Unreconciled |
-| AUTH-G-10 | Verify | Identity separation | No development provider or session accepted in actual mode. | AUTH-001, SEC-001 | Unreconciled |
-| AUTH-G-11 | External | Universal setup PIN risk | Independent review of approved approved temporary enrollment policy. | EMP-002, SEC-001 | Unreconciled |
-| AUTH-G-12 | External | Permanent QR risk | Independent review of copied-link/occupied-session residual risks. | QR-001, SEC-001 | Unreconciled |
-| AUTH-G-13 | Owner decision | Deferred MFA release policy | Resolve frozen production gate explicitly; email verification is not MFA. | AUTH-EMAIL-001, SEC-001 | Unreconciled |
-| AUTH-G-14 | External | Independent technical review | Candidate-bound findings resolved and documented. | SEC-001, QA-005 | Unreconciled |
+| AUTH-G-01 | Development-only | Session resolver | Implement qualified non-local actor resolution; preserve isolated local sessions. | AUTH-001, AUTH-002, AUTH-EMAIL-001, SEC-001 | Partial: `getActor` accepts only loopback development sessions. No protected non-local resolver exists (`src/modules/auth.ts`; `tests/unit/auth.test.ts`). |
+| AUTH-G-02 | Missing | Initial owner provisioning | Secure authorized bootstrap, no public enrollment or default account. | AUTH-002, AUTH-EMAIL-001 | Missing: no remote owner bootstrap path or non-default initial credential flow exists. |
+| AUTH-G-03 | Development-only | Owner password sign-in | Actual account path with throttling and session controls. | AUTH-EMAIL-001 | Synthetic-only: password setup/sign-in is `/dev/*`, requires loopback development and `auth_provider='development'`; no remote account path (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-04 | Development-only | Email verification | One-use expiring credentials and verified recipient; no MFA claim. | AUTH-EMAIL-001, RESEND-001 | Synthetic-only: hashed, single-use expiring verification tokens and delivery state exist in migrations 0067/0072; issuance and mailbox/provider execution are development-only. Email verification is not MFA (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-05 | Development-only | Password recovery | Verified recovery, session revocation and audit. | AUTH-EMAIL-001 | Synthetic-only: verified local recovery rotates the password and revokes sessions; remote recovery is unavailable (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-06 | Development-only | Manager email/PIN recovery | Preserve owner hierarchy and revocation. | EMP-002, AUTH-EMAIL-001 | Synthetic-only: manager recovery checks employee identity and is confined to local development; remote recovery remains unavailable (`src/modules/credential-auth.ts`; `tests/unit/credential-auth.test.ts`). |
+| AUTH-G-07 | Development-only | Employee setup/sign-in | Actual approved ID/PIN lifecycle; no public synthetic account claims. | EMP-002, RMS-01 | Synthetic-only: setup and PIN login require local development; hosted staging smoke confirms `/api/v1/auth` remains unavailable. Actual employee identity is not implemented (`src/modules/employee-auth.ts`; `tests/unit/employee-auth.test.ts`). |
+| AUTH-G-08 | Verify | Logout/revocation | Actual expiry, role change and disabled/resigned account tests. | AUTH-002, RMS-01 | Local synthetic behavior: session expiry/idle bounds and employment/session revocation are implemented and tested. Non-local identity lifecycle remains unimplemented (`src/modules/auth.ts`; `tests/unit/auth.test.ts`; `tests/unit/employee-auth.test.ts`). |
+| AUTH-G-09 | External | Protected remote staging | Application-side access qualification, synthetic only. | CLOUD-001, SEC-001 | Externally pending: guarded staging run 46973219445 deploys the health-only worker and verifies app routes return 404. No protected application staging candidate has been exposed or qualified. |
+| AUTH-G-10 | Verify | Identity separation | No development provider or session accepted in actual mode. | AUTH-001, SEC-001 | Partial, fail-closed evidence: development account/session and credential routes return 404 outside loopback; `getActor` rejects non-local requests. There is no actual identity provider to qualify (`tests/unit/auth.test.ts`; `tests/unit/credential-auth.test.ts`; `tests/unit/employee-auth.test.ts`). |
+| AUTH-G-11 | External | Universal setup PIN risk | Independent review of approved temporary enrollment policy. | EMP-002, SEC-001 | Externally pending: the synthetic setup flow is covered; independent review and actual identity acceptance have not occurred. |
+| AUTH-G-12 | External | Permanent QR risk | Independent review of copied-link/occupied-session residual risks. | QR-001, SEC-001 | Externally pending: the approved occupied-only permanent QR design remains; copied-link risk has not received independent review. |
+| AUTH-G-13 | Owner decision | Deferred MFA release policy | Resolve frozen production gate explicitly; email verification is not MFA. | AUTH-EMAIL-001, SEC-001 | Owner decision recorded in DEC-004 and DEC-007: authenticator-app MFA is deferred for engineering; email verification is not MFA. Production residual-risk acceptance remains a release gate. |
+| AUTH-G-14 | External | Independent technical review | Candidate-bound findings resolved and documented. | SEC-001, QA-005 | Externally pending: no candidate-bound independent security report is recorded. |
 
 ## RMS-G — target 0.22.0
 
@@ -358,10 +358,10 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 ## Next engineering actions
 
-1. Qualify the exact current PR #50 head from live GitHub metadata. The last observed pre-refresh head `394b2107f53856ed0731849c41d63c4a1b07c4b1` had no workflow result; this evidence refresh advances the PR branch. Preserve the Bangkok-midnight and payment-attribution assertions.
-2. After merge, verify integrated-tree provenance and complete guarded staging migration/deploy/smoke for 0078; keep the application Preview health-only.
-3. Continue row-level review using the existing field-to-consumer matrix and task mappings; do not bulk-close rows based on PR merge status.
-4. Advance protected non-local actual operation only through explicit scoped authorization; retain synthetic-only safeguards until that path is qualified.
+1. Continue AUTH-G-01/02 protected owner identity engineering from live develop `bed393b3346aa5afa9226fd3c206c725457c4eaf`; preserve loopback-only development routes and do not enable the health-only staging application.
+2. Keep staging on the guarded health-only worker. Its latest verified smoke is run 46973219445; migration 0078 was applied in guarded run 46957003852, and the later run reported no pending migrations.
+3. Extend the existing row-level gap review with implementation, exact test, integration and external evidence; do not bulk-close entries from PR merge or aggregate CI state.
+4. Reuse the existing configuration-consumer matrix and task mappings when advancing ordinary CMS and operations requirements.
 5. Close mandatory gaps only with exact implementation and test evidence; use the Notion G01–G13 definitions for release qualification and stop at G13 for explicit owner approval.
 
 Limitations: this document is a complete ID-level import with provisional existing-task routing, not a fresh line-by-line 251-item audit or an independent release qualification. Per-row source/test links and canonical status updates are still required as work is accepted. All confidential owner values remain in protected configuration.
