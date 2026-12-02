@@ -123,3 +123,40 @@ test("guest cancellation is token-scoped, idempotent and respects the published 
   expect(localSql(`SELECT COUNT(*) AS count FROM audit_events WHERE action='reservation.customer_cancelled' AND entity_id=(SELECT id FROM reservation_requests WHERE public_reference='${receipt.reference}')`)[0]?.results?.[0]?.count).toBe(1);
   expect((await request.post(`/api/v1/reservations/${"a".repeat(64)}/cancel`)).status()).toBe(404);
 });
+
+test("a stale guest cancellation preserves a concurrently created confirmation email", async ({ request }) => {
+  const body = { ...(await requestBody(request)), contactType: "email", contactValue: "cancel-race@example.test" };
+  const created = await request.post("/api/v1/reservations", { headers: { "Idempotency-Key": crypto.randomUUID() }, data: body });
+  expect(created.status(), await created.text()).toBe(201);
+  const receipt = await created.json() as { statusToken: string; reference: string };
+  const reservationId = localSql(`SELECT id FROM reservation_requests WHERE public_reference='${receipt.reference}'`)[0]?.results?.[0]?.id as string;
+  expect(reservationId).toBeTruthy();
+
+  const trigger = `guest_cancel_confirmation_race_${crypto.randomUUID().replaceAll("-", "")}`;
+  localSql(`CREATE TRIGGER ${trigger} BEFORE UPDATE OF status ON reservation_requests
+    WHEN OLD.id='${reservationId}' AND OLD.status='pending' AND NEW.status='cancelled'
+    BEGIN
+      UPDATE reservation_requests SET status='confirmed', revision=revision+1, updated_at=NEW.updated_at WHERE id=OLD.id;
+      INSERT INTO reservation_events (id,reservation_id,event_key,prior_state,next_state,actor_id,reason_code,request_id,occurred_at,revision)
+        VALUES ('${crypto.randomUUID()}','${reservationId}','race-confirmed:${reservationId}','pending','confirmed',NULL,'staff_accepted','race-test',NEW.updated_at,OLD.revision+1);
+      INSERT INTO notification_outbox (id,reservation_id,event_type,channel,state,idempotency_key,attempts,created_at,updated_at)
+        VALUES ('${crypto.randomUUID()}','${reservationId}','reservation.confirmed','email','pending',
+          'reservation-change:${reservationId}:' || (OLD.revision+1),0,NEW.updated_at,NEW.updated_at);
+      SELECT RAISE(IGNORE);
+    END`);
+
+  try {
+    const cancellation = await request.post(`/api/v1/reservations/${receipt.statusToken}/cancel`);
+    expect(cancellation.status()).toBe(409);
+    expect(await (await request.get(`/api/v1/reservations/${receipt.statusToken}`)).json()).toMatchObject({
+      reference: receipt.reference, status: "confirmed",
+    });
+    expect(localSql(`SELECT state,event_type FROM notification_outbox
+      WHERE reservation_id='${reservationId}' AND idempotency_key='reservation-change:${reservationId}:2'`)[0]?.results?.[0])
+      .toEqual({ state: "pending", event_type: "reservation.confirmed" });
+    expect(localSql(`SELECT COUNT(*) AS count FROM audit_events
+      WHERE action='reservation.customer_cancelled' AND entity_id='${reservationId}'`)[0]?.results?.[0]?.count).toBe(0);
+  } finally {
+    localSql(`DROP TRIGGER IF EXISTS ${trigger}`);
+  }
+});

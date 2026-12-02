@@ -283,11 +283,9 @@ reservationApi.post("/reservations/:token/cancel", async (context) => {
   if (Date.parse(now) > startAt - policy.cancellationDeadlineMinutes * 60000) {
     return apiFailure(context, "CONFLICT", "The online cancellation deadline has passed.", 409);
   }
-  const assignments = await environment.db.prepare(`SELECT assignment.id, assignment.table_id AS tableId,
-      table_row.revision AS tableRevision
-    FROM reservation_table_allocations assignment JOIN dining_tables table_row ON table_row.id = assignment.table_id
-    WHERE assignment.reservation_id = ? AND assignment.released_at IS NULL ORDER BY assignment.table_id`)
-    .bind(request.id).all<{ id: string; tableId: string; tableRevision: number }>();
+  const assignments = await environment.db.prepare(`SELECT id, table_id AS tableId
+    FROM reservation_table_allocations WHERE reservation_id = ? AND released_at IS NULL ORDER BY table_id`)
+    .bind(request.id).all<{ id: string; tableId: string }>();
   const nextRevision = request.revision + 1;
   const statements = [
     environment.db.prepare(`UPDATE reservation_requests SET status = 'cancelled', revision = ?, updated_at = ?
@@ -309,9 +307,11 @@ reservationApi.post("/reservations/:token/cancel", async (context) => {
       WHERE reservation_id = ? AND channel = 'email' AND provider_state = 'not_submitted'
         AND state IN ('pending', 'retry') AND EXISTS (
           SELECT 1 FROM reservation_events event WHERE event.reservation_id = notification_outbox.reservation_id
-            AND event.revision < ?)
-        AND EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND is_synthetic = 1)`)
-      .bind(now, request.id, nextRevision, request.id),
+            AND event.revision < ? AND notification_outbox.idempotency_key =
+              'reservation-change:' || event.reservation_id || ':' || event.revision)
+        AND EXISTS (SELECT 1 FROM reservation_requests
+          WHERE id = ? AND status = 'cancelled' AND revision = ? AND is_synthetic = 1)`)
+      .bind(now, request.id, nextRevision, request.id, nextRevision),
     environment.db.prepare(`INSERT INTO notification_outbox
       (id, reservation_id, event_type, channel, state, idempotency_key, attempts, created_at, updated_at)
       SELECT ?, id, 'reservation.cancelled', ?, 'pending', ?, 0, ?, ? FROM reservation_requests
@@ -337,10 +337,14 @@ reservationApi.post("/reservations/:token/cancel", async (context) => {
           (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'cancelled' AND revision = ?)`)
         .bind(now, assignment.id, request.id, nextRevision),
       environment.db.prepare(`UPDATE dining_tables SET operational_status = 'available', revision = revision + 1, updated_at = ?
-        WHERE id = ? AND operational_status = 'reserved' AND revision = ? AND EXISTS (
-          SELECT 1 FROM reservation_table_allocations WHERE id = ? AND released_at = ? AND release_reason = 'cancelled'
-            AND release_actor_type = 'guest')`)
-        .bind(now, assignment.tableId, assignment.tableRevision, assignment.id, now),
+        WHERE id = ? AND operational_status = 'reserved'
+          AND EXISTS (SELECT 1 FROM reservation_table_allocations WHERE id = ? AND reservation_id = ?
+            AND released_at = ? AND release_reason = 'cancelled' AND release_actor_type = 'guest')
+          AND EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND status = 'cancelled'
+            AND revision = ? AND is_synthetic = 1)
+          AND NOT EXISTS (SELECT 1 FROM reservation_table_allocations active
+            WHERE active.table_id = dining_tables.id AND active.released_at IS NULL)`)
+        .bind(now, assignment.tableId, assignment.id, request.id, now, request.id, nextRevision),
     );
   }
   let result: D1Result[];
