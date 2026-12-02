@@ -2923,13 +2923,14 @@
         "Reuse or safely extend the current privacy request, hold and tombstone model.",
         "Keep purge and production policy activation disabled until legal/owner approval."
       ],
-      "affectedModules": "migrations; src/modules/privacy; apps/admin; tests",
+      "affectedModules": "migrations; packages/contracts; src/modules/privacy; src/modules/payment-evidence; src/client/privacy-api; apps/admin; tests",
       "targetMilestone": "0.10.0",
       "evidence": [
         "2026-12-01: Existing privacy foundations partially cover RMS data: migration 0024 expands staff inventory to users and employee_records; migration 0053 adds audited legal holds for bill_payment_evidence; privacy.ts reuses the shared requests/holds/tombstones model. The inventory type constraint still only recognizes reservation, feedback and staff; financial-evidence purpose/access/retention classification and full lifecycle wiring remain incomplete. No purge or production policy activation is claimed.",
         "2026-12-01: migration 0058 adds employee_profile_photos to the existing staff inventory source. The photo API/history is owner/manager scoped, audited and private; synthetic focused E2E passed. Upload replacement deliberately retains old R2 objects and purge remains disabled pending legal/owner policy. Full financial-evidence purpose/access/retention mapping and request/hold/recovery verification remain open.",
         "2026-12-01: PR #23 code source df05e4b5ac59763220149f1afcaae0fa602453f9 adds migration 0059 with explicit purpose, access and retention classes for the employee/photo inventory and private payment evidence. It reuses the existing privacy management endpoint and payment-evidence legal-hold records; payment evidence remains outside the current data-subject request enum pending policy review. Synthetic fresh-D1 browser verification passed privacy E2E 1/1 and payment-evidence E2E 1/1; the latter checks the existing 360-day time gate and active legal-hold denial. TypeScript, targeted ESLint and diff check passed. This is a draft candidate; no remote migration, purge, real retention period or production policy activation is claimed.",
-        "2026-12-01: PR #23 integrated at 038e23d149604e566861947deef8f316b540b259. Exact engineering run 46700235130 and frozen-spec run 46700234870 passed; develop merge tree matches the qualified candidate. Staging run 46705917870 applied migration 0059 and passed health-only Preview smoke. No automatic purge, actual retention policy, or production change was introduced."
+        "2026-12-01: PR #23 integrated at 038e23d149604e566861947deef8f316b540b259. Exact engineering run 46700235130 and frozen-spec run 46700234870 passed; develop merge tree matches the qualified candidate. Staging run 46705917870 applied migration 0059 and passed health-only Preview smoke. No automatic purge, actual retention policy, or production change was introduced.",
+        "2026-12-02: Local candidate on feature/priv005-payment-evidence, based on integration head 4a5a0343ab3c31056fb71768044386ac4b9c5a34, adds migration 0074 for access-only synthetic payment-evidence requests, reuses payment_evidence_legal_holds for request blocking, and stores hashed append-only R2 markers so explicit owner restore reconciliation can reapply already-authorized 360-day manual evidence-object disposition. Access responses exclude object keys, image bytes and content hashes; payment/tax financial records have no delete operation. Targeted tests (6/6), TypeScript, targeted ESLint and build pass locally; branch is not integrated or remotely qualified, and migration 0074 is not applied remotely. No real data, production retention policy or automatic deletion is activated."
       ],
       "verification": {
         "implementation": "partial",
@@ -2938,10 +2939,9 @@
         "staging": "passed",
         "production": "not-qualified"
       },
-      "coverageNote": "Employee/profile-photo and private payment-evidence inventory now has purpose/access/retention classifications, is integrated and staged, and uses existing private storage and legal holds. Actual retention periods/legal approval, expanded request/hold/recovery acceptance and destructive actions remain gated.",
+      "coverageNote": "Employee/profile-photo and private payment-evidence inventory has purpose/access/retention classes. This candidate extends synthetic access requests and restore reconciliation while reusing existing payment-evidence holds and owner-only 360-day disposition. Actual production retention policy/legal approval, remote qualification and all production actions remain gated.",
       "remainingAcceptance": [
-        "Complete source-backed employee and financial-evidence inventory and approved purpose/access/retention mapping through the shared privacy model.",
-        "Verify the applicable request, hold and recovery paths with synthetic tests; do not enable purge or production policy activation before owner/legal approval.",
+        "Integrate and exact-qualify the payment-evidence access and restore extension before any remote migration; payment evidence remains synthetic-only.",
         "No actual retention values or policy approvals are supplied by this candidate."
       ]
     },

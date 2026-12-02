@@ -46,7 +46,10 @@ export function revokeRetentionException(id: string, expectedRevision: number, c
   return mutate(`/api/v1/admin/privacy/exceptions/${encodeURIComponent(id)}/revoke`, { expectedRevision }, csrf, mutationResult);
 }
 export function reconcileRestoredPrivacyData(csrf: string) {
-  return mutate("/api/v1/admin/privacy/reconcile-restored", {}, csrf, z.object({ applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int() }));
+  return mutate("/api/v1/admin/privacy/reconcile-restored", {}, csrf, z.object({
+    applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int(),
+    paymentEvidence: z.object({ applied: z.number().int(), remaining: z.number().int(), complete: z.boolean(), scannedRecords: z.number().int() }),
+  }));
 }
 export function disposeEmployeePhoto(id: string, expectedEligibilityAt: string, csrf: string) {
   return mutate(`/api/v1/admin/privacy/employee-photos/${encodeURIComponent(id)}/dispose`,
