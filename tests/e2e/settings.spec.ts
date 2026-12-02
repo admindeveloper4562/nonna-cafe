@@ -406,7 +406,16 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   await page.getByLabel("เวลาเปิดพิเศษ 1").fill("10:00");
   await page.getByLabel("เวลาปิดพิเศษ 1").fill("16:00");
   await expect(page.getByLabel("อัตรา VAT (%)")).toHaveValue("");
-  await expect(page.getByLabel("รหัสภาพ QR รับชำระที่อนุมัติแล้ว")).toHaveValue("");
+  const paymentQrSelector = page.getByLabel("ภาพ QR รับชำระที่อนุมัติแล้ว");
+  await expect(paymentQrSelector).toHaveValue("");
+  await expect(page.getByText("อัปโหลดภาพ QR ทางการใน Media Studio และรอการอนุมัติก่อนกลับมาเลือกที่นี่ได้ เว้นว่างไว้หากยังไม่มีภาพที่ยืนยันแล้ว")).toBeVisible();
+  const mediaAssets = await page.evaluate(async () => await (await fetch("/api/v1/admin/media")).json() as {
+    assets: { id: string; archived: boolean; rightsState: string; localDevelopmentApproved: boolean; publicationStatus: string; derivativeCount: number }[];
+  });
+  const expectedPaymentQrOptions = mediaAssets.assets.filter((asset) => !asset.archived && asset.rightsState === "approved"
+    && (asset.localDevelopmentApproved || asset.publicationStatus === "approved") && asset.derivativeCount > 0).map((asset) => asset.id);
+  const paymentQrOptions = await paymentQrSelector.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(paymentQrOptions).toEqual(["", ...expectedPaymentQrOptions]);
   await page.getByLabel("เงินสด").setChecked(true);
   await page.getByRole("checkbox", { name: "โอนธนาคาร" }).setChecked(true);
   await page.getByRole("checkbox", { name: "พร้อมเพย์" }).setChecked(true);

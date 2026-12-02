@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PaymentPolicySchema } from "../../../packages/contracts/src";
-import type { AdminConfigurationReadiness, AdminRestaurantSettings, AdminSession, PublicMenuItem, QrOrderingSuspension, RestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
+import type { AdminConfigurationReadiness, AdminMediaResponse, AdminRestaurantSettings, AdminSession, PublicMenuItem, QrOrderingSuspension, RestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
+import { getAdminMedia } from "../../../src/client/admin-api";
 import { getAdminSettings, getConfigurationReadiness, getQrOrderingSuspension, patchAdminSettings, setQrOrderingSuspension, transitionRestaurantSettings, verifyPaymentDestination, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
 import { fetchPublicMenu } from "../../../src/client/public-api";
 
@@ -11,6 +12,9 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   const [data, setData] = useState<AdminRestaurantSettings | null>(null);
   const [readiness, setReadiness] = useState<AdminConfigurationReadiness | null>(null);
   const [form, setForm] = useState<RestaurantSettings>(emptySettings());
+  const [paymentQrAssets, setPaymentQrAssets] = useState<AdminMediaResponse["assets"]>([]);
+  const [paymentQrMediaLoading, setPaymentQrMediaLoading] = useState(owner);
+  const [paymentQrMediaError, setPaymentQrMediaError] = useState(false);
   const [publishedMenuItems, setPublishedMenuItems] = useState<PublicMenuItem[]>([]);
   const [qrSuspension, setQrSuspension] = useState<QrOrderingSuspension | null>(null);
   const [menuLoading, setMenuLoading] = useState(owner);
@@ -45,6 +49,16 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
       .catch(() => { if (active) setQrError("โหลดสถานะการหยุด QR ไม่ได้ กรุณาโหลดใหม่ก่อนเปลี่ยนสถานะ"); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    void getAdminMedia().then(({ assets }) => {
+      if (active) setPaymentQrAssets(assets.filter(isSelectablePaymentQr));
+    }).catch(() => { if (active) setPaymentQrMediaError(true); })
+      .finally(() => { if (active) setPaymentQrMediaLoading(false); });
+    return () => { active = false; };
+  }, [owner]);
 
   useEffect(() => {
     if (!owner) return;
@@ -184,7 +198,15 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
             {(["cash", "bank_transfer", "promptpay"] as const).map((method) => <label key={method}><input type="checkbox" checked={form.paymentPolicy.acceptedMethods.includes(method)} onChange={(event) => setField("paymentPolicy", { ...form.paymentPolicy, acceptedMethods: event.target.checked ? [...form.paymentPolicy.acceptedMethods, method] : form.paymentPolicy.acceptedMethods.filter((item) => item !== method) })} />{method === "cash" ? "เงินสด" : method === "promptpay" ? "พร้อมเพย์" : "โอนธนาคาร"}</label>)}
           </div>
           <div className="admin-form-grid">
-            <TextField label="รหัสภาพ QR รับชำระที่อนุมัติแล้ว" value={form.paymentPolicy.officialQrMediaAssetId} onChange={(value) => setField("paymentPolicy", { ...form.paymentPolicy, officialQrMediaAssetId: value })} />
+            <label><span>ภาพ QR รับชำระที่อนุมัติแล้ว</span><select aria-label="ภาพ QR รับชำระที่อนุมัติแล้ว" disabled={paymentQrMediaLoading || paymentQrMediaError} value={form.paymentPolicy.officialQrMediaAssetId ?? ""} onChange={(event) => setField("paymentPolicy", { ...form.paymentPolicy, officialQrMediaAssetId: event.target.value || null })}>
+              <option value="">ยังไม่เลือกภาพ</option>
+              {form.paymentPolicy.officialQrMediaAssetId && !paymentQrAssets.some((asset) => asset.id === form.paymentPolicy.officialQrMediaAssetId)
+                && <option value={form.paymentPolicy.officialQrMediaAssetId}>ภาพเดิมไม่พร้อมใช้งาน · เลือกใหม่หรือล้าง</option>}
+              {paymentQrAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.alt ?? asset.id} · {asset.category}</option>)}
+            </select></label>
+            {paymentQrMediaLoading && <small role="status">กำลังโหลดภาพที่ผ่านการตรวจสอบ…</small>}
+            {paymentQrMediaError && <small role="alert">โหลดรายการภาพที่ผ่านการตรวจสอบไม่ได้ กรุณาโหลดหน้าใหม่ก่อนบันทึก</small>}
+            {!paymentQrMediaLoading && !paymentQrMediaError && <small>อัปโหลดภาพ QR ทางการใน Media Studio และรอการอนุมัติก่อนกลับมาเลือกที่นี่ได้ เว้นว่างไว้หากยังไม่มีภาพที่ยืนยันแล้ว</small>}
             <TextField type="password" label="ธนาคาร · เว้นว่างหากยังไม่เลือกโอนธนาคาร" value={form.paymentPolicy.destination.bankName} onChange={(value) => setField("paymentPolicy", { ...form.paymentPolicy, destination: { ...form.paymentPolicy.destination, bankName: value } })} />
             <TextField type="password" label="ชื่อบัญชีรับโอน" value={form.paymentPolicy.destination.accountHolderName} onChange={(value) => setField("paymentPolicy", { ...form.paymentPolicy, destination: { ...form.paymentPolicy.destination, accountHolderName: value } })} />
             <TextField type="password" label="เลขบัญชี · ซ่อนค่าเมื่อแสดงบนหน้าจอ" value={form.paymentPolicy.destination.accountNumber} onChange={(value) => setField("paymentPolicy", { ...form.paymentPolicy, destination: { ...form.paymentPolicy.destination, accountNumber: value } })} />
@@ -315,6 +337,12 @@ function emptySettings(): RestaurantSettings {
     privacyContact: null, privacyNoticeUrl: null,
     icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
   };
+}
+
+function isSelectablePaymentQr(asset: AdminMediaResponse["assets"][number]) {
+  return !asset.archived && asset.rightsState === "approved"
+    && (asset.localDevelopmentApproved || asset.publicationStatus === "approved")
+    && asset.derivativeCount > 0;
 }
 
 function paymentReadinessLabel(status: AdminConfigurationReadiness["configuration"]["categories"]["billing-settlement-evidence"]["status"] | undefined) {
