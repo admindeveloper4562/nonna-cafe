@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.77
+Document version: 0.2.78
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #56 protected session resolver foundation — 2026-12-03
+
+- Draft PR #56 adds a separate staging-only resolver behind `PROTECTED_AUTH_ENABLED=false` defaults, a synthetic-provenance marker that defaults to synthetic and cannot be changed, and checks for verified current owner/manager email plus role/classification-scoped PINs. Local development authentication routes remain loopback-only.
+- Focused auth tests (10), targeted ESLint, typecheck, and a fresh 79-migration SQLite replay passed. Exact remote draft run `46991256883` skipped application checks at the draft guard; frozen-spec run `46991256784` passed. This is partial, unintegrated and unqualified; no sign-in/bootstrap flow or deployment was added.
+- PR #55 docs-only integration is at `2129953094ab4bda766ac9e4620ad668e488015e`, with exact checks `46986306967` and `46986307176` passed.
 
 ### PR #54 integration and privacy evidence reconciliation — 2026-12-03
 

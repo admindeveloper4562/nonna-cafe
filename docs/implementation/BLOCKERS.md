@@ -1,6 +1,6 @@
 # Blocker register
 
-Document version: 0.2.77
+Document version: 0.2.78
 Updated: 2026-12-03
 
 | ID | State | Dependency | Effect | Owner action to close |
@@ -26,5 +26,7 @@ Updated: 2026-12-03
 | BLK-018 | Closed 2026-12-03 — integrated qualification recovery | The earlier develop candidate failed one service-day browser assertion; PR #50 synchronized the test with its API response and retained financial/timezone checks. Exact current qualification and guarded staging smoke now pass through PR #53. | PR #53 head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 passed engineering 46971570966 and frozen-spec 46971570959; integrated tree equals the qualified tree; staging run 46973219445 passed. | Reopen only for a new integrated regression; the remaining task inventory and external gates remain open. |
 | BLK-019 | Closed 2026-12-01 | Official Ponytail repository skill snapshot | Installed only `skills/ponytail/SKILL.md` from signed official commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`; GitHub reports the commit signature valid and the skill blob matches `d64edd32265ba21cbf5270158f04e97d96925f27`. Included its MIT license. Ponytail lifecycle hooks were not installed. | Reopen only if the pinned official skill source changes or the repository copy fails its blob check. |
 | BLK-020 | Closed 2026-12-03 — exact candidate and integration verified | PR #50's synchronization fix and PR #51's local-auth test are integrated through PR #53. PR #53 exact head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 is integrated at bed393b3346aa5afa9226fd3c206c725457c4eaf with identical tree. PR #54's health-only staging regression and AUTH-G evidence are integrated at 75bdeeecb52c3650a774bf5a107c547401fef5c6 with exact tree identity. | PR #53 engineering/frozen-spec runs 46971570966/46971570959 and guarded staging run 46973219445 passed. PR #54 engineering/frozen-spec runs 46981058019/46981057830 passed; exact-head Codex review found no issues. | Reopen only if a new exact candidate or staging run fails. |
+
+| BLK-021 | Open — protected remote authentication engineering | AUTH-G-01 session resolution | Draft PR #56 adds only an opt-in session resolver with non-synthetic identity provenance and verified-email binding. It adds no login, safe owner bootstrap, or identity provisioning; its remote engineering run stopped at the draft guard. The feature flag remains false. | Continue the protected sign-in and safe provisioning design with synthetic tests; keep the staging Preview health-only. Require exact full qualification and independent security/owner activation before exposure. |
 
 Independent staging security and owner/legal privacy approval still gate 0.9.0 qualification. Physical iPad acceptance and production authorization remain separate release gates.

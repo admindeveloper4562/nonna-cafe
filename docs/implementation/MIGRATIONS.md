@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.21
+Document version: 0.1.22
 Updated: 2026-12-03
 
-Canonical develop at 75bdeeecb52c3650a774bf5a107c547401fef5c6 contains migrations 0001–0078. Migration 0078_bill_payment_verification_reversals.sql was applied to the existing staging D1 in guarded run 46957003852; the later guarded deployment 46973219445 reported no migrations pending and passed the health-only Preview smoke. PR #54 added no migration or runtime change. The current recovery drill restored 78 synthetic migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; production/provider-native RPO/RTO remain unmeasured. Production D1 was untouched and live provider delivery remains disabled.
+Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains migrations 0001–0078. Migration 0078_bill_payment_verification_reversals.sql was applied to staging in guarded run 46957003852; guarded run 46973219445 reported no migrations pending and passed the health-only Preview smoke. PR #55 changed documentation only. Draft PR #56 proposes migration 0079; it is not integrated or staged. A fresh local in-memory SQLite replay of 0001–0079 passed, but staging remains through 0078. The latest integrated synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; provider-native production RPO/RTO remain unmeasured. Production D1 is untouched and live provider delivery remains disabled.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -90,6 +90,12 @@ Canonical develop at 75bdeeecb52c3650a774bf5a107c547401fef5c6 contains migration
 ## Fixture order
 
 npm run db:fixtures:local applies synthetic fixtures 0001–0010 after migrations. The browser harness uses its ignored .local/e2e-state directory and replays its fixtures for an isolated run. Employee and menu-routing fixtures are 0008-synthetic-employees.sql, 0009-synthetic-menu-routing.sql and 0010-synthetic-rms-operators.sql. Browser-only 0011-synthetic-feedback-privacy.sql seeds synthetic notice revisions without publishing them by default; only the feedback/reservation tests that require a notice publish it explicitly. It is not a numbered D1 migration. No fixture contains real employee or customer data.
+
+## Candidate migration (not integrated)
+
+| Number | File | Scope / checkpoint |
+| ---: | --- | --- |
+| 0079 | `0079_protected_auth_identity_resolution.sql` | Draft PR #56 only; marks users synthetic by default and immutable, and adds the protected identity mapping guard. Fresh local SQLite replay passed; not integrated or applied to staging.
 
 ## Safety
 

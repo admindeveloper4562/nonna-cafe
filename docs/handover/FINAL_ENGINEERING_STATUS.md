@@ -4,17 +4,17 @@ Updated: 2026-12-03
 
 ## Current status
 
-Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53's application candidate is integrated and its exact remote qualification and guarded staging Preview smoke passed. Test/documentation-only PR #54 is also integrated after exact qualification. Nine registered engineering tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
+Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53 remains the latest qualified application runtime and its guarded health-only staging smoke passed. PR #55 is integrated as a docs/registry-only change after exact checks. PR #56 is an unqualified draft containing partial AUTH-G-01 session-resolution work. Nine registered engineering tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
 
 ## Repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch and SHA: develop at 75bdeeecb52c3650a774bf5a107c547401fef5c6; tree a88a2e36f481b1b6d80c5482540d52e7094944c2.
-- PR #54 head 6ee97f0c387e47d1917a051db0034ed1a885e2f2 has the same merge tree; engineering 46981058019 and frozen-spec 46981057830 passed, and Codex review on the exact head found no issues. It adds a health-only staging Worker test and updates selected AUTH-G rows; it changes no runtime source.
+- Canonical branch and SHA: develop at 2129953094ab4bda766ac9e4620ad668e488015e; tree dff78c605b243f1b576ab67879b39bc60760e653.
+- PR #55 head 484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe has the same merge tree; exact engineering 46986306967 and frozen-spec 46986307176 passed. It updates documentation and registry only.
 - PR #53 exact qualified head: 95c57250d924ce661e0e2dcc47ddaf472a9d57e9, same tree as integrated develop; merge commit bed393b3346aa5afa9226fd3c206c725457c4eaf.
 - PR #50's service-day synchronization correction and PR #51's development-auth isolation regression are integrated. PR #52 is closed unmerged after its intended source was confirmed in the later integrated change. PRs #46–#48 were consolidated through #49 and are not claimed as individually merged.
-- No open PRs were returned by the live GitHub query at the current checkpoint.
-- Canonical task registry 0.2.77: 101 registered tasks, 92 complete, 9 in progress, zero not started. `PRIV-005` is complete for its registered synthetic engineering scope; the status is not 251-gap closure or a release-readiness percentage.
+- PR #56 is the only open PR. Its last application-source commit is a69630948194b32805d2c5da3749ecd544ac01bd (source tree 25b76c2b5e2553a660dbd4f5e19c8c4e4e57bea4); the branch also has this documentation-only update. Fetch GitHub for the live PR head. Exact engineering run 46991256883 failed only at the draft guard and skipped application jobs; frozen-spec 46991256784 passed. Local tests 10/10, targeted lint, typecheck and in-memory migration replay passed, but the candidate is not qualified or integrated. It adds no login/provisioning and keeps the feature flag false.
+- Canonical task registry 0.2.78: 101 registered tasks, 92 complete, 9 in progress, zero not started; `PRIV-005` is complete for its registered synthetic engineering scope; the status is not 251-gap closure or a release-readiness percentage.
 - Application 0.1.0, unreleased; effective/frozen specification 0.2.0; frozen 0.1.0 remains unchanged.
 
 ## Service-day qualification and tests
@@ -35,7 +35,7 @@ Remaining registered tasks: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-00
 
 ## Data and infrastructure
 
-- Integrated migration inventory: 0001–0078 (78 migrations); no migration was added by PR #53.
+- Integrated migration inventory: 0001–0078 (78 migrations). Candidate migration 0079 is only in draft PR #56; it has not been integrated or applied to staging.
 - Guarded staging run 46973219445 passed provenance and deployed the existing health-only Preview. Integrated requalification was skipped because the tree matched the exact qualified PR candidate.
 - Staging migration 0078_bill_payment_verification_reversals.sql was applied in run 46957003852; the later deployment reported no migrations pending. Preview: https://staging-nonna.admin-developer4562.workers.dev.
 - Runner smoke verified /healthz status ok and HTTP 404 for /, /admin/, /staff/, /api/v1/auth, and /api/v1/admin. Direct egress from this Cloud task was blocked by its proxy (403); GitHub runner smoke is the current remote observation.
@@ -52,6 +52,6 @@ The authoritative G01–G13 definitions and current evidence are in RELEASE_QUAL
 
 ## Continuation
 
-**Next exact task:** implement AUTH-G-01 protected non-local owner/manager session resolution as a separate disabled-by-default path. Preserve loopback-only development endpoints, deny public owner enrollment, and test environment/data isolation, session expiry, revocation and role changes. Keep the current health-only staging Preview until application-side security review and owner activation gates pass.
+**Next exact task:** complete AUTH-G-01 beyond PR #56 session resolution: build protected sign-in and safe initial owner provisioning without public enrollment or bootstrap secrets, add exact synthetic and remote qualification, and keep the feature disabled until independent security and owner activation gates pass.
 
 For Codex Cloud, fetch develop, read this document and CURRENT_CHECKPOINT.md, use the pinned setup/preflight instructions in CODEX_CLOUD.md, and continue on a new feature branch. Do not reset historical SHAs or use local-PC credentials.
