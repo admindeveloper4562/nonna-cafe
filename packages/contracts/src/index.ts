@@ -296,6 +296,7 @@ export {
   PrivateEventDepositPolicyWorkflowInputSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
+  PrivateEventPreorderConversionInputSchema,
   PrivateEventPreorderLineInputSchema,
   PrivateEventPreorderLineSchema,
   PrivateEventPreordersDraftInputSchema,
