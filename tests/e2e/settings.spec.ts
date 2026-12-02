@@ -425,6 +425,8 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   for (const day of ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"]) {
     await page.getByLabel(`สถานะ ${day}`).selectOption("closed");
   }
+  await page.getByLabel("นโยบายน้ำแข็ง · รูปแบบ").selectOption("unconfigured");
+  await page.getByLabel("นโยบายบรรจุภัณฑ์กลับบ้าน · รูปแบบ").selectOption("unconfigured");
   const priorDateOverrides = page.locator(".admin-business-settings").getByRole("button", { name: /^ลบแถววันพิเศษ/ });
   while (await priorDateOverrides.count()) await priorDateOverrides.first().click();
   await page.getByRole("button", { name: "เพิ่มวันหยุดหรือเวลาเปิดพิเศษ" }).click();
