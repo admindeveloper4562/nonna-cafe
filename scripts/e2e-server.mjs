@@ -15,7 +15,7 @@ const run = (args) => {
 
 await rm(persistPath, { recursive: true, force: true });
 run(["d1", "migrations", "apply", "nonna-local", "--local", "--force", "--persist-to", persistPath]);
-for (const fixture of ["0001-synthetic.sql", "0002-synthetic-menu.sql", "0003-selected-media.sql", "0004-synthetic-reservations.sql", "0005-synthetic-analytics-funnel.sql", "0006-synthetic-privacy.sql", "0007-synthetic-expired-privacy.sql", "0008-synthetic-employees.sql", "0009-synthetic-menu-routing.sql", "0010-synthetic-rms-operators.sql"]) {
+for (const fixture of ["0001-synthetic.sql", "0002-synthetic-menu.sql", "0003-selected-media.sql", "0004-synthetic-reservations.sql", "0005-synthetic-analytics-funnel.sql", "0006-synthetic-privacy.sql", "0007-synthetic-expired-privacy.sql", "0008-synthetic-employees.sql", "0009-synthetic-menu-routing.sql", "0010-synthetic-rms-operators.sql", "0011-synthetic-feedback-privacy.sql"]) {
   run(["d1", "execute", "nonna-local", "--local", "--persist-to", persistPath, `--file=migrations/fixtures/${fixture}`]);
 }
 run(["r2", "object", "put", "nonna-media-local/__synthetic__/recovery-probe.txt", "--local", "--persist-to", persistPath, "--file", r2RecoveryFixture]);

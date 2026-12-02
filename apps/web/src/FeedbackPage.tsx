@@ -1,12 +1,16 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { feedbackCopy } from "../../../packages/i18n/src/feedback-catalogs";
+import type { PublicPage } from "../../../packages/contracts/src";
+import { fetchPublicPage } from "../../../src/client/public-api";
 import { submitFeedback } from "../../../src/client/feedback-api";
 import type { FeedbackReceipt } from "../../../packages/contracts/src";
 
 export function FeedbackPage({ locale }: { locale: Locale }) {
   const text = feedbackCopy[locale];
   const key = useRef(crypto.randomUUID());
+  const [privacyState, setPrivacyState] = useState<{ locale: Locale; page: PublicPage | null } | null>(null);
+  const [consentState, setConsentState] = useState<{ locale: Locale; revision: number; accepted: boolean } | null>(null);
   const [receipt, setReceipt] = useState<FeedbackReceipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -15,11 +19,23 @@ export function FeedbackPage({ locale }: { locale: Locale }) {
   const [service, setService] = useState("");
   const [atmosphere, setAtmosphere] = useState("");
   const [comment, setComment] = useState("");
-  const [consent, setConsent] = useState(false);
+  const privacyLoaded = privacyState?.locale === locale;
+  const privacy = privacyState?.locale === locale ? privacyState.page : null;
+  const privacyHref = locale === "th" ? "/policies/privacy" : "/en/policies/privacy";
+  const consent = Boolean(privacy && consentState?.locale === locale
+    && consentState.revision === privacy.revision && consentState.accepted);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchPublicPage("privacy", locale === "th" ? "th-TH" : "en", controller.signal)
+      .then((page) => setPrivacyState({ locale, page }))
+      .catch(() => { if (!controller.signal.aborted) setPrivacyState({ locale, page: null }); });
+    return () => controller.abort();
+  }, [locale]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!consent) return;
+    if (!privacy || !consent || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -30,7 +46,7 @@ export function FeedbackPage({ locale }: { locale: Locale }) {
         serviceRating: service ? Number(service) : null,
         atmosphereRating: atmosphere ? Number(atmosphere) : null,
         comment: comment.trim() || null,
-        noticeVersion: "synthetic-feedback-v1",
+        noticeVersion: String(privacy.revision),
         privacyNoticeAccepted: true,
       }, key.current);
       setReceipt(result);
@@ -43,7 +59,7 @@ export function FeedbackPage({ locale }: { locale: Locale }) {
 
   const ratingOptions = Array.from({ length: 5 }, (_, index) => index + 1);
   function ratingSelect(label: string, value: string, setValue: (next: string) => void, required = false) {
-    return <label className="feedback-field"><span>{label}</span><select value={value} onChange={(event) => setValue(event.target.value)} required={required}>
+    return <label className="feedback-field"><span>{label}</span><select value={value} onChange={(event) => setValue(event.target.value)} required={required} disabled={!privacy || busy}>
       {!required && <option value="">{locale === "th" ? "ข้ามได้" : "Skip"}</option>}
       {ratingOptions.map((rating) => <option key={rating} value={rating}>{text.feedbackRatingOption.replace("{rating}", String(rating))}</option>)}
     </select></label>;
@@ -68,11 +84,17 @@ export function FeedbackPage({ locale }: { locale: Locale }) {
         {ratingSelect(text.feedbackService, service, setService)}
         {ratingSelect(text.feedbackAtmosphere, atmosphere, setAtmosphere)}
       </div>
-      <label className="feedback-field"><span>{text.feedbackComment}</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1000} rows={5} placeholder={text.feedbackCommentPlaceholder} /></label>
+      <label className="feedback-field"><span>{text.feedbackComment}</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1000} rows={5} placeholder={text.feedbackCommentPlaceholder} disabled={!privacy || busy} /></label>
       <p className="feedback-privacy">{text.feedbackNotice}</p>
-      <label className="feedback-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required /><span>{text.feedbackConsent}</span></label>
+      {!privacy && <p className="feedback-privacy" role="status">{privacyLoaded ? text.feedbackPrivacyUnavailable : text.feedbackPrivacyLoading}</p>}
+      {privacy && <p className="feedback-privacy"><a href={privacyHref}>{text.feedbackPrivacyLink}</a> · revision {privacy.revision}</p>}
+      <label className="feedback-consent"><input type="checkbox" checked={consent} onChange={(event) => {
+        if (privacy) setConsentState({ locale, revision: privacy.revision, accepted: event.target.checked });
+      }} required disabled={!privacy || busy} /><span>{privacy
+        ? text.feedbackConsent.replace("{revision}", String(privacy.revision))
+        : text.feedbackPrivacyUnavailable}</span></label>
       {error && <p className="reservation-error" role="alert">{error}</p>}
-      <button className="reservation-button" type="submit" disabled={busy || !consent}>{busy ? text.feedbackSubmitting : text.feedbackSubmit}</button>
+      <button className="reservation-button" type="submit" disabled={busy || !privacy || !consent}>{busy ? text.feedbackSubmitting : text.feedbackSubmit}</button>
     </form>}
   </section>;
 }
