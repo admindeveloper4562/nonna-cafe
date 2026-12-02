@@ -336,7 +336,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-11 | Verify | Payment destination | Only current approved verified values exposed. | CFG-003, PAY-001 | Unreconciled |
 | QA-G-12 | Verify | Tax and receipt fields | Approved policy, rounding and immutable history. | CFG-003, BILL-001 | Unreconciled |
 | QA-G-13 | Verify | Digital receipt access | Correct recipient/session and no historical leakage. | BILL-001, QR-001 | Unreconciled |
-| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | PR #46 source preserved in consolidated #49; exact qualification pending; not integrated. |
+| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | Integrated through PR #49 migration 0078; PR #49 exact candidate passed runs 46926788145/46928169398. Integrated run 46929285113 failed only the service-day browser scenario, but row-specific authorization/conservation acceptance is not separately closed here. |
 | QA-G-15 | Verify | Event custom menu | Approved scope and immutable price snapshots. | EVT-001, MENU-002 | Unreconciled |
 | QA-G-16 | Verify | Per-table event settlement | Conservation and deposit allocated once. | EVT-001, BILL-001 | Unreconciled |
 | QA-G-17 | Verify | Actual financial aggregation | Actual records, refunds, tips, deposit liabilities and dedup. | BI-007, RECON-001 | Unreconciled |
@@ -347,18 +347,18 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-22 | Verify | Non-local authentication | Authorized actual path, secure sessions and denied invalid requests. | AUTH-EMAIL-001, SEC-001 | Unreconciled |
 | QA-G-23 | Verify | Environment isolation | Staging/actual isolation and no local bypass. | SEC-001, RMSQA-001 | Unreconciled |
 | QA-G-24 | External | Physical iPad | Portrait/landscape and full owner/staff workflow. | RMSQA-001, CFG-003 | Unreconciled |
-| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | Synthetic export labeling is integrated via #49; the integrated suite is 310/311 and physical QR scanning/printing remains untested. |
+| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | Synthetic export labeling is integrated via #49; the PR #50 exact candidate passed 311/311, but physical QR scanning/printing remains untested. |
 | QA-G-26 | External | Actual printer | Print receipt and manual fallback. | BILL-001, RMSQA-001 | Unreconciled |
 | QA-G-27 | External | Actual Resend/LINE | Controlled approved delivery, restricted group and quota. | RESEND-001, LINE-001, RMSQA-001 | Unreconciled |
 | QA-G-28 | External | Independent security | Exact candidate report and no unresolved critical/high findings. | SEC-001, QA-005 | Unreconciled |
 | QA-G-29 | External | Provider restore | Encrypted isolated restore, RPO/RTO and rollback. | OPS-001, QA-005 | Unreconciled |
 | QA-G-30 | External | Full restaurant rehearsal | Customer-to-finance and outage recovery with all roles. | RMSQA-001 | Unreconciled |
 | QA-G-31 | External | Final performance/accessibility | Current exact candidate, actual device/network and reduced motion. | PERF-002, QA-005 | Unreconciled |
-| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | Unreconciled |
+| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | PR #50 change e104dd3a4c71c3f42a30aa36108f8b2218f81e96 asserts the UI-requested open-day API state, waits for the loaded card and retains the heading plus Bangkok-midnight/UTC payment assertions. Exact candidate 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 46940898697/46940898553 (311/311); current docs-refresh head requires requalification and remains unmerged. |
 
 ## Next engineering actions
 
-1. Qualify PR #50 and resolve the one integrated service-day failure without weakening its Bangkok-midnight or payment-attribution assertions.
+1. Qualify the current PR #50 documentation-refresh head; its prior source candidate passed exact checks, but the new exact head has not yet qualified. Preserve the Bangkok-midnight and payment-attribution assertions.
 2. After merge, verify integrated-tree provenance and complete guarded staging migration/deploy/smoke for 0078; keep the application Preview health-only.
 3. Continue row-level review using the existing field-to-consumer matrix and task mappings; do not bulk-close rows based on PR merge status.
 4. Advance protected non-local actual operation only through explicit scoped authorization; retain synthetic-only safeguards until that path is qualified.
