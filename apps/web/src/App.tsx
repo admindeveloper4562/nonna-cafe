@@ -40,6 +40,21 @@ const pagePaths: Record<Exclude<Page, "not-found">, string> = {
   terms: "/policies/terms",
 };
 
+const cmsRouteSlugs: Partial<Record<Exclude<Page, "not-found">, string>> = {
+  events: "events",
+  journal: "journal",
+  contact: "contact",
+  privacy: "privacy",
+  terms: "terms",
+};
+const cmsRouteLabels: Partial<Record<Exclude<Page, "not-found">, keyof typeof copy.th>> = {
+  events: "eventsPage",
+  journal: "journalPage",
+  contact: "contactPage",
+  privacy: "privacyPage",
+  terms: "termsPage",
+};
+
 const assetById = new Map<string, ResponsiveMediaAsset>(publicMediaAssets.map((asset) => [asset.id, asset]));
 const featuredPhotos = publicMediaAssets.map((asset) => asset.id);
 const menuItems: { page: Page; label: keyof typeof copy.th }[] = [
@@ -78,6 +93,9 @@ function SiteExperience() {
   const routePath = normalizePath(locale === "en" ? location.pathname.slice(3) || "/" : location.pathname);
   const guestOrderLocator = /^\/order\/([a-f0-9]{48})$/.exec(routePath)?.[1] ?? null;
   const page = useMemo(() => pageForPath(routePath), [routePath]);
+  const cmsSlug = page === "not-found"
+    ? /^\/([a-z0-9-]{1,80})$/.exec(routePath)?.[1] ?? null
+    : cmsRouteSlugs[page] ?? null;
   const text = copy[locale];
   const selected = selectedId ? assetById.get(selectedId) : undefined;
   const selectedIndex = selected ? featuredPhotos.indexOf(selected.id) : -1;
@@ -148,8 +166,10 @@ function SiteExperience() {
           {page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
           {page === "experiences" && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "gallery" && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
-          {page === "not-found" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PublishedPageRoute locale={locale} slug={routePath.replace(/^\//, "")} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} /></Suspense>}
-          {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && page !== "not-found" && (
+          {cmsSlug && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
+            <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />
+          </Suspense>}
+          {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && !cmsSlug && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
             </Suspense>
@@ -369,7 +389,9 @@ function ExperiencesPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen:
   </Suspense>;
 }
 
-function PublishedPageRoute({ locale, slug, homePath, onPhotoOpen }: { locale: Locale; slug: string; homePath: string; onPhotoOpen: (id: string) => void }) {
+function PublishedPageRoute({ locale, slug, unpublishedPage, homePath, onPhotoOpen }: {
+  locale: Locale; slug: string; unpublishedPage?: Exclude<Page, "not-found">; homePath: string; onPhotoOpen: (id: string) => void;
+}) {
   const [page, setPage] = useState<PublicPage | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState(false);
@@ -389,12 +411,13 @@ function PublishedPageRoute({ locale, slug, homePath, onPhotoOpen }: { locale: L
     ).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [attempt, locale, slug]);
-  if (notFound) return <StatusPage locale={locale} page="not-found" homePath={homePath} />;
+  const eyebrow = unpublishedPage ? copy[locale][cmsRouteLabels[unpublishedPage] ?? "journalPage"] : copy[locale].journalPage;
+  if (notFound) return <StatusPage locale={locale} page={unpublishedPage ?? "not-found"} homePath={homePath} />;
   if (error) return <section className="status-page page-width"><p role="alert">{locale === "th" ? "โหลดเนื้อหาไม่ได้" : "This page could not be loaded."}</p><button type="button" onClick={() => { setPage(null); setNotFound(false); setError(false); setAttempt((value) => value + 1); }}>{locale === "th" ? "ลองอีกครั้ง" : "Try again"}</button></section>;
   if (!page) return <section className="status-page page-width"><p role="status">{copy[locale].loading}</p></section>;
   return <article className="editorial-page cms-public-page"><div className="page-width">
     {page.synthetic && <p className="content-development-note" role="note">{copy[locale].menuSampleNotice}</p>}
-    <p className="eyebrow eyebrow--dark">NONNA · {locale === "th" ? "เรื่องราว" : "OUR JOURNAL"}</p>
+    <p className="eyebrow eyebrow--dark">NONNA · {eyebrow}</p>
     <h1>{page.title}</h1>
     {page.description && <p className="cms-public-page__description">{page.description}</p>}
     <PublishedContentBlocks page={page} locale={locale} onPhotoOpen={onPhotoOpen} />
