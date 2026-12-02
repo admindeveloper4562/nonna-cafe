@@ -13,7 +13,4 @@ VALUES
    '{"description":"ประกาศทดสอบเท่านั้น ไม่ใช่ประกาศสำหรับผู้เข้าชมจริง"}', 'dev-owner', 'approved', 1,
    '2026-12-03T00:00:00.000Z', '2026-12-03T00:00:00.000Z');
 
-INSERT OR IGNORE INTO page_publications (page_id, locale, revision_id, published_at)
-VALUES
-  ('page_privacy', 'en', 'fixture-privacy-en-001', '2026-12-03T00:00:00.000Z'),
-  ('page_privacy', 'th', 'fixture-privacy-th-001', '2026-12-03T00:00:00.000Z');
+-- Tests publish the synthetic notice explicitly when exercising consent.
