@@ -108,7 +108,7 @@ employeeAuthApi.post("/employee/setup", async (context) => {
   const salt = new Uint8Array(new ArrayBuffer(16));
   crypto.getRandomValues(salt);
   const pinSalt = toHex(salt);
-  const pinHash = await hashPin(parsed.data.pin, salt, pinIterations);
+  const pinHash = await deriveSecretHash(parsed.data.pin, salt, pinIterations);
   const csrfToken = randomToken();
   const token = randomToken();
   const sessionId = crypto.randomUUID();
@@ -217,7 +217,7 @@ employeeAuthApi.post("/employee/session", async (context) => {
     .bind(employee.userId).first<EmployeeAccount>();
   if (!account || account.role !== roleFor(employee.classification)) return unauthorized(context);
 
-  const calculatedHash = await hashPin(parsed.data.pin, fromHex(employee.pinSalt), employee.pinIterations);
+  const calculatedHash = await deriveSecretHash(parsed.data.pin, fromHex(employee.pinSalt), employee.pinIterations);
   if (!constantTimeEqual(calculatedHash, employee.pinHash)) {
     const locked = await recordFailedAttempt(context, employee, "login", now);
     return locked ? rateLimited(context) : unauthorized(context);
@@ -313,8 +313,8 @@ async function recordFailedAttempt(context: RequestContext, employee: PendingEmp
   return Boolean(result?.lockedUntil && result.lockedUntil > now);
 }
 
-async function hashPin(pin: string, salt: Uint8Array<ArrayBuffer>, iterations: number) {
-  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+export async function deriveSecretHash(secret: string, salt: Uint8Array<ArrayBuffer>, iterations: number) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, material, 256);
   return toHex(new Uint8Array(bits));
 }
@@ -323,18 +323,18 @@ function roleFor(classification: PendingEmployee["classification"]): EmployeeAcc
   return classification === "M" ? "manager" : "staff";
 }
 
-function constantTimeEqual(left: string, right: string) {
+export function constantTimeEqual(left: string, right: string) {
   if (left.length !== right.length) return false;
   let difference = 0;
   for (let index = 0; index < left.length; index += 1) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
   return difference === 0;
 }
 
-function toHex(bytes: Uint8Array) {
+export function toHex(bytes: Uint8Array) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function fromHex(value: string) {
+export function fromHex(value: string) {
   const bytes = new Uint8Array(new ArrayBuffer(value.length / 2));
   for (let index = 0; index < bytes.length; index += 1) bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16);
   return bytes;
