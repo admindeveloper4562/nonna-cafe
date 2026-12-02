@@ -4,7 +4,7 @@ Updated 2026-12-02. This mutable engineering supplement consolidates owner amend
 
 ## Owner amendments
 
-Apply [DEC-004](decisions/DEC-004-owner-amendments-v0.3.0.md). In particular, use owner-approved email verification while authenticator-app MFA remains deferred; use `astarianhq.com` only for disabled-by-default NONNA transactional email; leave actual restaurant, bank, tax, employee and provider-delivery values unset until supplied and externally accepted.
+Apply [DEC-004](decisions/DEC-004-owner-amendments-v0.3.0.md), the payment-configuration refinement in [DEC-005](decisions/DEC-005-protected-payment-configuration-v0.3.1.md), and the event-deposit accounting decision in [DEC-006](decisions/DEC-006-event-deposit-allocation-v0.3.2.md). In particular, use owner-approved email verification while authenticator-app MFA remains deferred; use `astarianhq.com` only for disabled-by-default NONNA transactional email; leave actual restaurant, bank, tax, employee and provider-delivery values unset until supplied and externally accepted. Protected bank/payment destination fields may be stored in revisioned settings accessible only to authorized roles; bank login and provider credentials remain outside the CMS.
 
 ## Milestone 0.19.0
 
@@ -25,9 +25,8 @@ Use `missing`, `configured`, `invalid`, `pending_verification`, `verified`, `app
 
 ## iPad owner setup
 
-All ordinary business information must be editable through the protected CMS using existing revisioned settings and domain workflows. The owner must not need terminal access, source edits, manual SQL/JSON changes, rebuilds or Worker redeployments for routine configuration. Unknown actual values stay missing. Secrets are never exposed through CMS settings.
+All ordinary business information must be editable through the protected CMS using existing revisioned settings and domain workflows. The owner must not need terminal access, source edits, manual SQL/JSON changes, rebuilds or Worker redeployments for routine configuration. Unknown actual values stay missing. Bank/payment destination details may use protected owner/manager settings as described in DEC-005; authentication credentials and provider secrets are never exposed through CMS settings.
 
 ## Reporting and records
 
 Settlement reporting derives only from verified payment allocations and approved recovery provenance. Event deposits credit the final bill and remain a subset of settled revenue. Tax-invoice issuance stays disabled until actual business/tax requirements are configured and accepted; ordinary receipts must not claim tax-invoice status. Historical issued documents remain immutable.
-

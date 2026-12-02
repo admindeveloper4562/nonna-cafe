@@ -17,6 +17,7 @@ import {
 import {
   getNotificationQueue,
   getRmsNotificationQueue,
+  deliverRmsNotification,
   processRmsNotification,
   processSyntheticNotifications,
   retrySyntheticNotification,
@@ -400,6 +401,15 @@ function NotificationPanel({ session }: { session: AdminSession }) {
     } catch { setRmsError("ประมวลผลคิวไม่ได้ รายการอาจเปลี่ยนหรือถึงจำนวนครั้งสูงสุดแล้ว"); }
     finally { setRmsBusyId(""); }
   }
+  async function deliverRms(item: RmsNotificationQueue["items"][number]) {
+    setRmsBusyId(item.id); setRmsError(""); setRmsNotice("");
+    try {
+      await deliverRmsNotification(item.id, item.revision, session.csrfToken, crypto.randomUUID());
+      setRmsNotice("LINE รับคำขอแล้ว · ยังไม่มีการยืนยันว่าข้อความถึงผู้รับ");
+      await refreshRms();
+    } catch { setRmsError("ส่งคำขอ LINE ไม่สำเร็จ รายการอาจเปลี่ยนหรือถึงจำนวนครั้งสูงสุดแล้ว"); }
+    finally { setRmsBusyId(""); }
+  }
   return <>
   <section className="admin-notification-panel" aria-labelledby="admin-notifications-title">
     <header><div><p className="admin-kicker">ช่องทางจำลองในเครื่อง</p><h2 id="admin-notifications-title">คิวการแจ้งเตือน</h2></div><button type="button" className="admin-secondary-button" onClick={() => void refresh()} disabled={loading}>โหลดใหม่</button></header>
@@ -413,15 +423,20 @@ function NotificationPanel({ session }: { session: AdminSession }) {
   </section>
   {canManageRms && <section className="admin-notification-panel" aria-labelledby="admin-rms-notifications-title">
     <header><div><p className="admin-kicker">LINE · SYNTHETIC OUTBOX</p><h2 id="admin-rms-notifications-title">คิวแจ้งเตือนการชำระเงิน</h2></div><button type="button" className="admin-secondary-button" onClick={() => void refreshRms()} disabled={rmsLoading}>โหลดใหม่</button></header>
-    <p className="admin-form-warning">แสดงเฉพาะเลขอ้างอิงบิลและสถานะ · การส่ง LINE จริงปิดอยู่ · ผลสังเคราะห์ไม่เปลี่ยนสถานะการชำระเงิน</p>
+    <p className="admin-form-warning">แสดงเฉพาะเลขอ้างอิงบิลและสถานะ · {rmsQueue?.externalDeliveryEnabled ? "ผลรับคำขอจาก LINE ไม่ยืนยันว่าข้อความถึงผู้รับ" : "การส่ง LINE จริงปิดอยู่"} · การแจ้งเตือนไม่เปลี่ยนสถานะการชำระเงิน</p>
     {rmsError && <p className="admin-alert" role="alert">{rmsError}</p>}
     {rmsNotice && <p className="admin-success" role="status">{rmsNotice}</p>}
     {rmsLoading ? <p className="admin-inline-loading" role="status">กำลังโหลดคิวการชำระเงิน…</p> : rmsQueue && <div className="admin-notification-list admin-rms-notification-list">
       {rmsQueue.items.map((item) => <article key={item.id} data-rms-notification-id={item.id}>
-        <div><strong>{item.billReference} · {item.eventType}</strong><small>{item.state} · attempts {item.attempts}/{item.maxAttempts}{item.errorCode ? ` · ${item.errorCode}` : ""}</small></div>
-        {canManageRms && ["pending", "retry"].includes(item.state) && item.attempts < item.maxAttempts && <div className="admin-form-actions">
-          <button type="button" className="admin-primary-button" disabled={Boolean(rmsBusyId)} onClick={() => void processRms(item, "delivered")}>จำลองส่งสำเร็จ</button>
-          <button type="button" className="admin-secondary-button" disabled={Boolean(rmsBusyId)} onClick={() => void processRms(item, "transient_failure")}>จำลองขัดข้องชั่วคราว</button>
+        <div><strong>{item.billReference} · {item.eventType}</strong><small>{item.state === "accepted" ? "LINE รับคำขอแล้ว · ยังไม่ยืนยันการส่งถึงผู้รับ" : item.state} · attempts {item.attempts}/{item.maxAttempts}{item.errorCode ? ` · ${item.errorCode}` : ""}</small></div>
+        {canManageRms && ["pending", "retry"].includes(item.state) && item.attempts < item.maxAttempts
+          && (!item.nextAttemptAt || item.nextAttemptAt <= new Date().toISOString()) && <div className="admin-form-actions">
+          {rmsQueue.externalDeliveryEnabled && (item.deliveryMode === null || item.deliveryMode === "provider")
+            ? <button type="button" className="admin-primary-button" disabled={Boolean(rmsBusyId)} onClick={() => void deliverRms(item)}>ส่ง LINE</button>
+            : !rmsQueue.externalDeliveryEnabled && (item.deliveryMode === null || item.deliveryMode === "synthetic") && <>
+              <button type="button" className="admin-primary-button" disabled={Boolean(rmsBusyId)} onClick={() => void processRms(item, "delivered")}>จำลองส่งสำเร็จ</button>
+              <button type="button" className="admin-secondary-button" disabled={Boolean(rmsBusyId)} onClick={() => void processRms(item, "transient_failure")}>จำลองขัดข้องชั่วคราว</button>
+            </>}
         </div>}
       </article>)}
       {!rmsQueue.items.length && <p className="admin-empty-note">ยังไม่มีแจ้งเตือนการชำระเงิน</p>}

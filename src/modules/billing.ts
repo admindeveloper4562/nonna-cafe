@@ -784,11 +784,14 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
         line.unit_price_satang AS unitPriceSatang, line.total_satang AS totalSatang,
         item.option_snapshot_json AS optionSnapshotJson
       FROM bill_lines line JOIN order_items item ON item.id = line.source_order_item_id
-      WHERE line.bill_id = ? ORDER BY line.created_at, line.source_order_item_id LIMIT 200`)
+      WHERE line.bill_id = ? ORDER BY line.created_at, line.source_order_item_id LIMIT 201`)
       .bind(payment.billId).all<{ name: string; locale: "th-TH" | "en"; quantity: number; unitPriceSatang: number; totalSatang: number; optionSnapshotJson: string }>(),
   ]);
   if (!billSnapshot || !receiptLines.results.length) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The bill snapshot is unavailable for a receipt.", 503);
+  }
+  if (receiptLines.results.length > 200) {
+    return apiFailure(context, "PAYLOAD_TOO_LARGE", "This bill exceeds the supported complete receipt size; payment remains pending.", 413);
   }
   const snapshot = PaymentReceiptSnapshotSchema.parse({
     schemaVersion: 1,

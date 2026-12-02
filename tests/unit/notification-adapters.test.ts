@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createLineAdapter, createResendAdapter } from "../../src/providers/notification-adapters";
+import { createLineAdapter, createResendAdapter, type EmailMessage } from "../../src/providers/notification-adapters";
 
 describe("external notification adapters", () => {
   it("fails closed without the explicit enable flag or provider credential", async () => {
@@ -68,10 +68,16 @@ describe("external notification adapters", () => {
   it("marks provider rate limits retryable without exposing response details", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("private provider detail", { status: 429 }));
     const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-resend-secret", fetcher });
+    const callerSuppliedSender = {
+      idempotencyKey: "reservation-requested:reservation-1", from: "NONNA <test@example.invalid>",
+      to: ["guest@example.invalid"], subject: "Receipt", text: "Ready",
+    } as EmailMessage;
 
-    await expect(adapter.sendEmail({ idempotencyKey: "reservation-requested:reservation-1", from: "NONNA <test@example.invalid>",
-      to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" })).rejects.toMatchObject({
+    await expect(adapter.sendEmail(callerSuppliedSender)).rejects.toMatchObject({
       code: "provider_request_rejected", retryable: true, message: "provider_request_rejected",
     });
+    expect(fetcher).toHaveBeenCalledWith("https://api.resend.com/emails", expect.objectContaining({
+      body: JSON.stringify({ from: "NONNA Café <nonna@astarianhq.com>", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }),
+    }));
   });
 });

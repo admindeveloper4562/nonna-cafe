@@ -1,8 +1,14 @@
 # Changelog
 
-Document version: 0.2.63
+Document version: 0.2.72
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### Owner-directed v0.19.0 engineering batch — 2026-12-02
+
+- The owner established v0.19.0 as Engineering Completion and Owner Configuration Readiness, approved email verification for applicable identities, deferred authenticator-app MFA, and approved the existing `astarianhq.com` domain for future NONNA transactional email. DEC-005 refines protected bank/payment destination configuration; frozen specifications remain unchanged.
+- Draft PR #43 contains the reporting/readiness/operations/receipt/provider candidate and owner amendments. Current source head is `f90a746`; exact full qualification remains pending. The sticky kitchen alert has a focused browser pass with the changed test and one ESLint/typecheck pass; the exact current branch still needs remote qualification. PR #44 exact engineering/frozen runs `46792622495`/`46792622489` passed at head `b73f0e94`, but integration is held until bill receipt completeness is enforced above 200 lines.
+- The 0.2.72 registry records 101 tasks, with 91 complete and 10 in progress. New iPad setup, email verification and Resend readiness tasks are active. No real provider message, production deployment or production resource change occurred.
 
 ### PR #35 integration and employee/configuration checkpoint — 2026-12-01
 
