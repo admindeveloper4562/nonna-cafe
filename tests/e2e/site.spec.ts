@@ -22,6 +22,45 @@ test("Thai homepage uses the selected-photo composition and localized metadata",
   }
 });
 
+test("public footer keeps the truthful pending state when restaurant settings are unavailable", async ({ page }) => {
+  await page.route((url) => new URL(url).pathname === "/api/v1/public/restaurant-settings", async (route) => {
+    await route.fulfill({ status: 404, json: { code: "NOT_FOUND", message: "The requested resource was not found.", requestId: "footer-settings-0001" } });
+  });
+
+  await page.goto("/en/");
+  await expect(page.locator(".site-footer")).toContainText("Location awaiting confirmation");
+});
+
+test("public footer shows only configured public contact and social fields", async ({ page }) => {
+  const publishedSettings: Record<string, unknown> = {
+    revision: 4,
+    locale: "en",
+    displayName: "Synthetic local venue",
+    phone: "+66000000000",
+    email: "contact@example.invalid",
+    address: "Synthetic address; not restaurant information",
+    directionsUrl: null,
+    openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "closed", opensAt: null, closesAt: null })),
+    socialLinks: { facebook: "https://example.invalid/nonna", instagram: null, tiktok: null, line: null },
+    icePolicy: { mode: "unconfigured" },
+    takeawayPackagingPolicy: { mode: "unconfigured" },
+    payment: { acceptedMethods: ["bank_transfer"], bankName: "Private bank name", accountHolderName: "Private account", bankAccountNumber: "1234567890", promptPayIdentifier: null, instructions: null, approvedQrUrl: null, promptPayLedgerMethod: null },
+    synthetic: true,
+  };
+  await page.route((url) => new URL(url).pathname === "/api/v1/public/restaurant-settings", async (route) => route.fulfill({ json: publishedSettings }));
+  await page.goto("/en/");
+
+  const footer = page.locator(".site-footer");
+  await expect(footer).toContainText("Synthetic local venue");
+  await expect(footer).toContainText("Synthetic address; not restaurant information");
+  await expect(footer.getByRole("link", { name: "+66000000000" })).toHaveAttribute("href", "tel:+66000000000");
+  await expect(footer.getByRole("link", { name: "contact@example.invalid" })).toHaveAttribute("href", "mailto:contact@example.invalid");
+  await expect(footer.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", "https://example.invalid/nonna");
+  await expect(footer.getByRole("note")).toContainText("Synthetic local settings, not restaurant-approved information.");
+  await expect(footer).not.toContainText("Private bank name");
+  await expect(footer).not.toContainText("1234567890");
+});
+
 test("English route refreshes with English content and metadata", async ({ page }) => {
   await page.goto("/en/");
 
@@ -201,7 +240,24 @@ test("interior page navigation keeps readable contrast on linen backgrounds", as
   await expect(page.locator(".menu-toggle")).toHaveCSS("color", "rgb(38, 59, 42)");
 });
 
-test("mobile navigation opens, changes route and closes", async ({ page }) => {
+test("mobile navigation opens and renders the CMS intro with published experiences", async ({ page }) => {
+  await page.route((url) => ["/api/v1/public/pages/experiences", "/api/v1/public/experiences"].includes(new URL(url).pathname), async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("locale") !== "th-TH") return route.continue();
+    if (url.pathname.endsWith("/pages/experiences")) {
+      await route.fulfill({ json: {
+        slug: "experiences", locale: "th-TH", revision: 1, title: "บทนำ CMS ตัวอย่าง",
+        description: "เนื้อหาสังเคราะห์สำหรับทดสอบ", blocks: [{ type: "paragraph", text: "บทนำที่เผยแพร่จาก CMS" }], synthetic: true,
+      } });
+      return;
+    }
+    await route.fulfill({ json: {
+      locale: "th-TH", items: [{
+        slug: "sample-evening", locale: "th-TH", revision: 1, title: "ประสบการณ์สังเคราะห์ที่เผยแพร่",
+        description: "ตัวอย่างสำหรับทดสอบ", blocks: [{ type: "paragraph", text: "รายละเอียดประสบการณ์จาก CMS" }], synthetic: true,
+      }],
+    } });
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "เปิดเมนูหลัก" }).click();
@@ -210,7 +266,11 @@ test("mobile navigation opens, changes route and closes", async ({ page }) => {
   await expect(navigation).toBeVisible();
   await navigation.getByRole("link", { name: /ประสบการณ์/ }).click();
   await expect(page).toHaveURL(/\/experiences$/);
-  await expect(page.getByRole("heading", { name: "ประสบการณ์ตัวอย่าง" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "บทนำ CMS ตัวอย่าง" })).toBeVisible();
+  const collection = page.getByRole("region", { name: "ประสบการณ์ที่เผยแพร่" });
+  await expect(collection.getByRole("heading", { name: "ประสบการณ์สังเคราะห์ที่เผยแพร่" })).toBeVisible();
+  await expect(collection).toContainText("รายละเอียดประสบการณ์จาก CMS");
+  await expect(collection.getByRole("note")).toContainText(/ตัวอย่างสำหรับพัฒนาระบบ/);
   await expect(navigation).not.toBeVisible();
 });
 

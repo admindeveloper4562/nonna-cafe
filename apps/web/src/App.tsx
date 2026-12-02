@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Link, useLocation } from "react-router";
-import type { ContentBlock, PublicMenuResponse, PublicPage, ResponsiveMediaAsset } from "../../../packages/contracts/src";
+import type { ContentBlock, PublicMenuResponse, PublicPage, PublicRestaurantSettings, ResponsiveMediaAsset } from "../../../packages/contracts/src";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { ActionLink, ResponsivePhoto } from "../../../packages/ui/src";
 import { analyticsEnabled } from "../../../src/client/analytics-enabled";
+import { getPublicRestaurantSettings } from "../../../src/client/business-settings-api";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 export type Page =
@@ -80,7 +81,6 @@ const FeedbackPage = lazy(() => import("./FeedbackPage").then((module) => ({ def
 const PromotionsPage = lazy(() => import("./PromotionsPage").then((module) => ({ default: module.PromotionsPage })));
 const OrderPage = lazy(() => import("./OrderPage").then((module) => ({ default: module.OrderPage })));
 const StoryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.StoryView })));
-const ExperiencesView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.ExperiencesView })));
 const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.GalleryView })));
 const AnalyticsPageView = analyticsEnabled ? lazy(() => import("./AnalyticsPageView").then((module) => ({ default: module.AnalyticsPageView }))) : null;
 const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
@@ -177,10 +177,9 @@ function SiteExperience() {
           {page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
           {page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
           {page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
-          {page === "experiences" && import.meta.env.DEV && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "gallery" && import.meta.env.DEV && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
           {cmsSlug && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
-            {(!import.meta.env.DEV || !["story", "experiences", "gallery"].includes(page)) && <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />}
+            {(!import.meta.env.DEV || !["story", "gallery"].includes(page)) && <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />}
           </Suspense>}
           {page === "contact" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ContactPageView locale={locale} /></Suspense>}
           {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && !cmsSlug && (
@@ -392,15 +391,6 @@ function StoryPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: 
   </Suspense>;
 }
 
-function ExperiencesPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
-  const text = copy[locale];
-  return <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
-    <ExperiencesView locale={locale} onPhotoOpen={onPhotoOpen} PhotoButton={PhotoButton}>
-      <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />
-    </ExperiencesView>
-  </Suspense>;
-}
-
 function PublishedPageRoute({ locale, slug, unpublishedPage, homePath, onPhotoOpen }: {
   locale: Locale; slug: string; unpublishedPage?: Exclude<Page, "not-found">; homePath: string; onPhotoOpen: (id: string) => void;
 }) {
@@ -433,7 +423,7 @@ function PublishedPageRoute({ locale, slug, unpublishedPage, homePath, onPhotoOp
     <h1>{page.title}</h1>
     {page.description && <p className="cms-public-page__description">{page.description}</p>}
     <PublishedContentBlocks page={page} locale={locale} onPhotoOpen={onPhotoOpen} />
-  </div></article>;
+  </div>{slug === "experiences" && <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />}</article>;
 }
 
 function PublishedExperiences({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
@@ -519,13 +509,37 @@ function VisitSection({ locale }: { locale: Locale }) {
 
 function SiteFooter({ locale }: { locale: Locale }) {
   const text = copy[locale];
+  const settingsLocale: PublicRestaurantSettings["locale"] = locale === "th" ? "th" : "en";
+  const [settingsState, setSettingsState] = useState<{ locale: PublicRestaurantSettings["locale"]; value: PublicRestaurantSettings | null } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getPublicRestaurantSettings(settingsLocale)
+      .then((result) => { if (active) setSettingsState({ locale: settingsLocale, value: result }); })
+      .catch(() => { if (active) setSettingsState({ locale: settingsLocale, value: null }); });
+    return () => { active = false; };
+  }, [settingsLocale]);
+  const settings = settingsState?.locale === settingsLocale ? settingsState.value : null;
+  const socials = settings ? Object.entries(settings.socialLinks).filter((entry): entry is [string, string] => Boolean(entry[1])) : [];
+  const hasDetails = Boolean(settings && (settings.displayName || settings.phone || settings.email || settings.address || socials.length));
   return (
     <footer className="site-footer">
       <div className="site-footer__main page-width">
         <Link className="wordmark wordmark--footer" to={localizedPath(locale, "/")}>
           <span className="wordmark__thai">นอนนา</span><span className="wordmark__latin">NONNA · ISAN COUNTRYSIDE</span>
         </Link>
-        <p>{text.locationPending}</p>
+        <div className="site-footer__contact">
+          {settings?.displayName && <p>{settings.displayName}</p>}
+          {settings?.address ? <address>{settings.address}</address> : <p>{text.locationPending}</p>}
+          {(settings?.phone || settings?.email) && <p>
+            {settings.phone && <a href={`tel:${settings.phone}`}>{settings.phone}</a>}
+            {settings.phone && settings.email && " · "}
+            {settings.email && <a href={`mailto:${settings.email}`}>{settings.email}</a>}
+          </p>}
+          {socials.length > 0 && <nav aria-label={locale === "th" ? "ช่องทางสังคม" : "Social links"}>
+            {socials.map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer">{name === "line" ? "LINE" : name[0]!.toUpperCase() + name.slice(1)}</a>)}
+          </nav>}
+          {settings?.synthetic && hasDetails && <small role="note">{copy[locale].settingsSampleNotice}</small>}
+        </div>
         <a className="back-to-top" href="#main-content">{locale === "th" ? "กลับขึ้นด้านบน" : "Back to top"}<span aria-hidden="true">↑</span></a>
       </div>
       <div className="site-footer__bottom page-width">
