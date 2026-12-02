@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.71
+Document version: 0.2.72
 Updated: 2026-12-02
 
 Application version: 0.1.0 (unreleased)
@@ -23,7 +23,7 @@ Reusable setup/start instructions and the WebKit library workaround remain docum
 
 ## Acceptance and qualification
 
-The reconciled registry has 98 tasks: 91 complete, 7 in progress and 0 not started (92.9%). Synthetic acceptance is complete for RMS-01, table operations, kitchen, beverages, fulfillment, billing, payments, private payment evidence, durable disabled LINE outbox, service days and reconciliation. RMSQA-001 remains in progress until the focused cleaning-carrier wait adjustment passes an exact full candidate run without a flaky retry. CFG-001, CFG-002, EMP-003, PRIV-005, QA-005 and CLOUD-001 retain open work or external gates.
+The registry has 98 tasks: 90 complete, 8 in progress and 0 not started (91.8%). Synthetic acceptance is complete for RMS-01, table operations, kitchen, beverages, fulfillment, billing, payments, private payment evidence, durable disabled LINE outbox, service days and reconciliation. RMSQA-001 remains in progress until the focused cleaning-carrier wait adjustment passes an exact full candidate run without a flaky retry. CFG-001, CFG-002, EMP-003, PRIV-005, QA-005 and CLOUD-001 retain open work or external gates. BI-007 is in progress on the weekly-report feature branch: immutable synthetic preparation and owner retrieval are implemented; production-only Cron is configured in source but not deployed or run, and its account-plan/quota and no-additional-charge status must be verified first.
 
 PR #40 engineering verified 135 unit tests and 75 Playwright cases across Chromium, Firefox and WebKit. The core job reported one cleaning-carrier test flaky after an initial 5-second lookup timeout; it passed on retry. The current branch widens only that assertion to 15 seconds. No local full suite was run.
 

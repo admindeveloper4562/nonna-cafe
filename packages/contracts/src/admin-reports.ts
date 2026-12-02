@@ -71,5 +71,20 @@ export const AdminReportSchema = z.object({
   truncated: z.boolean(),
 });
 
+export const PreparedWeeklySettlementReportSchema = z.object({
+  weekStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  weekEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  preparedAt: z.string().datetime(),
+  scheduledTime: z.string().datetime(),
+  cronExpression: z.literal("15 17 * * 0"),
+  report: AdminReportSchema,
+}).strict().refine((snapshot) => snapshot.report.type === "settlement"
+  && snapshot.report.basis === "synthetic"
+  && snapshot.report.period.timeZone === "Asia/Bangkok"
+  && snapshot.report.period.from === snapshot.weekStartDate
+  && snapshot.report.period.to === snapshot.weekEndDate
+  && snapshot.report.period.granularity === "weekly", "Invalid weekly settlement snapshot provenance");
+
 export type AdminReport = z.infer<typeof AdminReportSchema>;
 export type AdminReportQuery = z.infer<typeof AdminReportQuerySchema>;
+export type PreparedWeeklySettlementReport = z.infer<typeof PreparedWeeklySettlementReportSchema>;

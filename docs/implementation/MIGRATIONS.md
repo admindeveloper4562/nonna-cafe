@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.13
+Document version: 0.1.14
 Updated: 2026-12-02
 
-The repository, canonical `develop`, and staging D1 are through migrations 0001–0061. PR #25 migration 0060 was applied by guarded staging run `46713388879`; migration 0061 was applied through PR #37 in guarded staging run `46768850265`. PR #40 added no migration; staging run `46779508896` reported no migrations to apply. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
+Canonical `develop` and staging D1 remain through migrations 0001–0061. This feature branch adds migration 0068 and requires centrally allocated 0062–0067 to be integrated before any ordered application. Migration 0068 is not applied remotely. The production environment config contains the Monday 00:15 ICT Cron trigger, but no deployment or scheduled run occurred; `wrangler.staging-preview.json` has no Cron. Verify account-plan quota and no-additional-charge status before any production deployment. PR #25 migration 0060 was applied by guarded staging run `46713388879`; migration 0061 was applied through PR #37 in guarded staging run `46768850265`. PR #40 added no migration; staging run `46779508896` reported no migrations to apply. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -68,6 +68,7 @@ The repository, canonical `develop`, and staging D1 are through migrations 0001�
 | 0059 | `0059_privacy_rms_inventory.sql` | Access and retention classes for employee and private payment-evidence inventory; integrated by PR #23 and applied to staging in run `46705917870`; production untouched |
 | 0060 | `0060_menu_item_options.sql` | Published menu choice definitions and immutable order-item choice snapshots; merged through PR #25 and applied to staging in guarded run `46713388879`; production untouched |
 | 0061 | `0061_reservation_table_assignments.sql` | Audited reservation table assignment, reassignment, release and arrival allocation guards; merged and applied to staging through PR #37 run `46768850265`; production untouched |
+| 0068 | `0068_weekly_settlement_report_snapshots.sql` | Candidate only: immutable synthetic aggregate snapshots for the prior Bangkok week; depends on 0062–0067 integration; no remote database applied |
 
 ## Fixture order
 
@@ -75,4 +76,4 @@ The repository, canonical `develop`, and staging D1 are through migrations 0001�
 
 ## Safety
 
-Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Staging is through 0061 after the exact-qualified PR #37 guarded workflow. PR #40 added no migration. Production D1 remains untouched.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Do not apply candidate migration 0068 until migrations 0062–0067 are integrated and the exact ordered migration set is verified. The Cron is configured only in the production environment file but has not been deployed or run; the staging Preview config has no Cron. Verify account-plan quota and no-additional-charge status before production deployment. Staging and production resources remain untouched.
