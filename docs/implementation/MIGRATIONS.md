@@ -72,7 +72,7 @@ Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #
 | 0063 | `0063_receipt_line_completeness.sql` | Reject bills above the supported snapshot line limit and prevent incomplete immutable receipt snapshots; integrated through PR #44, staging-applied by guarded run `46808703232` |
 | 0064 | `0064_waitlist.sql` | Synthetic no-contact waitlist entries with revision and seated-session guards; open PR #43 candidate, not applied remotely |
 | 0065 | `0065_staff_manual_orders.sql` | Audited employee-entered orders with trusted origin provenance; open PR #43 candidate, not applied remotely |
-| 0066 | `0066_private_event_order_conversion.sql` | Candidate event preorder conversion to dining-session orders; not applied remotely |
+| 0066 | `0066_private_event_preorder_conversion.sql` | Synthetic manager conversion of an arrived event's approved preorder into a server-priced dining-session order; candidate, not applied remotely |
 | 0067 | `0067_auth_email_recovery.sql` | Development-only owner/marketing email verification and recovery plus manager verified-email PIN recovery; open PR #43 candidate, not applied remotely |
 | 0068 | `0068_weekly_settlement_report_snapshots.sql` | Idempotent synthetic weekly Bangkok-week settlement snapshots; not applied remotely |
 | 0069 | `0069_private_event_deposit_holds.sql` | Event-deposit holds and one-time allocation to the event portion of a shared bill; not applied remotely |
