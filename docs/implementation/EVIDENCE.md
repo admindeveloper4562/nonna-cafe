@@ -1,7 +1,7 @@
 # Verification evidence
 
-Document version: 0.2.69
-Updated: 2026-12-01
+Document version: 0.2.70
+Updated: 2026-12-02
 
 ## 2026-12-01 — PR #35 integration and CFG-001 readiness continuation
 
@@ -505,3 +505,21 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - PR #24 is integrated, not draft: exact engineering run `46709095934` and frozen-spec run `46709095639` passed, merge `5c17958d963ca967c18571c1660403666ebd3a13` preserved its qualified tree, and staging run `46711224967` passed. BEV-001 remains in progress for broader beverage acceptance.
 - PR #29 is refreshed onto develop `0403304`; combined remote checks are pending. Focused local tests passed: employee approved-leave access 1/1 Chromium (43.0s), kitchen partial readiness plus manager delay acknowledgement 1/1 (45.5s), active-session merge rejection 1/1 (41.4s), carrier financial-field projection 1/1 (53.3s), and configured synthetic priced water 1/1 (43.8s). Targeted ESLint/typecheck/diff checks passed as applicable. Synthetic water uses 3,800 satang only in test fixtures; no real restaurant value is set.
 - Registry remains 98 tasks: 75 complete, 22 in progress and 1 not started. KDS-001, RMS-01, DINE-001, FUL-001 and SERV-001 remain in progress; the focused tests do not qualify their broader acceptance. Migration inventory and staging state remain 0001–0060.
+
+
+## 2026-12-02 — PR #40 service readiness and integrated checkpoint
+
+- PR #40 exact head 5e26ae97105ab140336f2c40271e68c4a0f301fe targeted develop base 55b04196a305b7f52831e9cd823eeb9d2bf0247b. Engineering run 46778241920 and frozen-spec run 46778241833 passed. It merged as 34152edb95838988a45d77daac8d5d8f9160ee48; the develop tree c11d57c182a9ebe80ff105f4872f97baa7e301be equals the tested candidate tree.
+- The readiness fix uses the existing revisioned station labels and effective restaurant profile to report station, ice and takeaway packaging completeness together. It validates selected menu-item policies against currently published/orderable menu data. No migration, dependency, provider secret or actual restaurant value was added.
+- Exact engineering jobs passed: candidate 5s; static/unit/build 48s; privacy/settings 107s; core E2E 374s; restaurant-day E2E 233s; quality aggregation 5s. Wall time was 393s (6m33s); estimated summed runner time was 12.87 minutes.
+- Static checks passed, including npm audit (0 reported vulnerabilities), specification and release-manifest checks, lint, TypeScript, 135 unit tests across 46 files and production build. The build step took 2s; Worker bundle reported built in 126ms, client in 536ms. Public entry was 341.12 kB / 98.05 kB gzip.
+- Playwright executed 75 cases across Chromium, Firefox and WebKit. Core ran 52 cases and reported 51 passed plus one flaky cleaning-carrier case; its first attempt timed out waiting 5 seconds for the table card and the retry passed. Privacy (1), settings (4), reservation operations (1), reservations (2), restaurant-day integration (1), service-days (1) and homepage accessibility (13) passed, for 23 additional cases.
+- Group times: core 253.6s; privacy 40.8s; settings 38.1s; reservation operations 40.7s; reservations 35.8s; restaurant-day integration 37.8s; service-days 42.7s; homepage accessibility 40.7s. Independent runners kept the groups isolated.
+- npm cache was restored in all four setup jobs; npm ci took 6–9 seconds per runner. Playwright installation steps took 13s for privacy, 76s for Chromium/Firefox/WebKit core, and 18s for restaurant-day. The run downloaded browser bundles. No cold-cache run or comparable browser-cache data exists, so no cold/warm delta is claimed.
+- The optimized run is 393s wall / 12.87 runner-minutes versus exact previous run 46737620458 at 971s / 26.18 runner-minutes (59.5% less wall time). The older approximately 30-minute figure was not an independently measured run. Actions quota data was unavailable and no billing was activated.
+- Synthetic recovery in the core job passed in 28.487s: migrations 0001–0061, 8 R2 objects restored/verified, 13 hashed backup files. It used local synthetic Miniflare D1/R2; production RPO/RTO and provider-native recovery were not measured.
+- Staging run 46779508896 passed exact merge provenance and health-only deployment/smoke on the existing Preview at https://staging-nonna.admin-developer4562.workers.dev. It reported no migrations to apply. /healthz returned HTTP 200; /, /admin/, /staff/, /api/v1/auth and /api/v1/admin returned HTTP 404. The staging boundary and production isolation were preserved.
+- Migration inventory is 0001–0061 (61 files); an in-memory SQLite replay of the migrations created 103 application tables. PR #40 added no migration.
+- In this current Cloud task, managed status was connected/current and restricted/enforced. A credential-free request to registry.npmjs.org returned HTTP 200 and an unlisted example.org CONNECT was rejected at proxy HTTP 403. GitHub identity and Wrangler authentication succeeded with output suppressed; no credential values were printed. Owner-private publisher visibility and exact setup/start editor fields remain unobservable.
+- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium/Firefox/WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and application build. It was not repeated.
+- A focused 15-second wait is being prepared for the cleaning-carrier UI assertion. It is not qualified until the exact candidate reruns without a flaky retry.
