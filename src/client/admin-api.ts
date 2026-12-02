@@ -30,6 +30,12 @@ import {
 import { PublicApiError } from "./public-api";
 
 const accountListSchema = z.object({ accounts: z.array(DevelopmentAccountSchema) });
+const authAcceptedSchema = z.object({ accepted: z.literal(true) });
+const emailVerifiedSchema = z.object({ verified: z.literal(true) });
+const credentialRecoveredSchema = z.object({ recovered: z.literal(true) });
+const developmentMailboxSchema = z.object({ messages: z.array(z.object({
+  idempotencyKey: z.string(), to: z.array(z.string()), subject: z.string(), text: z.string(), createdAt: z.string(),
+})) });
 const mutationSchema = z.object({ id: z.string(), revision: z.number().int(), state: z.string() });
 const rollbackSchema = mutationSchema.extend({ restoredRevision: z.number().int() });
 const pageMutationSchema = z.object({ slug: z.string(), locale: z.enum(["th-TH", "en"]), revision: z.number().int(), state: z.string() });
@@ -42,6 +48,45 @@ export async function getDevelopmentAccounts(): Promise<DevelopmentAccount[]> {
 
 export function createDevelopmentSession(userId: string): Promise<AdminSession> {
   return request("/api/v1/auth/dev/session", AdminSessionSchema, { method: "POST", body: { userId } });
+}
+
+export function setupDevelopmentEmailPassword(password: string, passwordConfirmation: string, csrfToken: string) {
+  return request("/api/v1/auth/dev/password/setup", authAcceptedSchema,
+    { method: "POST", body: { password, passwordConfirmation }, csrfToken });
+}
+
+export function requestAccountEmailVerification(csrfToken: string) {
+  return request("/api/v1/auth/dev/email/verification/request", authAcceptedSchema, { method: "POST", body: {}, csrfToken });
+}
+
+export function completeAccountEmailVerification(token: string) {
+  return request("/api/v1/auth/dev/email/verification/complete", emailVerifiedSchema, { method: "POST", body: { token } });
+}
+
+export function requestAccountPasswordRecovery(email: string) {
+  return request("/api/v1/auth/dev/password/recovery/request", authAcceptedSchema, { method: "POST", body: { email } });
+}
+
+export function completeAccountPasswordRecovery(token: string, password: string, passwordConfirmation: string) {
+  return request("/api/v1/auth/dev/password/recovery/complete", credentialRecoveredSchema,
+    { method: "POST", body: { token, password, passwordConfirmation } });
+}
+
+export function requestManagerEmailVerification(csrfToken: string) {
+  return request("/api/v1/auth/dev/manager/email-verification/request", authAcceptedSchema, { method: "POST", body: {}, csrfToken });
+}
+
+export function requestManagerPinRecovery(email: string) {
+  return request("/api/v1/auth/dev/manager/pin-recovery/request", authAcceptedSchema, { method: "POST", body: { email } });
+}
+
+export function completeManagerPinRecovery(token: string, pin: string, pinConfirmation: string) {
+  return request("/api/v1/auth/dev/manager/pin-recovery/complete", credentialRecoveredSchema,
+    { method: "POST", body: { token, pin, pinConfirmation } });
+}
+
+export function getDevelopmentMailbox(email: string) {
+  return request(`/api/v1/auth/dev/mailbox?email=${encodeURIComponent(email)}`, developmentMailboxSchema);
 }
 
 export function createEmployeePinSession(employeeId: string, pin: string): Promise<AdminSession> {

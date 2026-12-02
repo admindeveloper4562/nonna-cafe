@@ -20,7 +20,7 @@ class SqliteStatement {
   }
 }
 
-function setup() {
+function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false) {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys=ON");
@@ -56,6 +56,11 @@ function setup() {
   }
   sqlite.prepare(`INSERT INTO employee_records(id,user_id,employee_id,classification,full_name,email,employment_status,updated_at)
     VALUES('employee-manager','dev-manager','M001','M','Manager','manager@nonna.test','active',?)`).run(now);
+  if (seedLegacyToken) sqlite.prepare(`INSERT INTO auth_email_tokens
+    (id,user_id,purpose,token_hash,email_hash,user_revision,request_id,created_at,expires_at,delivery_status)
+    VALUES('legacy-token','dev-owner','account_email_verification',?,?,1,'legacy-request',?,?,'delivered')`)
+    .run("a".repeat(64), "b".repeat(64), now, new Date(Date.now() + 60_000).toISOString());
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0072_auth_email_provider_acceptance.sql"), "utf8"));
   sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
     pin_iterations,created_at,updated_at) VALUES('employee-manager',?,'${now}','${"a".repeat(32)}','${"b".repeat(64)}',200000,?,?)`)
     .run(new Date(Date.now() + 86_400_000).toISOString(), now, now);
@@ -82,7 +87,8 @@ function setup() {
     },
   } as unknown as D1Database;
   const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db,
-    AUTH_EMAIL_SINK: { async sendEmail(message: MailMessage) { messages.push(message); return { accepted: true as const }; } } };
+    AUTH_EMAIL_SINK: { async sendEmail(message: MailMessage) { messages.push(message); return { accepted: true as const }; } },
+    ...bindings };
   const request = (path: string, body: unknown, actor?: "owner" | "manager") => worker.request(
     `http://localhost/api/v1/auth${path}`,
     { method: "POST", headers: {
@@ -91,7 +97,14 @@ function setup() {
       ...(actor === "manager" ? { Cookie: `nonna_session=${managerToken}`, "X-CSRF-Token": "csrf-manager" } : {}),
     }, body: JSON.stringify(body) }, env as never,
   );
-  return { sqlite, messages, request, ownerToken, managerToken };
+  const mailbox = (email: string, actor?: "owner" | "manager") => worker.request(
+    `http://localhost/api/v1/auth/dev/mailbox?email=${encodeURIComponent(email)}`, {
+      method: "GET",
+      headers: actor === "owner" ? { Cookie: `nonna_session=${ownerToken}` }
+        : actor === "manager" ? { Cookie: `nonna_session=${managerToken}` } : {},
+    }, env as never,
+  );
+  return { sqlite, messages, request, mailbox, ownerToken, managerToken };
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
@@ -210,4 +223,128 @@ it("keeps email-password routes unavailable outside local development", async ()
     body: JSON.stringify({ email: "owner@nonna.test", password: "synthetic-owner-password" }),
   }, { APP_ENV: "production", DEV_AUTH_ENABLED: "false" } as never);
   expect(response.status).toBe(404);
+});
+
+it("preserves existing token delivery state and the role-scope insert guard in migration 0072", () => {
+  const { sqlite } = setup({}, true);
+  const legacy = sqlite.prepare(`SELECT delivery_status AS delivery,delivery_attempt_count AS attempts,
+    last_delivery_attempt_at AS attemptedAt,provider_accepted_at AS acceptedAt,provider_request_id AS providerRequestId
+    FROM auth_email_tokens WHERE id='legacy-token'`).get();
+  expect(legacy).toEqual({ delivery: "delivered", attempts: 0, attemptedAt: null, acceptedAt: null, providerRequestId: null });
+  expect(() => sqlite.prepare(`INSERT INTO auth_email_tokens
+      (id,user_id,employee_record_id,purpose,token_hash,email_hash,user_revision,employee_revision,request_id,created_at,expires_at)
+    VALUES('wrong-role','dev-owner','employee-manager','manager_email_verification',?,?,1,1,'scope-test',?,?)`)
+    .run("c".repeat(64), "d".repeat(64), new Date().toISOString(), new Date(Date.now() + 60_000).toISOString()))
+    .toThrow(/development_auth_email_token_scope/);
+});
+
+it("uses the fixed-sender Resend adapter only when explicitly enabled and keeps raw tokens out of D1", async () => {
+  const requests: Array<{ url: string; init: RequestInit }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    requests.push({ url: String(input), init: init ?? {} });
+    return new Response(JSON.stringify({ id: "resend-synthetic-request" }), { status: 200 });
+  };
+  const { sqlite, request } = setup({
+    AUTH_EMAIL_SINK: undefined,
+    AUTH_EMAIL_FETCHER: fetcher,
+    RESEND_DELIVERY_ENABLED: "true",
+    RESEND_API_KEY: "synthetic-resend-key",
+    RESEND_REPLY_TO: "support@nonna.test",
+  });
+
+  expect((await request("/dev/password/setup", {
+    password: "synthetic-owner-password", passwordConfirmation: "synthetic-owner-password",
+  }, "owner")).status).toBe(202);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.url).toBe("https://api.resend.com/emails");
+  const headers = new Headers(requests[0]?.init.headers);
+  expect(headers.get("Authorization")).toBe("Bearer synthetic-resend-key");
+  expect(headers.get("Idempotency-Key")).toMatch(/^auth-account_email_verification:/);
+  const payload = JSON.parse(String(requests[0]?.init.body)) as {
+    from: string; to: string[]; subject: string; text: string; reply_to: string;
+  };
+  expect(payload.from).toBe("NONNA Café <nonna@astarianhq.com>");
+  expect(payload.to).toEqual(["owner@nonna.test"]);
+  expect(payload.reply_to).toBe("support@nonna.test");
+  const rawToken = payload.text.match(/[a-f0-9]{64}$/)?.[0];
+  expect(Boolean(rawToken)).toBe(true);
+  const stored = sqlite.prepare(`SELECT token_hash AS hash,delivery_status AS delivery,
+    delivery_attempt_count AS attempts,last_delivery_attempt_at AS attemptedAt,
+    provider_accepted_at AS acceptedAt,provider_request_id AS providerRequestId FROM auth_email_tokens`).get() as {
+    hash: string; delivery: string; attempts: number; attemptedAt: string | null;
+    acceptedAt: string | null; providerRequestId: string | null;
+  };
+  expect(stored.hash === rawToken).toBe(false);
+  expect(stored).toMatchObject({ delivery: "provider_accepted", attempts: 1, providerRequestId: "resend-synthetic-request" });
+  expect(Boolean(stored.attemptedAt)).toBe(true);
+  expect(Boolean(stored.acceptedAt)).toBe(true);
+  expect((await request("/dev/email/verification/complete", { token: rawToken })).status).toBe(200);
+});
+
+it("retries one transient provider failure with the same key and persists the bounded attempt count", async () => {
+  const idempotencyKeys: Array<string | null> = [];
+  let fetchCount = 0;
+  const fetcher: typeof fetch = async (_input, init) => {
+    fetchCount += 1;
+    idempotencyKeys.push(new Headers(init?.headers).get("Idempotency-Key"));
+    if (fetchCount === 1) throw new Error("synthetic transport failure");
+    return new Response(JSON.stringify({ id: "resend-after-retry" }), { status: 201 });
+  };
+  const { sqlite, request } = setup({
+    AUTH_EMAIL_SINK: undefined, AUTH_EMAIL_FETCHER: fetcher,
+    RESEND_DELIVERY_ENABLED: "true", RESEND_API_KEY: "synthetic-resend-key", RESEND_REPLY_TO: "support@nonna.test",
+  });
+
+  expect((await request("/dev/password/setup", {
+    password: "synthetic-owner-password", passwordConfirmation: "synthetic-owner-password",
+  }, "owner")).status).toBe(202);
+  expect(fetchCount).toBe(2);
+  expect(idempotencyKeys[0]).toBe(idempotencyKeys[1]);
+  const token = sqlite.prepare(`SELECT delivery_status AS delivery, delivery_attempt_count AS attempts,
+    provider_request_id AS providerRequestId FROM auth_email_tokens`).get();
+  expect(token).toMatchObject({ delivery: "provider_accepted", attempts: 2, providerRequestId: "resend-after-retry" });
+});
+
+it("stops after two transient provider attempts and revokes the undelivered token", async () => {
+  const idempotencyKeys: Array<string | null> = [];
+  let fetchCount = 0;
+  const fetcher: typeof fetch = async (_input, init) => {
+    fetchCount += 1;
+    idempotencyKeys.push(new Headers(init?.headers).get("Idempotency-Key"));
+    throw new Error("synthetic transport failure");
+  };
+  const { sqlite, request } = setup({
+    AUTH_EMAIL_SINK: undefined, AUTH_EMAIL_FETCHER: fetcher,
+    RESEND_DELIVERY_ENABLED: "true", RESEND_API_KEY: "synthetic-resend-key", RESEND_REPLY_TO: "support@nonna.test",
+  });
+
+  expect((await request("/dev/password/setup", {
+    password: "synthetic-owner-password", passwordConfirmation: "synthetic-owner-password",
+  }, "owner")).status).toBe(202);
+  expect(fetchCount).toBe(2);
+  expect(idempotencyKeys[0]).toBe(idempotencyKeys[1]);
+  const token = sqlite.prepare(`SELECT delivery_status AS delivery,delivery_attempt_count AS attempts,
+    revoked_at AS revokedAt,provider_accepted_at AS acceptedAt FROM auth_email_tokens`).get();
+  expect(token).toMatchObject({ delivery: "failed", attempts: 2 });
+  expect(Boolean((token as { revokedAt: string | null }).revokedAt)).toBe(true);
+  expect((token as { acceptedAt: string | null }).acceptedAt).toBeNull();
+});
+
+it("keeps Resend disabled when no explicit delivery flag is present", async () => {
+  let fetchCount = 0;
+  const fetcher: typeof fetch = async () => {
+    fetchCount += 1;
+    return new Response(JSON.stringify({ id: "unexpected" }), { status: 200 });
+  };
+  const { sqlite, request, mailbox } = setup({
+    AUTH_EMAIL_SINK: undefined,
+    AUTH_EMAIL_FETCHER: fetcher,
+    RESEND_API_KEY: "synthetic-resend-key",
+  });
+
+  expect((await request("/dev/email/verification/request", {}, "owner")).status).toBe(202);
+  expect(fetchCount).toBe(0);
+  expect(sqlite.prepare("SELECT delivery_status AS delivery FROM auth_email_tokens").get()).toMatchObject({ delivery: "delivered" });
+  expect((await mailbox("owner@nonna.test", "owner")).status).toBe(200);
+  expect((await mailbox("manager@nonna.test", "owner")).status).toBe(404);
 });

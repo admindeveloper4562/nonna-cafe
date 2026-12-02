@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.15
+Document version: 0.1.16
 Updated: 2026-12-02
 
-Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #44 and guarded staging run `46808703232`. Migrations 0064–0071 are candidate or reserved work across active packages and are not applied remotely. Migration 0071 is the disabled-by-default LINE provider acceptance change on `feature/LINE-delivery-dec02`; it follows the coordinated 0069 and 0070 allocations. No remote migration is authorized for candidate-only files. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
+Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #44 and guarded staging run `46808703232`. Migrations 0064–0072 are candidate or reserved work across active packages and are not applied remotely. Migration 0071 is the disabled-by-default LINE provider acceptance change; migration 0072 adds per-token Resend attempt evidence and distinct provider acceptance state while keeping auth-provider delivery disabled by default. Both are candidate-only. No remote migration is authorized for candidate-only files. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -78,6 +78,7 @@ Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #
 | 0069 | reserved | Event-deposit holds and one-time bill allocation; reserved, not applied remotely |
 | 0070 | reserved | Privacy lifecycle follow-up; allocated to the privacy workstream, not applied remotely |
 | 0071 | `0071_line_provider_acceptance.sql` | Add provider-attempt evidence and a distinct accepted state while preserving the synthetic outbox; isolated candidate branch, not applied remotely |
+| 0072 | `0072_auth_email_provider_acceptance.sql` | Persist bounded per-token delivery attempt and provider acceptance state for local synthetic auth; not applied remotely |
 
 ## Fixture order
 

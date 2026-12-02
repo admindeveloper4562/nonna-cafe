@@ -48,6 +48,7 @@ import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
 import { EmployeeManagement } from "./EmployeeManagement";
 import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
+import { AccountAccessPanel } from "./AccountAccessPanel";
 import { ZoneManagement } from "./ZoneManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
@@ -152,7 +153,7 @@ export function AdminApp() {
 
         {sidebarOpen && <button className="admin-sidebar-scrim" type="button" aria-label="ปิดเมนู" onClick={() => setSidebarOpen(false)} />}
         <main id="admin-main" className="admin-main">
-          {section === "Overview" && <Overview />}
+          {section === "Overview" && <Overview session={session} />}
           {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
           {section === "Digital Menu" && <MenuManagement session={session} />}
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
@@ -201,7 +202,7 @@ function DevSignIn({ accounts, error, busy, onSignIn, onAuthenticated }: { accou
   );
 }
 
-function Overview() {
+function Overview({ session }: { session: AdminSession }) {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => { void getAdminOverview().then(setData).catch(() => setError(true)); }, []);
@@ -223,6 +224,7 @@ function Overview() {
           <span className="admin-review-badge">รอตรวจสอบ</span>
         </div>
       </>}
+      <AccountAccessPanel session={session} />
     </section>
   );
 }
