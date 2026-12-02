@@ -62,6 +62,7 @@ function database() {
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0042_audited_bill_discounts.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0044_audited_bill_refunds.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0062_billing_receipt_snapshots.sql"), "utf8"));
 
   const now = new Date().toISOString();
   const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -177,12 +178,50 @@ describe("audited manual bill refunds", () => {
     }, env as never);
     expect(submitted.status).toBe(201);
     const pending = await submitted.json() as { paymentId: string };
+    const pendingReceipt = await worker.request(`http://localhost/api/v1/staff/payments/${pending.paymentId}/receipt`, {
+      headers: { Cookie: `nonna_session=${tokens.manager}` },
+    }, env as never);
+    expect(pendingReceipt.status).toBe(404);
     const verified = await worker.request(`http://localhost/api/v1/staff/payments/${pending.paymentId}/verify`, {
       method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
         "Content-Type": "application/json" },
       body: JSON.stringify({ expectedRevision: 1, portionId: "portion-1", amountSatang: 2500, tipSatang: 0, receivedAmountSatang: 2500 }),
     }, env as never);
     expect(verified.status).toBe(200);
+    const verifiedResult = await verified.json() as { receiptReference: string };
+    expect(verifiedResult.receiptReference).toMatch(/^REC-\d{8}-0001$/);
+    const receiptResponse = await worker.request(`http://localhost/api/v1/staff/payments/${pending.paymentId}/receipt`, {
+      headers: { Cookie: `nonna_session=${tokens.manager}` },
+    }, env as never);
+    expect(receiptResponse.status).toBe(200);
+    expect(await receiptResponse.json()).toMatchObject({
+      receiptReference: verifiedResult.receiptReference,
+      snapshot: {
+        documentType: "ordinary_receipt", isTaxDocument: false, timezone: "Asia/Bangkok",
+        bill: { reference: "BILL-20261130-0001", totalSatang: 10000 },
+        lines: [{ name: "Synthetic dish", quantity: 1, totalSatang: 10000 }],
+        payment: { method: "cash", billAmountSatang: 2500, receivedAmountSatang: 2500, changeSatang: 0 },
+      },
+    });
+    const staffReceipt = await worker.request(`http://localhost/api/v1/staff/payments/${pending.paymentId}/receipt`, {
+      headers: { Cookie: `nonna_session=${tokens.staff}` },
+    }, env as never);
+    expect(staffReceipt.status).toBe(200);
+    const replayVerification = await worker.request(`http://localhost/api/v1/staff/payments/${pending.paymentId}/verify`, {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
+        "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 1, portionId: "portion-1", amountSatang: 2500, tipSatang: 0, receivedAmountSatang: 2500 }),
+    }, env as never);
+    expect(await replayVerification.json()).toMatchObject({ receiptReference: verifiedResult.receiptReference, created: false });
+    expect((sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_receipts").get() as { count: number }).count).toBe(1);
+    expect((sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='billing.receipt.issued'").get() as { count: number }).count).toBe(1);
+    expect(() => sqlite.prepare("UPDATE bill_payment_receipts SET snapshot_json='{}'").run()).toThrow(/immutable_bill_payment_receipt/);
+    expect(() => sqlite.prepare("DELETE FROM bill_payment_receipts").run()).toThrow(/immutable_bill_payment_receipt/);
+    const billDetail = await worker.request("http://localhost/api/v1/staff/billing/bill-1", {
+      headers: { Cookie: `nonna_session=${tokens.manager}` },
+    }, env as never);
+    expect((await billDetail.json() as { payments: Array<{ id: string; receiptReference: string | null }> }).payments)
+      .toContainEqual(expect.objectContaining({ id: pending.paymentId, receiptReference: verifiedResult.receiptReference }));
     expect(sqlite.prepare("SELECT status,revision FROM bills WHERE id='bill-1'").get()).toEqual({ status: "settled", revision: 4 });
     expect(sqlite.prepare("SELECT operational_status FROM dining_tables WHERE id='table-1'").get()).toEqual({ operational_status: "paid" });
   });

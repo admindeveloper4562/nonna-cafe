@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import type { AdminSession } from "../../../packages/contracts/src";
-import type { BillDetail } from "../../../packages/contracts/src";
+import type { AdminSession, BillDetail, PaymentReceipt } from "../../../packages/contracts/src";
 import {
-  createPaymentEvidenceHold, disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, paymentEvidenceFileUrl,
+  createPaymentEvidenceHold, disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, getPaymentReceipt, paymentEvidenceFileUrl,
   discountBill, refundBill, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
   uploadPaymentEvidence, verifyBillPayment, reopenBill, releasePaymentEvidenceHold, type BillingSession,
 } from "../../../src/client/billing-api";
+
+type BillingPrintDocument =
+  | { kind: "bill"; bill: BillDetail["bill"]; lines: BillDetail["lines"] }
+  | { kind: "receipt"; receipt: PaymentReceipt };
 
 export function BillingDesk({ session }: { session: AdminSession }) {
   const [sessions, setSessions] = useState<BillingSession[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [detail, setDetail] = useState<BillDetail | null>(null);
+  const [printDocument, setPrintDocument] = useState<BillingPrintDocument | null>(null);
   const [evidence, setEvidence] = useState<Awaited<ReturnType<typeof getPaymentEvidence>>["evidence"]>([]);
   const [method, setMethod] = useState<"cash" | "bank_transfer">("cash");
   const [claimBaht, setClaimBaht] = useState("");
@@ -74,6 +78,14 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "โหลดรายการไม่ได้"); });
     return () => { active = false; };
   }, [canReadEvidence]);
+
+  useEffect(() => { if (printDocument) window.print(); }, [printDocument]);
+
+  async function printReceipt(paymentId: string) {
+    setError("");
+    try { setPrintDocument({ kind: "receipt", receipt: await getPaymentReceipt(paymentId) }); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "เปิดใบเสร็จไม่ได้"); }
+  }
 
   async function select(item: BillingSession) {
     setSelectedSessionId(item.id);
@@ -279,6 +291,37 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     <p className="staff-billing__notice">ข้อมูลสังเคราะห์สำหรับพัฒนาเท่านั้น · ใบแจ้งยอดจะล็อกการสั่งเพิ่มของโต๊ะจนกว่าพนักงานจะจัดการตามขั้นตอน</p>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {notice && <p className="staff-success" role="status">{notice}</p>}
+    {printDocument && <article className="staff-billing__print-document" aria-hidden="true">
+      {printDocument.kind === "bill" ? <>
+        <h1>ใบแจ้งยอด</h1><p>{printDocument.bill.reference}</p><p>เอกสารสังเคราะห์สำหรับพัฒนา · ไม่ใช่ใบกำกับภาษี</p>
+        {printDocument.lines.map((line) => <div className="staff-billing__print-line" key={line.id}>
+          <span>{line.name}<small>{line.quantity} × {money(line.unitPriceSatang)}{line.optionChoices.length > 0 && ` · ${formatOptionChoices(line.optionChoices)}`}</small></span><b>{money(line.totalSatang)}</b>
+        </div>)}
+        <dl><div><dt>ยอดรายการ</dt><dd>{money(printDocument.bill.subtotalSatang)}</dd></div>
+          <div><dt>ส่วนลด</dt><dd>{money(printDocument.bill.discountSatang)}</dd></div>
+          <div><dt>ยอดอาหารและเครื่องดื่ม</dt><dd>{money(printDocument.bill.totalSatang)}</dd></div>
+          <div><dt>ทิป</dt><dd>{money(printDocument.bill.tipSatang)}</dd></div>
+          <div><dt>ชำระแล้ว</dt><dd>{money(printDocument.bill.paidSatang + printDocument.bill.tipPaidSatang)}</dd></div>
+          <div><dt>คงเหลือ</dt><dd>{money(printDocument.bill.outstandingSatang + printDocument.bill.tipSatang - printDocument.bill.tipPaidSatang)}</dd></div>
+        </dl>
+      </> : <>
+        <h1>ใบเสร็จรับเงิน</h1><p>{printDocument.receipt.receiptReference}</p>
+        <p>เอกสารสังเคราะห์สำหรับพัฒนา · ไม่ใช่ใบกำกับภาษี</p>
+        <p>ใบแจ้งยอด {printDocument.receipt.snapshot.bill.reference}</p>
+        <p>{new Date(printDocument.receipt.issuedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
+        {printDocument.receipt.snapshot.lines.map((line, index) => <div className="staff-billing__print-line" key={`${index}-${line.name}`}>
+          <span>{line.name}<small>{line.quantity} × {money(line.unitPriceSatang)}{line.optionChoices.length > 0 && ` · ${formatOptionChoices(line.optionChoices)}`}</small></span><b>{money(line.totalSatang)}</b>
+        </div>)}
+        <dl><div><dt>ยอดรายการ</dt><dd>{money(printDocument.receipt.snapshot.bill.subtotalSatang)}</dd></div>
+          <div><dt>ส่วนลด</dt><dd>{money(printDocument.receipt.snapshot.bill.discountSatang)}</dd></div>
+          <div><dt>วิธีชำระ</dt><dd>{printDocument.receipt.snapshot.payment.method === "cash" ? "เงินสด" : "โอน"}</dd></div>
+          <div><dt>รับชำระในครั้งนี้</dt><dd>{money(printDocument.receipt.snapshot.payment.billAmountSatang)}</dd></div>
+          <div><dt>ทิป</dt><dd>{money(printDocument.receipt.snapshot.payment.tipSatang)}</dd></div>
+          <div><dt>ยอดรับ</dt><dd>{money(printDocument.receipt.snapshot.payment.receivedAmountSatang)}</dd></div>
+          <div><dt>เงินทอน</dt><dd>{money(printDocument.receipt.snapshot.payment.changeSatang)}</dd></div>
+        </dl>
+      </>}
+    </article>}
     <div className="staff-billing__layout">
       <nav className="staff-billing__sessions" aria-label="โต๊ะที่กำลังให้บริการ">
         <h2>รอบบริการที่เปิดอยู่</h2>
@@ -296,7 +339,7 @@ export function BillingDesk({ session }: { session: AdminSession }) {
         {selected && !selected.bill && <div className="staff-billing__empty"><p className="staff-eyebrow">{selected.tables.map((table) => table.displayId).join(" + ")}</p><h2 id="bill-detail-title">ยังไม่ได้เรียกเก็บเงิน</h2><p>การสร้างใบแจ้งยอดจะยึดรายการสั่งซื้อที่บันทึกแล้วและปิดรับรายการใหม่จาก QR</p>
           <button className="staff-button" type="button" disabled={busy || !session.capabilities.includes("billing:request") && !session.capabilities.includes("*")} onClick={() => void createBill()}>ออกใบแจ้งยอด</button></div>}
         {detail && <>
-          <div className="staff-billing__bill-heading"><div><p className="staff-eyebrow">{detail.bill.reference} · {selected?.tables.map((table) => table.displayId).join(" + ") ?? ""}</p><h2 id="bill-detail-title">{billStatus(detail.bill.status)}</h2></div><span className={`staff-state staff-state--${detail.bill.status}`}>{detail.bill.status === "settled" ? "ชำระครบแล้ว" : `ยอดคงเหลือ ${money(detail.bill.outstandingSatang)}`}</span></div>
+          <div className="staff-billing__bill-heading"><div><p className="staff-eyebrow">{detail.bill.reference} · {selected?.tables.map((table) => table.displayId).join(" + ") ?? ""}</p><h2 id="bill-detail-title">{billStatus(detail.bill.status)}</h2></div><span className={`staff-state staff-state--${detail.bill.status}`}>{detail.bill.status === "settled" ? "ชำระครบแล้ว" : `ยอดคงเหลือ ${money(detail.bill.outstandingSatang)}`}</span><button className="staff-button staff-button--quiet" type="button" onClick={() => setPrintDocument({ kind: "bill", bill: detail.bill, lines: detail.lines })}>พิมพ์ใบแจ้งยอด</button></div>
           {canReopen && selected && detail.bill.status === "outstanding" && detail.bill.paidSatang === 0
             && detail.payments.length === 0 && detail.adjustments.length === 0
             && selected.tables.every((table) => table.status === "paying") && <div className="staff-billing__reopen">
@@ -348,6 +391,7 @@ export function BillingDesk({ session }: { session: AdminSession }) {
             {detail.payments.map((payment) => {
               const itemEvidence = evidence.find((entry) => entry.paymentId === payment.id);
               return <div className="staff-billing__payment" key={payment.id}><span><b>{payment.method === "cash" ? "เงินสด" : "โอน"} · {paymentStatus(payment.status)}</b><small>{canVerify && payment.transactionReference ? `อ้างอิง ${payment.transactionReference} · ` : ""}แจ้ง {money(payment.claimedAmountSatang)}{payment.receivedAmountSatang !== null ? ` · รับจริง ${money(payment.receivedAmountSatang)} · เงินทอน ${money(payment.changeSatang)}` : ""}{payment.rejectionReason ? ` · ${payment.rejectionReason}` : ""}</small></span>
+                {payment.status === "verified" && payment.receiptReference && <button className="staff-button staff-button--quiet" type="button" onClick={() => void printReceipt(payment.id)}>พิมพ์ใบเสร็จ {payment.receiptReference}</button>}
                 {canVerify && payment.status === "pending" && <div className="staff-billing__payment-actions"><select aria-label={`เลือกส่วนของใบแจ้งยอดสำหรับ ${payment.id}`} id={`portion-${payment.id}`} defaultValue={detail.portions.find((portion) => portion.outstandingSatang > 0)?.id ?? ""}>{detail.portions.filter((portion) => portion.outstandingSatang > 0).map((portion) => <option key={portion.id} value={portion.id}>ส่วน {portion.position} · {money(portion.outstandingSatang)}</option>)}</select><button className="staff-button" type="button" disabled={busy} onClick={() => { const id = (document.getElementById(`portion-${payment.id}`) as HTMLSelectElement | null)?.value; const portion = detail.portions.find((item) => item.id === id); if (portion) void verifyPayment(payment.id, payment.revision, portion.id, Math.min(payment.claimedAmountSatang, portion.outstandingSatang)); }}>ตรวจและยืนยัน</button><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => { const reason = window.prompt("เหตุผลที่ปฏิเสธรายการ"); if (reason?.trim()) void run(() => rejectBillPayment(payment.id, { expectedRevision: payment.revision, reason: reason.trim() }, session.csrfToken), "ปฏิเสธรายการชำระแล้ว"); }}>ปฏิเสธ</button></div>}
                 {payment.method === "bank_transfer" && payment.status === "pending" && canUploadEvidence && !itemEvidence && <label className="staff-billing__evidence-upload">แนบสลิปโอน (JPEG, PNG หรือ WebP ไม่เกิน 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void uploadEvidence(payment.id, file); }} /></label>}
                 {itemEvidence && <div className="staff-billing__evidence"><p><b>หลักฐานส่วนตัว</b> · {evidenceStatus(itemEvidence.status)} · {Math.ceil(itemEvidence.byteSize / 1024)} KB</p>
@@ -399,6 +443,9 @@ function removeRefundRetry(key: string) {
 }
 
 function money(satang: number) { return new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB", minimumFractionDigits: 2 }).format(satang / 100); }
+function formatOptionChoices(choices: Array<{ name: string; addPriceSatang: number }>) {
+  return choices.map(({ name, addPriceSatang }) => `${name}${addPriceSatang ? ` (+${money(addPriceSatang)})` : ""}`).join(", ");
+}
 function billStatus(status: string) { return ({ outstanding: "รอชำระ", partially_paid: "ชำระบางส่วน", settled: "ชำระครบ" })[status] ?? status; }
 function paymentStatus(status: string) { return ({ pending: "รอตรวจสอบ", verified: "ยืนยันแล้ว", rejected: "ปฏิเสธ" })[status] ?? status; }
 function evidenceStatus(status: string) { return ({ uploading: "กำลังบันทึก", pending: "รอตรวจสอบ", accepted: "รับหลักฐานแล้ว", rejected: "ปฏิเสธภาพ" })[status] ?? status; }

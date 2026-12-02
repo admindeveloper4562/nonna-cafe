@@ -144,6 +144,7 @@ test("a synthetic shared bill is split and settled only after manager verificati
     };
     const verifiedCash = requireStatus(await call(`/api/v1/staff/payments/${String(payment.paymentId)}/verify`, "POST", verifyBody, csrf), 200, "verify cash amount");
     const verifiedReplay = requireStatus(await call(`/api/v1/staff/payments/${String(payment.paymentId)}/verify`, "POST", verifyBody, csrf), 200, "replay verification");
+    const cashReceipt = requireStatus(await call(`/api/v1/staff/payments/${String(payment.paymentId)}/receipt`), 200, "read verified cash receipt");
 
     const firstTransferKey = crypto.randomUUID();
     const transferRef = `SYNTH-${crypto.randomUUID()}`;
@@ -205,7 +206,10 @@ test("a synthetic shared bill is split and settled only after manager verificati
       splitAmounts: portions.map((portion) => portion.amountSatang), tipSatang: tip.tipSatang,
       paymentReplayCreated: paymentReplay.created, forbiddenRead: forbiddenRead.status,
       forbiddenVerify: forbiddenVerify.status, verifiedCash: verifiedCash.status, verificationReplayCreated: verifiedReplay.created,
+      cashReceiptReference: verifiedCash.receiptReference, replayReceiptReference: verifiedReplay.receiptReference,
+      cashReceipt,
       duplicateReference: duplicateReference.status, verifiedTransfer: verifiedTransfer.status,
+      transferReceiptReference: verifiedTransfer.receiptReference, finalReceiptReference: verifiedFinalTransfer.receiptReference,
       rejectionStatus: rejection.status, rejectionReplayCreated: rejectionReplay.created,
       transferReference: transferPayment?.transactionReference,
       cashReceived: cashPayment?.receivedAmountSatang,
@@ -237,6 +241,16 @@ test("a synthetic shared bill is split and settled only after manager verificati
   expect(result.paymentReplayCreated).toBe(false);
   expect(result.forbiddenRead).toBe(403);
   expect(result.forbiddenVerify).toBe(403);
+  expect(result.cashReceiptReference).toMatch(/^REC-\d{8}-\d{4}$/);
+  expect(result.replayReceiptReference).toBe(result.cashReceiptReference);
+  expect(result.transferReceiptReference).toMatch(/^REC-\d{8}-\d{4}$/);
+  expect(result.finalReceiptReference).toMatch(/^REC-\d{8}-\d{4}$/);
+  expect(new Set([result.cashReceiptReference, result.transferReceiptReference, result.finalReceiptReference]).size).toBe(3);
+  expect(result.cashReceipt).toMatchObject({
+    receiptReference: result.cashReceiptReference,
+    snapshot: { documentType: "ordinary_receipt", isTaxDocument: false, timezone: "Asia/Bangkok",
+      payment: { method: "cash", billAmountSatang: expect.any(Number), tipSatang: 500, changeSatang: 333 } },
+  });
   expect(result.verifiedCash).toBe("verified");
   expect(result.verificationReplayCreated).toBe(false);
   expect(result.duplicateReference).toBe(409);
