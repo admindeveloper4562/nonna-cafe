@@ -88,6 +88,36 @@ test("synthetic transfer evidence stays private and retention deletion is owner-
       expectedRevision: Number(currentEvidence.revision),
       reason: "retention_period_complete",
     }, String(owner.csrfToken));
+    const heldPrivacy = requireStatus(await call("/api/v1/admin/privacy/requests", "POST", {
+      idempotencyKey: crypto.randomUUID(), requestType: "access", recordType: "payment_evidence", targetId: evidenceId,
+    }, String(owner.csrfToken)), 201, "create synthetic evidence access request");
+    const heldPrivacyId = String(heldPrivacy.id);
+    requireStatus(await call(`/api/v1/admin/privacy/requests/${heldPrivacyId}/verify`, "POST", {
+      expectedRevision: 1, result: "verified", method: "existing_channel",
+    }, String(owner.csrfToken)), 200, "verify evidence requester");
+    const heldApproval = await call(`/api/v1/admin/privacy/requests/${heldPrivacyId}/resolve`, "POST", {
+      expectedRevision: 2, decision: "approve",
+    }, String(owner.csrfToken));
+    const heldQueue = await call("/api/v1/admin/privacy");
+    const heldDecision = ((heldQueue.body.requests as Json[] | undefined) ?? []).find((request) => request.id === heldPrivacyId) ?? {};
+    requireStatus(await call(`/api/v1/staff/payment-evidence/${evidenceId}/holds/${String(hold.body.id)}/release`, "POST", {
+      expectedRevision: 1,
+    }, String(owner.csrfToken)), 200, "release test hold after blocked request");
+    const accessRequest = requireStatus(await call("/api/v1/admin/privacy/requests", "POST", {
+      idempotencyKey: crypto.randomUUID(), requestType: "access", recordType: "payment_evidence", targetId: evidenceId,
+    }, String(owner.csrfToken)), 201, "create unheld evidence access request");
+    const accessId = String(accessRequest.id);
+    requireStatus(await call(`/api/v1/admin/privacy/requests/${accessId}/verify`, "POST", {
+      expectedRevision: 1, result: "verified", method: "existing_channel",
+    }, String(owner.csrfToken)), 200, "verify unheld evidence requester");
+    requireStatus(await call(`/api/v1/admin/privacy/requests/${accessId}/resolve`, "POST", {
+      expectedRevision: 2, decision: "approve",
+    }, String(owner.csrfToken)), 200, "approve unheld evidence access");
+    const access = await call(`/api/v1/admin/privacy/requests/${accessId}/execute`, "POST", {
+      expectedRevision: 3,
+    }, String(owner.csrfToken));
+    const accessRecord = (access.body.record ?? {}) as Json;
+    const privateFieldsExposed = /objectKey|object_key|sha256|contentHash|private\/payment-evidence|imageBytes/i.test(JSON.stringify(accessRecord));
     return {
       anonymous: anonymous.status, managerCannotUpload: managerCannotUpload.status, cookUpload: cookUpload.status,
       cookList: cookList.status, uploaded: uploadResponse.status, created: uploaded.created, uploadState: evidence.status,
@@ -99,6 +129,9 @@ test("synthetic transfer evidence stays private and retention deletion is owner-
       tooEarly: tooEarly.status, tooEarlyMessage: tooEarly.body.message,
       holdStatus: hold.status, holdActive: hold.body.active, heldDispose: heldDispose.status,
       heldDisposeMessage: heldDispose.body.message,
+      heldPrivacyApproval: heldApproval.status, heldPrivacyDecision: heldDecision.decisionCode,
+      evidencePrivacyAccess: access.status, evidencePrivacyRecord: accessRecord,
+      privateFieldsExposed,
     };
 
     async function upload(paymentId: string, image: Uint8Array, token: string, key: string) {
@@ -140,4 +173,9 @@ test("synthetic transfer evidence stays private and retention deletion is owner-
   expect(result.holdActive).toBe(true);
   expect(result.heldDispose).toBe(409);
   expect(result.heldDisposeMessage).toContain("active legal hold");
+  expect(result.heldPrivacyApproval).toBe(409);
+  expect(result.heldPrivacyDecision).toBe("legal_hold");
+  expect(result.evidencePrivacyAccess).toBe(200);
+  expect(result.evidencePrivacyRecord).toMatchObject({ paymentStatus: "verified", dispositionStatus: "retained" });
+  expect(result.privateFieldsExposed).toBe(false);
 });
