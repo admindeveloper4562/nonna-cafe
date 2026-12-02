@@ -91,6 +91,57 @@ test("public page and experiences APIs expose only published localized projectio
   expect(await experiences.json()).toMatchObject({ locale: "en", items: [{ slug: "sample-evening", synthetic: true }] });
 });
 
+test("predefined CMS routes render their Thai and English published pages", async ({ page }) => {
+  const requests: Array<{ slug: string; locale: string }> = [];
+  let unavailableSlug: string | null = null;
+  await page.route("**/api/v1/public/pages/**", async (route) => {
+    const url = new URL(route.request().url());
+    const slug = url.pathname.split("/").at(-1)!;
+    const locale = url.searchParams.get("locale")!;
+    requests.push({ slug, locale });
+    if (slug === unavailableSlug) {
+      await route.fulfill({ status: 404, json: { code: "NOT_FOUND", message: "The published page was not found.", requestId: "route-test-0001" } });
+      return;
+    }
+    await route.fulfill({ json: {
+      slug, locale, revision: 1, title: `CMS ${locale} ${slug}`, description: `Published ${locale} ${slug}`,
+      blocks: [{ type: "paragraph", text: `Published content for ${locale} ${slug}.` }], synthetic: false,
+    } });
+  });
+
+  const routes = [
+    ["/events", "events", "th-TH"], ["/journal", "journal", "th-TH"], ["/contact", "contact", "th-TH"],
+    ["/policies/privacy", "privacy", "th-TH"], ["/policies/terms", "terms", "th-TH"],
+    ["/en/events", "events", "en"], ["/en/journal", "journal", "en"], ["/en/contact", "contact", "en"],
+    ["/en/policies/privacy", "privacy", "en"], ["/en/policies/terms", "terms", "en"],
+  ] as const;
+  for (const [path, slug, locale] of routes) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(page.getByRole("heading", { level: 1, name: `CMS ${locale} ${slug}` })).toBeVisible();
+    await expect(page.locator(".cms-public-page")).toContainText(`Published content for ${locale} ${slug}.`);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${new URL(page.url()).origin}${path}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+    expect(requests.at(-1)).toEqual({ slug, locale });
+  }
+
+  unavailableSlug = "privacy";
+  await page.goto("/en/policies/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+  expect(requests.at(-1)).toEqual({ slug: "privacy", locale: "en" });
+  await expect(page.getByText("Restaurant-reviewed information is not available yet, so this page is not active.")).toBeVisible();
+  await expect(page.locator(".cms-public-page")).toHaveCount(0);
+
+  unavailableSlug = "missing-page";
+  await page.goto("/missing-page");
+  await expect(page.getByRole("heading", { level: 1, name: "ไม่พบหน้านี้" })).toBeVisible();
+  expect(requests.at(-1)).toEqual({ slug: "missing-page", locale: "th-TH" });
+  const requestsBeforeNestedUnknownPath = requests.length;
+  await page.goto("/unrecognized/path");
+  await expect(page.getByRole("heading", { level: 1, name: "ไม่พบหน้านี้" })).toBeVisible();
+  expect(requests).toHaveLength(requestsBeforeNestedUnknownPath);
+});
+
 test("admin APIs deny requests without a development session", async ({ request }) => {
   const response = await request.get("/api/v1/admin/menu");
   expect(response.status()).toBe(401);
