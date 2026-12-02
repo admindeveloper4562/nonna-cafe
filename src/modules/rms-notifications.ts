@@ -6,6 +6,7 @@ import {
   RmsNotificationProcessInputSchema,
   RmsNotificationProcessResultSchema,
   RmsNotificationQueueSchema,
+  RmsNotificationServiceDaySummaryPayloadSchema,
   type RmsNotificationProcessInput,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
@@ -26,6 +27,7 @@ rmsNotificationApi.get("/admin/rms-notifications", async (context) => {
         max_attempts AS maxAttempts, next_attempt_at AS nextAttemptAt,
         last_error_code AS errorCode, revision, created_at AS createdAt,
         updated_at AS updatedAt, accepted_at AS acceptedAt, delivered_at AS deliveredAt,
+        service_day_date_snapshot AS serviceDayDate,
         (SELECT attempt_kind FROM rms_notification_attempts attempt
           WHERE attempt.outbox_id = rms_notification_outbox.id ORDER BY attempt_number DESC LIMIT 1) AS deliveryMode
       FROM rms_notification_outbox WHERE is_synthetic = 1
@@ -34,6 +36,7 @@ rmsNotificationApi.get("/admin/rms-notifications", async (context) => {
     context.header("Cache-Control", "no-store");
     return context.json(RmsNotificationQueueSchema.parse({
       items: result.results.map((row) => ({ ...row, nextAttemptAt: row.nextAttemptAt ?? null,
+        billReference: row.billReference ?? null, serviceDayDate: row.serviceDayDate ?? null,
         errorCode: row.errorCode ?? null, acceptedAt: row.acceptedAt ?? null, deliveredAt: row.deliveredAt ?? null,
         deliveryMode: row.deliveryMode ?? null,
         attempts: Number(row.attempts), maxAttempts: Number(row.maxAttempts), revision: Number(row.revision) })),
@@ -149,12 +152,13 @@ rmsNotificationApi.post("/admin/rms-notifications/:id/deliver", async (context) 
   }
 
   const current = await access.db.prepare(`SELECT id, event_type AS eventType,
-      bill_reference_snapshot AS billReference, evidence_id AS evidenceId, state, attempt_count AS attempts,
+      bill_reference_snapshot AS billReference, evidence_id AS evidenceId, payload_json AS payloadJson,
+      state, attempt_count AS attempts,
       max_attempts AS maxAttempts, next_attempt_at AS nextAttemptAt, revision,
       (SELECT attempt_kind FROM rms_notification_attempts attempt
         WHERE attempt.outbox_id = rms_notification_outbox.id ORDER BY attempt_number DESC LIMIT 1) AS deliveryMode
     FROM rms_notification_outbox WHERE id = ? AND is_synthetic = 1 LIMIT 1`)
-    .bind(id).first<OutboxCurrent & { eventType: string; billReference: string; evidenceId: string | null; deliveryMode: "synthetic" | "provider" | null }>();
+    .bind(id).first<OutboxCurrent & { eventType: string; billReference: string | null; evidenceId: string | null; payloadJson: string; deliveryMode: "synthetic" | "provider" | null }>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The notification record was not found.", 404);
   if (current.revision !== parsed.data.expectedRevision || !["pending", "retry"].includes(current.state)
     || current.deliveryMode === "synthetic" || current.attempts >= current.maxAttempts
@@ -178,7 +182,7 @@ rmsNotificationApi.post("/admin/rms-notifications/:id/deliver", async (context) 
       deliveryEnabled: lineConfig.deliveryEnabled,
       channelAccessToken: lineConfig.channelAccessToken,
     }).sendText({ retryKey, recipientId: lineConfig.recipientId,
-      text: lineMessage(current.eventType, current.billReference, paymentEvidenceUrl(lineConfig.applicationBaseUrl, current.evidenceId)) });
+      text: lineMessage(current.eventType, current.billReference, paymentEvidenceUrl(lineConfig.applicationBaseUrl, current.evidenceId), current.payloadJson) });
     outcome = submission.accepted ? "accepted" : "permanent_failure";
     providerRequestId = safeProviderRequestId(submission.providerRequestId);
     if (!submission.accepted) failureCode = "provider_request_rejected";
@@ -310,10 +314,20 @@ function stableLineRetryKey(outboxId: string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function lineMessage(eventType: string, billReference: string, evidenceUrl: string | null) {
+function lineMessage(eventType: string, billReference: string | null, evidenceUrl: string | null, payloadJson: string) {
+  if (eventType === "service_day_summary") {
+    let payload: unknown;
+    try { payload = JSON.parse(payloadJson); }
+    catch { throw new ProviderAdapterError("invalid_message"); }
+    const summary = RmsNotificationServiceDaySummaryPayloadSchema.safeParse(payload);
+    if (!summary.success) throw new ProviderAdapterError("invalid_message");
+    const value = summary.data;
+    return `สรุปวันบริการ ${value.businessDate} · ยืนยัน ${value.verifiedPayments} รายการ · ยอดชำระ ${value.settledRevenueSatang} สตางค์ · รับสด ${value.cashReceivedSatang} สตางค์ · เงินทอน ${value.cashChangeSatang} สตางค์ · เงินสดสุทธิ ${value.cashSettledSatang} สตางค์ · โอน ${value.bankTransferSettledSatang} สตางค์ · ทิป ${value.tipSatang} สตางค์ · คืนเงิน ${value.refundSatang} สตางค์ · คืนทิป ${value.refundedTipSatang} สตางค์ · กู้คืน ${value.recoveredPayments} รายการ`;
+  }
   const summary = eventType === "payment_evidence_uploaded" ? "มีหลักฐานการชำระเงินใหม่"
     : eventType === "payment_verified" ? "ตรวจสอบการชำระเงินแล้ว"
       : "ปฏิเสธหลักฐานการชำระเงิน";
+  if (!billReference) throw new ProviderAdapterError("invalid_message");
   const safeReference = billReference.trim().replace(/\s+/g, " ").slice(0, 80);
   return `${summary} · ${safeReference}${evidenceUrl ? `\nหลักฐาน: ${evidenceUrl}` : ""}`;
 }

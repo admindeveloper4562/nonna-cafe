@@ -14,16 +14,29 @@ describe("external notification adapters", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("fails closed when the monitored reply-to mailbox is not configured", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-key", fetcher });
+
+    await expect(adapter.sendEmail({ idempotencyKey: "test-1", to: ["guest@example.invalid"], subject: "Test", text: "Test" }))
+      .rejects.toMatchObject({ code: "reply_to_missing" });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("submits Resend messages through an injected transport without exposing the key", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ id: "resend-1" }), { status: 200 }));
-    const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-resend-secret", fetcher });
+    const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-resend-secret", replyTo: "support@example.invalid", fetcher });
 
     await expect(adapter.sendEmail({ idempotencyKey: "reservation-requested:reservation-1", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }))
       .resolves.toEqual({ accepted: true, providerRequestId: "resend-1" });
-    expect(fetcher).toHaveBeenCalledWith("https://api.resend.com/emails", expect.objectContaining({
-      method: "POST", headers: { Authorization: "Bearer test-resend-secret", "Content-Type": "application/json", "Idempotency-Key": "reservation-requested:reservation-1" },
-      body: JSON.stringify({ from: "NONNA Café <nonna@astarianhq.com>", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }),
-    }));
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(init).toMatchObject({ method: "POST", headers: {
+      Authorization: "Bearer test-resend-secret", "Content-Type": "application/json", "Idempotency-Key": "reservation-requested:reservation-1",
+    } });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      from: "NONNA Café <nonna@astarianhq.com>", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready", reply_to: "support@example.invalid",
+    });
   });
 
   it("submits LINE text through an injected transport and reports provider acceptance only", async () => {
@@ -67,17 +80,21 @@ describe("external notification adapters", () => {
 
   it("marks provider rate limits retryable without exposing response details", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("private provider detail", { status: 429 }));
-    const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-resend-secret", fetcher });
+    const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey: "test-resend-secret", replyTo: "support@example.invalid", fetcher });
     const callerSuppliedSender = {
       idempotencyKey: "reservation-requested:reservation-1", from: "NONNA <test@example.invalid>",
+      reply_to: "attacker@example.invalid",
       to: ["guest@example.invalid"], subject: "Receipt", text: "Ready",
     } as EmailMessage;
 
     await expect(adapter.sendEmail(callerSuppliedSender)).rejects.toMatchObject({
       code: "provider_request_rejected", retryable: true, message: "provider_request_rejected",
     });
-    expect(fetcher).toHaveBeenCalledWith("https://api.resend.com/emails", expect.objectContaining({
-      body: JSON.stringify({ from: "NONNA Café <nonna@astarianhq.com>", to: ["guest@example.invalid"], subject: "Receipt", text: "Ready" }),
-    }));
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      from: "NONNA Café <nonna@astarianhq.com>", reply_to: "support@example.invalid",
+      to: ["guest@example.invalid"], subject: "Receipt", text: "Ready",
+    });
   });
 });

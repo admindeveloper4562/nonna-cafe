@@ -1,6 +1,7 @@
 export type ProviderAdapterErrorCode =
   | "delivery_disabled"
   | "credential_missing"
+  | "reply_to_missing"
   | "invalid_message"
   | "provider_transport_failed"
   | "provider_request_rejected";
@@ -18,20 +19,20 @@ export type EmailMessage = { idempotencyKey: string; to: string[]; subject: stri
 // LINE retry keys must be stable hexadecimal UUIDs across retries.
 export type LineTextMessage = { retryKey: string; recipientId: string; text: string };
 
-type AdapterConfig = { deliveryEnabled?: string; fetcher?: typeof fetch };
+type AdapterConfig = { deliveryEnabled?: string; fetcher?: typeof fetch; replyTo?: string };
 const resendSender = "NONNA Café <nonna@astarianhq.com>";
 
 /**
- * These adapters are not wired to the synthetic outboxes. Callers must pass the
- * owner-approved delivery flag and runtime secret explicitly after provider,
- * consent and policy approval. A successful response means accepted by the
- * provider, not delivered to a recipient.
+ * Resend callers must pass the explicit delivery flag, runtime secret and
+ * monitored reply-to after provider and policy approval. Acceptance is not delivery.
  */
 export function createResendAdapter(config: AdapterConfig & { apiKey?: string }) {
   const fetcher = config.fetcher ?? fetch;
   return {
     async sendEmail(message: EmailMessage): Promise<ProviderSubmission> {
       assertReady(config.deliveryEnabled, config.apiKey);
+      const replyTo = config.replyTo?.trim();
+      if (!replyTo || /[\r\n]/.test(replyTo)) throw new ProviderAdapterError("reply_to_missing");
       if (!message.idempotencyKey.trim() || message.idempotencyKey.length > 256
         || !message.to.length || message.to.some((recipient) => !recipient.trim())
         || !message.subject.trim() || !message.text.trim()) {
@@ -39,7 +40,7 @@ export function createResendAdapter(config: AdapterConfig & { apiKey?: string })
       }
       const { idempotencyKey, ...payload } = message;
       const response = await send(fetcher, "https://api.resend.com/emails", config.apiKey!,
-        { ...payload, from: resendSender }, { "Idempotency-Key": idempotencyKey });
+        { ...payload, from: resendSender, reply_to: replyTo }, { "Idempotency-Key": idempotencyKey });
       const result = await response.json().catch(() => null) as { id?: unknown } | null;
       return { accepted: true, ...(typeof result?.id === "string" ? { providerRequestId: result.id } : {}) };
     },
