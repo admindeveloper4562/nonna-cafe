@@ -358,7 +358,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 ## Next engineering actions
 
-1. Qualify the current PR #50 documentation-refresh head; its prior source candidate passed exact checks, but the new exact head has not yet qualified. Preserve the Bangkok-midnight and payment-attribution assertions.
+1. Qualify the exact current PR #50 head from live GitHub metadata. The last observed pre-refresh head `394b2107f53856ed0731849c41d63c4a1b07c4b1` had no workflow result; this evidence refresh advances the PR branch. Preserve the Bangkok-midnight and payment-attribution assertions.
 2. After merge, verify integrated-tree provenance and complete guarded staging migration/deploy/smoke for 0078; keep the application Preview health-only.
 3. Continue row-level review using the existing field-to-consumer matrix and task mappings; do not bulk-close rows based on PR merge status.
 4. Advance protected non-local actual operation only through explicit scoped authorization; retain synthetic-only safeguards until that path is qualified.

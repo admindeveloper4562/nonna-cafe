@@ -3394,13 +3394,14 @@
     "remoteBase": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "pullRequest": 49,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop is the integrated PR #49 tree. PR #50 carries a test synchronization correction plus the current qualification and handover refresh; its current exact head must be read from live PR metadata and requalified.",
+    "workingTreeNote": "Canonical develop remains the integrated PR #49 tree. PR #50 current head is 394b2107f53856ed0731849c41d63c4a1b07c4b1 with no exact checks; prior head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed. PR #51 is a separate test-only local-auth guard candidate at b150b4e6afde6b1fc1b6ee0df574aa5615903052.",
     "sourceCommit": "de54f3770b01c81c8263bea7e23e95a64151e2c1",
     "integratedDevelopSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "sourceTree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
     "pullRequestTree": "535dff444e2a5c086a3fd6d9804f9114f8940675",
     "openPullRequests": [
-      50
+      50,
+      51
     ]
   },
   "blockers": [
@@ -3518,10 +3519,10 @@
     },
     {
       "id": "BLK-020",
-      "state": "closed",
-      "status": "closed",
+      "state": "open",
+      "status": "open",
       "task": "QA-005",
-      "summary": "Exact engineering run 46940898697 and frozen-spec run 46940898553 passed on PR #50 head 3be61e7dc8287bc6327def7b393a6cd59f41c3df. The prior missing-run blocker is resolved; the subsequent documentation-refresh head remains pending exact qualification."
+      "summary": "Exact Actions runs/checks are missing for current PR candidate heads. Prior PR #50 head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed, while pre-refresh head 394b2107f53856ed0731849c41d63c4a1b07c4b1 had none. This checkpoint advances PR #50 again; read the current head live. PR #51 head b150b4e6afde6b1fc1b6ee0df574aa5615903052 also has no runs."
     }
   ],
   "evidence": {
@@ -4092,14 +4093,15 @@
     "sourceFeatureMerge": null,
     "sourceImplementationCommit": "e104dd3a4c71c3f42a30aa36108f8b2218f81e96",
     "pullRequest": 50,
-    "activePullRequest": "PR #50 is open and ready. Pre-refresh exact source candidate 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed engineering 46940898697 and frozen-spec 46940898553; the refreshed head requires exact checks.",
+    "activePullRequest": "PR #50 is open; prior head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 311/311. Last observed pre-refresh head 394b2107f53856ed0731849c41d63c4a1b07c4b1 had no runs; this report refresh advances its branch tip. PR #51 is open with focused 5/5 auth regression and no remote checks.",
     "openSourcePullRequests": [
-      50
+      50,
+      51
     ],
     "mergePolicy": "Do not merge PR #50 without exact engineering and frozen-spec qualification. After merge, prove integrated provenance and run guarded staging; never force-push or deploy production.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #50 pre-refresh exact candidate passed 223 unit and 88 browser tests (311 total). Integrated run 46929285113 failed 310/311 and skipped staging. New docs-refresh head pending exact qualification.",
+    "latestQualification": "PR #50 prior head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 311/311 and frozen specs. Current #50 head 394b2107f53856ed0731849c41d63c4a1b07c4b1 and #51 head b150b4e6afde6b1fc1b6ee0df574aa5615903052 have no Actions runs/checks. Develop run 46929285113 failed 310/311 and skipped staging.",
     "production": "untouched"
   },
   "phase8Evidence": {
@@ -4260,7 +4262,7 @@
     "canonicalSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "activeBranch": "fix/service-day-e2e-initialization",
     "activePullRequest": 50,
-    "activePullRequestState": "Open and ready. The pre-refresh exact candidate passed engineering run 46940898697 and frozen-spec run 46940898553; this registry refresh advances the PR head and needs exact requalification.",
+    "activePullRequestState": "PR #50 is open; its last observed pre-refresh head 394b2107f53856ed0731849c41d63c4a1b07c4b1 had no runs, and this report refresh advances the branch. PR #51 is open with focused local auth unit 5/5 and no remote checks.",
     "sourcePullRequestHead": "Fetch live PR #50 metadata after publication; the currently documented, previously qualified candidate is 3be61e7dc8287bc6327def7b393a6cd59f41c3df.",
     "sourcePullRequestMerge": null,
     "exactHeadEngineeringRun": 46940898697,
@@ -4276,7 +4278,7 @@
       "inProgress": 10,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Qualify the refreshed exact PR #50 head, integrate only when checks and applicable review requirements pass, verify tree provenance, then run guarded staging migration 0078 and health-only smoke."
+    "nextDevelopmentTask": "Resolve exact-head Actions triggering, qualify PR #50 current head, integrate only on pass, verify integrated provenance and guarded staging migration 0078 plus health-only smoke. Keep PR #51 separate; continue remote-auth engineering without relaxing local guards."
   },
   "currentIntegrationEvidence": {
     "sourceCommit": "de54f3770b01c81c8263bea7e23e95a64151e2c1",
@@ -4307,21 +4309,33 @@
     "baseSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
     "sourceChangeCommit": "e104dd3a4c71c3f42a30aa36108f8b2218f81e96",
     "sourceChangeTree": "a97e36cbcf3ed99ad85b4268f1586f0fdd299007",
-    "latestHead": "Fetch live PR #50 metadata. The previously qualified head is 3be61e7dc8287bc6327def7b393a6cd59f41c3df; this checkpoint refresh creates a newer pending head.",
+    "latestHead": "Last observed before this report refresh: 394b2107f53856ed0731849c41d63c4a1b07c4b1, with no exact checks. This report advances the PR branch; fetch live PR #50 metadata for the exact current SHA.",
     "localEngineering": "Focused service-days Playwright passed 1/1; targeted ESLint and git diff --check passed.",
-    "engineeringRun": 46940898697,
-    "engineeringResult": "SUCCESS for prior exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df: 223 unit + 88 browser tests; the refreshed head remains pending.",
-    "frozenSpecRun": 46940898553,
-    "frozenSpecResult": "SUCCESS for prior exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df; the refreshed head remains pending.",
+    "engineeringRun": null,
+    "engineeringResult": "No exact workflow for the current report-refresh head. Prior exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed run 46940898697 (311/311).",
+    "frozenSpecRun": null,
+    "frozenSpecResult": "No exact frozen-spec run for the current report-refresh head. Prior exact head passed 46940898553.",
     "integratedFailureRun": 46929285113,
     "integratedFailureResult": "310/311 aggregate; restaurant-day/website 26/27; staging deployment skipped.",
     "recovery": "78 synthetic migrations, 8 R2 objects, 13 hashed files, 30.182 seconds; production RPO/RTO not measured.",
     "sourcePRs": [
       50
     ],
-    "sourcePRState": "PR #50 is open and ready. Changes from PRs #46–#48 were consolidated through PR #49; their original heads are not separate integrated qualification boundaries."
+    "sourcePRState": "PR #50 is open and current head has no exact checks. PR #51 is a separate test-only local-auth guard candidate, focused unit 5/5, remote checks absent. Changes from PRs #46–#48 were consolidated through PR #49; their original heads are not separate integrated qualification boundaries."
   },
-  "parallelCandidateEvidence": null,
+  "parallelCandidateEvidence": {
+    "pullRequest": 51,
+    "branch": "test/remote-development-auth-guard",
+    "baseBranch": "develop",
+    "baseSha": "500b69078a55b3a6bd85d29a9b00765c23f06f13",
+    "head": "b150b4e6afde6b1fc1b6ee0df574aa5615903052",
+    "tree": "12b5db523a8e3fc37fac28a9045f2cf721a4d04a",
+    "change": "Unit regression keeps /api/v1/auth/dev/accounts and /dev/session unavailable from staging host and production environment; no runtime code change.",
+    "localVerification": "npm test -- tests/unit/auth.test.ts passed 5/5; targeted ESLint and git diff --check passed.",
+    "engineeringRun": null,
+    "frozenSpecRun": null,
+    "state": "Open, exact remote workflows/checks absent."
+  },
   "ownerDecisionAddendum": "docs/implementation/decisions/DEC-007-v0.19-owner-confirmation.md",
   "previousQualifiedIntegrationEvidence": {
     "sourceCommit": "5e26ae97105ab140336f2c40271e68c4a0f301fe",

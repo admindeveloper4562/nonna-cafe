@@ -1,6 +1,6 @@
 # NONNA final engineering status
 
-Updated: 2026-12-03 01:47 ICT
+Updated: 2026-12-03 02:11 ICT
 
 ## Current status
 
@@ -12,7 +12,8 @@ Milestone `0.19.0` — Engineering Completion and Owner Configuration Readiness 
 - Canonical branch: `develop`, currently `500b69078a55b3a6bd85d29a9b00765c23f06f13`.
 - PR #49 is merged. Exact qualified head `de54f3770b01c81c8263bea7e23e95a64151e2c1`, tree `535dff444e2a5c086a3fd6d9804f9114f8940675`; engineering runs `46926788145` and `46928169398`, frozen-spec runs `46926788270` and `46928167496` passed.
 - PRs #46–#48 were consolidated through PR #49; do not treat their original heads as individually integrated or independently qualified.
-- PR #50 is open against `develop`. Its source correction commit is `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`. Candidate head `3be61e7dc8287bc6327def7b393a6cd59f41c3df`, tree `731b6a81fcbe91ac24880587ab86bec5f140764a`, passed exact engineering run `46940898697` and frozen-spec run `46940898553`. The current documentation refresh advances that head; its exact SHA and check provenance must be read from the live PR after publication.
+- PR #50 is open against `develop`. The last observed head before this dossier refresh was `394b2107f53856ed0731849c41d63c4a1b07c4b1`, with no exact checks; this refresh advances the head, so use live PR metadata for its exact SHA. Source correction commit is `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`. Prior qualified head `3be61e7dc8287bc6327def7b393a6cd59f41c3df`, tree `731b6a81fcbe91ac24880587ab86bec5f140764a`, passed engineering `46940898697` and frozen-spec `46940898553`.
+- PR #51 is open against `develop`, head `b150b4e6afde6b1fc1b6ee0df574aa5615903052`. It adds a unit-only regression verifying development authentication remains local-only. Its focused auth unit file passed 5/5; remote checks are absent.
 - Current integrated registry is `0.2.75`: 101 tasks, 91 complete, 10 in progress, none not started. This PR refresh updates the mutable registry/doc version to `0.2.76` without changing task counts. Neither count represents closure of the 251-entry gap register.
 - Application `0.1.0`, unreleased. Frozen specifications `0.1.0` and `0.2.0` are unchanged.
 
@@ -24,7 +25,7 @@ PR #50 binds the test to the actual `GET /api/v1/staff/service-days/current` res
 
 ## Scope, task and gap status
 
-The registered in-progress tasks are `CLOUD-001`, `QA-005`, `CFG-001`, `CFG-002`, `CFG-003`, `PRIV-005`, `RMSQA-001`, `EMP-003`, `AUTH-EMAIL-001` and `RESEND-001`. The current task register and per-task evidence are in [tasks.json](../implementation/tasks.json) and [TASKS.md](../../TASKS.md).
+The registered in-progress tasks are `CLOUD-001`, `QA-005`, `CFG-001`, `CFG-002`, `CFG-003`, `PRIV-005`, `RMSQA-001`, `EMP-003`, `AUTH-EMAIL-001` and `RESEND-001`. The current task register and per-task evidence are in [tasks.json](../implementation/tasks.json) and [TASKS.md](../../TASKS.md). PR #51’s test is a regression guard, not implementation or qualification of remote owner authentication.
 
 The sanitized gap crosswalk contains 251 entries across 17 categories. Its row-level implementation, qualification and external-evidence reconciliation remains incomplete; no blanket gap closure is claimed. See [FULL_GAP_AUDIT.md](../implementation/FULL_GAP_AUDIT.md), [CONFIGURATION_CONSUMERS.md](../implementation/CONFIGURATION_CONSUMERS.md) and [ROUTES_AND_USER_FLOWS.md](ROUTES_AND_USER_FLOWS.md).
 
@@ -46,7 +47,7 @@ The temporary transactional-email sender is `nonna@astarianhq.com`; live deliver
 
 ## Remaining acceptance
 
-- **Engineering:** qualify the refreshed exact PR #50 head, merge under repository review/branch rules, prove integrated-tree provenance and run guarded staging checks for migration `0078`, health 200 and application routes 404. Keep the health-only boundary and production untouched.
+- **Engineering:** obtain exact checks for current PR #50/#51 heads (none are reported), merge only after qualification and applicable review, prove integrated-tree provenance and run guarded staging checks for migration `0078`, health 200 and application routes 404. Keep the health-only boundary and production untouched.
 - **Owner configuration:** actual restaurant facts, menu, prices, employee enrollment, bank/payment destination, tax/receipt details, approved media and operational policies remain unsupplied.
 - **External acceptance:** physical iPad/QR/printer testing; monitored reply-to and actual Resend/LINE tests; independent security review; privacy/legal activation; encrypted provider-native recovery; publisher confirmation for CLOUD-001; production-domain activation and explicit exact-candidate approval remain pending.
 - **Security/release:** email verification is not MFA; production identity remains gated. No production deployment or v1.0.0 release is authorized.
