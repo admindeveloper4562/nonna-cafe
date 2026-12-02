@@ -1,6 +1,26 @@
 import { expect, it } from "vitest";
 import worker from "../../src/worker";
 
+it("keeps synthetic account discovery and sign-in confined to loopback development", async () => {
+  const development = { APP_ENV: "development", DEV_AUTH_ENABLED: "true" } as never;
+  const accounts = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/dev/accounts", {}, development);
+  expect(accounts.status).toBe(404);
+  expect(await accounts.json()).toMatchObject({ code: "NOT_FOUND" });
+
+  const session = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/dev/session", {
+    method: "POST",
+    headers: { Origin: "https://staging-nonna.admin-developer4562.workers.dev", "Content-Type": "application/json" },
+    body: JSON.stringify({ userId: "dev-owner" }),
+  }, development);
+  expect(session.status).toBe(404);
+  expect(await session.json()).toMatchObject({ code: "NOT_FOUND" });
+
+  const production = await worker.request("http://localhost/api/v1/auth/dev/accounts", {}, {
+    APP_ENV: "production", DEV_AUTH_ENABLED: "true",
+  } as never);
+  expect(production.status).toBe(404);
+});
+
 it("rejects an expired development session at the Worker boundary", async () => {
   const expiredAt = new Date(Date.now() - 60_000).toISOString();
   const environment = {

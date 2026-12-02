@@ -1,19 +1,19 @@
 # NONNA — Full gap audit crosswalk
 
-Document revision: 0.1.4 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
+Document revision: 0.1.5 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
 
 This is the sanitized repository crosswalk for the owner's private NONNA-DELTA-001 v0.1.0 working delivery addendum. The original frozen specifications and business configuration remain unchanged and authoritative. This inventory contains 251 audit entries across 17 categories; overlapping entries are not 251 independent features. No private configuration values, secrets, actual employee/customer records or private Notion page content beyond this sanitized engineering register are included.
 
 ## Baseline and evidence
 
-- Integrated develop: `500b69078a55b3a6bd85d29a9b00765c23f06f13`, registry 0.2.76; 78 integrated migrations. PR #49 is merged. Integrated run `46929285113` failed 1 of 311 checks. PR #50's exact source candidate subsequently passed run `46940898697` and frozen-spec run `46940898553` (311/311), but remains unmerged while its current checkpoint-document head is requalified. The registry records 91 complete of 101 existing tasks; that is not overall release readiness or closure of the 251 audited entries.
+- Integrated develop: `f3d3f8a4e032e56d5b0b472c9df9b8232fe1a186`, registry 0.2.77; 78 integrated migrations. PR #50 exact head `b3bdaca759ada9259d3d7e01495c6d7f8f68c9d3` passed engineering `46949578502` and frozen-spec `46949578858` (311/311), then merged with the same tested tree. Guarded staging run `46957003852` attempt 3 passed smoke after migration 0078 was applied in attempt 2. Registry: 90 complete, 11 in progress of 101; this is not overall release readiness or closure of the 251 audit entries.
 - PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), source `8b1f72df5d3de9f40a574aa8792d432b65bad765`, is merged; its merge has the same tree. Engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; frozen-spec run `46889635484` passed. Staging run `46914403652` passed the migration/deploy and health-only smoke steps.
 - GitHub lists PRs #46, #47 and #48 as merged at the PR #49 integration checkpoint. Their implementation is represented in the consolidated PR #49 tree; their original heads are not independent qualification evidence. PR #49's exact tree passed, while integrated qualification failed 1/311. Do not describe #46–#48 as separate qualified integrations.
 - Owner configuration, real provider delivery, actual protected access, independent security, physical acceptance, actual backup/restore and production approval remain separate. No production deployment or live messaging is authorized by this file.
 
 ## Reading the register
 
-Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points at existing canonical tasks for implementation reuse and evidence discovery. It is a provisional crosswalk, not a claim those tasks already cover the additional gap: add a scoped task if the existing acceptance is narrower. A completed task may have complete synthetic acceptance and an open actual-operation gap. Candidate reference means related implementation exists in source history and requires row-specific review against the criterion, not closure. PR #49 is integrated, but the integrated aggregate failed 1/311; its merge does not close every related row automatically. Even a successful aggregate CI run would not certify every listed row. This 0.1.3 update corrects only rows directly affected by the reported integration; remaining rows still require evidence-based review. Do not overwrite original classifications when recording subsequent evidence. Keep exact SHA, test ID/run, environment and reviewer in the mutable registry/evidence records after integration.
+Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points at existing canonical tasks for implementation reuse and evidence discovery. It is a provisional crosswalk, not a claim those tasks already cover the additional gap: add a scoped task if the existing acceptance is narrower. A completed task may have complete synthetic acceptance and an open actual-operation gap. Candidate reference means related implementation exists in source history and requires row-specific review against the criterion, not closure. PR #49 and PR #50 are integrated; PR #50 resolved the reported 1/311 service-day test issue. Their merges do not close every related row automatically. Even a successful aggregate CI run does not certify every listed row. This update records only directly evidenced status changes; remaining rows still require evidence-based review. Do not overwrite original classifications when recording subsequent evidence. Keep exact SHA, test ID/run, environment and reviewer in the mutable registry/evidence records after integration.
 
 ## Proposed milestone routing
 
@@ -80,7 +80,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | PUB-03 | Verify | Acknowledgement | Accurate submission result and approved delivery where applicable. | NOTIFY-001, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PUB-04 | Verify | Resolution/audit | Authorized status transitions and history. | PRIV-005, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PUB-05 | Verify | Contact retention | 90 days after resolution subject to holds and approved activation. | PRIV-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
-| PUB-06 | Partial | Feedback notice | Active approved notice revision, not hardcoded synthetic version. | FEEDBACK-001, PRIV-005 | Unreconciled |
+| PUB-06 | Partial | Feedback notice | Active approved notice revision, not hardcoded synthetic version. | FEEDBACK-001, PRIV-005 | Candidate implementation: UI/API require current published localized notice, missing notice fails closed, stale consent rejected. Focused tests pass; exact current-base CI and integration pending; actual owner/legal notice approval remains external. |
 | PUB-07 | Development-only | Actual feedback submission | Actual data path protected by publication and privacy gates. | FEEDBACK-001, PRIV-005 | Unreconciled |
 | PUB-08 | Development-only | Actual feedback moderation | Scoped real records and aggregate-only marketing access. | FEEDBACK-002, PRIV-005 | Unreconciled |
 
@@ -253,7 +253,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | PRIV-G-01 | Missing | Thai policy | Approved text rendered through public CMS route. | PRIV-005, WEB-005 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-02 | Missing | English policy | Reviewed translation rendered. | PRIV-005, WEB-005, I18N-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-03 | Partial | Reservation notice | Active revision and recorded acceptance. | PRIV-001, WEB-006 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
-| PRIV-G-04 | Partial | Feedback notice | Active revision and recorded acceptance. | PRIV-005, FEEDBACK-001 | Unreconciled |
+| PRIV-G-04 | Partial | Feedback notice | Active revision and recorded acceptance. | PRIV-005, FEEDBACK-001 | Candidate implementation binds consent to active published locale revision; current-base remote qualification and integration pending. Actual policy approval remains external. |
 | PRIV-G-05 | Missing | Contact privacy | Purpose, data minimization, retention and request linkage. | PRIV-005, CFG-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-06 | Missing | Internal notifications | Use owner-approved Gmail address; no sensitive payload. | PRIV-005, RESEND-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
 | PRIV-G-07 | Verify | Requester response | Owner verifies requester against recorded contact before disclosure. | PRIV-005, SEC-001 | Unreconciled |
@@ -336,7 +336,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-11 | Verify | Payment destination | Only current approved verified values exposed. | CFG-003, PAY-001 | Unreconciled |
 | QA-G-12 | Verify | Tax and receipt fields | Approved policy, rounding and immutable history. | CFG-003, BILL-001 | Unreconciled |
 | QA-G-13 | Verify | Digital receipt access | Correct recipient/session and no historical leakage. | BILL-001, QR-001 | Unreconciled |
-| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | Integrated through PR #49 migration 0078; PR #49 exact candidate passed runs 46926788145/46928169398. Integrated run 46929285113 failed only the service-day browser scenario, but row-specific authorization/conservation acceptance is not separately closed here. |
+| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | Integrated through PR #49 migration 0078; PR #49 exact candidate passed runs 46926788145/46928169398; migration 0078 was later applied to staging in 46957003852. Service-day test correction subsequently qualified in PR #50. This row remains open until its specific authorization/conservation evidence is reconciled. |
 | QA-G-15 | Verify | Event custom menu | Approved scope and immutable price snapshots. | EVT-001, MENU-002 | Unreconciled |
 | QA-G-16 | Verify | Per-table event settlement | Conservation and deposit allocated once. | EVT-001, BILL-001 | Unreconciled |
 | QA-G-17 | Verify | Actual financial aggregation | Actual records, refunds, tips, deposit liabilities and dedup. | BI-007, RECON-001 | Unreconciled |
@@ -354,12 +354,12 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-29 | External | Provider restore | Encrypted isolated restore, RPO/RTO and rollback. | OPS-001, QA-005 | Unreconciled |
 | QA-G-30 | External | Full restaurant rehearsal | Customer-to-finance and outage recovery with all roles. | RMSQA-001 | Unreconciled |
 | QA-G-31 | External | Final performance/accessibility | Current exact candidate, actual device/network and reduced motion. | PERF-002, QA-005 | Unreconciled |
-| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | PR #50 change e104dd3a4c71c3f42a30aa36108f8b2218f81e96 asserts the UI-requested open-day API state, waits for the loaded card and retains the heading plus Bangkok-midnight/UTC payment assertions. Exact candidate 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 46940898697/46940898553 (311/311); current docs-refresh head requires requalification and remains unmerged. |
+| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | PR #50 commit `e104dd3a4c71c3f42a30aa36108f8b2218f81e96` asserts the UI-requested open-day API state, waits for loaded state and retains heading, Bangkok-midnight and UTC payment assertions. Exact PR head `b3bdaca759ada9259d3d7e01495c6d7f8f68c9d3` passed `46949578502`/`46949578858` (311/311), was integrated at the identical tree, and guarded staging smoke passed in `46957003852` attempt 3. Original failure trace was unavailable; row-specific review remains required.
 
 ## Next engineering actions
 
-1. Qualify the exact current PR #50 head from live GitHub metadata. The last observed pre-refresh head `394b2107f53856ed0731849c41d63c4a1b07c4b1` had no workflow result; this evidence refresh advances the PR branch. Preserve the Bangkok-midnight and payment-attribution assertions.
-2. After merge, verify integrated-tree provenance and complete guarded staging migration/deploy/smoke for 0078; keep the application Preview health-only.
+1. PR #50 service-day synchronization was exact-qualified, integrated with identical tree provenance, and staged through the guarded workflow. Its correction preserves the Bangkok-midnight and payment-attribution assertions.
+2. Reconcile each remaining audit row independently against source, focused/remote tests, integration and applicable external acceptance; do not auto-close entries from PR-level success.
 3. Continue row-level review using the existing field-to-consumer matrix and task mappings; do not bulk-close rows based on PR merge status.
 4. Advance protected non-local actual operation only through explicit scoped authorization; retain synthetic-only safeguards until that path is qualified.
 5. Close mandatory gaps only with exact implementation and test evidence; use the Notion G01–G13 definitions for release qualification and stop at G13 for explicit owner approval.

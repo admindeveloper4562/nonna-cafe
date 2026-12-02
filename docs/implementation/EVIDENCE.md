@@ -1,7 +1,22 @@
 # Verification evidence
 
-Document version: 0.2.76
+Document version: 0.2.77
 Updated: 2026-12-03
+
+## Superseding evidence: PR #50 integration and staging
+
+## 2026-12-03 — PR #50 integrated and staging verified
+
+- PR #50 exact head `b3bdaca759ada9259d3d7e01495c6d7f8f68c9d3` on base `500b69078a55b3a6bd85d29a9b00765c23f06f13` passed engineering run `46949578502` and frozen-spec run `46949578858`; 223 unit and 88 browser tests passed (311 total). Merge commit `f3d3f8a4e032e56d5b0b472c9df9b8232fe1a186` has the same qualified tree `047eccc8fc826bce77a7e2cc78c5752be5deae68`.
+- The corrected service-day scenario asserts the UI-requested API response, waits for loaded UI state, and preserves the `เปิดให้บริการ`, Bangkok-date and UTC payment attribution assertions. The original run's referenced trace and error-context files were unavailable; a runtime defect was not reproduced.
+- Guarded staging workflow `46957003852`, attempt 2, applied migration `0078_bill_payment_verification_reversals.sql` to the existing staging D1, then the health request timed out. Attempt 3 reran the deploy/smoke job, confirmed no migration pending, deployed the existing health-only Preview and passed `/healthz` HTTP 200 plus expected HTTP 404 responses for `/`, `/admin/`, `/staff/`, `/api/v1/auth` and `/api/v1/admin`. Production resources were untouched. Direct requests from this Cloud task are blocked by restricted egress.
+- Synthetic recovery from run `46929285113` remains evidence of 78 migrations, 8 R2 objects and 13 hashed files restored in 30.182 seconds; production/provider-native RPO and RTO remain unmeasured.
+
+## 2026-12-03 — feedback privacy candidate (local focused checks only)
+
+- Candidate branch `fix/feedback-privacy-notice-revision` requires the currently published localized privacy notice revision at the UI and API, fails closed without a published notice, and rejects stale consent. Browser fixture `0011-synthetic-feedback-privacy.sql` is synthetic-only and not a database migration. Existing owner/legal policy activation remains pending.
+- Focused local results: `feedback-privacy.test.ts` 3/3; `auth.test.ts` 5/5; Chromium `feedback.spec.ts` 1/1; Chromium `reservation-operations.spec.ts` 3/3; targeted ESLint, typecheck and `git diff --check` passed. These results are not exact-candidate remote qualification. No full suite was run locally.
+- The candidate includes PR #51's test-only guard for development authentication routes; PR #51 remains an open source PR and is not claimed as merged. The combined current-base candidate must pass exact engineering/frozen-spec checks before integration.
 
 ## 2026-12-03 — integrated qualification failure and PR #50 correction
 
