@@ -262,7 +262,11 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
 
   const billId = String(bill.billId);
   const beforePayment = await call(api, origin, `/api/v1/staff/billing/${billId}`, 200);
-  const billDetail = beforePayment.bill as { totalSatang: number };
+  const billDetail = beforePayment.bill as { subtotalSatang: number; discountSatang: number; totalSatang: number };
+  const billLines = beforePayment.lines as Array<{ totalSatang: number }>;
+  expect(billLines.reduce((sum, line) => sum + line.totalSatang, 0)).toBe(billDetail.subtotalSatang);
+  expect(billDetail.subtotalSatang - billDetail.discountSatang).toBe(billDetail.totalSatang);
+  await call(secondGuest.request, origin, `/api/v1/staff/billing/${billId}`, 401);
   const staffBillLine = (beforePayment.lines as Array<{ id: string; totalSatang: number }>).find((line) => line.id === staffBeverage!.id);
   expect(staffBillLine?.totalSatang).toBe(coffee!.priceSatang);
   const payment = await call(api, origin, `/api/v1/staff/billing/${billId}/payments`, 201, "POST", {
@@ -282,6 +286,7 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
     lines: Array<{ name: string; quantity: number; unitPriceSatang: number; totalSatang: number }>;
     payment: { method: string; billAmountSatang: number; tipSatang: number; receivedAmountSatang: number; changeSatang: number };
   };
+  await call(secondGuest.request, origin, `/api/v1/staff/payments/${String(payment.paymentId)}/receipt`, 401);
   expect(receipt.receiptReference).toMatch(/^REC-[0-9]{8}-[0-9]{4}$/);
   expect(verification.receiptReference).toBe(receipt.receiptReference);
   expect(receiptSnapshot).toMatchObject({
@@ -292,6 +297,10 @@ test("synthetic restaurant day serves a walk-in, settles one bill, and cleans th
   });
   expect(receiptSnapshot.lines.reduce((sum, line) => sum + line.totalSatang, 0))
     .toBe(receiptSnapshot.bill.subtotalSatang);
+  expect(receiptSnapshot.bill.subtotalSatang - receiptSnapshot.bill.discountSatang)
+    .toBe(receiptSnapshot.bill.totalSatang);
+  expect(receiptSnapshot.payment.billAmountSatang + receiptSnapshot.payment.changeSatang)
+    .toBe(receiptSnapshot.payment.receivedAmountSatang);
   const settled = await call(api, origin, `/api/v1/staff/billing/${billId}`, 200);
   expect((settled.bill as { status: string }).status).toBe("settled");
   expect(await readTableStatus()).toBe("paid");
