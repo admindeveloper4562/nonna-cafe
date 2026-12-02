@@ -7,6 +7,7 @@ import type { RequestEnvironment } from "../../src/modules/auth";
 import { contactApi } from "../../src/modules/contact";
 
 const databases: DatabaseSync[] = [];
+const retentionMsForTest = 90 * 24 * 60 * 60_000;
 class Statement {
   constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly values: SQLInputValue[] = []) {}
   bind(...values: SQLInputValue[]) { return new Statement(this.db, this.sql, values); }
@@ -61,12 +62,12 @@ function database({ withPrivacy = true } = {}) {
   return { app, env, db, sqlite };
 }
 
-function publishPrivacy(db: DatabaseSync, revision: number, synthetic = 1) {
+function publishPrivacy(db: DatabaseSync, revision: number, synthetic = 1, locale = "en") {
   db.prepare("INSERT OR IGNORE INTO pages VALUES ('privacy-page', 'privacy', 'page', NULL)").run();
-  db.prepare("INSERT INTO content_page_revisions VALUES (?, 'privacy-page', 'en', ?, 'published', ?)")
-    .run(`privacy-en-${revision}`, revision, synthetic);
-  db.prepare(`INSERT INTO page_publications VALUES ('privacy-page', 'en', ?)
-    ON CONFLICT (page_id, locale) DO UPDATE SET revision_id = excluded.revision_id`).run(`privacy-en-${revision}`);
+  db.prepare("INSERT INTO content_page_revisions VALUES (?, 'privacy-page', ?, ?, 'published', ?)")
+    .run(`privacy-${locale}-${revision}`, locale, revision, synthetic);
+  db.prepare(`INSERT INTO page_publications VALUES ('privacy-page', ?, ?)
+    ON CONFLICT (page_id, locale) DO UPDATE SET revision_id = excluded.revision_id`).run(locale, `privacy-${locale}-${revision}`);
 }
 
 function submission(overrides: Record<string, unknown> = {}) {
@@ -160,9 +161,75 @@ describe("public contact workflow", () => {
     expect(limited.status).toBe(429);
     expect(sqlite.prepare("SELECT attempts FROM contact_rate_limits").get()).toEqual({ attempts: 3 });
   });
+
+  it("accepts a full-length Thai message within the bounded request size", async () => {
+    const { app, env, sqlite } = database();
+    publishPrivacy(sqlite, 1, 1, "th");
+    const response = await request(app, env, "/api/v1/contact",
+      submission({ locale: "th-TH", message: "ก".repeat(3000) }), {
+        idempotencyKey: "b4b4041f-6886-47d0-bf1d-038c605e8a16", ip: "192.0.2.88",
+      });
+    expect(response.status).toBe(201);
+    expect(sqlite.prepare("SELECT length(message) AS length FROM contact_inquiries").get()).toEqual({ length: 3000 });
+  });
 });
 
 describe("contact inbox lifecycle", () => {
+  it("does not attribute stale same-status retries to a successful operator", async () => {
+    const { app, env, sqlite } = database();
+    await addSession(sqlite, "manager", "manager-token");
+    const created = await request(app, env, "/api/v1/contact", submission(), {
+      idempotencyKey: "b4b4041f-6886-47d0-bf1d-038c605e8a17", ip: "192.0.2.89",
+    });
+    const receipt = await created.json() as { reference: string };
+    const id = sqlite.prepare("SELECT id FROM contact_inquiries WHERE public_reference=?").get(receipt.reference) as { id: string };
+    const first = await request(app, env, `/api/v1/admin/contacts/${id.id}/status`, { expectedRevision: 1, status: "resolved" },
+      { token: "manager-token", csrf: "manager-csrf" });
+    const stale = await request(app, env, `/api/v1/admin/contacts/${id.id}/status`, { expectedRevision: 1, status: "resolved" },
+      { token: "manager-token", csrf: "manager-csrf" });
+    expect(first.status).toBe(200);
+    expect(stale.status).toBe(409);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='contact.status_changed'").get())
+      .toEqual({ count: 1 });
+    await addSession(sqlite, "owner", "owner-token");
+    const firstHold = await request(app, env, `/api/v1/admin/contacts/${id.id}/legal-hold`, { expectedRevision: 2, enabled: true },
+      { token: "owner-token", csrf: "owner-csrf" });
+    const staleHold = await request(app, env, `/api/v1/admin/contacts/${id.id}/legal-hold`, { expectedRevision: 2, enabled: true },
+      { token: "owner-token", csrf: "owner-csrf" });
+    expect(firstHold.status).toBe(200);
+    expect(staleHold.status).toBe(409);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action='contact.legal_hold_changed'").get())
+      .toEqual({ count: 1 });
+  });
+
+  it("paginates the full filtered inbox so older eligible records stay reachable", async () => {
+    const { app, env, sqlite } = database();
+    await addSession(sqlite, "manager", "manager-token");
+    const insert = sqlite.prepare(`INSERT INTO contact_inquiries
+      (id, public_reference, idempotency_key_hash, payload_hash, locale, name, email, topic, message,
+       privacy_revision, status, revision, is_synthetic, legal_hold, created_at, updated_at, resolved_at, retention_eligible_at)
+      VALUES (?, ?, ?, ?, 'en', 'Synthetic', 'sender@example.test', 'general', 'Message', 1,
+        'resolved', 1, 1, 0, ?, ?, ?, ?)`);
+    for (let index = 0; index < 205; index += 1) {
+      const createdAt = new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString();
+      const hash = index.toString(16).padStart(64, "0");
+      insert.run(crypto.randomUUID(), `CNT-${index.toString(16).padStart(8, "0").toUpperCase()}`,
+        hash, hash, createdAt, createdAt, createdAt, new Date(Date.parse(createdAt) + retentionMsForTest).toISOString());
+    }
+    const headers = { Cookie: "nonna_session=manager-token" };
+    const first = await app.request("http://localhost/api/v1/admin/contacts?status=resolved", { headers }, env);
+    const second = await app.request("http://localhost/api/v1/admin/contacts?status=resolved&offset=100", { headers }, env);
+    const last = await app.request("http://localhost/api/v1/admin/contacts?status=resolved&offset=200", { headers }, env);
+    const pages = await Promise.all([first.json(), second.json(), last.json()]) as Array<{
+      items: Array<{ id: string }>; total: number; offset: number; limit: number;
+    }>;
+    expect(pages.map((page) => page.items.length)).toEqual([100, 100, 5]);
+    expect(pages.map(({ total, offset, limit }) => ({ total, offset, limit }))).toEqual([
+      { total: 205, offset: 0, limit: 100 }, { total: 205, offset: 100, limit: 100 }, { total: 205, offset: 200, limit: 100 },
+    ]);
+    expect(new Set(pages.flatMap((page) => page.items.map((item) => item.id))).size).toBe(205);
+  });
+
   it("restricts inbox access, records a 90-day resolution window, and allows owner-only synthetic disposition after expiry", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-02T10:00:00.000Z"));

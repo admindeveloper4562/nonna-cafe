@@ -83,7 +83,8 @@ CREATE TABLE system_notification_attempts (
   CHECK ((outcome = 'accepted' AND result_state = 'accepted' AND error_code IS NULL)
     OR (outcome = 'transient_failure' AND result_state IN ('retry', 'failed')
       AND error_code IN ('provider_transport_failed', 'provider_request_rejected', 'provider_retry_exhausted'))
-    OR (outcome = 'permanent_failure' AND result_state = 'failed' AND error_code = 'provider_invalid_message')),
+    OR (outcome = 'permanent_failure' AND result_state = 'failed'
+      AND error_code IN ('provider_invalid_message', 'provider_request_rejected'))),
   UNIQUE (outbox_id, attempt_number),
   UNIQUE (outbox_id, idempotency_key)
 );
@@ -113,7 +114,7 @@ BEGIN
     (lower(hex(randomblob(16))), 'privacy-request:' || NEW.id || ':revision:' || NEW.revision,
       CASE WHEN NEW.status = 'open' AND NEW.identity_status = 'verified'
         THEN 'privacy_owner_action_required' ELSE 'privacy_request_lifecycle' END,
-      'PRV-' || upper(substr(replace(NEW.id, '-', ''), 1, 8)), '/admin/privacy?request=' || NEW.id,
+      'PRV-' || upper(substr(replace(NEW.id, '-', ''), 1, 8)), '/admin/privacy?section=privacy&request=' || NEW.id,
       NEW.request_type, NEW.record_type, NEW.status, NEW.updated_at, NEW.is_synthetic, NEW.updated_at, NEW.updated_at);
 END;
 

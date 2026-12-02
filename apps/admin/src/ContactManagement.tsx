@@ -10,6 +10,8 @@ const statusNames: Record<ContactStatus, string> = {
 export function ContactManagement({ session }: { session: AdminSession }) {
   const [filter, setFilter] = useState<(typeof filters)[number]>("active");
   const [items, setItems] = useState<AdminContactItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -19,20 +21,23 @@ export function ContactManagement({ session }: { session: AdminSession }) {
 
   const reload = useCallback(async () => {
     setLoading(true); setError("");
-    try { setItems((await getAdminContacts(filter)).items); setNow(Date.now()); }
+    try {
+      const page = await getAdminContacts(filter, offset);
+      setItems(page.items); setTotal(page.total); setNow(Date.now());
+    }
     catch { setError("โหลดกล่องข้อความไม่ได้ กรุณาลองอีกครั้ง"); }
     finally { setLoading(false); }
-  }, [filter]);
+  }, [filter, offset]);
 
   useEffect(() => {
     let active = true;
-    void getAdminContacts(filter).then((data) => {
-      if (active) { setItems(data.items); setNow(Date.now()); setError(""); }
+    void getAdminContacts(filter, offset).then((data) => {
+      if (active) { setItems(data.items); setTotal(data.total); setNow(Date.now()); setError(""); }
     }).catch(() => {
       if (active) setError("โหลดกล่องข้อความไม่ได้ กรุณาลองอีกครั้ง");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [filter]);
+  }, [filter, offset]);
 
   async function run(id: string, action: () => Promise<unknown>, message: string) {
     setBusy(id); setError(""); setNotice("");
@@ -54,7 +59,7 @@ export function ContactManagement({ session }: { session: AdminSession }) {
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {notice && <p className="admin-success" role="status">{notice}</p>}
     <div className="admin-contact-toolbar">
-      <label><span>สถานะ</span><select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+      <label><span>สถานะ</span><select value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setOffset(0); }}>
         {filters.map((status) => <option key={status} value={status}>{status === "active" ? "ใหม่และกำลังดำเนินการ" : status === "all" ? "ทั้งหมด" : statusNames[status]}</option>)}
       </select></label>
       <button type="button" className="admin-secondary-button" onClick={() => void reload()} disabled={loading}>โหลดใหม่</button>
@@ -91,6 +96,13 @@ export function ContactManagement({ session }: { session: AdminSession }) {
       })}
       {!items.length && <p className="admin-empty-note">ไม่มีข้อความในสถานะนี้</p>}
     </div>}
+    {!loading && <nav className="admin-contact-pagination" aria-label="หน้าในกล่องข้อความ">
+      <span>{total === 0 ? "ไม่มีรายการ" : `${offset + 1}–${Math.min(offset + 100, total)} จาก ${total} รายการ`}</span>
+      <button type="button" className="admin-secondary-button" disabled={loading || offset === 0}
+        onClick={() => setOffset(Math.max(0, offset - 100))}>ก่อนหน้า</button>
+      <button type="button" className="admin-secondary-button" disabled={loading || offset + 100 >= total}
+        onClick={() => setOffset(offset + 100)}>ถัดไป</button>
+    </nav>}
   </section>;
 }
 

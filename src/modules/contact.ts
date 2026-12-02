@@ -13,7 +13,8 @@ import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, ty
 import { readBoundedJsonBody } from "./request-body";
 
 export const contactApi = new Hono<RequestEnvironment>();
-const maxContactBody = 8192;
+const maxContactBody = 16 * 1024;
+const contactPageSize = 100;
 const contactRateWindowMs = 15 * 60_000;
 const contactRateLimit = 3;
 const retentionMs = 90 * 24 * 60 * 60_000;
@@ -102,6 +103,9 @@ contactApi.get("/admin/contacts", async (context) => {
   const filter = context.req.query("status") ?? "active";
   const allowed = ["active", "new", "in_progress", "resolved", "spam", "disposed", "all"];
   if (!allowed.includes(filter)) return apiFailure(context, "INVALID_REQUEST", "Choose a valid contact status.", 400);
+  const offsetInput = context.req.query("offset") ?? "0";
+  if (!/^(0|[1-9][0-9]{0,6})$/.test(offsetInput)) return apiFailure(context, "INVALID_REQUEST", "Choose a valid contact page.", 400);
+  const offset = Number(offsetInput);
   const predicate = filter === "active" ? "status IN ('new', 'in_progress')"
     : filter === "all" ? "1 = 1" : "status = ?";
   const bindings = filter === "active" || filter === "all" ? [] : [filter];
@@ -111,14 +115,14 @@ contactApi.get("/admin/contacts", async (context) => {
         created_at AS createdAt, updated_at AS updatedAt, resolved_at AS resolvedAt,
         retention_eligible_at AS retentionEligibleAt FROM contact_inquiries WHERE ${predicate}
       ORDER BY CASE status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1 WHEN 'resolved' THEN 2 WHEN 'spam' THEN 3 ELSE 4 END,
-        created_at DESC LIMIT 100`).bind(...bindings).all<Record<string, unknown>>(),
+        created_at DESC, id DESC LIMIT ? OFFSET ?`).bind(...bindings, contactPageSize, offset).all<Record<string, unknown>>(),
     context.env.DB!.prepare(`SELECT COUNT(*) AS total FROM contact_inquiries WHERE ${predicate}`).bind(...bindings).first<{ total: number }>(),
   ]);
   context.header("Cache-Control", "no-store");
   return context.json(AdminContactListSchema.parse({
     items: rows.results.map((row) => ({ ...row, synthetic: Boolean(row.synthetic), legalHold: Boolean(row.legalHold),
       resolvedAt: row.resolvedAt ?? null, retentionEligibleAt: row.retentionEligibleAt ?? null })),
-    total: count?.total ?? 0,
+    total: count?.total ?? 0, offset, limit: contactPageSize,
   }));
 });
 
@@ -140,7 +144,7 @@ contactApi.post("/admin/contacts/:id/status", async (context) => {
       WHERE id = ? AND revision = ? AND status <> 'disposed' AND status <> ?`)
       .bind(parsed.data.status, updatedAt, resolvedAt, retentionEligibleAt, id, parsed.data.expectedRevision, parsed.data.status),
     context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-      SELECT ?, ?, 'contact.status_changed', 'contact', ?, ?, ?, ? WHERE EXISTS
+      SELECT ?, ?, 'contact.status_changed', 'contact', ?, ?, ?, ? WHERE changes() = 1 AND EXISTS
         (SELECT 1 FROM contact_inquiries WHERE id = ? AND revision = ? AND status = ?)`)
       .bind(crypto.randomUUID(), access.user.id, id, context.get("requestId"), updatedAt,
         JSON.stringify({ status: parsed.data.status, revision: parsed.data.expectedRevision + 1 }),
@@ -166,7 +170,7 @@ contactApi.post("/admin/contacts/:id/legal-hold", async (context) => {
       WHERE id = ? AND revision = ? AND status <> 'disposed' AND legal_hold <> ?`)
       .bind(Number(parsed.data.enabled), now, id, parsed.data.expectedRevision, Number(parsed.data.enabled)),
     context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-      SELECT ?, ?, 'contact.legal_hold_changed', 'contact', ?, ?, ?, ? WHERE EXISTS
+      SELECT ?, ?, 'contact.legal_hold_changed', 'contact', ?, ?, ?, ? WHERE changes() = 1 AND EXISTS
         (SELECT 1 FROM contact_inquiries WHERE id = ? AND revision = ? AND legal_hold = ?)`)
       .bind(crypto.randomUUID(), access.user.id, id, context.get("requestId"), now,
         JSON.stringify({ enabled: parsed.data.enabled, revision: parsed.data.expectedRevision + 1 }),

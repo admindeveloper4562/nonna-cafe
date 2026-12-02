@@ -14,8 +14,8 @@ export async function submitContact(body: ContactSubmission, idempotencyKey: str
   });
 }
 
-export async function getAdminContacts(status: string) {
-  return request(`/api/v1/admin/contacts?status=${encodeURIComponent(status)}`, AdminContactListSchema);
+export async function getAdminContacts(status: string, offset = 0) {
+  return request(`/api/v1/admin/contacts?status=${encodeURIComponent(status)}&offset=${offset}`, AdminContactListSchema);
 }
 
 export function updateContactStatus(id: string, expectedRevision: number, status: Exclude<ContactStatus, "disposed">, csrfToken: string) {

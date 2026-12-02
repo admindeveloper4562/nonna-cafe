@@ -49,10 +49,10 @@ export function PrivacyManagement({ session }: Props) {
 
   useEffect(() => {
     const requestId = new URLSearchParams(window.location.search).get("request");
-    if (!data || !requestId || openedNotification.current || !data.requests.some((request) => request.id === requestId)) return;
+    if (!requestId || openedNotification.current) return;
     openedNotification.current = true;
     void getPrivacyRequest(requestId).then(setDetail).catch(() => setError("เปิดคำขอจาก notification ไม่ได้"));
-  }, [data]);
+  }, []);
 
   async function run(action: () => Promise<unknown>, success: string) {
     setBusy(true); setError(""); setNotice(""); setResult(null);

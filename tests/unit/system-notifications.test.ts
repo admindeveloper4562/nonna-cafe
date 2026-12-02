@@ -67,6 +67,7 @@ describe("system notification records", () => {
     ]);
     expect(rows[0]).toMatchObject({ reference: "PRV-12345678", recipient: "owner-operations", state: "pending" });
     expect(rows[0]?.cms_path).toBe("/admin/privacy?section=privacy&request=12345678-1234-4123-8123-123456789abc");
+    expect(rows[2]?.cms_path).toBe("/admin/privacy?section=privacy&request=12345678-1234-4123-8123-123456789abc");
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM system_notification_outbox WHERE event_key LIKE 'privacy-request:%'").get())
       .toEqual({ count: 3 });
   });
@@ -137,6 +138,23 @@ describe("system notification records", () => {
       .toEqual({ state: "retry", last_error_code: "provider_transport_failed" });
     const stored = JSON.stringify(sqlite.prepare("SELECT * FROM system_notification_attempts WHERE outbox_id=?").get(notification.id));
     expect(stored).not.toContain("secret-value");
+  });
+
+  it("records permanent Resend rejection instead of leaving the notification pending", async () => {
+    const { db, sqlite } = database();
+    const notification = sqlite.prepare("SELECT id, revision FROM system_notification_outbox LIMIT 1").get() as { id: string; revision: number };
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ message: "rejected" }), { status: 403 }));
+    const result = await dispatchSystemNotification(db, {
+      APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
+      RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
+      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
+      NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/",
+    } as unknown as Env, notification.id, notification.revision, fetcher as typeof fetch);
+    expect(result).toMatchObject({ kind: "complete", state: "failed", attempts: 1 });
+    expect(sqlite.prepare("SELECT state, attempt_count, last_error_code FROM system_notification_outbox WHERE id=?").get(notification.id))
+      .toEqual({ state: "failed", attempt_count: 1, last_error_code: "provider_request_rejected" });
+    expect(sqlite.prepare("SELECT outcome, error_code FROM system_notification_attempts WHERE outbox_id=?").get(notification.id))
+      .toEqual({ outcome: "permanent_failure", error_code: "provider_request_rejected" });
   });
 
   it("dispatches only an explicitly enabled, bounded due batch on its scheduled event", async () => {

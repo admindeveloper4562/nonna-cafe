@@ -144,7 +144,7 @@ export function AdminApp() {
         <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
           <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
           <nav aria-label="เมนูจัดการ">
-            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
+            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "System Health" ? can(session, "system:health:read") || can(session, "rms:notifications:manage") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
               <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
                 onClick={() => { setSection(name); setSidebarOpen(false); }}>
                 <Icon aria-hidden="true" size={18} />
@@ -176,7 +176,7 @@ export function AdminApp() {
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
-          {section === "System Health" && (can(session, "system:health:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView session={session} /></Suspense> : <RestrictedSection name="System Health" />)}
+          {section === "System Health" && (can(session, "system:health:read") || can(session, "rms:notifications:manage") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView session={session} /></Suspense> : <RestrictedSection name="System Health" />)}
           {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
         </main>
       </div>
@@ -276,7 +276,7 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
   const translationsMissingSource = [...englishBySlug.values()].filter((page) => !thaiSlugs.has(page.slug));
   const unpublishedTranslations = thaiPages.flatMap((page) => {
     const translation = englishBySlug.get(page.slug);
-    return translation && translation.state !== "published" ? [translation] : [];
+    return translation && translation.publishedRevision === null ? [translation] : [];
   });
   const draftKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}:${selected.state}` : `new:${selectedSlug}:${locale}:${existing?.kind ?? "page"}`;
   const initialDraft = selected

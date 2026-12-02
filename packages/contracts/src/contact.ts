@@ -43,7 +43,8 @@ export const AdminContactItemSchema = z.object({
   resolvedAt: z.string().datetime().nullable(),
   retentionEligibleAt: z.string().datetime().nullable(),
 });
-export const AdminContactListSchema = z.object({ items: z.array(AdminContactItemSchema), total: z.number().int().nonnegative() });
+export const AdminContactListSchema = z.object({ items: z.array(AdminContactItemSchema), total: z.number().int().nonnegative(),
+  offset: z.number().int().nonnegative(), limit: z.number().int().positive().max(100) });
 
 export const ContactStatusInputSchema = z.object({ expectedRevision: z.number().int().positive(), status: z.enum(["new", "in_progress", "resolved", "spam"]) }).strict();
 export const ContactLegalHoldInputSchema = z.object({ expectedRevision: z.number().int().positive(), enabled: z.boolean() }).strict();

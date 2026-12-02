@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import {
   dispatchSystemNotification,
@@ -10,6 +10,9 @@ import {
 } from "../../../src/client/operations-api";
 
 export function SystemHealth({ session }: { session: AdminSession }) {
+  const canReadHealth = session.capabilities.includes("system:health:read") || session.capabilities.includes("*");
+  const canManageNotifications = session.capabilities.includes("rms:notifications:manage")
+    || session.capabilities.includes("system:health:read") || session.capabilities.includes("*");
   const [health, setHealth] = useState<AdminSystemHealth | null>(null);
   const [queue, setQueue] = useState<SystemNotificationQueue | null>(null);
   const [error, setError] = useState("");
@@ -18,25 +21,39 @@ export function SystemHealth({ session }: { session: AdminSession }) {
   const [classification, setClassification] = useState<"backup_failure" | "recovery_failure" | "critical_operational">("backup_failure");
   const [evidenceReference, setEvidenceReference] = useState("");
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
-    try {
-      const [nextHealth, nextQueue] = await Promise.all([getAdminSystemHealth(), getSystemNotificationQueue()]);
-      setHealth(nextHealth);
-      setQueue(nextQueue);
-    } catch { setError("ไม่สามารถอ่านข้อมูลสุขภาพและคิวแจ้งเตือนได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
-    finally { setLoading(false); }
-  }
+    const [healthResult, queueResult] = await Promise.allSettled([
+      canReadHealth ? getAdminSystemHealth() : Promise.resolve(null),
+      canManageNotifications ? getSystemNotificationQueue() : Promise.resolve(null),
+    ]);
+    const errors: string[] = [];
+    if (healthResult.status === "fulfilled") setHealth(healthResult.value);
+    else { setHealth(null); errors.push("อ่านข้อมูลสุขภาพระบบไม่ได้"); }
+    if (queueResult.status === "fulfilled") setQueue(queueResult.value);
+    else { setQueue(null); errors.push("อ่านคิวแจ้งเตือนไม่ได้"); }
+    if (errors.length) setError(`${errors.join(" และ ")} กรุณาตรวจสิทธิ์แล้วลองอีกครั้ง`);
+    setLoading(false);
+  }, [canReadHealth, canManageNotifications]);
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAdminSystemHealth(), getSystemNotificationQueue()]).then(([nextHealth, nextQueue]) => {
-      if (active) { setHealth(nextHealth); setQueue(nextQueue); }
-    }).catch(() => { if (active) setError("ไม่สามารถอ่านข้อมูลสุขภาพและคิวแจ้งเตือนได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); })
-      .finally(() => { if (active) setLoading(false); });
+    void Promise.allSettled([
+      canReadHealth ? getAdminSystemHealth() : Promise.resolve(null),
+      canManageNotifications ? getSystemNotificationQueue() : Promise.resolve(null),
+    ]).then(([healthResult, queueResult]) => {
+      if (!active) return;
+      const errors: string[] = [];
+      if (healthResult.status === "fulfilled") setHealth(healthResult.value);
+      else { setHealth(null); errors.push("อ่านข้อมูลสุขภาพระบบไม่ได้"); }
+      if (queueResult.status === "fulfilled") setQueue(queueResult.value);
+      else { setQueue(null); errors.push("อ่านคิวแจ้งเตือนไม่ได้"); }
+      if (errors.length) setError(`${errors.join(" และ ")} กรุณาตรวจสิทธิ์แล้วลองอีกครั้ง`);
+      setLoading(false);
+    });
     return () => { active = false; };
-  }, []);
+  }, [canReadHealth, canManageNotifications]);
 
   async function dispatch(item: SystemNotificationQueue["items"][number]) {
     setBusyId(item.id);
@@ -87,7 +104,7 @@ export function SystemHealth({ session }: { session: AdminSession }) {
         </li>)}
       </ul>}
     </section>}
-    {session.user.role === "owner" || session.user.role === "manager" ? <section className="admin-panel admin-health-panel" aria-labelledby="incident-record-title">
+    {canManageNotifications && <section className="admin-panel admin-health-panel" aria-labelledby="incident-record-title">
       <h2 id="incident-record-title">บันทึกเหตุวิกฤตที่ตรวจสอบแล้ว</h2>
       <p>ใช้รหัสอ้างอิงของ run หรือ incident ที่ตรวจสอบแล้วเท่านั้น ระบบไม่บันทึกข้อความอิสระหรือข้อมูลส่วนบุคคล</p>
       <form className="admin-health-form" onSubmit={(event) => void recordIncident(event)}>
@@ -101,7 +118,7 @@ export function SystemHealth({ session }: { session: AdminSession }) {
         </label>
         <button className="admin-primary-button" type="submit" disabled={busyId === "incident"}>{busyId === "incident" ? "กำลังบันทึก…" : "ยืนยันเหตุการณ์ที่ตรวจสอบแล้ว"}</button>
       </form>
-    </section> : null}
+    </section>}
   </section>;
 }
 
