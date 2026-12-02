@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { Actor } from "../../src/modules/auth";
+import { digest, type Actor } from "../../src/modules/auth";
 import worker from "../../src/worker";
 
 it("keeps synthetic account discovery and sign-in confined to loopback development", async () => {
@@ -149,13 +149,19 @@ it("rejects a session beyond the 12-hour absolute age even if its stored expiry 
   expect(activityUpdates).toHaveLength(0);
 });
 
-function protectedAuthEnvironment(options: { enabled: boolean; production?: boolean; identity?: boolean; role?: Actor["user"]["role"] }) {
+async function protectedAuthEnvironment(options: {
+  enabled: boolean; production?: boolean; identity?: boolean; role?: Actor["user"]["role"]; verifiedEmailHash?: string;
+}) {
   const queries: string[] = [];
+  const email = "owner@example.invalid";
+  const role = options.role ?? "owner";
   const identity = {
     id: "owner-protected-test",
-    email: "owner@example.invalid",
+    email,
     displayName: "Synthetic protected owner",
-    role: options.role ?? "owner",
+    role,
+    authMethod: role === "manager" || role === "staff" ? "employee_pin" : "email_password",
+    verifiedEmailHash: options.verifiedEmailHash ?? await digest(email),
     sessionId: "protected-session",
     csrfToken: "protected-csrf-token-value-32-chars",
   };
@@ -186,7 +192,7 @@ function protectedAuthEnvironment(options: { enabled: boolean; production?: bool
 }
 
 it("resolves only an activated non-synthetic identity in explicitly enabled staging", async () => {
-  const { env, queries } = protectedAuthEnvironment({ enabled: true, identity: true });
+  const { env, queries } = await protectedAuthEnvironment({ enabled: true, identity: true });
   const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
     headers: { cookie: "nonna_session=opaque-protected-session" },
   }, env);
@@ -204,7 +210,7 @@ it("resolves only an activated non-synthetic identity in explicitly enabled stag
 });
 
 it("requires protected manager PIN sessions to retain verified recovery email and active M classification", async () => {
-  const { env, queries } = protectedAuthEnvironment({ enabled: true, identity: true, role: "manager" });
+  const { env, queries } = await protectedAuthEnvironment({ enabled: true, identity: true, role: "manager" });
   const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
     headers: { cookie: "nonna_session=opaque-protected-session" },
   }, env);
@@ -216,7 +222,7 @@ it("requires protected manager PIN sessions to retain verified recovery email an
 });
 
 it("rejects development identities without a protected identity and keeps production disabled", async () => {
-  const staging = protectedAuthEnvironment({ enabled: true, identity: false });
+  const staging = await protectedAuthEnvironment({ enabled: true, identity: false });
   const stagingResponse = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
     headers: { cookie: "nonna_session=development-session-token" },
   }, staging.env);
@@ -224,7 +230,7 @@ it("rejects development identities without a protected identity and keeps produc
   expect(staging.queries[0]).toContain("protected_auth_identities");
   expect(staging.queries[0]).toContain("identity.is_synthetic = 0");
 
-  const production = protectedAuthEnvironment({ enabled: true, production: true, identity: true });
+  const production = await protectedAuthEnvironment({ enabled: true, production: true, identity: true });
   const productionResponse = await worker.request("https://nonna.example/api/v1/auth/session", {
     headers: { cookie: "nonna_session=protected-session-token" },
   }, production.env);
@@ -233,10 +239,19 @@ it("rejects development identities without a protected identity and keeps produc
 });
 
 it("keeps protected staging session resolution off unless explicitly enabled", async () => {
-  const disabled = protectedAuthEnvironment({ enabled: false, identity: true });
+  const disabled = await protectedAuthEnvironment({ enabled: false, identity: true });
   const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
     headers: { cookie: "nonna_session=protected-session-token" },
   }, disabled.env);
   expect(response.status).toBe(401);
   expect(disabled.queries).toHaveLength(0);
+});
+
+it("rejects a protected session when the verified email no longer matches the account address", async () => {
+  const { env } = await protectedAuthEnvironment({ enabled: true, identity: true, verifiedEmailHash: "f".repeat(64) });
+  const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
+    headers: { cookie: "nonna_session=stale-email-session" },
+  }, env);
+
+  expect(response.status).toBe(401);
 });

@@ -148,7 +148,9 @@ export async function getActor(context: RequestContext): Promise<Actor | null> {
               AND employee.employment_status NOT IN ('resigned', 'suspended')
               AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL)))))`;
   const row = await context.env.DB.prepare(`
-    SELECT s.id AS sessionId, s.csrf_token AS csrfToken,
+    SELECT s.id AS sessionId, s.csrf_token AS csrfToken, s.auth_method AS authMethod,
+           (SELECT credential.verified_email_hash FROM account_auth_credentials credential
+             WHERE credential.user_id = u.id) AS verifiedEmailHash,
            u.id, u.email, u.display_name AS displayName, u.role
     FROM sessions s
     JOIN users u ON u.id = s.user_id
@@ -162,8 +164,13 @@ export async function getActor(context: RequestContext): Promise<Actor | null> {
     LIMIT 1
   `).bind(tokenHash, new Date().toISOString(), new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
     new Date(Date.now() - sessionIdleSeconds * 1000).toISOString())
-    .first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"] }>();
+    .first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"];
+      authMethod: string; verifiedEmailHash: string | null }>();
   if (!row) return null;
+  if (!localDevelopment && (row.authMethod === "email_password" || (row.authMethod === "employee_pin" && row.role === "manager"))) {
+    const currentEmailHash = await digest(row.email.trim().toLowerCase());
+    if (row.verifiedEmailHash !== currentEmailHash) return null;
+  }
   await context.env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL")
     .bind(new Date().toISOString(), row.sessionId).run();
   const capabilities = await sessionCapabilities(context.env.DB, row);
