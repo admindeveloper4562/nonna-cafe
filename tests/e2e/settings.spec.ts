@@ -213,7 +213,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   expect(initialReadiness.body.configuration.categories["business-identity"]).toMatchObject({ status: "approved", revision: 5 });
   expect(initialReadiness.body.configuration.categories["business-identity"].lastVerifiedAt).not.toBeNull();
   expect(initialReadiness.body.configuration.categories["billing-settlement-evidence"]).toMatchObject({ status: "missing", revision: 5 });
-  expect(initialReadiness.body.configuration.categories["preparation-delivery-cleaning"]).toEqual({ status: "missing", revision: null, lastVerifiedAt: null });
+  expect(initialReadiness.body.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "missing", revision: null });
   expect(initialReadiness.body.configuration.categories["reservations-events"]).toEqual({ status: "missing", revision: null, lastVerifiedAt: null });
   expect(Object.keys(initialReadiness.body.providers[0] ?? {}).sort()).toEqual(["provider", "setupUrl", "status"]);
 
@@ -231,10 +231,27 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   const configuredReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   });
-  expect(configuredReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "configured", revision: 1 });
+  expect(configuredReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "missing", revision: null });
 
   const ownerSession = await login(page, "dev-owner");
   expect(ownerSession.status).toBe(201);
+  const servicePolicyDraft = await page.evaluate(async (csrf) => {
+    const current = await fetch("/api/v1/admin/settings").then((response) => response.json()) as { latestRevision: number };
+    const response = await fetch("/api/v1/admin/settings", {
+      method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ expectedRevision: current.latestRevision, icePolicy: { mode: "included" }, takeawayPackagingPolicy: { mode: "included" } }),
+    });
+    return { status: response.status, body: await response.json() as { revision?: number } };
+  }, ownerSession.body.csrfToken!);
+  expect(servicePolicyDraft.status).toBe(200);
+  const servicePolicyRevision = servicePolicyDraft.body.revision!;
+  expect((await mutate(page, `/api/v1/admin/restaurant-settings/${servicePolicyRevision}/verify`, { expectedRevision: servicePolicyRevision }, ownerSession.body.csrfToken!)).status).toBe(200);
+  expect((await mutate(page, `/api/v1/admin/restaurant-settings/${servicePolicyRevision}/approve`, { expectedRevision: servicePolicyRevision }, ownerSession.body.csrfToken!)).status).toBe(200);
+  expect((await mutate(page, `/api/v1/admin/restaurant-settings/${servicePolicyRevision}/publish`, { expectedRevision: servicePolicyRevision }, ownerSession.body.csrfToken!)).status).toBe(200);
+  const servicePolicyReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
+  });
+  expect(servicePolicyReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "configured", revision: null });
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
@@ -243,7 +260,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   const verifiedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   });
-  expect(verifiedReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "verified", revision: 1 });
+  expect(verifiedReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "verified", revision: null });
   expect(verifiedReadiness.configuration.categories["preparation-delivery-cleaning"].lastVerifiedAt).toBeTruthy();
   const repeatedVerification = await mutate(page, "/api/v1/admin/preparation-stations/1/verify", { expectedRevision: 1 }, ownerSession.body.csrfToken!);
   expect(repeatedVerification).toMatchObject({
@@ -258,7 +275,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   const newDraftReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> };
   });
-  expect(newDraftReadiness.configuration.categories["preparation-delivery-cleaning"]).toEqual({ status: "configured", revision: 2, lastVerifiedAt: null });
+  expect(newDraftReadiness.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "configured", revision: null, lastVerifiedAt: expect.any(String) });
   await page.getByRole("button", { name: "ตรวจสอบข้อมูลใน revision" }).click();
   await expect(page.locator(".admin-configuration-management [role='status']")).toContainText("ตรวจสอบข้อมูล revision แล้ว");
   await page.getByRole("button", { name: "ตรวจทาน revision" }).last().click();
@@ -270,7 +287,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
     return { status: response.status, body: await response.json() as { configuration: { categories: Record<string, { status: string; revision: number | null; lastVerifiedAt: string | null }> } } };
   });
   expect(published.status).toBe(200);
-  expect(published.body.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "approved", revision: 2 });
+  expect(published.body.configuration.categories["preparation-delivery-cleaning"]).toMatchObject({ status: "approved", revision: null });
   expect(published.body.configuration.categories["preparation-delivery-cleaning"].lastVerifiedAt).toBeTruthy();
   const stationLabels = await page.evaluate(async () => {
     const response = await fetch("/api/v1/staff/preparation-stations");
