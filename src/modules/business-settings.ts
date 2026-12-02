@@ -413,7 +413,8 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
-  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle, brandWebsite] = await Promise.all([
+  const now = new Date().toISOString();
+  const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle, brandWebsite, governanceEvidence, marketingBi] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
     FROM settings_revisions WHERE setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy', 'private_event_policy') ORDER BY revision DESC`)
       .all<ReadinessRevisionRow>(),
@@ -464,6 +465,24 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
       JOIN content_page_revisions revision ON revision.id = publication.revision_id AND revision.page_id = page.id
       WHERE page.kind = 'page' AND page.archived_at IS NULL AND revision.state = 'published'
       LIMIT 1`).first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT 1 AS configured FROM settings_revisions revision
+      WHERE revision.setting_key = 'restaurant_profile' AND revision.state = 'published'
+        AND EXISTS (SELECT 1 FROM audit_events event
+          JOIN users owner ON owner.id = event.actor_id AND owner.role = 'owner'
+          WHERE event.entity_type = 'setting' AND event.entity_id = CAST(revision.revision AS TEXT)
+            AND event.action = 'settings.restaurant.published')
+      LIMIT 1`).first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT
+      EXISTS (SELECT 1 FROM campaigns campaign JOIN campaign_revisions revision
+        ON revision.campaign_id = campaign.id AND revision.revision = campaign.revision AND revision.state = 'active'
+        WHERE campaign.is_synthetic = 1 AND campaign.status = 'active' AND campaign.start_at <= ? AND campaign.end_at > ?)
+      AND EXISTS (SELECT 1 FROM analytics_events WHERE is_synthetic = 1)
+      AND EXISTS (SELECT 1 FROM daily_metrics metric JOIN daily_metric_revisions revision
+        ON revision.daily_metric_id = metric.id AND revision.revision = metric.current_revision
+        JOIN users approving_owner ON approving_owner.id = revision.approved_by AND approving_owner.role = 'owner'
+        WHERE metric.approved_revision = metric.current_revision AND revision.value_basis = 'synthetic'
+          AND revision.approval_state = 'approved')
+      AS configured`).bind(now, now).first<{ configured: number }>(),
   ]);
   const verificationTimes = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
   const latest = new Map<string, ReadinessRevisionRow>();
@@ -476,10 +495,18 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   if (context.env.MEDIA && context.env.PRIVATE_MEDIA) {
     categories["infrastructure-integrations"] = { status: "configured", revision: null, lastVerifiedAt: null };
   }
+  if (governanceEvidence) categories.governance = { status: "configured", revision: null, lastVerifiedAt: null };
+  if (marketingBi?.configured) categories["marketing-bi"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (brandWebsite) categories["brand-media-website"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (privacyLifecycle?.configured) categories["privacy-lifecycle"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (employeeConfiguration) categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
+  const cmsSettings = [latest.get("restaurant_profile"), latest.get("preparation_stations")].filter((row): row is ReadinessRevisionRow => Boolean(row));
+  if (cmsSettings.length) {
+    const valid = cmsSettings.every((row) => row.state !== "archived" && (row.settingKey === "restaurant_profile"
+      ? parseSettings(row.valueJson) !== null : parsePreparationStations(row.valueJson) !== null));
+    categories["dashboards-ipad-cms"] = { status: valid ? "configured" : "invalid", revision: null, lastVerifiedAt: null };
+  }
   const effectiveProfile = effective.get("restaurant_profile");
   if (effectiveProfile && !parseSettings(effectiveProfile.valueJson)) {
     categories["qr-orders-service"] = { status: "invalid", revision: null, lastVerifiedAt: null };
