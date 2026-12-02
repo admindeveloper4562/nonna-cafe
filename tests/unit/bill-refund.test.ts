@@ -43,7 +43,8 @@ function database() {
       rejection_reason TEXT,created_at TEXT,verified_at TEXT);
     CREATE TABLE bill_portion_sets(id TEXT PRIMARY KEY,bill_id TEXT,revision INTEGER,mode TEXT,base_bill_revision INTEGER,created_by TEXT,created_at TEXT,UNIQUE(bill_id,revision));
     CREATE TABLE bill_portions(id TEXT PRIMARY KEY,portion_set_id TEXT,position INTEGER,amount_satang INTEGER,label TEXT);
-    CREATE TABLE order_items(id TEXT PRIMARY KEY,option_snapshot_json TEXT NOT NULL DEFAULT '[]');
+    CREATE TABLE orders(id TEXT PRIMARY KEY,private_event_id TEXT);
+    CREATE TABLE order_items(id TEXT PRIMARY KEY,order_id TEXT,option_snapshot_json TEXT NOT NULL DEFAULT '[]');
     CREATE TABLE bill_lines(source_order_item_id TEXT PRIMARY KEY,bill_id TEXT,item_name_snapshot TEXT,locale TEXT,preparation_station TEXT,
       quantity INTEGER,unit_price_satang INTEGER,total_satang INTEGER,special_instructions TEXT,takeaway INTEGER,source_status TEXT,created_at TEXT);
     CREATE TABLE bill_portion_lines(id TEXT PRIMARY KEY,portion_id TEXT,source_order_item_id TEXT,quantity INTEGER,amount_satang INTEGER);
@@ -85,7 +86,8 @@ function database() {
   sqlite.prepare("INSERT INTO bill_portion_sets VALUES ('set-1','bill-1',1,'single',1,'manager-1',?)").run(now);
   sqlite.prepare("INSERT INTO bill_portions VALUES ('portion-1','set-1',1,10000,NULL)").run();
   sqlite.prepare("INSERT INTO bill_tips VALUES ('bill-1',0,1,1,'manager-1',?)").run(now);
-  sqlite.prepare("INSERT INTO order_items VALUES ('line-1','[]')").run();
+  sqlite.prepare("INSERT INTO orders VALUES ('order-1',NULL)").run();
+  sqlite.prepare("INSERT INTO order_items VALUES ('line-1','order-1','[]')").run();
   sqlite.prepare("INSERT INTO bill_lines VALUES ('line-1','bill-1','Synthetic dish','th-TH','food',1,10000,10000,'',0,'accepted',?)").run(now);
   sqlite.prepare(`INSERT INTO bill_payments VALUES ('payment-1','bill-1','cash','verified',2,'payment-key-00001','${"b".repeat(64)}',NULL,
     10000,10000,0,'staff-1','manager-1',NULL,?,?)`).run(now, now);

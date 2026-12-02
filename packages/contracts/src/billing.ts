@@ -49,6 +49,7 @@ export const BillDetailSchema = z.object({
     station: z.enum(["food", "beverage"]), quantity: z.number().int().positive(),
     unitPriceSatang: satang, totalSatang: satang, specialInstructions: z.string(),
     takeaway: z.boolean(), optionChoices: z.array(PublicMenuOptionChoiceSchema).max(12).default([]), sourceStatus: z.string(),
+    privateEventId: z.string().uuid().nullable(),
   })).max(200),
   portions: z.array(z.object({ id: z.string().min(1), position: z.number().int().positive(),
     amountSatang: satang, paidSatang: satang, outstandingSatang: satang })).max(20),
@@ -83,6 +84,7 @@ const expectedRevision = z.number().int().positive();
 export const BillSplitInputSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("equal"), expectedRevision, parts: z.number().int().min(2).max(20) }).strict(),
   z.object({ mode: z.literal("custom"), expectedRevision, amountsSatang: z.array(satang).min(2).max(20) }).strict(),
+  z.object({ mode: z.literal("event"), expectedRevision, privateEventId: z.string().uuid() }).strict(),
   z.object({ mode: z.literal("items"), expectedRevision, portions: z.array(z.object({
     label: z.string().trim().max(80).default(""),
     lines: z.array(z.object({ lineId: z.string().min(1).max(100), quantity: z.number().int().min(1).max(20) }).strict()).min(1).max(200),

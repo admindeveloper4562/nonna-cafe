@@ -23,7 +23,7 @@ import {
 } from "../../packages/contracts/src";
 import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
-import { buildBillPortions } from "./bill-split";
+import { buildBillPortions, buildPrivateEventBillPortions } from "./bill-split";
 import { calculateBillDiscount } from "./bill-adjustment";
 import { calculateRefundStatus } from "./bill-refund";
 
@@ -571,7 +571,7 @@ billingApi.post("/staff/billing/:billId/split", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the bill split details.", 422, fieldErrors(parsed.error));
   const billId = context.req.param("billId");
   const bill = await access.db.prepare(`SELECT id, revision, portion_revision AS portionRevision,
-      total_satang AS totalSatang, status FROM bills WHERE id = ? AND is_synthetic = 1`)
+      discount_satang AS discountSatang, total_satang AS totalSatang, status FROM bills WHERE id = ? AND is_synthetic = 1`)
     .bind(billId).first<BillSplitRow>();
   if (!bill) return apiFailure(context, "NOT_FOUND", "The local bill was not found.", 404);
   if (bill.revision !== parsed.data.expectedRevision || bill.status !== "outstanding") return apiFailure(context, "CONFLICT", "The bill changed or has payments. Reload it before splitting.", 409);
@@ -580,11 +580,26 @@ billingApi.post("/staff/billing/:billId/split", async (context) => {
   if (reopenWindow) return apiFailure(context, "CONFLICT", "Complete the open table-ordering window before splitting the bill.", 409);
   const hasPayment = await access.db.prepare("SELECT 1 AS present FROM bill_payments WHERE bill_id = ? LIMIT 1").bind(billId).first();
   if (hasPayment) return apiFailure(context, "CONFLICT", "A bill with a payment record cannot be split.", 409);
-  const lineRows = await access.db.prepare(`SELECT source_order_item_id AS id, quantity,
-      unit_price_satang AS unitPriceSatang, total_satang AS totalSatang FROM bill_lines WHERE bill_id = ? ORDER BY source_order_item_id`)
+  const lineRows = await access.db.prepare(`SELECT line.source_order_item_id AS id, line.quantity,
+      line.unit_price_satang AS unitPriceSatang, line.total_satang AS totalSatang,
+      order_row.private_event_id AS privateEventId
+    FROM bill_lines line JOIN order_items item ON item.id = line.source_order_item_id
+    JOIN orders order_row ON order_row.id = item.order_id
+    WHERE line.bill_id = ? ORDER BY line.source_order_item_id`)
     .bind(billId).all<BillLineForSplit>();
   let portions: ReturnType<typeof buildBillPortions>;
-  try { portions = buildBillPortions(parsed.data, lineRows.results, bill.totalSatang); }
+  try {
+    if (parsed.data.mode === "event") {
+      if (bill.discountSatang !== 0) return apiFailure(context, "CONFLICT", "Apply event-item billing before a bill discount, or use the existing whole-bill split.", 409);
+      const event = await access.db.prepare(`SELECT id FROM private_events
+        WHERE id = ? AND dining_session_id = (SELECT session_id FROM bills WHERE id = ?)
+          AND status = 'arrived' AND preorder_status = 'converted'`).bind(parsed.data.privateEventId, billId).first();
+      if (!event) return apiFailure(context, "CONFLICT", "The event preorder is not converted into this dining bill.", 409);
+      portions = buildPrivateEventBillPortions(parsed.data.privateEventId, lineRows.results, bill.totalSatang);
+    } else {
+      portions = buildBillPortions(parsed.data, lineRows.results, bill.totalSatang);
+    }
+  }
   catch (error) { return apiFailure(context, "INVALID_REQUEST", error instanceof Error ? error.message : "The split does not conserve the bill.", 422); }
 
   const now = new Date().toISOString();
@@ -592,7 +607,7 @@ billingApi.post("/staff/billing/:billId/split", async (context) => {
   const setId = crypto.randomUUID();
   const statements = [access.db.prepare(`INSERT INTO bill_portion_sets
     (id, bill_id, revision, mode, base_bill_revision, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .bind(setId, billId, nextPortionRevision, parsed.data.mode, bill.revision, access.actor.user.id, now)];
+    .bind(setId, billId, nextPortionRevision, parsed.data.mode === "event" ? "items" : parsed.data.mode, bill.revision, access.actor.user.id, now)];
   const portionIds = portions.map(() => crypto.randomUUID());
   portions.forEach((portion, index) => {
     const portionId = portionIds[index]!;
@@ -607,7 +622,8 @@ billingApi.post("/staff/billing/:billId/split", async (context) => {
   statements.push(access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
     VALUES (?, ?, 'billing.bill.split', 'bill', ?, ?, ?, ?)`)
     .bind(crypto.randomUUID(), access.actor.user.id, billId, context.get("requestId"), now,
-      JSON.stringify({ mode: parsed.data.mode, portions: portions.map(({ amountSatang }) => amountSatang), revision: nextPortionRevision })));
+      JSON.stringify({ mode: parsed.data.mode, ...(parsed.data.mode === "event" ? { privateEventId: parsed.data.privateEventId } : {}),
+        portions: portions.map(({ amountSatang }) => amountSatang), revision: nextPortionRevision })));
   try {
     await access.db.batch(statements);
   } catch {
@@ -907,8 +923,10 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
     db.prepare(`SELECT line.source_order_item_id AS id, line.item_name_snapshot AS name, line.locale,
         line.preparation_station AS station, line.quantity, line.unit_price_satang AS unitPriceSatang,
         line.total_satang AS totalSatang, line.special_instructions AS specialInstructions, line.takeaway,
-        line.source_status AS sourceStatus, item.option_snapshot_json AS optionSnapshotJson
+        line.source_status AS sourceStatus, item.option_snapshot_json AS optionSnapshotJson,
+        order_row.private_event_id AS privateEventId
       FROM bill_lines line JOIN order_items item ON item.id = line.source_order_item_id
+      JOIN orders order_row ON order_row.id = item.order_id
       WHERE line.bill_id = ? ORDER BY line.created_at, line.source_order_item_id LIMIT 200`).bind(billId).all<BillLineRow>(),
     db.prepare(`SELECT portion.id, portion.position, portion.amount_satang AS amountSatang,
         COALESCE(SUM(CASE WHEN payment.status = 'verified' THEN allocation.amount_satang ELSE 0 END), 0)
@@ -991,10 +1009,10 @@ type BillReopenRow = {
 };
 type BillAmendmentResultRow = { requestHash: string; revision: number; portionRevision: number; totalSatang: number };
 type SessionTableRow = { sessionId: string; displayId: string; zoneName: string; status: "available" | "reserved" | "occupied" | "paying" | "paid" | "needs_cleaning" | "cleaning" | "unavailable" };
-type BillSplitRow = { id: string; revision: number; portionRevision: number; totalSatang: number; status: string };
-type BillLineForSplit = { id: string; quantity: number; unitPriceSatang: number; totalSatang: number };
+type BillSplitRow = { id: string; revision: number; portionRevision: number; discountSatang: number; totalSatang: number; status: string };
+type BillLineForSplit = { id: string; quantity: number; unitPriceSatang: number; totalSatang: number; privateEventId: string | null };
 type BillRow = { id: string; sessionId: string; reference: string; status: "outstanding" | "partially_paid" | "settled"; revision: number; portionRevision: number; subtotalSatang: number; discountSatang: number; totalSatang: number; currency: "THB"; synthetic: number; tipRevision: number };
-type BillLineRow = { id: string; name: string; locale: "th-TH" | "en"; station: "food" | "beverage"; quantity: number; unitPriceSatang: number; totalSatang: number; specialInstructions: string; takeaway: number; sourceStatus: string; optionSnapshotJson: string };
+type BillLineRow = { id: string; name: string; locale: "th-TH" | "en"; station: "food" | "beverage"; quantity: number; unitPriceSatang: number; totalSatang: number; specialInstructions: string; takeaway: number; sourceStatus: string; optionSnapshotJson: string; privateEventId: string | null };
 type BillPortionRow = { id: string; position: number; amountSatang: number; paidSatang: number };
 type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number; createdAt: string; rejectionReason: string | null; receiptReference: string | null };
 type BillTotalsRow = { paidSatang: number; tipPaidSatang: number };
