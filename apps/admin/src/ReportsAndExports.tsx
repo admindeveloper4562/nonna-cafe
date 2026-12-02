@@ -8,7 +8,7 @@ type Basis = AdminReport["basis"];
 const reportLabels: Array<[ReportType, string]> = [
   ["daily", "ภาพรวมรายวัน"], ["weekly", "ภาพรวมรายสัปดาห์"], ["monthly", "ภาพรวมรายเดือน"],
   ["campaign", "หลักฐานแคมเปญ"], ["reservation", "คำขอจอง"], ["feedback", "ความเห็นที่ผ่านการตรวจ"],
-  ["financial", "ข้อมูลการเงิน"], ["completeness", "ความครบถ้วนของข้อมูล"],
+  ["financial", "ข้อมูลการเงิน"], ["settlement", "ยอดชำระจริงรายสัปดาห์"], ["completeness", "ความครบถ้วนของข้อมูล"],
 ];
 
 export function ReportsAndExports({ from, to, session }: { from: string; to: string; session: { capabilities: string[] } }) {
@@ -34,7 +34,7 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
     <form className="analytics-report-controls" onSubmit={(event) => void generate(event)}>
       <label>ประเภทรายงาน<select value={type} onChange={(event) => setType(event.target.value as ReportType)}>
         {reportLabels.map(([value, label]) => <option key={value} value={value}
-          disabled={(value === "financial" && !canReadFinancials) || (value === "feedback" && !canAggregateFeedback)}>{label}</option>)}
+          disabled={(["financial", "settlement"].includes(value) && !canReadFinancials) || (value === "feedback" && !canAggregateFeedback)}>{label}</option>)}
       </select></label>
       <label>ชุดข้อมูล<select value={basis} onChange={(event) => setBasis(event.target.value as Basis)}>
         <option value="synthetic">สังเคราะห์</option><option value="actual">ไม่ทำเครื่องหมายสังเคราะห์</option><option value="both">แยกทั้งสองชุด</option>
@@ -59,6 +59,7 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
 function ReportTable({ report }: { report: AdminReport }) {
   const columns: Array<[keyof AdminReport["rows"][number], string, (value: unknown) => string]> = report.type === "campaign"
     ? [["campaignSlug", "แคมเปญ", valueText], ["basis", "ชุดข้อมูล", valueText], ["linkOpens", "เปิดลิงก์", valueText], ["qrOpens", "เปิด QR", valueText], ["reservationRequests", "คำขอ", valueText], ["confirmedRequests", "ยืนยัน", valueText], ["arrivedReservations", "มาถึง", valueText], ["redemptions", "แลกคูปอง", valueText], ["attributedRevenueSatang", "รายได้ที่ระบุได้ · satang", valueText]]
+    : report.type === "settlement" ? [["period", "สัปดาห์ ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["settledRevenueSatang", "ยอดที่ชำระแล้ว · satang", valueText], ["cashReceivedSatang", "เงินสดที่รับ · satang", valueText], ["cashChangeSatang", "เงินทอน · satang", valueText], ["cashSettledSatang", "เงินสดจัดสรรสุทธิ · satang", valueText], ["bankTransferSettledSatang", "โอนเงินที่ยืนยัน · satang", valueText], ["tipSatang", "ทิป · satang", valueText], ["refundSatang", "คืนเงิน · satang", valueText], ["refundedTipSatang", "คืนทิป · satang", valueText], ["discountSatang", "ส่วนลด · satang", valueText], ["depositSettledSatang", "มัดจำงานเลี้ยง · satang", valueText], ["verifiedPayments", "รายการชำระที่ยืนยัน", valueText], ["cancelledOrders", "ยกเลิก", valueText], ["replacedOrders", "แก้ไขรายการ", valueText], ["recoveredPayments", "อ้างอิงกระดาษที่กู้คืน", valueText]]
     : report.type === "financial" ? [["period", "ช่วง ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["revenueSatang", "รายได้ · satang", valueText], ["transactions", "ธุรกรรม", valueText], ["guests", "ลูกค้า", valueText], ["marketingCostSatang", "ค่าใช้จ่ายการตลาด · satang", valueText], ["financialStatus", "ความครบถ้วน", valueText], ["sourceTypes", "ที่มาชนิด", valueText], ["verificationStates", "การตรวจสอบ", valueText], ["revisionCount", "revisions", valueText]]
       : report.type === "reservation" ? [["period", "ช่วง ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["reservationRequests", "คำขอ", valueText], ["confirmedRequests", "ยืนยัน", valueText], ["arrivedReservations", "มาถึง", valueText], ["requestedPartySize", "party size ที่ขอ", valueText], ["arrivedPartySizeBooked", "party size ที่จองในคำขอมาถึง", valueText]]
         : report.type === "feedback" ? [["period", "ช่วง ICT", valueText], ["basis", "ชุดข้อมูล", valueText], ["reviewedFeedback", "ความเห็นที่ผ่านการตรวจ", valueText], ["averageFeedbackRating", "คะแนนเฉลี่ย 1–5", valueRating]]
