@@ -1,30 +1,51 @@
 # Project status
 
-Document version: 0.2.70
-Updated: 2026-12-01
+Document version: 0.2.71
+Updated: 2026-12-02
 
 Application version: 0.1.0 (unreleased)
 Effective specification: 0.2.0 (immutable)
-Target: 0.18.0 engineering candidate; not qualified
+Engineering target: 0.18.0, not qualified
 
-## Repository and integration
+## Integrated checkpoint
 
-- Canonical `develop`: `fc51098704b6530f34c50389738fc6fe34269b82`; PRs #1–#35 are merged. PR #35 head `ebd8d6da73e02d9bbbd5e23dca1dffea160e0b82` passed engineering run `46755594197` and frozen-spec run `46755594134`; merge tree `394802abc008631a7d236ea1fd4b911d9c8107f5` matches the candidate tree.
-- Post-merge staging run `46757145508` passed provenance, deployed the existing `nonna` health-only Preview and passed the immutable smoke check at `https://staging-nonna.admin-developer4562.workers.dev`: `/healthz` HTTP 200; application routes HTTP 404. No migration was added; production was untouched.
-- PR #36 is open from `feature/CFG-001-brand-readiness` on this develop base. Its implementation source `af79e6c3c0260c1e11a0cf902f03784275b62025` derives brand/media/website readiness from published Thai CMS pages and labels it synthetic, not owner acceptance. TypeScript, targeted ESLint, diff check, and focused Chromium passed (1/1 in 48.3s). Exact ready-head hosted checks are pending; no migration was added.
+- Repository: https://github.com/admindeveloper4562/nonna-cafe
+- Canonical branch: develop at 34152edb95838988a45d77daac8d5d8f9160ee48. PRs #1–#40 are merged. Latest app candidate PR #40 head 5e26ae97105ab140336f2c40271e68c4a0f301fe passed exact engineering run 46778241920 and frozen-spec run 46778241833. The merge tree c11d57c182a9ebe80ff105f4872f97baa7e301be matches the qualified candidate tree.
+- PR #40 added source-backed preparation, delivery and cleaning readiness. It added no migration.
+- Post-merge staging run 46779508896 passed exact provenance and deployed the existing health-only Preview. No migrations were pending. The Preview returned HTTP 200 at /healthz and HTTP 404 at /, /admin/, /staff/, /api/v1/auth and /api/v1/admin. Production is untouched.
+- Existing Preview: https://staging-nonna.admin-developer4562.workers.dev
 
-## Acceptance and verification
+## CLOUD-001
 
-- Registry 0.2.70: 98 tasks — 81 complete, 16 in progress, 1 not started (82.7%). PR #35 completed the clock-controlled cleaning-poll regression and reconciled CLEAN-001's declared synthetic acceptance. RMS-01 stable IDs, role capabilities, PIN enrollment/expiry, employment lifecycle and server-side revocation acceptance is complete on develop. CFG-001/CFG-002, LINE-001 and broader RMS acceptance remain in progress.
-- PR #34's full remote run passed candidate validation, static/unit/build, all three E2E groups, recovery and the required `quality` aggregation. It took 351 seconds wall time and about 16.77 summed runner-minutes; PR #32 previously took 971 seconds and about 26.18 runner-minutes. Cache hit/miss details and Actions quota accounting were unavailable; no additional billing was activated.
-- Preserved clean-checkout evidence remains 56 unit tests, 35 Playwright tests across Chromium, Firefox and WebKit, 23 migrations, four byte-identical R2 restores, lint, TypeScript and build. This suite was not repeated locally. New focused local checks were the cleaning regression and one settings-readiness Chromium test; typecheck and targeted lint also passed for the current configuration candidate.
+Runtime acceptance is verified in this task: the managed environment reports connected/current and restricted/enforced outbound policy; the allowlisted npm registry returned HTTP 200 and unlisted example.org was denied at proxy CONNECT with HTTP 403. GitHub identity and Wrangler authentication succeeded with outputs suppressed. No credential values were printed.
 
-## Open gates
+Reusable setup/start instructions and the WebKit library workaround remain documented in docs/handover/CODEX_CLOUD.md. CLOUD-001 remains open only for publisher confirmation of owner-private visibility and exact published setup/start editor values.
 
-- CLOUD-001 awaits publisher-only confirmation of owner-private visibility and exact published setup/start fields. Context-mode/Serena hosted tools and hook traces remain unavailable; repository fallbacks are used.
-- RMS-01 synthetic engineering acceptance is complete; privileged MFA, residual-risk review and production employee authentication remain external gates. CFG-001/CFG-002, TABLE-001, operational, financial and integrated RMS acceptance remain partial. Owner/legal privacy approval, actual restaurant configuration, physical iPad acceptance, independent security review, provider-native recovery and production approval remain separate gates.
-- Staging stays health-only; do not expose application routes, apply unqualified migrations or touch production.
+## Acceptance and qualification
 
-## Exact next task
+The reconciled registry has 98 tasks: 91 complete, 7 in progress and 0 not started (92.9%). Synthetic acceptance is complete for RMS-01, table operations, kitchen, beverages, fulfillment, billing, payments, private payment evidence, durable disabled LINE outbox, service days and reconciliation. RMSQA-001 remains in progress until the focused cleaning-carrier wait adjustment passes an exact full candidate run without a flaky retry. CFG-001, CFG-002, EMP-003, PRIV-005, QA-005 and CLOUD-001 retain open work or external gates.
 
-Finish exact-head qualification and integration of `feature/CFG-001-brand-readiness`. Then continue CFG-001/CFG-002 by adding the next source-backed iPad CMS readiness slice through existing revisioned settings, keeping unsupplied business facts unset.
+PR #40 engineering verified 135 unit tests and 75 Playwright cases across Chromium, Firefox and WebKit. The core job reported one cleaning-carrier test flaky after an initial 5-second lookup timeout; it passed on retry. The current branch widens only that assertion to 15 seconds. No local full suite was run.
+
+## Milestones
+
+| Milestone | Engineering state |
+| --- | --- |
+| 0.10.0 Employees and central configuration | In progress: CFG-001/CFG-002 and privacy/photo policy gaps |
+| 0.11.0 Tables and dining sessions | Synthetic implementation integrated; not release-qualified |
+| 0.12.0 QR ordering and customer service | Synthetic implementation integrated; not release-qualified |
+| 0.13.0 Kitchen and beverages | Synthetic implementation integrated; not release-qualified |
+| 0.14.0 Fulfillment and cleaning | Synthetic implementation integrated; not release-qualified |
+| 0.15.0 Billing and payments | Synthetic implementation integrated; not release-qualified |
+| 0.16.0 LINE and reconciliation | Synthetic implementation integrated; live provider remains disabled |
+| 0.17.0 Integrated RMS | Synthetic integration present; RMSQA-001 remains open |
+| 0.18.0 Final qualification | In progress; not qualified |
+| 1.0.0 Production release | Not started; explicit owner approval required |
+
+## External gates
+
+Actual restaurant values and publication, physical iPad acceptance, owner/legal privacy policy, privileged MFA, independent security review, provider-native backup/recovery, and production authorization remain open. Synthetic acceptance does not establish staging app exposure or production qualification.
+
+## Next task
+
+RMSQA-001: verify the focused cleaning-carrier wait adjustment on an exact full candidate with no flaky retry. Then continue CFG-001/CFG-002 through the existing revisioned CMS model, leaving unsupplied business values unset. See docs/handover/CURRENT_CHECKPOINT.md.

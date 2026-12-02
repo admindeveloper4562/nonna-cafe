@@ -283,3 +283,10 @@ This is a local engineering checkpoint, not a public or production release.
 
 - OPS-001 added a repeatable synthetic local D1/R2 backup and isolated restore drill at `97501296bb72abd0e454dbf92c5a4f4b7c904e26`. It verified 22 migrations, critical table counts, two R2 object byte restores and six SHA-256 snapshot file checks; the local evidence manifest SHA-256 is `89579ce9720b5317154df4893050d305073e5b1e730360a86f957e7354124bcc`.
 - `docs/operations/RECOVERY.md` records inventory, restore, migration recovery, feature-disable, rollback and incident steps. Provider-native encrypted backup, retention and production RPO/RTO remain unverified.
+
+
+## 2026-12-02 current checkpoint
+
+- PR #40 is integrated on develop at `34152edb95838988a45d77daac8d5d8f9160ee48`; its exact candidate passed required CI and staging retained the health-only boundary.
+- CI completed in 393 seconds wall time with about 12.87 runner-minutes. One Playwright case passed after a retry; a focused wait adjustment and current engineering report are pending exact candidate checks.
+- Current task branch `chore/nonna-final-checkpoint` is based on that develop commit. Production is untouched.
