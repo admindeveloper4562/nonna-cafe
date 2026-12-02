@@ -39,7 +39,7 @@ function database() {
     );
   `);
   db.exec(readFileSync(resolve(process.cwd(), "migrations/0062_billing_receipt_snapshots.sql"), "utf8"));
-  db.exec(readFileSync(resolve(process.cwd(), "migrations/0066_receipt_line_completeness.sql"), "utf8"));
+  db.exec(readFileSync(resolve(process.cwd(), "migrations/0063_receipt_line_completeness.sql"), "utf8"));
   db.exec(`
     INSERT INTO users VALUES ('manager');
     INSERT INTO bills VALUES ('bill-1', 'session-1', 'BILL-20261202-0001', 'THB', 1, 0, 1, 1, 1);

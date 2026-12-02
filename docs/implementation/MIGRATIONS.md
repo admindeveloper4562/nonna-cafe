@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.14
+Document version: 0.1.13
 Updated: 2026-12-02
 
-Canonical `develop` and staging D1 are through migrations 0001–0061. The current draft candidate contains 0062–0063; neither is applied remotely. Migration numbers 0064–0067 are reserved for staff orders, event conversion/deposit ledger and email verification; no remote migration is authorized. PR #25 migration 0060 was applied by guarded staging run `46713388879`; migration 0061 was applied through PR #37 in guarded staging run `46768850265`. PR #40 added no migration; staging run `46779508896` reported no migrations to apply. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
+The repository, canonical `develop`, and staging D1 are through migrations 0001–0061. PR #25 migration 0060 was applied by guarded staging run `46713388879`; migration 0061 was applied through PR #37 in guarded staging run `46768850265`. PR #40 added no migration; staging run `46779508896` reported no migrations to apply. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -68,8 +68,9 @@ Canonical `develop` and staging D1 are through migrations 0001–0061. The curre
 | 0059 | `0059_privacy_rms_inventory.sql` | Access and retention classes for employee and private payment-evidence inventory; integrated by PR #23 and applied to staging in run `46705917870`; production untouched |
 | 0060 | `0060_menu_item_options.sql` | Published menu choice definitions and immutable order-item choice snapshots; merged through PR #25 and applied to staging in guarded run `46713388879`; production untouched |
 | 0061 | `0061_reservation_table_assignments.sql` | Audited reservation table assignment, reassignment, release and arrival allocation guards; merged and applied to staging through PR #37 run `46768850265`; production untouched |
-| 0062 | `0062_billing_receipt_snapshots.sql` | Immutable synthetic payment receipt snapshots and Bangkok-dated references; feature branch only, not applied remotely |
-| 0063 | `0063_waitlist.sql` | Synthetic no-contact waitlist entries with revision and seated-session guards; draft PR #43 only, not applied remotely |
+| 0062 | `0062_billing_receipt_snapshots.sql` | Immutable payment receipt snapshots and Bangkok-dated references; PR #44 candidate, not applied remotely |
+| 0063 | `0063_receipt_line_completeness.sql` | Reject bills above the supported snapshot line limit and prevent incomplete immutable receipt snapshots; PR #44 candidate, not applied remotely |
+| 0064 | `0064_waitlist.sql` | Synthetic no-contact waitlist entries with revision and seated-session guards; draft PR #43 only, not applied remotely |
 
 ## Fixture order
 
