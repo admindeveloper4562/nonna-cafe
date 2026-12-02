@@ -6,9 +6,9 @@ WHEN (
   SELECT COUNT(*)
   FROM orders order_row
   JOIN order_items item ON item.order_id = order_row.id
-  WHERE order_row.session_id = NEW.session_id AND order_row.is_synthetic = 1
+  WHERE order_row.session_id = NEW.session_id
     AND order_row.status NOT IN ('rejected', 'cancelled')
-    AND item.is_synthetic = 1 AND item.status NOT IN ('rejected', 'cancelled', 'corrected')
+    AND item.status NOT IN ('rejected', 'cancelled', 'corrected')
 ) > 200
 BEGIN
   SELECT RAISE(ABORT, 'bill_snapshot_exceeds_supported_line_limit');

@@ -119,8 +119,8 @@ describe("immutable payment receipt storage", () => {
       .run(issuedAt, incompleteJson, createHash("sha256").update(incompleteJson).digest("hex"), issuedAt))
       .toThrow(/bill_receipt_snapshot_incomplete/);
 
-    db.prepare("INSERT INTO orders VALUES ('order-1', 'session-1', 'accepted', 1)").run();
-    const insertItem = db.prepare("INSERT INTO order_items VALUES (?, 'order-1', 'accepted', 1)");
+    db.prepare("INSERT INTO orders VALUES ('order-1', 'session-1', 'accepted', 0)").run();
+    const insertItem = db.prepare("INSERT INTO order_items VALUES (?, 'order-1', 'accepted', 0)");
     for (let index = 0; index < 201; index++) insertItem.run(`source-${index}`);
     expect(() => db.prepare("INSERT INTO bills (id, session_id, subtotal_satang) VALUES ('too-many-lines', 'session-1', 1)").run())
       .toThrow(/bill_snapshot_exceeds_supported_line_limit/);
