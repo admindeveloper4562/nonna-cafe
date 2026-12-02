@@ -83,7 +83,10 @@ const mediaById = new Map(mediaManifest.assets.map((asset) => [asset.id, asset])
 export function AdminApp() {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [accounts, setAccounts] = useState<DevelopmentAccount[]>([]);
-  const [section, setSection] = useState<Section>("Overview");
+  const [section, setSection] = useState<Section>(() => {
+    const target = new URLSearchParams(window.location.search).get("section");
+    return target === "privacy" ? "Privacy & Data" : target === "system-health" ? "System Health" : "Overview";
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
@@ -168,7 +171,7 @@ export function AdminApp() {
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
-          {section === "System Health" && (can(session, "system:health:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView /></Suspense> : <RestrictedSection name="System Health" />)}
+          {section === "System Health" && (can(session, "system:health:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView session={session} /></Suspense> : <RestrictedSection name="System Health" />)}
           {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
         </main>
       </div>

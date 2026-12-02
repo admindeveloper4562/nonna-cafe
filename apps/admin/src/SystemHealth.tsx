@@ -1,26 +1,66 @@
-import { useEffect, useState } from "react";
-import { getAdminSystemHealth, type AdminSystemHealth } from "../../../src/client/operations-api";
+import { useEffect, useState, type FormEvent } from "react";
+import type { AdminSession } from "../../../packages/contracts/src";
+import {
+  dispatchSystemNotification,
+  getAdminSystemHealth,
+  getSystemNotificationQueue,
+  recordVerifiedSystemIncident,
+  type AdminSystemHealth,
+  type SystemNotificationQueue,
+} from "../../../src/client/operations-api";
 
-export function SystemHealth() {
+export function SystemHealth({ session }: { session: AdminSession }) {
   const [health, setHealth] = useState<AdminSystemHealth | null>(null);
+  const [queue, setQueue] = useState<SystemNotificationQueue | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [classification, setClassification] = useState<"backup_failure" | "recovery_failure" | "critical_operational">("backup_failure");
+  const [evidenceReference, setEvidenceReference] = useState("");
 
   async function refresh() {
     setLoading(true);
     setError("");
-    try { setHealth(await getAdminSystemHealth()); }
-    catch { setError("ไม่สามารถอ่านข้อมูลสุขภาพระบบได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
+    try {
+      const [nextHealth, nextQueue] = await Promise.all([getAdminSystemHealth(), getSystemNotificationQueue()]);
+      setHealth(nextHealth);
+      setQueue(nextQueue);
+    } catch { setError("ไม่สามารถอ่านข้อมูลสุขภาพและคิวแจ้งเตือนได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
     finally { setLoading(false); }
   }
 
   useEffect(() => {
     let active = true;
-    void getAdminSystemHealth().then((result) => { if (active) setHealth(result); })
-      .catch(() => { if (active) setError("ไม่สามารถอ่านข้อมูลสุขภาพระบบได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); })
+    void Promise.all([getAdminSystemHealth(), getSystemNotificationQueue()]).then(([nextHealth, nextQueue]) => {
+      if (active) { setHealth(nextHealth); setQueue(nextQueue); }
+    }).catch(() => { if (active) setError("ไม่สามารถอ่านข้อมูลสุขภาพและคิวแจ้งเตือนได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  async function dispatch(item: SystemNotificationQueue["items"][number]) {
+    setBusyId(item.id);
+    setError("");
+    try {
+      await dispatchSystemNotification(item.id, item.revision, session.csrfToken);
+      setQueue(await getSystemNotificationQueue());
+    } catch { setError("ไม่สามารถส่งหรือบันทึกสถานะการแจ้งเตือนได้"); }
+    finally { setBusyId(""); }
+  }
+
+  async function recordIncident(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusyId("incident");
+    setError("");
+    try {
+      await recordVerifiedSystemIncident({ classification, evidenceReference: evidenceReference.trim() }, session.csrfToken);
+      setEvidenceReference("");
+      setQueue(await getSystemNotificationQueue());
+    } catch { setError("ไม่สามารถบันทึกเหตุการณ์ได้ กรุณาตรวจรหัสหลักฐานและลองอีกครั้ง"); }
+    finally { setBusyId(""); }
+  }
+
+  const targetIncidentId = new URLSearchParams(window.location.search).get("incident");
 
   return <section className="admin-view">
     <header className="admin-page-heading"><p className="admin-kicker">ข้อมูลจากระบบในเครื่องและ Worker</p><h1>System Health</h1><p>แสดงสถานะที่อ่านได้จริงจาก Worker, D1, R2 และ notification outbox ส่วนที่ยังไม่มี provider จะระบุไว้ตามจริง</p></header>
@@ -37,6 +77,31 @@ export function SystemHealth() {
       <section className="admin-panel admin-health-panel" aria-labelledby="health-flags"><h2 id="health-flags">Feature flags</h2><ul>{Object.entries(health.features).map(([name, enabled]) => <li key={name}><span>{featureName[name] ?? name}</span><strong>{enabled ? "เปิด" : "ปิด"}</strong></li>)}</ul></section>
       <section className="admin-panel admin-health-panel" aria-labelledby="health-gates"><h2 id="health-gates">การตรวจสอบภายนอก</h2><ul><li><span>External monitoring</span><strong>ยังไม่ได้กำหนด</strong></li><li><span>Provider backups</span><strong>ยังไม่ได้กำหนด</strong></li></ul><p>การกู้คืน D1/R2 ในเครื่องมีหลักฐานแยกต่างหาก และยังใช้ยืนยันการกู้คืนจาก provider หรือ production ไม่ได้</p></section>
     </>}
+    {queue && <section className="admin-panel admin-health-panel" aria-labelledby="system-alerts-title">
+      <h2 id="system-alerts-title">Internal privacy and system notifications</h2>
+      <p>ผู้รับที่อนุมัติ: {queue.recipient}. การส่งจริง {queue.deliveryEnabled ? "เปิดตาม runtime settings" : "ปิดอยู่"}; domain verification เพียงอย่างเดียวไม่ส่งอีเมล</p>
+      {queue.items.length === 0 ? <p>ยังไม่มี notification record ที่สร้างจากเหตุการณ์จริง</p> : <ul>
+        {queue.items.map((item) => <li className={targetIncidentId && item.cmsPath.includes(targetIncidentId) ? "admin-notification-target" : undefined} key={item.id}>
+          <span><strong>{item.classification.replaceAll("_", " ")}</strong><br />{item.reference} · {item.state} · {item.attempts}/{item.maxAttempts}<br />{new Date(item.occurredAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}{item.isSynthetic ? " · synthetic" : " · actual"}{item.errorCode ? ` · ${item.errorCode}` : ""}</span>
+          <span><a href={item.cmsPath}>เปิดใน CMS</a>{queue.deliveryEnabled && ["pending", "retry"].includes(item.state) && <button className="admin-secondary-button" type="button" disabled={busyId === item.id || loading} onClick={() => void dispatch(item)}>{busyId === item.id ? "กำลังส่ง…" : "ส่ง / retry"}</button>}</span>
+        </li>)}
+      </ul>}
+    </section>}
+    {session.user.role === "owner" || session.user.role === "manager" ? <section className="admin-panel admin-health-panel" aria-labelledby="incident-record-title">
+      <h2 id="incident-record-title">บันทึกเหตุวิกฤตที่ตรวจสอบแล้ว</h2>
+      <p>ใช้รหัสอ้างอิงของ run หรือ incident ที่ตรวจสอบแล้วเท่านั้น ระบบไม่บันทึกข้อความอิสระหรือข้อมูลส่วนบุคคล</p>
+      <form className="admin-health-form" onSubmit={(event) => void recordIncident(event)}>
+        <label>ประเภทเหตุ
+          <select value={classification} onChange={(event) => setClassification(event.target.value as typeof classification)}>
+            <option value="backup_failure">Backup failure</option><option value="recovery_failure">Recovery failure</option><option value="critical_operational">Critical operational condition</option>
+          </select>
+        </label>
+        <label>Evidence reference
+          <input value={evidenceReference} onChange={(event) => setEvidenceReference(event.target.value)} placeholder="gh-run:46837780107" pattern="(gh-run|backup-run|recovery-run|incident):[A-Za-z0-9._/-]{6,90}" required />
+        </label>
+        <button className="admin-primary-button" type="submit" disabled={busyId === "incident"}>{busyId === "incident" ? "กำลังบันทึก…" : "ยืนยันเหตุการณ์ที่ตรวจสอบแล้ว"}</button>
+      </form>
+    </section> : null}
   </section>;
 }
 

@@ -439,6 +439,12 @@
 .admin-health-panel ul { display: grid; gap: .5rem; padding: 0; margin: .7rem 0 0; list-style: none; }
 .admin-health-panel li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .45rem; border-bottom: 1px solid rgb(38 59 42 / 10%); }
 .admin-health-panel li strong { font-size: .75rem; }
+.admin-health-panel li.admin-notification-target { border-inline-start: 3px solid #d8ac66; padding-inline-start: .7rem; background: rgb(216 172 102 / 8%); }
+.admin-health-panel li > span:last-child { display: flex; align-items: center; gap: .6rem; }
+.admin-health-form { display: grid; gap: .8rem; max-width: 34rem; margin-block: 1rem; }
+.admin-health-form label { display: grid; gap: .35rem; font-weight: 600; }
+.admin-health-form input, .admin-health-form select { width: 100%; min-height: 2.8rem; border: 1px solid rgb(38 59 42 / 28%); padding: .6rem .7rem; color: #263b2a; background: #fffdf8; font: inherit; }
+.admin-health-form input:focus-visible, .admin-health-form select:focus-visible { outline: 3px solid #d8ac66; outline-offset: 2px; }
 .admin-feedback-list { border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
 .admin-feedback-entry { display: grid; gap: .55rem; padding: 1rem; border-bottom: 1px solid rgb(38 59 42 / 10%); }
 .admin-feedback-entry:last-child { border-bottom: 0; }

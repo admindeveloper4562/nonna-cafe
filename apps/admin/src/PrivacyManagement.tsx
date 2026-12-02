@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PrivacyRequestInputSchema, type AdminSession } from "../../../packages/contracts/src";
 import type { PrivacyAdminResponse, PrivacyRequestInput } from "../../../src/client/privacy-api";
 import {
@@ -32,6 +32,7 @@ export function PrivacyManagement({ session }: Props) {
   const [result, setResult] = useState<unknown>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [restoreCursor, setRestoreCursor] = useState<string | null>(null);
+  const openedNotification = useRef(false);
 
   async function refresh() {
     setError("");
@@ -45,6 +46,13 @@ export function PrivacyManagement({ session }: Props) {
       .catch(() => { if (active) setError("ไม่สามารถอ่านข้อมูลความเป็นส่วนตัวได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    const requestId = new URLSearchParams(window.location.search).get("request");
+    if (!data || !requestId || openedNotification.current || !data.requests.some((request) => request.id === requestId)) return;
+    openedNotification.current = true;
+    void getPrivacyRequest(requestId).then(setDetail).catch(() => setError("เปิดคำขอจาก notification ไม่ได้"));
+  }, [data]);
 
   async function run(action: () => Promise<unknown>, success: string) {
     setBusy(true); setError(""); setNotice(""); setResult(null);
