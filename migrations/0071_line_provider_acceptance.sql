@@ -16,23 +16,47 @@ ALTER TABLE rms_notification_outbox RENAME TO rms_notification_outbox_v1;
 CREATE TABLE rms_notification_outbox (
   id TEXT PRIMARY KEY,
   event_key TEXT NOT NULL UNIQUE,
-  event_type TEXT NOT NULL CHECK (event_type IN ('payment_evidence_uploaded', 'payment_verified', 'payment_rejected')),
+  event_type TEXT NOT NULL CHECK (event_type IN ('payment_evidence_uploaded', 'payment_verified', 'payment_rejected', 'service_day_summary')),
   channel TEXT NOT NULL DEFAULT 'line' CHECK (channel = 'line'),
-  payment_id TEXT NOT NULL REFERENCES bill_payments(id) ON DELETE RESTRICT,
+  payment_id TEXT REFERENCES bill_payments(id) ON DELETE RESTRICT,
   evidence_id TEXT REFERENCES bill_payment_evidence(id) ON DELETE RESTRICT,
-  bill_id TEXT NOT NULL REFERENCES bills(id) ON DELETE RESTRICT,
-  bill_reference_snapshot TEXT NOT NULL,
+  bill_id TEXT REFERENCES bills(id) ON DELETE RESTRICT,
+  bill_reference_snapshot TEXT,
+  service_day_id TEXT REFERENCES service_days(id) ON DELETE RESTRICT,
+  service_day_date_snapshot TEXT,
   payload_json TEXT NOT NULL CHECK (json_valid(payload_json) AND json_type(payload_json) = 'object'
     AND json_extract(payload_json, '$.billReference') = bill_reference_snapshot
     AND json_extract(payload_json, '$.paymentId') = payment_id
     AND (
-      (event_type = 'payment_evidence_uploaded' AND evidence_id IS NOT NULL
+      (event_type = 'payment_evidence_uploaded' AND payment_id IS NOT NULL AND bill_id IS NOT NULL
+        AND bill_reference_snapshot IS NOT NULL AND service_day_id IS NULL AND service_day_date_snapshot IS NULL
+        AND evidence_id IS NOT NULL
         AND json_extract(payload_json, '$.evidenceId') = evidence_id
         AND json_remove(payload_json, '$.billReference', '$.paymentId', '$.evidenceId') = '{}')
-      OR (event_type = 'payment_verified' AND json_extract(payload_json, '$.status') = 'verified'
+      OR (event_type = 'payment_verified' AND payment_id IS NOT NULL AND bill_id IS NOT NULL
+        AND bill_reference_snapshot IS NOT NULL AND service_day_id IS NULL AND service_day_date_snapshot IS NULL
+        AND json_extract(payload_json, '$.status') = 'verified'
         AND json_remove(payload_json, '$.billReference', '$.paymentId', '$.status') = '{}')
-      OR (event_type = 'payment_rejected' AND json_extract(payload_json, '$.status') = 'rejected'
+      OR (event_type = 'payment_rejected' AND payment_id IS NOT NULL AND bill_id IS NOT NULL
+        AND bill_reference_snapshot IS NOT NULL AND service_day_id IS NULL AND service_day_date_snapshot IS NULL
+        AND json_extract(payload_json, '$.status') = 'rejected'
         AND json_remove(payload_json, '$.billReference', '$.paymentId', '$.status') = '{}')
+      OR (event_type = 'service_day_summary' AND payment_id IS NULL AND evidence_id IS NULL AND bill_id IS NULL
+        AND bill_reference_snapshot IS NULL AND service_day_id IS NOT NULL AND service_day_date_snapshot IS NOT NULL
+        AND json_extract(payload_json, '$.businessDate') = service_day_date_snapshot
+        AND json_type(payload_json, '$.verifiedPayments') = 'integer' AND json_extract(payload_json, '$.verifiedPayments') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.settledRevenueSatang') = 'integer' AND json_extract(payload_json, '$.settledRevenueSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.cashReceivedSatang') = 'integer' AND json_extract(payload_json, '$.cashReceivedSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.cashChangeSatang') = 'integer' AND json_extract(payload_json, '$.cashChangeSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.cashSettledSatang') = 'integer' AND json_extract(payload_json, '$.cashSettledSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.bankTransferSettledSatang') = 'integer' AND json_extract(payload_json, '$.bankTransferSettledSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.tipSatang') = 'integer' AND json_extract(payload_json, '$.tipSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.refundSatang') = 'integer' AND json_extract(payload_json, '$.refundSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.refundedTipSatang') = 'integer' AND json_extract(payload_json, '$.refundedTipSatang') BETWEEN 0 AND 9007199254740991
+        AND json_type(payload_json, '$.recoveredPayments') = 'integer' AND json_extract(payload_json, '$.recoveredPayments') BETWEEN 0 AND 9007199254740991
+        AND json_remove(payload_json, '$.businessDate', '$.verifiedPayments', '$.settledRevenueSatang', '$.cashReceivedSatang',
+          '$.cashChangeSatang', '$.cashSettledSatang', '$.bankTransferSettledSatang', '$.tipSatang', '$.refundSatang',
+          '$.refundedTipSatang', '$.recoveredPayments') = '{}')
     )),
   state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'retry', 'accepted', 'delivered', 'failed')),
   attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count BETWEEN 0 AND 4),
@@ -63,11 +87,13 @@ CREATE TABLE rms_notification_outbox (
 );
 
 INSERT INTO rms_notification_outbox (
-  id, event_key, event_type, channel, payment_id, evidence_id, bill_id, bill_reference_snapshot, payload_json,
+  id, event_key, event_type, channel, payment_id, evidence_id, bill_id, bill_reference_snapshot,
+  service_day_id, service_day_date_snapshot, payload_json,
   state, attempt_count, max_attempts, next_attempt_at, last_error_code, created_at, updated_at,
   accepted_at, delivered_at, revision, is_synthetic
 )
-SELECT id, event_key, event_type, channel, payment_id, evidence_id, bill_id, bill_reference_snapshot, payload_json,
+SELECT id, event_key, event_type, channel, payment_id, evidence_id, bill_id, bill_reference_snapshot,
+  NULL, NULL, payload_json,
   state, attempt_count, max_attempts, next_attempt_at, last_error_code, created_at, updated_at,
   NULL, delivered_at, revision, is_synthetic
 FROM rms_notification_outbox_v1;
@@ -137,6 +163,36 @@ WHEN NOT (
       AND NEW.event_key = 'payment:' || payment.id || ':' || payment.status
       AND NEW.bill_reference_snapshot = bill.bill_reference
       AND NEW.evidence_id IS (SELECT evidence.id FROM bill_payment_evidence evidence WHERE evidence.payment_id = payment.id)))
+  OR (NEW.event_type = 'service_day_summary' AND EXISTS (
+    SELECT 1 FROM service_days day
+    WHERE day.id = NEW.service_day_id AND day.is_synthetic = 1 AND day.status = 'closed'
+      AND NEW.event_key = 'service-day-summary:' || day.id
+      AND NEW.service_day_date_snapshot = day.business_date
+      AND NOT EXISTS (
+        SELECT 1 FROM (
+          SELECT movement.method, COUNT(*) AS movement_count, SUM(movement.amount_satang) AS expected_satang
+          FROM (
+            SELECT payment.method, payment.received_amount_satang - payment.change_satang AS amount_satang
+            FROM service_day_attributions attribution
+            JOIN bill_payments payment ON payment.id = attribution.entity_id
+            JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+            WHERE attribution.service_day_id = day.id AND attribution.event_type = 'payment.verified'
+              AND payment.status = 'verified'
+            UNION ALL
+            SELECT refund.method, -refund.amount_satang
+            FROM service_day_refund_attributions refund WHERE refund.service_day_id = day.id
+          ) movement GROUP BY movement.method
+        ) expected
+        WHERE NOT EXISTS (
+          SELECT 1 FROM service_day_reconciliations reconciliation
+          WHERE reconciliation.service_day_id = day.id AND reconciliation.method = expected.method
+            AND reconciliation.revision = (SELECT MAX(latest.revision) FROM service_day_reconciliations latest
+              WHERE latest.service_day_id = day.id AND latest.method = expected.method)
+            AND reconciliation.expected_payment_count = expected.movement_count
+            AND reconciliation.expected_satang = expected.expected_satang
+        )
+      )
+  ))
 )
 BEGIN
   SELECT RAISE(ABORT, 'rms_notification_requires_synthetic_payment_event');
@@ -145,8 +201,9 @@ END;
 CREATE TRIGGER rms_notification_outbox_update_guard
 BEFORE UPDATE ON rms_notification_outbox
 WHEN NEW.id <> OLD.id OR NEW.event_key <> OLD.event_key OR NEW.event_type <> OLD.event_type
-  OR NEW.channel <> OLD.channel OR NEW.payment_id <> OLD.payment_id OR NEW.evidence_id IS NOT OLD.evidence_id
-  OR NEW.bill_id <> OLD.bill_id OR NEW.bill_reference_snapshot <> OLD.bill_reference_snapshot
+  OR NEW.channel <> OLD.channel OR NEW.payment_id IS NOT OLD.payment_id OR NEW.evidence_id IS NOT OLD.evidence_id
+  OR NEW.bill_id IS NOT OLD.bill_id OR NEW.bill_reference_snapshot IS NOT OLD.bill_reference_snapshot
+  OR NEW.service_day_id IS NOT OLD.service_day_id OR NEW.service_day_date_snapshot IS NOT OLD.service_day_date_snapshot
   OR NEW.payload_json <> OLD.payload_json OR NEW.max_attempts <> OLD.max_attempts
   OR NEW.created_at <> OLD.created_at OR NEW.is_synthetic <> OLD.is_synthetic
   OR NEW.revision <> OLD.revision + 1 OR NEW.attempt_count <> OLD.attempt_count + 1
