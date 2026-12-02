@@ -2,6 +2,12 @@ import { Hono } from "hono";
 import {
   AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositCreateInputSchema,
+  PrivateEventDepositListSchema,
+  PrivateEventDepositRejectInputSchema,
+  PrivateEventDepositResultSchema,
+  PrivateEventDepositSchema,
+  PrivateEventDepositVerifyInputSchema,
   PrivateEventDepositPolicyDraftInputSchema,
   PrivateEventDepositPolicyInputSchema,
   PrivateEventDepositPolicyVerificationResultSchema,
@@ -16,7 +22,7 @@ import {
   type PrivateEventDepositPolicyInput,
 } from "../../packages/contracts/src";
 import { submitInternalOrder } from "./orders";
-import { apiFailure, getActor, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const privateEventsApi = new Hono<RequestEnvironment>();
@@ -49,6 +55,14 @@ type PreorderMenuRow = PreorderRow & {
 };
 
 type PolicyRow = { id: string; revision: number; state: "draft" | "approved" | "published" | "archived"; valueJson: string; publishedAt: string | null };
+type DepositRow = {
+  id: string; privateEventId: string; amountSatang: number; method: "cash" | "bank_transfer";
+  status: "pending" | "verified_held" | "applied" | "owner_review" | "rejected"; revision: number;
+  transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number;
+  serviceDayId: string | null; submittedBy: string; verifiedBy: string | null; appliedPaymentId: string | null;
+  rejectionReason: string | null; ownerReviewReason: string | null; createdAt: string; verifiedAt: string | null; appliedAt: string | null;
+};
+const depositIdempotencyKey = /^[A-Za-z0-9._:-]{16,100}$/;
 
 privateEventsApi.get("/admin/private-event-policy", async (context) => {
   const actor = await authorize(context, "read");
@@ -268,6 +282,148 @@ privateEventsApi.post("/admin/private-events", async (context) => {
     }
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The event record could not be saved.", 503);
   }
+});
+
+privateEventsApi.get("/admin/private-events/:id/deposits", async (context) => {
+  const access = await authorize(context, "read");
+  if (access instanceof Response) return access;
+  const privateEventId = context.req.param("id");
+  if (!isUuid(privateEventId)) return apiFailure(context, "NOT_FOUND", "The event was not found.", 404);
+  const rows = await context.env.DB!.prepare(`${depositProjection()} WHERE private_event_id = ? ORDER BY created_at, id LIMIT 10`)
+    .bind(privateEventId).all<DepositRow>();
+  context.header("Cache-Control", "no-store, private");
+  return context.json(PrivateEventDepositListSchema.parse({ privateEventId,
+    deposits: rows.results.map((row) => PrivateEventDepositSchema.parse(row)), synthetic: true }));
+});
+
+privateEventsApi.post("/admin/private-events/:id/deposits", async (context) => {
+  const access = await authorize(context, "write");
+  if (access instanceof Response) return access;
+  const privateEventId = context.req.param("id");
+  if (!isUuid(privateEventId)) return apiFailure(context, "NOT_FOUND", "The event was not found.", 404);
+  const key = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!depositIdempotencyKey.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the deposit method as JSON.", 415);
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The deposit request is too large.", 413);
+  const parsed = PrivateEventDepositCreateInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid deposit method and reference.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "deposit", [issue.message]])));
+  const requestHash = await digest(JSON.stringify({ privateEventId, ...parsed.data }));
+  const existingKey = await context.env.DB!.prepare(`SELECT private_event_id AS privateEventId, request_hash AS requestHash
+    FROM private_event_deposits WHERE idempotency_key = ? LIMIT 1`).bind(key)
+    .first<{ privateEventId: string; requestHash: string }>();
+  const existing = existingKey ? await context.env.DB!.prepare(`${depositProjection()} WHERE private_event_id = ? AND idempotency_key = ? LIMIT 1`)
+    .bind(privateEventId, key).first<DepositRow>() : null;
+  if (existingKey) {
+    if (!existing || existingKey.privateEventId !== privateEventId || existingKey.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key belongs to another deposit request.", 409);
+    return context.json(PrivateEventDepositResultSchema.parse({ deposit: existing, created: false }));
+  }
+  const policy = await context.env.DB!.prepare(`SELECT event.deposit_policy_revision AS policyRevision, policy.value_json AS valueJson
+    FROM private_events event JOIN settings_revisions policy ON policy.setting_key = event.deposit_policy_key
+      AND policy.revision = event.deposit_policy_revision
+    WHERE event.id = ? AND event.is_synthetic = 1 AND event.status IN ('scheduled', 'arrived')
+      AND policy.state IN ('published', 'archived') AND policy.published_at IS NOT NULL LIMIT 1`)
+    .bind(privateEventId).first<{ policyRevision: number | null; valueJson: string }>();
+  const fixedPolicy = policy?.valueJson ? parsePolicy(policy.valueJson) : null;
+  if (!policy || policy.policyRevision === null || fixedPolicy?.mode !== "fixed") {
+    return apiFailure(context, "CONFLICT", "This event has no owner-published fixed deposit policy.", 409);
+  }
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const result = await context.env.DB!.prepare(`INSERT INTO private_event_deposits
+      (id, private_event_id, policy_revision, amount_satang, method, idempotency_key, request_hash,
+       transaction_reference, submitted_by, created_at, updated_at, is_synthetic)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
+      .bind(id, privateEventId, policy.policyRevision, fixedPolicy.amountSatang, parsed.data.method,
+        key, requestHash, parsed.data.transactionReference, access.user.id, now, now).run();
+    if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The event deposit changed. Reload before trying again.", 409);
+  } catch {
+    const racedKey = await context.env.DB!.prepare(`SELECT private_event_id AS privateEventId, request_hash AS requestHash
+      FROM private_event_deposits WHERE idempotency_key = ? LIMIT 1`).bind(key)
+      .first<{ privateEventId: string; requestHash: string }>();
+    const raced = racedKey?.privateEventId === privateEventId && racedKey.requestHash === requestHash
+      ? await context.env.DB!.prepare(`${depositProjection()} WHERE idempotency_key = ? LIMIT 1`).bind(key).first<DepositRow>() : null;
+    if (raced) {
+      return context.json(PrivateEventDepositResultSchema.parse({ deposit: raced, created: false }));
+    }
+    return apiFailure(context, "CONFLICT", "A deposit already exists or its published policy changed.", 409);
+  }
+  const deposit = await context.env.DB!.prepare(`${depositProjection()} WHERE id = ? LIMIT 1`).bind(id).first<DepositRow>();
+  if (!deposit) return apiFailure(context, "SERVICE_UNAVAILABLE", "The event deposit could not be loaded.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(PrivateEventDepositResultSchema.parse({ deposit, created: true }), 201);
+});
+
+privateEventsApi.post("/admin/private-events/:id/deposits/:depositId/verify", async (context) => {
+  const access = await authorize(context, "write");
+  if (access instanceof Response) return access;
+  if (access.user.role !== "manager" || !hasCapability(access, "payments:verify")) {
+    return apiFailure(context, "FORBIDDEN", "Only a payment-verification manager can verify an event deposit.", 403);
+  }
+  const privateEventId = context.req.param("id");
+  const depositId = context.req.param("depositId");
+  if (!isUuid(privateEventId) || !isUuid(depositId)) return apiFailure(context, "NOT_FOUND", "The event deposit was not found.", 404);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the verification as JSON.", 415);
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The verification request is too large.", 413);
+  const parsed = PrivateEventDepositVerifyInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide the current revision and amount received.", 422);
+  const current = await context.env.DB!.prepare(`${depositProjection()} WHERE id = ? AND private_event_id = ? LIMIT 1`)
+    .bind(depositId, privateEventId).first<DepositRow>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The event deposit was not found.", 404);
+  if (current.status !== "pending" || current.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The event deposit changed or is no longer pending.", 409);
+  if (current.method === "bank_transfer" && parsed.data.receivedAmountSatang !== current.amountSatang) {
+    return apiFailure(context, "INVALID_REQUEST", "A bank transfer must match the configured deposit exactly.", 422);
+  }
+  if (current.method === "cash" && parsed.data.receivedAmountSatang < current.amountSatang) {
+    return apiFailure(context, "INVALID_REQUEST", "Cash received cannot be less than the configured deposit.", 422);
+  }
+  const now = new Date().toISOString();
+  const change = parsed.data.receivedAmountSatang - current.amountSatang;
+  try {
+    const result = await context.env.DB!.prepare(`UPDATE private_event_deposits
+      SET status = 'verified_held', revision = revision + 1, received_amount_satang = ?, change_satang = ?,
+        received_service_day_id = (SELECT id FROM service_days WHERE is_synthetic = 1 AND status = 'open' ORDER BY business_date DESC LIMIT 1),
+        verified_by = ?, verified_at = ?, updated_at = ?
+      WHERE id = ? AND private_event_id = ? AND status = 'pending' AND revision = ?
+        AND EXISTS (SELECT 1 FROM service_days WHERE is_synthetic = 1 AND status = 'open')`)
+      .bind(parsed.data.receivedAmountSatang, change, access.user.id, now, now, depositId, privateEventId, parsed.data.expectedRevision).run();
+    if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "An open service day is required and the deposit must still be pending.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "The event deposit could not be verified against the current service day.", 409);
+  }
+  const deposit = await context.env.DB!.prepare(`${depositProjection()} WHERE id = ? LIMIT 1`).bind(depositId).first<DepositRow>();
+  if (!deposit) return apiFailure(context, "SERVICE_UNAVAILABLE", "The verified deposit could not be loaded.", 503);
+  return context.json(PrivateEventDepositResultSchema.parse({ deposit, created: true }));
+});
+
+privateEventsApi.post("/admin/private-events/:id/deposits/:depositId/reject", async (context) => {
+  const access = await authorize(context, "write");
+  if (access instanceof Response) return access;
+  if (access.user.role !== "manager" || !hasCapability(access, "payments:verify")) return apiFailure(context, "FORBIDDEN", "Only a payment-verification manager can reject an event deposit.", 403);
+  const privateEventId = context.req.param("id");
+  const depositId = context.req.param("depositId");
+  if (!isUuid(privateEventId) || !isUuid(depositId)) return apiFailure(context, "NOT_FOUND", "The event deposit was not found.", 404);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the rejection as JSON.", 415);
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The rejection request is too large.", 413);
+  const parsed = PrivateEventDepositRejectInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide the current revision and a reason.", 422);
+  const now = new Date().toISOString();
+  try {
+    const result = await context.env.DB!.prepare(`UPDATE private_event_deposits
+      SET status = 'rejected', revision = revision + 1, verified_by = ?, verified_at = ?, rejection_reason = ?, updated_at = ?
+      WHERE id = ? AND private_event_id = ? AND status = 'pending' AND revision = ?`)
+      .bind(access.user.id, now, parsed.data.reason, now, depositId, privateEventId, parsed.data.expectedRevision).run();
+    if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The event deposit changed or is no longer pending.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "The event deposit could not be rejected.", 409);
+  }
+  const deposit = await context.env.DB!.prepare(`${depositProjection()} WHERE id = ? LIMIT 1`).bind(depositId).first<DepositRow>();
+  if (!deposit) return apiFailure(context, "SERVICE_UNAVAILABLE", "The rejected deposit could not be loaded.", 503);
+  return context.json(PrivateEventDepositResultSchema.parse({ deposit, created: true }));
 });
 
 privateEventsApi.get("/admin/private-events/:id/preorders", async (context) => {
@@ -556,6 +712,15 @@ async function findEvent(db: D1Database, id: string) {
   const row = await db.prepare(eventProjection() + " AND event.id = ? LIMIT 1").bind(id).first<EventRow>();
   if (!row) return null;
   return toPrivateEvent(row);
+}
+
+function depositProjection() {
+  return `SELECT id, private_event_id AS privateEventId, amount_satang AS amountSatang, method, status, revision,
+      transaction_reference AS transactionReference, received_amount_satang AS receivedAmountSatang,
+      change_satang AS changeSatang, received_service_day_id AS serviceDayId, submitted_by AS submittedBy,
+      verified_by AS verifiedBy, applied_payment_id AS appliedPaymentId, rejection_reason AS rejectionReason,
+      owner_review_reason AS ownerReviewReason, created_at AS createdAt, verified_at AS verifiedAt,
+      applied_at AS appliedAt FROM private_event_deposits`;
 }
 
 function eventProjection() {

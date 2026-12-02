@@ -107,4 +107,6 @@ test("authorized manager can calculate separate conservative, base and optimisti
   await page.getByLabel("ประเภทรายงาน").selectOption("campaign");
   await page.getByRole("button", { name: "สร้างรายงาน" }).click();
   await expect(page.getByRole("table", { name: /campaign · \d+ แถว/ })).toBeVisible();
+  await page.getByRole("button", { name: "ดูรายงานชำระเงินสัปดาห์ล่าสุดที่เตรียมไว้" }).click();
+  await expect(page.getByRole("alert")).toHaveText("ยังไม่มีรายงานชำระเงินรายสัปดาห์ที่เตรียมไว้");
 });

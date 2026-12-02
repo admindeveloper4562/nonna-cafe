@@ -1,6 +1,6 @@
 # D1 migration inventory
 
-Document version: 0.1.16
+Document version: 0.1.17
 Updated: 2026-12-02
 
 Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #44 and guarded staging run `46808703232`. Migrations 0064–0072 are candidate migrations across active packages and are not applied remotely. They preserve synthetic-only qualification; LINE and auth email provider acceptance remain disabled by default. No remote migration is authorized for candidate-only files. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
@@ -74,8 +74,8 @@ Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #
 | 0065 | `0065_staff_manual_orders.sql` | Audited employee-entered orders with trusted origin provenance; open PR #43 candidate, not applied remotely |
 | 0066 | `0066_private_event_preorder_conversion.sql` | Synthetic manager conversion of an arrived event's approved preorder into a server-priced dining-session order; candidate, not applied remotely |
 | 0067 | `0067_auth_email_recovery.sql` | Development-only owner/marketing email verification and recovery plus manager verified-email PIN recovery; open PR #43 candidate, not applied remotely |
-| 0068 | `0068_weekly_settlement_report_snapshots.sql` | Idempotent synthetic weekly Bangkok-week settlement snapshots; not applied remotely |
-| 0069 | `0069_private_event_deposit_holds.sql` | Event-deposit holds and one-time allocation to the event portion of a shared bill; not applied remotely |
+| 0068 | `0068_weekly_settlement_report_snapshots.sql` | Idempotent synthetic weekly Bangkok-week settlement snapshots; feature package, not applied remotely |
+| 0069 | `0069_private_event_deposit_holds.sql` | Event-deposit holds and one-time allocation to the event portion of a shared bill; candidate feature branch, not applied remotely |
 | 0070 | `0070_employee_retention_dispositions.sql` | Synthetic-only two-phase employee-photo disposition and owner-controlled former-employee metadata minimization; no production retention activation |
 | 0071 | `0071_line_provider_acceptance.sql` | Distinct provider-accepted state and provider-attempt evidence while preserving the synthetic outbox; no live delivery enabled |
 | 0072 | `0072_auth_email_provider_acceptance.sql` | Persist bounded per-token delivery attempt and provider-acceptance state for local synthetic auth; not applied remotely |
@@ -86,4 +86,4 @@ Canonical `develop` and staging D1 are through migrations 0001–0063 after PR #
 
 ## Safety
 
-Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Staging is through 0061 after the exact-qualified PR #37 guarded workflow. PR #40 added no migration. Production D1 remains untouched.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Do not apply candidate migrations 0064–0072 until their exact ordered integration set is qualified and authorized. The Cron is configured only in the production environment file but has not been deployed or run; the staging Preview config has no Cron. Verify account-plan quota and no-additional-charge status before production deployment. Staging and production resources remain untouched.
