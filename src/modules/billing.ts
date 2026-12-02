@@ -19,13 +19,16 @@ import {
   MenuOptionChoicesSchema,
   PaymentReceiptSchema,
   PaymentReceiptSnapshotSchema,
+  RestaurantSettingsSchema,
   StaffBillingSessionsSchema,
+  type RestaurantSettings,
 } from "../../packages/contracts/src";
 import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 import { buildBillPortions, buildPrivateEventBillPortions } from "./bill-split";
 import { calculateBillDiscount } from "./bill-adjustment";
 import { calculateRefundStatus } from "./bill-refund";
+import { effectiveBillingPaymentMethods } from "./business-settings";
 
 export const billingApi = new Hono<RequestEnvironment>();
 const idempotencyKeyPattern = /^[A-Za-z0-9_-]{16,100}$/;
@@ -34,6 +37,7 @@ billingApi.get("/staff/billing/sessions", async (context) => {
   const access = await authorize(context, "billing:read");
   if (access instanceof Response) return access;
   try {
+    const acceptedPaymentMethods = await effectiveBillingPaymentMethods(access.db, context.env.APP_ENV === "development");
     const sessions = await access.db.prepare(`SELECT session.id, session.revision AS sessionRevision, session.party_size AS partySize,
         bill.id AS billId, bill.bill_reference AS reference, bill.status, bill.revision,
         bill.total_satang AS totalSatang,
@@ -46,7 +50,7 @@ billingApi.get("/staff/billing/sessions", async (context) => {
       FROM dining_sessions session LEFT JOIN bills bill ON bill.session_id = session.id
       WHERE session.status = 'active' AND session.is_synthetic = 1
       ORDER BY session.opened_at DESC LIMIT 200`).all<SessionBillingRow>();
-    if (!sessions.results.length) return context.json({ sessions: [] });
+    if (!sessions.results.length) return context.json(StaffBillingSessionsSchema.parse({ acceptedPaymentMethods, sessions: [] }));
     const ids = sessions.results.map((session) => session.id);
     const tables = await access.db.prepare(`SELECT allocation.session_id AS sessionId,
         table_row.display_id AS displayId, zone.name_th AS zoneName,
@@ -57,7 +61,7 @@ billingApi.get("/staff/billing/sessions", async (context) => {
       ORDER BY zone.prefix, table_row.table_number`).bind(...ids).all<SessionTableRow>();
     const bySession = new Map<string, Array<{ displayId: string; zoneName: string; status: SessionTableRow["status"] }>>();
     for (const table of tables.results) bySession.set(table.sessionId, [...(bySession.get(table.sessionId) ?? []), { displayId: table.displayId, zoneName: table.zoneName, status: table.status }]);
-    return context.json(StaffBillingSessionsSchema.parse({ sessions: sessions.results.map((session) => ({
+    return context.json(StaffBillingSessionsSchema.parse({ acceptedPaymentMethods, sessions: sessions.results.map((session) => ({
       id: session.id,
       revision: session.sessionRevision,
       partySize: session.partySize,
@@ -697,6 +701,12 @@ billingApi.post("/staff/billing/:billId/payments", async (context) => {
     if (existing.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was already used for another payment.", 409);
     return context.json(BillPaymentResultSchema.parse({ paymentId: existing.paymentId, status: existing.status, revision: existing.revision, created: false }));
   }
+  let acceptedPaymentMethods: Array<"cash" | "bank_transfer">;
+  try { acceptedPaymentMethods = await effectiveBillingPaymentMethods(access.db, context.env.APP_ENV === "development"); }
+  catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "The published payment policy is unavailable.", 503); }
+  if (!acceptedPaymentMethods.includes(parsed.data.method)) {
+    return apiFailure(context, "INVALID_REQUEST", "This payment method is not enabled by the published restaurant policy.", 422);
+  }
   const reopenWindow = await access.db.prepare("SELECT 1 AS present FROM bill_reopen_requests WHERE bill_id = ? AND status = 'open' LIMIT 1")
     .bind(billId).first();
   if (reopenWindow) return apiFailure(context, "CONFLICT", "Complete the open table-ordering window before submitting a payment.", 409);
@@ -832,6 +842,14 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   if (payment.status !== "pending" || payment.revision !== parsed.data.expectedRevision || !["outstanding", "partially_paid"].includes(payment.billStatus)) {
     return apiFailure(context, "CONFLICT", "The payment or bill changed. Reload before verification.", 409);
   }
+  if (!payment.privateEventDepositId) {
+    let acceptedPaymentMethods: Array<"cash" | "bank_transfer">;
+    try { acceptedPaymentMethods = await effectiveBillingPaymentMethods(access.db, context.env.APP_ENV === "development"); }
+    catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "The published payment policy is unavailable.", 503); }
+    if (!acceptedPaymentMethods.includes(payment.method)) {
+      return apiFailure(context, "CONFLICT", "This payment method is no longer enabled by the published restaurant policy.", 409);
+    }
+  }
   const portion = await access.db.prepare(`SELECT portion.amount_satang AS amountSatang, portion.position,
       portion.private_event_id AS privateEventId,
       COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
@@ -876,7 +894,7 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   const changeSatang = payment.method === "cash" ? parsed.data.receivedAmountSatang - applied : 0;
   const now = new Date().toISOString();
   const receiptDate = bangkokDate(now).replaceAll("-", "");
-  const [billSnapshot, receiptLines] = await Promise.all([
+  const [billSnapshot, receiptLines, settingsRow] = await Promise.all([
     access.db.prepare(`SELECT bill_reference AS reference, currency, subtotal_satang AS subtotalSatang,
         discount_satang AS discountSatang, total_satang AS totalSatang
       FROM bills WHERE id = ? AND is_synthetic = 1`).bind(payment.billId)
@@ -887,6 +905,9 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
       FROM bill_lines line JOIN order_items item ON item.id = line.source_order_item_id
       WHERE line.bill_id = ? ORDER BY line.created_at, line.source_order_item_id LIMIT 201`)
       .bind(payment.billId).all<{ name: string; locale: "th-TH" | "en"; quantity: number; unitPriceSatang: number; totalSatang: number; optionSnapshotJson: string }>(),
+    access.db.prepare(`SELECT value_json AS valueJson FROM settings_revisions
+      WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
+      .first<{ valueJson: string }>(),
   ]);
   if (!billSnapshot || !receiptLines.results.length) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The bill snapshot is unavailable for a receipt.", 503);
@@ -894,11 +915,22 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   if (receiptLines.results.length > 200) {
     return apiFailure(context, "PAYLOAD_TOO_LARGE", "This bill exceeds the supported complete receipt size; payment remains pending.", 413);
   }
+  let publishedSettings: RestaurantSettings | null = null;
+  if (settingsRow) {
+    try {
+      const parsed = RestaurantSettingsSchema.safeParse(JSON.parse(settingsRow.valueJson) as unknown);
+      if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published receipt settings are unavailable.", 503);
+      publishedSettings = parsed.data;
+    } catch {
+      return apiFailure(context, "SERVICE_UNAVAILABLE", "Published receipt settings are unavailable.", 503);
+    }
+  }
   const snapshot = PaymentReceiptSnapshotSchema.parse({
     schemaVersion: 1,
     documentType: "ordinary_receipt",
     isTaxDocument: false,
     timezone: "Asia/Bangkok",
+    issuer: receiptIssuerSnapshot(publishedSettings),
     bill: billSnapshot,
     lines: receiptLines.results.map(({ optionSnapshotJson, ...line }) => ({
       ...line,
@@ -948,6 +980,17 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   return context.json(BillPaymentResultSchema.parse({ paymentId, status: "verified", revision: payment.revision + 1,
     created: true, receiptReference: receipt?.receiptReference ?? null }));
 });
+
+function receiptIssuerSnapshot(settings: RestaurantSettings | null) {
+  const receipt = settings?.paymentPolicy.receipt;
+  return {
+    displayNameTh: receipt?.displayNameTh ?? settings?.displayNameTh ?? null,
+    displayNameEn: receipt?.displayNameEn ?? settings?.displayNameEn ?? null,
+    addressTh: receipt?.addressTh ?? settings?.addressTh ?? null,
+    addressEn: receipt?.addressEn ?? settings?.addressEn ?? null,
+    paperWidthMm: receipt?.paperWidthMm ?? null,
+  };
+}
 
 billingApi.post("/staff/payments/:paymentId/reject", async (context) => {
   const access = await authorize(context, "payments:verify", true);

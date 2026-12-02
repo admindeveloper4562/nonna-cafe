@@ -55,7 +55,7 @@
     "production": {
       "name": "nonna-cafe-production",
       "triggers": {
-        "crons": ["15 17 * * 0"]
+        "crons": ["15 17 * * 0", "*/5 * * * *"]
       },
       "vars": {
         "APP_ENV": "production",

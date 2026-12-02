@@ -153,6 +153,16 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Website" }).click();
+  await expect(page.getByRole("heading", { name: "Website & media" })).toBeVisible();
+  await page.getByRole("button", { name: "เปิด Page CMS" }).click();
+  await expect(page.getByRole("heading", { name: "Pages · ระบบจัดการเนื้อหา" })).toBeVisible();
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Translations" }).click();
+  await expect(page.getByRole("heading", { name: "Translations · EN" })).toBeVisible();
+  await expect(page.getByLabel("ภาษาเนื้อหา")).toHaveValue("en");
+  await expect(page.getByText(/ต้นฉบับภาษาไทย/)).toBeVisible();
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Pages" }).click();
   await expect(page.getByRole("heading", { name: "Pages · ระบบจัดการเนื้อหา" })).toBeVisible();
   await page.getByRole("button", { name: "＋ สร้างหน้า" }).click();
@@ -168,6 +178,9 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   const reloadResult = await reloadUiResponse;
   expect(reloadResult.status(), await reloadResult.text()).toBe(200);
   await expect(page.getByRole("status")).toContainText("ยังไม่แสดงต่อสาธารณะ");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Translations" }).click();
+  await expect(page.locator(".admin-translation-summary")).toContainText(`cms-ui-${suffix}`);
   expect((await page.request.get(`/api/v1/public/pages/cms-ui-${suffix}?locale=th-TH`)).status()).toBe(404);
 
   const pageSlug = `cms-${suffix}`;
@@ -187,12 +200,34 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}/publish`, "POST", { locale: "en", expectedRevision: 1 }, csrf)).status).toBe(200);
   const initialPublicPage = await page.request.get(`/api/v1/public/pages/${pageSlug}?locale=en`);
   expect(await initialPublicPage.json()).toMatchObject({ title: "First synthetic title", revision: 1, synthetic: true });
+  const createdThaiPage = await adminRequest(page, "/api/v1/admin/pages", "POST", {
+    slug: pageSlug, kind: "page", locale: "th-TH", title: "หน้าสังเคราะห์", description: "สำหรับทดสอบเท่านั้น.",
+    blocks: [{ type: "paragraph", text: "เนื้อหาภาษาไทยสำหรับทดสอบ." }],
+  }, csrf);
+  expect(createdThaiPage.status).toBe(201);
+  expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}/review`, "POST", { locale: "th-TH", expectedRevision: 1 }, csrf)).status).toBe(200);
+  expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}/approve`, "POST", { locale: "th-TH", expectedRevision: 1 }, csrf)).status).toBe(200);
+  expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}/publish`, "POST", { locale: "th-TH", expectedRevision: 1 }, csrf)).status).toBe(200);
 
   const updatedBlocks = [{ type: "paragraph", text: "Updated safely as plain text; no HTML execution." }];
   const updatePayload = { locale: "en", expectedRevision: 1, title: "Updated synthetic title", description: "Still local-only.", blocks: updatedBlocks };
   expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}`, "PATCH", updatePayload, csrf)).status).toBe(200);
   expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}`, "PATCH", updatePayload, csrf)).status).toBe(409);
   expect((await (await page.request.get(`/api/v1/public/pages/${pageSlug}?locale=en`)).json()).title).toBe("First synthetic title");
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Translations" }).click();
+  const publishedEnglishCount = await page.evaluate(async () => {
+    const { pages } = await (await fetch("/api/v1/admin/pages")).json() as { pages: Array<{ slug: string; locale: string; publishedRevision: number | null }> };
+    const english = new Map(pages.filter((record) => record.locale === "en").map((record) => [record.slug, record]));
+    return pages.filter((record) => {
+      const englishPage = english.get(record.slug);
+      return record.locale === "th-TH" && englishPage !== undefined && englishPage.publishedRevision !== null;
+    }).length;
+  });
+  const translationSummary = page.locator(".admin-translation-summary");
+  await expect(translationSummary).toContainText(`เผยแพร่ภาษาอังกฤษ ${publishedEnglishCount} หน้า`);
+  await expect(translationSummary).toContainText(`ร่างปรับปรุงภาษาอังกฤษ · ฉบับที่เผยแพร่ก่อนหน้ายังแสดงอยู่: ${pageSlug} (draft)`);
   expect(await page.evaluate(async (slug) => (await fetch(`/api/v1/admin/pages/${slug}/revisions?locale=en`)).status, pageSlug)).toBe(200);
   expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}/review`, "POST", { locale: "en", expectedRevision: 2 }, csrf)).status).toBe(200);
   expect((await adminRequest(page, `/api/v1/admin/pages/${pageSlug}/approve`, "POST", { locale: "en", expectedRevision: 2 }, csrf)).status).toBe(200);

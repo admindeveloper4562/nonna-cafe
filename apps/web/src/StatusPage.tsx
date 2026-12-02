@@ -49,7 +49,7 @@ function VisitPage({ locale, settings, loaded, homePath }: { locale: Locale; set
     <p className="status-page__lead">{text.visitBody}</p>
     {!loaded && <p role="status">{text.loading}</p>}
     {settings && <>
-      <p className="feedback-synthetic">{locale === "th" ? "ข้อมูลสังเคราะห์จากการตั้งค่าในเครื่อง ไม่ใช่ข้อมูลร้านที่อนุมัติ" : "Synthetic local settings, not restaurant-approved information."}</p>
+      <p className="feedback-synthetic">{text.settingsSampleNotice}</p>
       <dl className="visit-settings">
         <div><dt>{text.location}</dt><dd>{settings.address ?? text.locationPending}</dd></div>
         <div><dt>{text.hours}</dt><dd><ul>{settings.openingHours.map((day) => <li key={day.weekday}><span>{days[day.weekday]}</span><span>{day.status === "open" ? `${day.opensAt}–${day.closesAt}` : day.status === "closed" ? (locale === "th" ? "ปิด" : "Closed") : text.detailsPending}</span></li>)}</ul></dd></div>

@@ -43,6 +43,7 @@ import { prepareBrowserImage, type PreparedBrowserImage } from "../../../src/cli
 import { PublicApiError } from "../../../src/client/public-api";
 import { ReservationManagement } from "./ReservationManagement";
 import { FeedbackManagement } from "./FeedbackManagement";
+import { ContactManagement } from "./ContactManagement";
 import { ConfigurationManagement } from "./ConfigurationManagement";
 import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
@@ -57,10 +58,10 @@ const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({
 const PrivacyManagementView = lazy(() => import("./PrivacyManagement").then((module) => ({ default: module.PrivacyManagement })));
 import "./admin.css";
 
-type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
+type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Contact Inbox" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
 const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
   { name: "Overview", icon: LayoutDashboard, ready: true },
-  { name: "Website", icon: Leaf, ready: false },
+  { name: "Website", icon: Leaf, ready: true },
   { name: "Pages", icon: FileText, ready: true },
   { name: "Digital Menu", icon: UtensilsCrossed, ready: true },
   { name: "Media Studio", icon: Images, ready: true },
@@ -72,7 +73,8 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Content Studio", icon: FileText, ready: true },
   { name: "Analytics", icon: ChartNoAxesCombined, ready: true },
   { name: "Customer Feedback", icon: MessageSquare, ready: true },
-  { name: "Translations", icon: Languages, ready: false },
+  { name: "Translations", icon: Languages, ready: true },
+  { name: "Contact Inbox", icon: MessageSquare, ready: true },
   { name: "Users and Permissions", icon: Users, ready: true },
   { name: "Privacy & Data", icon: ShieldCheck, ready: true },
   { name: "Settings", icon: Settings, ready: true },
@@ -83,7 +85,10 @@ const mediaById = new Map(mediaManifest.assets.map((asset) => [asset.id, asset])
 export function AdminApp() {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [accounts, setAccounts] = useState<DevelopmentAccount[]>([]);
-  const [section, setSection] = useState<Section>("Overview");
+  const [section, setSection] = useState<Section>(() => {
+    const target = new URLSearchParams(window.location.search).get("section");
+    return target === "privacy" ? "Privacy & Data" : target === "system-health" ? "System Health" : "Overview";
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
@@ -139,7 +144,7 @@ export function AdminApp() {
         <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
           <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
           <nav aria-label="เมนูจัดการ">
-            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
+            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "System Health" ? can(session, "system:health:read") || can(session, "rms:notifications:manage") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
               <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
                 onClick={() => { setSection(name); setSidebarOpen(false); }}>
                 <Icon aria-hidden="true" size={18} />
@@ -154,6 +159,7 @@ export function AdminApp() {
         {sidebarOpen && <button className="admin-sidebar-scrim" type="button" aria-label="ปิดเมนู" onClick={() => setSidebarOpen(false)} />}
         <main id="admin-main" className="admin-main">
           {section === "Overview" && <Overview session={session} />}
+          {section === "Website" && (can(session, "content:read") ? <WebsiteWorkspace session={session} onNavigate={(target) => setSection(target)} /> : <RestrictedSection name="Website" />)}
           {section === "Pages" && (can(session, "content:read") ? <PagesCMS session={session} /> : <RestrictedSection name="Pages" />)}
           {section === "Digital Menu" && <MenuManagement session={session} />}
           {section === "Marketing" && (can(session, "campaigns:read") ? <MarketingWorkspace session={session} /> : <RestrictedSection name="Marketing" />)}
@@ -164,11 +170,13 @@ export function AdminApp() {
           {section === "Employees" && (can(session, "employees:read") ? <EmployeeManagement session={session} /> : <RestrictedSection name="Employees" />)}
           {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
+          {section === "Translations" && (can(session, "content:read") ? <PagesCMS session={session} initialLocale="en" translationMode /> : <RestrictedSection name="Translations" />)}
+          {section === "Contact Inbox" && (can(session, "contacts:read") ? <ContactManagement session={session} /> : <RestrictedSection name={section} />)}
           {section === "Settings" && (can(session, "settings:read") ? <><RestaurantSettingsManagement session={session} /><ConfigurationManagement session={session} onNavigate={(target) => setSection(target as Section)} /></> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
-          {section === "System Health" && (can(session, "system:health:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView /></Suspense> : <RestrictedSection name="System Health" />)}
+          {section === "System Health" && (can(session, "system:health:read") || can(session, "rms:notifications:manage") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView session={session} /></Suspense> : <RestrictedSection name="System Health" />)}
           {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
         </main>
       </div>
@@ -231,13 +239,27 @@ function Overview({ session }: { session: AdminSession }) {
 
 type PageDraft = { slug: string; kind: "page" | "experience"; title: string; description: string; blocks: ContentBlock[] };
 
-function PagesCMS({ session }: { session: AdminSession }) {
+function WebsiteWorkspace({ session, onNavigate }: { session: AdminSession; onNavigate: (target: Section) => void }) {
+  return <section className="admin-view">
+    <PageHeading eyebrow="เว็บไซต์ · revision และการอนุมัติ" title="Website & media" note="จัดการหน้าเว็บผ่าน editor เดิม และเลือกสื่อที่ผ่านการตรวจสิทธิ์ใน Media Studio; draft ยังไม่เผยแพร่" />
+    <div className="admin-health-grid">
+      <article className="admin-panel"><p>Pages</p><strong>Thai and English revisions</strong><small>แก้ไขเนื้อหา SEO และบล็อกสื่อ; ต้องผ่าน review, approve และ publish</small>
+        <button className="admin-primary-button" type="button" disabled={!can(session, "content:read")} onClick={() => onNavigate("Pages")}>เปิด Page CMS</button></article>
+      <article className="admin-panel"><p>Approved media</p><strong>Owner-reviewed assets</strong><small>จัดการ media review, replacement และ publication permissions ในระบบเดิม</small>
+        <button className="admin-primary-button" type="button" disabled={!can(session, "media:read")} onClick={() => onNavigate("Media Studio")}>เปิด Media Studio</button></article>
+    </div>
+  </section>;
+}
+
+function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }: {
+  session: AdminSession; initialLocale?: "th-TH" | "en"; translationMode?: boolean;
+}) {
   const [pages, setPages] = useState<AdminPageRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [media, setMedia] = useState<AdminMediaResponse["assets"]>([]);
   const [menuItems, setMenuItems] = useState<AdminMenuResponse["items"]>([]);
   const [selectedSlug, setSelectedSlug] = useState("");
-  const [locale, setLocale] = useState<"th-TH" | "en">("th-TH");
+  const [locale, setLocale] = useState<"th-TH" | "en">(initialLocale);
   const [draftEdit, setDraftEdit] = useState<{ key: string; value: PageDraft } | null>(null);
   const [historyState, setHistoryState] = useState<{ key: string; revisions: Awaited<ReturnType<typeof getAdminPageRevisions>>["revisions"] }>({ key: "", revisions: [] });
   const [newBlockType, setNewBlockType] = useState<"heading" | "paragraph" | "image" | "gallery" | "menu-highlights" | "cta">("paragraph");
@@ -247,6 +269,19 @@ function PagesCMS({ session }: { session: AdminSession }) {
   const selectionMade = useRef(false);
   const selected = pages.find((page) => page.slug === selectedSlug && page.locale === locale) ?? null;
   const existing = pages.find((page) => page.slug === selectedSlug) ?? null;
+  const thaiPages = pages.filter((page) => page.locale === "th-TH");
+  const thaiSlugs = new Set(thaiPages.map((page) => page.slug));
+  const englishBySlug = new Map(pages.filter((page) => page.locale === "en").map((page) => [page.slug, page]));
+  const missingTranslations = thaiPages.filter((page) => !englishBySlug.has(page.slug));
+  const translationsMissingSource = [...englishBySlug.values()].filter((page) => !thaiSlugs.has(page.slug));
+  const unpublishedTranslations = thaiPages.flatMap((page) => {
+    const translation = englishBySlug.get(page.slug);
+    return translation && translation.publishedRevision === null ? [translation] : [];
+  });
+  const draftTranslationUpdates = thaiPages.flatMap((page) => {
+    const translation = englishBySlug.get(page.slug);
+    return translation && translation.publishedRevision !== null && translation.state !== "published" ? [translation] : [];
+  });
   const draftKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}:${selected.state}` : `new:${selectedSlug}:${locale}:${existing?.kind ?? "page"}`;
   const initialDraft = selected
     ? { slug: selected.slug, kind: selected.kind, title: selected.title, description: selected.description ?? "", blocks: selected.blocks }
@@ -339,7 +374,16 @@ function PagesCMS({ session }: { session: AdminSession }) {
 
   return (
     <section className="admin-view">
-      <PageHeading eyebrow="เนื้อหา · ฉบับสังเคราะห์ในเครื่อง" title="Pages · ระบบจัดการเนื้อหา" note="แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่" />
+      <PageHeading eyebrow={translationMode ? "Localization · English translation" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
+        title={translationMode ? "Translations · EN" : "Pages · ระบบจัดการเนื้อหา"}
+        note="แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่" />
+      {translationMode && !loading && <div className="admin-translation-summary admin-configuration-panel" role="status">
+        <p>ต้นฉบับภาษาไทย {thaiPages.length} หน้า · มีฉบับภาษาอังกฤษ {thaiPages.length - missingTranslations.length} หน้า · เผยแพร่ภาษาอังกฤษ {thaiPages.length - missingTranslations.length - unpublishedTranslations.length} หน้า</p>
+        {missingTranslations.length > 0 && <p>ยังไม่มีฉบับอังกฤษ: {missingTranslations.map((page) => page.slug).join(", ")} · เลือก slug เพื่อสร้างร่างคำแปล</p>}
+        {translationsMissingSource.length > 0 && <p>หน้าอังกฤษที่ยังไม่มีต้นฉบับไทย: {translationsMissingSource.map((page) => page.slug).join(", ")}</p>}
+        {unpublishedTranslations.length > 0 && <p>ร่างภาษาอังกฤษที่ยังไม่เผยแพร่: {unpublishedTranslations.map((page) => `${page.slug} (${page.state})`).join(", ")}</p>}
+        {draftTranslationUpdates.length > 0 && <p>ร่างปรับปรุงภาษาอังกฤษ · ฉบับที่เผยแพร่ก่อนหน้ายังแสดงอยู่: {draftTranslationUpdates.map((page) => `${page.slug} (${page.state})`).join(", ")}</p>}
+      </div>}
       {notice && <p className="admin-success" role="status">{notice}</p>}
       {error && <p className="admin-alert" role="alert">{error}</p>}
       <div className="admin-cms-toolbar">

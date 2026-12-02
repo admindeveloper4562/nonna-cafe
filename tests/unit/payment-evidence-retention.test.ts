@@ -14,6 +14,10 @@ class SqliteStatement {
   async first<T>() { return (this.db.prepare(this.sql).get(...this.values) as T | undefined) ?? null; }
   async all<T>() { return { results: this.db.prepare(this.sql).all(...this.values) as T[], success: true }; }
   async run() {
+    if (/\bRETURNING\b/i.test(this.sql)) {
+      const results = this.db.prepare(this.sql).all(...this.values);
+      return { success: true, results, meta: { changes: results.length, last_row_id: 0 } };
+    }
     const result = this.db.prepare(this.sql).run(...this.values);
     return { success: true, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
   }

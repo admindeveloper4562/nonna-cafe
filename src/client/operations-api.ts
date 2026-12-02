@@ -9,6 +9,10 @@ import {
   RmsNotificationProcessResultSchema,
   RmsNotificationDeliveryInputSchema,
   RmsNotificationDeliveryResultSchema,
+  SystemNotificationQueueSchema,
+  SystemNotificationDispatchResultSchema,
+  SystemNotificationIncidentInputSchema,
+  SystemNotificationIncidentResultSchema,
 } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
@@ -18,9 +22,31 @@ export type AdminFeedbackSummary = ReturnType<typeof AdminFeedbackSummarySchema.
 export type NotificationQueue = ReturnType<typeof NotificationQueueSchema.parse>;
 export type RmsNotificationQueue = ReturnType<typeof RmsNotificationQueueSchema.parse>;
 export type AdminSystemHealth = ReturnType<typeof AdminSystemHealthSchema.parse>;
+export type SystemNotificationQueue = ReturnType<typeof SystemNotificationQueueSchema.parse>;
 
 export async function getAdminSystemHealth() {
   return request("/api/v1/admin/system-health", AdminSystemHealthSchema);
+}
+
+export async function getSystemNotificationQueue() {
+  return request("/api/v1/admin/system-notifications", SystemNotificationQueueSchema);
+}
+
+export async function dispatchSystemNotification(id: string, expectedRevision: number, csrf: string) {
+  return request(`/api/v1/admin/system-notifications/${encodeURIComponent(id)}/dispatch`, SystemNotificationDispatchResultSchema, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ expectedRevision }),
+  });
+}
+
+export async function recordVerifiedSystemIncident(input: {
+  classification: "backup_failure" | "recovery_failure" | "critical_operational";
+  evidenceReference: string;
+}, csrf: string) {
+  const body = SystemNotificationIncidentInputSchema.parse(input);
+  return request("/api/v1/admin/system-health/incidents", SystemNotificationIncidentResultSchema, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body),
+  });
 }
 
 export async function getFeedbackSummary(range: DateRange = {}) {

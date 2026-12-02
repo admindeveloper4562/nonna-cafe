@@ -129,8 +129,29 @@ export const ReservationPolicySchema = z.object({
   maxPartySize: z.number().int().min(1).max(30),
   defaultDurationMinutes: z.number().int().min(15).max(1440),
   statusTokenTtlHours: z.number().int().min(1).max(2160),
+  cancellationDeadlineMinutes: z.number().int().min(0).max(10080).default(120),
   noticeVersion: z.string().min(1).max(80),
 }).refine((policy) => policy.maxPartySize >= policy.minPartySize);
+
+export const ReservationPublicConfigurationSchema = z.object({
+  policy: z.object({
+    enabled: z.boolean(),
+    minLeadMinutes: z.number().int().min(0).max(10080),
+    maxAdvanceDays: z.number().int().min(1).max(365),
+    minPartySize: z.number().int().min(1).max(30),
+    maxPartySize: z.number().int().min(1).max(30),
+    cancellationDeadlineMinutes: z.number().int().min(0).max(10080).default(120),
+    noticeVersion: z.string().min(1).max(80),
+  }),
+  zones: z.array(z.object({ id: z.string().min(1), nameTh: z.string().min(1), nameEn: z.string().min(1) })),
+  serviceWindows: z.array(z.object({
+    zoneId: z.string().nullable(), weekday: z.number().int().min(0).max(6),
+    startsAtLocal: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+    endsAtLocal: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+    durationMinutes: z.number().int().positive(),
+  })),
+  blackouts: z.array(z.object({ businessDate: localDate, zoneId: z.string().nullable() })),
+});
 
 export const ReservationZoneSchema = z.object({
   id: z.string().min(1),
@@ -221,6 +242,7 @@ export type ReservationStaffSummary = z.infer<typeof ReservationStaffSummarySche
 export type ReservationStaffRecord = z.infer<typeof ReservationStaffRecordSchema>;
 export type ReservationArrivalOptions = z.infer<typeof ReservationArrivalOptionsSchema>;
 export type ReservationPolicy = z.infer<typeof ReservationPolicySchema>;
+export type ReservationPublicConfiguration = z.infer<typeof ReservationPublicConfigurationSchema>;
 export type ReservationZone = z.infer<typeof ReservationZoneSchema>;
 export type ReservationServiceWindow = z.infer<typeof ReservationServiceWindowSchema>;
 export type ReservationBlackout = z.infer<typeof ReservationBlackoutSchema>;

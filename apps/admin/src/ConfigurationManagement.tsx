@@ -42,7 +42,7 @@ const providerLabels: Record<AdminConfigurationReadiness["providers"][number]["s
 const setupSteps: { category: keyof AdminConfigurationReadiness["configuration"]["categories"]; section: string }[] = [
   { category: "governance", section: "Settings" },
   { category: "business-identity", section: "Settings" },
-  { category: "brand-media-website", section: "Pages" },
+  { category: "brand-media-website", section: "Website" },
   { category: "identity-security-access", section: "Users and Permissions" },
   { category: "employees-permissions", section: "Employees" },
   { category: "reservations-events", section: "Reservations" },
@@ -177,7 +177,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
         </div>
         <div className="admin-provider-readiness">
           <h3>สถานะตัวเชื่อมต่อ</h3>
-          <p>Resend รองรับการยืนยัน/กู้คืนตัวตนสังเคราะห์และอีเมลสถานะการจอง; privacy request และ critical incident ยังไม่มีแหล่งเหตุการณ์ที่อนุมัติให้ส่ง. LINE ใช้ outbox งาน RMS ในสภาพแวดล้อมพัฒนา. สถานะนี้ตรวจเพียง runtime bindings และ flag โดยไม่เปิดเผย credential หรือทดสอบการเชื่อมต่อ; ปิดการส่งจริงไว้โดยค่าเริ่มต้น. ใช้แดชบอร์ดภายนอกเพื่อตรวจ sender domain และ reply-to ที่เฝ้าดูอยู่; ให้ผู้ดูแลที่ได้รับอนุญาตจัดการ credential ใน managed secret store เท่านั้น</p>
+          <p>Resend adapter รองรับ account verification, reservation email และ internal privacy/system notification outbox. เหตุ critical ต้องบันทึกจาก evidence reference ที่ owner/manager ตรวจสอบแล้ว; ยังไม่มี automatic provider monitoring. LINE ใช้ RMS outbox ในสภาพแวดล้อมพัฒนา. สถานะนี้ตรวจเพียง runtime bindings และ flag โดยไม่เปิดเผย credential หรือทดสอบการเชื่อมต่อ; live delivery ยังปิดไว้จนกว่าจะมีการอนุมัติและ verified reply-to/application URL. ให้ผู้ดูแลที่ได้รับอนุญาตจัดการ credential ใน managed secret store เท่านั้น</p>
           <ul>{readiness.providers.map((provider) => (
             <li key={provider.provider}>
               <strong>{provider.provider === "resend" ? "Resend" : "LINE"}</strong>

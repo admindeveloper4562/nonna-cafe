@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Link, useLocation } from "react-router";
-import type { ContentBlock, PublicMenuResponse, PublicPage, ResponsiveMediaAsset } from "../../../packages/contracts/src";
+import type { ContentBlock, PublicMenuResponse, PublicPage, PublicRestaurantSettings, ResponsiveMediaAsset } from "../../../packages/contracts/src";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { ActionLink, ResponsivePhoto } from "../../../packages/ui/src";
 import { analyticsEnabled } from "../../../src/client/analytics-enabled";
+import { getPublicRestaurantSettings } from "../../../src/client/business-settings-api";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 export type Page =
@@ -40,6 +41,29 @@ const pagePaths: Record<Exclude<Page, "not-found">, string> = {
   terms: "/policies/terms",
 };
 
+const cmsRouteSlugs: Partial<Record<Exclude<Page, "not-found">, string>> = {
+  story: "our-story",
+  experiences: "experiences",
+  gallery: "gallery",
+  events: "events",
+  journal: "journal",
+  contact: "contact",
+  privacy: "privacy",
+  terms: "terms",
+  visit: "visit",
+};
+const cmsRouteLabels: Partial<Record<Exclude<Page, "not-found">, keyof typeof copy.th>> = {
+  story: "storyPage",
+  experiences: "experiencePage",
+  gallery: "galleryPage",
+  events: "eventsPage",
+  journal: "journalPage",
+  contact: "contactPage",
+  privacy: "privacyPage",
+  terms: "termsPage",
+  visit: "visitPage",
+};
+
 const assetById = new Map<string, ResponsiveMediaAsset>(publicMediaAssets.map((asset) => [asset.id, asset]));
 const featuredPhotos = publicMediaAssets.map((asset) => asset.id);
 const menuItems: { page: Page; label: keyof typeof copy.th }[] = [
@@ -57,11 +81,11 @@ const FeedbackPage = lazy(() => import("./FeedbackPage").then((module) => ({ def
 const PromotionsPage = lazy(() => import("./PromotionsPage").then((module) => ({ default: module.PromotionsPage })));
 const OrderPage = lazy(() => import("./OrderPage").then((module) => ({ default: module.OrderPage })));
 const StoryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.StoryView })));
-const ExperiencesView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.ExperiencesView })));
 const GalleryView = lazy(() => import("./PublicEditorialViews").then((module) => ({ default: module.GalleryView })));
 const AnalyticsPageView = analyticsEnabled ? lazy(() => import("./AnalyticsPageView").then((module) => ({ default: module.AnalyticsPageView }))) : null;
 const AdminApp = lazy(() => import("../../admin/src/AdminApp").then((module) => ({ default: module.AdminApp })));
 const StaffApp = lazy(() => import("../../staff/src/StaffApp").then((module) => ({ default: module.StaffApp })));
+const ContactPageView = lazy(() => import("./ContactPage").then((module) => ({ default: module.ContactPage })));
 
 export function App() {
   return <BrowserRouter><SiteExperience /></BrowserRouter>;
@@ -78,6 +102,9 @@ function SiteExperience() {
   const routePath = normalizePath(locale === "en" ? location.pathname.slice(3) || "/" : location.pathname);
   const guestOrderLocator = /^\/order\/([a-f0-9]{48})$/.exec(routePath)?.[1] ?? null;
   const page = useMemo(() => pageForPath(routePath), [routePath]);
+  const cmsSlug = page === "not-found"
+    ? /^\/([a-z0-9-]{1,80})$/.exec(routePath)?.[1] ?? null
+    : cmsRouteSlugs[page] ?? null;
   const text = copy[locale];
   const selected = selectedId ? assetById.get(selectedId) : undefined;
   const selectedIndex = selected ? featuredPhotos.indexOf(selected.id) : -1;
@@ -140,16 +167,22 @@ function SiteExperience() {
       <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>
       <SiteHeader locale={locale} page={page} path={location.pathname} />
       <main id="main-content" className="page-transition" key={`${locale}-${page}-${routePath}`}>
-          {page === "home" && <HomePage locale={locale} onPhotoOpen={openPhoto} />}
-          {page === "story" && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
+          {page === "home" && (import.meta.env.DEV
+            ? <HomePage locale={locale} onPhotoOpen={openPhoto} />
+            : <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
+                <PublishedPageRoute locale={locale} slug="home" homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />
+              </Suspense>)}
+          {page === "story" && import.meta.env.DEV && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
           {page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
           {page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
           {page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
-          {page === "experiences" && <ExperiencesPage locale={locale} onPhotoOpen={openPhoto} />}
-          {page === "gallery" && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
-          {page === "not-found" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PublishedPageRoute locale={locale} slug={routePath.replace(/^\//, "")} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} /></Suspense>}
-          {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && page !== "not-found" && (
+          {page === "gallery" && import.meta.env.DEV && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
+          {cmsSlug && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
+            {(!import.meta.env.DEV || !["story", "gallery"].includes(page)) && <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />}
+          </Suspense>}
+          {page === "contact" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ContactPageView locale={locale} /></Suspense>}
+          {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && !cmsSlug && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
             </Suspense>
@@ -268,7 +301,6 @@ function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: s
             <Link className="quiet-link" to={localizedPath(locale, pagePaths.story)}>{text.story}<span aria-hidden="true">↗</span></Link>
           </div>
         </div>
-        <p className="hero__caption">FB-000012 · {text.pending}</p>
         <a className="hero__scroll" href="#introduction"><span aria-hidden="true" />{text.scroll}</a>
         <span className="hero__folio" aria-hidden="true">01 — 04</span>
       </section>
@@ -308,7 +340,6 @@ function HomePage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: s
           <p>{text.countrysideBody}</p>
           <Link className="quiet-link quiet-link--light" to={localizedPath(locale, pagePaths.experiences)}>{copy[locale].experiencePage}<span aria-hidden="true">↗</span></Link>
         </div>
-        <span className="field-section__caption">FB-000024 · {text.pending}</span>
       </section>
 
       <section className="day-night-section section-pad" aria-labelledby="day-night-title">
@@ -360,16 +391,9 @@ function StoryPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: 
   </Suspense>;
 }
 
-function ExperiencesPage({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
-  const text = copy[locale];
-  return <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
-    <ExperiencesView locale={locale} onPhotoOpen={onPhotoOpen} PhotoButton={PhotoButton}>
-      <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />
-    </ExperiencesView>
-  </Suspense>;
-}
-
-function PublishedPageRoute({ locale, slug, homePath, onPhotoOpen }: { locale: Locale; slug: string; homePath: string; onPhotoOpen: (id: string) => void }) {
+function PublishedPageRoute({ locale, slug, unpublishedPage, homePath, onPhotoOpen }: {
+  locale: Locale; slug: string; unpublishedPage?: Exclude<Page, "not-found">; homePath: string; onPhotoOpen: (id: string) => void;
+}) {
   const [page, setPage] = useState<PublicPage | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState(false);
@@ -389,16 +413,17 @@ function PublishedPageRoute({ locale, slug, homePath, onPhotoOpen }: { locale: L
     ).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [attempt, locale, slug]);
-  if (notFound) return <StatusPage locale={locale} page="not-found" homePath={homePath} />;
+  const eyebrow = unpublishedPage ? copy[locale][cmsRouteLabels[unpublishedPage] ?? "journalPage"] : copy[locale].journalPage;
+  if (notFound) return <StatusPage locale={locale} page={unpublishedPage ?? "not-found"} homePath={homePath} />;
   if (error) return <section className="status-page page-width"><p role="alert">{locale === "th" ? "โหลดเนื้อหาไม่ได้" : "This page could not be loaded."}</p><button type="button" onClick={() => { setPage(null); setNotFound(false); setError(false); setAttempt((value) => value + 1); }}>{locale === "th" ? "ลองอีกครั้ง" : "Try again"}</button></section>;
   if (!page) return <section className="status-page page-width"><p role="status">{copy[locale].loading}</p></section>;
   return <article className="editorial-page cms-public-page"><div className="page-width">
     {page.synthetic && <p className="content-development-note" role="note">{copy[locale].menuSampleNotice}</p>}
-    <p className="eyebrow eyebrow--dark">NONNA · {locale === "th" ? "เรื่องราว" : "OUR JOURNAL"}</p>
+    <p className="eyebrow eyebrow--dark">NONNA · {eyebrow}</p>
     <h1>{page.title}</h1>
     {page.description && <p className="cms-public-page__description">{page.description}</p>}
     <PublishedContentBlocks page={page} locale={locale} onPhotoOpen={onPhotoOpen} />
-  </div></article>;
+  </div>{slug === "experiences" && <PublishedExperiences locale={locale} onPhotoOpen={onPhotoOpen} />}</article>;
 }
 
 function PublishedExperiences({ locale, onPhotoOpen }: { locale: Locale; onPhotoOpen: (id: string) => void }) {
@@ -484,13 +509,37 @@ function VisitSection({ locale }: { locale: Locale }) {
 
 function SiteFooter({ locale }: { locale: Locale }) {
   const text = copy[locale];
+  const settingsLocale: PublicRestaurantSettings["locale"] = locale === "th" ? "th" : "en";
+  const [settingsState, setSettingsState] = useState<{ locale: PublicRestaurantSettings["locale"]; value: PublicRestaurantSettings | null } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getPublicRestaurantSettings(settingsLocale)
+      .then((result) => { if (active) setSettingsState({ locale: settingsLocale, value: result }); })
+      .catch(() => { if (active) setSettingsState({ locale: settingsLocale, value: null }); });
+    return () => { active = false; };
+  }, [settingsLocale]);
+  const settings = settingsState?.locale === settingsLocale ? settingsState.value : null;
+  const socials = settings ? Object.entries(settings.socialLinks).filter((entry): entry is [string, string] => Boolean(entry[1])) : [];
+  const hasDetails = Boolean(settings && (settings.displayName || settings.phone || settings.email || settings.address || socials.length));
   return (
     <footer className="site-footer">
       <div className="site-footer__main page-width">
         <Link className="wordmark wordmark--footer" to={localizedPath(locale, "/")}>
           <span className="wordmark__thai">นอนนา</span><span className="wordmark__latin">NONNA · ISAN COUNTRYSIDE</span>
         </Link>
-        <p>{text.locationPending}</p>
+        <div className="site-footer__contact">
+          {settings?.displayName && <p>{settings.displayName}</p>}
+          {settings?.address ? <address>{settings.address}</address> : <p>{text.locationPending}</p>}
+          {(settings?.phone || settings?.email) && <p>
+            {settings.phone && <a href={`tel:${settings.phone}`}>{settings.phone}</a>}
+            {settings.phone && settings.email && " · "}
+            {settings.email && <a href={`mailto:${settings.email}`}>{settings.email}</a>}
+          </p>}
+          {socials.length > 0 && <nav aria-label={locale === "th" ? "ช่องทางสังคม" : "Social links"}>
+            {socials.map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer">{name === "line" ? "LINE" : name[0]!.toUpperCase() + name.slice(1)}</a>)}
+          </nav>}
+          {settings?.synthetic && hasDetails && <small role="note">{copy[locale].settingsSampleNotice}</small>}
+        </div>
         <a className="back-to-top" href="#main-content">{locale === "th" ? "กลับขึ้นด้านบน" : "Back to top"}<span aria-hidden="true">↑</span></a>
       </div>
       <div className="site-footer__bottom page-width">

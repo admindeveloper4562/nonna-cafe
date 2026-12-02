@@ -1,21 +1,21 @@
 # NONNA owner setup on iPad
 
-This guide describes owner tasks in the CMS. It does not mean the current Cloudflare Preview is an active restaurant application.
+This guide describes owner tasks in the CMS. It does not mean the current Cloudflare Preview is an active restaurant application. The master delivery roadmap is [NONNA-DELTA-001](https://app.notion.com/p/42a6d0ef3a02814d80d1c6a0d57994c3); the current owner-directed continuation is recorded in [DEC-008](../implementation/decisions/DEC-008-master-continuation-v0.3.3.md).
 
 ## Before signing in
 
 The current staging Preview is intentionally health-only: `/healthz` returns HTTP 200 and application routes such as `/admin/` return HTTP 404. Do not enter business or employee information there. The CMS is available only in the synthetic development environment until application-side staging security and activation are qualified. Production remains unavailable pending the separate release gates.
 
-Once an approved protected application URL is provided, open its `/admin/` route on the iPad and use the owner account issued for that environment. Development PIN accounts and the synthetic mailbox work only in the local development environment. If the account access panel is enabled for that environment, use it to verify the registered email or request account recovery. Verification links/codes expire and are single-use. Email verification is not multi-factor authentication; authenticator-app MFA was deferred by the owner and remains a security review item. Do not reuse a development password or PIN.
+Once an approved protected application URL is provided, open its `/admin/` route on the iPad and use the owner account issued for that environment. The current Preview has no application login: `/admin/` returns 404, and development PIN accounts and the synthetic mailbox work only in local development. Do not enter actual restaurant or employee data in that environment. When an owner account-access panel is enabled for an approved environment, use its email-verification workflow; verification links/codes expire and are single-use. Email verification is not multi-factor authentication; authenticator-app MFA was deferred by the owner and remains an independent security gate. Do not reuse a development password or PIN.
 
 ## Resume the guided setup
 
-1. In **Settings**, open **ตั้งค่าร้านบน iPad**. It reads saved settings and revisions, so you can save a draft and continue later without a separate checklist record.
-2. Work through each in-app step. Open the suggested existing screen from the wizard; save a draft, review the displayed revision, and use the available owner verification, approval, and publication actions only when the information is correct.
+1. In **Settings**, open **ตั้งค่าร้านบน iPad**. It computes the next step from the existing saved settings and domain records; it is a resume panel, not a separate checklist record.
+2. Open the suggested existing screen, save that screen's draft revision, and return to Settings later to resume. Use owner verification, approval, and publication actions only when the information is correct and the environment is explicitly approved for that operation.
 3. Read the 15 readiness cards in Settings. `Missing`, `Configured`, `Invalid`, `Pending verification`, `Verified`, `Approved`, and `Externally blocked` are distinct states. A saved value does not prove an external check or owner approval.
 4. Leave unknown business facts blank. Do not use sample names, prices, hours, employees, capacities, payment destinations, or tax settings as real restaurant data.
 
-The wizard and its linked screens use the existing revisioned settings and domain records. Routine setup does not require a terminal, source edits, direct SQL, JSON editing, rebuild, or redeployment. A provider dashboard may still be needed for provider-owned verification or credential setup.
+The resume panel and its linked screens use the existing revisioned settings and domain records. Routine setup does not require a terminal, source edits, direct SQL, JSON editing, rebuild, or redeployment. A provider dashboard may still be needed for provider-owned verification or credential setup.
 
 ## Configure the restaurant
 

@@ -29,6 +29,41 @@ import { readQrOrderingSuspension } from "./guest-ordering";
 
 export const businessSettingsApi = new Hono<RequestEnvironment>();
 
+export async function effectiveBillingPaymentMethods(db: D1Database, localDevelopment: boolean): Promise<Array<"cash" | "bank_transfer">> {
+  const row = await db.prepare(`SELECT id, revision, value_json AS valueJson FROM settings_revisions
+    WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
+    .first<{ id: string; revision: number; valueJson: string }>();
+  // Preserve the existing cash-only local workflow until the owner publishes an explicit policy.
+  if (!row) return ["cash"];
+  const settings = parseSettings(row.valueJson);
+  if (!settings) return [];
+  const ownerApprovals = await db.prepare(`SELECT
+      EXISTS (SELECT 1 FROM audit_events event JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+        WHERE event.entity_type = 'setting' AND event.entity_id = ? AND event.action = 'settings.restaurant_profile.verified') AS verified,
+      EXISTS (SELECT 1 FROM audit_events event JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+        WHERE event.entity_type = 'setting' AND event.entity_id = ? AND event.action = 'settings.restaurant.published') AS published`)
+    .bind(row.id, String(row.revision)).first<{ verified: number; published: number }>();
+  if (!ownerApprovals?.verified || !ownerApprovals.published) return [];
+
+  const methods: Array<"cash" | "bank_transfer"> = [];
+  if (settings.paymentPolicy.acceptedMethods.includes("cash")) methods.push("cash");
+  const transferMethods = settings.paymentPolicy.acceptedMethods
+    .filter((method): method is "bank_transfer" | "promptpay" => method === "bank_transfer" || method === "promptpay").sort();
+  if (!transferMethods.length || !isPaymentPolicyConfigured(settings.paymentPolicy)) return methods;
+  if (settings.paymentPolicy.officialQrMediaAssetId
+    && !await isApprovedPaymentQrAsset(db, settings.paymentPolicy.officialQrMediaAssetId, localDevelopment)) return methods;
+
+  const destination = await db.prepare(`SELECT event.details_json AS detailsJson FROM audit_events event
+    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    WHERE event.entity_type = 'setting' AND event.entity_id = ?
+      AND event.action = 'settings.restaurant_profile.payment_destination.verified'
+    ORDER BY event.occurred_at DESC LIMIT 1`).bind(row.id).first<{ detailsJson: string }>();
+  if (transferMethods.join(",") === verifiedDestinationMethods(destination?.detailsJson ?? null, row.revision).sort().join(",")) {
+    methods.push("bank_transfer");
+  }
+  return methods;
+}
+
 businessSettingsApi.get("/public/restaurant-settings", async (context) => {
   if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   const locale = context.req.query("locale") ?? "th";
@@ -738,7 +773,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     configuration: { schemaVersion: "0.2.0", environment: "synthetic", categories },
     providers: [
       { provider: "resend", adapterStatus: "installed",
-        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO"]),
+        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT"]),
         setupUrl: "https://resend.com/domains" },
       { provider: "line", adapterStatus: "installed",
         status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
