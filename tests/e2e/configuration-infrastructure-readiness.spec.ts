@@ -60,6 +60,8 @@ test("configuration readiness uses persisted evidence and exposes external accep
     { provider: "line", adapterStatus: "installed", status: "missing" },
   ]);
   expect(initialReadiness.providers.every((provider) => Object.keys(provider).sort().join(",") === "adapterStatus,provider,setupUrl,status")).toBe(true);
+  expect(initialReadiness.providers.find((provider) => provider.provider === "resend")?.setupUrl).toBe("https://resend.com/domains");
+  expect(initialReadiness.providers.find((provider) => provider.provider === "line")?.setupUrl).toBe("https://developers.line.biz/console/");
 
   const owner = await login(page, "dev-owner");
   expect(owner.status).toBe(201);

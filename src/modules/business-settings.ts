@@ -739,7 +739,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     providers: [
       { provider: "resend", adapterStatus: "installed",
         status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO"]),
-        setupUrl: "https://resend.com/docs/dashboard/api-keys/introduction" },
+        setupUrl: "https://resend.com/domains" },
       { provider: "line", adapterStatus: "installed",
         status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
         setupUrl: "https://developers.line.biz/console/" },
