@@ -154,6 +154,13 @@ export const PaymentReceiptSnapshotSchema = z.object({
   documentType: z.literal("ordinary_receipt"),
   isTaxDocument: z.literal(false),
   timezone: z.literal("Asia/Bangkok"),
+  issuer: z.object({
+    displayNameTh: z.string().trim().min(1).max(160).nullable(),
+    displayNameEn: z.string().trim().min(1).max(160).nullable(),
+    addressTh: z.string().trim().min(1).max(500).nullable(),
+    addressEn: z.string().trim().min(1).max(500).nullable(),
+    paperWidthMm: z.union([z.literal(58), z.literal(80)]).nullable(),
+  }).strict().default({ displayNameTh: null, displayNameEn: null, addressTh: null, addressEn: null, paperWidthMm: null }),
   bill: z.object({
     reference: z.string().min(1), currency: z.literal("THB"),
     subtotalSatang: satang, discountSatang: satang, totalSatang: satang,
