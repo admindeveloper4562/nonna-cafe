@@ -134,10 +134,17 @@ export function ConfigurationManagement({ session }: { session: AdminSession }) 
               {key === "preparation-delivery-cleaning" && <small>ต้องมีชื่อสถานีอาหารและเครื่องดื่ม พร้อมนโยบายน้ำแข็งและบรรจุภัณฑ์ที่ระบุแล้ว</small>}
               {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
+              {key === "governance" && <small>ต้องมีหลักฐาน owner review และ audit ใน revision ที่บันทึกไว้; ยังไม่มีการยืนยันนโยบายจริง</small>}
+              {key === "identity-security-access" && <small>การเข้าสู่ระบบสังเคราะห์ไม่ทดแทน privileged MFA หรือการตรวจสอบความปลอดภัยก่อน production</small>}
+              {key === "dashboards-ipad-cms" && <small>หน้า CMS พร้อมใช้งานในระบบ; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
+              {key === "marketing-bi" && <small>ต้องอ้างอิงแคมเปญและข้อมูลธุรกิจที่ owner ตรวจทานแล้ว; ข้อมูลสังเคราะห์ไม่ยืนยันผลจริง</small>}
+              {key === "infrastructure-integrations" && <small>สถานะนี้ตรวจเฉพาะ D1 และ R2 ที่ผูกกับ local Worker; Resend และ LINE ยังไม่เชื่อมในแอป</small>}
+              {key === "backup-continuity-handover" && <small>การกู้คืนสังเคราะห์ใน local ไม่ยืนยัน backup, retention หรือ RPO/RTO ของผู้ให้บริการ</small>}
               <small>{value.revision === null
                 ? ["reservations-events", "preparation-delivery-cleaning"].includes(key)
                   ? value.status === "missing" ? "ยังมีข้อมูลที่ต้องกำหนด" : "อ้างอิงหลาย revision"
-                  : key === "brand-media-website" && value.status === "configured" ? "อ่านจากหน้าที่เผยแพร่ ไม่ใช่ revision การตั้งค่าเดียว"
+                  : key === "infrastructure-integrations" && value.status === "configured" ? "ตรวจพบ D1 และ R2 local bindings"
+                    : key === "brand-media-website" && value.status === "configured" ? "อ่านจากหน้าที่เผยแพร่ ไม่ใช่ revision การตั้งค่าเดียว"
                     : "ยังไม่มี revision"
                 : `revision ${value.revision}`}{value.lastVerifiedAt ? ` · ${new Date(value.lastVerifiedAt).toLocaleDateString("th-TH")}` : ""}</small>
             </article>
