@@ -3,7 +3,7 @@ import type { AdminSession, BillDetail, PaymentReceipt } from "../../../packages
 import {
   createPaymentEvidenceHold, disposePaymentEvidence, getBill, getBillingSessions, getPaymentEvidence, getPaymentReceipt, paymentEvidenceFileUrl,
   discountBill, refundBill, rejectBillPayment, requestBill, reviewPaymentEvidence, setBillTip, splitBill, submitBillPayment,
-  uploadPaymentEvidence, verifyBillPayment, reopenBill, releasePaymentEvidenceHold, type BillingSession,
+  uploadPaymentEvidence, verifyBillPayment, reopenBill, releasePaymentEvidenceHold, type BillingSession, type BillingSessions,
 } from "../../../src/client/billing-api";
 
 type BillingPrintDocument =
@@ -16,7 +16,8 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   const [detail, setDetail] = useState<BillDetail | null>(null);
   const [printDocument, setPrintDocument] = useState<BillingPrintDocument | null>(null);
   const [evidence, setEvidence] = useState<Awaited<ReturnType<typeof getPaymentEvidence>>["evidence"]>([]);
-  const [method, setMethod] = useState<"cash" | "bank_transfer">("cash");
+  const [method, setMethod] = useState<BillingSessions["acceptedPaymentMethods"][number]>("cash");
+  const [acceptedPaymentMethods, setAcceptedPaymentMethods] = useState<BillingSessions["acceptedPaymentMethods"]>([]);
   const [claimBaht, setClaimBaht] = useState("");
   const [reference, setReference] = useState("");
   const [splitCount, setSplitCount] = useState("2");
@@ -51,6 +52,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   async function refresh(sessionId = selectedSessionId) {
     const result = await getBillingSessions();
     setSessions(result.sessions);
+    setAcceptedPaymentMethods(result.acceptedPaymentMethods);
+    setMethod((current) => result.acceptedPaymentMethods.includes(current)
+      ? current : result.acceptedPaymentMethods[0] ?? "cash");
     const active = result.sessions.find((item) => item.id === sessionId) ?? result.sessions[0] ?? null;
     setSelectedSessionId(active?.id ?? "");
     if (active?.bill) {
@@ -70,6 +74,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     void getBillingSessions().then((result) => {
       if (!active) return;
       setSessions(result.sessions);
+      setAcceptedPaymentMethods(result.acceptedPaymentMethods);
+      setMethod((current) => result.acceptedPaymentMethods.includes(current)
+        ? current : result.acceptedPaymentMethods[0] ?? "cash");
       const first = result.sessions[0] ?? null;
       setSelectedSessionId(first?.id ?? "");
       if (first?.bill) void Promise.all([getBill(first.bill.id), canReadEvidence ? getPaymentEvidence(first.bill.id) : Promise.resolve({ evidence: [] })]).then(([bill, evidenceResult]) => { if (active) { setDetail(bill); setEvidence(evidenceResult.evidence); setTipBaht((bill.bill.tipSatang / 100).toFixed(2)); } }).catch((reason: unknown) => {
@@ -132,6 +139,7 @@ export function BillingDesk({ session }: { session: AdminSession }) {
   async function addPayment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!detail) return;
+    if (!acceptedPaymentMethods.includes(method)) { setError("วิธีชำระนี้ไม่ได้เปิดใช้ในนโยบายร้านที่เผยแพร่แล้ว"); return; }
     const amountSatang = parseBaht(claimBaht);
     if (amountSatang === null) { setError("กรอกจำนวนเงินบาทได้ไม่เกินสองตำแหน่งทศนิยม"); return; }
     await run(() => submitBillPayment(detail.bill.id, {
@@ -386,10 +394,15 @@ export function BillingDesk({ session }: { session: AdminSession }) {
             {detail.payments.length === 0 && detail.bill.status === "outstanding" && detail.bill.totalSatang > 0 && <><label>ส่วนลด (บาท)<input inputMode="decimal" value={discountBaht} onChange={(event) => setDiscountBaht(event.target.value)} placeholder="เช่น 20.00" /></label><label>เหตุผลส่วนลด<input value={discountReason} onChange={(event) => setDiscountReason(event.target.value)} maxLength={300} /></label><button className="staff-button staff-button--quiet" type="button" disabled={busy} onClick={() => void applyDiscount()}>บันทึกส่วนลด</button></>}
             <label>ทิป (บาท)<input inputMode="decimal" value={tipBaht} onChange={(event) => setTipBaht(event.target.value)} /></label><button className="staff-button staff-button--quiet" type="button" disabled={busy || detail.payments.some((payment) => payment.status === "verified")} onClick={() => void updateTip()}>บันทึกทิป</button></div>}
           {canSubmitPayment && detail.bill.status !== "settled" && <form className="staff-billing__payment-form" onSubmit={(event) => void addPayment(event)}>
-            <h3>บันทึกวิธีชำระ</h3><label>วิธีชำระ<select value={method} onChange={(event) => setMethod(event.target.value as "cash" | "bank_transfer")}><option value="cash">เงินสด</option><option value="bank_transfer">โอน / PromptPay</option></select></label>
+            <h3>บันทึกวิธีชำระ</h3>{acceptedPaymentMethods.length > 0
+              ? <label>วิธีชำระ<select value={method} onChange={(event) => setMethod(event.target.value as BillingSessions["acceptedPaymentMethods"][number])}>
+                {acceptedPaymentMethods.includes("cash") && <option value="cash">เงินสด</option>}
+                {acceptedPaymentMethods.includes("bank_transfer") && <option value="bank_transfer">โอน / PromptPay</option>}
+              </select></label>
+              : <p role="status">ยังไม่มีวิธีชำระที่เปิดใช้ กรุณาให้เจ้าของกำหนดและเผยแพร่นโยบายก่อน</p>}
             <label>ยอดที่แจ้งชำระ (บาท)<input inputMode="decimal" value={claimBaht} onChange={(event) => setClaimBaht(event.target.value)} required /></label>
-            {method === "bank_transfer" && <label>เลขอ้างอิงธุรกรรม<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} required /></label>}
-            <p>รายการนี้จะรอผู้จัดการตรวจสอบยอดเงินจริงก่อนบันทึกการชำระ</p><button className="staff-button" type="submit" disabled={busy}>บันทึกรายการรอตรวจสอบ</button>
+            {acceptedPaymentMethods.includes("bank_transfer") && method === "bank_transfer" && <label>เลขอ้างอิงธุรกรรม<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} required /></label>}
+            <p>รายการนี้จะรอผู้จัดการตรวจสอบยอดเงินจริงก่อนบันทึกการชำระ</p><button className="staff-button" type="submit" disabled={busy || !acceptedPaymentMethods.includes(method)}>บันทึกรายการรอตรวจสอบ</button>
           </form>}
           {canVerify && detail.payments.some((payment) => payment.status === "verified") && <form className="staff-billing__payment-form" onSubmit={(event) => void submitRefund(event)}>
             <h3>คืนเงินหลังยืนยันการคืนเงินจริงแล้วเท่านั้น</h3>

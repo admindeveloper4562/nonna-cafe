@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { publishSyntheticTransferPolicy } from "./helpers/payment-policy";
 
 async function login(page: Page, userId: string) {
   return page.evaluate(async (id) => {
@@ -12,6 +13,7 @@ async function login(page: Page, userId: string) {
 
 test("receptionist uploads private transfer evidence and manager reviews then verifies payment in the staff UI", async ({ page }) => {
   await page.goto("/staff/");
+  await publishSyntheticTransferPolicy(page);
   const setup = await page.evaluate(async () => {
     type Json = Record<string, unknown>;
     const call = async (path: string, method = "GET", body?: Json, csrf?: string, key?: string) => {
