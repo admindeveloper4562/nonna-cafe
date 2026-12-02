@@ -286,7 +286,6 @@ BEFORE INSERT ON bill_payments
 WHEN NEW.transaction_reference IS NOT NULL AND EXISTS (
   SELECT 1 FROM private_event_deposits deposit
   WHERE deposit.transaction_reference = NEW.transaction_reference
-    AND deposit.status <> 'rejected'
     AND deposit.id IS NOT NEW.private_event_deposit_id
 )
 BEGIN
