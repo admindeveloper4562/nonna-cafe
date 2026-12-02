@@ -45,6 +45,9 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false) 
       entity_id TEXT NOT NULL,request_id TEXT NOT NULL,occurred_at TEXT NOT NULL,details_json TEXT NOT NULL);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0067_auth_email_recovery.sql"), "utf8"));
+  sqlite.exec(`CREATE TABLE employee_retention_dispositions (id TEXT PRIMARY KEY);
+    CREATE TRIGGER employee_retention_disposition_insert_guard BEFORE INSERT ON employee_retention_dispositions
+      BEGIN SELECT RAISE(ABORT, 'placeholder_guard'); END;`);
   const now = new Date().toISOString();
   for (const [id, email, role] of [
     ["dev-owner", "owner@nonna.test", "owner"],
