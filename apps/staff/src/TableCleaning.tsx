@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import type { AdminSession, GuestOrderInput, PublicMenuItem, StaffDiningSessions, StaffTableOperations, WaitlistEntry } from "../../../packages/contracts/src";
 import { fetchAllPublicMenu } from "../../../src/client/public-api";
 import { addStaffWaitlist, closeStaffDiningSession, createWalkInDiningSession, getStaffDiningSessions, getStaffTableOperations, getStaffWaitlist, moveStaffDiningSession, seatStaffWaitlistEntry, submitStaffDiningOrder, updateStaffTableStatus, updateStaffWaitlist } from "../../../src/client/zone-layout-api";
+import { notifyStaffWhenOffScreen, requestStaffNotificationPermission, staffNotificationPermission, type StaffNotificationPermission } from "./staff-notifications";
 
 function floorPoint(table: StaffTableOperations["tables"][number]) {
   return { x: Math.max(8, Math.min(92, table.layoutX)), y: Math.max(10, Math.min(90, table.layoutY)) };
@@ -28,6 +29,8 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   const [notice, setNotice] = useState("");
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [queueSignal, setQueueSignal] = useState("");
+  const [notificationPermission, setNotificationPermission] = useState<StaffNotificationPermission>(() => staffNotificationPermission());
+  const [notificationNotice, setNotificationNotice] = useState("");
   const isMounted = useRef(false);
   const previousNeedsCleaning = useRef<Set<string> | null>(null);
   const canReadDining = session.capabilities.includes("dining:read") || session.capabilities.includes("*");
@@ -48,6 +51,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
       if (previous) {
         const arrived = pending.filter((table) => !previous.has(table.id)).map((table) => table.displayId);
         setQueueSignal(arrived.length ? `แจ้งเตือนงานใหม่: ${arrived.join(", ")} รอทำความสะอาด` : "");
+        if (arrived.length) notifyStaffWhenOffScreen("cleaning");
       }
       previousNeedsCleaning.current = new Set(pending.map((table) => table.id));
       setTables(operations.tables); setSessions(dining.sessions); setWaitlist(queue.entries); setError("");
@@ -67,16 +71,30 @@ export function TableCleaning({ session }: { session: AdminSession }) {
 
   useEffect(() => {
     isMounted.current = true;
+    let timer = 0;
+    const refreshWhenAvailable = () => {
+      if (!isMounted.current) return;
+      const visible = document.visibilityState === "visible";
+      if (visible || staffNotificationPermission() === "granted") void load();
+      timer = window.setTimeout(refreshWhenAvailable, visible ? 30_000 : 60_000);
+    };
     const refreshWhenVisible = () => { if (document.visibilityState === "visible") void load(); };
-    void load();
-    const interval = window.setInterval(refreshWhenVisible, 30_000);
+    refreshWhenAvailable();
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       isMounted.current = false;
-      window.clearInterval(interval);
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [load]);
+
+  async function enableOffScreenNotifications() {
+    const permission = await requestStaffNotificationPermission();
+    setNotificationPermission(permission);
+    setNotificationNotice(permission === "granted" ? "เปิดการแจ้งเตือนของเบราว์เซอร์แล้ว · ต้องเปิดหน้าคิวทิ้งไว้" :
+      permission === "denied" ? "เบราว์เซอร์ปิดการแจ้งเตือนไว้ · เปลี่ยนสิทธิ์ได้ในการตั้งค่าเบราว์เซอร์" :
+        permission === "unsupported" ? "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน" : "ยังไม่ได้อนุญาตการแจ้งเตือน");
+  }
 
   async function changeStatus(id: string, revision: number, nextStatus: string, reasonCode: string) {
     setBusyId(id); setError(""); setNotice("");
@@ -181,7 +199,14 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   }, [tables]);
 
   return <section className="staff-table-operations" aria-labelledby="table-operations-title">
-    <header className="staff-heading"><div><p className="staff-eyebrow">TABLE TURNOVER · LOCAL SYNTHETIC</p><h1 id="table-operations-title">โต๊ะและการทำความสะอาด</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => void load()}>โหลดสถานะล่าสุด</button></header>
+    <header className="staff-heading"><div><p className="staff-eyebrow">TABLE TURNOVER · LOCAL SYNTHETIC</p><h1 id="table-operations-title">โต๊ะและการทำความสะอาด</h1></div><div className="staff-table-operations__controls">
+      <button className="staff-button staff-button--quiet" type="button" disabled={notificationPermission !== "default"} aria-pressed={notificationPermission === "granted"} onClick={() => void enableOffScreenNotifications()}>
+        {notificationPermission === "granted" ? "เปิดการแจ้งเตือนนอกจอแล้ว" : notificationPermission === "denied" ? "อนุญาตแจ้งเตือนในการตั้งค่าเบราว์เซอร์" : notificationPermission === "unsupported" ? "เบราว์เซอร์ไม่รองรับการแจ้งเตือน" : "เปิดการแจ้งเตือนเมื่อลดหน้าต่าง"}
+      </button>
+      <button className="staff-button staff-button--quiet" type="button" onClick={() => void load()}>โหลดสถานะล่าสุด</button>
+    </div></header>
+    {notificationNotice && <p role="status" className="staff-notice">{notificationNotice}</p>}
+    <p className="staff-table-operations__notification-limit">การแจ้งเตือนนอกจอเป็นแบบ best-effort; เปิดหน้านี้ค้างไว้ และระบบปฏิบัติการอาจพักแท็บเบื้องหลัง</p>
     <p>สถานะการรับแขกและชำระเงินจะเปลี่ยนผ่านขั้นตอนที่เกี่ยวข้องเท่านั้น</p>
     <p className="staff-notice" role="status" aria-live="polite" aria-atomic="true">
       คิวทำความสะอาด: {tables.filter((table) => table.status === "needs_cleaning").length} โต๊ะรอเริ่ม · {tables.filter((table) => table.status === "cleaning").length} โต๊ะกำลังทำความสะอาด

@@ -78,6 +78,8 @@
 .staff-voucher-result p { margin: 0; color: #475341; line-height: 1.6; }
 .staff-table-operations { width: min(100% - 2rem, 92rem); margin: clamp(1rem, 3vw, 2.5rem) auto; }
 .staff-table-operations > p { color: #5d6756; font-size: .85rem; }
+.staff-table-operations__controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.staff-table-operations__notification-limit { margin-top: .25rem; }
 .staff-floor-maps, .staff-table-list-section { margin-block: 1.1rem; }
 .staff-floor-maps > h2, .staff-table-list-section > h2 { margin: .1rem 0 .4rem; font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.25rem; }
 .staff-floor-maps > p { color: #5d6756; font-size: .8rem; }
