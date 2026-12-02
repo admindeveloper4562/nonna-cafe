@@ -161,6 +161,7 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   await page.getByRole("button", { name: "Translations" }).click();
   await expect(page.getByRole("heading", { name: "Translations · EN" })).toBeVisible();
   await expect(page.getByLabel("ภาษาเนื้อหา")).toHaveValue("en");
+  await expect(page.getByText(/ต้นฉบับภาษาไทย/)).toBeVisible();
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Pages" }).click();
   await expect(page.getByRole("heading", { name: "Pages · ระบบจัดการเนื้อหา" })).toBeVisible();
@@ -177,6 +178,9 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   const reloadResult = await reloadUiResponse;
   expect(reloadResult.status(), await reloadResult.text()).toBe(200);
   await expect(page.getByRole("status")).toContainText("ยังไม่แสดงต่อสาธารณะ");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Translations" }).click();
+  await expect(page.locator(".admin-translation-summary")).toContainText(`cms-ui-${suffix}`);
   expect((await page.request.get(`/api/v1/public/pages/cms-ui-${suffix}?locale=th-TH`)).status()).toBe(404);
 
   const pageSlug = `cms-${suffix}`;

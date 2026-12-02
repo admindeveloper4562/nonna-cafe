@@ -266,6 +266,15 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
   const selectionMade = useRef(false);
   const selected = pages.find((page) => page.slug === selectedSlug && page.locale === locale) ?? null;
   const existing = pages.find((page) => page.slug === selectedSlug) ?? null;
+  const thaiPages = pages.filter((page) => page.locale === "th-TH");
+  const thaiSlugs = new Set(thaiPages.map((page) => page.slug));
+  const englishBySlug = new Map(pages.filter((page) => page.locale === "en").map((page) => [page.slug, page]));
+  const missingTranslations = thaiPages.filter((page) => !englishBySlug.has(page.slug));
+  const translationsMissingSource = [...englishBySlug.values()].filter((page) => !thaiSlugs.has(page.slug));
+  const unpublishedTranslations = thaiPages.flatMap((page) => {
+    const translation = englishBySlug.get(page.slug);
+    return translation && translation.state !== "published" ? [translation] : [];
+  });
   const draftKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}:${selected.state}` : `new:${selectedSlug}:${locale}:${existing?.kind ?? "page"}`;
   const initialDraft = selected
     ? { slug: selected.slug, kind: selected.kind, title: selected.title, description: selected.description ?? "", blocks: selected.blocks }
@@ -361,6 +370,12 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
       <PageHeading eyebrow={translationMode ? "Localization · English translation" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
         title={translationMode ? "Translations · EN" : "Pages · ระบบจัดการเนื้อหา"}
         note="แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่" />
+      {translationMode && !loading && <div className="admin-translation-summary admin-configuration-panel" role="status">
+        <p>ต้นฉบับภาษาไทย {thaiPages.length} หน้า · มีฉบับภาษาอังกฤษ {thaiPages.length - missingTranslations.length} หน้า · เผยแพร่ภาษาอังกฤษ {thaiPages.length - missingTranslations.length - unpublishedTranslations.length} หน้า</p>
+        {missingTranslations.length > 0 && <p>ยังไม่มีฉบับอังกฤษ: {missingTranslations.map((page) => page.slug).join(", ")} · เลือก slug เพื่อสร้างร่างคำแปล</p>}
+        {translationsMissingSource.length > 0 && <p>หน้าอังกฤษที่ยังไม่มีต้นฉบับไทย: {translationsMissingSource.map((page) => page.slug).join(", ")}</p>}
+        {unpublishedTranslations.length > 0 && <p>ร่างภาษาอังกฤษที่ยังไม่เผยแพร่: {unpublishedTranslations.map((page) => `${page.slug} (${page.state})`).join(", ")}</p>}
+      </div>}
       {notice && <p className="admin-success" role="status">{notice}</p>}
       {error && <p className="admin-alert" role="alert">{error}</p>}
       <div className="admin-cms-toolbar">

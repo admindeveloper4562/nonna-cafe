@@ -42,7 +42,7 @@ const providerLabels: Record<AdminConfigurationReadiness["providers"][number]["s
 const setupSteps: { category: keyof AdminConfigurationReadiness["configuration"]["categories"]; section: string }[] = [
   { category: "governance", section: "Settings" },
   { category: "business-identity", section: "Settings" },
-  { category: "brand-media-website", section: "Pages" },
+  { category: "brand-media-website", section: "Website" },
   { category: "identity-security-access", section: "Users and Permissions" },
   { category: "employees-permissions", section: "Employees" },
   { category: "reservations-events", section: "Reservations" },
