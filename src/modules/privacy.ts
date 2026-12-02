@@ -325,7 +325,8 @@ privacyApi.post("/admin/privacy/requests", async (context) => {
   if (parsed instanceof Response) return parsed;
   const target = await findTarget(context, parsed.recordType, parsed.targetId);
   if (!target || (context.env.APP_ENV === "production" && target.isSynthetic)
-    || (context.env.APP_ENV === "development" && !target.isSynthetic)) {
+    || (context.env.APP_ENV === "development" && !target.isSynthetic)
+    || (parsed.recordType === "payment_evidence" && context.env.APP_ENV !== "development")) {
     return apiFailure(context, "NOT_FOUND", "The eligible record was not found.", 404);
   }
   if (parsed.recordType === "staff" && target.role === "owner" && parsed.requestType === "offboard") {
