@@ -20,6 +20,7 @@ function requestFor(tableStatus: string, sessionStatus: string) {
     CREATE TABLE dining_tables(id TEXT, zone_id TEXT, display_id TEXT, qr_locator TEXT, is_synthetic INTEGER, operational_status TEXT);
     CREATE TABLE table_allocations(table_id TEXT, session_id TEXT, released_at TEXT, operation_id TEXT);
     CREATE TABLE dining_sessions(id TEXT, status TEXT, is_synthetic INTEGER, last_operation_id TEXT);
+    CREATE TABLE settings_revisions(id TEXT PRIMARY KEY, setting_key TEXT, revision INTEGER, value_json TEXT, state TEXT);
   `);
   sqlite.exec(`INSERT INTO zones VALUES ('zone-1','Synthetic',1,1);
     INSERT INTO dining_tables VALUES ('table-1','zone-1','T-1','${"a".repeat(48)}',1,'${tableStatus}');

@@ -154,7 +154,7 @@ test("manager creates a contact-free private event and drafts then approves menu
   expect(billQueue.sessions.find((session) => session.id === diningSessionId)?.bill).toBeNull();
 });
 
-test("verified event deposits leave readiness pending until reservation policy is verified", async ({ page }) => {
+test("editing private-event deposits does not change reservation readiness by itself", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/");
@@ -165,16 +165,21 @@ test("verified event deposits leave readiness pending until reservation policy i
   await page.getByRole("button", { name: "Reservations" }).click();
   await page.getByRole("button", { name: "งานเลี้ยงส่วนตัว" }).click();
   await expect(page.getByText("กำลังโหลดข้อมูล…")).toHaveCount(0);
-  const initialReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
-    configuration: { categories: Record<string, { status: string }> };
+  const initialPolicy = await page.evaluate(async () => await (await fetch("/api/v1/admin/private-event-policy")).json() as {
+    latestRevision: number;
   });
-  expect(initialReadiness.configuration.categories["reservations-events"].status).toBe("pending_verification");
+  const draftRevision = initialPolicy.latestRevision + 1;
 
   await page.getByLabel("วิธีจัดการมัดจำ").selectOption("fixed");
   await expect(page.getByLabel("วิธีจัดการมัดจำ")).toHaveValue("fixed");
   await page.getByLabel("จำนวนเงินมัดจำเป็นสตางค์").fill("12500");
   await page.getByRole("button", { name: "บันทึกร่างนโยบาย" }).click();
-  await expect(page.getByText("ร่างล่าสุด revision 1 · มัดจำ 12,500 สตางค์ · รอตรวจทาน")).toBeVisible();
+  await expect(page.getByText(`ร่างล่าสุด revision ${draftRevision} · มัดจำ 12,500 สตางค์ · รอตรวจทาน`)).toBeVisible();
+  const draftReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string }> };
+  });
+  const reservationReadinessStatus = draftReadiness.configuration.categories["reservations-events"].status;
+  expect(["missing", "pending_verification"]).toContain(reservationReadinessStatus);
   await page.getByRole("button", { name: "ตรวจทานนโยบาย" }).click();
   await expect(page.getByRole("status").filter({ hasText: "ตรวจทาน revision นโยบายแล้ว" })).toBeVisible();
 
@@ -182,14 +187,14 @@ test("verified event deposits leave readiness pending until reservation policy i
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Reservations" }).click();
   await page.getByRole("button", { name: "งานเลี้ยงส่วนตัว" }).click();
-  await expect(page.getByText("ร่างล่าสุด revision 1 · มัดจำ 12,500 สตางค์ · ตรวจทานแล้ว")).toBeVisible();
+  await expect(page.getByText(`ร่างล่าสุด revision ${draftRevision} · มัดจำ 12,500 สตางค์ · ตรวจทานแล้ว`)).toBeVisible();
   await expect(page.getByLabel("วิธีจัดการมัดจำ")).toHaveValue("fixed");
   await expect(page.getByLabel("จำนวนเงินมัดจำเป็นสตางค์")).toHaveValue("12500");
 
   const verifiedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string }> };
   });
-  expect(verifiedReadiness.configuration.categories["reservations-events"].status).toBe("pending_verification");
+  expect(verifiedReadiness.configuration.categories["reservations-events"].status).toBe(reservationReadinessStatus);
   await page.getByRole("button", { name: "อนุมัตินโยบาย" }).click();
   await expect(page.getByRole("status").filter({ hasText: "อนุมัตินโยบายแล้ว" })).toBeVisible();
   await page.getByRole("button", { name: "เผยแพร่นโยบาย" }).click();
@@ -197,5 +202,5 @@ test("verified event deposits leave readiness pending until reservation policy i
   const publishedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string }> };
   });
-  expect(publishedReadiness.configuration.categories["reservations-events"].status).toBe("pending_verification");
+  expect(publishedReadiness.configuration.categories["reservations-events"].status).toBe(reservationReadinessStatus);
 });

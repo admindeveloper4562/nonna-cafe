@@ -12,8 +12,9 @@ test("analytics keeps engagement, reservation cohort and redemptions separate on
   await page.getByRole("button", { name: "Analytics" }).click();
   const dashboard = page.locator(".analytics-dashboard");
   await expect(page.getByRole("heading", { name: "เส้นทางจากเนื้อหาสู่การมาเยือน" })).toBeVisible();
-  await dashboard.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
-  await dashboard.getByLabel("ถึงวันที่").fill("2026-11-27");
+  const analyticsRange = dashboard.locator("form.analytics-range");
+  await analyticsRange.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
+  await analyticsRange.getByLabel("ถึงวันที่").fill("2026-11-27");
   await page.getByRole("button", { name: "แสดงข้อมูล" }).click();
   await expect(page.getByRole("heading", { name: "เทียบช่วงก่อนหน้าที่มีจำนวนวันเท่ากัน" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "แนวโน้มรายวัน" })).toBeVisible();
@@ -67,8 +68,9 @@ test("authorized manager can calculate separate conservative, base and optimisti
   await page.getByRole("button", { name: /Synthetic Manager/ }).click();
   await page.getByRole("button", { name: "Analytics" }).click();
   const dashboard = page.locator(".analytics-dashboard");
-  await dashboard.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
-  await dashboard.getByLabel("ถึงวันที่").fill("2026-11-27");
+  const analyticsRange = dashboard.locator("form.analytics-range");
+  await analyticsRange.getByLabel("ตั้งแต่วันที่").fill("2026-11-26");
+  await analyticsRange.getByLabel("ถึงวันที่").fill("2026-11-27");
   await page.getByRole("button", { name: "แสดงข้อมูล" }).click();
   await expect(page.getByRole("heading", { name: "จำลองผลลัพธ์ทางการเงิน" })).toBeVisible();
   await page.getByLabel("ลูกค้าเฉลี่ยต่อวัน").fill("10");

@@ -44,7 +44,10 @@ function database(withProviderMigration = true) {
     CREATE TABLE bill_refunds(id TEXT PRIMARY KEY,bill_id TEXT,payment_id TEXT,method TEXT,amount_satang INTEGER,tip_satang INTEGER);
     CREATE TABLE bills(id TEXT PRIMARY KEY,bill_reference TEXT,is_synthetic INTEGER NOT NULL);
     CREATE TABLE bill_payments(id TEXT PRIMARY KEY,bill_id TEXT NOT NULL,method TEXT NOT NULL,status TEXT NOT NULL,
-      created_at TEXT NOT NULL,verified_at TEXT,received_amount_satang INTEGER NOT NULL DEFAULT 0,change_satang INTEGER NOT NULL DEFAULT 0);
+      created_at TEXT NOT NULL,verified_at TEXT,received_amount_satang INTEGER NOT NULL DEFAULT 0,change_satang INTEGER NOT NULL DEFAULT 0,
+      private_event_deposit_id TEXT);
+    CREATE TABLE private_event_deposits(id TEXT PRIMARY KEY,received_service_day_id TEXT,method TEXT,status TEXT,
+      received_amount_satang INTEGER,change_satang INTEGER);
     CREATE TABLE bill_payment_evidence(id TEXT PRIMARY KEY,bill_id TEXT NOT NULL,payment_id TEXT NOT NULL,
       status TEXT NOT NULL,is_synthetic INTEGER NOT NULL,uploaded_at TEXT NOT NULL);
     CREATE TABLE settings_revisions(id TEXT PRIMARY KEY,setting_key TEXT NOT NULL,revision INTEGER NOT NULL,value_json TEXT NOT NULL,state TEXT NOT NULL,author_id TEXT,created_at TEXT);
