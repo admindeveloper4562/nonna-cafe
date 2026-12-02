@@ -47,3 +47,13 @@ Historical evidence records a task that observed unrestricted outbound policy. I
 
 
 In the newly launched NONNA-Development task on 2026-12-01, restricted/enforced outbound policy was rechecked without credentials: the allowlisted npm registry returned HTTP 200 and unlisted `example.org` was denied at CONNECT with HTTP 403. GitHub identity and Cloudflare authentication succeeded with values suppressed. Cloud environment status showed managed credentials available only to their configured API domains. Reusable setup/start commands and the pinned WebKit dependency workaround remain the supported iPad/Cloud path. Publisher-only private-sharing and exact editor-field confirmation are still open under CLOUD-001.
+
+## 2026-12-02 current environment acceptance
+
+The managed NONNA-Development environment status is connected/current and reports outbound mode restricted with enforcement active. A credential-free request to the allowlisted npm registry returned HTTP 200; a harmless request to unlisted example.org was denied during proxy CONNECT with HTTP 403. GitHub identity and Cloudflare Wrangler authentication succeeded with their output suppressed. No credentials were transmitted with the network probes or printed.
+
+The current integrated application checkpoint is develop 34152edb95838988a45d77daac8d5d8f9160ee48. Staging run 46779508896 verified exact PR provenance, reported no migrations pending and passed the health-only smoke on https://staging-nonna.admin-developer4562.workers.dev. Production was untouched. The smoke asserts /healthz HTTP 200 and HTTP 404 for /, /admin/, /staff/, /api/v1/auth and /api/v1/admin.
+
+Do not rerun the historical clean-checkout qualification just because a new task starts. Follow scripts/cloud-setup.sh, scripts/cloud-preflight.sh and npm run dev when environment setup or onboarding requires them. For WebKit on an image without root/system packages, use the reproducible scripts/cloud-webkit-bundle-deps.sh recovery path above.
+
+Publisher-only confirmation of owner-private sharing and the exact published setup/start editor fields remains open under CLOUD-001. The current agent tool inventory exposed no native context-mode or Serena MCP tools; use the repository fallback skills unless a later task actually exposes those tools. Package declarations and hook configuration do not prove that hosted tools or lifecycle hooks ran.
