@@ -131,7 +131,9 @@ BEGIN
     json_object('reversalId', NEW.id, 'billId', NEW.bill_id, 'amountSatang', NEW.amount_satang,
       'tipSatang', NEW.tip_satang, 'billRevisionBefore', NEW.bill_revision_before,
       'billRevisionAfter', NEW.bill_revision_after, 'reason', NEW.reason,
-      'correctionType', 'non_cash_verification_reversal', 'reasonSource', 'operator_attestation',
+      'correctionType', 'ledger_verification_reversal_no_refund',
+      'paymentMethod', (SELECT method FROM bill_payments WHERE id = NEW.payment_id),
+      'cashRefundRecorded', json('false'), 'reasonSource', 'operator_attestation',
       'externalEvidenceVerified', json('false')));
 END;
 
