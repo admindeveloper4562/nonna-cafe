@@ -208,7 +208,7 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
   // The service-day ledger is synthetic-only today; never label it as actual settlement data.
   if (query.basis === "actual") return { rows: [], truncated: false };
   const [days, payments, deposits, refunds, discounts, orderChanges, recoveries] = await Promise.all([
-    db.prepare("SELECT business_date AS day FROM service_days WHERE business_date >= ? AND business_date <= ? ORDER BY business_date")
+    db.prepare("SELECT business_date AS day FROM service_days WHERE is_synthetic = 1 AND business_date >= ? AND business_date <= ? ORDER BY business_date")
       .bind(query.from, query.to).all<{ day: string }>(),
     db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT payment.id) AS verifiedPayments,
       SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
@@ -219,20 +219,22 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       SUM(CASE WHEN payment.method = 'bank_transfer' THEN allocation.settledSatang ELSE 0 END) AS bankTransferSettledSatang,
       SUM(allocation.tipSatang) AS tipSatang
       FROM service_day_attributions attribution
-      JOIN service_days day ON day.id = attribution.service_day_id
+      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1
       JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.status = 'verified'
       JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
       JOIN (SELECT payment_id, SUM(amount_satang) AS settledSatang, SUM(tip_satang) AS tipSatang
         FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
-      WHERE attribution.event_type = 'payment.verified' AND day.business_date >= ? AND day.business_date <= ?
+      WHERE attribution.is_synthetic = 1 AND attribution.event_type = 'payment.verified'
+        AND day.business_date >= ? AND day.business_date <= ?
       GROUP BY day.business_date ORDER BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day,
       SUM(CASE WHEN deposit.method = 'cash' THEN deposit.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
       SUM(CASE WHEN deposit.method = 'cash' THEN deposit.change_satang ELSE 0 END) AS cashChangeSatang,
       SUM(CASE WHEN deposit.status IN ('verified_held', 'owner_review') THEN deposit.amount_satang ELSE 0 END) AS depositHeldSatang
-      FROM private_event_deposits deposit JOIN service_days day ON day.id = deposit.received_service_day_id
-      WHERE day.business_date >= ? AND day.business_date <= ?
+      FROM private_event_deposits deposit JOIN service_days day
+        ON day.id = deposit.received_service_day_id AND day.is_synthetic = 1
+      WHERE deposit.is_synthetic = 1 AND day.business_date >= ? AND day.business_date <= ?
         AND deposit.status IN ('verified_held', 'owner_review', 'applied')
       GROUP BY day.business_date ORDER BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),
@@ -255,7 +257,9 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       WHERE change.created_at >= ? AND change.created_at < ? GROUP BY day`)
       .bind(startUtc, endUtc).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT recovery.payment_id) AS recoveredPayments
-      FROM service_day_recoveries recovery JOIN service_days day ON day.id = recovery.service_day_id
+      FROM service_day_recoveries recovery JOIN service_days day ON day.id = recovery.service_day_id AND day.is_synthetic = 1
+      JOIN bill_payments payment ON payment.id = recovery.payment_id
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
       WHERE day.business_date >= ? AND day.business_date <= ? GROUP BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),
   ]);

@@ -30,7 +30,7 @@ function environment(capabilities = ["analytics:read", "metrics:read"]) {
           if (sql.includes("FROM role_permissions")) return { results: [
             ...capabilities.map((capability) => ({ capability })),
           ] };
-          if (sql.includes("FROM service_days WHERE business_date")) return { results: [{ day: "2026-12-01" }] };
+          if (sql.includes("FROM service_days WHERE") && sql.includes("business_date")) return { results: [{ day: "2026-12-01" }] };
           return { results: [] };
         },
         run: async () => {
@@ -90,7 +90,7 @@ describe("weekly settlement report preparation", () => {
       } },
     });
     expect(body.preparedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(body.report.rows[0]?.depositSettledSatang).toBeNull();
+    expect(body.report.rows[0]?.depositSettledSatang).toBe(0);
     expect(JSON.stringify(body)).not.toContain("report@example.test");
   });
 

@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { AdminReportSchema } from "../../packages/contracts/src";
+import { prepareWeeklySettlementSnapshot, weeklySettlementCron } from "../../src/modules/weekly-settlement-snapshots";
 import worker from "../../src/worker";
 
 type Rows = {
@@ -134,6 +137,118 @@ describe("bounded administration reports", () => {
     expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
       && sql.includes("day.business_date >= ?") && sql.includes("day.business_date <= ?"))).toBe(true);
     expect(queries.some((sql) => sql.includes("private_event_deposit_id IS NULL"))).toBe(true);
+  });
+
+  it("excludes actual service-day rows from every synthetic settlement source", async () => {
+    const sqlite = new DatabaseSync(":memory:");
+    const now = new Date().toISOString();
+    const token = "synthetic-session";
+    const queries: string[] = [];
+    sqlite.exec(`
+      CREATE TABLE users (id TEXT, email TEXT, display_name TEXT, role TEXT, status TEXT, auth_provider TEXT);
+      CREATE TABLE sessions (id TEXT, user_id TEXT, token_hash TEXT, csrf_token TEXT, issued_at TEXT,
+        expires_at TEXT, last_seen_at TEXT, revoked_at TEXT, auth_method TEXT);
+      CREATE TABLE employee_records (id TEXT, user_id TEXT, employment_status TEXT, classification TEXT);
+      CREATE TABLE employee_auth_credentials (employee_record_id TEXT, activated_at TEXT, pin_hash TEXT);
+      CREATE TABLE role_permissions (role TEXT, capability TEXT);
+      CREATE TABLE service_days (id TEXT, business_date TEXT, is_synthetic INTEGER);
+      CREATE TABLE service_day_attributions (id TEXT, service_day_id TEXT, event_type TEXT, entity_id TEXT, is_synthetic INTEGER);
+      CREATE TABLE bills (id TEXT, is_synthetic INTEGER);
+      CREATE TABLE bill_payments (id TEXT, bill_id TEXT, method TEXT, status TEXT, received_amount_satang INTEGER,
+        change_satang INTEGER, private_event_deposit_id TEXT);
+      CREATE TABLE bill_payment_allocations (payment_id TEXT, amount_satang INTEGER, tip_satang INTEGER);
+      CREATE TABLE private_event_deposits (id TEXT, is_synthetic INTEGER, received_service_day_id TEXT, method TEXT,
+        received_amount_satang INTEGER, change_satang INTEGER, amount_satang INTEGER, status TEXT);
+      CREATE TABLE service_day_refund_attributions (refund_id TEXT, service_day_id TEXT, method TEXT, amount_satang INTEGER, occurred_at TEXT);
+      CREATE TABLE bill_refunds (id TEXT, bill_id TEXT, amount_satang INTEGER, tip_satang INTEGER);
+      CREATE TABLE bill_adjustments (bill_id TEXT, amount_satang INTEGER, created_at TEXT);
+      CREATE TABLE orders (id TEXT, is_synthetic INTEGER);
+      CREATE TABLE order_change_history (source_order_id TEXT, action TEXT, created_at TEXT);
+      CREATE TABLE service_day_recoveries (service_day_id TEXT, payment_id TEXT);
+      CREATE TABLE weekly_settlement_report_snapshots (week_start_date TEXT PRIMARY KEY, week_end_date TEXT,
+        prepared_at TEXT, scheduled_time TEXT, cron_expression TEXT, report_json TEXT);
+    `);
+    const statement = sqlite.prepare.bind(sqlite);
+    statement("INSERT INTO users VALUES ('manager','manager@example.test','Manager','manager','active','development')").run();
+    statement("INSERT INTO sessions VALUES ('session','manager',?,?,?, ?,?,NULL,'development')")
+      .run(createHash("sha256").update(token).digest("hex"), "csrf", now,
+        new Date(Date.now() + 60_000).toISOString(), now);
+    statement("INSERT INTO role_permissions VALUES ('manager','analytics:read'),('manager','metrics:read')").run();
+    statement("INSERT INTO service_days VALUES ('synthetic-day','2026-11-26',1),('actual-day','2026-11-27',0)").run();
+    statement("INSERT INTO bills VALUES ('synthetic-bill',1),('actual-bill',0)").run();
+    statement(`INSERT INTO bill_payments VALUES
+      ('synthetic-payment','synthetic-bill','cash','verified',12000,2000,NULL),
+      ('actual-payment','actual-bill','cash','verified',100000,0,NULL)`).run();
+    statement(`INSERT INTO bill_payment_allocations VALUES
+      ('synthetic-payment',10000,0),('actual-payment',90000,0)`).run();
+    statement(`INSERT INTO service_day_attributions VALUES
+      ('synthetic-attribution','synthetic-day','payment.verified','synthetic-payment',1),
+      ('actual-attribution','actual-day','payment.verified','actual-payment',0)`).run();
+    statement(`INSERT INTO private_event_deposits VALUES
+      ('synthetic-deposit',1,'synthetic-day','cash',3000,0,3000,'verified_held'),
+      ('actual-deposit',0,'actual-day','cash',80000,0,80000,'verified_held')`).run();
+    statement(`INSERT INTO bill_refunds VALUES
+      ('synthetic-refund','synthetic-bill',1000,100),('actual-refund','actual-bill',7000,700)`).run();
+    statement(`INSERT INTO service_day_refund_attributions VALUES
+      ('synthetic-refund','synthetic-day','cash',1000,'2026-11-26T08:00:00.000Z'),
+      ('actual-refund','actual-day','cash',7000,'2026-11-27T08:00:00.000Z')`).run();
+    statement(`INSERT INTO bill_adjustments VALUES
+      ('synthetic-bill',500,'2026-11-26T08:00:00.000Z'),('actual-bill',9000,'2026-11-27T08:00:00.000Z')`).run();
+    statement("INSERT INTO orders VALUES ('synthetic-order',1),('actual-order',0)").run();
+    statement(`INSERT INTO order_change_history VALUES
+      ('synthetic-order','customer_cancel','2026-11-26T08:00:00.000Z'),
+      ('synthetic-order','customer_edit','2026-11-26T08:01:00.000Z'),
+      ('actual-order','customer_cancel','2026-11-27T08:00:00.000Z'),
+      ('actual-order','customer_edit','2026-11-27T08:01:00.000Z')`).run();
+    statement(`INSERT INTO service_day_recoveries VALUES
+      ('synthetic-day','synthetic-payment'),('actual-day','actual-payment')`).run();
+
+    const DB = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        const prepared = {
+          bind(...next: unknown[]) { values = next; return prepared; },
+          async first<T>() { return (sqlite.prepare(sql).get(...values as never[]) as T | undefined) ?? null; },
+          async all<T>() {
+            queries.push(sql);
+            return { results: sqlite.prepare(sql).all(...values as never[]) as T[] };
+          },
+          async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...values as never[]).changes) } }; },
+        };
+        return prepared;
+      },
+    } as unknown as D1Database;
+    try {
+      const response = await worker.request("http://localhost/api/v1/admin/reports?from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic", {
+        headers: { cookie: `nonna_session=${token}` },
+      }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB } as unknown as Env);
+      expect(response.status).toBe(200);
+      const report = AdminReportSchema.parse(await response.json());
+      expect(report.rows).toHaveLength(1);
+      expect(report.rows[0]).toMatchObject({ recordDays: 1, settledRevenueSatang: 10000,
+        cashReceivedSatang: 15000, cashChangeSatang: 2000, refundSatang: 1000, discountSatang: 500,
+        depositHeldSatang: 3000, cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
+      expect(queries.some((sql) => sql.includes("FROM service_days WHERE is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("attribution.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("deposit.is_synthetic = 1") && sql.includes("day.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
+        && sql.includes("day.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("bill_adjustments") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("order_change_history") && sql.includes("source.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("service_day_recoveries")
+        && sql.includes("day.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+
+      const prepared = await prepareWeeklySettlementSnapshot(DB, {
+        scheduledTime: Date.parse("2026-11-29T17:15:00.000Z"), cron: weeklySettlementCron,
+      }, now);
+      expect(prepared.report.period).toMatchObject({ from: "2026-11-23", to: "2026-11-29", granularity: "weekly" });
+      expect(prepared.report.rows).toHaveLength(1);
+      expect(prepared.report.rows[0]).toMatchObject({ recordDays: 1, settledRevenueSatang: 10000,
+        cashReceivedSatang: 15000, refundSatang: 1000, discountSatang: 500, depositHeldSatang: 3000,
+        cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
+    } finally {
+      sqlite.close();
+    }
   });
 
   it("restricts weekly settlement reports to financial roles and does not claim synthetic ledger as actual", async () => {
