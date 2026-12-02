@@ -1,7 +1,23 @@
 # Verification evidence
 
-Document version: 0.2.75
-Updated: 2026-12-02
+Document version: 0.2.76
+Updated: 2026-12-03
+
+## 2026-12-03 — integrated qualification failure and PR #50 correction
+
+- Canonical develop is `500b69078a55b3a6bd85d29a9b00765c23f06f13`; PR #49 exact candidate head `de54f3770b01c81c8263bea7e23e95a64151e2c1` / tree `535dff444e2a5c086a3fd6d9804f9114f8940675` passed engineering runs `46926788145` and `46928169398` and frozen-spec runs `46926788270` and `46928167496`.
+- Integrated workflow `46929285113` passed provenance, candidate validation, static/unit (223/223), core E2E (54/54), privacy/settings (7/7), and synthetic recovery; restaurant-day/website was 26/27 and aggregate was 310/311. Staging deployment was skipped. Recovery covered 78 synthetic migrations, 8 R2 objects and 13 hashed files in 30.182 seconds. Production RPO/RTO were not measured.
+- The failed service-day test log referenced `error-context.md` and `trace.zip`, but run `46929285113` has no uploaded artifacts. The failed run's browser/API response could not be inspected. Local reproduction returned HTTP 200 with the inserted synthetic open service day and the unmodified end-to-end flow passed, so no application behavior defect was reproduced.
+- PR #50 (`fix/service-day-e2e-initialization`) source-change commit `e104dd3a4c71c3f42a30aa36108f8b2218f81e96`, source-code tree `a97e36cbcf3ed99ad85b4268f1586f0fdd299007`, asserts the exact service-day API response requested by the UI (HTTP 200 and the expected open day), waits for the loaded card, and retains the `เปิดให้บริการ` heading and subsequent Bangkok-midnight/UTC payment-attribution checks. Focused local Playwright `NONNA_E2E_GROUPS=service-days npm run test:e2e`: 1 passed; targeted ESLint and `git diff --check`: passed.
+- At the evidence snapshot before run `46940898697`, GitHub had not yet reported PR #50 workflows. That state was superseded by the exact runs recorded below. At the time, staging remained confirmed through migration 0077; production remained untouched.
+
+## 2026-12-03 — PR #50 exact qualification
+
+- Exact engineering run `46940898697` and frozen-spec run `46940898553` passed for PR #50 head `3be61e7dc8287bc6327def7b393a6cd59f41c3df`, based on develop `500b69078a55b3a6bd85d29a9b00765c23f06f13`. The source/head tree and current synthetic merge-ref tree are `731b6a81fcbe91ac24880587ab86bec5f140764a`.
+- Engineering evidence: 58 unit-test files, 223/223 unit tests; 88/88 browser tests across core `54/54`, privacy/settings `7/7`, and restaurant-day/website `27/27`; 311 total. The corrected service-days case passed `1/1`. Static, audit, frozen specs, manifest checks, lint, TypeScript, build and the required quality aggregator passed; audit reported zero vulnerabilities.
+- The exact PR qualification artifact `candidate-qualification` (artifact `15639053750`) was retained. The merge-preview commit `3de75b0f5a1997a745520167f2f468ee1c647491` had the same tree. The existing guarded staging workflow must still verify provenance after merge and apply/verify migration `0078` before any staging success is recorded.
+- The previous exact-run attempts `46939375867` and `46939497068` were cancelled as superseded; their aggregate failures are cancellation outcomes, not application test failures. The latest run `46940898697` is the qualification evidence.
+- Manual review of PR #50 found no confirmed defect in the test-only synchronization correction or publication-safe status records. GitHub has no independent formal reviewer approval recorded (`reviewDecision` is blank). This checkpoint refresh advances the PR head; the refreshed exact tree requires its own checks before merge. Develop remains unqualified after integrated failure `46929285113`; migration `0078` is not confirmed on staging and production remains untouched.
 
 ## 2026-12-02 — PR #49 first exact candidate run
 
@@ -547,16 +563,23 @@ Browser media upload/replacement (`MEDIA-006`) is qualified in the Phase 4 evide
 - Formal Codex Security scan MCP tools were not exposed in this Cloud task, so no formal scan is claimed. The lead reviewed changed auth, provider, payment, privacy, migration and deployment paths manually; exact engineering CI remains the automated gate.
 - No local full test suite, dependency installation, remote migration, provider send, production action, unrelated DNS change or additional spend occurred. Prior clean-checkout and PR #40 evidence remains preserved above.
 
-## 2026-12-02 22:45 ICT — PR #45 integration and consolidated candidate checkpoint
+## 2026-12-02 22:45 ICT — PR #45 integration and consolidated candidate checkpoint (historical snapshot)
 
 - GitHub reports PR #45 merged as `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; its source head `8b1f72df5d3de9f40a574aa8792d432b65bad765` has identical tree `c335d89dd83e7c32a8012f3c70f1ef0ac370def8`. Exact engineering run `46889635359` and frozen-spec run `46889635484` passed. Reported evidence: 220 unit tests, 87 browser tests, 307 total, synthetic recovery through 0077 and no reported dependency vulnerabilities.
 - Staging workflow `46914403652` passed provenance, migration/deploy and health-only smoke. Direct migration-history read-back was not available. Its integrated-requalification job skipped after exact artifact provenance passed. The existing Preview remains health-only; production was not modified.
-- PR #43 is confirmed merged. PRs #46–#48 remain open drafts. Their histories are preserved in a consolidated candidate branch based on `ae06a5f`; they are not reported as individually merged. Migration 0078 is candidate-only and not remotely applied.
+- At this historical snapshot PR #43 was confirmed merged and PRs #46–#48 were still open drafts; their changes were being consolidated. This was superseded by PR #49, which integrated those changes together. PRs #46–#48 are not independent qualification boundaries. Migration 0078 was candidate-only here and had not been remotely applied.
 - Added targeted regressions for staff-cancellation audit attribution and actual-table QR export, and restored structured settings to published `/visit`. They have not run: this workspace has no `node_modules`. Full qualification is pending the exact ready PR candidate. The prior 43 focused payment tests are PR #46 branch evidence only.
 - Direct request to the staging hostname is denied by this task's restricted-egress proxy; hosted workflow smoke is the available current endpoint evidence. No secrets were printed, no live message was sent, and no production deployment or resource change occurred.
 
-## 2026-12-02 23:05 ICT — consolidated PR #49 draft published
+## 2026-12-02 23:05 ICT — consolidated PR #49 draft published (historical snapshot)
 
 - PR #49 is published as a draft at `a9130effe58fa69a313fb3f2366f4d3bd7ca2be7`, base `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`. It retains merge commits for PR #46, #47 and #48; those original PRs remain open drafts.
 - The source-derived route and journey inventory is in `docs/handover/ROUTES_AND_USER_FLOWS.md`. It records `/admin/` and `/staff/` as development-authenticated only and health-only staging as the current remote boundary. It also notes that the current source has no anonymous private-event request endpoint.
 - The PR #49 documentation checkpoint is published on the draft branch; use its current GitHub PR head for exact qualification. The current full engineering and frozen-spec checks have not run. No full application checks have run for the combined candidate.
+
+
+## 2026-12-03 02:11 ICT — current PR heads and remote-auth regression
+
+- PR #50's exact prior candidate `3be61e7dc8287bc6327def7b393a6cd59f41c3df` passed engineering `46940898697` and frozen-spec `46940898553` (311/311). Subsequent documentation heads did not receive workflows/checks. The last observed pre-refresh head was `394b2107f53856ed0731849c41d63c4a1b07c4b1`; this evidence refresh advances the PR head. The exact current head must be read live and qualified before merge.
+- Separate PR #51 `test/remote-development-auth-guard`, head `b150b4e6afde6b1fc1b6ee0df574aa5615903052`, adds unit coverage proving `/api/v1/auth/dev/accounts` and `/dev/session` return 404 on the staging Preview hostname and the development account route remains unavailable with production `APP_ENV`, even if the dev flag is true. Focused `npm test -- tests/unit/auth.test.ts` passed 5/5; targeted ESLint and `git diff --check` passed. It changes no runtime code and does not implement protected remote authentication. No remote runs/checks were observed for PR #51.
+- PR #50 and #51 remain open and unmerged. The GitHub integration returned no formal PR review submissions; branch-protection details were inaccessible to the integration (403). The repository API reported `develop` as unprotected and no rulesets. No branch settings were changed. Do not bypass missing exact candidate qualification.

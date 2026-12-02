@@ -1,19 +1,19 @@
 # NONNA — Full gap audit crosswalk
 
-Document revision: 0.1.2 | Date: 2026-12-02 | Task: TRACE-001 follow-up / QA-005.
+Document revision: 0.1.4 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
 
 This is the sanitized repository crosswalk for the owner's private NONNA-DELTA-001 v0.1.0 working delivery addendum. The original frozen specifications and business configuration remain unchanged and authoritative. This inventory contains 251 audit entries across 17 categories; overlapping entries are not 251 independent features. No private configuration values, secrets, actual employee/customer records or private Notion page content beyond this sanitized engineering register are included.
 
 ## Baseline and evidence
 
-- Integrated develop: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`, registry 0.2.75; 77 integrated migrations. PR #43 is merged. The registry records 91 complete of 101 existing tasks; that is not overall release readiness.
+- Integrated develop: `500b69078a55b3a6bd85d29a9b00765c23f06f13`, registry 0.2.76; 78 integrated migrations. PR #49 is merged. Integrated run `46929285113` failed 1 of 311 checks. PR #50's exact source candidate subsequently passed run `46940898697` and frozen-spec run `46940898553` (311/311), but remains unmerged while its current checkpoint-document head is requalified. The registry records 91 complete of 101 existing tasks; that is not overall release readiness or closure of the 251 audited entries.
 - PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), source `8b1f72df5d3de9f40a574aa8792d432b65bad765`, is merged; its merge has the same tree. Engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; frozen-spec run `46889635484` passed. Staging run `46914403652` passed the migration/deploy and health-only smoke steps.
-- PR [#46](https://github.com/admindeveloper4562/nonna-cafe/pull/46), `52496bca71937623a7024764b1ced13dafe3aad9`, PR [#47](https://github.com/admindeveloper4562/nonna-cafe/pull/47), `04cf2b4d74999195eb8d28d9260d4885b8188958`, and PR [#48](https://github.com/admindeveloper4562/nonna-cafe/pull/48), `08639c0c0bc8e00a3c795bdd157b145bb47bebfe`, remain draft sources preserved on the consolidated candidate branch. Their source is not integrated to `develop` and exact combined qualification is pending.
+- GitHub lists PRs #46, #47 and #48 as merged at the PR #49 integration checkpoint. Their implementation is represented in the consolidated PR #49 tree; their original heads are not independent qualification evidence. PR #49's exact tree passed, while integrated qualification failed 1/311. Do not describe #46–#48 as separate qualified integrations.
 - Owner configuration, real provider delivery, actual protected access, independent security, physical acceptance, actual backup/restore and production approval remain separate. No production deployment or live messaging is authorized by this file.
 
 ## Reading the register
 
-Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points at existing canonical tasks for implementation reuse and evidence discovery. It is a provisional crosswalk, not a claim those tasks already cover the additional gap: add a scoped task if the existing acceptance is narrower. A completed task may have complete synthetic acceptance and an open actual-operation gap. Candidate reference means related implementation is present on an open PR or consolidated branch and requires row-specific review against the criterion, not closure. PR #45 is integrated, but its aggregate result does not close every related row automatically. Even a successful aggregate CI run does not certify every listed row. Unmarked rows retain their original baseline status pending review. Do not overwrite original classifications when recording subsequent evidence. Keep exact SHA, test ID/run, environment and reviewer in the mutable registry/evidence records after integration.
+Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points at existing canonical tasks for implementation reuse and evidence discovery. It is a provisional crosswalk, not a claim those tasks already cover the additional gap: add a scoped task if the existing acceptance is narrower. A completed task may have complete synthetic acceptance and an open actual-operation gap. Candidate reference means related implementation exists in source history and requires row-specific review against the criterion, not closure. PR #49 is integrated, but the integrated aggregate failed 1/311; its merge does not close every related row automatically. Even a successful aggregate CI run would not certify every listed row. This 0.1.3 update corrects only rows directly affected by the reported integration; remaining rows still require evidence-based review. Do not overwrite original classifications when recording subsequent evidence. Keep exact SHA, test ID/run, environment and reviewer in the mutable registry/evidence records after integration.
 
 ## Proposed milestone routing
 
@@ -114,7 +114,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | CFG-G-01 | Partial | Field-to-consumer matrix | Every ordinary setting mapped to schema, editor, publication, server consumer, UI and test. | CFG-001, CFG-002, CFG-003 | Unreconciled |
 | CFG-G-02 | Verify | Persistence and validation | Draft, verify, approve, publish, stale revision and authorization tested. | CFG-001, SETTINGS-001 | Unreconciled |
 | CFG-G-03 | Verify | Public projections | Only approved effective settings rendered; no private field leakage. | CFG-001, SETTINGS-001 | PR #45 integrated; review this row against its own acceptance evidence; do not auto-close. |
-| CFG-G-04 | Verify | Operational enforcement | New orders/reservations/payments obey current effective settings. | CFG-001, SETTINGS-001 | PR #45 integrated; row-level review remains. PR #47 source is preserved in #49 and is not yet integrated. |
+| CFG-G-04 | Verify | Operational enforcement | New orders/reservations/payments obey current effective settings. | CFG-001, SETTINGS-001 | PR #45 is integrated; row-level review remains. PR #47 code is integrated via #49; exact integrated qualification is incomplete. |
 | CFG-G-05 | Verify | Historical snapshot invariants | Settings updates cannot rewrite old order prices, payments or receipts. | CFG-001, BILL-001, PAY-001 | Unreconciled |
 | CFG-G-06 | Partial | Actual vs synthetic readiness | Separate data provenance and verified status; unknown not zero. | CFG-002 | Unreconciled |
 | CFG-G-07 | Verify | No routine terminal work | Owner can edit business data via iPad without code or redeploy. | CFG-003 | Unreconciled |
@@ -154,7 +154,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | RMS-G-09 | Development-only | Settlement | Actual verified payments, immutable financial ledger. | BILL-001, PAY-001 | Unreconciled |
 | RMS-G-10 | Development-only | Employee authorization | Actual role, employment and session checks. | RMS-01, AUTH-EMAIL-001 | Unreconciled |
 | RMS-G-11 | Verify | Environment isolation | No synthetic/actual or staging/production cross-read/write. | AUTH-001, SEC-001 | Unreconciled |
-| RMS-G-12 | Partial | QR export origin | Verified canonical production origin and matching production locator; label staging QR clearly. | ZONE-001, QR-001 | PR #47 source preserved in consolidated #49; exact qualification pending; not integrated. |
+| RMS-G-12 | Partial | QR export origin | Verified canonical production origin and matching production locator; label staging QR clearly. | ZONE-001, QR-001 | Zone-prefix edit and synthetic QR safeguards from PR #47 are integrated via #49; exact integrated qualification is incomplete. Actual-origin and physical printing acceptance remain open. |
 | RMS-G-13 | Verify | Stale connection and recovery | Visible failed/pending/committed states; paper fallback. | RECON-001, RMSQA-001 | Unreconciled |
 | RMS-G-14 | Verify | Notifications | Audible and visible role events with blocked-audio fallback. | KDS-001, BEV-001, SERV-001, FUL-001, CLEAN-001 | Unreconciled |
 | RMS-G-15 | Verify | Manager overview | Occupancy, delayed orders, pending bills and operational exceptions. | ADMIN-001, BI-005 | Unreconciled |
@@ -336,7 +336,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-11 | Verify | Payment destination | Only current approved verified values exposed. | CFG-003, PAY-001 | Unreconciled |
 | QA-G-12 | Verify | Tax and receipt fields | Approved policy, rounding and immutable history. | CFG-003, BILL-001 | Unreconciled |
 | QA-G-13 | Verify | Digital receipt access | Correct recipient/session and no historical leakage. | BILL-001, QR-001 | Unreconciled |
-| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | PR #46 source preserved in consolidated #49; exact qualification pending; not integrated. |
+| QA-G-14 | Verify | Settled-bill correction | Authorized, idempotent, audited and conserved. | PAY-001, BILL-001, RECON-001 | Integrated through PR #49 migration 0078; PR #49 exact candidate passed runs 46926788145/46928169398. Integrated run 46929285113 failed only the service-day browser scenario, but row-specific authorization/conservation acceptance is not separately closed here. |
 | QA-G-15 | Verify | Event custom menu | Approved scope and immutable price snapshots. | EVT-001, MENU-002 | Unreconciled |
 | QA-G-16 | Verify | Per-table event settlement | Conservation and deposit allocated once. | EVT-001, BILL-001 | Unreconciled |
 | QA-G-17 | Verify | Actual financial aggregation | Actual records, refunds, tips, deposit liabilities and dedup. | BI-007, RECON-001 | Unreconciled |
@@ -347,22 +347,21 @@ Baseline classifications reproduce the audit's original finding types, not final
 | QA-G-22 | Verify | Non-local authentication | Authorized actual path, secure sessions and denied invalid requests. | AUTH-EMAIL-001, SEC-001 | Unreconciled |
 | QA-G-23 | Verify | Environment isolation | Staging/actual isolation and no local bypass. | SEC-001, RMSQA-001 | Unreconciled |
 | QA-G-24 | External | Physical iPad | Portrait/landscape and full owner/staff workflow. | RMSQA-001, CFG-003 | Unreconciled |
-| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | PR #47 source preserved in consolidated #49; exact qualification pending; not integrated. |
+| QA-G-25 | External | QR scanning/printing | Correct origin and physical label/session isolation. | QR-001, ZONE-001, RMSQA-001 | Synthetic export labeling is integrated via #49; the PR #50 exact candidate passed 311/311, but physical QR scanning/printing remains untested. |
 | QA-G-26 | External | Actual printer | Print receipt and manual fallback. | BILL-001, RMSQA-001 | Unreconciled |
 | QA-G-27 | External | Actual Resend/LINE | Controlled approved delivery, restricted group and quota. | RESEND-001, LINE-001, RMSQA-001 | Unreconciled |
 | QA-G-28 | External | Independent security | Exact candidate report and no unresolved critical/high findings. | SEC-001, QA-005 | Unreconciled |
 | QA-G-29 | External | Provider restore | Encrypted isolated restore, RPO/RTO and rollback. | OPS-001, QA-005 | Unreconciled |
 | QA-G-30 | External | Full restaurant rehearsal | Customer-to-finance and outage recovery with all roles. | RMSQA-001 | Unreconciled |
 | QA-G-31 | External | Final performance/accessibility | Current exact candidate, actual device/network and reduced motion. | PERF-002, QA-005 | Unreconciled |
-| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | Unreconciled |
+| QA-G-32 | Verify | Test correction strength | Review fixture/selector changes against original invariants. | QA-005 | PR #50 change e104dd3a4c71c3f42a30aa36108f8b2218f81e96 asserts the UI-requested open-day API state, waits for the loaded card and retains the heading plus Bangkok-midnight/UTC payment assertions. Exact candidate 3be61e7dc8287bc6327def7b393a6cd59f41c3df passed 46940898697/46940898553 (311/311); current docs-refresh head requires requalification and remains unmerged. |
 
 ## Next engineering actions
 
-1. Review exact PR #45 and integrate through existing gates; reconcile the qualified website/reservation/contact/notification slice against the above entries.
-2. Rebase or merge the latest develop into PR #46 without history rewrite; qualify financial reversal integration and its deliberately limited scope. Preserve append-only receipts and payment history.
-3. Review PR #47 after the baseline integration; qualify zone edit and synthetic QR export regression through existing remote CI. Actual export remains disabled until origin and provenance qualification.
-4. Maintain a field-to-consumer matrix and add missing task acceptance for remaining uncovered rows rather than duplicating implemented modules.
-5. Advance to protected non-local actual operation only through explicit scoped authorization, not removal of development guards. Keep the health-only Preview until qualified.
-6. Close each mandatory gap with actual evidence; prepare final G01–G12 dossier and stop at G13 for explicit owner approval.
+1. Qualify the exact current PR #50 head from live GitHub metadata. The last observed pre-refresh head `394b2107f53856ed0731849c41d63c4a1b07c4b1` had no workflow result; this evidence refresh advances the PR branch. Preserve the Bangkok-midnight and payment-attribution assertions.
+2. After merge, verify integrated-tree provenance and complete guarded staging migration/deploy/smoke for 0078; keep the application Preview health-only.
+3. Continue row-level review using the existing field-to-consumer matrix and task mappings; do not bulk-close rows based on PR merge status.
+4. Advance protected non-local actual operation only through explicit scoped authorization; retain synthetic-only safeguards until that path is qualified.
+5. Close mandatory gaps only with exact implementation and test evidence; use the Notion G01–G13 definitions for release qualification and stop at G13 for explicit owner approval.
 
 Limitations: this document is a complete ID-level import with provisional existing-task routing, not a fresh line-by-line 251-item audit or an independent release qualification. Per-row source/test links and canonical status updates are still required as work is accepted. All confidential owner values remain in protected configuration.

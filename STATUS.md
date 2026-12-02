@@ -1,7 +1,7 @@
 # Project status
 
-Document version: 0.2.75
-Updated: 2026-12-02
+Document version: 0.2.76
+Updated: 2026-12-03
 
 Application version: 0.1.0 (unreleased)
 
@@ -12,23 +12,23 @@ Engineering target: 0.19.0 — Engineering Completion and Owner Configuration Re
 ## Canonical repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- `develop`: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; PRs #1–#45 are merged. PR #43 is merged as well; old documentation calling it outstanding is corrected.
-- PR #45 exact candidate tree is preserved in the merge. Engineering run `46889635359` and frozen-spec run `46889635484` passed (220 unit tests, 87 browser tests, 307 total). Staging workflow `46914403652` passed its provenance, migration/deploy and health-only smoke steps.
-- PRs #46–#48 remain open draft PRs. Their histories are preserved in consolidated PR #49 (`feature/dec02-integrated-qualification`); the source PRs are not represented as individually merged. PR #49 is ready for review. Initial exact engineering run `46920080217` found two unit-test fixture assumptions (221 passed, 2 failed); lint, typecheck, frozen-spec run `46920080101`, and the privacy/settings browser group passed. The fixtures are corrected on the latest candidate head and exact qualification must run again.
+- `develop`: `500b69078a55b3a6bd85d29a9b00765c23f06f13`. PR #49 is merged. Changes from PRs #46–#48 were consolidated through PR #49; their original heads are not separate qualification boundaries.
+- PR #49 exact head `de54f3770b01c81c8263bea7e23e95a64151e2c1` and tree `535dff444e2a5c086a3fd6d9804f9114f8940675` passed engineering runs `46926788145`/`46928169398` and frozen-spec runs `46926788270`/`46928167496`. Post-merge integrated run `46929285113` failed at 310/311 (restaurant-day/website 26/27); staging was skipped.
+- PR #50 prior exact source head `3be61e7dc8287bc6327def7b393a6cd59f41c3df` / tree `731b6a81fcbe91ac24880587ab86bec5f140764a` passed engineering `46940898697` and frozen-spec `46940898553` (223 unit + 88 browser, 311 total; service-days 1/1). The last observed pre-refresh head `394b2107f53856ed0731849c41d63c4a1b07c4b1` had no exact workflows/checks; this report refresh advances the branch and the new exact head must be read live and requalified. PR #51 head `b150b4e6afde6b1fc1b6ee0df574aa5615903052` adds a focused local-only auth regression; its test file passed 5/5 locally, but remote checks are absent. Integrated run `46929285113` failed 310/311; staging migration `0078` is unverified.
 
 ## Registry and implementation state
 
-Registry 0.2.74 contains 101 tasks: 91 complete, 10 in progress, 0 not started (90.1%). Do not read this as a closure rate for the 251 NONNA-DELTA-001 audit entries or as release qualification.
+Registry 0.2.76 contains 101 tasks: 91 complete, 10 in progress, 0 not started (90.1%). Do not read this as a closure rate for the 251 NONNA-DELTA-001 audit entries or as release qualification.
 
-The candidate combines false payment-verification reversal (no refund), zone edit preservation and safe synthetic QR labeling, and the sanitized 251-entry gap crosswalk. Focused fixes also address a guest-cancellation audit race, published visit settings, and real-table QR export. Current added browser tests have not run locally because dependencies are absent; the exact remote candidate is the qualification boundary.
+PR #49 integrates false payment-verification reversal (not a refund), zone edit preservation, synthetic QR export labeling and the gap crosswalk. Those source changes are integrated; the merged tree failed one of 311 integrated checks. PR #50 adds an exact API response assertion and loaded-card wait for the failing service-day browser scenario. It retains the open-state and financial/timezone assertions and changes no application runtime behavior. The prior PR #50 candidate passed 311/311, but its current head has no runs. PR #51 adds a test-only guard against remote synthetic authentication; it does not implement real remote authentication and is also awaiting remote checks.
 
-The prior clean-checkout evidence remains historical and was not repeated. No claim is made that the current candidate passed tests.
+The prior clean-checkout evidence remains historical and was not repeated. Exact test results apply only to their stated heads; current PR #50 and #51 heads remain unqualified.
 
 ## Migrations and staging
 
-- Integrated repository inventory: migrations 0001–0077. PR #46 candidate migration 0078 is not applied.
-- The PR #45 guarded staging workflow succeeded, including migration/deploy and health-only smoke. Direct migration-history read-back from this task is unavailable.
-- Existing Preview: https://staging-nonna.admin-developer4562.workers.dev. CI smoke boundary: `/healthz` returns 200; `/`, `/admin/`, `/staff/`, `/api/v1/auth`, and `/api/v1/admin` return 404. Direct task egress to the host is proxy-blocked. Production remains untouched.
+- Integrated repository inventory: migrations 0001–0078. Staging is last confirmed through 0077; migration 0078 has not been confirmed remotely.
+- Integrated run `46929285113` skipped staging because the aggregate engineering check failed. No new deployment or remote health/route probe is claimed.
+- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. Prior guarded smoke evidence checks `/healthz` 200 and `/`, `/admin/`, `/staff/`, `/api/v1/auth`, and `/api/v1/admin` 404. Production remains untouched.
 
 ## Remaining owner and external gates
 

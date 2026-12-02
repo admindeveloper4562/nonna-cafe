@@ -37,11 +37,17 @@ test("an open service day spans Bangkok midnight and attributes late payments wi
   expect(managerLogin.status).toBe(201);
   await page.reload();
 
+  const serviceDayResponsePromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/staff/service-days/current" && response.request().method() === "GET");
   await page.getByRole("button", { name: "วันบริการ" }).click();
+  const serviceDayResponse = await serviceDayResponsePromise;
+  expect(serviceDayResponse.status()).toBe(200);
+  const serviceDaySnapshot = await serviceDayResponse.json() as {
+    serviceDay: { id: string; businessDate: string; status: string } | null;
+  };
+  expect(serviceDaySnapshot.serviceDay).toMatchObject({ id: dayId, businessDate, status: "open" });
   await expect(page.getByRole("heading", { name: "วันบริการ" })).toBeVisible();
-  await expect(page.getByText("กำลังโหลดสถานะวันบริการ…")).toBeHidden();
-  const openDay = page.getByRole("button", { name: "เปิดวันบริการวันนี้" });
-  if (await openDay.isVisible()) await openDay.click();
+  await expect(page.getByText("สถานะปัจจุบัน", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "เปิดให้บริการ" })).toBeVisible();
 
   const flow = await page.evaluate(async () => {

@@ -1,34 +1,32 @@
 # Current project checkpoint
 
-Document version: 0.2.75
-Updated: 2026-12-02 23:10 ICT
+Updated: 2026-12-03 02:11 ICT
 
-## Repository
+## Canonical repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical `develop`: `ae06a5fb81652dfa2c83514acb1cd782a386b2a1` (PR #45 merge). PR #43 is also merged; the prior registry reference to it as an outstanding candidate was stale.
-- PR #45 source head `8b1f72df5d3de9f40a574aa8792d432b65bad765` has the same tree as its merge on `develop`: `c335d89dd83e7c32a8012f3c70f1ef0ac370def8`.
-- PR #45 exact engineering/frozen-spec runs `46889635359` / `46889635484` passed. The reported result is 220 unit tests and 87 browser tests (307 total), plus synthetic recovery and zero reported dependency vulnerabilities.
-- PR #45 staging workflow `46914403652` passed provenance, the migration/deploy step, and health-only smoke. The integrated-requalification job correctly skipped on exact artifact provenance. Production was untouched.
+- Canonical `develop`: `500b69078a55b3a6bd85d29a9b00765c23f06f13`.
+- Registry: `0.2.76`; 101 tasks, 91 complete, 10 in progress, zero not started. The 251-entry, 17-category gap register remains only partially reconciled.
+- PR #49 is merged. Its exact head/tree were `de54f3770b01c81c8263bea7e23e95a64151e2c1` / `535dff444e2a5c086a3fd6d9804f9114f8940675`; engineering runs `46926788145`, `46928169398` and frozen-spec runs `46926788270`, `46928167496` passed.
+- The changes from PRs #46–#48 were consolidated through PR #49; the original PR heads are not independent qualification evidence.
 
-## Active work
+## Service-day correction and exact candidate evidence
 
-- Consolidated PR #49: https://github.com/admindeveloper4562/nonna-cafe/pull/49, ready for review on `feature/dec02-integrated-qualification`. It is based on `ae06a5f` and preserves merge ancestry from #46–#48. The source PRs remain open drafts and are not described as merged. Exact head: use live PR metadata. Frozen-spec run `46920080101` passed. Initial exact engineering run `46920080217` failed two unit cases (221 passed, 2 failed): replacement settlement used bank transfer despite the local cash-only default, and the isolated recovery fixture omitted the payment-reversal table now read by the route. Both fixture assumptions are corrected on the latest candidate source; exact requalification is pending.
-- Current follow-ups fix guest cancellation audit attribution under a staff-cancellation race, render published `/visit` structured settings, and allow authorized actual-table QR export while retaining synthetic warnings and local-only synthetic exports.
-- New focused browser regressions are written. This workspace has no `node_modules`; they have not run locally. The initial exact run passed the privacy/settings browser group; other browser groups were still running at this checkpoint. The 43 focused tests previously reported for PR #46 are branch-level evidence, not qualification of this combined tree.
-- The 251-entry / 17-category `FULL_GAP_AUDIT.md` is an ID-level crosswalk. It does not mean 251 gaps have been independently reconciled or closed.
+- Integrated develop run `46929285113` passed provenance, static/unit `223/223`, core `54/54`, privacy/settings `7/7`, and synthetic recovery, but restaurant-day/website was `26/27` (aggregate `310/311`). Staging was skipped.
+- The failed browser log says the expected heading `เปิดให้บริการ` was not found after the original test conditionally checked and clicked `เปิดวันบริการวันนี้`. The original error-context and trace paths were logged, but the run has no uploaded artifacts; its API response and trace are unavailable.
+- PR #50 adds a request-bound check for the exact `GET /api/v1/staff/service-days/current` response, asserts HTTP 200 and the inserted open day, then waits for the loaded status card. It retains the visible `เปิดให้บริการ` assertion and downstream Bangkok-midnight/UTC-payment assertions. The change is in E2E synchronization; it does not change application runtime or financial behavior.
+- PR #50 prior exact head `3be61e7dc8287bc6327def7b393a6cd59f41c3df`, tree `731b6a81fcbe91ac24880587ab86bec5f140764a`, passed engineering run `46940898697` and frozen-spec run `46940898553`: 223 unit + 88 browser tests (311 total), including service-days `1/1`. Static, lint, typecheck, build, audit, all browser groups and aggregate qualification passed; the qualification artifact was retained.
+- PR #50 last observed head before this checkpoint refresh was `394b2107f53856ed0731849c41d63c4a1b07c4b1`; it had no exact workflows/checks after synchronize and one ready-event re-trigger. This checkpoint commit advances the PR head; read its exact current SHA from live PR metadata and require fresh exact checks. PR #51 head `b150b4e6afde6b1fc1b6ee0df574aa5615903052` has no remote runs/checks; its focused auth unit file passed 5/5 locally.
 
-## Configuration and release state
+## Migrations and staging
 
-- Registry 0.2.73 currently records 101 tasks: 91 complete, 10 in progress, zero not started. These are engineering task counts, not release readiness.
-- Application remains 0.1.0 unreleased; immutable specifications remain 0.1.0 and 0.2.0. v0.19.0 is Engineering Completion and Owner Configuration Readiness, not a qualified release or production authorization.
-- Integrated `develop` contains migrations 0001–0077. Candidate migration 0078 is not applied remotely. The #45 staging run's apply step passed; a direct migration-history read-back is still pending.
-- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. The guarded CI smoke checks `/healthz` 200 and application routes 404. Direct access from this restricted-egress task is denied by the outbound proxy, so no separate live request is claimed.
+- Integrated repository migration inventory: `0001–0078`. Staging is last confirmed through `0077`; migration `0078` has not been confirmed remotely.
+- Existing health-only Preview: https://staging-nonna.admin-developer4562.workers.dev. The guarded PR #45 staging run `46914403652` previously verified health `200` and application routes `404`. The failed integrated run skipped deployment, so there is no newer staging result.
+- This Cloud task's enforced outbound allowlist does not include the Preview host; a direct HTTPS request was rejected by the proxy. Verify the post-merge deployment through the existing guarded GitHub workflow, not by changing the environment policy.
+- Production D1/R2 were not modified. No real email or LINE message was sent. No production deployment occurred.
 
-## Open gates
+## Remaining gates and next action
 
-Publisher confirmation for CLOUD-001; actual business/menu/employee/bank/tax values; owner publication approval; physical iPad and printer; monitored email reply-to; live Resend and LINE delivery; privacy/legal activation; independent security review; provider-native recovery; production domain and explicit production approval. Authenticator-app MFA is owner-deferred; email verification is not MFA. No production deployment, live message, secret change, or new infrastructure was performed.
+Actual restaurant/employee/bank/tax values, physical iPad and printer acceptance, live provider tests, independent security/privacy review, provider-native backup/recovery, publisher confirmation for CLOUD-001, and production approval remain pending. Authenticator-app MFA remains deferred; email verification is not MFA. Keep application routes on the health-only Preview.
 
-## Next action
-
-Finish exact remote engineering qualification on PR #49's latest head. Merge only after required checks pass; then verify integrated-tree provenance and the guarded staging boundary. The next dependency-ready task after this candidate is the remaining row-level reconciliation in `FULL_GAP_AUDIT.md` against the exact integrated evidence.
+**Next task:** resolve why PR `synchronize`/ready events did not create Actions runs. PR #50 `394b2107f53856ed0731849c41d63c4a1b07c4b1` was the last observed pre-refresh head; the exact current head is in live PR metadata. PR #51 remains `b150b4e6afde6b1fc1b6ee0df574aa5615903052`. Qualify exact current heads before merge. Then integrate #50 if eligible and verify staging provenance, migration `0078`, Preview health 200, application routes 404 and untouched production. Keep #51 separate. The GitHub integration cannot read branch-protection details, so do not infer or bypass review requirements. Continue protected remote access work only with local-auth isolation preserved.
