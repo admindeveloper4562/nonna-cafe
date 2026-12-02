@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { AdminReportQuerySchema, AdminReportSchema, type AdminReport, type AdminReportQuery } from "../../packages/contracts/src";
+import { AdminReportQuerySchema, AdminReportSchema, PreparedWeeklySettlementReportSchema,
+  type AdminReport, type AdminReportQuery } from "../../packages/contracts/src";
 import { analyticsPeriod } from "../marketing/analytics-period";
 import { apiFailure, getActor, hasCapability, type RequestEnvironment } from "./auth";
 
@@ -66,6 +67,56 @@ adminReportsApi.get("/admin/reports", async (context) => {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
   }
 });
+
+adminReportsApi.get("/admin/reports/prepared-weekly", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getActor(context);
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to view prepared reports.", 401);
+  if (!hasCapability(actor, "analytics:read") || !hasCapability(actor, "metrics:read")) {
+    return apiFailure(context, "FORBIDDEN", "This account cannot view prepared settlement reports.", 403);
+  }
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
+
+  try {
+    const row = await context.env.DB.prepare(`SELECT week_start_date AS weekStartDate, week_end_date AS weekEndDate,
+      prepared_at AS preparedAt, scheduled_time AS scheduledTime, cron_expression AS cronExpression, report_json AS reportJson
+      FROM weekly_settlement_report_snapshots ORDER BY week_start_date DESC LIMIT 1`).first<{
+        weekStartDate: string; weekEndDate: string; preparedAt: string; scheduledTime: string;
+        cronExpression: string; reportJson: string;
+      }>();
+    if (!row) return apiFailure(context, "NOT_FOUND", "No weekly settlement report has been prepared.", 404);
+    const snapshot = PreparedWeeklySettlementReportSchema.parse({
+      weekStartDate: row.weekStartDate,
+      weekEndDate: row.weekEndDate,
+      preparedAt: row.preparedAt,
+      scheduledTime: row.scheduledTime,
+      cronExpression: row.cronExpression,
+      report: JSON.parse(row.reportJson) as unknown,
+    });
+    return context.json(snapshot);
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Reports are temporarily unavailable.", 503);
+  }
+});
+
+export async function buildWeeklySettlementReport(
+  db: D1Database,
+  weekStartDate: string,
+  weekEndDate: string,
+  generatedAt = new Date().toISOString(),
+): Promise<AdminReport> {
+  const query = AdminReportQuerySchema.parse({
+    from: weekStartDate, to: weekEndDate, type: "settlement", basis: "synthetic", format: "json",
+  });
+  const window = analyticsPeriod(weekStartDate, weekEndDate);
+  const result = await settlementReport(db, query, window.startUtc, window.endUtc);
+  return AdminReportSchema.parse({
+    reportVersion: "0.1.0", type: "settlement",
+    period: { from: weekStartDate, to: weekEndDate, timeZone: "Asia/Bangkok", granularity: "weekly" },
+    basis: "synthetic", generatedAt, definitions: reportDefinitions("settlement"),
+    rows: result.rows, truncated: result.truncated,
+  });
+}
 
 async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string, canReadFinancials: boolean) {
   const financialQuery = canReadFinancials ? db.prepare(`SELECT metric.business_date AS day, revision.value_basis AS valueBasis,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AdminReport } from "../../../packages/contracts/src";
-import { adminReportUrl, getAdminReport } from "../../../src/client/admin-reports-api";
+import { adminReportUrl, getAdminReport, getPreparedWeeklySettlementReport } from "../../../src/client/admin-reports-api";
 import { PublicApiError } from "../../../src/client/public-api";
 
 type ReportType = AdminReport["type"];
@@ -27,9 +27,21 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
     finally { setLoading(false); }
   }
 
-  const csvUrl = report ? adminReportUrl({ from, to, type, basis, format: "csv" }) : "";
+  async function loadPreparedWeekly() {
+    setLoading(true); setError("");
+    try { setReport((await getPreparedWeeklySettlementReport()).report); }
+    catch (reason) {
+      setReport(null);
+      setError(reason instanceof PublicApiError && reason.status === 404
+        ? "ยังไม่มีรายงานชำระเงินรายสัปดาห์ที่เตรียมไว้"
+        : "โหลดรายงานที่เตรียมไว้ไม่สำเร็จ กรุณาลองใหม่");
+    } finally { setLoading(false); }
+  }
+
+  const csvUrl = report ? adminReportUrl({ from: report.period.from, to: report.period.to,
+    type: report.type, basis: report.basis, format: "csv" }) : "";
   return <section className="analytics-block analytics-reports" aria-labelledby="analytics-reports-title">
-    <div className="analytics-heading"><div><p className="admin-kicker">BI-007 · BOUNDED REPORTS</p><h2 id="analytics-reports-title">รายงานและส่งออก</h2></div><span>ช่วงข้อมูล ICT {from}–{to}</span></div>
+    <div className="analytics-heading"><div><p className="admin-kicker">BI-007 · BOUNDED REPORTS</p><h2 id="analytics-reports-title">รายงานและส่งออก</h2></div><span>ตัวกรอง ICT {from}–{to}</span></div>
     <p className="analytics-note">รายงานใช้เฉพาะข้อมูลที่จัดเก็บในช่วงวันที่นี้; CSV ไม่รวมข้อมูลติดต่อหรือข้อความ feedback.</p>
     <form className="analytics-report-controls" onSubmit={(event) => void generate(event)}>
       <label>ประเภทรายงาน<select value={type} onChange={(event) => setType(event.target.value as ReportType)}>
@@ -41,6 +53,9 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
       </select></label>
       <button className="admin-primary-button" type="submit" disabled={loading}>{loading ? "กำลังสร้าง…" : "สร้างรายงาน"}</button>
     </form>
+    {canReadFinancials && <button className="admin-secondary-button" type="button" onClick={() => void loadPreparedWeekly()} disabled={loading}>
+      {loading ? "กำลังโหลด…" : "ดูรายงานชำระเงินสัปดาห์ล่าสุดที่เตรียมไว้"}
+    </button>}
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {report && <div className="analytics-report-output" aria-live="polite">
       <div className="analytics-report-meta"><p>{reportLabels.find(([value]) => value === report.type)?.[1]} · {report.period.from}–{report.period.to} · {report.period.timeZone} · {report.basis}</p>
