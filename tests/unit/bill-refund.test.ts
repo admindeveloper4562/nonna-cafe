@@ -4,10 +4,25 @@ import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { BillRefundInputSchema } from "../../packages/contracts/src/billing";
+import { PaymentPolicySchema, RestaurantSettingsSchema } from "../../packages/contracts/src/settings";
 import { calculateRefundStatus } from "../../src/modules/bill-refund";
 import worker from "../../src/worker";
 
 const databases: DatabaseSync[] = [];
+
+function restaurantSettings() {
+  return RestaurantSettingsSchema.parse({
+    displayNameTh: "ร้านทดสอบ", displayNameEn: "Test Café", phone: null, email: null,
+    addressTh: "ที่อยู่ธุรกิจ", addressEn: "Business address", directionsUrl: null,
+    openingHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, status: "closed", opensAt: null, closesAt: null })),
+    socialLinks: { facebook: null, instagram: null, tiktok: null, line: null }, enabledLanguages: ["th", "en"],
+    orderingDeviceLimit: 20, reservationRequestsEnabled: false, paymentPolicy: PaymentPolicySchema.parse({
+      receipt: { displayNameTh: "ชื่อบนใบเสร็จ", displayNameEn: null, addressTh: null, addressEn: "Receipt address",
+        paperWidthMm: 80, printerModel: null, manualFallbackEnabled: false, numberFormat: "REC-YYYYMMDD-XXXX" },
+    }), emailNotificationsEnabled: false, lineNotificationsEnabled: false, privacyContact: null, privacyNoticeUrl: null,
+    icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
+  });
+}
 
 class SqliteStatement {
   constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly values: SQLInputValue[] = []) {}
@@ -20,7 +35,7 @@ class SqliteStatement {
   }
 }
 
-function database() {
+function database(includeVerifiedPayment = true) {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys=ON;");
@@ -91,9 +106,11 @@ function database() {
   sqlite.prepare("INSERT INTO orders VALUES ('order-1',NULL)").run();
   sqlite.prepare("INSERT INTO order_items VALUES ('line-1','order-1','[]')").run();
   sqlite.prepare("INSERT INTO bill_lines VALUES ('line-1','bill-1','Synthetic dish','th-TH','food',1,10000,10000,'',0,'accepted',?)").run(now);
-  sqlite.prepare(`INSERT INTO bill_payments VALUES ('payment-1','bill-1','cash','verified',2,'payment-key-00001','${"b".repeat(64)}',NULL,
-    10000,10000,0,'staff-1','manager-1',NULL,?,?,NULL)`).run(now, now);
-  sqlite.prepare("INSERT INTO bill_payment_allocations VALUES ('allocation-1','payment-1','portion-1',10000,0,?)").run(now);
+  if (includeVerifiedPayment) {
+    sqlite.prepare(`INSERT INTO bill_payments VALUES ('payment-1','bill-1','cash','verified',2,'payment-key-00001','${"b".repeat(64)}',NULL,
+      10000,10000,0,'staff-1','manager-1',NULL,?,?,NULL)`).run(now, now);
+    sqlite.prepare("INSERT INTO bill_payment_allocations VALUES ('allocation-1','payment-1','portion-1',10000,0,?)").run(now);
+  }
 
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
@@ -126,6 +143,45 @@ describe("audited manual bill refunds", () => {
     expect(BillRefundInputSchema.safeParse({ expectedRevision: 1, paymentId: "payment-1", amountSatang: 1, method: "cash", reason: "Correction", confirmCompleted: true }).success).toBe(true);
     expect(BillRefundInputSchema.safeParse({ expectedRevision: 1, paymentId: "payment-1", amountSatang: 1, method: "cash", reason: "Correction", confirmCompleted: false }).success).toBe(false);
     expect(BillRefundInputSchema.safeParse({ expectedRevision: 1, paymentId: "payment-1", amountSatang: 1, method: "bank_transfer", reason: "Correction", confirmCompleted: true }).success).toBe(false);
+  });
+
+  it("snapshots published issuer details on ordinary receipts without tax claims", async () => {
+    const { db, sqlite, tokens } = database(false);
+    const configured = restaurantSettings();
+    sqlite.prepare("INSERT INTO settings_revisions VALUES ('profile-1','restaurant_profile',1,?,'published')")
+      .run(JSON.stringify(configured));
+
+    const submitted = await worker.request("http://localhost/api/v1/staff/billing/bill-1/payments", {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
+        "Content-Type": "application/json", "Idempotency-Key": "receipt-settings-pay-01" },
+      body: JSON.stringify({ method: "cash", claimedAmountSatang: 10000, transactionReference: null }),
+    }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+    expect(submitted.status).toBe(201);
+    const pending = await submitted.json() as { paymentId: string };
+    const verified = await worker.request(`http://localhost/api/v1/staff/payments/${pending.paymentId}/verify`, {
+      method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${tokens.manager}`, "X-CSRF-Token": "csrf-manager",
+        "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 1, portionId: "portion-1", amountSatang: 10000, tipSatang: 0, receivedAmountSatang: 10000 }),
+    }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+    expect(verified.status).toBe(200);
+
+    const receiptUrl = `http://localhost/api/v1/staff/payments/${pending.paymentId}/receipt`;
+    const receiptResponse = await worker.request(receiptUrl, { headers: { Cookie: `nonna_session=${tokens.manager}` } }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+    expect(receiptResponse.status).toBe(200);
+    const issued = await receiptResponse.json() as { snapshot: { documentType: string; isTaxDocument: boolean; issuer: unknown } };
+    expect(issued.snapshot).toMatchObject({
+      documentType: "ordinary_receipt", isTaxDocument: false,
+      issuer: { displayNameTh: "ชื่อบนใบเสร็จ", displayNameEn: "Test Café", addressTh: "ที่อยู่ธุรกิจ",
+        addressEn: "Receipt address", paperWidthMm: 80 },
+    });
+    expect(issued.snapshot).not.toHaveProperty("tax");
+    expect(issued.snapshot).not.toHaveProperty("issuer.taxpayerId");
+
+    const changed = restaurantSettings();
+    sqlite.prepare("INSERT INTO settings_revisions VALUES ('profile-2','restaurant_profile',2,?,'published')")
+      .run(JSON.stringify({ ...changed, displayNameEn: "Changed Café" }));
+    const retrieved = await worker.request(receiptUrl, { headers: { Cookie: `nonna_session=${tokens.manager}` } }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+    expect(await retrieved.json()).toEqual(issued);
   });
 
   it("reopens a settled synthetic bill and table, preserves immutable payment history, and safely replays the same refund", async () => {

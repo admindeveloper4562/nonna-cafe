@@ -307,7 +307,9 @@ export function BillingDesk({ session }: { session: AdminSession }) {
     <p className="staff-billing__notice">ข้อมูลสังเคราะห์สำหรับพัฒนาเท่านั้น · ใบแจ้งยอดจะล็อกการสั่งเพิ่มของโต๊ะจนกว่าพนักงานจะจัดการตามขั้นตอน</p>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {notice && <p className="staff-success" role="status">{notice}</p>}
-    {printDocument && <article className="staff-billing__print-document" aria-hidden="true">
+    {printDocument && <article className="staff-billing__print-document" aria-hidden="true"
+      style={printDocument.kind === "receipt" && printDocument.receipt.snapshot.issuer.paperWidthMm
+        ? { width: `min(${printDocument.receipt.snapshot.issuer.paperWidthMm}mm, 100%)` } : undefined}>
       {printDocument.kind === "bill" ? <>
         <h1>ใบแจ้งยอด</h1><p>{printDocument.bill.reference}</p><p>เอกสารสังเคราะห์สำหรับพัฒนา · ไม่ใช่ใบกำกับภาษี</p>
         {printDocument.lines.map((line) => <div className="staff-billing__print-line" key={line.id}>
@@ -323,6 +325,10 @@ export function BillingDesk({ session }: { session: AdminSession }) {
       </> : <>
         <h1>ใบเสร็จรับเงิน</h1><p>{printDocument.receipt.receiptReference}</p>
         <p>เอกสารสังเคราะห์สำหรับพัฒนา · ไม่ใช่ใบกำกับภาษี</p>
+        {printDocument.receipt.snapshot.issuer.displayNameTh && <p>{printDocument.receipt.snapshot.issuer.displayNameTh}</p>}
+        {printDocument.receipt.snapshot.issuer.displayNameEn && <p>{printDocument.receipt.snapshot.issuer.displayNameEn}</p>}
+        {printDocument.receipt.snapshot.issuer.addressTh && <p>{printDocument.receipt.snapshot.issuer.addressTh}</p>}
+        {printDocument.receipt.snapshot.issuer.addressEn && <p>{printDocument.receipt.snapshot.issuer.addressEn}</p>}
         <p>ใบแจ้งยอด {printDocument.receipt.snapshot.bill.reference}</p>
         <p>{new Date(printDocument.receipt.issuedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
         {printDocument.receipt.snapshot.lines.map((line, index) => <div className="staff-billing__print-line" key={`${index}-${line.name}`}>

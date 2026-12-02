@@ -85,6 +85,15 @@ function makeSnapshot() {
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
 
 describe("immutable payment receipt storage", () => {
+  it("keeps historical ordinary receipt snapshots readable without adding tax claims", () => {
+    const historical = JSON.parse(JSON.stringify(makeSnapshot())) as Record<string, unknown>;
+    delete historical.issuer;
+    expect(PaymentReceiptSnapshotSchema.parse(historical)).toMatchObject({
+      documentType: "ordinary_receipt", isTaxDocument: false,
+      issuer: { displayNameTh: null, displayNameEn: null, addressTh: null, addressEn: null, paperWidthMm: null },
+    });
+  });
+
   it("accepts a complete contract-valid 200-line snapshot with a valid REC reference", () => {
     const db = database();
     const snapshotJson = JSON.stringify(makeSnapshot());

@@ -19,7 +19,9 @@ import {
   MenuOptionChoicesSchema,
   PaymentReceiptSchema,
   PaymentReceiptSnapshotSchema,
+  RestaurantSettingsSchema,
   StaffBillingSessionsSchema,
+  type RestaurantSettings,
 } from "../../packages/contracts/src";
 import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
@@ -876,7 +878,7 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   const changeSatang = payment.method === "cash" ? parsed.data.receivedAmountSatang - applied : 0;
   const now = new Date().toISOString();
   const receiptDate = bangkokDate(now).replaceAll("-", "");
-  const [billSnapshot, receiptLines] = await Promise.all([
+  const [billSnapshot, receiptLines, settingsRow] = await Promise.all([
     access.db.prepare(`SELECT bill_reference AS reference, currency, subtotal_satang AS subtotalSatang,
         discount_satang AS discountSatang, total_satang AS totalSatang
       FROM bills WHERE id = ? AND is_synthetic = 1`).bind(payment.billId)
@@ -887,6 +889,9 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
       FROM bill_lines line JOIN order_items item ON item.id = line.source_order_item_id
       WHERE line.bill_id = ? ORDER BY line.created_at, line.source_order_item_id LIMIT 201`)
       .bind(payment.billId).all<{ name: string; locale: "th-TH" | "en"; quantity: number; unitPriceSatang: number; totalSatang: number; optionSnapshotJson: string }>(),
+    access.db.prepare(`SELECT value_json AS valueJson FROM settings_revisions
+      WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
+      .first<{ valueJson: string }>(),
   ]);
   if (!billSnapshot || !receiptLines.results.length) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The bill snapshot is unavailable for a receipt.", 503);
@@ -894,11 +899,22 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   if (receiptLines.results.length > 200) {
     return apiFailure(context, "PAYLOAD_TOO_LARGE", "This bill exceeds the supported complete receipt size; payment remains pending.", 413);
   }
+  let publishedSettings: RestaurantSettings | null = null;
+  if (settingsRow) {
+    try {
+      const parsed = RestaurantSettingsSchema.safeParse(JSON.parse(settingsRow.valueJson) as unknown);
+      if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published receipt settings are unavailable.", 503);
+      publishedSettings = parsed.data;
+    } catch {
+      return apiFailure(context, "SERVICE_UNAVAILABLE", "Published receipt settings are unavailable.", 503);
+    }
+  }
   const snapshot = PaymentReceiptSnapshotSchema.parse({
     schemaVersion: 1,
     documentType: "ordinary_receipt",
     isTaxDocument: false,
     timezone: "Asia/Bangkok",
+    issuer: receiptIssuerSnapshot(publishedSettings),
     bill: billSnapshot,
     lines: receiptLines.results.map(({ optionSnapshotJson, ...line }) => ({
       ...line,
@@ -948,6 +964,17 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   return context.json(BillPaymentResultSchema.parse({ paymentId, status: "verified", revision: payment.revision + 1,
     created: true, receiptReference: receipt?.receiptReference ?? null }));
 });
+
+function receiptIssuerSnapshot(settings: RestaurantSettings | null) {
+  const receipt = settings?.paymentPolicy.receipt;
+  return {
+    displayNameTh: receipt?.displayNameTh ?? settings?.displayNameTh ?? null,
+    displayNameEn: receipt?.displayNameEn ?? settings?.displayNameEn ?? null,
+    addressTh: receipt?.addressTh ?? settings?.addressTh ?? null,
+    addressEn: receipt?.addressEn ?? settings?.addressEn ?? null,
+    paperWidthMm: receipt?.paperWidthMm ?? null,
+  };
+}
 
 billingApi.post("/staff/payments/:paymentId/reject", async (context) => {
   const access = await authorize(context, "payments:verify", true);
