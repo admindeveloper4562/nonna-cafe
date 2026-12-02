@@ -55,7 +55,7 @@ test("receptionist uploads private transfer evidence and manager reviews then ve
       method: "bank_transfer", claimedAmountSatang: portion.amountSatang, transactionReference,
     }, String(managerForBill.csrfToken), crypto.randomUUID()) as Json;
     return {
-      tableDisplay: `${prefix}-1`, paymentId: String(payment.paymentId), transactionReference,
+      tableDisplay: `${prefix}-1`, billId: String(bill.billId), billReference: String(bill.reference), paymentId: String(payment.paymentId), transactionReference,
       amountBaht: (portion.amountSatang / 100).toFixed(2),
     };
   });
@@ -100,4 +100,28 @@ test("receptionist uploads private transfer evidence and manager reviews then ve
   await managerPayment.getByRole("button", { name: "ตรวจและยืนยัน" }).click();
   await expect(managerPayment).toContainText("ยืนยันแล้ว");
   await expect(page.getByRole("heading", { name: "ชำระครบ" })).toBeVisible();
+
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "Reservations" }).click();
+  await page.getByRole("button", { name: "การแจ้งเตือน" }).click();
+  const paymentOutbox = page.getByRole("region", { name: "คิวแจ้งเตือนการชำระเงิน" });
+  await expect(paymentOutbox).toBeVisible();
+  const verifiedNotification = paymentOutbox.locator("[data-rms-notification-id]")
+    .filter({ hasText: setup.billReference }).filter({ hasText: "payment_verified" });
+  await expect(verifiedNotification).toContainText("pending");
+  await expect(paymentOutbox).not.toContainText(setup.transactionReference);
+  await verifiedNotification.getByRole("button", { name: "จำลองส่งสำเร็จ" }).click();
+  await expect(verifiedNotification).toContainText("delivered");
+  await expect(paymentOutbox.getByRole("status")).toContainText("บันทึกผลส่งสังเคราะห์แล้ว");
+  const afterNotification = await page.evaluate(async (billId) => {
+    const response = await fetch(`/api/v1/staff/billing/${billId}`);
+    return { status: response.status, body: await response.json() as { bill: { status: string } } };
+  }, setup.billId);
+  expect(afterNotification).toMatchObject({ status: 200, body: { bill: { status: "settled" } } });
+
+  await login(page, "dev-staff");
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "Reservations" }).click();
+  await page.getByRole("button", { name: "การแจ้งเตือน" }).click();
+  await expect(page.getByRole("heading", { name: "คิวแจ้งเตือนการชำระเงิน" })).toHaveCount(0);
 });

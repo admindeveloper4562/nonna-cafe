@@ -458,6 +458,8 @@
 .admin-notification-list article { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .75rem 0; border-bottom: 1px solid rgb(38 59 42 / 9%); }
 .admin-notification-list article > div { display: grid; min-width: 0; gap: .2rem; overflow-wrap: anywhere; }
 .admin-notification-list small { color: #63705c; font-size: .68rem; }
+.admin-rms-notification-list article { align-items: flex-start; }
+.admin-rms-notification-list article > .admin-form-actions { flex-wrap: wrap; justify-content: flex-end; }
 .admin-settings-state { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-bottom: 1rem; color: #52604b; font-size: .74rem; }
 .admin-settings-state > span:not(.admin-synthetic-tag) { padding: .4rem .6rem; border: 1px solid rgb(38 59 42 / 13%); background: #fffdf8; }
 .admin-settings-form { display: grid; gap: 1rem; }
