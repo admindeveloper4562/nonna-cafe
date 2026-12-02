@@ -178,7 +178,7 @@ export async function getActor(context: RequestContext): Promise<Actor | null> {
   return { sessionId, csrfToken, user: { id, email, displayName, role }, capabilities };
 }
 
-function protectedStagingAuthEnabled(context: RequestContext) {
+export function protectedStagingAuthEnabled(context: RequestContext) {
   const env = context.env;
   return env.APP_ENV === "staging" && env.DEV_AUTH_ENABLED === "false"
     && String(env.PROTECTED_AUTH_ENABLED) === "true";

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { EmployeePinSchema } from "../../packages/contracts/src";
 import {
-  apiFailure, digest, getActor, isLocalDevelopment, randomToken,
+  apiFailure, digest, getActor, isLocalDevelopment, protectedStagingAuthEnabled, randomToken,
   sameOrigin, sessionCookie, sessionProfile, validCsrf, type Actor, type RequestContext, type RequestEnvironment,
 } from "./auth";
 import { constantTimeEqual, deriveSecretHash, fromHex, toHex } from "./employee-auth";
@@ -130,11 +130,20 @@ credentialAuthApi.post("/dev/email/verification/complete", async (context) => {
   return context.json({ verified: true });
 });
 
-credentialAuthApi.post("/dev/password/session", async (context) => {
-  if (!await localPost(context)) return notFound(context);
+credentialAuthApi.post("/dev/password/session", (context) => passwordSession(context, false));
+credentialAuthApi.post("/protected/password/session", (context) => passwordSession(context, true));
+
+async function passwordSession(context: RequestContext, protectedIdentity: boolean) {
+  if (protectedIdentity ? !await protectedPost(context) : !await localPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Sign-in is temporarily unavailable.", 503);
   const input = await readInput(context, passwordLoginSchema);
   if (input instanceof Response) return input;
   const db = context.env.DB!;
+  const identityScope = protectedIdentity
+    ? `user.is_synthetic = 0 AND EXISTS (SELECT 1 FROM protected_auth_identities identity
+        WHERE identity.user_id = user.id AND identity.auth_method = 'email_password'
+          AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL)`
+    : "user.is_synthetic = 1";
   const row = await db.prepare(`SELECT user.id, user.email, user.display_name AS displayName, user.role, user.revision,
       credential.password_salt AS passwordSalt, credential.password_hash AS passwordHash,
       credential.password_iterations AS passwordIterations, credential.verified_email_hash AS verifiedEmailHash,
@@ -142,7 +151,7 @@ credentialAuthApi.post("/dev/password/session", async (context) => {
       credential.locked_until AS lockedUntil
     FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
     WHERE lower(user.email) = ? AND user.status = 'active' AND user.auth_provider = 'development'
-      AND user.role IN ('owner', 'marketing') LIMIT 1`)
+      AND user.role IN ('owner', 'marketing') AND ${identityScope} LIMIT 1`)
     .bind(input.email).first<{
       id: string; email: string; displayName: string; role: "owner" | "marketing"; revision: number;
       passwordSalt: string | null; passwordHash: string | null; passwordIterations: number | null;
@@ -171,7 +180,7 @@ credentialAuthApi.post("/dev/password/session", async (context) => {
         SELECT ?, user.id, ?, ?, ?, ?, 'email_password' FROM users user
         JOIN account_auth_credentials credential ON credential.user_id = user.id
         WHERE user.id = ? AND user.status = 'active' AND user.auth_provider = 'development'
-          AND user.role IN ('owner', 'marketing') AND user.revision = ?
+          AND user.role IN ('owner', 'marketing') AND ${identityScope} AND user.revision = ?
           AND credential.password_hash = ? AND credential.email_verified_at IS NOT NULL
           AND credential.verified_email_hash = ?`)
         .bind(sessionId, tokenHash, csrfToken, issuedAt, new Date(now.getTime() + sessionSeconds * 1000).toISOString(), row.id, row.revision,
@@ -186,12 +195,12 @@ credentialAuthApi.post("/dev/password/session", async (context) => {
         "SELECT 1 FROM sessions WHERE id = ? AND auth_method = 'email_password'", [sessionId]),
     ]);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "UNAUTHORIZED", "Email or password could not be verified.", 401);
-  } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Local sign-in is temporarily unavailable.", 503); }
+  } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Sign-in is temporarily unavailable.", 503); }
   const profile = await sessionProfile(db, { id: row.id, email: row.email, displayName: row.displayName, role: row.role }, csrfToken);
   context.header("Set-Cookie", sessionCookie(token, context.req.url, sessionSeconds));
   context.header("Cache-Control", "no-store");
   return context.json(profile, 201);
-});
+}
 
 credentialAuthApi.post("/dev/password/recovery/request", async (context) => {
   if (!await localPost(context)) return notFound(context);
@@ -549,6 +558,11 @@ async function readInput<T>(context: RequestContext, schema: z.ZodType<T>, maxBy
 async function localPost(context: RequestContext) {
   if (!isLocalDevelopment(context)) return false;
   if (!sameOrigin(context)) return false;
+  return context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false;
+}
+
+async function protectedPost(context: RequestContext) {
+  if (!protectedStagingAuthEnabled(context) || !sameOrigin(context)) return false;
   return context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false;
 }
 

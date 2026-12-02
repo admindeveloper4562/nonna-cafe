@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { digest, type Actor } from "../../src/modules/auth";
+import { deriveSecretHash, toHex } from "../../src/modules/employee-auth";
 import worker from "../../src/worker";
 
 it("keeps synthetic account discovery and sign-in confined to loopback development", async () => {
@@ -254,4 +255,81 @@ it("rejects a protected session when the verified email no longer matches the ac
   }, env);
 
   expect(response.status).toBe(401);
+});
+
+it("creates a protected owner password session only for an activated non-synthetic staging identity", async () => {
+  const email = "owner@example.invalid";
+  const password = "synthetic-test-password";
+  const salt = new Uint8Array(16).fill(7);
+  const passwordHash = await deriveSecretHash(password, salt, 100_000);
+  const queries: string[] = [];
+  const statements: string[] = [];
+  const account = {
+    id: "owner-protected-test", email, displayName: "Test Owner", role: "owner", revision: 3,
+    passwordSalt: toHex(salt), passwordHash, passwordIterations: 100_000,
+    verifiedEmailHash: await digest(email), emailVerifiedAt: new Date().toISOString(),
+    failedAttempts: 0, lockedUntil: null,
+  };
+  const DB = {
+    prepare: (sql: string) => {
+      queries.push(sql);
+      return {
+        sql,
+        bind: (...values: unknown[]) => {
+          void values;
+          return {
+            sql,
+            first: async () => sql.includes("FROM users user JOIN account_auth_credentials") ? account : null,
+            all: async () => ({ results: [{ capability: "*" }] }),
+            run: async () => ({ meta: { changes: 1 } }),
+          };
+        },
+      };
+    },
+    batch: async (batchStatements: Array<{ sql: string }>) => {
+      statements.push(...batchStatements.map(({ sql }) => sql));
+      return batchStatements.map(() => ({ meta: { changes: 1 } }));
+    },
+  } as unknown as D1Database;
+  const env = {
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
+  } as unknown as Env;
+
+  const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/protected/password/session", {
+    method: "POST",
+    headers: {
+      Origin: "https://staging-nonna.admin-developer4562.workers.dev",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, password }),
+  }, env);
+
+  expect(response.status).toBe(201);
+  expect(await response.json()).toMatchObject({ user: { id: account.id, role: "owner" }, capabilities: ["*"] });
+  expect(response.headers.get("set-cookie")).toContain("HttpOnly; SameSite=Strict");
+  expect(response.headers.get("set-cookie")).toContain("Secure");
+  expect(queries[0]).toContain("user.is_synthetic = 0");
+  expect(queries[0]).toContain("identity.auth_method = 'email_password'");
+  expect(queries[0]).toContain("identity.activated_at IS NOT NULL");
+  expect(statements[0]).toContain("protected_auth_identities");
+  expect(statements[0]).toContain("user.is_synthetic = 0");
+});
+
+it("keeps protected password sign-in unavailable when disabled or in production", async () => {
+  for (const [appEnv, enabled] of [["staging", "false"], ["production", "true"]]) {
+    const env = {
+      APP_ENV: appEnv, DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: enabled,
+      PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() },
+      DB: { prepare: () => { throw new Error("disabled auth must not query D1"); } },
+    } as unknown as Env;
+    const host = appEnv === "production" ? "nonna.example.invalid" : "staging-nonna.admin-developer4562.workers.dev";
+    const response = await worker.request(`https://${host}/api/v1/auth/protected/password/session`, {
+      method: "POST",
+      headers: { Origin: `https://${host}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.invalid", password: "synthetic-test-password" }),
+    }, env);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
+  }
 });
