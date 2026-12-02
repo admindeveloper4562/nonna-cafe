@@ -245,6 +245,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
         minPartySize: Number(fields.get("minPartySize")),
         maxPartySize: Number(fields.get("maxPartySize")),
         defaultDurationMinutes: Number(fields.get("defaultDurationMinutes")),
+        cancellationDeadlineMinutes: Number(fields.get("cancellationDeadlineMinutes")),
       }, session.csrfToken);
       await reloadConfig(); setNotice(`บันทึก revision ${result.revision} เป็นร่างแล้ว`);
     } catch { setError("บันทึกร่างนโยบายไม่ได้ กรุณาโหลดเวอร์ชันล่าสุด"); }
@@ -512,6 +513,7 @@ function ReservationSettingsPanel({ configuration, canConfigure, busy, session, 
       <form key={configuration.latestPolicyRevision} className="admin-res-policy" onSubmit={(event) => void onSavePolicy(event)}>
         <label className="admin-res-check"><input name="enabled" type="checkbox" defaultChecked={configuration.latestPolicy.enabled} />เปิดรับคำขอจำลองในเครื่อง</label>
         <label>เวลาขั้นต่ำล่วงหน้า (นาที)<input name="minLeadMinutes" type="number" min="0" max="10080" defaultValue={configuration.latestPolicy.minLeadMinutes} required /></label>
+        <label>ปิดรับการยกเลิกก่อนเวลาจอง (นาที)<input name="cancellationDeadlineMinutes" type="number" min="0" max="10080" defaultValue={configuration.latestPolicy.cancellationDeadlineMinutes} required /></label>
         <label>วันที่จองล่วงหน้าสูงสุด<input name="maxAdvanceDays" type="number" min="1" max="365" defaultValue={configuration.latestPolicy.maxAdvanceDays} required /></label>
         <div className="admin-form-grid"><label>จำนวนขั้นต่ำ<input name="minPartySize" type="number" min="1" max="30" defaultValue={configuration.latestPolicy.minPartySize} required /></label><label>จำนวนสูงสุด<input name="maxPartySize" type="number" min="1" max="30" defaultValue={configuration.latestPolicy.maxPartySize} required /></label></div>
         <label>ระยะเวลาที่กันโซน (นาที)<input name="defaultDurationMinutes" type="number" min="15" max="1440" step="15" defaultValue={configuration.latestPolicy.defaultDurationMinutes} required /></label>

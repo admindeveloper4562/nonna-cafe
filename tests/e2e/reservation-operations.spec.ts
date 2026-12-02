@@ -1,4 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const wrangler = require.resolve("wrangler");
 
 function futureBangkokDate(offsetHours = 48) {
   const date = new Date(Date.now() + offsetHours * 60 * 60 * 1000);
@@ -6,17 +11,32 @@ function futureBangkokDate(offsetHours = 48) {
   return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
 }
 
-async function createRequest(request: APIRequestContext, partySize: number) {
+async function createRequest(request: APIRequestContext, partySize: number, clientIp?: string) {
+  const configuration = await (await request.get("/api/v1/reservation-config/public")).json() as {
+    policy: { noticeVersion: string };
+    serviceWindows: Array<{ weekday: number; startsAtLocal: string; zoneId: string | null }>;
+  };
+  const businessDate = futureBangkokDate();
+  const weekday = new Date(`${businessDate}T12:00:00+07:00`).getUTCDay();
+  const window = configuration.serviceWindows.find((item) => item.weekday === weekday);
+  if (!window) throw new Error("No published synthetic reservation service window is available for the test date.");
   const response = await request.post("/api/v1/reservations", {
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": crypto.randomUUID(), ...(clientIp ? { "cf-connecting-ip": clientIp } : {}) },
     data: {
-      locale: "en", businessDate: futureBangkokDate(), requestedTimeLocal: "11:00", partySize,
-      seatingPreference: null, guestName: `Synthetic ${partySize}`, contactType: "phone", contactValue: "+66812345678",
-      specialRequest: "synthetic test only", consentNoticeVersion: "synthetic-development-v2", privacyNoticeAccepted: true,
+      locale: "en", businessDate, requestedTimeLocal: window.startsAtLocal, partySize,
+      seatingPreference: window.zoneId, guestName: `Synthetic ${partySize}`, contactType: "phone", contactValue: "+66812345678",
+      specialRequest: "synthetic test only", consentNoticeVersion: configuration.policy.noticeVersion, privacyNoticeAccepted: true,
     },
   });
   expect(response.status(), await response.text()).toBe(201);
   return response.json() as Promise<{ reference: string; statusToken: string }>;
+}
+
+function localSql(sql: string) {
+  const output = execFileSync(process.execPath, [wrangler, "d1", "execute", "nonna-local", "--local", "--persist-to", ".local/e2e-state", `--command=${sql}`, "--json"], {
+    cwd: process.cwd(), encoding: "utf8", stdio: "pipe", timeout: 20_000,
+  });
+  return JSON.parse(output) as Array<{ results?: Array<Record<string, unknown>> }>;
 }
 
 async function login(page: Page, userId: string) {
@@ -47,6 +67,47 @@ async function apiMutation(page: Page, url: string, method: string, body: unknow
     return { status: response.status, body: await response.json() };
   }, { path: url, methodName: method, payload: body, token: csrf });
 }
+
+test("guest can cancel a confirmed reservation with a table and releases it with guest provenance", async ({ page, request }) => {
+  await page.goto("/en/reservations");
+  const reservation = await createRequest(request, 2, "203.0.113.75");
+  const date = futureBangkokDate();
+  const manager = await login(page, "dev-manager");
+  const rows = await page.evaluate(async (dateFilter) => await (await fetch(`/api/v1/staff/reservations?date=${dateFilter}`)).json() as {
+    items: Array<{ id: string; reference: string }>;
+  }, date);
+  const row = rows.items.find((item) => item.reference === reservation.reference);
+  expect(row).toBeDefined();
+  const confirmed = await transition(page, row!.id, manager.body.csrfToken!, {
+    expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "zone-test-a",
+  });
+  expect(confirmed).toMatchObject({ status: 200, body: { status: "confirmed", revision: 2 } });
+  const nextTableNumber = await page.evaluate(async () => {
+    const layout = await (await fetch("/api/v1/admin/zones")).json() as { zones: Array<{ id: string; tables: Array<{ tableNumber: number }> }> };
+    return Math.max(0, ...(layout.zones.find((zone) => zone.id === "zone-test-a")?.tables.map((table) => table.tableNumber) ?? [])) + 1;
+  });
+  const table = await apiMutation(page, "/api/v1/admin/zones/zone-test-a/tables", "POST", {
+    tableNumber: nextTableNumber, capacity: 2, layoutX: 42, layoutY: 42,
+  }, manager.body.csrfToken!);
+  expect(table.status).toBe(201);
+  const tableId = (table.body as { id: string }).id;
+  const assignment = await apiMutation(page, `/api/v1/staff/reservations/${row!.id}/tables`, "POST", {
+    expectedRevision: 2, tableIds: [tableId],
+  }, manager.body.csrfToken!);
+  expect(assignment).toMatchObject({ status: 200, body: { revision: 3, tableIds: [tableId] } });
+
+  const cancelled = await request.post(`/api/v1/reservations/${reservation.statusToken}/cancel`);
+  expect(cancelled.status(), await cancelled.text()).toBe(200);
+  expect(await cancelled.json()).toMatchObject({ reference: reservation.reference, status: "cancelled" });
+  const tableState = await page.evaluate(async (id) => {
+    const response = await fetch("/api/v1/staff/tables/cleaning");
+    const body = await response.json() as { tables: Array<{ id: string; status: string }> };
+    return body.tables.find((item) => item.id === id)?.status;
+  }, tableId);
+  expect(tableState).toBe("available");
+  const release = localSql(`SELECT released_by AS releasedBy, release_actor_type AS releaseActorType, release_reason AS releaseReason FROM reservation_table_allocations WHERE reservation_id='${row!.id}' AND table_id='${tableId}'`)[0]?.results?.[0];
+  expect(release).toMatchObject({ releasedBy: null, releaseActorType: "guest", releaseReason: "cancelled" });
+});
 
 test("staff confirmation is role-checked, revision-guarded and capacity-safe", async ({ page, request }) => {
   await page.goto("/en/reservations");
