@@ -817,7 +817,9 @@ async function reconcileOne(context: RequestContext, actor: Actor, entry: z.infe
 async function countRetentionEligible(context: RequestContext, type: RecordType, days: number, synthetic: boolean) {
   const table = type === "reservation" ? "reservation_requests" : type === "feedback" ? "customer_feedback" : "users";
   const syntheticPredicate = type === "staff" ? (synthetic ? "auth_provider = 'development'" : "auth_provider <> 'development'") : "is_synthetic = ?";
-  const terminal = type === "reservation" ? " AND status NOT IN ('pending', 'confirmed')" : type === "staff" ? " AND status = 'disabled'" : "";
+  const terminal = type === "reservation" ? " AND record.status NOT IN ('pending', 'confirmed')" : type === "staff"
+    ? ` AND (record.status = 'disabled' OR EXISTS (SELECT 1 FROM employee_records employee
+        WHERE employee.user_id = record.id AND employee.employment_status = 'resigned'))` : "";
   // Reservation history records when the current state began. Legacy rows
   // without a transition use their last update as a conservative fallback.
   const retentionStart = type === "reservation" ? `COALESCE((
@@ -825,7 +827,19 @@ async function countRetentionEligible(context: RequestContext, type: RecordType,
       WHERE event.reservation_id = record.id AND event.next_state = record.status
         AND (event.prior_state IS NULL OR event.prior_state <> event.next_state)
       ORDER BY event.revision DESC LIMIT 1
-    ), record.updated_at)` : "record.created_at";
+    ), record.updated_at)` : type === "staff" ? `CASE WHEN EXISTS (
+      SELECT 1 FROM employee_records employee WHERE employee.user_id = record.id AND employee.employment_status = 'resigned'
+    ) THEN COALESCE((
+      SELECT event.occurred_at FROM employee_records employee
+      JOIN audit_events event ON event.entity_type = 'employee_record' AND event.entity_id = employee.id
+      WHERE employee.user_id = record.id AND employee.employment_status = 'resigned'
+        AND event.action = 'employee.employment.status.changed'
+        AND json_extract(event.details_json, '$.employmentStatus') = 'resigned'
+      ORDER BY event.occurred_at DESC LIMIT 1
+    ), (
+      SELECT employee.updated_at FROM employee_records employee
+      WHERE employee.user_id = record.id AND employee.employment_status = 'resigned' LIMIT 1
+    ), record.updated_at) ELSE record.updated_at END` : "record.created_at";
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
   const rows = await context.env.DB!.prepare(`SELECT COUNT(*) AS count FROM ${table} record
     WHERE ${retentionStart} <= ?${terminal} AND ${syntheticPredicate}
