@@ -729,13 +729,15 @@ reservationApi.patch("/staff/reservations/:id/status", async (context) => {
     return apiFailure(context, "FORBIDDEN", "Only an owner or manager can expire a request.", 403);
   }
   const nextState = ({ confirm: "confirmed", decline: "declined", cancel: "cancelled", expire: "expired", arrived: "arrived", no_show: "no_show" } as const)[input.action];
-  const current = await environment.db.prepare(`SELECT request.status, request.revision, request.business_date AS businessDate,
+  const current = await environment.db.prepare(`SELECT request.status, request.revision, request.is_synthetic AS isSynthetic,
+      request.contact_type AS contactType, request.business_date AS businessDate,
       request.requested_time_local AS requestedTimeLocal, request.starts_at_utc AS startsAtUtc,
       request.party_size AS partySize, request.created_at AS createdAt, allocation.zone_id AS zoneId
     FROM reservation_requests request LEFT JOIN reservation_allocations allocation
       ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
     WHERE request.id = ? AND request.is_synthetic = 1 LIMIT 1`)
-    .bind(id).first<{ status: ReservationStatus["status"]; revision: number; businessDate: string; requestedTimeLocal: string; startsAtUtc: string; partySize: number; createdAt: string; zoneId: string | null }>();
+    .bind(id).first<{ status: ReservationStatus["status"]; revision: number; isSynthetic: number; contactType: string;
+      businessDate: string; requestedTimeLocal: string; startsAtUtc: string; partySize: number; createdAt: string; zoneId: string | null }>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
   if (current.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "The reservation changed. Reload it before continuing.", 409);
   const assigned = await environment.db.prepare(`SELECT assignment.id, assignment.table_id AS tableId,
@@ -875,11 +877,21 @@ reservationApi.patch("/staff/reservations/:id/status", async (context) => {
         .bind(now, assignment.tableId, assignment.currentRevision, assignment.id, now, releaseReason),
     );
   }
+  statements.push(environment.db.prepare(`UPDATE notification_outbox SET state = 'cancelled',
+      last_error_code = 'superseded_reservation_update', lease_until = NULL, updated_at = ?
+    WHERE reservation_id = ? AND channel = 'email' AND provider_state = 'not_submitted'
+      AND state IN ('pending', 'retry') AND EXISTS (
+        SELECT 1 FROM reservation_events event WHERE event.reservation_id = notification_outbox.reservation_id
+          AND event.revision < ?)
+      AND EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND is_synthetic = 1)`)
+    .bind(now, id, nextRevision, id));
   statements.push(environment.db.prepare(`INSERT INTO notification_outbox
     (id, reservation_id, event_type, channel, state, idempotency_key, attempts, created_at, updated_at)
-    SELECT ?, id, ?, 'synthetic', 'pending', ?, 0, ?, ? FROM reservation_requests
+    SELECT ?, id, ?, ?, 'pending', ?, 0, ?, ? FROM reservation_requests
     WHERE id = ? AND status = ? AND revision = ?`)
-    .bind(crypto.randomUUID(), `reservation.${nextState}`, `reservation-change:${id}:${nextRevision}`, now, now, id, nextState, nextRevision));
+    .bind(crypto.randomUUID(), `reservation.${nextState}`,
+      reservationNotificationChannel(current.isSynthetic === 1, current.contactType, nextState),
+      `reservation-change:${id}:${nextRevision}`, now, now, id, nextState, nextRevision));
   statements.push(environment.db.prepare(`INSERT INTO audit_events
     (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
     SELECT ?, ?, ?, 'reservation', ?, ?, ?, ? WHERE EXISTS
@@ -919,6 +931,11 @@ function reservationEnvironment(context: RequestContext) {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Local reservation services are unavailable.", 503);
   }
   return { db: context.env.DB, secret: context.env.RESERVATION_TOKEN_SECRET };
+}
+
+export function reservationNotificationChannel(isSynthetic: boolean, contactType: string, nextState: string): "email" | "synthetic" {
+  return isSynthetic && contactType === "email"
+    && ["confirmed", "declined", "cancelled"].includes(nextState) ? "email" : "synthetic";
 }
 
 async function localPolicy(db: D1Database) {

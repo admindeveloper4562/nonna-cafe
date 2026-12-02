@@ -21,6 +21,7 @@ import {
   processRmsNotification,
   processSyntheticNotifications,
   retrySyntheticNotification,
+  sendReservationEmail,
   type NotificationQueue,
   type RmsNotificationQueue,
 } from "../../../src/client/operations-api";
@@ -386,6 +387,17 @@ function NotificationPanel({ session }: { session: AdminSession }) {
     } catch { setError("ลองใหม่ไม่ได้ รายการอาจเปลี่ยนหรือถึงจำนวนครั้งสูงสุดแล้ว"); }
     finally { setBusy(false); }
   }
+  async function sendEmail(item: NotificationQueue["items"][number]) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await sendReservationEmail(item.id, session.csrfToken);
+      setNotice(result.providerRequestId
+        ? `Resend accepted the reservation email request (${result.providerRequestId}). Delivery is unconfirmed.`
+        : "Resend accepted the reservation email request. Delivery is unconfirmed.");
+      await refresh();
+    } catch { setError("ส่งอีเมลไม่สำเร็จ รายการอาจเปลี่ยนหรือถึงจำนวนครั้งสูงสุดแล้ว"); }
+    finally { setBusy(false); }
+  }
   async function refreshRms() {
     setRmsLoading(true); setRmsError("");
     try { setRmsQueue(await getRmsNotificationQueue()); }
@@ -413,12 +425,12 @@ function NotificationPanel({ session }: { session: AdminSession }) {
   return <>
   <section className="admin-notification-panel" aria-labelledby="admin-notifications-title">
     <header><div><p className="admin-kicker">ช่องทางจำลองในเครื่อง</p><h2 id="admin-notifications-title">คิวการแจ้งเตือน</h2></div><button type="button" className="admin-secondary-button" onClick={() => void refresh()} disabled={loading}>โหลดใหม่</button></header>
-    <p className="admin-form-warning">ไม่มีอีเมลหรือ LINE ถูกส่งจริง สถานะการแจ้งเตือนไม่เปลี่ยนสถานะการสำรองที่นั่ง</p>
+    <p className="admin-form-warning">แสดงเฉพาะข้อมูลสังเคราะห์ · อีเมล Resend เปิดได้เฉพาะในเครื่องด้วยการตั้งค่า environment · Resend รับคำขอแล้วไม่ได้ยืนยันว่าผู้รับได้รับอีเมล · การแจ้งเตือนไม่เปลี่ยนสถานะการสำรองที่นั่ง</p>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     {loading ? <p className="admin-inline-loading" role="status">กำลังโหลดคิว…</p> : queue && <>
-      <div className="admin-notification-totals"><span>รอดำเนินการ <b>{queue.totals.pending}</b></span><span>กำลังทำงาน <b>{queue.totals.sending}</b></span><span>รอลองใหม่ <b>{queue.totals.retry}</b></span><span>ล้มเหลว <b>{queue.totals.failed}</b></span><span>สังเคราะห์สำเร็จ <b>{queue.totals.delivered}</b></span></div>
+      <div className="admin-notification-totals"><span>รอดำเนินการ <b>{queue.totals.pending}</b></span><span>กำลังทำงาน <b>{queue.totals.sending}</b></span><span>รอลองใหม่ <b>{queue.totals.retry}</b></span><span>ล้มเหลว <b>{queue.totals.failed}</b></span><span>สังเคราะห์สำเร็จ <b>{queue.totals.delivered}</b></span><span>อีเมลรอส่ง <b>{queue.totals.emailPending + queue.totals.emailRetry}</b></span><span>ผู้ให้บริการรับคำขอ <b>{queue.totals.providerAccepted}</b></span></div>
       {canProcess && <div className="admin-form-actions"><button type="button" className="admin-primary-button" disabled={busy || (!queue.totals.pending && !queue.totals.retry)} onClick={() => void process("delivered")}>ประมวลผลตัวอย่าง</button><button type="button" className="admin-secondary-button" disabled={busy || (!queue.totals.pending && !queue.totals.retry)} onClick={() => void process("transient_failure")}>จำลองการขัดข้องชั่วคราว</button></div>}
-      <div className="admin-notification-list">{queue.items.map((item) => <article key={item.id}><div><strong>{item.reference} · {item.eventType}</strong><small>{item.state} · attempts {item.attempts}{item.errorCode ? ` · ${item.errorCode}` : ""}</small></div>{canProcess && ["retry", "failed"].includes(item.state) && item.attempts < 4 && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void retry(item)}>กำหนดลองใหม่</button>}</article>)}{!queue.items.length && <p className="admin-empty-note">ยังไม่มีการแจ้งเตือนสังเคราะห์</p>}</div>
+      <div className="admin-notification-list">{queue.items.map((item) => <article key={item.id}><div><strong>{item.reference} · {item.eventType}</strong><small>{item.state === "accepted" ? `Resend accepted · delivery unconfirmed${item.providerRequestId ? ` · ${item.providerRequestId}` : ""}` : `${item.state} · ${item.channel} · attempts ${item.attempts}${item.errorCode ? ` · ${item.errorCode}` : ""}`}</small></div>{canProcess && item.channel === "synthetic" && ["retry", "failed"].includes(item.state) && item.attempts < 4 && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void retry(item)}>กำหนดลองใหม่</button>}{canProcess && queue.emailDeliveryEnabled && item.channel === "email" && ["pending", "retry"].includes(item.state) && item.attempts < 4 && (!item.nextAttemptAt || item.nextAttemptAt <= new Date().toISOString()) && <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void sendEmail(item)}>ส่งอีเมลยืนยันสังเคราะห์</button>}</article>)}{!queue.items.length && <p className="admin-empty-note">ยังไม่มีการแจ้งเตือนสังเคราะห์</p>}</div>
     </>}
   </section>
   {canManageRms && <section className="admin-notification-panel" aria-labelledby="admin-rms-notifications-title">

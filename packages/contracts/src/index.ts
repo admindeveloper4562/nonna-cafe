@@ -324,6 +324,7 @@ export {
   NotificationProcessResultSchema,
   NotificationRetryInputSchema,
   NotificationQueueSchema,
+  ReservationEmailSubmissionResultSchema,
 } from "./feedback";
 export type { FeedbackSubmission, FeedbackReceipt, AdminFeedbackEntry, AdminFeedbackSummary } from "./feedback";
 export {
