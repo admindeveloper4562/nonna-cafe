@@ -156,6 +156,9 @@ describe("system notification records", () => {
     const disabled = await handleSystemNotificationsScheduled(event, { ...env, SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "false" }, fetcher);
     expect(disabled).toEqual({ kind: "skipped" });
     expect(fetcher).not.toHaveBeenCalled();
+    const unaddressed = await handleSystemNotificationsScheduled(event, { ...env, SYSTEM_NOTIFICATION_RECIPIENT: "" }, fetcher);
+    expect(unaddressed).toEqual({ kind: "skipped" });
+    expect(fetcher).not.toHaveBeenCalled();
 
     const result = await handleSystemNotificationsScheduled(event, env, fetcher);
     expect(result).toEqual({ kind: "processed", attempted: 10, accepted: 10, retrying: 0, failed: 0 });
