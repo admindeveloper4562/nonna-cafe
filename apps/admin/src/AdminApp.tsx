@@ -278,6 +278,10 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
     const translation = englishBySlug.get(page.slug);
     return translation && translation.publishedRevision === null ? [translation] : [];
   });
+  const draftTranslationUpdates = thaiPages.flatMap((page) => {
+    const translation = englishBySlug.get(page.slug);
+    return translation && translation.publishedRevision !== null && translation.state !== "published" ? [translation] : [];
+  });
   const draftKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}:${selected.state}` : `new:${selectedSlug}:${locale}:${existing?.kind ?? "page"}`;
   const initialDraft = selected
     ? { slug: selected.slug, kind: selected.kind, title: selected.title, description: selected.description ?? "", blocks: selected.blocks }
@@ -378,6 +382,7 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
         {missingTranslations.length > 0 && <p>ยังไม่มีฉบับอังกฤษ: {missingTranslations.map((page) => page.slug).join(", ")} · เลือก slug เพื่อสร้างร่างคำแปล</p>}
         {translationsMissingSource.length > 0 && <p>หน้าอังกฤษที่ยังไม่มีต้นฉบับไทย: {translationsMissingSource.map((page) => page.slug).join(", ")}</p>}
         {unpublishedTranslations.length > 0 && <p>ร่างภาษาอังกฤษที่ยังไม่เผยแพร่: {unpublishedTranslations.map((page) => `${page.slug} (${page.state})`).join(", ")}</p>}
+        {draftTranslationUpdates.length > 0 && <p>ร่างปรับปรุงภาษาอังกฤษ · ฉบับที่เผยแพร่ก่อนหน้ายังแสดงอยู่: {draftTranslationUpdates.map((page) => `${page.slug} (${page.state})`).join(", ")}</p>}
       </div>}
       {notice && <p className="admin-success" role="status">{notice}</p>}
       {error && <p className="admin-alert" role="alert">{error}</p>}
