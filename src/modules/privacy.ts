@@ -388,14 +388,14 @@ privacyApi.post("/admin/privacy/requests/:id/verify", async (context) => {
           correction_json = CASE WHEN ? = 0 THEN NULL ELSE correction_json END,
           resolved_at = CASE WHEN ? = 0 THEN ? ELSE resolved_at END,
           revision = revision + 1, updated_at = ?
-        WHERE id = ? AND revision = ? AND status = 'open'`)
+        WHERE id = ? AND revision = ? AND status = 'open' RETURNING id`)
         .bind(parsed.result, verified ? parsed.method! : null, verified ? actor.user.id : null, verified ? now : null,
           Number(verified), Number(verified), Number(verified), Number(verified), Number(verified), now, now, id, parsed.expectedRevision),
       audit(context, actor, verified ? "privacy.request.identity-verified" : "privacy.request.identity-rejected", id, {}, now,
         "SELECT 1 FROM privacy_requests WHERE id = ? AND status = 'open' AND identity_status = ? AND revision = ?",
         [id, verified ? "verified" : "rejected", parsed.expectedRevision + 1]),
     ]);
-    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The request changed or is no longer open.", 409);
+    if (results[0]?.results?.length !== 1) return apiFailure(context, "CONFLICT", "The request changed or is no longer open.", 409);
   } catch { return apiFailure(context, "CONFLICT", "The identity result could not be recorded.", 409); }
   context.header("Cache-Control", "no-store");
   return context.json({ id, status: verified ? "open" : "denied", identityStatus: parsed.result, revision: parsed.expectedRevision + 1 });
@@ -434,12 +434,12 @@ privacyApi.post("/admin/privacy/requests/:id/resolve", async (context) => {
   try {
     const results = await db.batch([
       db.prepare(`UPDATE privacy_requests SET status = 'approved', decision_code = 'approved', approved_by = ?, approved_at = ?,
-        revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND status = 'open' AND identity_status = 'verified'`)
+        revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND status = 'open' AND identity_status = 'verified' RETURNING id`)
         .bind(actor.user.id, now, now, id, parsed.expectedRevision),
       audit(context, actor, "privacy.request.approved", id, { requestType: request.requestType, recordType: request.recordType }, now,
         "SELECT 1 FROM privacy_requests WHERE id = ? AND status = 'approved' AND revision = ?", [id, parsed.expectedRevision + 1]),
     ]);
-    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The request changed during approval.", 409);
+    if (results[0]?.results?.length !== 1) return apiFailure(context, "CONFLICT", "The request changed during approval.", 409);
   } catch { return apiFailure(context, "CONFLICT", "The request could not be approved.", 409); }
   context.header("Cache-Control", "no-store");
   return context.json({ id, status: "approved", identityStatus: "verified", revision: parsed.expectedRevision + 1 });
@@ -482,12 +482,12 @@ privacyApi.post("/admin/privacy/requests/:id/execute", async (context) => {
     if (!record) return apiFailure(context, "NOT_FOUND", "The eligible record was not found.", 404);
     const result = await db.batch([
       db.prepare(`UPDATE privacy_requests SET status = 'completed', decision_code = 'approved', target_id = NULL,
-        revision = revision + 1, resolved_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND revision = ?`)
+        revision = revision + 1, resolved_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND revision = ? RETURNING id`)
         .bind(now, now, id, body.expectedRevision),
       audit(context, actor, "privacy.request.access-completed", id, { recordType: request.recordType }, now,
         "SELECT 1 FROM privacy_requests WHERE id = ? AND status = 'completed' AND revision = ?", [id, body.expectedRevision + 1]),
     ]);
-    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The request changed during execution.", 409);
+    if (result[0]?.results?.length !== 1) return apiFailure(context, "CONFLICT", "The request changed during execution.", 409);
     context.header("Cache-Control", "no-store");
     return context.json(PrivacyRequestResultSchema.parse({ id, status: "completed", identityStatus: request.identityStatus, revision: body.expectedRevision + 1, record }));
   }
@@ -506,12 +506,12 @@ privacyApi.post("/admin/privacy/requests/:id/execute", async (context) => {
         db.prepare(`UPDATE privacy_requests SET status = 'completed', decision_code = 'approved', target_id = NULL, correction_json = NULL,
           revision = revision + 1, resolved_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND revision = ?
           AND EXISTS (SELECT 1 FROM ${request.recordType === "reservation" ? "reservation_requests" : request.recordType === "feedback" ? "customer_feedback" : "users"}
-            WHERE id = ? AND revision = ?)`)
+          WHERE id = ? AND revision = ?) RETURNING id`)
           .bind(now, now, id, body.expectedRevision, request.targetId, request.targetRevision + 1),
         audit(context, actor, "privacy.request.correction-completed", id, { recordType: request.recordType }, now,
           "SELECT 1 FROM privacy_requests WHERE id = ? AND status = 'completed' AND revision = ?", [id, body.expectedRevision + 1]),
       ]);
-      if (results[0]?.meta.changes !== 1 || results[1]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The target or request changed during correction.", 409);
+      if (results[0]?.meta.changes !== 1 || results[1]?.results?.length !== 1) return apiFailure(context, "CONFLICT", "The target or request changed during correction.", 409);
     } catch { return apiFailure(context, "CONFLICT", "The target could not be corrected safely.", 409); }
     context.header("Cache-Control", "no-store");
     return context.json({ id, status: "completed", identityStatus: request.identityStatus, revision: body.expectedRevision + 1 });
@@ -901,13 +901,13 @@ async function denyRequest(context: RequestContext, actor: Actor, request: Priva
   try {
     const results = await context.env.DB!.batch([
       context.env.DB!.prepare(`UPDATE privacy_requests SET status = 'denied', decision_code = ?, target_id = NULL, correction_json = NULL,
-        revision = revision + 1, resolved_at = ?, updated_at = ? WHERE id = ? AND status IN ('open', 'approved') AND revision = ?`)
+        revision = revision + 1, resolved_at = ?, updated_at = ? WHERE id = ? AND status IN ('open', 'approved') AND revision = ? RETURNING id`)
         .bind(code, now, now, request.id, expectedRevision),
       audit(context, actor, `privacy.request.${code === "legal_hold" ? "held" : "denied"}`, request.id,
         { requestType: request.requestType, recordType: request.recordType, reasonCode: code }, now,
         "SELECT 1 FROM privacy_requests WHERE id = ? AND status = 'denied' AND revision = ?", [request.id, expectedRevision + 1]),
     ]);
-    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The request changed during review.", 409);
+    if (results[0]?.results?.length !== 1) return apiFailure(context, "CONFLICT", "The request changed during review.", 409);
   } catch { return apiFailure(context, "CONFLICT", "The request could not be denied.", 409); }
   context.header("Cache-Control", "no-store");
   return context.json({ id: request.id, status: "denied", identityStatus: request.identityStatus, revision: expectedRevision + 1 }, status);
@@ -1015,13 +1015,13 @@ async function executeErasure(context: RequestContext, actor: Actor, request: Pr
   }
   statements.push(db.prepare(`UPDATE privacy_requests SET status = 'completed', decision_code = 'approved', target_id = NULL, correction_json = NULL,
     revision = revision + 1, resolved_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND revision = ?
-      AND EXISTS (SELECT 1 FROM privacy_tombstones WHERE request_id = ? AND target_hash = ?)`)
+      AND EXISTS (SELECT 1 FROM privacy_tombstones WHERE request_id = ? AND target_hash = ?) RETURNING id`)
     .bind(now, now, request.id, expectedRevision, request.id, request.targetHash));
   statements.push(audit(context, actor, "privacy.request.erasure-completed", request.id,
     { recordType: request.recordType, operation }, now,
     "SELECT 1 FROM privacy_requests WHERE id = ? AND status = 'completed' AND revision = ?", [request.id, expectedRevision + 1]));
   const results = await db.batch(statements);
-  return results[0]?.meta.changes === 1 && results.at(-2)?.meta.changes === 1;
+  return results[0]?.meta.changes === 1 && results.at(-2)?.results?.length === 1;
 }
 
 async function executeTokenRevocation(context: RequestContext, actor: Actor, request: PrivacyRequestRow, expectedRevision: number, now: string) {
@@ -1040,12 +1040,12 @@ async function executeTokenRevocation(context: RequestContext, actor: Actor, req
       .bind(request.targetHash, now, now, targetId, request.targetRevision, request.id, request.targetHash),
     db.prepare(`UPDATE privacy_requests SET status = 'completed', decision_code = 'approved', target_id = NULL, correction_json = NULL,
       revision = revision + 1, resolved_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND revision = ?
-      AND EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND privacy_revision = ? AND status_token_revoked_at = ?)`)
+      AND EXISTS (SELECT 1 FROM reservation_requests WHERE id = ? AND privacy_revision = ? AND status_token_revoked_at = ?) RETURNING id`)
       .bind(now, now, request.id, expectedRevision, targetId, request.targetRevision + 1, now),
     audit(context, actor, "privacy.request.status-token-revoked", request.id, { recordType: "reservation" }, now,
       "SELECT 1 FROM privacy_requests WHERE id = ? AND status = 'completed' AND revision = ?", [request.id, expectedRevision + 1]),
   ]);
-  return results[0]?.meta.changes === 1 && results[1]?.meta.changes === 1 && results[2]?.meta.changes === 1;
+  return results[0]?.meta.changes === 1 && results[1]?.meta.changes === 1 && results[2]?.results?.length === 1;
 }
 
 async function listLedger(context: RequestContext) {

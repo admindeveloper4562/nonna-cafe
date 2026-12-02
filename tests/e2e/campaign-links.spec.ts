@@ -82,12 +82,20 @@ test("campaign links reject unsafe input, generate a decodable QR and preserve a
   } });
   expect(reservationLinkCreated.status).toBe(201);
   const reservationLink = reservationLinkCreated.body as { path: string; link: { id: string; contentId: string } };
+  // Model an approved published revision without adding fictitious restaurant privacy copy.
+  await page.route("**/api/v1/public/pages/privacy*", (route) => route.fulfill({ json: {
+    slug: "privacy", locale: "en", revision: 1, title: "Test privacy notice", description: "Synthetic browser fixture",
+    blocks: [{ type: "paragraph", text: "Test-only published notice." }], synthetic: false,
+  } }));
   await page.goto(reservationLink.path);
   expect(new URL(page.url()).searchParams.get("utm_content")).toBe(reservationLink.link.contentId);
+  await page.getByLabel("Preferred date").fill(futureBusinessDate());
+  await expect(page.getByLabel("Preferred time").locator('option[value="11:00"]')).toHaveCount(1);
+  await page.getByLabel("Preferred time").selectOption("11:00");
   await page.getByLabel("Contact name").fill("Synthetic campaign guest");
   await page.getByLabel("Phone number or email address").fill("+66812345678");
   await page.getByLabel("How did you hear about NONNA? (optional)").selectOption("instagram");
-  await page.getByLabel("I acknowledge the development privacy notice").check();
+  await page.getByLabel("I have read the published privacy notice").check();
   await page.getByRole("button", { name: "Send request" }).click();
   await expect(page.getByRole("heading", { name: "Request received" })).toBeVisible();
   expect((await api(page, `/api/v1/admin/campaign-links/${reservationLink.link.id}/pause`, { method: "POST", csrf: managerCsrf, body: { expectedRevision: 1 } })).status).toBe(200);

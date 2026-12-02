@@ -6,6 +6,7 @@ test("Thai homepage uses the selected-photo composition and localized metadata",
   await page.goto("/");
 
   await expect(page).toHaveTitle(/ความสุขกลางทุ่งนา/);
+  await expect(page.locator("body")).not.toContainText(/FB-\d{6}/);
   await expect(page.locator("html")).toHaveAttribute("lang", "th-TH");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("ความสุขกลาง");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
@@ -48,12 +49,13 @@ test("English route refreshes with English content and metadata", async ({ page 
   });
 });
 
-test("reservation page clearly separates the synthetic request flow from the real restaurant", async ({ page }) => {
+test("reservation page stays unavailable until a real privacy notice is published", async ({ page }) => {
   await page.goto("/en/reservations");
   await expect(page.getByRole("heading", { level: 1, name: "Reservations" })).toBeVisible();
   await expect(page.getByRole("note")).toContainText(/synthetic development data/);
-  await expect(page.locator(".reservation-form").first()).toBeVisible();
-  await expect(page.getByLabel("Contact name")).toBeVisible();
+  await expect(page.getByText("No privacy notice is currently published, so requests cannot be submitted.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "View the privacy notice" })).toHaveAttribute("href", "/en/policies/privacy");
+  await expect(page.getByLabel("Contact name")).toHaveCount(0);
 });
 
 test("public menu API returns localized published entries and never returns drafts", async ({ request }) => {
@@ -122,7 +124,7 @@ test("predefined CMS routes render their Thai and English published pages", asyn
     await expect(page.locator(".cms-public-page")).toContainText(`Published content for ${locale} ${slug}.`);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${new URL(page.url()).origin}${path}`);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
-    expect(requests.at(-1)).toEqual({ slug, locale });
+    expect(requests).toContainEqual({ slug, locale });
   }
 
   unavailableSlug = "privacy";
