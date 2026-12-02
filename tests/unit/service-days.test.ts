@@ -19,8 +19,9 @@ function database() {
     CREATE TABLE orders (id TEXT PRIMARY KEY, is_synthetic INTEGER, created_at TEXT);
     CREATE TABLE bills (id TEXT PRIMARY KEY, is_synthetic INTEGER, status TEXT, total_satang INTEGER, requested_at TEXT, updated_at TEXT);
     CREATE TABLE bill_tips (bill_id TEXT PRIMARY KEY REFERENCES bills(id), amount_satang INTEGER);
-    CREATE TABLE bill_payments (id TEXT PRIMARY KEY, bill_id TEXT REFERENCES bills(id), method TEXT, status TEXT, received_amount_satang INTEGER, change_satang INTEGER, created_at TEXT, verified_at TEXT);
+    CREATE TABLE bill_payments (id TEXT PRIMARY KEY, bill_id TEXT REFERENCES bills(id), method TEXT, status TEXT, received_amount_satang INTEGER, change_satang INTEGER, created_at TEXT, verified_at TEXT, private_event_deposit_id TEXT);
     CREATE TABLE bill_payment_allocations (id TEXT PRIMARY KEY, payment_id TEXT REFERENCES bill_payments(id), amount_satang INTEGER, tip_satang INTEGER);
+    CREATE TABLE private_event_deposits (id TEXT PRIMARY KEY, received_service_day_id TEXT, method TEXT, status TEXT, received_amount_satang INTEGER, change_satang INTEGER);
   `);
   const migration = readFileSync(resolve(process.cwd(), "migrations/0041_service_days.sql"), "utf8");
   db.exec(migration);
@@ -171,6 +172,24 @@ describe("service-day foundations", () => {
       { method: "bank_transfer", status: "not_required" },
     ]);
     expect(await getCloseBlockers(d1(db))).toMatchObject({ unreconciledPaymentMethods: 1 });
+  });
+
+  it("counts a held event deposit once, not again when applied to the bill", async () => {
+    const db = database();
+    db.prepare(`INSERT INTO service_days
+      (id,business_date,status,revision,is_synthetic,opened_by,opened_at,last_operation_id,created_at,updated_at)
+      VALUES ('day-1','2026-11-30','open',1,1,'manager-1','2026-11-30T05:00:00.000Z','open-1','2026-11-30T05:00:00.000Z','2026-11-30T05:00:00.000Z')`).run();
+    db.prepare("INSERT INTO private_event_deposits VALUES ('deposit-1','day-1','cash','applied',120,20)").run();
+    db.prepare("INSERT INTO bills (id,is_synthetic,status,total_satang,requested_at,updated_at) VALUES ('bill-1',1,'partially_paid',100,'2026-11-30T06:00:00.000Z','2026-11-30T06:00:00.000Z')").run();
+    db.prepare(`INSERT INTO bill_payments (id,bill_id,method,status,received_amount_satang,change_satang,created_at,verified_at,private_event_deposit_id)
+      VALUES ('payment-1','bill-1','cash','verified',120,20,'2026-11-30T06:00:00.000Z','2026-11-30T06:01:00.000Z','deposit-1')`).run();
+    db.prepare(`INSERT INTO service_day_attributions (id,service_day_id,event_type,entity_id,occurred_at,is_synthetic)
+      VALUES ('payment-verified-1','day-1','payment.verified','payment-1','2026-11-30T06:01:00.000Z',1)`).run();
+
+    expect(await getReconciliationStatuses(d1(db), "day-1")).toMatchObject([
+      { method: "cash", expectedPaymentCount: 1, expectedSatang: 100, status: "required" },
+      { method: "bank_transfer", expectedPaymentCount: 0, expectedSatang: 0, status: "not_required" },
+    ]);
   });
 
   it("validates the close revision contract and service-day record shape", () => {

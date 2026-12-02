@@ -38,7 +38,7 @@ function fixture(discountSatang = 0) {
     CREATE TABLE private_events(id TEXT PRIMARY KEY,dining_session_id TEXT,status TEXT,preorder_status TEXT);
     CREATE TABLE bill_portion_sets(id TEXT PRIMARY KEY,bill_id TEXT,revision INTEGER,mode TEXT,
       base_bill_revision INTEGER,created_by TEXT,created_at TEXT);
-    CREATE TABLE bill_portions(id TEXT PRIMARY KEY,portion_set_id TEXT,position INTEGER,amount_satang INTEGER,label TEXT);
+    CREATE TABLE bill_portions(id TEXT PRIMARY KEY,portion_set_id TEXT,position INTEGER,amount_satang INTEGER,label TEXT,private_event_id TEXT);
     CREATE TABLE bill_portion_lines(id TEXT PRIMARY KEY,portion_id TEXT,source_order_item_id TEXT,quantity INTEGER,amount_satang INTEGER);
   `);
   const now = new Date().toISOString();
@@ -50,7 +50,7 @@ function fixture(discountSatang = 0) {
     .run(createHash("sha256").update("event-split-session-token").digest("hex"), "csrf-token", now, expiry, now);
   sqlite.prepare("INSERT INTO bills VALUES ('bill-1','session-1',1,1,?,4501,'outstanding',1,?)").run(discountSatang, now);
   sqlite.prepare("INSERT INTO bill_portion_sets VALUES ('set-1','bill-1',1,'single',1,'manager-1',?)").run(now);
-  sqlite.prepare("INSERT INTO bill_portions VALUES ('portion-1','set-1',1,4501,NULL)").run();
+  sqlite.prepare("INSERT INTO bill_portions VALUES ('portion-1','set-1',1,4501,NULL,NULL)").run();
   sqlite.prepare("INSERT INTO private_events VALUES (?,'session-1','arrived','converted')").run(eventId);
   sqlite.prepare("INSERT INTO orders VALUES ('event-order',?)").run(eventId);
   sqlite.prepare("INSERT INTO order_items VALUES ('event-item','event-order','[]')").run();
@@ -89,13 +89,14 @@ describe("private event bill partition", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ revision: 2, portions: [
-      { amountSatang: 2500 }, { amountSatang: 2001 },
+      { amountSatang: 2500, privateEventId: eventId }, { amountSatang: 2001, privateEventId: null },
     ] });
-    expect(sqlite.prepare(`SELECT line.source_order_item_id AS itemId, line.quantity, portion.amount_satang AS portionSatang
+    expect(sqlite.prepare(`SELECT line.source_order_item_id AS itemId, line.quantity, portion.amount_satang AS portionSatang,
+        portion.private_event_id AS privateEventId
       FROM bill_portion_lines line JOIN bill_portions portion ON portion.id = line.portion_id
       ORDER BY portion.position`).all()).toEqual([
-      { itemId: "event-item", quantity: 2, portionSatang: 2500 },
-      { itemId: "regular-item", quantity: 1, portionSatang: 2001 },
+      { itemId: "event-item", quantity: 2, portionSatang: 2500, privateEventId: eventId },
+      { itemId: "regular-item", quantity: 1, portionSatang: 2001, privateEventId: null },
     ]);
     expect(sqlite.prepare("SELECT session_id AS sessionId, status FROM bills WHERE id='bill-1'").get())
       .toEqual({ sessionId: "session-1", status: "outstanding" });

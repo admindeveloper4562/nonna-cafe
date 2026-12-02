@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
-import { PrivateEventPreordersDraftInputSchema } from "../../packages/contracts/src";
+import { PrivateEventDepositCreateInputSchema, PrivateEventPreordersDraftInputSchema } from "../../packages/contracts/src";
 import { privateEventsApi } from "../../src/modules/private-events";
 
 const databases: DatabaseSync[] = [];
@@ -127,6 +127,14 @@ afterEach(() => {
 });
 
 describe("private event reservation integration", () => {
+  it("takes the deposit amount from its published policy and validates the tender reference", () => {
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "cash" }).success).toBe(true);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "cash", amountSatang: 1000 }).success).toBe(false);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "bank_transfer" }).success).toBe(false);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "bank_transfer", transactionReference: "BANK-TEST-1" }).success).toBe(true);
+    expect(PrivateEventDepositCreateInputSchema.safeParse({ method: "cash", transactionReference: "BANK-TEST-1" }).success).toBe(false);
+  });
+
   it("keeps event and preorder records contact-free and non-financial through confirmed arrival", async () => {
     const fixture = createDatabase();
     currentApp = fixture.app;

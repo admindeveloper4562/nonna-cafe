@@ -611,8 +611,10 @@ billingApi.post("/staff/billing/:billId/split", async (context) => {
   const portionIds = portions.map(() => crypto.randomUUID());
   portions.forEach((portion, index) => {
     const portionId = portionIds[index]!;
-    statements.push(access.db.prepare("INSERT INTO bill_portions (id, portion_set_id, position, amount_satang, label) VALUES (?, ?, ?, ?, ?)")
-      .bind(portionId, setId, index + 1, portion.amountSatang, portion.label || null));
+    const privateEventId = parsed.data.mode === "event" && index === 0 ? parsed.data.privateEventId : null;
+    statements.push(access.db.prepare(`INSERT INTO bill_portions (id, portion_set_id, position, amount_satang, label, private_event_id)
+      VALUES (?, ?, ?, ?, ?, ?)`)
+      .bind(portionId, setId, index + 1, portion.amountSatang, portion.label || null, privateEventId));
     for (const line of portion.lines) statements.push(access.db.prepare(`INSERT INTO bill_portion_lines (id, portion_id, source_order_item_id, quantity, amount_satang)
       VALUES (?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), portionId, line.lineId, line.quantity, line.amountSatang));
   });
@@ -637,7 +639,8 @@ billingApi.post("/staff/billing/:billId/split", async (context) => {
   return context.json(BillSplitResultSchema.parse({
     billId, revision: updated.revision,
     portions: portions.map((portion, index) => ({ id: portionIds[index]!, position: index + 1,
-      amountSatang: portion.amountSatang, paidSatang: 0, outstandingSatang: portion.amountSatang })),
+      amountSatang: portion.amountSatang, paidSatang: 0, outstandingSatang: portion.amountSatang,
+      privateEventId: parsed.data.mode === "event" && index === 0 ? parsed.data.privateEventId : null })),
   }));
 });
 
@@ -726,6 +729,74 @@ billingApi.post("/staff/billing/:billId/payments", async (context) => {
   return context.json(BillPaymentResultSchema.parse({ paymentId: id, status: "pending", revision: 1, created: true }), 201);
 });
 
+billingApi.post("/staff/private-events/:eventId/deposits/:depositId/apply", async (context) => {
+  const access = await authorize(context, "payments:verify", true);
+  if (access instanceof Response) return access;
+  if (access.actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only a manager can apply an event deposit to its final bill.", 403);
+  const eventId = context.req.param("eventId");
+  const depositId = context.req.param("depositId");
+  const deposit = await access.db.prepare(`SELECT deposit.amount_satang AS amountSatang, deposit.method,
+      deposit.transaction_reference AS transactionReference, deposit.status AS depositStatus,
+      event.status AS eventStatus, event.preorder_status AS preorderStatus, event.dining_session_id AS sessionId
+    FROM private_event_deposits deposit JOIN private_events event ON event.id = deposit.private_event_id
+    WHERE deposit.id = ? AND deposit.private_event_id = ? AND event.is_synthetic = 1 LIMIT 1`)
+    .bind(depositId, eventId).first<{ amountSatang: number; method: "cash" | "bank_transfer"; transactionReference: string | null;
+      depositStatus: string; eventStatus: string; preorderStatus: string; sessionId: string | null }>();
+  if (!deposit) return apiFailure(context, "NOT_FOUND", "The event deposit was not found.", 404);
+  const requestHash = await digest(`event-deposit:${eventId}:${depositId}:${deposit.amountSatang}`);
+  const existing = await access.db.prepare(`SELECT id AS paymentId, status, revision FROM bill_payments
+    WHERE private_event_deposit_id = ? LIMIT 1`).bind(depositId)
+    .first<{ paymentId: string; status: "pending" | "verified" | "rejected"; revision: number }>();
+  if (existing) {
+    if (existing.status === "rejected") return apiFailure(context, "CONFLICT", "The deposit application was rejected and needs owner review.", 409);
+    const receipt = existing.status === "verified"
+      ? await access.db.prepare("SELECT receipt_reference AS receiptReference FROM bill_payment_receipts WHERE payment_id = ?").bind(existing.paymentId).first<{ receiptReference: string }>()
+      : null;
+    return context.json(BillPaymentResultSchema.parse({ ...existing, created: false, receiptReference: receipt?.receiptReference ?? null }));
+  }
+  if (deposit.depositStatus !== "verified_held" || deposit.eventStatus !== "arrived" || deposit.preorderStatus !== "converted" || !deposit.sessionId) {
+    return apiFailure(context, "CONFLICT", "Only a verified hold for an arrived event with a converted preorder can be applied.", 409);
+  }
+  const bill = await access.db.prepare(`SELECT id AS billId, status FROM bills WHERE session_id = ? AND is_synthetic = 1 LIMIT 1`)
+    .bind(deposit.sessionId).first<{ billId: string; status: string }>();
+  if (!bill || !["outstanding", "partially_paid"].includes(bill.status)) return apiFailure(context, "CONFLICT", "The event's final shared bill is not payable yet.", 409);
+  const portion = await access.db.prepare(`SELECT portion.id, portion.amount_satang AS amountSatang,
+      portion.amount_satang - COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
+        JOIN bill_payments payment ON payment.id = allocation.payment_id AND payment.status = 'verified'
+        WHERE allocation.portion_id = portion.id), 0) + COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0) AS outstandingSatang
+    FROM bill_portion_sets set_row JOIN bill_portions portion ON portion.portion_set_id = set_row.id
+    WHERE set_row.bill_id = ? AND set_row.revision = (SELECT portion_revision FROM bills WHERE id = ?)
+      AND portion.private_event_id = ? LIMIT 1`).bind(bill.billId, bill.billId, eventId)
+    .first<{ id: string; amountSatang: number; outstandingSatang: number }>();
+  if (!portion || deposit.amountSatang > portion.outstandingSatang) return apiFailure(context, "CONFLICT", "Split the final bill's event items and ensure the event portion covers the held deposit.", 409);
+  const pending = await access.db.prepare("SELECT 1 AS present FROM bill_payments WHERE bill_id = ? AND status = 'pending' LIMIT 1")
+    .bind(bill.billId).first();
+  if (pending) return apiFailure(context, "CONFLICT", "Resolve the pending payment before applying the event deposit.", 409);
+  const paymentId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    await access.db.batch([
+      access.db.prepare(`INSERT INTO bill_payments
+        (id, bill_id, method, status, revision, idempotency_key, request_hash, transaction_reference,
+         claimed_amount_satang, submitted_by, created_at, private_event_deposit_id)
+        VALUES (?, ?, ?, 'pending', 1, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(paymentId, bill.billId, deposit.method, `event-deposit-${depositId}`, requestHash,
+          deposit.transactionReference, deposit.amountSatang, access.actor.user.id, now, depositId),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        VALUES (?, ?, 'billing.event_deposit.application_submitted', 'payment', ?, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, paymentId, context.get("requestId"), now,
+          JSON.stringify({ privateEventId: eventId, amountSatang: deposit.amountSatang })),
+    ]);
+  } catch {
+    const raced = await access.db.prepare(`SELECT id AS paymentId, status, revision FROM bill_payments
+      WHERE private_event_deposit_id = ? LIMIT 1`).bind(depositId)
+      .first<{ paymentId: string; status: "pending" | "verified" | "rejected"; revision: number }>();
+    if (raced && raced.status !== "rejected") return context.json(BillPaymentResultSchema.parse({ ...raced, created: false }));
+    return apiFailure(context, "CONFLICT", "The event deposit could not be allocated to the final bill.", 409);
+  }
+  return context.json(BillPaymentResultSchema.parse({ paymentId, status: "pending", revision: 1, created: true }), 201);
+});
+
 billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   const access = await authorize(context, "payments:verify", true);
   if (access instanceof Response) return access;
@@ -735,11 +806,13 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the verified amount and allocation.", 422, fieldErrors(parsed.error));
   const paymentId = context.req.param("paymentId");
   const payment = await access.db.prepare(`SELECT payment.id, payment.bill_id AS billId, payment.method,
-      payment.status, payment.revision, bill.status AS billStatus
+      payment.status, payment.revision, bill.status AS billStatus,
+      payment.private_event_deposit_id AS privateEventDepositId
     FROM bill_payments payment JOIN bills bill ON bill.id = payment.bill_id
     WHERE payment.id = ? AND bill.is_synthetic = 1`).bind(paymentId)
     .first<PaymentForVerification>();
   if (!payment) return apiFailure(context, "NOT_FOUND", "The local payment was not found.", 404);
+  if (payment.privateEventDepositId && access.actor.user.role !== "manager") return apiFailure(context, "FORBIDDEN", "Only a manager can verify an event deposit allocation.", 403);
   if (payment.status === "verified") {
     const previous = await access.db.prepare(`SELECT portion_id AS portionId, amount_satang AS amountSatang,
         tip_satang AS tipSatang FROM bill_payment_allocations WHERE payment_id = ?`).bind(paymentId)
@@ -760,6 +833,7 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
     return apiFailure(context, "CONFLICT", "The payment or bill changed. Reload before verification.", 409);
   }
   const portion = await access.db.prepare(`SELECT portion.amount_satang AS amountSatang, portion.position,
+      portion.private_event_id AS privateEventId,
       COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
         JOIN bill_payments prior ON prior.id = allocation.payment_id AND prior.status = 'verified'
         WHERE allocation.portion_id = portion.id), 0)
@@ -767,8 +841,19 @@ billingApi.post("/staff/payments/:paymentId/verify", async (context) => {
     FROM bill_portions portion JOIN bill_portion_sets set_row ON set_row.id = portion.portion_set_id
     JOIN bills bill ON bill.id = set_row.bill_id AND bill.portion_revision = set_row.revision
     WHERE portion.id = ? AND bill.id = ? AND bill.status IN ('outstanding','partially_paid')`)
-    .bind(parsed.data.portionId, payment.billId).first<{ amountSatang: number; position: number; paidSatang: number }>();
+    .bind(parsed.data.portionId, payment.billId).first<{ amountSatang: number; position: number; paidSatang: number; privateEventId: string | null }>();
   if (!portion) return apiFailure(context, "CONFLICT", "The split changed. Reload the current bill portions.", 409);
+  if (payment.privateEventDepositId) {
+    const deposit = await access.db.prepare(`SELECT deposit.private_event_id AS privateEventId, deposit.amount_satang AS amountSatang,
+        deposit.status, deposit.received_amount_satang AS receivedAmountSatang, deposit.change_satang AS changeSatang
+      FROM private_event_deposits deposit WHERE deposit.id = ? LIMIT 1`).bind(payment.privateEventDepositId)
+      .first<{ privateEventId: string; amountSatang: number; status: string; receivedAmountSatang: number; changeSatang: number }>();
+    if (!deposit || deposit.status !== "verified_held" || portion.privateEventId !== deposit.privateEventId
+      || parsed.data.amountSatang !== deposit.amountSatang || parsed.data.tipSatang !== 0
+      || parsed.data.receivedAmountSatang !== deposit.receivedAmountSatang) {
+      return apiFailure(context, "CONFLICT", "The held deposit must be allocated once, in full, to its event portion with no tip.", 409);
+    }
+  }
   const tip = await access.db.prepare(`SELECT tip.amount_satang AS amountSatang,
       COALESCE((SELECT SUM(allocation.tip_satang) FROM bill_payment_allocations allocation
         JOIN bill_payments prior ON prior.id = allocation.payment_id AND prior.status = 'verified'
@@ -929,6 +1014,7 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
       JOIN orders order_row ON order_row.id = item.order_id
       WHERE line.bill_id = ? ORDER BY line.created_at, line.source_order_item_id LIMIT 200`).bind(billId).all<BillLineRow>(),
     db.prepare(`SELECT portion.id, portion.position, portion.amount_satang AS amountSatang,
+        portion.private_event_id AS privateEventId,
         COALESCE(SUM(CASE WHEN payment.status = 'verified' THEN allocation.amount_satang ELSE 0 END), 0)
           - COALESCE((SELECT SUM(refund.amount_satang) FROM bill_refunds refund WHERE refund.portion_id = portion.id), 0) AS paidSatang
       FROM bills bill JOIN bill_portion_sets set_row ON set_row.bill_id = bill.id AND set_row.revision = bill.portion_revision
@@ -940,9 +1026,13 @@ async function loadBillDetail(db: D1Database, billId: string, exposePaymentRefer
         payment.claimed_amount_satang AS claimedAmountSatang,
         payment.transaction_reference AS transactionReference,
         payment.received_amount_satang AS receivedAmountSatang, payment.change_satang AS changeSatang,
+        payment.private_event_deposit_id AS privateEventDepositId,
+        deposit.private_event_id AS privateEventId,
+        deposit.received_amount_satang AS depositReceivedAmountSatang, deposit.change_satang AS depositChangeSatang,
         payment.created_at AS createdAt, payment.rejection_reason AS rejectionReason,
         receipt.receipt_reference AS receiptReference
       FROM bill_payments payment LEFT JOIN bill_payment_receipts receipt ON receipt.payment_id = payment.id
+      LEFT JOIN private_event_deposits deposit ON deposit.id = payment.private_event_deposit_id
       WHERE payment.bill_id = ? ORDER BY payment.created_at DESC LIMIT 100`).bind(billId).all<BillPaymentRow>(),
     db.prepare(`SELECT
         COALESCE((SELECT SUM(allocation.amount_satang) FROM bill_payment_allocations allocation
@@ -1013,11 +1103,11 @@ type BillSplitRow = { id: string; revision: number; portionRevision: number; dis
 type BillLineForSplit = { id: string; quantity: number; unitPriceSatang: number; totalSatang: number; privateEventId: string | null };
 type BillRow = { id: string; sessionId: string; reference: string; status: "outstanding" | "partially_paid" | "settled"; revision: number; portionRevision: number; subtotalSatang: number; discountSatang: number; totalSatang: number; currency: "THB"; synthetic: number; tipRevision: number };
 type BillLineRow = { id: string; name: string; locale: "th-TH" | "en"; station: "food" | "beverage"; quantity: number; unitPriceSatang: number; totalSatang: number; specialInstructions: string; takeaway: number; sourceStatus: string; optionSnapshotJson: string; privateEventId: string | null };
-type BillPortionRow = { id: string; position: number; amountSatang: number; paidSatang: number };
-type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number; createdAt: string; rejectionReason: string | null; receiptReference: string | null };
+type BillPortionRow = { id: string; position: number; amountSatang: number; paidSatang: number; privateEventId: string | null };
+type BillPaymentRow = { id: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; claimedAmountSatang: number; transactionReference: string | null; receivedAmountSatang: number | null; changeSatang: number; privateEventDepositId: string | null; privateEventId: string | null; depositReceivedAmountSatang: number | null; depositChangeSatang: number | null; createdAt: string; rejectionReason: string | null; receiptReference: string | null };
 type BillTotalsRow = { paidSatang: number; tipPaidSatang: number };
 type PaymentResultRow = { paymentId: string; status: "pending" | "verified" | "rejected"; revision: number; requestHash: string };
-type PaymentForVerification = { id: string; billId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; billStatus: string };
+type PaymentForVerification = { id: string; billId: string; method: "cash" | "bank_transfer"; status: "pending" | "verified" | "rejected"; revision: number; billStatus: string; privateEventDepositId: string | null };
 type PaymentReceiptRow = { id: string; receiptReference: string; issuedAt: string; snapshotJson: string; snapshotSha256: string };
 type BillDiscountRow = { adjustmentId: string; requestHash: string; amountSatang: number; revision: number; portionRevision: number; discountSatang: number; totalSatang: number };
 type BillDiscountStateRow = { revision: number; portionRevision: number; discountSatang: number; totalSatang: number };

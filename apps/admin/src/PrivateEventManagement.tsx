@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { AdminSession, PrivateEvent, PrivateEventDepositPolicyInput } from "../../../packages/contracts/src";
+import type { AdminSession, PrivateEvent, PrivateEventDeposit, PrivateEventDepositPolicyInput } from "../../../packages/contracts/src";
 import { getAdminMenu } from "../../../src/client/admin-api";
+import { applyPrivateEventDeposit } from "../../../src/client/billing-api";
 import {
   approvePrivateEventPreorders,
+  createPrivateEventDeposit,
   createPrivateEventDepositPolicyDraft,
   createPrivateEvent,
   draftPrivateEventPreorders,
   getPrivateEventPreorders,
+  getPrivateEventDeposits,
   getPrivateEventDepositPolicy,
   getPrivateEvents,
   transitionPrivateEventDepositPolicy,
   verifyPrivateEventDepositPolicy,
+  verifyPrivateEventDeposit,
+  rejectPrivateEventDeposit,
 } from "../../../src/client/private-events-api";
 import { getStaffReservations } from "../../../src/client/staff-reservation-api";
 
@@ -18,6 +23,7 @@ type Reservation = Awaited<ReturnType<typeof getStaffReservations>>["items"][num
 type MenuItem = Awaited<ReturnType<typeof getAdminMenu>>["items"][number];
 type PreorderData = Awaited<ReturnType<typeof getPrivateEventPreorders>>;
 type DepositPolicyData = Awaited<ReturnType<typeof getPrivateEventDepositPolicy>>;
+type DepositData = Awaited<ReturnType<typeof getPrivateEventDeposits>>;
 type PreorderDraftLine = { itemId: string; locale: "th-TH" | "en"; quantity: number; specialInstructions: string; takeaway: boolean };
 
 export function PrivateEventManagement({ session }: { session: AdminSession }) {
@@ -25,6 +31,7 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
     && (session.capabilities.includes("*") || session.capabilities.includes("reservations:read"));
   const canWrite = authorized && (session.capabilities.includes("*") || session.capabilities.includes("reservations:write"));
   const canManageDepositPolicy = session.user.role === "owner" && canWrite;
+  const canVerifyDeposit = session.user.role === "manager" && (session.capabilities.includes("payments:verify") || session.capabilities.includes("*"));
   const [date, setDate] = useState(bangkokDate());
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [events, setEvents] = useState<PrivateEvent[]>([]);
@@ -34,6 +41,8 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
   const [selectedEventId, setSelectedEventId] = useState("");
   const [preorders, setPreorders] = useState<PreorderData | null>(null);
   const [depositPolicy, setDepositPolicy] = useState<DepositPolicyData | null>(null);
+  const [deposits, setDeposits] = useState<DepositData | null>(null);
+  const [depositMethod, setDepositMethod] = useState<"cash" | "bank_transfer">("cash");
   const [policyMode, setPolicyMode] = useState<"no_deposit" | "fixed">("no_deposit");
   const [policyAmountSatang, setPolicyAmountSatang] = useState("");
   const [lines, setLines] = useState<PreorderDraftLine[]>([blankLine()]);
@@ -94,9 +103,10 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
   useEffect(() => {
     if (!selectedEventId) return;
     let active = true;
-    void getPrivateEventPreorders(selectedEventId).then((result) => {
+    void Promise.all([getPrivateEventPreorders(selectedEventId), getPrivateEventDeposits(selectedEventId)]).then(([result, depositResult]) => {
       if (!active) return;
       setPreorders(result);
+      setDeposits(depositResult);
       setLines(result.items.length ? result.items.map((item) => ({
         itemId: item.itemId,
         locale: item.locale,
@@ -106,7 +116,7 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
       })) : [blankLine()]);
       setEvents((current) => current.map((event) => event.id === result.event.id ? result.event : event));
       setError("");
-    }).catch(() => { if (active) setError("โหลดรายละเอียดและรายการสั่งล่วงหน้าไม่ได้"); });
+    }).catch(() => { if (active) setError("โหลดรายละเอียด รายการสั่งล่วงหน้า หรือมัดจำไม่ได้"); });
     return () => { active = false; };
   }, [selectedEventId]);
 
@@ -188,6 +198,57 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
     finally { setBusy(false); }
   }
 
+  async function createDeposit() {
+    if (!selectedEvent || !canWrite || selectedEvent.depositPolicy.mode !== "fixed") return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await createPrivateEventDeposit(selectedEvent.id, { method: depositMethod,
+        transactionReference: depositMethod === "bank_transfer" ? window.prompt("เลขอ้างอิงการโอน")?.trim() || null : null }, session, crypto.randomUUID());
+      const latest = await getPrivateEventDeposits(selectedEvent.id);
+      setDeposits(latest);
+      setNotice(result.created ? `บันทึกคำขอมัดจำ ${result.deposit.amountSatang.toLocaleString("th-TH")} สตางค์แล้ว · รอผู้จัดการตรวจยืนยัน` : "โหลดคำขอมัดจำเดิมแล้ว");
+    } catch (reason) { setError(errorMessage(reason, "บันทึกคำขอมัดจำไม่ได้")); }
+    finally { setBusy(false); }
+  }
+
+  async function verifyDeposit(deposit: PrivateEventDeposit) {
+    if (!canVerifyDeposit) return;
+    const received = deposit.method === "bank_transfer" ? deposit.amountSatang
+      : Number(window.prompt("จำนวนเงินสดที่รับจริง (สตางค์)", String(deposit.amountSatang)) ?? "");
+    if (!Number.isSafeInteger(received) || received < deposit.amountSatang) { setError("จำนวนที่รับจริงต้องเป็นจำนวนสตางค์และไม่น้อยกว่ายอดมัดจำ"); return; }
+    if (!window.confirm(`ยืนยันว่าได้รับมัดจำ ${deposit.amountSatang.toLocaleString("th-TH")} สตางค์แล้วหรือไม่?`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await verifyPrivateEventDeposit(deposit.privateEventId, deposit.id, { expectedRevision: deposit.revision, receivedAmountSatang: received }, session);
+      setDeposits(await getPrivateEventDeposits(deposit.privateEventId));
+      setNotice("ยืนยันมัดจำเป็นยอดพักไว้แล้ว · ยังไม่ใช่รายรับจากบิล");
+    } catch (reason) { setError(errorMessage(reason, "ยืนยันมัดจำไม่ได้")); }
+    finally { setBusy(false); }
+  }
+
+  async function rejectDeposit(deposit: PrivateEventDeposit) {
+    if (!canVerifyDeposit) return;
+    const reason = window.prompt("เหตุผลที่ปฏิเสธมัดจำ")?.trim();
+    if (!reason) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await rejectPrivateEventDeposit(deposit.privateEventId, deposit.id, { expectedRevision: deposit.revision, reason }, session);
+      setDeposits(await getPrivateEventDeposits(deposit.privateEventId));
+      setNotice("ปฏิเสธคำขอมัดจำและบันทึกเหตุผลแล้ว");
+    } catch (reason) { setError(errorMessage(reason, "ปฏิเสธมัดจำไม่ได้")); }
+    finally { setBusy(false); }
+  }
+
+  async function applyDeposit(deposit: PrivateEventDeposit) {
+    if (!canVerifyDeposit) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await applyPrivateEventDeposit(deposit.privateEventId, deposit.id, session.csrfToken);
+      setNotice(result.status === "pending" ? "จัดสรรมัดจำเข้ากับส่วนงานเลี้ยงของบิลสุดท้ายแล้ว · โปรดยืนยันการจัดสรรที่หน้าบิล" : "มัดจำถูกจัดสรรให้บิลสุดท้ายแล้ว");
+    } catch (reason) { setError(errorMessage(reason, "จัดสรรมัดจำเข้าบิลไม่ได้ · ต้องแบ่งส่วนงานเลี้ยงและรายการทั่วไปก่อน")); }
+    finally { setBusy(false); }
+  }
+
   if (!authorized) return <p className="admin-alert" role="alert">ไม่มีสิทธิ์ดูรายละเอียดงานเลี้ยงส่วนตัว</p>;
 
   return <section className="admin-private-events" aria-labelledby="private-events-title">
@@ -213,7 +274,7 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
         {depositPolicy?.latest?.state === "draft" && Boolean(depositPolicy.latest.verifiedAt) && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void runDepositPolicyAction("approve")}>อนุมัตินโยบาย</button>}
         {depositPolicy?.latest?.state === "approved" && <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void runDepositPolicyAction("publish")}>เผยแพร่นโยบาย</button>}
       </div>}
-      <p className="admin-form-warning" role="note">งานใหม่จะเก็บสำเนา revision ที่เผยแพร่ ณ เวลาสร้างงาน งานเดิมไม่เปลี่ยนตามนโยบายใหม่ การเก็บมัดจำและการนับเป็นยอดชำระยังไม่เปิดใช้งาน</p>
+      <p className="admin-form-warning" role="note">ข้อมูลสังเคราะห์ในเครื่องเท่านั้น · ยอดมัดจำที่ผู้จัดการยืนยันจะพักไว้จนกว่าจะจัดสรรเข้าบิลสุดท้าย · การยกเลิกส่งให้เจ้าของพิจารณา ไม่มีคืนหรือริบอัตโนมัติ</p>
     </section>
 
     {loading ? <p className="admin-inline-loading" role="status">กำลังโหลดข้อมูล…</p> : <>
@@ -265,6 +326,29 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
                 {availableMenu.length === 0 && ["none", "draft"].includes(currentPreorders.event.preorderStatus) && <p className="admin-empty-note">ไม่มีเมนูที่เผยแพร่และพร้อมให้เลือก</p>}
               </>}
             </section>
+            <section className="admin-private-preorders" aria-labelledby="private-event-deposit-title">
+              <div><p className="admin-kicker">เงินพักไว้ · ตรวจสอบโดยผู้จัดการเท่านั้น</p><h4 id="private-event-deposit-title">มัดจำงานเลี้ยง</h4></div>
+              {!deposits || deposits.privateEventId !== selectedEvent.id ? <p className="admin-inline-loading" role="status">กำลังโหลดรายการมัดจำ…</p> : <>
+                {deposits.deposits.map((deposit) => <article className="admin-private-preorders__saved" key={deposit.id}>
+                  <span>{deposit.amountSatang.toLocaleString("th-TH")} สตางค์ · {deposit.method === "cash" ? "เงินสด" : "โอน"} · {depositStatusLabel(deposit.status)}</span>
+                  {deposit.transactionReference && <small>เลขอ้างอิง {deposit.transactionReference}</small>}
+                  {deposit.receivedAmountSatang !== null && <small>รับจริง {deposit.receivedAmountSatang.toLocaleString("th-TH")} · เงินทอน {deposit.changeSatang.toLocaleString("th-TH")} สตางค์</small>}
+                  {deposit.status === "owner_review" && <small>รอเจ้าของพิจารณา · ไม่มีการคืนหรือริบเงินอัตโนมัติ</small>}
+                  {deposit.status === "pending" && canVerifyDeposit && <div className="admin-form-actions">
+                    <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void verifyDeposit(deposit)}>ยืนยันยอดรับมัดจำ</button>
+                    <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void rejectDeposit(deposit)}>ปฏิเสธพร้อมเหตุผล</button>
+                  </div>}
+                  {deposit.status === "verified_held" && canVerifyDeposit && <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void applyDeposit(deposit)}>จัดสรรมัดจำเข้าบิลสุดท้าย</button>}
+                </article>)}
+                {canWrite && selectedEvent.depositPolicy.mode === "fixed"
+                  && !deposits.deposits.some((deposit) => ["pending", "verified_held", "owner_review", "applied"].includes(deposit.status))
+                  && <div className="admin-private-event-create__fields">
+                    <label>วิธีรับมัดจำ<select value={depositMethod} onChange={(event) => setDepositMethod(event.target.value as "cash" | "bank_transfer")}><option value="cash">เงินสด</option><option value="bank_transfer">โอน / PromptPay</option></select></label>
+                    <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void createDeposit()}>บันทึกคำขอมัดจำตามนโยบายงาน</button>
+                  </div>}
+                <p className="admin-form-warning" role="note">ยอดที่บันทึกอ้างอิงนโยบาย revision ของงานนี้ · เงินที่ยืนยันแล้วจะนับเป็นรายรับเมื่อจัดสรรเข้าบิลสุดท้ายครั้งเดียว</p>
+              </>}
+            </section>
           </> : <p className="admin-empty-note">เลือกรายการงานเลี้ยงเพื่อดูข้อมูลการจัดงานและจัดการรายการสั่งล่วงหน้า</p>}
         </div>
       </div>
@@ -291,6 +375,10 @@ function eventStatus(status: PrivateEvent["status"]) {
 function policyLabel(policy: PrivateEvent["depositPolicy"]) {
   return policy.mode === "unconfigured" ? "ยังไม่มีนโยบาย" : policy.mode === "no_deposit"
     ? "ไม่เรียกเก็บมัดจำ" : `มัดจำ ${policy.amountSatang.toLocaleString("th-TH")} สตางค์`;
+}
+
+function depositStatusLabel(status: PrivateEventDeposit["status"]) {
+  return ({ pending: "รอตรวจสอบ", verified_held: "ยืนยันแล้ว · พักไว้", applied: "จัดสรรเข้าบิลแล้ว", owner_review: "รอเจ้าของพิจารณา", rejected: "ปฏิเสธแล้ว" })[status];
 }
 
 function preorderStatus(status: PrivateEvent["preorderStatus"]) {

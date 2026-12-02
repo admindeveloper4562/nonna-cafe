@@ -283,6 +283,13 @@ export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, Re
 export {
   AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,
+  PrivateEventDepositCreateInputSchema,
+  PrivateEventDepositListSchema,
+  PrivateEventDepositRejectInputSchema,
+  PrivateEventDepositResultSchema,
+  PrivateEventDepositSchema,
+  PrivateEventDepositStatusSchema,
+  PrivateEventDepositVerifyInputSchema,
   PrivateEventDepositPolicyDraftInputSchema,
   PrivateEventDepositPolicyDraftResultSchema,
   PrivateEventDepositPolicyInputSchema,
@@ -300,7 +307,7 @@ export {
   PrivateEventStatusSchema,
   PrivateEventSchema,
 } from "./private-events";
-export type { PrivateEvent, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
+export type { PrivateEvent, PrivateEventDeposit, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,

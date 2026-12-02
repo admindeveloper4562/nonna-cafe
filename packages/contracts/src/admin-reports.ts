@@ -54,6 +54,7 @@ const ReportRowSchema = z.object({
   refundedTipSatang: money.optional(),
   discountSatang: money.optional(),
   depositSettledSatang: money.optional(),
+  depositHeldSatang: money.optional(),
   verifiedPayments: nullableCount.optional(),
   cancelledOrders: nullableCount.optional(),
   replacedOrders: nullableCount.optional(),

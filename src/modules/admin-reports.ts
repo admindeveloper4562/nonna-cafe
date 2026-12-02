@@ -16,7 +16,8 @@ type CampaignRow = { campaignSlug: string; synthetic: number; linkOpens: number;
 type SettlementTotals = {
   serviceDays: number; settledRevenueSatang: number; cashReceivedSatang: number; cashChangeSatang: number;
   cashSettledSatang: number; bankTransferSettledSatang: number; tipSatang: number; refundSatang: number;
-  refundedTipSatang: number; discountSatang: number; verifiedPayments: number; cancelledOrders: number;
+  refundedTipSatang: number; discountSatang: number; depositSettledSatang: number; depositHeldSatang: number;
+  verifiedPayments: number; cancelledOrders: number;
   replacedOrders: number; recoveredPayments: number;
 };
 type ReportRow = AdminReport["rows"][number];
@@ -155,13 +156,14 @@ async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: st
 async function settlementReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string) {
   // The service-day ledger is synthetic-only today; never label it as actual settlement data.
   if (query.basis === "actual") return { rows: [], truncated: false };
-  const [days, payments, refunds, discounts, orderChanges, recoveries] = await Promise.all([
+  const [days, payments, deposits, refunds, discounts, orderChanges, recoveries] = await Promise.all([
     db.prepare("SELECT business_date AS day FROM service_days WHERE business_date >= ? AND business_date <= ? ORDER BY business_date")
       .bind(query.from, query.to).all<{ day: string }>(),
     db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT payment.id) AS verifiedPayments,
-      SUM(CASE WHEN payment.method = 'cash' THEN payment.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
-      SUM(CASE WHEN payment.method = 'cash' THEN payment.change_satang ELSE 0 END) AS cashChangeSatang,
+      SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
+      SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.change_satang ELSE 0 END) AS cashChangeSatang,
       SUM(allocation.settledSatang) AS settledRevenueSatang,
+      SUM(CASE WHEN payment.private_event_deposit_id IS NOT NULL THEN allocation.settledSatang ELSE 0 END) AS depositSettledSatang,
       SUM(CASE WHEN payment.method = 'cash' THEN allocation.settledSatang ELSE 0 END) AS cashSettledSatang,
       SUM(CASE WHEN payment.method = 'bank_transfer' THEN allocation.settledSatang ELSE 0 END) AS bankTransferSettledSatang,
       SUM(allocation.tipSatang) AS tipSatang
@@ -172,6 +174,15 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       JOIN (SELECT payment_id, SUM(amount_satang) AS settledSatang, SUM(tip_satang) AS tipSatang
         FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
       WHERE attribution.event_type = 'payment.verified' AND day.business_date >= ? AND day.business_date <= ?
+      GROUP BY day.business_date ORDER BY day.business_date`)
+      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+    db.prepare(`SELECT day.business_date AS day,
+      SUM(CASE WHEN deposit.method = 'cash' THEN deposit.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
+      SUM(CASE WHEN deposit.method = 'cash' THEN deposit.change_satang ELSE 0 END) AS cashChangeSatang,
+      SUM(CASE WHEN deposit.status IN ('verified_held', 'owner_review') THEN deposit.amount_satang ELSE 0 END) AS depositHeldSatang
+      FROM private_event_deposits deposit JOIN service_days day ON day.id = deposit.received_service_day_id
+      WHERE day.business_date >= ? AND day.business_date <= ?
+        AND deposit.status IN ('verified_held', 'owner_review', 'applied')
       GROUP BY day.business_date ORDER BY day.business_date`)
       .bind(query.from, query.to).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day, SUM(refund.amount_satang) AS refundSatang,
@@ -206,9 +217,16 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
     target.cashReceivedSatang = safeInteger(row.cashReceivedSatang);
     target.cashChangeSatang = safeInteger(row.cashChangeSatang);
     target.settledRevenueSatang = safeInteger(row.settledRevenueSatang);
+    target.depositSettledSatang = safeInteger(row.depositSettledSatang);
     target.cashSettledSatang = safeInteger(row.cashSettledSatang);
     target.bankTransferSettledSatang = safeInteger(row.bankTransferSettledSatang);
     target.tipSatang = safeInteger(row.tipSatang);
+  }
+  for (const row of deposits.results) {
+    const target = settlementDay(daily, String(row.day));
+    target.cashReceivedSatang = addSafe(target.cashReceivedSatang, safeInteger(row.cashReceivedSatang));
+    target.cashChangeSatang = addSafe(target.cashChangeSatang, safeInteger(row.cashChangeSatang));
+    target.depositHeldSatang = safeInteger(row.depositHeldSatang);
   }
   for (const row of refunds.results) {
     const target = settlementDay(daily, String(row.day));
@@ -251,7 +269,8 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       refundSatang: values.refundSatang,
       refundedTipSatang: values.refundedTipSatang,
       discountSatang: values.discountSatang,
-      depositSettledSatang: null,
+      depositSettledSatang: values.depositSettledSatang,
+      depositHeldSatang: values.depositHeldSatang,
       verifiedPayments: values.verifiedPayments,
       cancelledOrders: values.cancelledOrders,
       replacedOrders: values.replacedOrders,
@@ -262,12 +281,14 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
 }
 
 const settlementMoneyFields = ["settledRevenueSatang", "cashReceivedSatang", "cashChangeSatang", "cashSettledSatang",
-  "bankTransferSettledSatang", "tipSatang", "refundSatang", "refundedTipSatang", "discountSatang"] as const;
+  "bankTransferSettledSatang", "tipSatang", "refundSatang", "refundedTipSatang", "discountSatang",
+  "depositSettledSatang", "depositHeldSatang"] as const;
 const settlementCountFields = ["verifiedPayments", "cancelledOrders", "replacedOrders", "recoveredPayments"] as const;
 
 function emptySettlementTotals(serviceDays: number): SettlementTotals {
   return { serviceDays, settledRevenueSatang: 0, cashReceivedSatang: 0, cashChangeSatang: 0, cashSettledSatang: 0,
     bankTransferSettledSatang: 0, tipSatang: 0, refundSatang: 0, refundedTipSatang: 0, discountSatang: 0,
+    depositSettledSatang: 0, depositHeldSatang: 0,
     verifiedPayments: 0, cancelledOrders: 0, replacedOrders: 0, recoveredPayments: 0 };
 }
 

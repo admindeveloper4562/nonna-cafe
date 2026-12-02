@@ -10,6 +10,7 @@ type Rows = {
   campaigns?: Record<string, string | number | null>[];
   serviceDays?: Record<string, string | number | null>[];
   settlements?: Record<string, string | number | null>[];
+  deposits?: Record<string, string | number | null>[];
   refunds?: Record<string, string | number | null>[];
   discounts?: Record<string, string | number | null>[];
   orderChanges?: Record<string, string | number | null>[];
@@ -32,6 +33,7 @@ function setup(role: string, rows: Rows = {}) {
             queries.push(sql);
             if (sql.includes("FROM service_days WHERE business_date")) return { results: rows.serviceDays ?? [] };
             if (sql.includes("FROM service_day_attributions attribution")) return { results: rows.settlements ?? [] };
+            if (sql.includes("FROM private_event_deposits deposit")) return { results: rows.deposits ?? [] };
             if (sql.includes("bill_refunds refund")) return { results: rows.refunds ?? [] };
             if (sql.includes("FROM bill_adjustments adjustment")) return { results: rows.discounts ?? [] };
             if (sql.includes("FROM order_change_history change")) return { results: rows.orderChanges ?? [] };
@@ -110,7 +112,9 @@ describe("bounded administration reports", () => {
     const { response, queries } = await request("manager", "from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic", {
       serviceDays: [{ day: "2026-11-26" }, { day: "2026-11-27" }],
       settlements: [{ day: "2026-11-26", verifiedPayments: 2, cashReceivedSatang: 50000, cashChangeSatang: 10000,
-        settledRevenueSatang: 40000, cashSettledSatang: 30000, bankTransferSettledSatang: 10000, tipSatang: 2000 }],
+        settledRevenueSatang: 40000, depositSettledSatang: 10000, cashSettledSatang: 30000,
+        bankTransferSettledSatang: 10000, tipSatang: 2000 }],
+      deposits: [{ day: "2026-11-26", cashReceivedSatang: 5000, cashChangeSatang: 500, depositHeldSatang: 8000 }],
       refunds: [{ day: "2026-11-27", refundSatang: 1000, refundedTipSatang: 100 }],
       discounts: [{ day: "2026-11-26", discountSatang: 500 }],
       orderChanges: [{ day: "2026-11-27", cancelledOrders: 1, replacedOrders: 1 }],
@@ -121,14 +125,15 @@ describe("bounded administration reports", () => {
     expect(report.period.granularity).toBe("weekly");
     expect(report.rows).toHaveLength(1);
     expect(report.rows[0]).toMatchObject({ basis: "synthetic", period: "2026-11-26..2026-11-27",
-      settledRevenueSatang: 40000, cashReceivedSatang: 50000, cashChangeSatang: 10000, cashSettledSatang: 30000,
+      settledRevenueSatang: 40000, cashReceivedSatang: 55000, cashChangeSatang: 10500, cashSettledSatang: 30000,
       bankTransferSettledSatang: 10000, tipSatang: 2000, refundSatang: 1000, refundedTipSatang: 100,
-      discountSatang: 500, depositSettledSatang: null, verifiedPayments: 2, cancelledOrders: 1,
+      discountSatang: 500, depositSettledSatang: 10000, depositHeldSatang: 8000, verifiedPayments: 2, cancelledOrders: 1,
       replacedOrders: 1, recoveredPayments: 1 });
     expect(report.definitions.join(" ")).toContain("Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ");
     expect(queries.some((sql) => sql.includes("payment.status = 'verified'") && sql.includes("bill_payment_allocations"))).toBe(true);
     expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
       && sql.includes("day.business_date >= ?") && sql.includes("day.business_date <= ?"))).toBe(true);
+    expect(queries.some((sql) => sql.includes("private_event_deposit_id IS NULL"))).toBe(true);
   });
 
   it("restricts weekly settlement reports to financial roles and does not claim synthetic ledger as actual", async () => {
