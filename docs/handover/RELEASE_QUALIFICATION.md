@@ -1,14 +1,14 @@
 # NONNA v1.0.0-RC release qualification
 
-Updated: 2026-12-03 02:11 ICT
+Updated: 2026-12-03
 
 This is a gate tracker, not release approval. The gate names and definitions below are copied from the authoritative [NONNA-DELTA-001 Notion roadmap](https://app.notion.com/p/42a6d0ef3a02814d80d1c6a0d57994c3) (page content fetched 2026-12-02 18:45 ICT). The Notion snapshot marked every gate `Pending`. This repository note records current evidence without changing those definitions or treating deferred acceptance as a pass.
 
 | Gate | Authoritative definition | Status | Current evidence / remaining action |
 | --- | --- | --- | --- |
 | G01 Scope | All mandatory RMS/PRD/config/QA and gap entries resolved, or verified not applicable with approved rationale; no placeholders on approved public routes. | Pending | 101 registered engineering tasks are not the full 251-entry audit. Row-level evidence reconciliation and approved actual public content remain incomplete. |
-| G02 Source | Exact reviewed integrated release SHA, artifact checksum, build versions, migration inventory, frozen-spec checks. | Pending | Current develop bed393b3346aa5afa9226fd3c206c725457c4eaf, tree 72b7c6e6972d9db6418e85008f4d4b95cc06be0b. PR #53 exact head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 has the same tree; engineering 46971570966 and frozen-spec 46971570959 passed. Migrations 0001–0078 are inventoried. No v1.0.0-RC artifact/checksum is recorded. |
-| G03 Engineering | All required exact-candidate unit, browser, integration, migration upgrade, security regression, accessibility and performance evidence. | Pending | The current PR #53 candidate passed 227 unit and 88 browser scenarios; one core scenario passed on retry after a transient socket reset. Static/build/spec/recovery and aggregate checks passed. Full v1.0.0-RC coverage and ten in-progress tasks remain outstanding. |
+| G02 Source | Exact reviewed integrated release SHA, artifact checksum, build versions, migration inventory, frozen-spec checks. | Pending | Current develop 75bdeeecb52c3650a774bf5a107c547401fef5c6, tree a88a2e36f481b1b6d80c5482540d52e7094944c2. PR #54 exact head 6ee97f0c387e47d1917a051db0034ed1a885e2f2 has the same tree; engineering 46981058019 and frozen-spec 46981057830 passed. The runtime tree remains PR #53's qualified source. Migrations 0001–0078 are inventoried. No v1.0.0-RC artifact/checksum is recorded. |
+| G03 Engineering | All required exact-candidate unit, browser, integration, migration upgrade, security regression, accessibility and performance evidence. | Pending | PR #53 passed 227 unit and 88 browser scenarios; one core scenario passed on retry after a transient socket reset. Static/build/spec/recovery and aggregate checks passed. PR #54's staging-only boundary test and complete engineering/frozen-spec checks passed. Full v1.0.0-RC coverage and nine in-progress tasks remain outstanding. |
 | G04 Actual configuration | Approved revision IDs/hashes, current restaurant facts, menu/layout, employees, policies, bank/tax/receipt; no fabricated defaults. | Pending | Actual values are intentionally unset until supplied and reviewed through an approved protected application. |
 | G05 Identity and security | Actual identity path, independent report, no unresolved high/critical findings, explicit deferred-MFA release decision and accepted residual risks. | Pending | Authenticator-app MFA is deferred; email verification is not MFA. Production identity remains gated pending protected-path qualification, independent review and documented owner risk acceptance. |
 | G06 Privacy/legal | Applicable approved notices, retention, request/hold safeguards and legal/accounting acceptance. | Pending | Synthetic privacy workflows exist; owner/legal activation and financial retention approval remain outstanding. No actual records were purged. |
@@ -22,7 +22,7 @@ This is a gate tracker, not release approval. The gate names and definitions bel
 
 ## Release restrictions
 
-- The PR #50 service-day correction is integrated and PR #53's exact candidate and guarded staging provenance/smoke passed. v0.19.0 remains unqualified because registered engineering tasks, full gap reconciliation and external gates remain open.
+- The PR #50 service-day correction is integrated; PR #53's exact application candidate and guarded staging provenance/smoke passed; PR #54's test/documentation-only head passed exact checks and is integrated. v0.19.0 remains unqualified because registered engineering tasks, full gap reconciliation and external gates remain open.
 - Do not expose the complete application through the health-only Preview, apply migrations to production, send unauthorized live provider messages, or deploy production.
 - Preserve the owner decisions: no Cloudflare Access, Zero Trust or Turnstile; email verification is not MFA; actual restaurant, employee, bank and tax values remain unset; production requires exact-candidate owner approval.
 - Update a gate only with candidate-bound evidence, source SHA, environment and approving authority. A synthetic result cannot satisfy physical-device, actual-provider, legal, independent-review or production-approval evidence.

@@ -1,19 +1,19 @@
 # NONNA — Full gap audit crosswalk
 
-Document revision: 0.1.5 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
+Document revision: 0.1.6 | Date: 2026-12-03 | Task: TRACE-001 follow-up / QA-005.
 
 This is the sanitized repository crosswalk for the owner's private NONNA-DELTA-001 v0.1.0 working delivery addendum. The original frozen specifications and business configuration remain unchanged and authoritative. This inventory contains 251 audit entries across 17 categories; overlapping entries are not 251 independent features. No private configuration values, secrets, actual employee/customer records or private Notion page content beyond this sanitized engineering register are included.
 
 ## Baseline and evidence
 
-- Integrated develop: bed393b3346aa5afa9226fd3c206c725457c4eaf, tree 72b7c6e6972d9db6418e85008f4d4b95cc06be0b; registry 0.2.76; 78 migrations. PR #53 head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 has the same tree and passed engineering 46971570966 and frozen-spec 46971570959. The exact run recorded 227 unit and 88 browser scenarios, with one core scenario passing on retry. Guarded staging run 46973219445 passed. The registry has 91 complete and 10 in progress of 101; that is not overall release readiness or closure of the 251 audited entries.
+- Integrated develop: 75bdeeecb52c3650a774bf5a107c547401fef5c6, tree a88a2e36f481b1b6d80c5482540d52e7094944c2; registry 0.2.77; 78 migrations. PR #53 runtime head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 has the same tree as its merge and passed engineering 46971570966 and frozen-spec 46971570959; the run recorded 227 unit and 88 browser scenarios, with one core scenario passing on retry. Guarded staging run 46973219445 passed. PR #54 test/documentation head 6ee97f0c387e47d1917a051db0034ed1a885e2f2 passed engineering 46981058019, frozen-spec 46981057830 and exact-head Codex review, and merged with identical tree. Registry status is 92 complete and 9 in progress of 101; this is not overall release readiness or closure of the 251 audited entries.
 - PR [#45](https://github.com/admindeveloper4562/nonna-cafe/pull/45), source `8b1f72df5d3de9f40a574aa8792d432b65bad765`, is merged; its merge has the same tree. Engineering [46889635359](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/46889635359) passed 220 unit and 87 browser tests; frozen-spec run `46889635484` passed. Staging run `46914403652` passed the migration/deploy and health-only smoke steps.
-- PR #49 is the integration boundary for implementation originally developed through PRs #46–#48. Their source is represented in the consolidated #49 tree; they are not claimed as individually merged, and their original heads are not separate qualification boundaries. PR #49's candidate passed, the first integrated run failed 1/311, and the later PR #53 exact tree now passes the service-day correction and staging smoke.
+- PR #49 is the integration boundary for implementation originally developed through PRs #46–#48. Their source is represented in the consolidated #49 tree; they are not claimed as independent develop integrations, and their original heads are not separate qualification boundaries. PR #49's candidate passed, the first integrated run failed 1/311, and the later PR #53 exact application tree passes the service-day correction and staging smoke. PR #54 adds only a health-only Worker regression test and AUTH-G evidence.
 - Owner configuration, real provider delivery, actual protected access, independent security, physical acceptance, actual backup/restore and production approval remain separate. No production deployment or live messaging is authorized by this file.
 
 ## Reading the register
 
-Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points to existing canonical tasks for implementation reuse and evidence discovery. It is provisional, not a claim that those tasks cover each gap. A completed task may have synthetic acceptance while actual-operation acceptance remains open. PR #49 and PR #53 are integrated; PR #50 corrected the reported 1/311 service-day test synchronization issue. Only rows with directly inspected evidence are updated below. Successful aggregate CI does not certify every row. Do not overwrite original classifications. This is not a completed 251-row independent audit; unresolved rows remain open.
+Baseline classifications reproduce the audit's original finding types, not final verdicts. The routing column points to existing canonical tasks for implementation reuse and evidence discovery. It is provisional, not a claim that those tasks cover each gap. A completed task may have synthetic acceptance while actual-operation acceptance remains open. PR #49, #53 and #54 are integrated; PR #50 corrected the reported 1/311 service-day test synchronization issue. Only rows with directly inspected evidence are updated below. Successful aggregate CI does not certify every row. Do not overwrite original classifications. This is not a completed 251-row independent audit; unresolved rows remain open.
 
 ## Proposed milestone routing
 
@@ -358,7 +358,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 ## Next engineering actions
 
-1. Continue AUTH-G-01/02 protected owner identity engineering from live develop `bed393b3346aa5afa9226fd3c206c725457c4eaf`; preserve loopback-only development routes and do not enable the health-only staging application.
+1. Continue AUTH-G-01/02 protected owner identity engineering from live develop `75bdeeecb52c3650a774bf5a107c547401fef5c6`; preserve loopback-only development routes and do not enable the health-only staging application.
 2. Keep staging on the guarded health-only worker. Its latest verified smoke is run 46973219445; migration 0078 was applied in guarded run 46957003852, and the later run reported no pending migrations.
 3. Extend the existing row-level gap review with implementation, exact test, integration and external evidence; do not bulk-close entries from PR merge or aggregate CI state.
 4. Reuse the existing configuration-consumer matrix and task mappings when advancing ordinary CMS and operations requirements.
