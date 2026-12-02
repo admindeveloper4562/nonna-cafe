@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.12
-Updated: 2026-12-01
+Document version: 0.1.13
+Updated: 2026-12-02
 
-The workspace, canonical `develop` and staging D1 contain migrations 0001–0060. PR #25 migration 0060 was applied by guarded staging run `46713388879`; post-merge run `46725335699` for PR #27 verified exact provenance and passed the health-only Preview smoke without a new migration. Production D1 is untouched. The previous exact hosted recovery passed 58 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
+The repository, canonical `develop`, and staging D1 are through migrations 0001–0061. PR #25 migration 0060 was applied by guarded staging run `46713388879`; migration 0061 was applied through PR #37 in guarded staging run `46768850265`. PR #40 added no migration; staging run `46779508896` reported no migrations to apply. Production D1 is untouched. Exact PR #40 hosted recovery passed 61 migrations, 8 R2 objects and 13 hashed backup files; SQLite compatibility checks are not D1-specific upgrade qualification.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -67,6 +67,7 @@ The workspace, canonical `develop` and staging D1 contain migrations 0001–0060
 | 0058 | `0058_employee_profile_photos.sql` | Private employee-photo metadata, scope and history; integrated in PR #18 and applied to staging |
 | 0059 | `0059_privacy_rms_inventory.sql` | Access and retention classes for employee and private payment-evidence inventory; integrated by PR #23 and applied to staging in run `46705917870`; production untouched |
 | 0060 | `0060_menu_item_options.sql` | Published menu choice definitions and immutable order-item choice snapshots; merged through PR #25 and applied to staging in guarded run `46713388879`; production untouched |
+| 0061 | `0061_reservation_table_assignments.sql` | Audited reservation table assignment, reassignment, release and arrival allocation guards; merged and applied to staging through PR #37 run `46768850265`; production untouched |
 
 ## Fixture order
 
@@ -74,4 +75,4 @@ The workspace, canonical `develop` and staging D1 contain migrations 0001–0060
 
 ## Safety
 
-Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Staging is through 0060 after the exact-qualified PR #25 guarded workflow. PR #27 added no migration. Production D1 remains untouched.
+Never edit a migration already shared through develop; add a new numbered migration after reviewing the current maximum. Migration 0050 was tested on fresh synthetic initialization and in a local SQLite simulation that applied 0001–0049, all ten fixtures, then 0050; this is not D1-specific upgrade qualification. It drops and recreates `bill_portion_insert_guard`, `bill_identity_guard`, `bill_revision_guard`, and `bill_payment_insert_guard`. Before any upgrade, verify the exact migration history and those trigger names, then check for duplicate payment allocations with `SELECT payment_id, COUNT(*) FROM bill_payment_allocations GROUP BY payment_id HAVING COUNT(*) > 1;`. If rows are returned, stop and investigate; never delete financial history to force migration success. Staging is through 0061 after the exact-qualified PR #37 guarded workflow. PR #40 added no migration. Production D1 remains untouched.

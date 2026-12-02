@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.24
+Document version: 0.1.25
 
 ## Authority and scope
 
@@ -43,5 +43,6 @@ Document version: 0.1.24
 - Keep production prohibited. Preserve the existing single health-only staging Preview and resource bindings; stage only after exact candidate qualification and the guarded workflow.
 - Read `STATUS.md`, `TASKS.md`, `docs/implementation/tasks.json`, `docs/implementation/BLOCKERS.md` and `docs/handover/CODEX_CLOUD.md` before continuing. Update one concise current checkpoint at meaningful integration points.
 - Use `docs/handover/CURRENT_CHECKPOINT.md` as the concise source for current commit, PR, migration, staging and next-task state; keep historical qualification evidence in `docs/implementation/EVIDENCE.md`.
+- Treat `docs/handover/ENGINEERING_REPORT.md` as a dated inventory snapshot. Keep current commit and open-candidate state in `CURRENT_CHECKPOINT.md`; do not copy transient SHAs into this enduring contract.
 - RMS-01's declared synthetic engineering acceptance is complete on develop. Keep employee authentication disabled in production until privileged MFA, residual-risk acceptance and independent security review are complete; continue CFG-001/CFG-002 and other dependency-ready RMS work.
 - CLOUD-001 remains open for publisher-only confirmation of the published setup/start fields and private visibility; this does not block synthetic implementation.
