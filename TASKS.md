@@ -16,7 +16,7 @@ Registry 0.2.72 contains 101 tasks: 91 complete, 10 in progress and 0 not starte
 | In progress | CLOUD-001, QA-005, CFG-001, CFG-002, EMP-003, PRIV-005, RMSQA-001, CFG-003, AUTH-EMAIL-001, RESEND-001 |
 | Not started | None |
 
-PRs #1–#42 are merged to develop. Current integrated SHA is 988a1405a1e3720b9ca173f35fe95aaba3a3486a. Draft PR #43 is at 425f457b2c77067652224b6d0da0974e290f828b. PR #44's exact runs passed on b73f0e94, but receipt completeness review found a >200-line edge requiring a safe guard before integration.
+PRs #1–#42 are merged to develop. Current integrated SHA is 988a1405a1e3720b9ca173f35fe95aaba3a3486a. Draft PR #43 is at 596ee2aa75739a8cdd33bba5d54da0e6e83cb317. PR #44's exact runs passed on b73f0e94, but receipt completeness review found a >200-line edge requiring a safe guard before integration.
 
 ## Work packages
 
