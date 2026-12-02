@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.71
+Document version: 0.2.72
 
 Application version: 0.1.0 (unreleased)
 Frozen specifications: 0.1.0 and 0.2.0 (immutable)
@@ -9,14 +9,14 @@ The machine-readable source is docs/implementation/tasks.json. It records accept
 
 ## Current inventory
 
-Registry 0.2.71 contains 98 tasks: 91 complete, 7 in progress and 0 not started (92.9%). “Complete” here means the task's synthetic engineering criteria are implemented, verified and integrated. It does not mean owner acceptance, production qualification or release approval.
+Registry 0.2.72 contains 101 tasks: 91 complete, 10 in progress and 0 not started (90.1%). Three newly registered tasks capture owner-approved v0.19.0 scope. “Complete” means the task's applicable engineering criteria are implemented, verified and integrated. It does not mean external acceptance, production qualification or release approval.
 
 | State | Tasks |
 | --- | --- |
-| In progress | CLOUD-001, QA-005, CFG-001, CFG-002, EMP-003, PRIV-005, RMSQA-001 |
+| In progress | CLOUD-001, QA-005, CFG-001, CFG-002, EMP-003, PRIV-005, RMSQA-001, CFG-003, AUTH-EMAIL-001, RESEND-001 |
 | Not started | None |
 
-PRs #1–#40 are merged to develop. Current integrated SHA is 34152edb95838988a45d77daac8d5d8f9160ee48. The exact PR #40 candidate, frozen-spec check and guarded staging smoke are recorded in docs/handover/CURRENT_CHECKPOINT.md.
+PRs #1–#42 are merged to develop. Current integrated SHA is 988a1405a1e3720b9ca173f35fe95aaba3a3486a. Draft PR #43 is at 835ea97b043c3996e0c1fd6ac4d77855229470ac. PR #44's exact runs passed on b73f0e94, but receipt completeness review found a >200-line edge requiring a safe guard before integration.
 
 ## Work packages
 
@@ -42,9 +42,9 @@ PRs #1–#40 are merged to develop. Current integrated SHA is 34152edb95838988a4
 
 ## RMS-01 and RMS-02
 
-RMS-01 synthetic identity, stable independent employee IDs, atomic numbering, role capabilities, enrollment/expiry, employment lifecycle and server-side session revocation are complete on develop. Production employee authentication remains blocked on privileged MFA, residual-risk acceptance and independent security review.
+RMS-01 synthetic identity, stable independent employee IDs, atomic numbering, role capabilities, enrollment/expiry, employment lifecycle and server-side session revocation are complete on develop. Owner amendment DEC-004 approves email verification for applicable identities and defers authenticator-app MFA. Email verification is not MFA; production identity remains gated on actual activation and independent security acceptance.
 
-RMS-02 is the v0.2.0 requirement for central iPad CMS configuration; it is tracked through CFG-001 and CFG-002 and has no separate registry ID. Revisioned business settings, configuration readiness, profile/payment and preparation-station editing, reservations, zones/tables, employee, privacy, menu and content workflows are present. Remaining category coverage and actual values remain in progress. Unknown business facts stay unset.
+RMS-02 is the v0.2.0 requirement for central iPad CMS configuration. CFG-001/CFG-002 and new CFG-003 cover revisioned settings, all 15 readiness categories, resumable owner onboarding and protected payment/tax configuration. Actual unknown values remain unset until owner-supplied and approved; the work remains in progress.
 
 ## Current verification
 
@@ -54,4 +54,4 @@ Staging run 46779508896 passed provenance and the health-only smoke on the exist
 
 ## Open gates
 
-CLOUD-001 publisher-only owner-private and setup/start field confirmation; actual business values/publication; physical iPad; owner/legal privacy approval; privileged MFA; independent security review; provider-native backup/recovery; production approval. Production release remains prohibited without explicit owner approval.
+CLOUD-001 publisher-only owner-private and setup/start field confirmation; actual business values/publication; physical iPad; owner/legal privacy approval; independent security review; provider-native backup/recovery; live provider acceptance; production approval. Authenticator-app MFA is owner-deferred with residual risk recorded. Production release remains prohibited without explicit owner approval.

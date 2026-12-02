@@ -1,7 +1,7 @@
 # Owner-directed amendments v0.3.0
 
-**Decision date:** 2026-12-02  
-**Authority:** owner-approved amendments to NONNA effective requirements  
+**Decision date:** 2026-12-02
+**Authority:** owner-approved amendments to NONNA effective requirements
 **Scope:** engineering milestone 0.19.0; frozen NONNA specifications 0.1.0 and 0.2.0 remain unchanged
 
 ## Decisions

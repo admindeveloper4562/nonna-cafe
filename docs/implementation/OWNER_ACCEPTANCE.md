@@ -1,8 +1,8 @@
 # Restaurant owner acceptance checklist
 
-Document version: 0.1.2
-Updated: 2026-11-29
-Status: pending owner review
+Document version: 0.1.3
+Updated: 2026-12-02
+Status: pending owner review of actual business configuration and external acceptance; owner amendments are recorded in DEC-004
 
 This checklist gathers evidence needed to replace development examples with approved restaurant information. Unchecked values remain unpublished or clearly identified as development content.
 
@@ -20,7 +20,7 @@ This checklist gathers evidence needed to replace development examples with appr
 - [ ] Seating zones, real capacity, service windows, reservation duration, cancellation and no-show policies.
 - [ ] Public reservation acceptance, status lookup, customer notice and minimum contact fields.
 - [ ] Reservation, feedback and analytics retention periods, correction/deletion authority, legal holds and restore reconciliation.
-- [ ] Staff roles, account recovery, authorized access and privileged MFA requirements.
+- [ ] Staff roles, verified recovery email, authorized access and account recovery acceptance; authenticator-app MFA is deferred by the owner for v0.19.0 and remains a separately recorded production risk.
 - [ ] Feedback moderation and follow-up policy.
 - [ ] Privacy controller/contact details, consent requirements and approved tracking boundaries.
 - [ ] Decide the privacy fields in [PRIVACY_POLICY_DECISIONS.md](PRIVACY_POLICY_DECISIONS.md): purposes, retention periods, requester authority/verification, correction/deletion authority, legal holds, exceptions and backup-marker retirement. All are pending; there is no production retention default.
@@ -35,7 +35,7 @@ This checklist gathers evidence needed to replace development examples with appr
 ## Infrastructure and launch
 
 - [ ] Domain ownership and DNS operator.
-- [ ] Production identity provider, privileged MFA, account recovery and security reviewer.
+- [ ] Production identity activation, email delivery, account recovery and independent security reviewer. Authenticator-app MFA remains owner-deferred; do not imply email verification is MFA.
 - [ ] Cloudflare resources, paid-service budget, secrets owner, staging access and noindex controls.
 - [ ] Provider-native encrypted backup, retention and restore authorization.
 - [ ] Monitoring provider, escalation contacts and alert thresholds.

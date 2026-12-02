@@ -1,7 +1,7 @@
 {
-  "registryVersion": "0.2.71",
+  "registryVersion": "0.2.72",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.18.0",
+  "targetMilestone": "0.19.0",
   "specificationBaseline": "0.1.0",
   "updated": "2026-12-02",
   "workPackages": [
@@ -289,6 +289,17 @@
         "AI-001"
       ],
       "residualScope": []
+    },
+    {
+      "id": "WP-18",
+      "name": "Owner configuration readiness and v0.19 engineering completion",
+      "scope": "iPad onboarding, owner-approved email identity, provider readiness, payment/tax setup and exact RMS qualification",
+      "status": "in_progress",
+      "tasks": [
+        "CFG-003",
+        "AUTH-EMAIL-001",
+        "RESEND-001"
+      ]
     }
   ],
   "tasks": [
@@ -3049,9 +3060,119 @@
         "2026-12-01: PR #17 integrated into develop at 82823411a76715479585d046798c0939e078be8f. Exact candidate 8cc3a27ea2dc6c8937937f1dbd6fa2edcff8e981 passed engineering run 46584254396 and frozen-spec run 46584254378; merged tree matched the qualified candidate and post-merge health-only staging run 46642355680 passed. Hosted tool absence and fallback behavior remain accurately documented."
       ],
       "remainingAcceptance": []
+    },
+    {
+      "id": "CFG-003",
+      "workPackage": "WP-18",
+      "title": "Complete resumable iPad owner setup and protected payment/tax configuration",
+      "status": "in_progress",
+      "dependsOn": [
+        "CFG-001",
+        "CFG-002",
+        "BILL-001"
+      ],
+      "requirements": [
+        "Owner amendment DEC-004",
+        "NONNA-SPEC-02 RMS-02",
+        "effective-requirements-v0.19.0.md"
+      ],
+      "acceptance": [
+        "Owner can resume an incomplete guided setup in the existing CMS without terminal, source, SQL, manual JSON, rebuild or redeploy steps for ordinary configuration.",
+        "All 15 readiness categories use truthful source-backed status including missing, configured, invalid, pending verification, verified, approved and externally blocked where applicable.",
+        "Bank/PromptPay/payment destination and tax/receipt fields remain private, revisioned, owner-approved and unset until actual values are supplied; unverified destinations cannot be enabled.",
+        "Unknown VAT/tax status never defaults to zero and tax-invoice issuance remains disabled until actual business/legal acceptance."
+      ],
+      "affectedModules": "settings contracts; admin CMS; billing; reports; tests",
+      "targetMilestone": "0.19.0",
+      "evidence": [
+        "Owner amendment recorded in DEC-004 on 2026-12-02."
+      ],
+      "verification": {
+        "implementation": "in-progress",
+        "local": "not-run",
+        "ci": "pending",
+        "staging": "not-qualified",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Complete focused CMS/editor and payment/tax projection tests; exact remote qualification. Actual restaurant, bank, tax, iPad and printer acceptance remain external."
+      ]
+    },
+    {
+      "id": "AUTH-EMAIL-001",
+      "workPackage": "WP-18",
+      "title": "Implement owner-approved email verification and recovery safeguards",
+      "status": "in_progress",
+      "dependsOn": [
+        "AUTH-001",
+        "EMP-002"
+      ],
+      "requirements": [
+        "Owner amendment DEC-004",
+        "NONNA-SPEC-08 authentication",
+        "effective-requirements-v0.19.0.md"
+      ],
+      "acceptance": [
+        "Owner/marketing email identities and manager recovery email require verified ownership before applicable privileged use.",
+        "Verification/recovery credentials are cryptographically random, single-use, expiring and hashed at rest; issuance and attempts are throttled, resend is cooled down, revocation and audit are recorded, and responses do not disclose account existence.",
+        "A verified manager may recover only their own PIN without role/capability/email changes; successful reset revokes sessions and preserves PIN controls.",
+        "Authenticator-app MFA is deferred by owner and is explicitly not represented as satisfied by email verification; production identity stays gated."
+      ],
+      "affectedModules": "migrations; auth; employee-auth; email delivery contract; tests",
+      "targetMilestone": "0.19.0",
+      "evidence": [
+        "Owner amendment DEC-004 on 2026-12-02 defers TOTP and approves email verification."
+      ],
+      "verification": {
+        "implementation": "in-progress",
+        "local": "pending",
+        "ci": "pending",
+        "staging": "not-qualified",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Synthetic security tests and exact remote qualification; actual delivery, account activation and independent security review remain external."
+      ]
+    },
+    {
+      "id": "RESEND-001",
+      "workPackage": "WP-18",
+      "title": "Provide disabled-by-default transactional email integration readiness",
+      "status": "in_progress",
+      "dependsOn": [
+        "AUTH-EMAIL-001",
+        "RES-001",
+        "PRIV-001"
+      ],
+      "requirements": [
+        "Owner amendment DEC-004",
+        "NONNA-SPEC-05 notifications",
+        "effective-requirements-v0.19.0.md"
+      ],
+      "acceptance": [
+        "Use fixed approved sender NONNA Café <nonna@astarianhq.com>; keep website domain unchanged and do not expose credentials or modify DNS.",
+        "Support approved verification/recovery, reservation, privacy and critical notifications through an auditable bounded-retry/deduplicated notification path where source contracts permit.",
+        "Distinguish provider acceptance from recipient delivery; sanitize provider errors and expose only masked readiness.",
+        "Live delivery remains disabled by default; use mocked/synthetic tests and never send a real email without separate authorization."
+      ],
+      "affectedModules": "email adapter; notification outbox/provider events; CMS readiness; tests",
+      "targetMilestone": "0.19.0",
+      "evidence": [
+        "Owner supplied the verified/sending-enabled astarianhq.com domain and approved sender on 2026-12-02. No live request sent."
+      ],
+      "verification": {
+        "implementation": "in-progress",
+        "local": "partial",
+        "ci": "pending",
+        "staging": "not-qualified",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Complete safe outbox dispatch contracts and exact remote qualification. Monitored reply-to, live provider delivery and operational verification remain external."
+      ]
     }
   ],
-  "candidateStatus": "Canonical develop is 34152edb95838988a45d77daac8d5d8f9160ee48 after PR #40. Exact head 5e26ae97105ab140336f2c40271e68c4a0f301fe passed engineering run 46778241920 and frozen-spec run 46778241833; tested tree c11d57c182a9ebe80ff105f4872f97baa7e301be matches the merge tree. Staging run 46779508896 passed exact provenance and health-only smoke with no migrations pending. The full E2E job marked one cleaning-carrier case flaky after a 5-second first-attempt timeout; it passed on retry. A focused wait adjustment is pending a new exact candidate run. Application 0.1.0 and 0.18.0 remain unreleased/unqualified; production is untouched.",
+  "candidateStatus": "Canonical develop is 988a1405a1e3720b9ca173f35fe95aaba3a3486a (PR #42). Draft integration PR #43 is published at 835ea97b043c3996e0c1fd6ac4d77855229470ac; it contains PR #44 receipt code plus reporting, CMS readiness, table/QR operations, provider adapter and the 2026-12-02 owner addendum. PR #43 has no full checks for this head because it remains draft. PR #44 head b73f0e94de3e6c6ec6c6edcc018edca183d64502 passed exact engineering run 46792622495 and frozen-spec run 46792622489; integration is held for receipt completeness guard review (>200 lines). No production deploy or resource change.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3204,6 +3325,25 @@
       "evidence": "Full synthetic candidate run passed but reported one E2E retry; focused wait adjustment awaits exact full candidate verification. External gates remain separate."
     },
     {
+      "version": "0.19.0",
+      "scope": "Engineering Completion and Owner Configuration Readiness",
+      "status": "in-progress",
+      "openTasks": [
+        "CFG-001",
+        "CFG-002",
+        "CFG-003",
+        "AUTH-EMAIL-001",
+        "RESEND-001",
+        "EMP-003",
+        "PRIV-005",
+        "RMSQA-001",
+        "QA-005",
+        "CLOUD-001"
+      ],
+      "qualification": "not-qualified",
+      "evidence": "Owner-directed target established 2026-12-02. No exact full qualification has yet run for the current PR #43 candidate; PR #44 exact run 46792622495 passed at head b73f0e94, but a receipt completeness review found an unbounded >200-line case requiring a database guard before integration."
+    },
+    {
       "version": "1.0.0",
       "scope": "Stable production release subject to all owner and external gates",
       "status": "not-started",
@@ -3211,19 +3351,23 @@
     }
   ],
   "checkpoint": {
-    "branch": "develop",
-    "commit": "34152edb95838988a45d77daac8d5d8f9160ee48",
-    "tree": "c11d57c182a9ebe80ff105f4872f97baa7e301be",
+    "branch": "codex/dec02-final-engineering-package",
+    "commit": "835ea97b043c3996e0c1fd6ac4d77855229470ac",
+    "tree": "829170917140a66b36cd63e222a436c7b735ee4f",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
-    "merged": true,
-    "remoteBase": "55b04196a305b7f52831e9cd823eeb9d2bf0247b",
-    "pullRequest": 40,
+    "merged": false,
+    "remoteBase": "988a1405a1e3720b9ca173f35fe95aaba3a3486a",
+    "pullRequest": 43,
     "workingTreeDirty": false,
-    "workingTreeNote": "PR #40 is integrated. The current task is preparing a focused cleaning-carrier wait adjustment and status documentation; exact remote checks for that candidate remain pending.",
-    "sourceCommit": "5e26ae97105ab140336f2c40271e68c4a0f301fe",
-    "integratedDevelopSha": "34152edb95838988a45d77daac8d5d8f9160ee48"
+    "workingTreeNote": "Published draft candidate; exact current candidate full qualification is pending. New 0.19 owner-directed code packages are in isolated workstreams.",
+    "sourceCommit": "835ea97b043c3996e0c1fd6ac4d77855229470ac",
+    "integratedDevelopSha": "988a1405a1e3720b9ca173f35fe95aaba3a3486a",
+    "openPullRequests": [
+      43,
+      44
+    ]
   },
   "blockers": [
     {
@@ -3258,9 +3402,9 @@
     },
     {
       "id": "BLK-006",
-      "state": "owner-gate",
+      "state": "owner-deferred / security gate",
       "task": "AUTH-001",
-      "summary": "Production identity provider, privileged MFA and recovery policy are not approved."
+      "summary": "Authenticator-app MFA was explicitly deferred by the owner for v0.19.0; email verification is approved but is not MFA. Production identity remains disabled pending applicable security review, residual-risk acceptance and activation testing."
     },
     {
       "id": "BLK-007",
@@ -3308,7 +3452,7 @@
       "id": "BLK-015",
       "state": "production-security-gate",
       "task": "EMP-002",
-      "summary": "Production employee authentication remains protected by independent security qualification, privileged MFA and owner risk-acceptance gates."
+      "summary": "Production employee identity remains disabled until email-verification engineering and activation are qualified, independent security review and owner risk acceptance are complete. Authenticator-app MFA is owner-deferred with residual risk recorded."
     },
     {
       "id": "BLK-016",
@@ -3327,10 +3471,10 @@
     {
       "id": "BLK-018",
       "state": "in-progress",
-      "task": "RMS-01/CFG-001/CFG-002",
-      "summary": "PR #40 integrated at 34152edb95838988a45d77daac8d5d8f9160ee48 from exact head 5e26ae97105ab140336f2c40271e68c4a0f301fe; candidate/merge tree c11d57c182a9ebe80ff105f4872f97baa7e301be matches. Engineering/frozen checks 46778241920/46778241833 passed; staging 46779508896 passed health-only smoke. RMS-01 and synthetic TABLE/KDS/BEV/FUL/BILL/PAY/EVID/LINE/DAY/RECON acceptance is integrated. CFG-001/CFG-002 and RMSQA-001 remain open; one E2E retry awaits a clean exact rerun. Physical iPad, owner/legal, MFA, independent security, provider recovery and production gates remain separate.",
-      "ownerAction": "Qualify and integrate the current CFG-001 candidate, continue missing central-CMS and RMS acceptance, and keep staging health-only and production untouched.",
-      "status": "in-progress"
+      "summary": "Canonical develop is 988a1405a1e3720b9ca173f35fe95aaba3a3486a. Draft PR #43 is at 835ea97b043c3996e0c1fd6ac4d77855229470ac; PR #44 exact checks passed but receipt completeness review remains. v0.19.0 is in progress; CMS onboarding, email verification, finance/provider/privacy acceptance and exact full-candidate qualification remain. Production and full application staging exposure remain prohibited.",
+      "ownerAction": "Complete owner iPad configuration, synthetic identity and provider workflows; resolve the receipt line-cap guard; qualify and integrate exact candidates; keep external acceptance and production gates distinct.",
+      "status": "in-progress",
+      "task": "CFG-001/CFG-002/CFG-003/AUTH-EMAIL-001/RESEND-001/RMSQA-001"
     },
     {
       "id": "BLK-019",
@@ -3813,6 +3957,7 @@
     "0.16.0",
     "0.17.0",
     "0.18.0",
+    "0.19.0",
     "1.0.0"
   ],
   "phase5ScopeNotes": [
@@ -3897,7 +4042,7 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.71",
+  "version": "0.2.72",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-02",
@@ -4120,5 +4265,6 @@
     }
   },
   "activeCandidateEvidence": null,
-  "parallelCandidateEvidence": null
+  "parallelCandidateEvidence": null,
+  "ownerDecisionAddendum": "docs/implementation/decisions/DEC-004-owner-amendments-v0.3.0.md"
 }
