@@ -223,7 +223,7 @@ async function authorize(context: RequestContext, capability: string, mutation =
   return actor;
 }
 
-async function publishedPrivacyRevision(db: D1Database, locale: "th-TH" | "en", appEnv: string | undefined) {
+export async function publishedPrivacyRevision(db: D1Database, locale: "th-TH" | "en", appEnv: string | undefined) {
   const storageLocale = locale === "th-TH" ? "th" : "en";
   const row = await db.prepare(`SELECT revision.is_synthetic AS synthetic, revision.revision AS revision
     FROM pages page JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = ?

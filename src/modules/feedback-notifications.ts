@@ -13,9 +13,9 @@ import {
 } from "../../packages/contracts/src";
 import { createResendAdapter, ProviderAdapterError, type EmailMessage } from "../providers/notification-adapters";
 import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { publishedPrivacyRevision } from "./contact";
 
 export const feedbackNotificationApi = new Hono<RequestEnvironment>();
-const feedbackNotice = "synthetic-feedback-v1";
 const maxFeedbackBody = 4096;
 const maxDeliveryAttempts = 4;
 type ReservationEmailRuntime = Env & {
@@ -38,7 +38,6 @@ feedbackNotificationApi.post("/feedback", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the feedback and privacy notice.", 422,
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "feedback", [issue.message]])));
   const input = parsed.data;
-  if (input.noticeVersion !== feedbackNotice) return apiFailure(context, "INVALID_REQUEST", "Review the current privacy notice before submitting.", 422);
   const keyHash = await hash(key);
   const payloadHash = await hash(JSON.stringify(input));
   const prior = await db.prepare(`SELECT idempotency.payload_hash AS payloadHash, feedback.public_reference AS reference,
@@ -50,6 +49,10 @@ feedbackNotificationApi.post("/feedback", async (context) => {
     context.header("Cache-Control", "no-store");
     return context.json(FeedbackReceiptSchema.parse({ reference: prior.reference, createdAt: prior.createdAt, synthetic: true }));
   }
+
+  const noticeRevision = await publishedPrivacyRevision(db, input.locale, context.env.APP_ENV);
+  if (!noticeRevision) return apiFailure(context, "SERVICE_UNAVAILABLE", "The published privacy notice is unavailable. Feedback is paused.", 503);
+  if (input.noticeVersion !== String(noticeRevision)) return apiFailure(context, "CONFLICT", "Review the current privacy notice before submitting.", 409);
 
   const now = new Date();
   const createdAt = now.toISOString();

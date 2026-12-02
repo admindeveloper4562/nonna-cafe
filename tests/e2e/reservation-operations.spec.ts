@@ -457,10 +457,13 @@ test("staff confirmation is role-checked, revision-guarded and capacity-safe", a
   const manager = await login(page, "dev-manager");
   const managerCsrf = manager.body.csrfToken!;
   const beforeFeedback = await page.evaluate(async () => await (await fetch("/api/v1/admin/feedback/summary")).json() as { total: number; synthetic: number; averageOverall: number | null });
+  const privacyResponse = await request.get("/api/v1/public/pages/privacy?locale=en");
+  expect(privacyResponse.status()).toBe(200);
+  const privacyPage = await privacyResponse.json() as { revision: number };
   const arrivalFeedback = await request.post("/api/v1/feedback", {
     headers: { "Idempotency-Key": crypto.randomUUID() },
     data: { locale: "en", overallRating: 4, foodRating: 4, serviceRating: 5, atmosphereRating: 4,
-      comment: "Synthetic feedback after arrival.", noticeVersion: "synthetic-feedback-v1", privacyNoticeAccepted: true },
+      comment: "Synthetic feedback after arrival.", noticeVersion: String(privacyPage.revision), privacyNoticeAccepted: true },
   });
   expect(arrivalFeedback.status()).toBe(201);
   expect(await arrivalFeedback.json()).toMatchObject({ synthetic: true });
