@@ -1,6 +1,20 @@
 export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
 export {
+  ContactTopicSchema,
+  ContactSubmissionSchema,
+  ContactReceiptSchema,
+  ContactStatusSchema,
+  AdminContactItemSchema,
+  AdminContactListSchema,
+  ContactStatusInputSchema,
+  ContactLegalHoldInputSchema,
+  ContactDispositionInputSchema,
+  ContactMutationResultSchema,
+  ContactDispositionResultSchema,
+} from "./contact";
+export type { ContactSubmission, ContactReceipt, ContactTopic, AdminContactItem, ContactStatus } from "./contact";
+export {
   SystemNotificationClassificationSchema,
   SystemNotificationItemSchema,
   SystemNotificationQueueSchema,

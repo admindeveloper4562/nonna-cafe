@@ -43,6 +43,7 @@ import { prepareBrowserImage, type PreparedBrowserImage } from "../../../src/cli
 import { PublicApiError } from "../../../src/client/public-api";
 import { ReservationManagement } from "./ReservationManagement";
 import { FeedbackManagement } from "./FeedbackManagement";
+import { ContactManagement } from "./ContactManagement";
 import { ConfigurationManagement } from "./ConfigurationManagement";
 import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
@@ -57,7 +58,7 @@ const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({
 const PrivacyManagementView = lazy(() => import("./PrivacyManagement").then((module) => ({ default: module.PrivacyManagement })));
 import "./admin.css";
 
-type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
+type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Contact Inbox" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
 const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
   { name: "Overview", icon: LayoutDashboard, ready: true },
   { name: "Website", icon: Leaf, ready: true },
@@ -73,6 +74,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Analytics", icon: ChartNoAxesCombined, ready: true },
   { name: "Customer Feedback", icon: MessageSquare, ready: true },
   { name: "Translations", icon: Languages, ready: true },
+  { name: "Contact Inbox", icon: MessageSquare, ready: true },
   { name: "Users and Permissions", icon: Users, ready: true },
   { name: "Privacy & Data", icon: ShieldCheck, ready: true },
   { name: "Settings", icon: Settings, ready: true },
@@ -142,7 +144,7 @@ export function AdminApp() {
         <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
           <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
           <nav aria-label="เมนูจัดการ">
-            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
+            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
               <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
                 onClick={() => { setSection(name); setSidebarOpen(false); }}>
                 <Icon aria-hidden="true" size={18} />
@@ -169,6 +171,7 @@ export function AdminApp() {
           {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
           {section === "Translations" && (can(session, "content:read") ? <PagesCMS session={session} initialLocale="en" translationMode /> : <RestrictedSection name="Translations" />)}
+          {section === "Contact Inbox" && (can(session, "contacts:read") ? <ContactManagement session={session} /> : <RestrictedSection name={section} />)}
           {section === "Settings" && (can(session, "settings:read") ? <><RestaurantSettingsManagement session={session} /><ConfigurationManagement session={session} onNavigate={(target) => setSection(target as Section)} /></> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
           {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
