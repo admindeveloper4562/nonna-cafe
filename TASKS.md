@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.72
+Document version: 0.2.71
 
 Application version: 0.1.0 (unreleased)
 Frozen specifications: 0.1.0 and 0.2.0 (immutable)
@@ -9,11 +9,11 @@ The machine-readable source is docs/implementation/tasks.json. It records accept
 
 ## Current inventory
 
-Registry 0.2.72 contains 98 tasks: 90 complete, 8 in progress and 0 not started (91.8%). “Complete” here means the task's synthetic engineering criteria are implemented, verified and integrated. It does not mean owner acceptance, production qualification or release approval.
+Registry 0.2.71 contains 98 tasks: 91 complete, 7 in progress and 0 not started (92.9%). “Complete” here means the task's synthetic engineering criteria are implemented, verified and integrated. It does not mean owner acceptance, production qualification or release approval.
 
 | State | Tasks |
 | --- | --- |
-| In progress | BI-007, CLOUD-001, QA-005, CFG-001, CFG-002, EMP-003, PRIV-005, RMSQA-001 |
+| In progress | CLOUD-001, QA-005, CFG-001, CFG-002, EMP-003, PRIV-005, RMSQA-001 |
 | Not started | None |
 
 PRs #1–#40 are merged to develop. Current integrated SHA is 34152edb95838988a45d77daac8d5d8f9160ee48. The exact PR #40 candidate, frozen-spec check and guarded staging smoke are recorded in docs/handover/CURRENT_CHECKPOINT.md.
@@ -26,7 +26,7 @@ PRs #1–#40 are merged to develop. Current integrated SHA is 34152edb95838988a4
 | WP-02 Public experience | Complete; owner factual/publication gates remain |
 | WP-03 CMS and media | Complete; owner media publication remains gated |
 | WP-04 Reservations and feedback | Synthetic acceptance complete; owner/legal privacy policy remains external |
-| WP-05 Campaigns and reporting | In progress: automatic weekly aggregate preparation code is ready; Cron activation awaits verified no-charge/account-quota approval |
+| WP-05 Campaigns and reporting | Implemented; actual source data and external publication remain gated |
 | WP-06 Hardening and operations | In progress: CLOUD-001 publisher confirmation and QA-005 release gates |
 | WP-07 Employees and access | RMS-01 and EMP-001/002 complete; EMP-003 retention and privacy disposition remain open |
 | WP-08 Central iPad configuration | CFG-001/CFG-002 and PRIV-005 remain open |

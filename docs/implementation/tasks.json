@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.72",
+  "registryVersion": "0.2.71",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.18.0",
   "specificationBaseline": "0.1.0",
@@ -96,7 +96,7 @@
       "id": "WP-05",
       "name": "Campaigns and reporting",
       "scope": "Campaigns, content planning/production, promotions, attribution, analytics, business intelligence and reporting",
-      "status": "in_progress",
+      "status": "complete",
       "tasks": [
         "MKT-001",
         "MKT-002",
@@ -1734,7 +1734,7 @@
       "id": "BI-007",
       "workPackage": "WP-05",
       "title": "Reports, exports and period comparison",
-      "status": "in_progress",
+      "status": "complete",
       "dependsOn": [
         "BI-002",
         "BI-003",
@@ -1750,26 +1750,13 @@
       ],
       "acceptance": [
         "Bounded daily, weekly, monthly, campaign, reservation, feedback and completeness reports reflect selected stored data.",
-        "Role-scoped CSV/print exports neutralize formula cells, exclude unnecessary contact data and preserve metric provenance.",
-        "The owner can retrieve an immutable PII-free settlement aggregate for the last complete Asia/Bangkok week, prepared for Monday 00:15 ICT."
+        "Role-scoped CSV/print exports neutralize formula cells, exclude unnecessary contact data and preserve metric provenance."
       ],
       "evidence": [
         "Code checkpoint b11b9b1f28df5b27457f17ec02be501a3d7d582e adds GET /api/v1/admin/reports for bounded daily, weekly, monthly, campaign, reservation, feedback, financial and completeness reports with role-gated aggregates and metric provenance.",
         "CSV output neutralizes formula-leading strings, excludes contact details and comments, and retains source/definitions. JSON is no-store; the admin UI supports preview, CSV download and print/PDF.",
-        "tests/unit/admin-reports.test.ts: 4 passed for daily provenance/completeness, marketing financial denial, Bangkok weekly/monthly aggregation, CSV safety and range/auth validation. The Playwright report workflow passed daily CSV/print and campaign-report SQL checks.",
-        "The weekly snapshot candidate reuses the verified synthetic settlement projection, stores only aggregate JSON and scheduled/report provenance, rejects update/delete/replacement, and exposes role-protected retrieval in the iPad reports panel. Focused unit tests, typecheck, lint and a local SQLite migration smoke passed; exact remote qualification is pending."
+        "tests/unit/admin-reports.test.ts: 4 passed for daily provenance/completeness, marketing financial denial, Bangkok weekly/monthly aggregation, CSV safety and range/auth validation. The Playwright report workflow passed daily CSV/print and campaign-report SQL checks."
       ],
-      "verification": {
-        "implementation": "passed",
-        "local": "passed (focused report/snapshot tests, typecheck, targeted lint, SQLite schema smoke)",
-        "ci": "pending",
-        "staging": "not-run (health-only Preview; migration not applied)",
-        "production": "not-qualified"
-      },
-      "remainingAcceptance": [
-        "Verify account-plan quota permits the configured production Cron without additional charges, then verify the first scheduled run only after an explicitly approved production deployment."
-      ],
-      "coverageNote": "The on-demand and persisted reports remain synthetic-only; deposits are null/unavailable. Production-only Cron is configured in source but has not been deployed or run; the staging Preview has no Cron and remote migration application is pending.",
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
     },
     {
@@ -3910,7 +3897,7 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.72",
+  "version": "0.2.71",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-02",
@@ -3974,8 +3961,8 @@
     "staging": "Not run at this historical Phase 8 local checkpoint; current staging status is recorded in the current handoff."
   },
   "statusSummary": {
-    "complete": 90,
-    "inProgress": 8,
+    "complete": 91,
+    "inProgress": 7,
     "notStarted": 0
   },
   "activeTaskClaims": [
@@ -4087,11 +4074,11 @@
     "exactHeadEngineeringRun": 46778241920,
     "exactHeadFrozenSpecRun": 46778241833,
     "postMergeStagingRun": 46779508896,
-    "taskRegistryVersion": "0.2.72",
+    "taskRegistryVersion": "0.2.71",
     "taskCounts": {
       "total": 98,
-      "complete": 90,
-      "inProgress": 8,
+      "complete": 91,
+      "inProgress": 7,
       "notStarted": 0
     },
     "activePullRequest": null,
