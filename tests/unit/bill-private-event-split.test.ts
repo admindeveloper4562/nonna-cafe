@@ -58,6 +58,9 @@ function fixture(discountSatang = 0) {
       issued_at TEXT,snapshot_json TEXT,snapshot_sha256 TEXT,issued_by TEXT,request_id TEXT,created_at TEXT);
     CREATE TABLE bill_portions(id TEXT PRIMARY KEY,portion_set_id TEXT,position INTEGER,amount_satang INTEGER,label TEXT,private_event_id TEXT);
     CREATE TABLE bill_portion_lines(id TEXT PRIMARY KEY,portion_id TEXT,source_order_item_id TEXT,quantity INTEGER,amount_satang INTEGER);
+    CREATE UNIQUE INDEX bill_payment_private_event_deposit ON bill_payments(private_event_deposit_id)
+      WHERE private_event_deposit_id IS NOT NULL;
+    CREATE UNIQUE INDEX bill_payment_single_allocation ON bill_payment_allocations(payment_id);
   `);
   const now = new Date().toISOString();
   const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -128,6 +131,7 @@ describe("private event bill partition", () => {
     ]);
     expect(sqlite.prepare("SELECT session_id AS sessionId, status FROM bills WHERE id='bill-1'").get())
       .toEqual({ sessionId: "session-1", status: "outstanding" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bills WHERE session_id='session-1'").get()).toEqual({ count: 1 });
     expect(sqlite.prepare("SELECT action,details_json AS details FROM audit_events WHERE entity_id='bill-1'").get())
       .toMatchObject({ action: "billing.bill.split", details: expect.stringContaining(eventId) });
   });
@@ -217,7 +221,29 @@ describe("private event bill partition", () => {
       FROM bill_payment_allocations allocation JOIN bill_payments payment ON payment.id=allocation.payment_id
       JOIN bill_portions portion ON portion.id=allocation.portion_id WHERE payment.id=?`).get(payment.paymentId))
       .toEqual({ status: "verified", amountSatang: 1200, privateEventId: eventId, depositId: deposit.id });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_allocations WHERE payment_id=?").get(payment.paymentId))
+      .toEqual({ count: 1 });
     expect(sqlite.prepare(`SELECT snapshot_json FROM bill_payment_receipts WHERE payment_id=?`).get(payment.paymentId))
       .toMatchObject({ snapshot_json: expect.stringContaining("Synthetic event dish") });
+
+    const verifyReplay = await worker.request(`http://localhost/api/v1/staff/payments/${payment.paymentId}/verify`, {
+      method: "POST",
+      headers: { Origin: "http://localhost", Cookie: "nonna_session=event-split-session-token",
+        "X-CSRF-Token": "csrf-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 1, portionId: eventPortion.id, amountSatang: 1200,
+        tipSatang: 0, receivedAmountSatang: 1300 }),
+    }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
+    expect(verifyReplay.status, await verifyReplay.clone().text()).toBe(200);
+    expect(await verifyReplay.json()).toMatchObject({ paymentId: payment.paymentId, status: "verified", created: false });
+
+    const appliedReplay = await apply();
+    expect(appliedReplay.status, await appliedReplay.clone().text()).toBe(200);
+    expect(await appliedReplay.json()).toMatchObject({ paymentId: payment.paymentId, status: "verified", created: false });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payments WHERE private_event_deposit_id=?").get(deposit.id))
+      .toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_allocations WHERE payment_id=?").get(payment.paymentId))
+      .toEqual({ count: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM bill_payment_receipts WHERE payment_id=?").get(payment.paymentId))
+      .toEqual({ count: 1 });
   });
 });
