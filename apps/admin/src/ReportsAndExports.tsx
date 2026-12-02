@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { AdminReport } from "../../../packages/contracts/src";
 import { adminReportUrl, getAdminReport, getPreparedWeeklySettlementReport } from "../../../src/client/admin-reports-api";
 import { PublicApiError } from "../../../src/client/public-api";
@@ -21,8 +21,6 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
   const [loading, setLoading] = useState(false);
   const canReadFinancials = session.capabilities.includes("metrics:read");
   const canAggregateFeedback = session.capabilities.includes("feedback:aggregate");
-
-  useEffect(() => { setReportFrom(from); setReportTo(to); }, [from, to]);
 
   async function generate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setLoading(true); setError("");
