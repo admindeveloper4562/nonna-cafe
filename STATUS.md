@@ -10,7 +10,7 @@ Engineering target: 0.19.0 — Engineering Completion and Owner Configuration Re
 ## Integrated checkpoint
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch: develop at 988a1405a1e3720b9ca173f35fe95aaba3a3486a. PRs #1–#42 are merged. Draft PR #43 is published at 835ea97b043c3996e0c1fd6ac4d77855229470ac; its current head has not had full qualification. PR #44 head b73f0e94de3e6c6ec6c6edcc018edca183d64502 passed engineering run 46792622495 and frozen-spec run 46792622489, but integration is held for a >200-line receipt completeness guard.
+- Canonical branch: develop at 988a1405a1e3720b9ca173f35fe95aaba3a3486a. PRs #1–#42 are merged. Draft PR #43 is published at 425f457b2c77067652224b6d0da0974e290f828b; its current head has not had full qualification. PR #44 head b73f0e94de3e6c6ec6c6edcc018edca183d64502 passed engineering run 46792622495 and frozen-spec run 46792622489, but integration is held for a >200-line receipt completeness guard.
 - PR #40 added source-backed preparation, delivery and cleaning readiness. It added no migration.
 - Post-merge staging run 46779508896 passed exact provenance and deployed the existing health-only Preview. No migrations were pending. The Preview returned HTTP 200 at /healthz and HTTP 404 at /, /admin/, /staff/, /api/v1/auth and /api/v1/admin. Production is untouched.
 - Existing Preview: https://staging-nonna.admin-developer4562.workers.dev

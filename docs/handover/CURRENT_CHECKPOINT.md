@@ -7,7 +7,7 @@ Updated: 2026-12-02
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
 - Canonical `develop`: `988a1405a1e3720b9ca173f35fe95aaba3a3486a` (PRs #1–#42 merged).
-- Draft integration PR #43: `835ea97b043c3996e0c1fd6ac4d77855229470ac`, based on current develop; full checks have not run on this exact head.
+- Draft integration PR #43: `425f457b2c77067652224b6d0da0974e290f828b`, based on current develop; full checks have not run on this exact head.
 - Draft PR #44 receipt documents: `b73f0e94de3e6c6ec6c6edcc018edca183d64502`; exact engineering run `46792622495` and frozen-spec run `46792622489` passed. Review found receipt line truncation above 200 lines; fix the invariant before integration.
 - Working branch `codex/dec02-final-engineering-package` is published and clean at the stated PR #43 head. No force push or production deploy.
 
