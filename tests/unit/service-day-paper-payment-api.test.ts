@@ -326,7 +326,7 @@ describe("incorrect payment verification correction", () => {
     const submitted = await worker.request("http://localhost/api/v1/staff/billing/paper-existing-bill/payments", {
       method: "POST", headers: { Origin: "http://localhost", Cookie: `nonna_session=${managerToken}`, "X-CSRF-Token": csrfManager,
         "Content-Type": "application/json", "Idempotency-Key": "payment-replacement-submit-01" },
-      body: JSON.stringify({ method: "bank_transfer", claimedAmountSatang: 18500, transactionReference: "BANK-REPLACEMENT-001" }),
+      body: JSON.stringify({ method: "cash", claimedAmountSatang: 18500, transactionReference: null }),
     }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db } as never);
     expect(submitted.status).toBe(201);
     const { paymentId } = await submitted.json() as { paymentId: string };

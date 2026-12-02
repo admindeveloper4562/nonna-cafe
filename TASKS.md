@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.74
+Document version: 0.2.75
 
 Application version: 0.1.0 (unreleased)
 
@@ -10,11 +10,11 @@ The machine-readable source is `docs/implementation/tasks.json`; historical qual
 
 ## Current inventory
 
-Registry 0.2.74: 101 tasks — 91 complete, 10 in progress, 0 not started (90.1%). “Complete” means the task's registered engineering criteria are implemented, verified and integrated. It does not close the 251 external audit entries, establish production readiness or authorize release.
+Registry 0.2.75: 101 tasks — 91 complete, 10 in progress, 0 not started (90.1%). “Complete” means the task's registered engineering criteria are implemented, verified and integrated. It does not close the 251 external audit entries, establish production readiness or authorize release.
 
 In progress: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-003, PRIV-005, RMSQA-001, AUTH-EMAIL-001 and RESEND-001.
 
-`develop` is `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; PRs #1–#45 are merged, including PR #43. PRs #46–#48 are still drafts. Their source histories are preserved in draft PR #49 on `feature/dec02-integrated-qualification` for one exact combined qualification; it is not yet qualified or merged.
+`develop` is `ae06a5fb81652dfa2c83514acb1cd782a386b2a1`; PRs #1–#45 are merged, including PR #43. PRs #46–#48 remain open drafts. Their source histories are preserved in ready-for-review PR #49 on `feature/dec02-integrated-qualification`; the source PRs are not represented as merged. Initial exact engineering run `46920080217` identified two failing test fixtures (221/223 passing); fixes are on the latest candidate head and require fresh exact qualification. Frozen-spec run `46920080101` passed.
 
 ## Current verification
 

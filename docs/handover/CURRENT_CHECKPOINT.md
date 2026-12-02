@@ -1,7 +1,7 @@
 # Current project checkpoint
 
-Document version: 0.2.74
-Updated: 2026-12-02 23:05 ICT
+Document version: 0.2.75
+Updated: 2026-12-02 23:03 ICT
 
 ## Repository
 
@@ -13,9 +13,9 @@ Updated: 2026-12-02 23:05 ICT
 
 ## Active work
 
-- Consolidated PR #49: https://github.com/admindeveloper4562/nonna-cafe/pull/49, draft on `feature/dec02-integrated-qualification`. Published source checkpoint `a9130effe58fa69a313fb3f2366f4d3bd7ca2be7` is based on `ae06a5f` and preserves merge ancestry from #46–#48. The source PRs remain open drafts and are not described as merged. The route inventory and this checkpoint are published on the PR branch. Use PR #49 metadata for the latest exact head and required-check state.
+- Consolidated PR #49: https://github.com/admindeveloper4562/nonna-cafe/pull/49, ready for review on `feature/dec02-integrated-qualification`. It is based on `ae06a5f` and preserves merge ancestry from #46–#48. The source PRs remain open drafts and are not described as merged. Exact head: use live PR metadata. Frozen-spec run `46920080101` passed. Initial exact engineering run `46920080217` failed two unit cases (221 passed, 2 failed): replacement settlement used bank transfer despite the local cash-only default, and the isolated recovery fixture omitted the payment-reversal table now read by the route. Both fixture assumptions are corrected on the latest candidate source; exact requalification is pending.
 - Current follow-ups fix guest cancellation audit attribution under a staff-cancellation race, render published `/visit` structured settings, and allow authorized actual-table QR export while retaining synthetic warnings and local-only synthetic exports.
-- New focused browser regressions are written. This workspace has no `node_modules`; they have not run locally. Exact combined qualification is pending. The 43 focused tests previously reported for PR #46 are branch-level evidence, not qualification of this combined tree.
+- New focused browser regressions are written. This workspace has no `node_modules`; they have not run locally. The initial exact run passed the privacy/settings browser group; other browser groups were still running at this checkpoint. The 43 focused tests previously reported for PR #46 are branch-level evidence, not qualification of this combined tree.
 - The 251-entry / 17-category `FULL_GAP_AUDIT.md` is an ID-level crosswalk. It does not mean 251 gaps have been independently reconciled or closed.
 
 ## Configuration and release state
@@ -31,4 +31,4 @@ Publisher confirmation for CLOUD-001; actual business/menu/employee/bank/tax val
 
 ## Next action
 
-Finish the final focused review and mark PR #49 ready only after exact-head contents are coherent; use the protected remote engineering/frozen-spec checks. Merge only after required checks pass; then verify integrated-tree provenance and the guarded staging boundary. The next dependency-ready task after this candidate is the remaining row-level reconciliation in `FULL_GAP_AUDIT.md` against the exact integrated evidence.
+Finish exact remote engineering qualification on PR #49's latest head. Merge only after required checks pass; then verify integrated-tree provenance and the guarded staging boundary. The next dependency-ready task after this candidate is the remaining row-level reconciliation in `FULL_GAP_AUDIT.md` against the exact integrated evidence.

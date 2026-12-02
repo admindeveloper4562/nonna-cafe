@@ -1,7 +1,11 @@
 # Verification evidence
 
-Document version: 0.2.73
+Document version: 0.2.75
 Updated: 2026-12-02
+
+## 2026-12-02 — PR #49 first exact candidate run
+
+- Frozen-spec run `46920080101` passed. Engineering run `46920080217` reported 221 passing and 2 failing unit tests across 58 files; audit, specification, manifest, media, lint and TypeScript steps passed. The failed cases were fixture assumptions: one tried bank transfer under the existing cash-only local default, and one hand-built recovery schema omitted `bill_payment_reversals`, which current recovery reads exclude. These fixture-only corrections are published on PR #49's latest head and need fresh exact qualification. The privacy/settings browser group passed; other browser jobs were still running at this evidence snapshot. The initial tested head is not qualified. No application behavior or CI assertion was weakened.
 
 ## 2026-12-02 — v0.19 candidate checkpoint
 
