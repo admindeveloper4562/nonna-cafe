@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 test("public routes and a protected administration session work in this browser engine", async ({ page }) => {
+  // Model an approved published revision so this cross-engine smoke can exercise the public form.
+  await page.route("**/api/v1/public/pages/privacy*", (route) => route.fulfill({ json: {
+    slug: "privacy", locale: "en", revision: 1, title: "Test privacy notice", description: "Synthetic browser fixture",
+    blocks: [{ type: "paragraph", text: "Test-only published notice." }], synthetic: false,
+  } }));
   await page.goto("/");
   const securityHeaders = await page.evaluate(async () => {
     const response = await fetch("/healthz");
