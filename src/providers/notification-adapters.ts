@@ -39,7 +39,7 @@ export function createResendAdapter(config: AdapterConfig & { apiKey?: string })
       }
       const { idempotencyKey, ...payload } = message;
       const response = await send(fetcher, "https://api.resend.com/emails", config.apiKey!,
-        { from: resendSender, ...payload }, { "Idempotency-Key": idempotencyKey });
+        { ...payload, from: resendSender }, { "Idempotency-Key": idempotencyKey });
       const result = await response.json().catch(() => null) as { id?: unknown } | null;
       return { accepted: true, ...(typeof result?.id === "string" ? { providerRequestId: result.id } : {}) };
     },
