@@ -296,11 +296,12 @@ menuAdminApi.post("/protected/menu/items", async (context) => {
     if (await db.prepare("SELECT 1 FROM menu_items WHERE slug = ? LIMIT 1").bind(input.slug).first()) return conflict(context, "A menu item already uses this address.");
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    await db.batch([
+    const results = await db.batch([
       db.prepare(`INSERT INTO menu_items
         (id, slug, category_id, price_satang, currency, available, sold_out, image_id, sort_order, revision, is_synthetic, created_at, updated_at)
-        VALUES (?, ?, ?, ?, 'THB', ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM menu_items WHERE category_id = ? AND is_synthetic = 0), 0, 0, ?, ?)`)
-        .bind(id, input.slug, input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, input.categoryId, now, now),
+        SELECT ?, ?, ?, ?, 'THB', ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM menu_items WHERE category_id = ? AND is_synthetic = 0), 0, 0, ?, ?
+        WHERE EXISTS (${activeActualCategory})`)
+        .bind(id, input.slug, input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, input.categoryId, now, now, input.categoryId),
       db.prepare(`INSERT INTO menu_item_revisions
         (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, option_choices_json, state, author_id, created_at)
         SELECT ?, 1, ?, ?, 'THB', ?, ?, ?, ?, ?, 'draft', ?, ? WHERE EXISTS (
@@ -312,9 +313,11 @@ menuAdminApi.post("/protected/menu/items", async (context) => {
         SELECT ?, 1, ?, ?, ?, ?, 'draft' WHERE EXISTS (SELECT 1 FROM menu_items WHERE id = ? AND is_synthetic = 0 AND revision = 0)`)
         .bind(id, translation.locale, translation.name, translation.description, translation.allergenNote, id)),
       db.prepare("UPDATE menu_items SET revision = 1 WHERE id = ? AND is_synthetic = 0 AND revision = 0").bind(id),
-      audit(db, actor, "menu.item.created", "menu_item", id, context.get("requestId"), now, 1),
+      auditAfterChange(db, actor, "menu.item.created", "menu_item", id, context.get("requestId"), now, 1, id, 1),
     ]);
-    if (!(await confirmed(db, "menu_items", id, 1, context.get("requestId"), "menu.item.created"))) return conflict(context, "The menu item could not be created.");
+    if (results[0]?.meta.changes !== 1 || !(await confirmed(db, "menu_items", id, 1, context.get("requestId"), "menu.item.created"))) {
+      return conflict(context, "The category changed or the menu item could not be created.");
+    }
     context.header("Cache-Control", "private, no-store");
     return context.json({ id, revision: 1, state: "draft" }, 201);
   } catch { return unavailable(context); }
@@ -336,11 +339,12 @@ menuAdminApi.patch("/protected/menu/items/:id", async (context) => {
   if (!(await validCategory(db, input.categoryId))) return apiFailure(context, "INVALID_REQUEST", "Choose an active actual menu category.", 422);
   if (!(await validImage(db, input.imageId))) return apiFailure(context, "INVALID_REQUEST", "Choose an approved public image or leave the image unset.", 422);
   try {
-    await db.batch([
+    const results = await db.batch([
       db.prepare(`UPDATE menu_items SET category_id = ?, price_satang = ?, currency = 'THB', available = ?, sold_out = ?,
           image_id = ?, revision = ?, updated_at = ?
-        WHERE id = ? AND is_synthetic = 0 AND revision = ? AND archived_at IS NULL`)
-        .bind(input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, revision, now, id, expectedRevision),
+        WHERE id = ? AND is_synthetic = 0 AND revision = ? AND archived_at IS NULL
+          AND EXISTS (${activeActualCategory})`)
+        .bind(input.categoryId, priceSatang, Number(input.available), Number(input.soldOut), input.imageId, revision, now, id, expectedRevision, input.categoryId),
       db.prepare(`INSERT INTO menu_item_revisions
         (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, option_choices_json, state, author_id, created_at)
         SELECT ?, ?, ?, ?, 'THB', ?, ?, ?, ?, ?, 'draft', ?, ? WHERE EXISTS (
@@ -353,7 +357,9 @@ menuAdminApi.patch("/protected/menu/items/:id", async (context) => {
         .bind(id, revision, translation.locale, translation.name, translation.description, translation.allergenNote, id, revision)),
       audit(db, actor, "menu.item.draft.updated", "menu_item", id, context.get("requestId"), now, revision, id, revision),
     ]);
-    if (!(await confirmed(db, "menu_items", id, revision, context.get("requestId"), "menu.item.draft.updated"))) return conflict(context, "The menu item changed. Reload it before editing.");
+    if (results[0]?.meta.changes !== 1 || !(await confirmed(db, "menu_items", id, revision, context.get("requestId"), "menu.item.draft.updated"))) {
+      return conflict(context, "The menu item or category changed. Reload before editing.");
+    }
     return context.json({ id, revision, state: "draft" });
   } catch { return conflict(context, "The menu item changed or could not be saved."); }
 });
@@ -507,9 +513,11 @@ async function readInput(context: RequestContext) {
   return result.value;
 }
 
+const activeActualCategory = `SELECT 1 FROM menu_categories WHERE id = ? AND is_synthetic = 0
+  AND active = 1 AND state = 'published' AND published_revision IS NOT NULL AND archived_at IS NULL`;
+
 async function validCategory(db: D1Database, id: string) {
-  return Boolean(await db.prepare(`SELECT 1 FROM menu_categories WHERE id = ? AND is_synthetic = 0
-    AND active = 1 AND state = 'published' AND published_revision IS NOT NULL AND archived_at IS NULL LIMIT 1`).bind(id).first());
+  return Boolean(await db.prepare(activeActualCategory).bind(id).first());
 }
 
 async function validImage(db: D1Database, id: string | null) {
