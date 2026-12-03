@@ -449,20 +449,31 @@ menuAdminApi.post("/protected/menu/items/:id/rollback", async (context) => {
   const now = new Date().toISOString();
   const db = context.env.DB!;
   try {
-    await db.batch([
+    const results = await db.batch([
       db.prepare(`INSERT INTO menu_item_revisions
         (item_id, revision, category_id, price_satang, currency, available, sold_out, image_id, preparation_station, option_choices_json,
           state, author_id, created_at, approved_at, published_at)
         SELECT source.item_id, ?, source.category_id, source.price_satang, source.currency, source.available, source.sold_out,
           source.image_id, source.preparation_station, source.option_choices_json, 'published', ?, ?, ?, ?
         FROM menu_item_revisions source JOIN menu_items item ON item.id = source.item_id AND item.is_synthetic = 0
-        WHERE source.item_id = ? AND source.revision = ? AND source.state = 'published' AND item.revision = ? AND item.archived_at IS NULL`)
+        WHERE source.item_id = ? AND source.revision = ? AND source.state = 'published' AND item.revision = ? AND item.archived_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM menu_categories category
+            JOIN menu_category_revisions published ON published.category_id = category.id
+              AND published.revision = category.published_revision AND published.state = 'published' AND published.active = 1
+            WHERE category.id = source.category_id AND category.is_synthetic = 0
+              AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+          )`)
         .bind(revision, actor.user.id, now, now, now, id, targetRevision, expectedRevision),
       db.prepare(`INSERT INTO menu_translations (item_id, revision, locale, name, description, allergen_note, state)
         SELECT source.item_id, ?, source.locale, source.name, source.description, source.allergen_note, 'published'
         FROM menu_translations source JOIN menu_items item ON item.id = source.item_id AND item.is_synthetic = 0
-        WHERE source.item_id = ? AND source.revision = ? AND source.state = 'published' AND item.revision = ?`)
-        .bind(revision, id, targetRevision, expectedRevision),
+        WHERE source.item_id = ? AND source.revision = ? AND source.state = 'published' AND item.revision = ?
+          AND EXISTS (
+            SELECT 1 FROM menu_item_revisions restored
+            WHERE restored.item_id = item.id AND restored.revision = ? AND restored.state = 'published'
+          )`)
+        .bind(revision, id, targetRevision, expectedRevision, revision),
       db.prepare(`UPDATE menu_items SET
           category_id = (SELECT category_id FROM menu_item_revisions WHERE item_id = ? AND revision = ? AND state = 'published'),
           price_satang = (SELECT price_satang FROM menu_item_revisions WHERE item_id = ? AND revision = ? AND state = 'published'),
@@ -474,9 +485,12 @@ menuAdminApi.post("/protected/menu/items/:id/rollback", async (context) => {
         WHERE id = ? AND is_synthetic = 0 AND revision = ? AND EXISTS (
           SELECT 1 FROM menu_item_revisions WHERE item_id = ? AND revision = ? AND state = 'published')`)
         .bind(id, revision, id, revision, id, revision, id, revision, id, revision, revision, revision, now, id, expectedRevision, id, revision),
-      audit(db, actor, "menu.item.rollback", "menu_item", id, context.get("requestId"), now, revision, id, revision),
+      auditAfterChange(db, actor, "menu.item.rollback", "menu_item", id, context.get("requestId"), now, revision, id, revision),
     ]);
-    if (!(await hasAudit(db, "menu_item", id, context.get("requestId"), "menu.item.rollback"))) return conflict(context, "The selected revision is unavailable or the item changed.");
+    if (results[0]?.meta.changes !== 1 || results[2]?.meta.changes !== 1
+      || !(await hasAudit(db, "menu_item", id, context.get("requestId"), "menu.item.rollback"))) {
+      return conflict(context, "The selected revision is unavailable, its category is no longer published, or the item changed.");
+    }
     return context.json({ id, revision, state: "published", restoredRevision: targetRevision });
   } catch { return conflict(context, "The selected revision is unavailable or the item changed."); }
 });
