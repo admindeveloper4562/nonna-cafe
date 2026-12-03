@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { AdminReportQuerySchema, AdminReportSchema } from "../../packages/contracts/src";
+import { digest } from "../../src/modules/auth";
 import { prepareWeeklySettlementSnapshot, weeklySettlementCron } from "../../src/modules/weekly-settlement-snapshots";
 import worker from "../../src/worker";
 
@@ -273,17 +274,17 @@ describe("bounded administration reports", () => {
       expect(report.rows[0]).toMatchObject({ recordDays: 1, settledRevenueSatang: 10000,
         cashReceivedSatang: 15000, cashChangeSatang: 2000, refundSatang: 1000, discountSatang: 500,
         depositHeldSatang: 3000, cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
-      expect(queries.some((sql) => sql.includes("FROM service_days WHERE is_synthetic = 1"))).toBe(true);
-      expect(queries.some((sql) => sql.includes("attribution.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("FROM service_days WHERE is_synthetic = ?"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("attribution.is_synthetic = ?") && sql.includes("bill.is_synthetic = ?"))).toBe(true);
       expect(queries.some((sql) => sql.includes("FROM service_day_attributions attribution")
         && sql.includes("NOT EXISTS (SELECT 1 FROM bill_payment_reversals"))).toBe(true);
-      expect(queries.some((sql) => sql.includes("deposit.is_synthetic = 1") && sql.includes("day.is_synthetic = 1"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("deposit.is_synthetic = ?") && sql.includes("day.is_synthetic = ?"))).toBe(true);
       expect(queries.some((sql) => sql.includes("service_day_refund_attributions")
-        && sql.includes("day.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
-      expect(queries.some((sql) => sql.includes("bill_adjustments") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
-      expect(queries.some((sql) => sql.includes("order_change_history") && sql.includes("source.is_synthetic = 1"))).toBe(true);
+        && sql.includes("day.is_synthetic = ?") && sql.includes("bill.is_synthetic = ?"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("bill_adjustments") && sql.includes("bill.is_synthetic = ?"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("order_change_history") && sql.includes("source.is_synthetic = ?"))).toBe(true);
       expect(queries.some((sql) => sql.includes("service_day_recoveries")
-        && sql.includes("day.is_synthetic = 1") && sql.includes("bill.is_synthetic = 1"))).toBe(true);
+        && sql.includes("day.is_synthetic = ?") && sql.includes("bill.is_synthetic = ?"))).toBe(true);
 
       const prepared = await prepareWeeklySettlementSnapshot(DB, {
         scheduledTime: Date.parse("2026-11-29T17:15:00.000Z"), cron: weeklySettlementCron,
@@ -293,21 +294,82 @@ describe("bounded administration reports", () => {
       expect(prepared.report.rows[0]).toMatchObject({ recordDays: 1, settledRevenueSatang: 10000,
         cashReceivedSatang: 15000, refundSatang: 1000, discountSatang: 500, depositHeldSatang: 3000,
         cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
+
+      const beforeActualQueries = queries.length;
+      const actualResponse = await worker.request(
+        "http://localhost/api/v1/admin/reports?from=2026-11-26&to=2026-11-27&type=settlement&basis=actual",
+        { headers: { cookie: `nonna_session=${token}` } },
+        { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB } as unknown as Env,
+      );
+      expect(actualResponse.status).toBe(200);
+      const actualReport = AdminReportSchema.parse(await actualResponse.json());
+      expect(actualReport.basis).toBe("actual");
+      expect(actualReport.rows).toHaveLength(1);
+      expect(actualReport.rows[0]).toMatchObject({ basis: "actual", recordDays: 1, settledRevenueSatang: 90000,
+        cashReceivedSatang: 180000, refundSatang: 7000, discountSatang: 9000, depositHeldSatang: 80000,
+        cancelledOrders: 1, replacedOrders: 1, recoveredPayments: 1 });
+      expect(queries.slice(beforeActualQueries).filter((sql) => sql.includes("is_synthetic = ?"))).toHaveLength(7);
     } finally {
       sqlite.close();
     }
   });
 
-  it("restricts weekly settlement reports to financial roles and does not claim synthetic ledger as actual", async () => {
+  it("restricts settlement reports to financial roles and uses separate basis filters", async () => {
     const denied = await request("marketing", "from=2026-11-26&to=2026-11-27&type=settlement&basis=synthetic");
     expect(denied.response.status).toBe(403);
     expect(denied.queries).toHaveLength(0);
-    const actual = await request("manager", "from=2026-11-26&to=2026-11-27&type=settlement&basis=actual", {
-      serviceDays: [{ day: "2026-11-26" }],
-    });
+    const deniedActual = await request("marketing", "from=2026-11-26&to=2026-11-27&type=settlement&basis=actual");
+    expect(deniedActual.response.status).toBe(403);
+    expect(deniedActual.queries).toHaveLength(0);
+    const actual = await request("manager", "from=2026-11-26&to=2026-11-27&type=settlement&basis=actual");
     const report = AdminReportSchema.parse(await actual.response.json());
+    expect(actual.response.status).toBe(200);
     expect(report.rows).toEqual([]);
-    expect(actual.queries).toHaveLength(0);
+    expect(report.basis).toBe("actual");
+    expect(actual.queries.some((sql) => sql.includes("FROM service_days WHERE is_synthetic = ?"))).toBe(true);
+    expect(actual.queries.every((sql) => !sql.includes("is_synthetic = 1"))).toBe(true);
+  });
+
+  it("keeps staging actual settlement reports absent by default and denies non-financial protected roles", async () => {
+    const skippedSql: string[] = [];
+    const disabledDb = { prepare(sql: string) { skippedSql.push(sql); return { bind() { return this; }, async first() { return null; },
+      async all() { return { results: [] }; }, async run() { return { meta: { changes: 0 } }; } }; } } as unknown as D1Database;
+    const disabledEnv = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB: disabledDb } as unknown as Env;
+    const disabled = await worker.request("https://staging.example/api/v1/admin/reports?from=2026-11-26&to=2026-11-26&type=settlement&basis=actual", {}, disabledEnv);
+    expect(disabled.status).toBe(404);
+    expect(skippedSql).toHaveLength(0);
+
+    const email = "marketing@example.test";
+    const protectedQueries: string[] = [];
+    let protectedRole = "marketing";
+    let protectedCapabilities = [{ capability: "analytics:read" }];
+    const protectedDb = { prepare(sql: string) {
+      protectedQueries.push(sql);
+      return { bind() { return this; },
+        async first() {
+          return sql.includes("FROM sessions s") ? { sessionId: "session", csrfToken: "csrf", id: "marketing-user", email,
+            displayName: "Report user", role: protectedRole, authMethod: protectedRole === "manager" ? "employee_pin" : "email_password",
+            verifiedEmailHash: await digest(email) } : null;
+        },
+        async all() { return { results: sql.includes("FROM role_permissions") ? protectedCapabilities : [] }; },
+        async run() { return { meta: { changes: 1 } }; },
+      };
+    } } as unknown as D1Database;
+    const protectedEnv = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+      PROTECTED_ACTUAL_REPORTING_ENABLED: "true", DB: protectedDb } as unknown as Env;
+    const denied = await worker.request("https://staging.example/api/v1/admin/reports?from=2026-11-26&to=2026-11-26&type=settlement&basis=actual",
+      { headers: { cookie: "nonna_session=protected-token" } }, protectedEnv);
+    expect(denied.status).toBe(403);
+    expect(protectedQueries.some((sql) => sql.includes("FROM service_day_attributions"))).toBe(false);
+
+    protectedRole = "manager";
+    protectedCapabilities = [{ capability: "analytics:read" }, { capability: "metrics:read" }];
+    protectedQueries.length = 0;
+    const allowed = await worker.request("https://staging.example/api/v1/admin/reports?from=2026-11-26&to=2026-11-26&type=settlement&basis=actual",
+      { headers: { cookie: "nonna_session=protected-token" } }, protectedEnv);
+    expect(allowed.status).toBe(200);
+    expect(AdminReportSchema.parse(await allowed.json()).basis).toBe("actual");
+    expect(protectedQueries.filter((sql) => sql.includes("is_synthetic = ?"))).toHaveLength(7);
   });
 
   it("supports CSV only after authorization and escapes formula-leading campaign names", async () => {
