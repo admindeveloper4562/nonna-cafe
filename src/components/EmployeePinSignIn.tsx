@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from "react";
 import type { AdminSession } from "../../packages/contracts/src";
-import { createEmployeePinSession, setupEmployeePin } from "../client/admin-api";
+import { createEmployeePinSession, createProtectedEmployeePinSession, setupEmployeePin } from "../client/admin-api";
 import { PublicApiError } from "../client/public-api";
 import "./employee-pin.css";
 
 type Mode = "sign_in" | "setup";
 
-export function EmployeePinSignIn({ onAuthenticated }: { onAuthenticated: (session: AdminSession) => void }) {
+export function EmployeePinSignIn({ onAuthenticated, protectedIdentity = false }: {
+  onAuthenticated: (session: AdminSession) => void;
+  protectedIdentity?: boolean;
+}) {
   const [mode, setMode] = useState<Mode>("sign_in");
   const [employeeId, setEmployeeId] = useState("");
   const [pin, setPin] = useState("");
@@ -21,7 +24,9 @@ export function EmployeePinSignIn({ onAuthenticated }: { onAuthenticated: (sessi
     setError("");
     try {
       const session = mode === "sign_in"
-        ? await createEmployeePinSession(employeeId.trim().toUpperCase(), pin)
+        ? await (protectedIdentity
+          ? createProtectedEmployeePinSession(employeeId.trim().toUpperCase(), pin)
+          : createEmployeePinSession(employeeId.trim().toUpperCase(), pin))
         : await setupEmployeePin({
           employeeId: employeeId.trim().toUpperCase(),
           initialPin,
@@ -41,13 +46,15 @@ export function EmployeePinSignIn({ onAuthenticated }: { onAuthenticated: (sessi
 
   return <section className="employee-pin-card" aria-labelledby="employee-pin-title">
     <div className="employee-pin-card__heading">
-      <div><p className="employee-pin-card__eyebrow">LOCAL · SYNTHETIC EMPLOYEE ACCESS</p><h2 id="employee-pin-title">เข้าสู่ระบบพนักงาน</h2></div>
-      <div className="employee-pin-card__tabs" aria-label="วิธีเข้าสู่ระบบ">
+      <div><p className="employee-pin-card__eyebrow">{protectedIdentity ? "PROTECTED EMPLOYEE ACCESS" : "LOCAL · SYNTHETIC EMPLOYEE ACCESS"}</p><h2 id="employee-pin-title">เข้าสู่ระบบพนักงาน</h2></div>
+      {!protectedIdentity && <div className="employee-pin-card__tabs" aria-label="วิธีเข้าสู่ระบบ">
         <button type="button" aria-pressed={mode === "sign_in"} onClick={() => { setMode("sign_in"); setPin(""); setInitialPin(""); setConfirmation(""); setError(""); }}>เข้าสู่ระบบ</button>
         <button type="button" aria-pressed={mode === "setup"} onClick={() => { setMode("setup"); setPin(""); setInitialPin(""); setConfirmation(""); setError(""); }}>ตั้ง PIN ครั้งแรก</button>
-      </div>
+      </div>}
     </div>
-    <p className="employee-pin-card__note">ใช้ได้เฉพาะบัญชีสังเคราะห์ในเครื่องพัฒนา พนักงานลงทะเบียนเองไม่ได้</p>
+    <p className="employee-pin-card__note">{protectedIdentity
+      ? "ใช้รหัสพนักงานและ PIN ที่ผู้จัดการตั้งค่าไว้ บัญชีที่ยังไม่เปิดใช้งานหรือถูกระงับจะเข้าสู่ระบบไม่ได้"
+      : "ใช้ได้เฉพาะบัญชีสังเคราะห์ในเครื่องพัฒนา พนักงานลงทะเบียนเองไม่ได้"}</p>
     <form className="employee-pin-form" onSubmit={(event) => void submit(event)}>
       <label>รหัสพนักงาน
         <input value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} autoComplete="username" maxLength={12} required />

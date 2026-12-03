@@ -20,6 +20,10 @@ const emailSchema = z.string().trim().email().max(254).transform((email) => emai
 const passwordSchema = z.string().min(12).max(128);
 const passwordSetupSchema = z.object({ password: passwordSchema, passwordConfirmation: passwordSchema }).strict();
 const emailRequestSchema = z.object({ email: emailSchema }).strict();
+const ownerBootstrapRequestSchema = z.object({}).strict();
+const ownerBootstrapCompletionSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/), password: passwordSchema, passwordConfirmation: passwordSchema,
+}).strict();
 const passwordLoginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) }).strict();
 const passwordRecoverySchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), password: passwordSchema, passwordConfirmation: passwordSchema }).strict();
 const tokenSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
@@ -31,6 +35,7 @@ type AuthEmailBindings = Env & {
   AUTH_EMAIL_SINK?: AuthEmailSink;
   AUTH_EMAIL_FETCHER?: typeof fetch;
   AUTH_EMAIL_LIVE_ENABLED?: string;
+  PROTECTED_OWNER_EMAIL?: string;
   RESEND_DELIVERY_ENABLED?: string;
   RESEND_API_KEY?: string;
   RESEND_REPLY_TO?: string;
@@ -127,8 +132,78 @@ credentialAuthApi.post("/protected/email/verification/request", async (context) 
   return accepted(context);
 });
 
+credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => {
+  if (!await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
+  const input = await readInput(context, ownerBootstrapRequestSchema);
+  if (input instanceof Response) return input;
+  const configured = emailSchema.safeParse((context.env as AuthEmailBindings).PROTECTED_OWNER_EMAIL);
+  if (!configured.success) return accepted(context);
+
+  const db = context.env.DB;
+  const email = configured.data;
+  const emailHash = await digest(email);
+  let user = await db.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic, credential.verified_email_hash AS verifiedEmailHash,
+      credential.email_verified_at AS emailVerifiedAt
+    FROM protected_owner_bootstrap bootstrap JOIN users user ON user.id = bootstrap.user_id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id
+    WHERE bootstrap.singleton_id = 1 AND bootstrap.email_hash = ? AND bootstrap.completed_at IS NULL
+      AND lower(user.email) = ? AND user.role = 'owner' AND user.status = 'active' AND user.is_synthetic = 0
+      AND credential.password_hash IS NULL LIMIT 1`)
+    .bind(emailHash, email).first<AuthUser>();
+
+  if (!user) {
+    const userId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    try {
+      const result = await db.batch([
+        db.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject,
+            created_at, updated_at, is_synthetic)
+          SELECT ?, ?, 'Owner', 'owner', 'active', 'development', NULL, ?, ?, 0
+          WHERE NOT EXISTS (SELECT 1 FROM protected_owner_bootstrap WHERE singleton_id = 1)
+            AND NOT EXISTS (SELECT 1 FROM protected_auth_identities identity JOIN users existing ON existing.id = identity.user_id
+              WHERE existing.role = 'owner' AND identity.auth_method = 'email_password'
+                AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM users existing WHERE lower(existing.email) = ?)`)
+          .bind(userId, email, now, now, email),
+        db.prepare(`INSERT INTO account_auth_credentials (user_id, updated_at)
+          SELECT ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'owner' AND is_synthetic = 0
+            AND status = 'active' AND auth_provider = 'development')`)
+          .bind(userId, now, userId),
+        db.prepare(`INSERT INTO protected_owner_bootstrap (singleton_id, user_id, email_hash, requested_at)
+          SELECT 1, ?, ?, ? WHERE EXISTS (SELECT 1 FROM account_auth_credentials WHERE user_id = ?
+            AND password_hash IS NULL AND email_verified_at IS NULL)`)
+          .bind(userId, emailHash, now, userId),
+        auditStatement(context, null, "auth.owner.bootstrap.requested", userId,
+          { emailHash }, now, "SELECT 1 FROM protected_owner_bootstrap WHERE singleton_id = 1 AND user_id = ?", [userId]),
+      ]);
+      if (result[0]?.meta.changes === 1 && result[1]?.meta.changes === 1 && result[2]?.meta.changes === 1) {
+        user = { id: userId, email, role: "owner", revision: 1, isSynthetic: 0 };
+      }
+    } catch {
+      // Keep the first-owner endpoint generic when another request wins the singleton claim.
+    }
+    if (!user) {
+      user = await db.prepare(`SELECT user.id, user.email, user.role, user.revision,
+          user.is_synthetic AS isSynthetic, credential.verified_email_hash AS verifiedEmailHash,
+          credential.email_verified_at AS emailVerifiedAt
+        FROM protected_owner_bootstrap bootstrap JOIN users user ON user.id = bootstrap.user_id
+        JOIN account_auth_credentials credential ON credential.user_id = user.id
+        WHERE bootstrap.singleton_id = 1 AND bootstrap.email_hash = ? AND bootstrap.completed_at IS NULL
+          AND lower(user.email) = ? AND user.role = 'owner' AND user.status = 'active' AND user.is_synthetic = 0
+          AND credential.password_hash IS NULL LIMIT 1`)
+        .bind(emailHash, email).first<AuthUser>();
+    }
+  }
+
+  if (user) await issueToken(context, user, "account_email_verification");
+  return accepted(context);
+});
+
 credentialAuthApi.post("/dev/email/verification/complete", (context) => completeEmailVerification(context, true));
 credentialAuthApi.post("/protected/email/verification/complete", (context) => completeEmailVerification(context, false));
+credentialAuthApi.post("/protected/owner/bootstrap/complete", completeOwnerBootstrap);
 
 async function completeEmailVerification(context: RequestContext, syntheticOnly: boolean) {
   if (syntheticOnly ? !await localPost(context) : !await protectedPost(context)) return notFound(context);
@@ -139,6 +214,9 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
   const token = await loadToken(context, input.token, "account_email_verification", isSynthetic)
     ?? (syntheticOnly ? await loadToken(context, input.token, "manager_email_verification", 1) : null);
   if (!token || !await tokenIsCurrent(token, false)) return expired(context);
+  if (!syntheticOnly && await context.env.DB.prepare(`SELECT 1 AS pending FROM protected_owner_bootstrap
+      WHERE user_id = ? AND email_hash = ? AND completed_at IS NULL`)
+    .bind(token.userId, token.emailHash).first<{ pending: number }>()) return expired(context);
   const now = new Date().toISOString();
   const statements = [
     context.env.DB!.prepare(`UPDATE account_auth_credentials SET verified_email_hash = ?, email_verified_at = ?,
@@ -172,6 +250,84 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
   }
   context.header("Cache-Control", "no-store");
   return context.json({ verified: true });
+}
+
+async function completeOwnerBootstrap(context: RequestContext) {
+  if (!await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
+  const input = await readInput(context, ownerBootstrapCompletionSchema);
+  if (input instanceof Response) return input;
+  if (input.password !== input.passwordConfirmation) {
+    return apiFailure(context, "INVALID_REQUEST", "Password confirmation must match.", 422);
+  }
+  const token = await loadToken(context, input.token, "account_email_verification", 0);
+  if (!token || token.role !== "owner" || !await tokenIsCurrent(token)) return expired(context);
+  const claim = await context.env.DB.prepare(`SELECT email_hash AS emailHash FROM protected_owner_bootstrap
+    WHERE singleton_id = 1 AND user_id = ? AND email_hash = ? AND completed_at IS NULL`)
+    .bind(token.userId, token.emailHash).first<{ emailHash: string }>();
+  if (!claim) return expired(context);
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const saltHex = toHex(salt);
+  const passwordHash = await deriveSecretHash(input.password, salt, passwordIterations);
+  const now = new Date().toISOString();
+  const db = context.env.DB;
+  let result;
+  try {
+    result = await db.batch([
+      db.prepare(`UPDATE account_auth_credentials SET password_salt = ?, password_hash = ?, password_iterations = ?,
+          verified_email_hash = ?, email_verified_at = ?, failed_attempts = 0, locked_until = NULL,
+          revision = revision + 1, updated_at = ?
+        WHERE user_id = ? AND password_hash IS NULL AND password_salt IS NULL AND email_verified_at IS NULL
+          AND verified_email_hash IS NULL AND EXISTS (
+            SELECT 1 FROM auth_email_tokens token JOIN protected_owner_bootstrap bootstrap
+              ON bootstrap.user_id = token.user_id AND bootstrap.email_hash = token.email_hash
+            WHERE token.id = ? AND token.user_id = ? AND token.is_synthetic = 0
+              AND token.purpose = 'account_email_verification' AND token.consumed_at IS NULL
+              AND token.revoked_at IS NULL AND token.delivery_status IN ('delivered', 'provider_accepted')
+              AND token.expires_at > ? AND bootstrap.completed_at IS NULL)`)
+        .bind(saltHex, passwordHash, passwordIterations, token.emailHash, now, now, token.userId, token.id, token.userId, now),
+      db.prepare(`UPDATE auth_email_tokens SET consumed_at = ? WHERE id = ? AND user_id = ?
+          AND purpose = 'account_email_verification' AND is_synthetic = 0 AND consumed_at IS NULL
+          AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
+          AND EXISTS (SELECT 1 FROM account_auth_credentials credential WHERE credential.user_id = ?
+            AND credential.password_hash = ? AND credential.email_verified_at = ? AND credential.verified_email_hash = ?)`)
+        .bind(now, token.id, token.userId, now, token.userId, passwordHash, now, token.emailHash),
+      db.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, created_at, activated_at)
+        SELECT ?, 'email_password', ?, ? WHERE EXISTS (
+          SELECT 1 FROM protected_owner_bootstrap bootstrap JOIN auth_email_tokens token ON token.user_id = bootstrap.user_id
+          JOIN account_auth_credentials credential ON credential.user_id = bootstrap.user_id
+          WHERE bootstrap.singleton_id = 1 AND bootstrap.user_id = ? AND bootstrap.email_hash = ?
+            AND bootstrap.completed_at IS NULL AND token.id = ? AND token.consumed_at = ?
+            AND credential.password_hash = ? AND credential.email_verified_at = ?
+            AND credential.verified_email_hash = ?
+            AND NOT EXISTS (SELECT 1 FROM protected_auth_identities existing
+              JOIN users owner ON owner.id = existing.user_id
+              WHERE owner.role = 'owner' AND existing.auth_method = 'email_password'
+                AND existing.is_synthetic = 0 AND existing.activated_at IS NOT NULL
+                AND existing.user_id <> bootstrap.user_id))`)
+        .bind(token.userId, now, now, token.userId, token.emailHash, token.id, now, passwordHash, now, token.emailHash),
+      db.prepare(`UPDATE protected_owner_bootstrap SET completed_at = ? WHERE singleton_id = 1
+          AND user_id = ? AND email_hash = ? AND completed_at IS NULL
+          AND EXISTS (SELECT 1 FROM protected_auth_identities identity WHERE identity.user_id = ?
+            AND identity.auth_method = 'email_password' AND identity.is_synthetic = 0 AND identity.activated_at = ?)
+          AND EXISTS (SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?)`)
+        .bind(now, token.userId, token.emailHash, token.userId, now, token.id, now),
+      db.prepare(`UPDATE auth_email_tokens SET revoked_at = ? WHERE user_id = ? AND id <> ?
+          AND consumed_at IS NULL AND revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM protected_owner_bootstrap WHERE user_id = ? AND completed_at = ?)`)
+        .bind(now, token.userId, token.id, token.userId, now),
+      auditStatement(context, token.userId, "auth.owner.bootstrap.completed", token.userId,
+        { authMethod: "email_password" }, now,
+        "SELECT 1 FROM protected_owner_bootstrap WHERE user_id = ? AND completed_at = ?", [token.userId, now]),
+    ]);
+  } catch {
+    return expired(context);
+  }
+  if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1
+    || result[2]?.meta.changes !== 1 || result[3]?.meta.changes !== 1) return expired(context);
+  context.header("Cache-Control", "no-store");
+  return context.json({ verified: true, passwordCreated: true });
 }
 
 credentialAuthApi.post("/dev/password/session", (context) => passwordSession(context, false));

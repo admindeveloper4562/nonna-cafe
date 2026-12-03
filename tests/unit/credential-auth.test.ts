@@ -95,6 +95,7 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false, 
       VALUES('protected-owner',?,?,200000,?)`).run(salt, passwordHash, now);
   }
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0080_protected_auth_email_verification.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0081_protected_owner_bootstrap.sql"), "utf8"));
   sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
     pin_iterations,created_at,updated_at) VALUES('employee-manager',?,'${now}','${"a".repeat(32)}','${"b".repeat(64)}',200000,?,?)`)
     .run(new Date(Date.now() + 86_400_000).toISOString(), now, now);
@@ -292,6 +293,78 @@ it("verifies a protected owner email once before granting a non-synthetic passwo
   expect(login.headers.get("set-cookie")).toContain("Secure");
   expect(sqlite.prepare(`SELECT auth_method AS method FROM sessions
     WHERE user_id='protected-owner' AND auth_method='email_password'`).get()).toMatchObject({ method: "email_password" });
+});
+
+it("creates the single allowlisted owner only after email possession and password setup", async () => {
+  const email = "first-owner@nonna.test";
+  const { sqlite, messages, request } = setup({
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: email,
+  });
+
+  expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toMatchObject({ to: [email], idempotencyKey: expect.stringMatching(/^auth-account_email_verification:/) });
+  const pending = sqlite.prepare(`SELECT user.id, user.is_synthetic AS isSynthetic, credential.password_hash AS passwordHash
+    FROM protected_owner_bootstrap bootstrap JOIN users user ON user.id = bootstrap.user_id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id WHERE bootstrap.singleton_id = 1`).get() as {
+      id: string; isSynthetic: number; passwordHash: string | null;
+    };
+  expect(pending).toMatchObject({ isSynthetic: 0, passwordHash: null });
+
+  const token = rawToken(messages[0]!);
+  expect((await request("/protected/email/verification/complete", { token })).status).toBe(410);
+  expect(sqlite.prepare("SELECT consumed_at AS consumed FROM auth_email_tokens").get()).toMatchObject({ consumed: null });
+  expect((await request("/protected/owner/bootstrap/complete", {
+    token, password: "first-owner-password", passwordConfirmation: "first-owner-password",
+  })).status).toBe(200);
+  expect(sqlite.prepare(`SELECT bootstrap.completed_at AS completed, credential.email_verified_at AS verified,
+      credential.password_hash AS passwordHash
+    FROM protected_owner_bootstrap bootstrap JOIN account_auth_credentials credential ON credential.user_id = bootstrap.user_id
+    WHERE bootstrap.singleton_id = 1`).get()).toMatchObject({
+      completed: expect.any(String), verified: expect.any(String), passwordHash: expect.any(String),
+    });
+  expect(sqlite.prepare(`SELECT identity.auth_method AS method, identity.is_synthetic AS isSynthetic
+    FROM protected_auth_identities identity JOIN protected_owner_bootstrap bootstrap ON bootstrap.user_id = identity.user_id
+    WHERE bootstrap.singleton_id = 1`).get()).toEqual({ method: "email_password", isSynthetic: 0 });
+  expect((await request("/protected/owner/bootstrap/complete", {
+    token, password: "first-owner-password", passwordConfirmation: "first-owner-password",
+  })).status).toBe(410);
+  expect((await request("/protected/password/session", { email, password: "first-owner-password" })).status).toBe(201);
+});
+
+it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and staging-only", async () => {
+  const { sqlite, messages, request } = setup({
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
+  });
+  expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect(messages).toHaveLength(1);
+  expect(sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 1 });
+
+  const token = rawToken(messages[0]!);
+  expect((await request("/protected/owner/bootstrap/complete", {
+    token, password: "first-owner-password", passwordConfirmation: "first-owner-password",
+  })).status).toBe(200);
+  expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect(messages).toHaveLength(1);
+  expect(sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 1 });
+
+  const noAllowlist = setup({ APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true" });
+  expect((await noAllowlist.request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect(noAllowlist.messages).toHaveLength(0);
+  expect(noAllowlist.sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 0 });
+
+  const fixedAllowlist = setup({
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
+  });
+  expect((await fixedAllowlist.request("/protected/owner/bootstrap/request", { email: "attacker@nonna.test" })).status).toBe(422);
+  expect(fixedAllowlist.messages).toHaveLength(0);
+  expect(fixedAllowlist.sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 0 });
+
+  const local = await worker.request("http://localhost/api/v1/auth/protected/owner/bootstrap/request", {
+    method: "POST", headers: { Origin: "http://localhost", "Content-Type": "application/json" }, body: "{}",
+  }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test" } as never);
+  expect(local.status).toBe(404);
 });
 
 it("preserves existing token delivery state and the role-scope insert guard in migration 0072", () => {

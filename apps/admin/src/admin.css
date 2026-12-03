@@ -240,6 +240,14 @@
 .admin-signin__accounts small { color: #788071; font-size: .68rem; }
 .admin-signin__accounts svg { transform: rotate(180deg); }
 .admin-signin__foot { display: flex; align-items: center; gap: .45rem; margin-top: 1.5rem; padding-top: .9rem; border-top: 1px solid rgb(38 59 42 / 10%); color: #7c806d; font-size: .67rem; }
+.protected-signin__tabs { display: flex; gap: .5rem; margin-block: 1rem; }
+.protected-signin__tabs button { min-height: 2.8rem; padding: .5rem .75rem; border: 1px solid rgb(38 59 42 / 18%); color: #263b2a; background: #fffdf8; font: inherit; cursor: pointer; }
+.protected-signin__tabs button[aria-pressed="true"] { border-color: #263b2a; color: #fffdf8; background: #263b2a; }
+.protected-signin__form { display: grid; gap: .75rem; }
+.protected-signin__form label { display: grid; gap: .3rem; color: #374435; font-size: .8rem; }
+.protected-signin__form input { width: 100%; min-height: 3rem; border: 1px solid rgb(38 59 42 / 24%); padding: .6rem .7rem; color: #263b2a; background: #fffdf8; font: inherit; }
+.protected-signin__form input:focus-visible, .protected-signin__tabs button:focus-visible { outline: 3px solid #d8ac66; outline-offset: 2px; }
+.protected-signin__form button { width: 100%; min-height: 3rem; }
 
 @media (max-width: 1050px) {
   .admin-layout { grid-template-columns: 14.5rem minmax(0, 1fr); }
