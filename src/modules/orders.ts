@@ -12,12 +12,14 @@ import {
   type MenuOptionChoice,
   type GuestOrderInput,
 } from "../../packages/contracts/src";
+import { z } from "zod";
 import { activeGuestSession } from "./guest-ordering";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const guestOrdersApi = new Hono<RequestEnvironment>();
 const idempotencyKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const protectedStaffOrderReceiptSchema = GuestOrderReceiptSchema.extend({ synthetic: z.literal(false) });
 
 guestOrdersApi.post("/public/orders", async (context) => {
   context.header("Cache-Control", "no-store");
@@ -82,6 +84,57 @@ guestOrdersApi.post("/staff/dining-sessions/:sessionId/orders", async (context) 
   });
 });
 
+guestOrdersApi.post("/protected/staff/dining-sessions/:sessionId/orders", async (context) => {
+  context.header("Cache-Control", "no-store");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  const enabled = String((context.env as Env & { PROTECTED_STAFF_ORDERING_ENABLED?: string }).PROTECTED_STAFF_ORDERING_ENABLED) === "true";
+  const actor = await getProtectedActor(context, enabled, "dining:write", true);
+  if (actor instanceof Response) return actor;
+  const db = context.env.DB;
+  if (!db) return apiFailure(context, "SERVICE_UNAVAILABLE", "Staff ordering is unavailable.", 503);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager" && actor.user.role !== "staff") {
+    return apiFailure(context, "FORBIDDEN", "This account cannot enter orders for a table.", 403);
+  }
+  if (actor.user.role === "staff") {
+    const receptionist = await db.prepare(`SELECT 1 AS allowed FROM users user
+      JOIN employee_records employee ON employee.user_id = user.id AND employee.is_synthetic = 0
+      WHERE user.id = ? AND user.role = 'staff' AND user.status = 'active' AND user.is_synthetic = 0
+        AND employee.classification = 'R' AND employee.employment_status = 'active' LIMIT 1`)
+      .bind(actor.user.id).first<{ allowed: number }>();
+    if (!receptionist) return apiFailure(context, "FORBIDDEN", "Only an active receptionist can enter table orders.", 403);
+  }
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the order as JSON.", 415);
+  }
+  const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
+  if (!idempotencyKeyPattern.test(idempotencyKey)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
+  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The order is too large.", 413);
+  if (body.kind !== "valid") return apiFailure(context, "INVALID_REQUEST", "The order is not valid JSON.", 400);
+  const parsed = GuestOrderInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the order details and try again.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "order", [issue.message]])));
+
+  const sessionId = context.req.param("sessionId");
+  const activeSession = await db.prepare(`SELECT 1 AS active FROM dining_sessions session
+    WHERE session.id = ? AND session.status = 'active' AND session.is_synthetic = 0
+      AND EXISTS (SELECT 1 FROM table_allocations allocation
+        JOIN dining_tables table_row ON table_row.id = allocation.table_id AND table_row.is_synthetic = 0
+        JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+        WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
+          AND allocation.operation_id = session.last_operation_id AND allocation.is_synthetic = 0
+          AND table_row.operational_status = 'occupied')
+      AND NOT EXISTS (SELECT 1 FROM table_allocations allocation JOIN dining_tables table_row ON table_row.id = allocation.table_id
+        WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
+          AND allocation.operation_id = session.last_operation_id AND allocation.is_synthetic = 0
+          AND table_row.operational_status <> 'occupied')`)
+    .bind(sessionId).first<{ active: number }>();
+  if (!activeSession) return apiFailure(context, "NOT_FOUND", "The occupied table session is no longer available.", 404);
+  return submitInternalOrder(context, sessionId, parsed.data, idempotencyKey, {
+    entrySource: "staff", enteredBy: actor.user.id,
+  }, "protected_actual");
+});
+
 export type InternalOrderOrigin =
   | { entrySource: "staff"; enteredBy: string }
   | { entrySource: "event_preorder"; enteredBy: string; privateEventId: string;
@@ -89,6 +142,7 @@ export type InternalOrderOrigin =
       expectedPreorderStatus: "pending_conversion" | "requires_review";
       expectedMenuRevisions: Array<{ itemId: string; revision: number }>;
       acceptCurrentMenu: boolean };
+export type InternalOrderExecutionScope = "synthetic" | "protected_actual";
 type OrderOrigin =
   | { entrySource: "guest"; guestDeviceSessionId: string; enteredBy: null }
   | (InternalOrderOrigin & { guestDeviceSessionId: null });
@@ -103,8 +157,12 @@ export function submitInternalOrder(
   input: InternalOrderInput,
   idempotencyKey: string,
   origin: InternalOrderOrigin,
+  executionScope: InternalOrderExecutionScope = "synthetic",
 ) {
-  return submitOrder(context, sessionId, input, idempotencyKey, { ...origin, guestDeviceSessionId: null });
+  if (executionScope === "protected_actual" && origin.entrySource !== "staff") {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  return submitOrder(context, sessionId, input, idempotencyKey, { ...origin, guestDeviceSessionId: null }, executionScope);
 }
 
 async function submitOrder(
@@ -113,9 +171,14 @@ async function submitOrder(
   input: InternalOrderInput,
   idempotencyKey: string,
   origin: OrderOrigin,
+  executionScope: InternalOrderExecutionScope = "synthetic",
 ) {
   const db = context.env.DB;
   if (!db) return apiFailure(context, "SERVICE_UNAVAILABLE", "Local ordering is unavailable.", 503);
+  if (executionScope === "protected_actual" && origin.entrySource !== "staff") {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  const synthetic = executionScope === "synthetic";
   const orderLocale = origin.entrySource === "event_preorder" ? input.items[0]?.locale ?? input.locale : input.locale;
   const lineLocales = new Map(input.items.map((line) => [line.itemId, line.locale ?? orderLocale]));
   const parsedInput = GuestOrderInputSchema.safeParse({
@@ -131,15 +194,17 @@ async function submitOrder(
   };
   const requestHash = await digest(origin.entrySource === "guest"
     ? JSON.stringify(parsedInput.data) : JSON.stringify({ entrySource: origin.entrySource,
+      ...(executionScope === "protected_actual" ? { executionScope } : {}),
       ...(origin.entrySource === "event_preorder" ? { privateEventId: origin.privateEventId,
         expectedPreorderRevision: origin.expectedPreorderRevision,
         expectedPreorderStatus: origin.expectedPreorderStatus, expectedMenuRevisions: origin.expectedMenuRevisions } : {}),
       input: orderInput }));
   const previous = await db.prepare(`SELECT id, request_hash AS requestHash, total_satang AS totalSatang,
-      (SELECT count(*) FROM order_items item WHERE item.order_id = orders.id) AS lineCount
-    FROM orders WHERE session_id = ? AND idempotency_key = ? LIMIT 1`)
-    .bind(sessionId, idempotencyKey).first<OrderRow>();
-  if (previous) return replay(context, previous, requestHash);
+      (SELECT count(*) FROM order_items item WHERE item.order_id = orders.id
+        AND item.is_synthetic = orders.is_synthetic) AS lineCount
+    FROM orders WHERE session_id = ? AND idempotency_key = ? AND is_synthetic = ? LIMIT 1`)
+    .bind(sessionId, idempotencyKey, Number(synthetic)).first<OrderRow>();
+  if (previous) return replay(context, previous, requestHash, synthetic);
 
   const ids = orderInput.items.map(({ itemId }) => itemId);
   const itemLocalePairs = orderInput.items.map(() => "(item.id = ? AND translation.locale = ?)").join(" OR ");
@@ -152,17 +217,18 @@ async function submitOrder(
         AND revision.revision = item.published_revision AND revision.state = 'published'
       JOIN menu_translations translation ON translation.item_id = item.id
         AND translation.revision = revision.revision AND translation.state = 'published'
-      JOIN menu_categories category ON category.id = revision.category_id AND category.is_synthetic = 1
+      JOIN menu_categories category ON category.id = revision.category_id AND category.is_synthetic = ?
         AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
-      WHERE (${itemLocalePairs}) AND item.is_synthetic = 1 AND item.archived_at IS NULL
+      WHERE (${itemLocalePairs}) AND item.is_synthetic = ? AND item.archived_at IS NULL
         AND item.published_revision = revision.revision AND revision.available = 1 AND revision.sold_out = 0
         AND revision.preparation_station IN ('food', 'beverage')
         AND NOT EXISTS (SELECT 1 FROM preparation_station_controls control
-          WHERE control.station = revision.preparation_station AND control.is_synthetic = 1 AND control.is_paused = 1)
+          WHERE control.station = revision.preparation_station AND control.is_synthetic = ? AND control.is_paused = 1)
         AND NOT EXISTS (SELECT 1 FROM preparation_item_availability availability
           WHERE availability.menu_item_id = item.id AND availability.station = revision.preparation_station
-            AND availability.is_synthetic = 1 AND availability.is_sold_out = 1)`)
-      .bind(...orderInput.items.flatMap((line) => [line.itemId, line.locale ?? orderLocale])).all<MenuRowRecord>();
+            AND availability.is_synthetic = ? AND availability.is_sold_out = 1)`)
+      .bind(Number(synthetic), ...orderInput.items.flatMap((line) => [line.itemId, line.locale ?? orderLocale]),
+        Number(synthetic), Number(synthetic), Number(synthetic)).all<MenuRowRecord>();
     const rows = decodeMenuRows(menu.results);
     if (rows.size !== ids.length) return apiFailure(context, "INVALID_REQUEST", "One or more items are unavailable for ordering.", 422);
     const pricedLines = priceOrderItems(orderInput.items, rows);
@@ -178,7 +244,8 @@ async function submitOrder(
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    const receipt = GuestOrderReceiptSchema.parse({ id, status: "submitted", lineCount: ids.length, totalSatang, currency: "THB", synthetic: true });
+    const receiptInput = { id, status: "submitted" as const, lineCount: ids.length, totalSatang, currency: "THB" as const, synthetic };
+    const receipt = synthetic ? GuestOrderReceiptSchema.parse(receiptInput) : protectedStaffOrderReceiptSchema.parse(receiptInput);
     const auditAction = origin.entrySource === "guest" ? "guest.order.submitted"
       : origin.entrySource === "staff" ? "staff.order.submitted" : "event_preorder.order.submitted";
     const eventColumns = origin.entrySource === "event_preorder" ? ", private_event_id" : "";
@@ -188,18 +255,19 @@ async function submitOrder(
       db.prepare(`INSERT INTO orders
         (id, session_id, guest_device_session_id, entry_source, entered_by${eventColumns}, idempotency_key, request_hash,
          status, revision, total_satang, currency, locale, is_synthetic, created_at)
-        VALUES (?, ?, ?, ?, ?${eventValues}, ?, ?, 'building', 0, ?, 'THB', ?, 1, ?)`)
+        VALUES (?, ?, ?, ?, ?${eventValues}, ?, ?, 'building', 0, ?, 'THB', ?, ?, ?)`)
         .bind(id, sessionId, origin.guestDeviceSessionId, origin.entrySource, origin.enteredBy,
-          ...eventBindings, idempotencyKey, requestHash, totalSatang, orderLocale, now),
+          ...eventBindings, idempotencyKey, requestHash, totalSatang, orderLocale, Number(synthetic), now),
       ...pricedLines.map(({ input: line, menuItem: item, optionChoices, unitPriceSatang }) => {
         return db.prepare(`INSERT INTO order_items
           (id, order_id, menu_item_id, menu_revision, item_name_snapshot, locale, preparation_station,
            unit_price_satang, quantity, line_total_satang, special_instructions, takeaway, option_snapshot_json, is_synthetic, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .bind(crypto.randomUUID(), id, line.itemId, item.revision, item.name, line.locale ?? orderLocale, item.preparationStation,
-            unitPriceSatang, line.quantity, unitPriceSatang * line.quantity, line.specialInstructions, Number(line.takeaway), JSON.stringify(optionChoices), now);
+            unitPriceSatang, line.quantity, unitPriceSatang * line.quantity, line.specialInstructions, Number(line.takeaway), JSON.stringify(optionChoices), Number(synthetic), now);
       }),
-      db.prepare("UPDATE orders SET status = 'submitted', revision = 1 WHERE id = ? AND status = 'building' AND revision = 0").bind(id),
+      db.prepare("UPDATE orders SET status = 'submitted', revision = 1 WHERE id = ? AND is_synthetic = ? AND status = 'building' AND revision = 0")
+        .bind(id, Number(synthetic)),
       db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
         VALUES (?, ?, ?, 'order', ?, ?, ?, ?)`)
         .bind(crypto.randomUUID(), origin.enteredBy, auditAction, id, context.get("requestId"), now,
@@ -228,10 +296,11 @@ async function submitOrder(
     return context.json(receipt, 201);
   } catch (error) {
     const raced = await db.prepare(`SELECT id, request_hash AS requestHash, total_satang AS totalSatang,
-        (SELECT count(*) FROM order_items item WHERE item.order_id = orders.id) AS lineCount
-      FROM orders WHERE session_id = ? AND idempotency_key = ? LIMIT 1`)
-      .bind(sessionId, idempotencyKey).first<OrderRow>();
-    if (raced) return replay(context, raced, requestHash);
+        (SELECT count(*) FROM order_items item WHERE item.order_id = orders.id
+          AND item.is_synthetic = orders.is_synthetic) AS lineCount
+      FROM orders WHERE session_id = ? AND idempotency_key = ? AND is_synthetic = ? LIMIT 1`)
+      .bind(sessionId, idempotencyKey, Number(synthetic)).first<OrderRow>();
+    if (raced) return replay(context, raced, requestHash, synthetic);
     if (String(error).includes("preparation_station_unavailable")) {
       return apiFailure(context, "INVALID_REQUEST", "One or more items are no longer available for ordering.", 422);
     }
@@ -693,11 +762,11 @@ function localizedOptions(snapshot: string, locale: "th-TH" | "en") {
   }));
 }
 
-function replay(context: Parameters<typeof apiFailure>[0], order: OrderRow, requestHash: string) {
+function replay(context: Parameters<typeof apiFailure>[0], order: OrderRow, requestHash: string, synthetic = true) {
   if (order.requestHash !== requestHash) return apiFailure(context, "CONFLICT", "This retry key was already used for a different order.", 409);
-  return context.json(GuestOrderReceiptSchema.parse({
-    id: order.id, status: "submitted", lineCount: order.lineCount, totalSatang: order.totalSatang, currency: "THB", synthetic: true,
-  }));
+  const receipt = { id: order.id, status: "submitted" as const, lineCount: order.lineCount,
+    totalSatang: order.totalSatang, currency: "THB" as const, synthetic };
+  return context.json(synthetic ? GuestOrderReceiptSchema.parse(receipt) : protectedStaffOrderReceiptSchema.parse(receipt));
 }
 
 async function digest(value: string) {
