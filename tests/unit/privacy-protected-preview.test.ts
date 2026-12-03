@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import worker from "../../src/worker";
 
@@ -19,7 +22,7 @@ function database() {
             const email = role === "owner" ? "owner@example.test" : "manager@example.test";
             return {
               id: `${role}-1`, email, displayName: "Test account", role,
-              sessionId: "session-1", csrfToken: "csrf-token", authMethod: "email_password",
+              sessionId: "session-1", csrfToken: "csrf-token", authMethod: role === "manager" ? "employee_pin" : "email_password",
               verifiedEmailHash: createHash("sha256").update(email).digest("hex"),
             } as T;
           }
@@ -119,4 +122,26 @@ it("requires the privacy capability and a valid CSRF token", async () => {
   role = "owner";
   capabilities = ["*"];
   expect((await preview(env(), "wrong-token")).status).toBe(403);
+});
+
+it("allows a manager with privacy:read to run the preview and grants no privacy write access", async () => {
+  role = "manager";
+  capabilities = ["privacy:read"];
+  expect((await preview(env())).status).toBe(200);
+  expect(capabilities).not.toContain("privacy:write");
+  expect(capabilities).not.toContain("privacy:dispose");
+});
+
+it("migration 0083 grants managers only privacy:read", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("CREATE TABLE role_permissions (role TEXT NOT NULL, capability TEXT NOT NULL, PRIMARY KEY (role, capability));");
+    db.exec("INSERT INTO role_permissions VALUES ('owner', '*'), ('manager', 'settings:read'), ('manager', 'settings:write'), ('marketing', 'content:read');");
+    db.exec(readFileSync(resolve(process.cwd(), "migrations/0083_manager_privacy_read_capability.sql"), "utf8"));
+    const managerPrivacy = db.prepare("SELECT capability FROM role_permissions WHERE role = 'manager' AND capability LIKE 'privacy:%' ORDER BY capability").all()
+      .map((row: unknown) => (row as { capability: string }).capability);
+    expect(managerPrivacy).toEqual(["privacy:read"]);
+    expect(db.prepare("SELECT capability FROM role_permissions WHERE role = 'owner'").all()).toEqual([{ capability: "*" }]);
+    expect(db.prepare("SELECT capability FROM role_permissions WHERE role = 'marketing'").all()).toEqual([{ capability: "content:read" }]);
+  } finally { db.close(); }
 });

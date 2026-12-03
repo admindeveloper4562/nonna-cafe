@@ -13,7 +13,7 @@ import {
   EmployeeRetentionDispositionInputSchema,
   EmployeeRetentionDispositionResultSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, protectedStagingAuthEnabled, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 const ledgerPrefix = "private/privacy-tombstones/v1/";
@@ -49,8 +49,11 @@ type PrivacyRequestRow = {
 export const privacyApi = new Hono<RequestEnvironment>();
 
 privacyApi.post("/admin/privacy/protected/retention-preview", async (context) => {
-  const actor = await protectedPrivacyReader(context, true);
+  const actor = await getProtectedActor(context, true, "privacy:read", true);
   if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "This account cannot access protected privacy tools.", 403);
+  }
   const input = await readInput(context, z.object({}).strict(), 1024);
   if (input instanceof Response) return input;
   try {
@@ -693,20 +696,6 @@ privacyApi.post("/admin/privacy/reconcile-restored", async (context) => {
     return context.json(result);
   } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Restore reconciliation could not be completed safely.", 503); }
 });
-
-async function protectedPrivacyReader(context: RequestContext, mutation = false): Promise<Actor | Response> {
-  if (!protectedStagingAuthEnabled(context)) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
-  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Privacy storage is unavailable.", 503);
-  let actor: Actor | null;
-  try { actor = await getActor(context, { allowProtected: true }); }
-  catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Privacy authorization is temporarily unavailable.", 503); }
-  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to access protected privacy tools.", 401);
-  if ((actor.user.role !== "owner" && actor.user.role !== "manager") || !hasCapability(actor, "privacy:read")) {
-    return apiFailure(context, "FORBIDDEN", "This account cannot access protected privacy tools.", 403);
-  }
-  if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
-  return actor;
-}
 
 async function owner(context: RequestContext, mutation = false): Promise<Actor | Response> {
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Privacy storage is unavailable.", 503);
