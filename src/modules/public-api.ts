@@ -7,6 +7,8 @@ import {
   PublicMenuQuerySchema,
   PublicMenuResponseSchema,
   PublicPageSchema,
+  PublicWebsiteNavigationSchema,
+  WebsiteNavigationSettingsSchema,
   type PublicPage,
 } from "../../packages/contracts/src";
 import { resolveGuestTable } from "./guest-ordering";
@@ -41,6 +43,32 @@ type PageRow = {
 
 export const publicApi = new Hono<PublicApiEnv>();
 publicApi.post("/tables/:locator/resolve", resolveGuestTable);
+
+publicApi.get("/site-navigation", async (context) => {
+  const locale = context.req.query("locale");
+  if (locale !== "th" && locale !== "en") return failure(context, "INVALID_REQUEST", "Choose Thai or English.", 400);
+  if (!context.env.DB) return unavailable(context);
+  try {
+    const synthetic = Number(context.env.APP_ENV === "development");
+    const row = await context.env.DB.prepare(`SELECT revision.revision, revision.value_json AS valueJson,
+        author.is_synthetic AS synthetic
+      FROM settings_revisions revision JOIN users author ON author.id = revision.author_id
+      WHERE revision.setting_key = 'website_navigation' AND revision.state = 'published' AND author.is_synthetic = ?
+      ORDER BY revision.revision DESC LIMIT 1`).bind(synthetic).first<{ revision: number; valueJson: string; synthetic: number }>();
+    if (!row) return failure(context, "NOT_FOUND", "Published site navigation was not found.", 404);
+    const settings = WebsiteNavigationSettingsSchema.parse(JSON.parse(row.valueJson));
+    const links = settings.links;
+    const response = PublicWebsiteNavigationSchema.parse({
+      revision: row.revision,
+      locale,
+      headerLinks: links.filter((link) => link.inHeader).map((link) => ({ path: link.path, label: locale === "th" ? link.labelTh : link.labelEn })),
+      footerLinks: links.filter((link) => link.inFooter).map((link) => ({ path: link.path, label: locale === "th" ? link.labelTh : link.labelEn })),
+      synthetic: row.synthetic === 1,
+    });
+    context.header("Cache-Control", response.synthetic ? "no-store" : publicCache);
+    return context.json(response);
+  } catch { return unavailable(context); }
+});
 
 publicApi.get("/pages/:slug", async (context) => {
   const slug = context.req.param("slug");
