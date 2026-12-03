@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { digest, type Actor } from "../../src/modules/auth";
+import { Hono } from "hono";
+import { digest, getProtectedActor, type Actor, type RequestEnvironment } from "../../src/modules/auth";
 import { deriveSecretHash, toHex } from "../../src/modules/employee-auth";
 import worker from "../../src/worker";
 
@@ -343,4 +344,108 @@ it("keeps protected password sign-in unavailable when disabled or in production"
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
   }
+});
+
+function protectedActorTestApp() {
+  const app = new Hono<RequestEnvironment>();
+  app.use("*", async (context, next) => {
+    context.set("requestId", "protected-actor-test");
+    await next();
+  });
+  app.all("/scope", async (context) => {
+    const featureEnabled = (context.env as unknown as Record<string, unknown>).PROTECTED_TEST_FEATURE_ENABLED === "true";
+    const scope = await getProtectedActor(context, featureEnabled, "reports:read", context.req.method === "POST");
+    if (scope instanceof Response) return scope;
+    return context.json({ executionScope: scope.executionScope, userId: scope.user.id });
+  });
+  return app;
+}
+
+function protectedActorDb(options: { actor?: Record<string, unknown> | null; capabilities?: string[] } = {}) {
+  let queries = 0;
+  const email = "owner@example.invalid";
+  const actor = options.actor === undefined ? {
+    sessionId: "protected-session", csrfToken: "protected-csrf-token", authMethod: "email_password",
+    verifiedEmailHash: undefined, id: "actual-owner", email, displayName: "Owner", role: "owner",
+  } : options.actor;
+  const DB = {
+    prepare: (sql: string) => {
+      queries += 1;
+      return { bind: () => ({
+        first: async () => sql.includes("FROM sessions s") ? actor : null,
+        all: async () => ({ results: sql.includes("role_permissions") ? (options.capabilities ?? ["reports:read"]).map((capability) => ({ capability })) : [] }),
+        run: async () => ({ meta: { changes: 1 } }),
+      }) };
+    },
+  } as unknown as D1Database;
+  return { DB, queries: () => queries, email };
+}
+
+async function protectedActorRequest(options: {
+  appEnv?: string; devAuthEnabled?: string; protectedAuthEnabled?: string; featureEnabled?: string;
+  db?: D1Database; noDb?: boolean; actor?: Record<string, unknown> | null; capabilities?: string[];
+  method?: "GET" | "POST"; csrf?: string; cookie?: boolean;
+}) {
+  const fakeDb = options.db || options.noDb ? null : protectedActorDb({ actor: options.actor, capabilities: options.capabilities });
+  const origin = "https://staging.example.test";
+  const headers = new Headers({ Origin: origin });
+  if (options.cookie !== false) headers.set("Cookie", "nonna_session=protected-test-token");
+  if (options.csrf !== undefined) headers.set("X-CSRF-Token", options.csrf);
+  const env = {
+    APP_ENV: options.appEnv ?? "staging",
+    DEV_AUTH_ENABLED: options.devAuthEnabled ?? "false",
+    PROTECTED_AUTH_ENABLED: options.protectedAuthEnabled ?? "true",
+    PROTECTED_TEST_FEATURE_ENABLED: options.featureEnabled ?? "true",
+    DB: options.noDb ? undefined : options.db ?? fakeDb?.DB,
+  } as unknown as Env;
+  const response = await protectedActorTestApp().request(`${origin}/scope`, { method: options.method ?? "GET", headers }, env);
+  return { response, fakeDb };
+}
+
+it("fails protected actor access closed for non-staging, local-auth, disabled-feature, and missing-D1 environments", async () => {
+  for (const options of [
+    { appEnv: "development" },
+    { appEnv: "production" },
+    { devAuthEnabled: "true" },
+    { protectedAuthEnabled: "false" },
+    { featureEnabled: "false" },
+    { noDb: true },
+  ]) {
+    const requestOptions = { ...options } as Parameters<typeof protectedActorRequest>[0];
+    const { response, fakeDb } = await protectedActorRequest(requestOptions);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
+    expect(fakeDb?.queries() ?? 0).toBe(0);
+  }
+});
+
+it("returns an explicitly protected_actual actor only after protected session and capability checks", async () => {
+  const email = "owner@example.invalid";
+  const actor = {
+    sessionId: "protected-session", csrfToken: "protected-csrf-token", authMethod: "email_password",
+    verifiedEmailHash: await digest(email), id: "actual-owner", email, displayName: "Owner", role: "owner",
+  };
+  const { response } = await protectedActorRequest({ actor });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ executionScope: "protected_actual", userId: "actual-owner" });
+
+  const unauthorized = await protectedActorRequest({ actor: null });
+  expect(unauthorized.response.status).toBe(401);
+  const forbidden = await protectedActorRequest({ actor, capabilities: ["menu:read"] });
+  expect(forbidden.response.status).toBe(403);
+});
+
+it("requires valid same-origin CSRF for protected mutations", async () => {
+  const email = "owner@example.invalid";
+  const actor = {
+    sessionId: "protected-session", csrfToken: "protected-csrf-token", authMethod: "email_password",
+    verifiedEmailHash: await digest(email), id: "actual-owner", email, displayName: "Owner", role: "owner",
+  };
+  const rejected = await protectedActorRequest({ actor, method: "POST", csrf: "wrong-token" });
+  expect(rejected.response.status).toBe(403);
+  expect(await rejected.response.json()).toMatchObject({ code: "CSRF_REJECTED" });
+
+  const accepted = await protectedActorRequest({ actor, method: "POST", csrf: "protected-csrf-token" });
+  expect(accepted.response.status).toBe(200);
+  expect(await accepted.response.json()).toMatchObject({ executionScope: "protected_actual" });
 });

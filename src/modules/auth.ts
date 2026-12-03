@@ -182,6 +182,25 @@ export async function getActor(context: RequestContext, options: { allowProtecte
   return { sessionId, csrfToken, user: { id, email, displayName, role }, capabilities };
 }
 
+export async function getProtectedActor(
+  context: RequestContext,
+  featureEnabled: boolean,
+  capability: string,
+  mutation = false,
+): Promise<(Actor & { executionScope: "protected_actual" }) | Response> {
+  const env = context.env;
+  if (env.APP_ENV !== "staging" || env.DEV_AUTH_ENABLED !== "false"
+    || String(env.PROTECTED_AUTH_ENABLED) !== "true" || featureEnabled !== true || !env.DB) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+
+  const actor = await getActor(context, { allowProtected: true });
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to access this workspace.", 401);
+  if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot perform that action.", 403);
+  if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  return { ...actor, executionScope: "protected_actual" };
+}
+
 export function protectedStagingAuthEnabled(context: RequestContext) {
   const env = context.env;
   return env.APP_ENV === "staging" && env.DEV_AUTH_ENABLED === "false"
