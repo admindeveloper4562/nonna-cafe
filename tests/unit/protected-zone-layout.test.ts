@@ -49,7 +49,8 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
     },
     async batch(statements: Array<{ sql: string; values: unknown[] }>) {
       batches.push(statements);
-      return statements.map(() => ({ meta: { changes: 1 } }));
+      return statements.map((statement) => ({ meta: { changes: statement.sql.includes("UPDATE zones SET prefix")
+        && statement.values[0] !== "DINING" ? 0 : 1 } }));
     },
   } as unknown as D1Database;
   const env = {
@@ -126,6 +127,25 @@ describe("protected actual restaurant layout", () => {
     expect(fixture.batches[0]?.[0].sql).toContain("VALUES (?, ?, ?, ?, ?, 1, 0, 1, ?, ?)");
     expect(fixture.batches[0]?.[1].sql).toContain("zones WHERE id = ? AND is_synthetic = 0 AND revision = ?");
     expect(JSON.parse(String(fixture.batches[0]?.[1].values[7]))).toMatchObject({ executionScope: "protected_actual" });
+  });
+
+  it("keeps the actual zone prefix immutable after tables exist while allowing other edits", async () => {
+    const renamed = await setup();
+    const rejected = await worker.request(`${host}/api/v1/admin/protected/zones/actual-zone`, {
+      method: "PATCH", headers: requestHeaders(true),
+      body: JSON.stringify({ ...zoneBody, prefix: "NEW", expectedRevision: 1, active: true }),
+    }, renamed.env);
+    expect(rejected.status).toBe(409);
+    expect(renamed.batches[0]?.[0].sql).toContain("prefix = ? OR NOT EXISTS");
+    expect(renamed.batches[0]?.[0].sql).toContain("table_row.is_synthetic = 0");
+
+    const edited = await setup();
+    const accepted = await worker.request(`${host}/api/v1/admin/protected/zones/actual-zone`, {
+      method: "PATCH", headers: requestHeaders(true),
+      body: JSON.stringify({ ...zoneBody, nameTh: "ห้องใหม่", expectedRevision: 1, active: true }),
+    }, edited.env);
+    expect(accepted.status).toBe(200);
+    expect(edited.batches[0]?.[0].values[0]).toBe("DINING");
   });
 
   it("keeps table writes in actual provenance with revision and parent-zone guards", async () => {
