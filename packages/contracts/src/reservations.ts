@@ -63,12 +63,30 @@ export const ReservationStaffRecordSchema = ReservationStaffSummarySchema.extend
   specialRequest: z.string().max(500).nullable(),
 });
 
+export const ProtectedReservationStaffSummarySchema = ReservationStaffSummarySchema.extend({ synthetic: z.literal(false) });
+export const ProtectedReservationStaffRecordSchema = ReservationStaffRecordSchema.extend({ synthetic: z.literal(false) });
+export const ProtectedReservationStaffListSchema = z.object({
+  synthetic: z.literal(false),
+  businessDate: localDate,
+  items: z.array(ProtectedReservationStaffSummarySchema),
+});
+
 export const ReservationArrivalOptionsSchema = z.object({
   zoneId: z.string().min(1),
   partySize: z.number().int().positive(),
   tables: z.array(z.object({ id: z.string().min(1), displayId: z.string().min(1), capacity: z.number().int().positive() })).max(500),
   compatiblePairs: z.array(z.object({ firstTableId: z.string().min(1), secondTableId: z.string().min(1) })).max(2000),
   assignedTableIds: z.array(z.string().min(1)).max(10),
+});
+export const ProtectedReservationArrivalOptionsSchema = ReservationArrivalOptionsSchema.extend({ synthetic: z.literal(false) });
+
+export const ProtectedReservationArrivalInputSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  tableIds: z.array(z.string().min(1).max(80)).min(1).max(10),
+}).strict().superRefine((value, context) => {
+  if (new Set(value.tableIds).size !== value.tableIds.length) {
+    context.addIssue({ code: "custom", path: ["tableIds"], message: "Choose each table once." });
+  }
 });
 
 export const ReservationTableAssignmentInputSchema = z.object({
@@ -118,6 +136,7 @@ export const ReservationMutationSchema = z.object({
   diningSessionId: z.string().uuid().optional(),
   tableCount: z.number().int().positive().max(10).optional(),
 });
+export const ProtectedReservationArrivalResultSchema = ReservationMutationSchema.extend({ synthetic: z.literal(false) });
 
 export const ReservationPolicySchema = z.object({
   mode: z.literal("synthetic"),
