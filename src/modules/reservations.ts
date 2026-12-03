@@ -219,8 +219,10 @@ reservationApi.post("/staff/protected/reservations/:id/arrive", async (context) 
     JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
     JOIN zones ON zones.id = allocation.zone_id AND zones.is_synthetic = 0 AND zones.active = 1
     WHERE request.id = ? AND request.status = 'confirmed' AND request.revision = ? AND request.is_synthetic = 0
+      AND EXISTS (SELECT 1 FROM actual_service_days day
+        WHERE day.id = ? AND day.business_date = request.business_date AND day.status = 'open')
     RETURNING id`)
-    .bind(diningSessionId, actor.user.id, now, operationId, id, input.expectedRevision));
+    .bind(diningSessionId, actor.user.id, now, operationId, id, input.expectedRevision, serviceDay.id));
   add(protectedArrivalAudit(db, actor.user.id, context.get("requestId"), "reservation.dining_session_opened",
     "dining_session", diningSessionId, now, { reservationId: id, partySize: current.partySize, tableCount: selection.tables.length }));
   for (const table of selection.tables) {

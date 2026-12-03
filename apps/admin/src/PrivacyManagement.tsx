@@ -1,19 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PrivacyRequestInputSchema, type AdminSession } from "../../../packages/contracts/src";
-import type { PrivacyAdminResponse, PrivacyRequestInput } from "../../../src/client/privacy-api";
+import type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview } from "../../../src/client/privacy-api";
 import {
   activateRetentionPolicy, createRetentionException, createPrivacyHold, createPrivacyRequest, draftRetentionPolicy,
   executePrivacyRequest, getPrivacyManagement, getPrivacyRequest, liftPrivacyHold, reconcileRestoredPrivacyData,
   resolvePrivacyRequest, revokeRetentionException, verifyPrivacyRequest, disposeEmployeePhoto, minimizeFormerEmployeeMetadata,
+  getProtectedPrivacyRetentionPreview,
 } from "../../../src/client/privacy-api";
 import "./privacy.css";
 
-type Props = { session: AdminSession };
+type Props = { session: AdminSession; localDevelopment: boolean };
 type RecordType = "reservation" | "feedback" | "staff";
 type RequestRecordType = PrivacyRequestInput["recordType"];
 type RequestType = "access" | "correction" | "delete" | "anonymize" | "offboard" | "revoke_token";
 
-export function PrivacyManagement({ session }: Props) {
+export function PrivacyManagement({ session, localDevelopment }: Props) {
+  return localDevelopment
+    ? <SyntheticPrivacyManagement session={session} />
+    : <ProtectedPrivacyPreview session={session} />;
+}
+
+function SyntheticPrivacyManagement({ session }: { session: AdminSession }) {
   const [data, setData] = useState<PrivacyAdminResponse | null>(null);
   const [recordType, setRecordType] = useState<RecordType>("reservation");
   const [requestRecordType, setRequestRecordType] = useState<RequestRecordType>("reservation");
@@ -230,4 +237,92 @@ const accessClassLabel: Record<PrivacyAdminResponse["inventory"][number]["access
   feedback_roles: "Role-scoped feedback review",
   employee_owner_manager: "Owner/manager employee access",
   reception_upload_owner_manager_review: "Reception upload; owner/manager review; private storage",
+};
+
+function ProtectedPrivacyPreview({ session }: { session: AdminSession }) {
+  const [data, setData] = useState<ProtectedPrivacyRetentionPreview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void getProtectedPrivacyRetentionPreview(session.csrfToken).then((preview) => {
+      if (!cancelled) setData(preview);
+    }).catch(() => {
+      if (!cancelled) {
+        setData(null);
+        setError("ไม่สามารถอ่าน protected privacy preview ได้ ไม่มีการโหลดข้อมูลสังเคราะห์แทน โปรดตรวจสิทธิ์และสถานะการเปิดใช้ แล้วลองอีกครั้ง");
+      }
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [session.csrfToken]);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    setError("");
+    try { setData(await getProtectedPrivacyRetentionPreview(session.csrfToken)); }
+    catch {
+      setData(null);
+      setError("ไม่สามารถอ่าน protected privacy preview ได้ ไม่มีการโหลดข้อมูลสังเคราะห์แทน โปรดตรวจสิทธิ์และสถานะการเปิดใช้ แล้วลองอีกครั้ง");
+    } finally {
+      setLoading(false);
+      setBusy(false);
+    }
+  }, [session.csrfToken]);
+
+  return <section className="admin-view privacy-view">
+    <header className="admin-page-heading">
+      <p className="admin-kicker">Protected · read-only · preview only</p>
+      <h1>Privacy &amp; Data</h1>
+      <p>ดูผลประมาณการข้อมูลจริงใน staging เท่านั้น หน้านี้ไม่แก้ไขหรือลบข้อมูล และไม่สลับไปใช้ข้อมูลสังเคราะห์เมื่ออ่านไม่สำเร็จ</p>
+    </header>
+    <section className="admin-panel privacy-panel" aria-labelledby="protected-retention-title">
+      <div className="privacy-detail-heading">
+        <div><h2 id="protected-retention-title">Retention eligibility preview</h2>
+          <p>ตรวจจำนวน reservation และ feedback ที่เข้าเกณฑ์ตาม policy ล่าสุด โดยไม่ดำเนินการกับระเบียน</p></div>
+        <button className="admin-secondary-button" type="button" onClick={() => void load()} disabled={loading || busy}>
+          {loading || busy ? "กำลังตรวจสอบ…" : "Refresh preview"}
+        </button>
+      </div>
+      {error && <p className="admin-alert" role="alert">{error}</p>}
+      {loading && <p role="status">กำลังอ่าน protected preview…</p>}
+      {!loading && !data && !error && <p>ไม่มีข้อมูล preview ที่โหลดได้</p>}
+      {data && <>
+        <p className="admin-success" role="status">Staging preview · ตรวจเมื่อ {new Date(data.asOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · ไม่มีการลบข้อมูล</p>
+        <div className="privacy-summary">
+          <article className="admin-panel"><span>ขอบเขต</span><strong>Actual · {data.environment}</strong></article>
+          <article className="admin-panel"><span>การดำเนินการ</span><strong>Preview only</strong></article>
+          <article className="admin-panel"><span>มีการลบหรือไม่</span><strong>{data.deletionPerformed ? "ใช่" : "ไม่มี"}</strong></article>
+        </div>
+        <div className="privacy-policy-list" aria-live="polite">
+          {data.records.map((record) => <article key={record.recordType}>
+            <strong>{record.recordType === "reservation" ? "Reservations" : "Customer feedback"}</strong>
+            <span>Policy: {retentionPolicyStatus[record.policyStatus]}</span>
+            <span>Revision: {record.policyRevision ?? "not configured"}</span>
+            <span>Retention: {record.retentionDays === null ? "not configured" : `${record.retentionDays} days`}</span>
+            <span>Eligible records: {record.eligibleCount}</span>
+          </article>)}
+        </div>
+        <section aria-labelledby="protected-retention-exclusions">
+          <h3 id="protected-retention-exclusions">Excluded from this preview</h3>
+          <ul>
+            <li>Payment evidence: owner-manual disposition review after 360 days; this screen never deletes evidence.</li>
+            <li>Financial records: excluded until the legal retention policy is approved.</li>
+            <li>Employee records: excluded pending actual employment lifecycle acceptance.</li>
+          </ul>
+        </section>
+      </>}
+    </section>
+    <p className="admin-alert" role="note">การอนุมัติด้านกฎหมาย การเปิดใช้นโยบายจริง และ production retention ยังคงรอการยืนยันจาก owner แยกต่างหาก</p>
+  </section>;
+}
+
+const retentionPolicyStatus: Record<ProtectedPrivacyRetentionPreview["records"][number]["policyStatus"], string> = {
+  missing: "ยังไม่มีนโยบาย",
+  draft: "Draft · ยังไม่เปิดใช้",
+  active: "Active ในขอบเขตนี้",
+  retired: "Retired",
 };
