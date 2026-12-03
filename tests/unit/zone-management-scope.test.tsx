@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options {"url":"https://staging-nonna.admin.workers.dev"}
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminSession } from "../../packages/contracts/src";
@@ -66,5 +67,21 @@ describe("zone management scope", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "เพิ่มโซน" })).toBeNull();
     expect(screen.queryByRole("button", { name: "เพิ่มโซนตัวอย่าง" })).toBeNull();
+  });
+
+  it("keeps actual QR export pending on the staging workers.dev origin", async () => {
+    api.getZoneLayoutForCurrentSession.mockResolvedValue({ scope: "protected_actual", layout: {
+      zones: [{ id: "zone-1", prefix: "A", nameTh: "โซน", nameEn: "Zone", capacity: 8, active: true, revision: 1,
+        synthetic: false, tables: [{ id: "table-1", zoneId: "zone-1", tableNumber: 1, displayId: "A-1", capacity: 4,
+          layoutX: 50, layoutY: 50, qrLocator: "b".repeat(48), status: "available", revision: 1, synthetic: false }] }],
+      compatibility: [],
+    } });
+    render(<ZoneManagement session={owner} />);
+
+    expect(window.location.hostname).toBe("staging-nonna.admin.workers.dev");
+    expect(await screen.findByText(/QR export pending/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "แสดง QR A-1" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "QR สั่งอาหารสำหรับโต๊ะ A-1" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "ดาวน์โหลด PNG" })).toBeNull();
   });
 });
