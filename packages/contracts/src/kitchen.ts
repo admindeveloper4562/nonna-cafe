@@ -18,7 +18,7 @@ export const KitchenQueueSchema = z.object({
     preparationStartedAt: z.string().datetime().nullable(),
     delayReportedAt: z.string().datetime().nullable(),
   })),
-  synthetic: z.literal(true),
+  synthetic: z.boolean(),
 });
 
 export const KitchenTransitionInputSchema = z.object({
@@ -46,7 +46,7 @@ export const KitchenStationOperationsSchema = z.object({
     soldOut: z.boolean(),
     revision: z.number().int().nonnegative(),
   }).strict()),
-  synthetic: z.literal(true),
+  synthetic: z.boolean(),
 }).strict();
 
 export const KitchenStationPauseInputSchema = z.object({
@@ -90,7 +90,7 @@ export const KitchenIssueRecordSchema = z.object({
 
 export const KitchenIssueInboxSchema = z.object({
   issues: z.array(KitchenIssueRecordSchema).max(100),
-  synthetic: z.literal(true),
+  synthetic: z.boolean(),
 }).strict();
 
 export const KitchenIssueReportResultSchema = z.object({
