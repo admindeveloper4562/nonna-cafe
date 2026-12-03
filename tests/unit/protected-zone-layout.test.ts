@@ -92,6 +92,7 @@ describe("protected actual restaurant layout", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toMatchObject({
+      synthetic: false,
       zones: [{ id: "actual-zone", synthetic: false, tables: [{ id: "actual-table", synthetic: false }] }],
       compatibility: [],
     });

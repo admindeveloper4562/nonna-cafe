@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { AdminSession, DiningTable } from "../../../packages/contracts/src";
 import {
   createDiningTable, createTableCompatibility, createZone, editDiningTable,
-  editTableCompatibility, editZone, getZoneLayout,
+  editTableCompatibility, editZone, getZoneLayoutForCurrentSession, getZoneLayoutInScope, type ZoneLayoutScope,
 } from "../../../src/client/zone-layout-api";
 import type { AdminZoneLayout } from "../../../packages/contracts/src";
 
 export function ZoneManagement({ session }: { session: AdminSession }) {
+  const [scope, setScope] = useState<ZoneLayoutScope | null>(null);
   const [layout, setLayout] = useState<AdminZoneLayout | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -16,11 +17,14 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
 
   async function reload() {
     setError("");
-    try { setLayout(await getZoneLayout()); }
-    catch { setError("โหลดผังที่นั่งไม่ได้ กรุณาตรวจสิทธิ์และลองใหม่"); }
+    if (!scope) return;
+    try { setLayout(await getZoneLayoutInScope(scope)); }
+    catch { setError(scope === "synthetic" ? "โหลดผังที่นั่งไม่ได้ กรุณาตรวจสิทธิ์และลองใหม่" : "โหลดผัง actual ที่ได้รับการป้องกันไม่ได้ กรุณาตรวจสิทธิ์และความพร้อมใช้งาน"); }
     finally { setLoading(false); }
   }
-  useEffect(() => { let active = true; void getZoneLayout().then((result) => { if (active) setLayout(result); })
+  useEffect(() => { let active = true; void getZoneLayoutForCurrentSession().then((result) => {
+    if (active) { setScope(result.scope); setLayout(result.layout); }
+  })
     .catch(() => { if (active) setError("โหลดผังที่นั่งไม่ได้ กรุณาตรวจสิทธิ์และลองใหม่"); })
     .finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, []);
 
@@ -32,21 +36,25 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   }
   async function addZone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const element = event.currentTarget; const form = new FormData(element);
-    await run(() => createZone({ prefix: String(form.get("prefix")).trim().toUpperCase(), nameTh: form.get("nameTh"), nameEn: form.get("nameEn"), capacity: Number(form.get("capacity")) }, session.csrfToken), "เพิ่มโซนตัวอย่างแล้ว");
+    if (!scope) return;
+    await run(() => createZone({ prefix: String(form.get("prefix")).trim().toUpperCase(), nameTh: form.get("nameTh"), nameEn: form.get("nameEn"), capacity: Number(form.get("capacity")) }, session.csrfToken, scope), scope === "synthetic" ? "เพิ่มโซนตัวอย่างแล้ว" : "เพิ่มโซน actual แล้ว");
     element.reset();
   }
   async function addTable(event: FormEvent<HTMLFormElement>, zoneId: string) {
     event.preventDefault(); const element = event.currentTarget; const form = new FormData(element);
-    await run(() => createDiningTable(zoneId, { tableNumber: Number(form.get("tableNumber")), capacity: Number(form.get("capacity")), layoutX: Number(form.get("layoutX")), layoutY: Number(form.get("layoutY")) }, session.csrfToken), "เพิ่มโต๊ะและตัวระบุ QR ถาวรแล้ว");
+    if (!scope) return;
+    await run(() => createDiningTable(zoneId, { tableNumber: Number(form.get("tableNumber")), capacity: Number(form.get("capacity")), layoutX: Number(form.get("layoutX")), layoutY: Number(form.get("layoutY")) }, session.csrfToken, scope), "เพิ่มโต๊ะและตัวระบุ QR ถาวรแล้ว");
     element.reset();
   }
   async function saveZone(event: FormEvent<HTMLFormElement>, zone: NonNullable<typeof layout>["zones"][number]) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
-    await run(() => editZone(zone.id, { expectedRevision: zone.revision, prefix: String(form.get("prefix")).trim().toUpperCase(), nameTh: form.get("nameTh"), nameEn: form.get("nameEn"), capacity: Number(form.get("capacity")), active: form.get("active") === "on" }, session.csrfToken), "บันทึกการตั้งค่าโซนแล้ว");
+    if (!scope) return;
+    await run(() => editZone(zone.id, { expectedRevision: zone.revision, prefix: String(form.get("prefix")).trim().toUpperCase(), nameTh: form.get("nameTh"), nameEn: form.get("nameEn"), capacity: Number(form.get("capacity")), active: form.get("active") === "on" }, session.csrfToken, scope), "บันทึกการตั้งค่าโซนแล้ว");
   }
   async function saveTable(event: FormEvent<HTMLFormElement>, table: DiningTable) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
-    await run(() => editDiningTable(table.id, { expectedRevision: table.revision, capacity: Number(form.get("capacity")), layoutX: Number(form.get("layoutX")), layoutY: Number(form.get("layoutY")) }, session.csrfToken), `บันทึก ${table.displayId} แล้ว`);
+    if (!scope) return;
+    await run(() => editDiningTable(table.id, { expectedRevision: table.revision, capacity: Number(form.get("capacity")), layoutX: Number(form.get("layoutX")), layoutY: Number(form.get("layoutY")) }, session.csrfToken, scope), `บันทึก ${table.displayId} แล้ว`);
   }
   async function showTableQr(zoneId: string, table: DiningTable) {
     setError(""); setTableQr(null);
@@ -66,24 +74,29 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   }
   async function addCompatibility(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const element = event.currentTarget; const form = new FormData(element);
-    await run(() => createTableCompatibility({ tableId: form.get("tableId"), compatibleTableId: form.get("compatibleTableId") }, session.csrfToken), "บันทึกคู่โต๊ะที่ต่อกันได้แล้ว");
+    if (!scope) return;
+    await run(() => createTableCompatibility({ tableId: form.get("tableId"), compatibleTableId: form.get("compatibleTableId") }, session.csrfToken, scope), "บันทึกคู่โต๊ะที่ต่อกันได้แล้ว");
     element.reset();
   }
 
   const tables = layout?.zones.flatMap((zone) => zone.tables) ?? [];
   return <section className="admin-view admin-zone-management">
-    <header className="admin-page-heading"><p className="admin-kicker">WP-09 · พื้นที่ตัวอย่างในเครื่อง</p><h1>โซนและผังโต๊ะ</h1><p>สร้างโซน โต๊ะ และคู่โต๊ะที่ต่อกันได้ ข้อมูลทั้งหมดเป็น synthetic; ยังไม่สะท้อนผังหรือความจุจริงของร้าน</p></header>
+    <header className="admin-page-heading"><p className="admin-kicker">WP-09 · {scope === "protected_actual" ? "พื้นที่กำหนดค่าที่ได้รับการป้องกัน"
+      : scope === "synthetic" ? "พื้นที่ตัวอย่างในเครื่อง" : "กำลังยืนยันขอบเขตข้อมูล"}</p><h1>โซนและผังโต๊ะ</h1><p>{scope === "protected_actual"
+      ? "แก้ไขการตั้งค่าผัง actual ได้ผ่านเซสชันที่ได้รับอนุญาตเท่านั้น; การสั่งงานร้านยังไม่เปิดใช้งานจากหน้านี้"
+      : scope === "synthetic" ? "สร้างโซน โต๊ะ และคู่โต๊ะที่ต่อกันได้ ข้อมูลทั้งหมดเป็น synthetic; ยังไม่สะท้อนผังหรือความจุจริงของร้าน"
+        : "กำลังตรวจสอบสิทธิ์และแหล่งข้อมูลก่อนเปิดเครื่องมือผังโต๊ะ"}</p></header>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
-    {loading ? <p className="admin-inline-loading" role="status">กำลังโหลดผัง…</p> : <>
+    {loading ? <p className="admin-inline-loading" role="status">กำลังโหลดผัง…</p> : scope === null ? <p className="admin-empty-state" role="status">ข้อมูลผังยังไม่พร้อมใช้งานในเซสชันนี้</p> : <>
       <form className="admin-zone-create" onSubmit={(event) => void addZone(event)}>
         <h2>เพิ่มโซน</h2><label>รหัสโซน<input name="prefix" required maxLength={8} pattern="[A-Za-z0-9]{1,8}" placeholder="เช่น A" /></label>
         <label>ชื่อภาษาไทย<input name="nameTh" required maxLength={100} /></label><label>ชื่อภาษาอังกฤษ<input name="nameEn" required maxLength={100} /></label>
-        <label>ขีดจำกัดความจุสำหรับการจอง<input name="capacity" type="number" min={1} max={100} defaultValue={4} required /></label>
-        <button type="submit" disabled={busy}>เพิ่มโซนตัวอย่าง</button>
+        <label>ขีดจำกัดความจุสำหรับการจอง<input name="capacity" type="number" min={1} max={100} defaultValue={scope === "synthetic" ? 4 : undefined} required /></label>
+        <button type="submit" disabled={busy}>{scope === "synthetic" ? "เพิ่มโซนตัวอย่าง" : "เพิ่มโซน"}</button>
       </form>
-      {layout?.zones.length === 0 && <p className="admin-empty-state">ยังไม่มีโซนตัวอย่าง</p>}
+      {layout?.zones.length === 0 && <p className="admin-empty-state">{scope === "synthetic" ? "ยังไม่มีโซนตัวอย่าง" : "ยังไม่มีโซนที่กำหนดค่าไว้"}</p>}
       <div className="admin-zone-list">{layout?.zones.map((zone) => <article className="admin-zone-card" key={zone.id}>
-        <header><div><p className="admin-kicker">{zone.prefix} · revision {zone.revision}</p><h2>{zone.nameTh}</h2><p>{zone.nameEn} · ความจุจอง {zone.capacity} · {zone.active ? "เปิดใช้" : "ปิดใช้"}</p></div><span className="admin-synthetic-tag">synthetic</span></header>
+        <header><div><p className="admin-kicker">{zone.prefix} · revision {zone.revision}</p><h2>{zone.nameTh}</h2><p>{zone.nameEn} · ความจุจอง {zone.capacity} · {zone.active ? "เปิดใช้" : "ปิดใช้"}</p></div><span className="admin-synthetic-tag">{scope === "synthetic" ? "synthetic" : "protected actual"}</span></header>
         <form className="admin-zone-edit" onSubmit={(event) => void saveZone(event, zone)}>
           <label>รหัส<input name="prefix" defaultValue={zone.prefix} required maxLength={8} pattern="[A-Za-z0-9]{1,8}" readOnly={zone.tables.length > 0} /></label>
           <label>ชื่อไทย<input name="nameTh" defaultValue={zone.nameTh} required maxLength={100} /></label>
@@ -99,9 +112,9 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
         </div>}
         <form className="admin-zone-table-create" onSubmit={(event) => void addTable(event, zone.id)}>
           <h3>เพิ่มโต๊ะใน {zone.prefix}</h3><label>หมายเลขโต๊ะ<input name="tableNumber" type="number" min={1} max={9999} required /></label>
-          <label>ความจุ<input name="capacity" type="number" min={1} max={30} defaultValue={2} required /></label>
-          <label>ตำแหน่ง X (%)<input name="layoutX" type="number" min={0} max={100} defaultValue={50} required /></label>
-          <label>ตำแหน่ง Y (%)<input name="layoutY" type="number" min={0} max={100} defaultValue={50} required /></label>
+          <label>ความจุ<input name="capacity" type="number" min={1} max={30} defaultValue={scope === "synthetic" ? 2 : undefined} required /></label>
+          <label>ตำแหน่ง X (%)<input name="layoutX" type="number" min={0} max={100} defaultValue={scope === "synthetic" ? 50 : undefined} required /></label>
+          <label>ตำแหน่ง Y (%)<input name="layoutY" type="number" min={0} max={100} defaultValue={scope === "synthetic" ? 50 : undefined} required /></label>
           <button type="submit" disabled={busy || !zone.active}>เพิ่มโต๊ะ</button>
         </form>
         <div className="admin-zone-table-list">{zone.tables.map((table) => <form key={table.id} onSubmit={(event) => void saveTable(event, table)}>
@@ -115,6 +128,7 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
         {tableQr?.zoneId === zone.id && <aside className="admin-table-qr" aria-label={`QR ถาวรสำหรับโต๊ะ ${tableQr.displayId}`}>
           <h3>QR ถาวรสำหรับ {tableQr.displayId}</h3>
           {tableQr.synthetic && <p><strong>QR ทดสอบเท่านั้น · SYNTHETIC / NOT FOR PRODUCTION</strong></p>}
+          {!tableQr.synthetic && <p>QR ถาวรสำหรับการตั้งค่า; การสั่งผ่าน QR ยังรอการตรวจรับการทำงานจริง</p>}
           <p>พิมพ์ซ้ำได้โดยใช้ตัวระบุเดิม · ใช้สั่งได้เมื่อโต๊ะมีเซสชันที่เปิดอยู่</p>
           <img className="admin-table-qr__image" src={tableQr.dataUrl} alt={`QR สั่งอาหารสำหรับโต๊ะ ${tableQr.displayId}`} />
           <code className="admin-table-qr__url">{tableQr.url}</code>
@@ -133,7 +147,7 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
           tables.find((table) => table.id === edge.firstTableId)?.displayId ?? edge.firstTableId,
           tables.find((table) => table.id === edge.secondTableId)?.displayId ?? edge.secondTableId,
         ].sort().join(" ↔ ")} · {edge.active ? "active" : "inactive"}
-          {edge.active && <button type="button" disabled={busy} onClick={() => void run(() => editTableCompatibility(edge.id, { expectedRevision: edge.revision, active: false }, session.csrfToken), "ปิดคู่โต๊ะแล้ว")}>ปิดคู่โต๊ะ</button>}</li>)}</ul>
+          {edge.active && <button type="button" disabled={busy} onClick={() => void run(() => editTableCompatibility(edge.id, { expectedRevision: edge.revision, active: false }, session.csrfToken, scope), "ปิดคู่โต๊ะแล้ว")}>ปิดคู่โต๊ะ</button>}</li>)}</ul>
       </section>}
     </>}
   </section>;

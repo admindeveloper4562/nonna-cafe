@@ -23,6 +23,7 @@ export const TableCompatibilitySchema = z.object({
 });
 
 export const AdminZoneLayoutSchema = z.object({ zones: z.array(DiningZoneSchema).max(100), compatibility: z.array(TableCompatibilitySchema).max(2000) });
+export const ProtectedAdminZoneLayoutSchema = AdminZoneLayoutSchema.extend({ synthetic: z.literal(false) });
 export const ZoneCreateInputSchema = z.object({
   prefix: z.string().trim().regex(/^[A-Z0-9]{1,8}$/), nameTh: z.string().trim().min(1).max(100),
   nameEn: z.string().trim().min(1).max(100), capacity: z.number().int().min(1).max(100),

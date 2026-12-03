@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import {
   AdminZoneLayoutSchema,
+  ProtectedAdminZoneLayoutSchema,
   DiningTableCreateInputSchema,
   DiningTableEditInputSchema,
   DiningSessionCreateResultSchema,
@@ -516,9 +517,10 @@ zoneLayoutApi.get("/admin/protected/zones", async (context) => {
   ]);
   const byZone = new Map<string, TableRow[]>();
   for (const table of tables.results) byZone.set(table.zoneId, [...(byZone.get(table.zoneId) ?? []), { ...table, synthetic: false }]);
-  const parsed = AdminZoneLayoutSchema.safeParse({
+  const parsed = ProtectedAdminZoneLayoutSchema.safeParse({
     zones: zones.results.map((zone) => ({ ...zone, active: Boolean(zone.active), synthetic: false, tables: byZone.get(zone.id) ?? [] })),
     compatibility: compatibility.results.map((item) => ({ ...item, active: Boolean(item.active), synthetic: false })),
+    synthetic: false,
   });
   if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "The floor plan data is unavailable.", 503);
   context.header("Cache-Control", "no-store");

@@ -120,6 +120,7 @@ export {
 export type { AdminEmployee, EmployeeClassification, EmployeeCreateInput, EmployeeEditInput } from "./employees";
 export {
   AdminZoneLayoutSchema,
+  ProtectedAdminZoneLayoutSchema,
   DiningTableSchema,
   DiningTableStatusSchema,
   DiningTableCreateInputSchema,
