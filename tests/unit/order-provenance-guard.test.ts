@@ -33,12 +33,12 @@ function seedScope(isSynthetic: 0 | 1) {
     .run(tableId, `zone-${suffix}`, `T-${suffix}`, (isSynthetic ? "1" : "0").repeat(48), isSynthetic, timestamp, timestamp);
   database.prepare(`INSERT INTO dining_sessions
     (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
-    VALUES (?, 'active', 2, 1, ?, 'test-owner', ?, ?)`)
-    .run(sessionId, isSynthetic, timestamp, operationId);
+    VALUES (?, 'active', 2, 1, ?, ?, ?, ?)`)
+    .run(sessionId, isSynthetic, isSynthetic ? 'test-owner' : 'actual-owner', timestamp, operationId);
   database.prepare(`INSERT INTO table_allocations
     (id, session_id, table_id, table_revision, allocated_by, allocated_at, is_synthetic, operation_id)
-    VALUES (?, ?, ?, 1, 'test-owner', ?, ?, ?)`)
-    .run(`allocation-${suffix}`, sessionId, tableId, timestamp, isSynthetic, operationId);
+    VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
+    .run(`allocation-${suffix}`, sessionId, tableId, isSynthetic ? 'test-owner' : 'actual-owner', timestamp, isSynthetic, operationId);
   database.prepare(`UPDATE dining_tables SET operational_status = 'occupied', revision = 2 WHERE id = ?`)
     .run(tableId);
   database.prepare(`INSERT INTO guest_device_sessions
@@ -51,16 +51,29 @@ function seedScope(isSynthetic: 0 | 1) {
 
 function insertOrder(orderId: string, scope: ReturnType<typeof seedScope>) {
   database.prepare(`INSERT INTO orders
-    (id, session_id, guest_device_session_id, idempotency_key, request_hash, status, revision,
+    (id, session_id, guest_device_session_id, entry_source, entered_by, idempotency_key, request_hash, status, revision,
      total_satang, currency, locale, is_synthetic, created_at)
-    VALUES (?, ?, ?, ?, ?, 'building', 0, 0, 'THB', 'en', ?, ?)`)
-    .run(orderId, scope.sessionId, scope.guestSessionId, `idempotency-${orderId}`, "a".repeat(64), scope.isSynthetic, timestamp);
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'building', 0, 0, 'THB', 'en', ?, ?)`)
+    .run(orderId, scope.sessionId, scope.isSynthetic ? scope.guestSessionId : null,
+      scope.isSynthetic ? 'guest' : 'staff', scope.isSynthetic ? null : 'actual-owner',
+      `idempotency-${orderId}`, "a".repeat(64), scope.isSynthetic, timestamp);
 }
 
 function seedMenu() {
   database.prepare(`INSERT INTO users
     (id, email, display_name, role, status, auth_provider, created_at, updated_at)
     VALUES ('test-owner', 'owner@example.test', 'Test Owner', 'owner', 'active', 'development', ?, ?)`)
+    .run(timestamp, timestamp);
+  database.prepare(`INSERT INTO users
+    (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
+    VALUES ('actual-owner', 'actual-owner@example.test', 'Actual Owner', 'owner', 'active', 'development', ?, ?, 0)`)
+    .run(timestamp, timestamp);
+  database.prepare(`INSERT INTO account_auth_credentials
+    (user_id, password_salt, password_hash, password_iterations, verified_email_hash, email_verified_at, updated_at)
+    VALUES ('actual-owner', ?, ?, 100000, ?, ?, ?)`)
+    .run('a'.repeat(32), 'b'.repeat(64), 'c'.repeat(64), timestamp, timestamp);
+  database.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
+    VALUES ('actual-owner', 'email_password', 0, ?, ?)`)
     .run(timestamp, timestamp);
 
   const categories = [
@@ -127,6 +140,15 @@ describe("order item provenance migration", () => {
     insertOrderItem(orderId, menuItemId, provenance);
     expect(database.prepare("SELECT is_synthetic FROM order_items WHERE id = ?").get(`order-item-${orderId}`))
       .toEqual({ is_synthetic: provenance });
+  });
+
+  it("rejects actual guest-origin orders before staff ordering is enabled", () => {
+    expect(() => database.prepare(`INSERT INTO orders
+      (id, session_id, guest_device_session_id, entry_source, entered_by, idempotency_key, request_hash,
+       status, revision, total_satang, currency, locale, is_synthetic, created_at)
+      VALUES ('actual-guest-order', ?, ?, 'guest', NULL, 'actual-guest-order-key', ?, 'building', 0, 0, 'THB', 'en', 0, ?)`)
+      .run(actualScope.sessionId, actualScope.guestSessionId, "a".repeat(64), timestamp))
+      .toThrow(/order_session_not_available/);
   });
 
   it.each([

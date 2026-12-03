@@ -1,0 +1,211 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, expect, it } from "vitest";
+import worker from "../../src/worker";
+import { digest } from "../../src/modules/auth";
+
+const databases: DatabaseSync[] = [];
+const migrationsPath = join(process.cwd(), "migrations");
+
+class SQLiteD1Statement {
+  constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly values: SQLInputValue[] = []) {}
+  bind(...values: SQLInputValue[]) { return new SQLiteD1Statement(this.db, this.sql, values); }
+  async first<T>() { return (this.db.prepare(this.sql).get(...this.values) as T | undefined) ?? null; }
+  async all<T>() { return { results: this.db.prepare(this.sql).all(...this.values) as T[], success: true }; }
+  async run() {
+    const result = this.db.prepare(this.sql).run(...this.values);
+    return { success: true as const, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+  }
+}
+
+async function createFixture(options: {
+  role?: "manager" | "staff";
+  classification?: "M" | "R" | "C";
+  feature?: boolean;
+  occupied?: boolean;
+} = {}) {
+  const db = new DatabaseSync(":memory:");
+  databases.push(db);
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const migration of readdirSync(migrationsPath).filter((file) => /^\d{4}_.+\.sql$/.test(file)).sort()) {
+    db.exec(readFileSync(join(migrationsPath, migration), "utf8"));
+  }
+
+  const now = new Date().toISOString();
+  const role = options.role ?? "manager";
+  const classification = options.classification ?? (role === "manager" ? "M" : "R");
+  const userId = `protected-${classification.toLowerCase()}`;
+  const email = `${userId}@example.test`;
+  db.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
+    VALUES (?, ?, 'Protected Operator', ?, 'active', 'development', ?, ?, 0)`)
+    .run(userId, email, role, now, now);
+  if (role === "manager") {
+    db.prepare(`INSERT INTO account_auth_credentials
+      (user_id, verified_email_hash, email_verified_at, updated_at) VALUES (?, ?, ?, ?)`)
+      .run(userId, await digest(email), now, now);
+  }
+  const employeeId = `employee-${classification.toLowerCase()}`;
+  db.prepare(`INSERT INTO employee_records
+    (id, user_id, employee_id, classification, full_name, email, position, employment_status,
+     revision, created_at, updated_at, is_synthetic)
+    VALUES (?, ?, ?, ?, 'Synthetic Test Operator', ?, 'Test', 'active', 1, ?, ?, 0)`)
+    .run(employeeId, userId, `${classification}001`, classification, email, now, now);
+  db.prepare(`INSERT INTO employee_id_history (id, employee_record_id, display_id, classification, assigned_at)
+    VALUES (?, ?, ?, ?, ?)`)
+    .run(`${employeeId}-history`, employeeId, `${classification}001`, classification, now);
+  db.prepare(`INSERT INTO employee_auth_credentials
+    (employee_record_id, setup_expires_at, activated_at, pin_salt, pin_hash, pin_iterations, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, 100000, ?, ?)`)
+    .run(employeeId, new Date(Date.now() + 60 * 60_000).toISOString(), now,
+      "a".repeat(32), "b".repeat(64), now, now);
+  db.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
+    VALUES (?, 'employee_pin', 0, ?, ?)`)
+    .run(userId, now, now);
+
+  const sessionToken = "protected-staff-order-session-token";
+  const csrfToken = "protected-staff-order-csrf-token-1234567890";
+  db.prepare(`INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at, auth_method)
+    VALUES ('protected-session', ?, ?, ?, ?, ?, 'employee_pin')`)
+    .run(userId, await digest(sessionToken), csrfToken, now, new Date(Date.now() + 60 * 60_000).toISOString());
+
+  db.prepare(`INSERT INTO zones (id, prefix, name_th, name_en, capacity, active, is_synthetic, revision, created_at, updated_at)
+    VALUES ('actual-zone', 'ACT', 'ทดสอบ', 'Test', 8, 1, 0, 1, ?, ?)`)
+    .run(now, now);
+  db.prepare(`INSERT INTO dining_tables
+    (id, zone_id, table_number, display_id, capacity, layout_x, layout_y, qr_locator, operational_status,
+     revision, is_synthetic, created_at, updated_at)
+    VALUES ('actual-table', 'actual-zone', 1, 'ACT-001', 4, 50, 50, ?, 'available', 1, 0, ?, ?)`)
+    .run("0".repeat(48), now, now);
+  db.prepare(`INSERT INTO dining_sessions (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
+    VALUES ('actual-session', 'active', 2, 1, 0, ?, ?, 'actual-operation')`)
+    .run(userId, now);
+  db.prepare(`INSERT INTO table_allocations
+    (id, session_id, table_id, table_revision, allocated_by, allocated_at, is_synthetic, operation_id)
+    VALUES ('actual-allocation', 'actual-session', 'actual-table', 1, ?, ?, 0, 'actual-operation')`)
+    .run(userId, now);
+  if (options.occupied !== false) {
+    db.prepare("UPDATE dining_tables SET operational_status = 'occupied', revision = 2 WHERE id = 'actual-table'").run();
+  }
+
+  db.prepare(`INSERT INTO menu_categories (id, slug, sort_order, active, state, revision, is_synthetic, created_at, updated_at, published_revision)
+    VALUES ('actual-category', 'actual-food', 0, 1, 'published', 1, 0, ?, ?, 1)`)
+    .run(now, now);
+  db.prepare(`INSERT INTO menu_items
+    (id, slug, category_id, price_satang, currency, available, sold_out, sort_order, revision, published_revision, is_synthetic, created_at, updated_at)
+    VALUES ('actual-item', 'actual-meal', 'actual-category', 12345, 'THB', 1, 0, 0, 1, 1, 0, ?, ?)`)
+    .run(now, now);
+  db.prepare(`INSERT INTO menu_item_revisions
+    (item_id, revision, category_id, price_satang, currency, available, sold_out, state, created_at, published_at,
+     preparation_station, option_choices_json)
+    VALUES ('actual-item', 1, 'actual-category', 12345, 'THB', 1, 0, 'published', ?, ?, 'food', ?)`)
+    .run(now, now, JSON.stringify([{ id: "extra-side", nameTh: "เครื่องเคียง", nameEn: "Side", addPriceSatang: 250 }]));
+  db.prepare(`INSERT INTO menu_translations (item_id, revision, locale, name, state)
+    VALUES ('actual-item', 1, 'en', 'Actual meal', 'published')`)
+    .run();
+  db.prepare(`INSERT INTO menu_categories (id, slug, sort_order, active, state, revision, is_synthetic, created_at, updated_at, published_revision)
+    VALUES ('synthetic-category', 'synthetic-food', 0, 1, 'published', 1, 1, ?, ?, 1)`)
+    .run(now, now);
+  db.prepare(`INSERT INTO menu_items
+    (id, slug, category_id, price_satang, currency, available, sold_out, sort_order, revision, published_revision, is_synthetic, created_at, updated_at)
+    VALUES ('synthetic-item', 'synthetic-meal', 'synthetic-category', 12345, 'THB', 1, 0, 0, 1, 1, 1, ?, ?)`)
+    .run(now, now);
+  db.prepare(`INSERT INTO menu_item_revisions
+    (item_id, revision, category_id, price_satang, currency, available, sold_out, state, created_at, published_at,
+     preparation_station, option_choices_json)
+    VALUES ('synthetic-item', 1, 'synthetic-category', 12345, 'THB', 1, 0, 'published', ?, ?, 'food', '[]')`)
+    .run(now, now);
+  db.prepare(`INSERT INTO menu_translations (item_id, revision, locale, name, state)
+    VALUES ('synthetic-item', 1, 'en', 'Synthetic meal', 'published')`)
+    .run();
+
+  const DB = {
+    prepare(sql: string) { return new SQLiteD1Statement(db, sql); },
+    async batch(statements: SQLiteD1Statement[]) {
+      const result: Array<{ success: true; meta: { changes: number; last_row_id: number } }> = [];
+      db.exec("BEGIN");
+      try {
+        for (const statement of statements) result.push(await statement.run());
+        db.exec("COMMIT");
+        return result;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  } as unknown as D1Database;
+  const env = {
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB,
+    ...(options.feature === false ? {} : { PROTECTED_STAFF_ORDERING_ENABLED: "true" }),
+  } as unknown as Env;
+  return { db, env, userId, sessionToken, csrfToken, origin: "https://staging-nonna.example.test" };
+}
+
+afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+
+function orderRequest(fixture: Awaited<ReturnType<typeof createFixture>>, options: {
+  itemId?: string; key?: string; origin?: string; csrf?: string;
+} = {}) {
+  return worker.request(`${fixture.origin}/api/v1/protected/staff/dining-sessions/actual-session/orders`, {
+    method: "POST",
+    headers: {
+      Cookie: `nonna_session=${fixture.sessionToken}`,
+      Origin: options.origin ?? fixture.origin,
+      "X-CSRF-Token": options.csrf ?? fixture.csrfToken,
+      "Content-Type": "application/json",
+      "Idempotency-Key": options.key ?? crypto.randomUUID(),
+    },
+    body: JSON.stringify({ locale: "en", items: [{ itemId: options.itemId ?? "actual-item", quantity: 2, optionChoiceIds: ["extra-side"] }] }),
+  }, fixture.env);
+}
+
+it("fails closed when protected staff-ordering is not configured", async () => {
+  const fixture = await createFixture({ feature: false });
+  const response = await orderRequest(fixture);
+  expect(response.status).toBe(404);
+  expect(fixture.db.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
+
+it("requires a qualified protected operator and same-origin CSRF token", async () => {
+  const cook = await createFixture({ role: "staff", classification: "C" });
+  expect((await orderRequest(cook)).status).toBe(403);
+  expect(cook.db.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+
+  const manager = await createFixture();
+  expect((await orderRequest(manager, { origin: "https://attacker.example.test" })).status).toBe(403);
+  expect((await orderRequest(manager, { csrf: "wrong-token" })).status).toBe(403);
+  expect(manager.db.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
+
+it("submits and idempotently replays an actual receptionist order at integer-satang prices", async () => {
+  const fixture = await createFixture({ role: "staff", classification: "R" });
+  const key = crypto.randomUUID();
+  const response = await orderRequest(fixture, { key });
+  expect(response.status).toBe(201);
+  const receipt = await response.json() as { id: string; totalSatang: number; synthetic: boolean };
+  expect(receipt).toMatchObject({ totalSatang: 25_190, synthetic: false });
+  const replay = await orderRequest(fixture, { key });
+  expect(replay.status).toBe(200);
+  expect(await replay.json()).toMatchObject({ id: receipt.id, totalSatang: 25_190, synthetic: false });
+  expect(fixture.db.prepare(`SELECT entry_source AS entrySource, entered_by AS enteredBy,
+      guest_device_session_id AS guestDeviceSessionId, total_satang AS totalSatang, is_synthetic AS synthetic
+    FROM orders WHERE id = ?`).get(receipt.id)).toEqual({
+    entrySource: "staff", enteredBy: fixture.userId, guestDeviceSessionId: null,
+    totalSatang: 25_190, synthetic: 0,
+  });
+  expect(fixture.db.prepare(`SELECT unit_price_satang AS unitPriceSatang, quantity, line_total_satang AS lineTotalSatang,
+      option_snapshot_json AS optionsJson, is_synthetic AS synthetic FROM order_items WHERE order_id = ?`).get(receipt.id))
+    .toMatchObject({ unitPriceSatang: 12_595, quantity: 2, lineTotalSatang: 25_190, synthetic: 0 });
+});
+
+it("does not resolve synthetic menu records into actual orders", async () => {
+  const fixture = await createFixture();
+  expect((await orderRequest(fixture, { itemId: "synthetic-item" })).status).toBe(422);
+  expect(fixture.db.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
+
+it("does not order against an unoccupied actual session", async () => {
+  const fixture = await createFixture({ occupied: false });
+  expect((await orderRequest(fixture)).status).toBe(404);
+  expect(fixture.db.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
