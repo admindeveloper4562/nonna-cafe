@@ -154,7 +154,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
               <p className={`admin-configuration-status status-${value.status}`}><span>{statusLabels[value.status]}</span></p>
               {key === "brand-media-website" && <small>อ้างอิงหน้าภาษาไทยที่เผยแพร่ใน CMS เท่านั้น; ไม่ใช่การอนุมัติเนื้อหาจากเจ้าของ</small>}
               {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
-              {key === "privacy-lifecycle" && <small>{localDevelopment ? "อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น; ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย" : "อ้างอิงข้อมูลจริงใน protected staging; ไม่ใช่การอนุมัตินโยบายจริง กฎหมาย หรือการเปิดใช้ retention"}</small>}
+              {key === "privacy-lifecycle" && <small>{localDevelopment ? "อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย" : "สถานะจริงยังรอการอนุมัตินโยบาย กฎหมาย และการเปิดใช้ retention"}</small>}
               {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
               {key === "billing-settlement-evidence" && <small>โอน/PromptPay ต้องมีปลายทาง; readiness คงรอตรวจสอบจนมีหลักฐานยืนยันอิสระ. VAT ที่ไม่ทราบไม่ขัดขวางข้อมูลร้านและใบเสร็จยังเป็นเอกสารธรรมดา</small>}
               {key === "zones-tables-dining" && <small>{localDevelopment ? "สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน" : "สถานะจะพร้อมเมื่อมีโซนและโต๊ะจริงที่ผ่าน protected configuration; ยังไม่เปิดใช้การปฏิบัติงานจริง"}</small>}
@@ -165,7 +165,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
               {key === "identity-security-access" && <small>ยืนยันอีเมลไม่ใช่ MFA; การเปิดใช้ตัวตนและการตรวจความปลอดภัยเป็น gate ภายนอก โดย authenticator-app MFA ถูกเลื่อนตามการตัดสินใจของเจ้าของ</small>}
               {key === "dashboards-ipad-cms" && <small>อ่านจาก revision CMS ที่บันทึกไว้; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
               {key === "marketing-bi" && <small>{localDevelopment ? "ต้องมีแคมเปญสังเคราะห์ที่กำลังทำงาน, analytics สังเคราะห์ และ daily metric ที่ owner อนุมัติ; ไม่ยืนยันผลธุรกิจจริง" : "แสดงสถานะจากข้อมูล actual ที่เชื่อมแล้วเท่านั้น; synthetic analytics ไม่ถูกรวมเป็นข้อมูลธุรกิจจริง"}</small>}
-              {key === "infrastructure-integrations" && <small>ตรวจพบ D1 และ R2 local bindings เท่านั้น; ไม่ทดสอบการเชื่อมต่อภายนอก และ Resend/LINE ยังปิดการส่งจริง</small>}
+              {key === "infrastructure-integrations" && <small>{localDevelopment ? "ตรวจพบ D1 และ R2 local bindings เท่านั้น; ไม่ทดสอบการเชื่อมต่อภายนอก และ Resend/LINE ยังปิดการส่งจริง" : "ตรวจสถานะเฉพาะ bindings ใน protected staging; ไม่ยืนยันการเชื่อมต่อผู้ให้บริการ และ Resend/LINE ยังปิดการส่งจริง"}</small>}
               {key === "backup-continuity-handover" && <small>การกู้คืนในเครื่องไม่ยืนยัน encrypted backup/restore ของผู้ให้บริการ; ต้องทดสอบและอนุมัติจากภายนอกก่อนเปิดใช้จริง</small>}
               {key === "backup-continuity-handover" && <small>ยังไม่มีหลักฐานสำรอง/กู้คืนจากผู้ให้บริการที่บันทึกในระบบ; การทดสอบ local ไม่ยืนยัน RPO/RTO</small>}
               <small>{value.revision === null
