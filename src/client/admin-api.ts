@@ -69,6 +69,15 @@ export function completeProtectedOwnerBootstrap(token: string, password: string,
     { method: "POST", body: { token, password, passwordConfirmation } });
 }
 
+export function requestProtectedPasswordRecovery(email: string) {
+  return request("/api/v1/auth/protected/password/recovery/request", authAcceptedSchema, { method: "POST", body: { email } });
+}
+
+export function completeProtectedPasswordRecovery(token: string, password: string, passwordConfirmation: string) {
+  return request("/api/v1/auth/protected/password/recovery/complete", credentialRecoveredSchema,
+    { method: "POST", body: { token, password, passwordConfirmation } });
+}
+
 export function setupDevelopmentEmailPassword(password: string, passwordConfirmation: string, csrfToken: string) {
   return request("/api/v1/auth/dev/password/setup", authAcceptedSchema,
     { method: "POST", body: { password, passwordConfirmation }, csrfToken });

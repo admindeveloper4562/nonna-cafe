@@ -403,26 +403,52 @@ async function passwordSession(context: RequestContext, protectedIdentity: boole
 }
 
 credentialAuthApi.post("/dev/password/recovery/request", async (context) => {
-  if (!await localPost(context)) return notFound(context);
+  return requestPasswordRecovery(context, false);
+});
+credentialAuthApi.post("/protected/password/recovery/request", (context) => requestPasswordRecovery(context, true));
+
+async function requestPasswordRecovery(context: RequestContext, protectedIdentity: boolean) {
+  if (protectedIdentity ? !await protectedPost(context) : !await localPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Password recovery is temporarily unavailable.", 503);
   const input = await readInput(context, emailRequestSchema);
   if (input instanceof Response) return input;
-  const user = await context.env.DB!.prepare(`SELECT user.id, user.email, user.role, user.revision
+  const user = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic
     FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
     WHERE lower(user.email) = ? AND user.status = 'active' AND user.auth_provider = 'development'
-      AND user.role IN ('owner', 'marketing') AND credential.password_hash IS NOT NULL
+      AND user.role IN ('owner', 'marketing') AND user.is_synthetic = ? AND credential.password_hash IS NOT NULL
       AND credential.email_verified_at IS NOT NULL`)
-    .bind(input.email).first<AuthUser>();
+    .bind(input.email, protectedIdentity ? 0 : 1).first<AuthUser>();
+  if (protectedIdentity && user) {
+    const identity = await context.env.DB!.prepare(`SELECT 1 AS active FROM protected_auth_identities
+      WHERE user_id = ? AND auth_method = 'email_password' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      .bind(user.id).first<{ active: number }>();
+    if (!identity) return accepted(context);
+  }
   if (user && await emailMatches(context, user.id, user.email)) await issueToken(context, user, "account_password_recovery");
   return accepted(context);
-});
+}
 
 credentialAuthApi.post("/dev/password/recovery/complete", async (context) => {
-  if (!await localPost(context)) return notFound(context);
+  return completePasswordRecovery(context, false);
+});
+credentialAuthApi.post("/protected/password/recovery/complete", (context) => completePasswordRecovery(context, true));
+
+async function completePasswordRecovery(context: RequestContext, protectedIdentity: boolean) {
+  if (protectedIdentity ? !await protectedPost(context) : !await localPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Password recovery is temporarily unavailable.", 503);
   const input = await readInput(context, passwordRecoverySchema);
   if (input instanceof Response) return input;
   if (input.password !== input.passwordConfirmation) return apiFailure(context, "INVALID_REQUEST", "Password confirmation must match.", 422);
-  const token = await loadToken(context, input.token, "account_password_recovery");
+  const isSynthetic = protectedIdentity ? 0 : 1;
+  const token = await loadToken(context, input.token, "account_password_recovery", isSynthetic);
   if (!token || !await tokenIsCurrent(token, true)) return expired(context);
+  if (protectedIdentity) {
+    const identity = await context.env.DB.prepare(`SELECT 1 AS active FROM protected_auth_identities
+      WHERE user_id = ? AND auth_method = 'email_password' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      .bind(token.userId).first<{ active: number }>();
+    if ((token.role !== "owner" && token.role !== "marketing") || !identity) return expired(context);
+  }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const saltHex = toHex(salt);
   const hash = await deriveSecretHash(input.password, salt, passwordIterations);
@@ -431,16 +457,25 @@ credentialAuthApi.post("/dev/password/recovery/complete", async (context) => {
     context.env.DB!.prepare(`UPDATE account_auth_credentials SET password_salt = ?, password_hash = ?,
       password_iterations = ?, failed_attempts = 0, locked_until = NULL, revision = revision + 1, updated_at = ?
       WHERE user_id = ? AND EXISTS (SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at IS NULL
-        AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ? AND user_revision = ?)`)
-      .bind(saltHex, hash, passwordIterations, now, token.userId, token.id, now, token.userRevision),
-    context.env.DB!.prepare(`UPDATE auth_email_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL
+        AND is_synthetic = ? AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted')
+        AND expires_at > ? AND user_revision = ? AND EXISTS (SELECT 1 FROM users user
+          WHERE user.id = auth_email_tokens.user_id AND user.status = 'active' AND user.revision = ?
+            AND user.is_synthetic = ?
+            AND (? = 0 OR EXISTS (SELECT 1 FROM protected_auth_identities identity
+              WHERE identity.user_id = user.id AND identity.auth_method = 'email_password'
+                AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL))))`)
+      .bind(saltHex, hash, passwordIterations, now, token.userId, token.id, isSynthetic, now, token.userRevision,
+        token.userRevision, isSynthetic, Number(protectedIdentity)),
+    context.env.DB.prepare(`UPDATE auth_email_tokens SET consumed_at = ? WHERE id = ? AND is_synthetic = ? AND consumed_at IS NULL
       AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
-      AND EXISTS (SELECT 1 FROM account_auth_credentials WHERE user_id = ? AND password_hash = ?)`)
-      .bind(now, token.id, now, token.userId, hash),
-    context.env.DB!.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
+      AND EXISTS (SELECT 1 FROM account_auth_credentials WHERE user_id = ? AND password_hash = ?)
+      AND EXISTS (SELECT 1 FROM users user WHERE user.id = auth_email_tokens.user_id AND user.revision = ?
+        AND user.is_synthetic = ?)`)
+      .bind(now, token.id, isSynthetic, now, token.userId, hash, token.userRevision, isSynthetic),
+    context.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
       AND EXISTS (SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?)`)
       .bind(now, token.userId, token.id, now),
-    context.env.DB!.prepare(`UPDATE auth_email_tokens SET revoked_at = ? WHERE user_id = ? AND id <> ?
+    context.env.DB.prepare(`UPDATE auth_email_tokens SET revoked_at = ? WHERE user_id = ? AND id <> ?
       AND consumed_at IS NULL AND revoked_at IS NULL
       AND EXISTS (SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?)`)
       .bind(now, token.userId, token.id, token.id, now),
@@ -450,7 +485,7 @@ credentialAuthApi.post("/dev/password/recovery/complete", async (context) => {
   if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) return expired(context);
   context.header("Cache-Control", "no-store");
   return context.json({ recovered: true });
-});
+}
 
 credentialAuthApi.post("/dev/manager/email-verification/request", async (context) => {
   const actor = await localActor(context, true);

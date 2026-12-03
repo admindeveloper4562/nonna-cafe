@@ -367,6 +367,35 @@ it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and stagin
   expect(local.status).toBe(404);
 });
 
+it("allows protected password recovery only through the verified email and revokes prior sessions", async () => {
+  const { sqlite, messages, request } = setup({
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+  }, false, true);
+  const salt = "33".repeat(16);
+  const originalPassword = "protected-owner-password";
+  const passwordHash = await deriveSecretHash(originalPassword, fromHex(salt), 200_000);
+  sqlite.prepare(`UPDATE account_auth_credentials SET password_salt=?,password_hash=?,password_iterations=200000
+    WHERE user_id='protected-owner'`).run(salt, passwordHash);
+  expect((await request("/protected/email/verification/request", { email: "protected-owner@nonna.test" })).status).toBe(202);
+  expect((await request("/protected/email/verification/complete", { token: rawToken(messages[0]!) })).status).toBe(200);
+  expect((await request("/protected/password/session", { email: "protected-owner@nonna.test", password: originalPassword })).status).toBe(201);
+
+  sqlite.prepare("UPDATE auth_email_rate_limits SET last_requested_at='2000-01-01T00:00:00.000Z' WHERE user_id='protected-owner'").run();
+  expect((await request("/protected/password/recovery/request", { email: "protected-owner@nonna.test" })).status).toBe(202);
+  const recoveryToken = rawToken(messages.at(-1)!);
+  expect((await request("/protected/password/recovery/complete", {
+    token: recoveryToken, password: "protected-owner-password-new", passwordConfirmation: "protected-owner-password-new",
+  })).status).toBe(200);
+  expect(sqlite.prepare("SELECT revoked_at AS revoked FROM sessions WHERE user_id='protected-owner' AND revoked_at IS NULL").get()).toBeUndefined();
+  expect((await request("/protected/password/recovery/complete", {
+    token: recoveryToken, password: "protected-owner-password-new", passwordConfirmation: "protected-owner-password-new",
+  })).status).toBe(410);
+  expect((await request("/protected/password/session", { email: "protected-owner@nonna.test", password: originalPassword })).status).toBe(401);
+  expect((await request("/protected/password/session", {
+    email: "protected-owner@nonna.test", password: "protected-owner-password-new",
+  })).status).toBe(201);
+});
+
 it("preserves existing token delivery state and the role-scope insert guard in migration 0072", () => {
   const { sqlite } = setup({}, true);
   const legacy = sqlite.prepare(`SELECT delivery_status AS delivery,delivery_attempt_count AS attempts,
