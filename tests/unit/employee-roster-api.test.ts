@@ -237,8 +237,16 @@ describe("employee roster environment boundary", () => {
     expect(fixture.photoPuts[0]).toMatch(/^private\/employee-media\/v1\//);
     expect(fixture.photoDeletes).toHaveLength(0);
     const [replace, insert] = fixture.batches[0]!;
+    expect(fixture.batches[0]).toHaveLength(3);
+    expect(replace?.sql).toContain("UPDATE employee_profile_photos SET replaced_by = ?, replaced_at = ?");
+    expect(fixture.batches[0]?.some(({ sql }) => /^\s*DELETE\b/i.test(sql))).toBe(false);
+    expect(fixture.batches[0]?.some(({ sql }) => sql.includes("employee_retention_dispositions"))).toBe(false);
+    expect(replace?.values[0]).toBe("manager-1");
+    expect(replace?.values[1]).toEqual(expect.any(String));
     expect(replace?.values[3]).toBe(0);
     expect(replace?.values.at(-1)).toBe(0);
+    expect(insert?.sql).toContain("INSERT INTO employee_profile_photos");
+    expect(insert?.values[2]).not.toBe(fixture.photo!.objectKey);
     expect(insert?.values[8]).toBe(0);
     expect(insert?.values.at(-1)).toBe(0);
   });
