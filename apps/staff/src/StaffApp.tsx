@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AdminSession, DevelopmentAccount, ReservationArrivalOptions, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
-import { createDevelopmentSession, endAdminSession, getAdminSession, getDevelopmentAccounts } from "../../../src/client/admin-api";
+import { createDevelopmentSession, endAdminSession, getAdminSession, getDevelopmentAccounts, isLocalDevelopmentBrowser } from "../../../src/client/admin-api";
 import { assignStaffReservationTables, getReservationArrivalOptions, getStaffReservation, getStaffReservations, updateStaffReservation } from "../../../src/client/staff-reservation-api";
 import { VoucherRedemption } from "./VoucherRedemption";
 import { KitchenDisplay } from "./KitchenDisplay";
@@ -27,6 +27,7 @@ function homeWorkspace(session: AdminSession): StaffWorkspace {
 }
 
 export function StaffApp() {
+  const localDevelopment = isLocalDevelopmentBrowser();
   const [session, setSession] = useState<AdminSession | null>(null);
   const [accounts, setAccounts] = useState<DevelopmentAccount[]>([]);
   const [selectedAccount, setSelectedAccount] = useState("dev-staff");
@@ -61,6 +62,7 @@ export function StaffApp() {
 
   useEffect(() => {
     void getAdminSession().then(activateSession).catch(async () => {
+      if (!localDevelopment) return;
       try {
         const available = await getDevelopmentAccounts();
         setAccounts(available.filter((account) => account.role === "staff" || account.role === "manager" || account.role === "owner"));
@@ -68,7 +70,7 @@ export function StaffApp() {
         setError("พื้นที่ปฏิบัติงานเปิดได้เฉพาะในเครื่องพัฒนาที่ได้รับอนุญาต");
       }
     }).finally(() => setLoading(false));
-  }, []);
+  }, [localDevelopment]);
 
   useEffect(() => {
     if (!session?.capabilities.includes("reservations:read") && !session?.capabilities.includes("*")) return;
@@ -139,7 +141,7 @@ export function StaffApp() {
   async function signOut() {
     if (session) await endAdminSession(session.csrfToken).catch(() => undefined);
     setSession(null); setDetail(null); setItems([]); setActiveWorkspace("reservations");
-    setAccounts(await getDevelopmentAccounts().catch(() => []));
+    setAccounts(localDevelopment ? await getDevelopmentAccounts().catch(() => []) : []);
   }
 
   async function act(action: "confirm" | "decline" | "cancel" | "arrived" | "no_show") {
@@ -193,6 +195,17 @@ export function StaffApp() {
   }
 
   if (loading && !session && !accounts.length) return <main className="staff-loading" role="status">กำลังตรวจสอบบัญชี…</main>;
+  if (!session && !localDevelopment) return (
+    <main className="staff-signin">
+      <section className="staff-signin__card">
+        <p className="staff-eyebrow">NONNA · PROTECTED EMPLOYEE ACCESS</p>
+        <h1>พื้นที่ทีมงาน</h1>
+        <p>เข้าสู่ระบบด้วยรหัสพนักงานและ PIN ที่ผู้จัดการเปิดใช้งานไว้ การยืนยันอีเมลของผู้จัดการไม่ใช่การยืนยันตัวตนหลายปัจจัย</p>
+        <EmployeePinSignIn protectedIdentity onAuthenticated={activateSession} />
+        {error && <p className="staff-error" role="alert">{error}</p>}
+      </section>
+    </main>
+  );
   if (!session) return (
     <main className="staff-signin">
       <section className="staff-signin__card">
@@ -226,7 +239,7 @@ export function StaffApp() {
       <a className="staff-skip" href="#staff-main">ข้ามไปยังรายการ</a>
       <header className="staff-topbar">
         <a href="/staff/" className="staff-brand"><span className="staff-brand__seal">น</span><span><b>NONNA</b><small>พื้นที่ปฏิบัติงาน</small></span></a>
-        <div className="staff-topbar__right"><span className="staff-local-tag">LOCAL · SYNTHETIC</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span>{session.capabilities.includes("service-requests:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceRequests"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceRequests" ? homeWorkspace(session) : "serviceRequests")}>คำขอที่โต๊ะ</button>}{session.capabilities.includes("vouchers:redeem") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "vouchers"} onClick={() => setActiveWorkspace(activeWorkspace === "vouchers" ? homeWorkspace(session) : "vouchers")}>ตรวจสอบวอเชอร์</button>}{session.capabilities.includes("billing:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "billing"} onClick={() => setActiveWorkspace(activeWorkspace === "billing" ? homeWorkspace(session) : "billing")}>ใบแจ้งยอด</button>}{session.capabilities.includes("service-days:manage") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceDay"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceDay" ? homeWorkspace(session) : "serviceDay")}>วันบริการ</button>}{(session.capabilities.includes("tables:read") || session.capabilities.includes("tables:clean") || session.capabilities.includes("dining:write") || session.capabilities.includes("*")) && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "tables"} onClick={() => setActiveWorkspace(activeWorkspace === "tables" ? homeWorkspace(session) : "tables")}>โต๊ะและการทำความสะอาด</button>}{session.capabilities.includes("kitchen:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "kitchen"} onClick={() => setActiveWorkspace(activeWorkspace === "kitchen" ? homeWorkspace(session) : "kitchen")}>คิวครัวอาหาร</button>}{session.capabilities.includes("beverage:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "beverages"} onClick={() => setActiveWorkspace(activeWorkspace === "beverages" ? homeWorkspace(session) : "beverages")}>คิวเครื่องดื่ม</button>}{session.capabilities.includes("fulfillment:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "fulfillment"} onClick={() => setActiveWorkspace(activeWorkspace === "fulfillment" ? homeWorkspace(session) : "fulfillment")}>คิวนำส่งอาหาร</button>}<button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
+        <div className="staff-topbar__right"><span className="staff-local-tag">{localDevelopment ? "LOCAL · SYNTHETIC" : "PROTECTED SESSION"}</span><span className="staff-user"><b>{session.user.displayName}</b><small>{session.user.role}</small></span>{session.capabilities.includes("service-requests:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceRequests"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceRequests" ? homeWorkspace(session) : "serviceRequests")}>คำขอที่โต๊ะ</button>}{session.capabilities.includes("vouchers:redeem") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "vouchers"} onClick={() => setActiveWorkspace(activeWorkspace === "vouchers" ? homeWorkspace(session) : "vouchers")}>ตรวจสอบวอเชอร์</button>}{session.capabilities.includes("billing:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "billing"} onClick={() => setActiveWorkspace(activeWorkspace === "billing" ? homeWorkspace(session) : "billing")}>ใบแจ้งยอด</button>}{session.capabilities.includes("service-days:manage") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "serviceDay"} onClick={() => setActiveWorkspace(activeWorkspace === "serviceDay" ? homeWorkspace(session) : "serviceDay")}>วันบริการ</button>}{(session.capabilities.includes("tables:read") || session.capabilities.includes("tables:clean") || session.capabilities.includes("dining:write") || session.capabilities.includes("*")) && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "tables"} onClick={() => setActiveWorkspace(activeWorkspace === "tables" ? homeWorkspace(session) : "tables")}>โต๊ะและการทำความสะอาด</button>}{session.capabilities.includes("kitchen:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "kitchen"} onClick={() => setActiveWorkspace(activeWorkspace === "kitchen" ? homeWorkspace(session) : "kitchen")}>คิวครัวอาหาร</button>}{session.capabilities.includes("beverage:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "beverages"} onClick={() => setActiveWorkspace(activeWorkspace === "beverages" ? homeWorkspace(session) : "beverages")}>คิวเครื่องดื่ม</button>}{session.capabilities.includes("fulfillment:read") && <button className="staff-button staff-button--quiet" type="button" aria-pressed={activeWorkspace === "fulfillment"} onClick={() => setActiveWorkspace(activeWorkspace === "fulfillment" ? homeWorkspace(session) : "fulfillment")}>คิวนำส่งอาหาร</button>}<button className="staff-button staff-button--quiet" type="button" onClick={() => void signOut()}>ออกจากระบบ</button></div>
       </header>
       {activeWorkspace === "serviceDay" ? <ServiceDayDesk session={session} /> : activeWorkspace === "serviceRequests" ? <ServiceRequestsDesk session={session} /> : activeWorkspace === "billing" ? <BillingDesk session={session} /> : activeWorkspace === "kitchen" ? <KitchenDisplay session={session} /> : activeWorkspace === "beverages" ? <KitchenDisplay session={session} station="beverage" /> : activeWorkspace === "fulfillment" ? <FoodFulfillment session={session} /> : activeWorkspace === "vouchers" ? <VoucherRedemption session={session} /> : activeWorkspace === "tables" ? <TableCleaning session={session} /> : <>
       <div id="staff-main" className="staff-layout">

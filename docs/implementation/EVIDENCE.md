@@ -1,8 +1,39 @@
 # Verification evidence
 
-Document version: 0.2.77
+Document version: 0.2.82
 Updated: 2026-12-03
 
+## 2026-12-03 — Current protected-auth candidate
+
+- PR #56 source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` (tree `3590a71e66fc6a46187b1364e604791a93580de4`) includes allowlisted owner bootstrap, protected owner/marketing password sign-in and recovery, employee-PIN sign-in, iPad sign-in UI, and migration 0081. Email delivery remains gated by managed configuration; `PROTECTED_AUTH_ENABLED` remains false. No remote identity was provisioned.
+- Exact frozen-spec run `47006964538` passed. Exact engineering run `47006964560` passed candidate validation but the intentional draft guard skipped static/unit/browser jobs. Local `tests/unit/{auth,credential-auth,employee-auth}.test.ts` passed 32/32; `npm run typecheck`, `npm run build`, targeted ESLint, and `git diff --check` passed. Employee-auth Playwright passed 6/6 on preceding source `90d60825...`, not the current head. This is not exact full candidate qualification.
+
+
+## 2026-12-03 — Protected employee-PIN session slice
+
+- PR #56 source 0dd160da4c3899df269fe6d53147324e8ed5b1ca (tree a0c0d341ba14c9c22bc7c9ad82f921931568900f) adds POST /api/v1/auth/protected/employee/session. Only staging with PROTECTED_AUTH_ENABLED=true and DEV_AUTH_ENABLED=false can reach it; same-origin JSON is required. The query and transactional session insert require an active non-synthetic user with an activated non-synthetic employee_pin mapping. Managers need a verified recovery-email hash matching the current email. PIN lockout, session limits, role/capability derivation, secure cookies and audit records reuse the existing path. Local setup/sign-in remains loopback-only and synthetic-only.
+- tests/unit/employee-auth.test.ts passed 6/6 using SQLite-backed statements, covering protected staff and manager success, manager email mismatch, failed-PIN recording and environment/origin denial. Existing tests/e2e/zz-employee-auth.spec.ts passed 6/6. Targeted ESLint, npx tsc --noEmit and npm run build passed; the build retains the existing large-chunk warning.
+- Exact source frozen-spec run 47002849322 passed. Engineering run 47002849350 candidate validation passed; the intentional draft guard stopped qualification and skipped static/unit/browser jobs. This is not full application qualification. No staging deployment, migration application or production change occurred; the flag remains false. The endpoint authenticates only already provisioned identities; safe owner/employee provisioning and remote sign-in UI remain missing.
+
+## 2026-12-03 — PR #56 protected owner email-verification slice
+
+- Source `47ce27498d670008cc0cc068260a30a87fb2f3c6` (tree `d4623a950b967935da77998bd4b995bc67f5a28e`) extends draft PR #56 with staging-only `/api/v1/auth/protected/email/verification/request` and `/complete` routes. Only active, non-synthetic owner/marketing accounts with an existing password qualify; generic responses avoid account enumeration. Tokens are cryptographically random, hashed at rest, per-account throttled/cooldown-bound, expiring, revocable, single-use, delivery-state tracked and audited. Verification creates the protected email-password identity in the same D1 batch after current-email validation. No identity activation or live provider delivery was enabled.
+- `tests/unit/credential-auth.test.ts` passed 11/11, including protected verification before sign-in and denial without separate live-send authorization. Targeted ESLint, `npm run typecheck`, `npm run build`, and an in-memory replay of migrations 0001–0080 with zero foreign-key violations passed. Provider calls used a mocked fetcher only.
+- Exact source workflows: frozen-spec `46998829239` passed; engineering `46998829251` passed candidate validation but rejected the draft at the intentional qualification guard. Static/unit and browser application jobs were skipped. This is not an application failure or full qualification. No staging or production migration/deployment occurred.
+
+
+## 2026-12-03 — Protected password sign-in candidate
+
+- PR #56 application-source commit `0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c` (tree `eb5483ce9b611464192fe2bc6736454b2e265327`) adds `POST /api/v1/auth/protected/password/session`. It is accepted only in staging when `PROTECTED_AUTH_ENABLED=true`, `DEV_AUTH_ENABLED=false`, and the request is same-origin JSON. SQL requires an active, non-synthetic owner/marketing identity mapped to `email_password` and activated; verified current email and existing password throttling remain required. It creates the existing HttpOnly, SameSite=Strict, Secure session and audit event. The production guard still always denies protected auth; staging config remains false.
+- Focused `tests/unit/auth.test.ts` passed 12/12, including enabled staging identity and disabled/production denial. Targeted ESLint and `npm run typecheck` passed. Frozen-spec run `46995119103` passed on this source commit; engineering run `46995119123` failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. No full candidate qualification or staging deployment is claimed.
+- No migration was added in this slice. Migration 0079 remains a draft-only prerequisite and has not been applied remotely. Local in-memory migration replay through 0079 was performed on the prior source commit. Safe initial owner provisioning, production email-verification issuance, manager/staff protected PIN login and a remote sign-in UI remain missing. Keep the PR draft and flag false.
+
+## 2026-12-03 — PR #55 integration and AUTH-G-01 draft
+
+- PR #55 head `484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe` merged into `develop` at `2129953094ab4bda766ac9e4620ad668e488015e`; tree `dff78c605b243f1b576ab67879b39bc60760e653` matches the exact tested head. Engineering run `46986306967` and frozen-spec run `46986307176` passed. PR #55 updated docs/registry only and did not change application source or infrastructure.
+- At this earlier checkpoint, PR #56 source commit `a69630948194b32805d2c5da3749ecd544ac01bd` (tree `25b76c2b5e2553a660dbd4f5e19c8c4e4e57bea4`) contained the disabled-by-default resolver and candidate migration 0079; subsequent application work is recorded above. Local `tests/unit/auth.test.ts` passed 10/10 at that checkpoint; targeted ESLint and `npm run typecheck` passed. A fresh in-memory SQLite replay of 0001–0079 passed and confirmed synthetic provenance defaults to 1 and cannot be changed.
+- Exact PR #56 engineering run `46991256883` failed at the intentional draft qualification guard; static/unit and all browser jobs were skipped. Frozen-spec run `46991256784` passed. This is not application qualification. `npm run ops:recovery:verify` did not run because the isolated `.local/e2e-state` required by the script was absent. No full E2E suite or staging deploy was run for PR #56.
+- That initial PR #56 checkpoint did not add sign-in, account provisioning, or identity bootstrap. `PROTECTED_AUTH_ENABLED` remains false for development, staging and production. Local-only endpoints, health-only staging and production isolation remain intact. Migration 0079 is not integrated or remotely applied.
 
 ## 2026-12-03 — PR #54 integration and privacy-task reconciliation
 

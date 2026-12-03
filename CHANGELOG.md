@@ -1,8 +1,35 @@
 # Changelog
 
-Document version: 0.2.77
+Document version: 0.2.82
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #56 protected owner bootstrap and recovery update — 2026-12-03
+
+- Latest source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` (tree `3590a71e66fc6a46187b1364e604791a93580de4`) adds the allowlisted owner bootstrap, protected sign-in screens, verified-email password recovery and migration 0081. The bootstrap recipient comes only from managed `PROTECTED_OWNER_EMAIL`; a password is created only after a single-use verification proof. Protected routes remain staging-flag-gated and disabled; local synthetic sign-in remains loopback-only.
+- Current exact frozen-spec run `47006964538` passed. Engineering run `47006964560` passed candidate validation then hit the intentional draft guard; static/unit/browser jobs were skipped. Local focused auth tests passed 32/32; typecheck, lint and build passed. This is not full remote qualification. No staging migration, live email, or production action occurred.
+
+### PR #56 protected employee-PIN session slice — 2026-12-03
+
+- Source commit 0dd160da4c3899df269fe6d53147324e8ed5b1ca adds POST /api/v1/auth/protected/employee/session, gated to staging and the protected-auth flag. It requires an active non-synthetic user with an activated employee_pin identity, preserves the local synthetic-only endpoint, PIN lockout, session cap, secure cookie and audit behavior, and requires a matching verified current recovery email for managers.
+- SQLite-backed focused unit and existing employee-auth Playwright tests passed 6/6 each. Targeted ESLint, TypeScript and build passed. Frozen-spec run 47002849322 passed. Engineering run 47002849350 validated the draft candidate then stopped at the intentional guard; application jobs were skipped. Owner provisioning, remote sign-in UI, exact qualification and activation remain open. No migration, live email, deployment or production change occurred.
+
+
+### PR #56 protected owner email verification slice — 2026-12-03
+
+- Source commit `47ce27498d670008cc0cc068260a30a87fb2f3c6` adds a staging-gated verification request/completion path for active, non-synthetic owner/marketing accounts with a password. Tokens are random, hash-only at rest, rate-limited, expiring, single-use, revocable and audited; successful verification creates the protected identity mapping transactionally. Mocked tests prove login is denied until verification and succeeds afterward.
+- Candidate migration 0080 preserves token delivery state, synthetic isolation and the privacy retention guard. Focused credential-auth tests passed 11/11; targeted ESLint, typecheck, build and full 0001–0080 in-memory migration replay with zero foreign-key violations passed. No live email was sent. PR #56 remains draft, unqualified and unstaged; owner provisioning, employee PIN access and iPad sign-in UI remain open.
+
+### PR #56 protected password sign-in slice — 2026-12-03
+
+- Application-source commit `0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c` adds a staging-flag-gated owner/marketing password endpoint. It requires same-origin JSON, active non-synthetic provenance, an activated protected identity mapping and verified current email; it uses existing account throttling, audited session creation and secure cookie settings. Production remains denied and staging flag remains false.
+- Focused auth tests 12/12, targeted ESLint and TypeScript passed. Frozen-spec run `46995119103` passed; engineering run `46995119123` failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. This is not full candidate qualification. Safe owner provisioning, protected email verification, manager/staff PIN access and the iPad sign-in UI remain incomplete.
+
+### PR #56 protected session resolver foundation — 2026-12-03
+
+- Draft PR #56 adds a separate staging-only resolver behind `PROTECTED_AUTH_ENABLED=false` defaults, a synthetic-provenance marker that defaults to synthetic and cannot be changed, and checks for verified current owner/manager email plus role/classification-scoped PINs. Local development authentication routes remain loopback-only.
+- Focused auth tests (10), targeted ESLint, typecheck, and a fresh 79-migration SQLite replay passed. Exact remote draft run `46991256883` skipped application checks at the draft guard; frozen-spec run `46991256784` passed. This is partial, unintegrated and unqualified; no sign-in/bootstrap flow or deployment was added.
+- PR #55 docs-only integration is at `2129953094ab4bda766ac9e4620ad668e488015e`, with exact checks `46986306967` and `46986307176` passed.
 
 ### PR #54 integration and privacy evidence reconciliation — 2026-12-03
 

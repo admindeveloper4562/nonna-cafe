@@ -91,15 +91,15 @@ authApi.post("/dev/session", async (context) => {
 });
 
 authApi.get("/session", async (context) => {
-  const actor = await getActor(context);
-  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local development workspace.", 401);
+  const actor = await getActor(context, { allowProtected: true });
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to access this workspace.", 401);
   context.header("Cache-Control", "no-store");
   return context.json(AdminSessionSchema.parse(actor));
 });
 
 authApi.post("/logout", async (context) => {
-  const actor = await getActor(context);
-  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local development workspace.", 401);
+  const actor = await getActor(context, { allowProtected: true });
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to access this workspace.", 401);
   if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   const now = new Date().toISOString();
   await context.env.DB!.batch([
@@ -111,38 +111,81 @@ authApi.post("/logout", async (context) => {
   return context.body(null, 204);
 });
 
-export async function getActor(context: RequestContext): Promise<Actor | null> {
-  if (!isLocalDevelopment(context) || !context.env.DB) return null;
+export async function getActor(context: RequestContext, options: { allowProtected?: boolean } = {}): Promise<Actor | null> {
+  const localDevelopment = isLocalDevelopment(context);
+  const protectedSessionAllowed = options.allowProtected === true && protectedStagingAuthEnabled(context);
+  if ((!localDevelopment && !protectedSessionAllowed) || !context.env.DB) return null;
   const token = readCookie(context.req.header("cookie"), cookieName);
   if (!token) return null;
   const tokenHash = await digest(token);
+  const identityScope = localDevelopment
+    ? "u.auth_provider = 'development'"
+    : `u.is_synthetic = 0 AND EXISTS (SELECT 1 FROM protected_auth_identities identity
+        WHERE identity.user_id = u.id AND identity.auth_method = s.auth_method
+          AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL)`;
+  const methodScope = localDevelopment
+    ? `AND (s.auth_method = 'employee_pin' OR NOT EXISTS (SELECT 1 FROM employee_records employee
+        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+        WHERE employee.user_id = u.id))
+      AND (s.auth_method <> 'employee_pin' OR EXISTS (SELECT 1 FROM employee_records employee
+        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+        WHERE employee.user_id = u.id AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL))`
+    : `AND s.auth_method IN ('email_password', 'employee_pin')
+      AND ((s.auth_method = 'email_password' AND u.role IN ('owner', 'marketing') AND EXISTS (
+        SELECT 1 FROM account_auth_credentials credential WHERE credential.user_id = u.id
+          AND credential.password_hash IS NOT NULL AND credential.email_verified_at IS NOT NULL
+          AND credential.verified_email_hash IS NOT NULL))
+        OR (s.auth_method = 'employee_pin' AND (
+          (u.role = 'manager' AND EXISTS (SELECT 1 FROM employee_records employee
+            JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+            WHERE employee.user_id = u.id AND employee.classification = 'M'
+              AND employee.employment_status NOT IN ('resigned', 'suspended')
+              AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL)
+            AND EXISTS (SELECT 1 FROM account_auth_credentials recovery WHERE recovery.user_id = u.id
+              AND recovery.email_verified_at IS NOT NULL AND recovery.verified_email_hash IS NOT NULL))
+          OR (u.role = 'staff' AND EXISTS (SELECT 1 FROM employee_records employee
+            JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+            WHERE employee.user_id = u.id AND employee.classification IN ('R', 'C', 'S')
+              AND employee.employment_status NOT IN ('resigned', 'suspended')
+              AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL)))))`;
+  const verifiedEmailSelect = localDevelopment
+    ? "NULL AS verifiedEmailHash"
+    : `(SELECT credential.verified_email_hash FROM account_auth_credentials credential
+        WHERE credential.user_id = u.id) AS verifiedEmailHash`;
   const row = await context.env.DB.prepare(`
-    SELECT s.id AS sessionId, s.csrf_token AS csrfToken,
+    SELECT s.id AS sessionId, s.csrf_token AS csrfToken, s.auth_method AS authMethod,
+           ${verifiedEmailSelect},
            u.id, u.email, u.display_name AS displayName, u.role
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?
       AND s.issued_at > ?
       AND COALESCE(s.last_seen_at, s.issued_at) > ?
-      AND u.status = 'active' AND u.auth_provider = 'development'
+      AND u.status = 'active' AND ${identityScope}
       AND NOT EXISTS (SELECT 1 FROM employee_records employee
         WHERE employee.user_id = u.id AND employee.employment_status IN ('resigned', 'suspended'))
-      AND (s.auth_method = 'employee_pin' OR NOT EXISTS (SELECT 1 FROM employee_records employee
-        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
-        WHERE employee.user_id = u.id))
-      AND (s.auth_method <> 'employee_pin' OR EXISTS (SELECT 1 FROM employee_records employee
-        JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
-        WHERE employee.user_id = u.id AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL))
+      ${methodScope}
     LIMIT 1
   `).bind(tokenHash, new Date().toISOString(), new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
     new Date(Date.now() - sessionIdleSeconds * 1000).toISOString())
-    .first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"] }>();
+    .first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"];
+      authMethod: string; verifiedEmailHash: string | null }>();
   if (!row) return null;
+  if (!localDevelopment && (row.authMethod === "email_password" || (row.authMethod === "employee_pin" && row.role === "manager"))) {
+    const currentEmailHash = await digest(row.email.trim().toLowerCase());
+    if (row.verifiedEmailHash !== currentEmailHash) return null;
+  }
   await context.env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL")
     .bind(new Date().toISOString(), row.sessionId).run();
   const capabilities = await sessionCapabilities(context.env.DB, row);
   const { id, email, displayName, role, sessionId, csrfToken } = row;
   return { sessionId, csrfToken, user: { id, email, displayName, role }, capabilities };
+}
+
+export function protectedStagingAuthEnabled(context: RequestContext) {
+  const env = context.env;
+  return env.APP_ENV === "staging" && env.DEV_AUTH_ENABLED === "false"
+    && String(env.PROTECTED_AUTH_ENABLED) === "true";
 }
 
 export function hasCapability(actor: Actor, capability: string) {

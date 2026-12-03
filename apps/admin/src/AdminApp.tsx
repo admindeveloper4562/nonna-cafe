@@ -26,6 +26,7 @@ import {
   getAdminOverview,
   getAdminSession,
   getDevelopmentAccounts,
+  isLocalDevelopmentBrowser,
   createAdminMediaUpload,
   transferAdminMediaUpload,
   finalizeAdminMediaUpload,
@@ -49,6 +50,7 @@ import { RestaurantSettingsManagement } from "./RestaurantSettingsManagement";
 import { UserManagement } from "./UserManagement";
 import { EmployeeManagement } from "./EmployeeManagement";
 import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
+import { ProtectedSignIn } from "./ProtectedSignIn";
 import { AccountAccessPanel } from "./AccountAccessPanel";
 import { ZoneManagement } from "./ZoneManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
@@ -83,6 +85,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
 const mediaById = new Map(mediaManifest.assets.map((asset) => [asset.id, asset]));
 
 export function AdminApp() {
+  const localDevelopment = isLocalDevelopmentBrowser();
   const [session, setSession] = useState<AdminSession | null>(null);
   const [accounts, setAccounts] = useState<DevelopmentAccount[]>([]);
   const [section, setSection] = useState<Section>(() => {
@@ -97,13 +100,15 @@ export function AdminApp() {
   useEffect(() => {
     void getAdminSession().then(setSession).catch(async (reason: unknown) => {
       if (reason instanceof PublicApiError && reason.status === 401) {
-        try { setAccounts(await getDevelopmentAccounts()); }
-        catch { setError("บัญชีพัฒนาสังเคราะห์เปิดได้เฉพาะในเครื่องพัฒนาเท่านั้น"); }
+        if (localDevelopment) {
+          try { setAccounts(await getDevelopmentAccounts()); }
+          catch { setError("บัญชีพัฒนาสังเคราะห์เปิดได้เฉพาะในเครื่องพัฒนาเท่านั้น"); }
+        }
       } else {
         setError("เชื่อมต่อพื้นที่จัดการไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง");
       }
     }).finally(() => setLoading(false));
-  }, []);
+  }, [localDevelopment]);
 
   async function signIn(userId: string) {
     setSigningIn(true);
@@ -116,11 +121,16 @@ export function AdminApp() {
   async function signOut() {
     if (!session) return;
     try { await endAdminSession(session.csrfToken); }
-    finally { setSession(null); setAccounts(await getDevelopmentAccounts().catch(() => [])); }
+    finally {
+      setSession(null);
+      setAccounts(localDevelopment ? await getDevelopmentAccounts().catch(() => []) : []);
+    }
   }
 
-  if (loading) return <main className="admin-loading" role="status">กำลังตรวจสอบบัญชีพัฒนา…</main>;
-  if (!session) return <DevSignIn accounts={accounts} error={error} busy={signingIn} onSignIn={signIn} onAuthenticated={setSession} />;
+  if (loading) return <main className="admin-loading" role="status">กำลังตรวจสอบบัญชี…</main>;
+  if (!session) return localDevelopment
+    ? <DevSignIn accounts={accounts} error={error} busy={signingIn} onSignIn={signIn} onAuthenticated={setSession} />
+    : <ProtectedSignIn error={error} onAuthenticated={setSession} />;
 
   return (
     <div className="admin-app">
@@ -134,7 +144,7 @@ export function AdminApp() {
           <span><strong>NONNA</strong><small>พื้นที่จัดการ</small></span>
         </a>
         <div className="admin-topbar__right">
-          <span className="admin-local-pill"><i />LOCAL · SYNTHETIC DATA</span>
+          <span className="admin-local-pill"><i />{localDevelopment ? "LOCAL · SYNTHETIC DATA" : "PROTECTED SESSION"}</span>
           <span className="admin-user-chip"><b>{session.user.displayName}</b><small>{roleName[session.user.role]}</small></span>
           <button className="admin-icon-button" type="button" aria-label="ออกจากบัญชี" onClick={() => void signOut()}><LogOut /></button>
         </div>
@@ -153,7 +163,7 @@ export function AdminApp() {
               </button>
             ))}
           </nav>
-          <div className="admin-sidebar__footer"><ShieldCheck aria-hidden="true" size={16} /><span>ข้อมูลทดสอบในเครื่อง</span></div>
+          <div className="admin-sidebar__footer"><ShieldCheck aria-hidden="true" size={16} /><span>{localDevelopment ? "ข้อมูลทดสอบในเครื่อง" : "พื้นที่เข้าถึงที่ได้รับการป้องกัน"}</span></div>
         </aside>
 
         {sidebarOpen && <button className="admin-sidebar-scrim" type="button" aria-label="ปิดเมนู" onClick={() => setSidebarOpen(false)} />}

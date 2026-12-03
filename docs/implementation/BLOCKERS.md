@@ -1,6 +1,6 @@
 # Blocker register
 
-Document version: 0.2.77
+Document version: 0.2.82
 Updated: 2026-12-03
 
 | ID | State | Dependency | Effect | Owner action to close |
@@ -27,4 +27,6 @@ Updated: 2026-12-03
 | BLK-019 | Closed 2026-12-01 | Official Ponytail repository skill snapshot | Installed only `skills/ponytail/SKILL.md` from signed official commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`; GitHub reports the commit signature valid and the skill blob matches `d64edd32265ba21cbf5270158f04e97d96925f27`. Included its MIT license. Ponytail lifecycle hooks were not installed. | Reopen only if the pinned official skill source changes or the repository copy fails its blob check. |
 | BLK-020 | Closed 2026-12-03 — exact candidate and integration verified | PR #50's synchronization fix and PR #51's local-auth test are integrated through PR #53. PR #53 exact head 95c57250d924ce661e0e2dcc47ddaf472a9d57e9 is integrated at bed393b3346aa5afa9226fd3c206c725457c4eaf with identical tree. PR #54's health-only staging regression and AUTH-G evidence are integrated at 75bdeeecb52c3650a774bf5a107c547401fef5c6 with exact tree identity. | PR #53 engineering/frozen-spec runs 46971570966/46971570959 and guarded staging run 46973219445 passed. PR #54 engineering/frozen-spec runs 46981058019/46981057830 passed; exact-head Codex review found no issues. | Reopen only if a new exact candidate or staging run fails. |
 
-Independent staging security and owner/legal privacy approval still gate 0.9.0 qualification. Physical iPad acceptance and production authorization remain separate release gates.
+| BLK-021 | Open — protected remote administration engineering | AUTH-G-01 / v0.22.0 | Draft PR #56 latest source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e (tree 3590a71e66fc6a46187b1364e604791a93580de4) adds a gated owner bootstrap, password sign-in/recovery, protected employee-PIN sign-in and iPad sign-in UI, with migration 0081. Local focused auth tests 32/32, typecheck, lint and build pass. Exact frozen-spec 47006964538 passes; engineering 47006964560 stopped at the intentional draft guard before app jobs. Protected application APIs, remote employee provisioning, independent security review and exact full qualification remain open. Flags remain false; Preview is health-only; no real email or production action occurred. | Continue with a narrowly scoped protected admin API/data-provenance slice only after auditing every synthetic/local gate. Keep actual data, staging exposure and production activation disabled pending exact qualification, independent review and owner acceptance.
+
+Independent security review and owner/legal privacy approval remain required before protected actual-data operation and final release qualification. Physical iPad acceptance and exact production authorization remain separate gates.

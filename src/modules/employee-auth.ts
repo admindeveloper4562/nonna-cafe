@@ -7,6 +7,7 @@ import {
   apiFailure,
   digest,
   isLocalDevelopment,
+  protectedStagingAuthEnabled,
   randomToken,
   sameOrigin,
   sessionCookie,
@@ -49,6 +50,9 @@ type EmployeeAccount = {
   role: "manager" | "staff";
   status: string;
   authProvider: string;
+  revision?: number;
+  isSynthetic?: number;
+  verifiedEmailHash?: string | null;
 };
 
 employeeAuthApi.post("/employee/setup", async (context) => {
@@ -180,8 +184,11 @@ employeeAuthApi.post("/employee/setup", async (context) => {
   return context.json(profile, 201);
 });
 
-employeeAuthApi.post("/employee/session", async (context) => {
-  if (!isLocalDevelopment(context)) return notFound(context);
+employeeAuthApi.post("/employee/session", (context) => employeeSession(context, false));
+employeeAuthApi.post("/protected/employee/session", (context) => employeeSession(context, true));
+
+async function employeeSession(context: RequestContext, protectedIdentity: boolean) {
+  if (protectedIdentity ? !protectedStagingAuthEnabled(context) : !isLocalDevelopment(context)) return notFound(context);
   if (!sameOrigin(context)) return apiFailure(context, "CSRF_REJECTED", "The request origin could not be verified.", 403);
   if (!context.env.DB) return unavailable(context);
   if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
@@ -194,6 +201,11 @@ employeeAuthApi.post("/employee/session", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Enter an employee ID and a six-digit PIN.", 422,
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "login", [issue.message]])));
 
+  const identityScope = protectedIdentity
+    ? `user.is_synthetic = 0 AND EXISTS (SELECT 1 FROM protected_auth_identities identity
+        WHERE identity.user_id = user.id AND identity.auth_method = 'employee_pin'
+          AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL)`
+    : "user.is_synthetic = 1";
   const now = new Date().toISOString();
   const employee = await context.env.DB.prepare(`SELECT employee.id AS employeeRecordId, employee.employee_id AS employeeId,
       employee.user_id AS userId, employee.classification, employee.employment_status AS employmentStatus,
@@ -205,21 +217,34 @@ employeeAuthApi.post("/employee/session", async (context) => {
     FROM employee_records employee
     JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
     WHERE employee.employee_id = ? AND employee.classification IN ('S', 'R', 'C', 'M')
+      AND employee.user_id IN (SELECT user.id FROM users user WHERE user.auth_provider = 'development' AND ${identityScope})
     LIMIT 1`).bind(parsed.data.employeeId).first<PendingEmployee>();
   if (!employee || employee.employmentStatus === "resigned" || employee.employmentStatus === "suspended"
     || !employee.activatedAt || !employee.userId || !employee.pinSalt || !employee.pinHash || !employee.pinIterations) {
     return unauthorized(context);
   }
   if (employee.lockedUntil && employee.lockedUntil > now) return rateLimited(context);
-  const account = await context.env.DB.prepare(`SELECT id, email, display_name AS displayName, role, status,
-      auth_provider AS authProvider
-    FROM users WHERE id = ? AND status = 'active' AND auth_provider = 'development' LIMIT 1`)
+  const account = await context.env.DB.prepare(`SELECT user.id, user.email, user.display_name AS displayName, user.role,
+      user.status, user.auth_provider AS authProvider, user.revision, user.is_synthetic AS isSynthetic,
+      recovery.verified_email_hash AS verifiedEmailHash
+    FROM users user LEFT JOIN account_auth_credentials recovery ON recovery.user_id = user.id
+    WHERE user.id = ? AND user.status = 'active' AND user.auth_provider = 'development'
+      AND ${identityScope} LIMIT 1`)
     .bind(employee.userId).first<EmployeeAccount>();
-  if (!account || account.role !== roleFor(employee.classification)) return unauthorized(context);
+  if (!account || account.revision === undefined || account.role !== roleFor(employee.classification)) return unauthorized(context);
+  let verifiedManagerEmailHash: string | null = null;
+  if (protectedIdentity) {
+    if (account.isSynthetic !== 0) return unauthorized(context);
+    if (employee.classification === "M") {
+      const currentEmailHash = await digest(account.email.trim().toLowerCase());
+      if (!account.verifiedEmailHash || !constantTimeEqual(currentEmailHash, account.verifiedEmailHash)) return unauthorized(context);
+      verifiedManagerEmailHash = account.verifiedEmailHash;
+    }
+  }
 
   const calculatedHash = await deriveSecretHash(parsed.data.pin, fromHex(employee.pinSalt), employee.pinIterations);
   if (!constantTimeEqual(calculatedHash, employee.pinHash)) {
-    const locked = await recordFailedAttempt(context, employee, "login", now);
+    const locked = await recordFailedAttempt(context, employee, "login", now, protectedIdentity);
     return locked ? rateLimited(context) : unauthorized(context);
   }
 
@@ -232,12 +257,19 @@ employeeAuthApi.post("/employee/session", async (context) => {
   const absoluteCutoff = new Date(Date.parse(now) - absoluteSessionMs).toISOString();
   const idleCutoff = new Date(Date.parse(now) - idleSessionMs).toISOString();
   const db = context.env.DB;
+  const accountIdentityGuard = `EXISTS (SELECT 1 FROM users user WHERE user.id = employee.user_id
+    AND user.auth_provider = 'development' AND ${identityScope})`;
+  const managerRecoveryGuard = protectedIdentity
+    ? `AND (employee.classification <> 'M' OR EXISTS (SELECT 1 FROM account_auth_credentials recovery
+        WHERE recovery.user_id = user.id AND recovery.email_verified_at IS NOT NULL
+          AND recovery.verified_email_hash = ?))`
+    : "";
   const statements = [db.prepare(`UPDATE employee_auth_credentials SET failed_attempts = 0, locked_until = NULL, updated_at = ?
     WHERE employee_record_id = ? AND activated_at = ? AND pin_salt = ? AND pin_hash = ?
       AND (locked_until IS NULL OR locked_until <= ?)
       AND EXISTS (SELECT 1 FROM employee_records employee WHERE employee.id = ? AND employee.user_id = ?
         AND employee.revision = ? AND employee.classification = ?
-        AND employee.employment_status NOT IN ('resigned', 'suspended'))`)
+        AND employee.employment_status NOT IN ('resigned', 'suspended') AND ${accountIdentityGuard})`)
     .bind(issuedAt, employee.employeeRecordId, employee.activatedAt, employee.pinSalt, employee.pinHash, issuedAt,
       employee.employeeRecordId, employee.userId, employee.revision, employee.classification),
   db.prepare(`INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at, auth_method)
@@ -245,15 +277,18 @@ employeeAuthApi.post("/employee/session", async (context) => {
     FROM users user JOIN employee_records employee ON employee.user_id = user.id
     JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
     WHERE user.id = ? AND user.status = 'active' AND user.auth_provider = 'development'
+      AND user.role = ? AND user.revision = ? AND ${identityScope}
       AND employee.id = ? AND employee.revision = ? AND employee.classification = ?
       AND employee.employment_status NOT IN ('resigned', 'suspended')
       AND credential.activated_at = ? AND credential.pin_salt = ? AND credential.pin_hash = ?
+      ${managerRecoveryGuard}
       AND (credential.locked_until IS NULL OR credential.locked_until <= ?)
       AND (SELECT count(*) FROM sessions session WHERE session.user_id = user.id
         AND session.revoked_at IS NULL AND session.expires_at > ? AND session.issued_at > ?
         AND COALESCE(session.last_seen_at, session.issued_at) > ?) < ?`)
-    .bind(sessionId, tokenHash, csrfToken, issuedAt, expiresAt, employee.userId, employee.employeeRecordId,
-      employee.revision, employee.classification, employee.activatedAt, employee.pinSalt, employee.pinHash,
+    .bind(sessionId, tokenHash, csrfToken, issuedAt, expiresAt, employee.userId, account.role, account.revision,
+      employee.employeeRecordId, employee.revision, employee.classification, employee.activatedAt, employee.pinSalt,
+      employee.pinHash, ...(protectedIdentity ? [verifiedManagerEmailHash ?? ""] : []),
       issuedAt, issuedAt, absoluteCutoff, idleCutoff, sessionLimit),
   db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
     SELECT ?, ?, 'employee.auth.session.created', 'employee_record', ?, ?, ?, ?
@@ -263,7 +298,7 @@ employeeAuthApi.post("/employee/session", async (context) => {
 
   try {
     const result = await db.batch(statements);
-    if (result[1]?.meta.changes !== 1) {
+    if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
       const active = await db.prepare(`SELECT count(*) AS total FROM sessions WHERE user_id = ? AND revoked_at IS NULL
         AND expires_at > ? AND issued_at > ? AND COALESCE(last_seen_at, issued_at) > ?`)
         .bind(employee.userId, issuedAt, absoluteCutoff, idleCutoff).first<{ total: number }>();
@@ -278,9 +313,11 @@ employeeAuthApi.post("/employee/session", async (context) => {
   context.header("Set-Cookie", sessionCookie(token, context.req.url, absoluteSessionMs / 1000));
   context.header("Cache-Control", "no-store");
   return context.json(profile, 201);
-});
+}
 
-async function recordFailedAttempt(context: RequestContext, employee: PendingEmployee, phase: "setup" | "login", now: string) {
+async function recordFailedAttempt(
+  context: RequestContext, employee: PendingEmployee, phase: "setup" | "login", now: string, protectedIdentity = false,
+) {
   const cooldownUntil = new Date(Date.parse(now) + cooldownMs).toISOString();
   const setup = phase === "setup";
   const statement = setup
@@ -298,7 +335,12 @@ async function recordFailedAttempt(context: RequestContext, employee: PendingEmp
         locked_until = CASE WHEN (locked_until IS NOT NULL AND locked_until <= ?) OR failed_attempts >= 5 THEN NULL
           WHEN failed_attempts >= 4 THEN ? ELSE NULL END,
         updated_at = ? WHERE employee_record_id = ? AND activated_at = ? AND pin_salt = ? AND pin_hash = ?
-          AND (locked_until IS NULL OR locked_until <= ?)`)
+          AND (locked_until IS NULL OR locked_until <= ?)
+          ${protectedIdentity ? `AND EXISTS (SELECT 1 FROM employee_records employee JOIN users user ON user.id = employee.user_id
+            JOIN protected_auth_identities identity ON identity.user_id = user.id
+            WHERE employee.id = employee_auth_credentials.employee_record_id AND user.status = 'active'
+              AND user.is_synthetic = 0 AND user.auth_provider = 'development' AND identity.auth_method = 'employee_pin'
+              AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL)` : ""}`)
       .bind(now, now, cooldownUntil, now, employee.employeeRecordId, employee.activatedAt, employee.pinSalt, employee.pinHash, now);
 
   await context.env.DB!.batch([
@@ -353,5 +395,5 @@ function notFound(context: RequestContext) {
 }
 
 function unavailable(context: RequestContext) {
-  return apiFailure(context, "SERVICE_UNAVAILABLE", "The local employee identity store is unavailable.", 503);
+  return apiFailure(context, "SERVICE_UNAVAILABLE", "The employee identity store is temporarily unavailable.", 503);
 }

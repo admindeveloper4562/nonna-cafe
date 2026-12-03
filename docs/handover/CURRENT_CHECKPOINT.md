@@ -5,29 +5,30 @@ Updated: 2026-12-03
 ## Canonical state
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- `develop`: `75bdeeecb52c3650a774bf5a107c547401fef5c6`; tree `a88a2e36f481b1b6d80c5482540d52e7094944c2`.
-- Application 0.1.0, unreleased. Frozen specifications 0.1.0 and 0.2.0 remain unchanged.
-- Registry 0.2.77: 101 tasks, 92 complete, 9 in progress, 0 not started. This counts engineering tasks only; the 251-gap register is not fully reconciled.
-- No open PRs in the latest GitHub query. PR #54 merged at the current SHA. No force-push or production action occurred.
+- Canonical `develop`: `2129953094ab4bda766ac9e4620ad668e488015e` (tree `dff78c605b243f1b576ab67879b39bc60760e653`).
+- Integrated registry 0.2.79: 101 tasks (92 complete, 9 in progress, 0 not started). Candidate registry 0.2.82; task counts do not close the 251 gap entries.
+- Application 0.1.0 is unreleased. Frozen specifications 0.1.0 and 0.2.0 are unchanged. v0.19.0 is not qualified.
 
-## Exact candidate evidence
+## Service-day integration failure
 
-- PR #53 application candidate head `95c57250d924ce661e0e2dcc47ddaf472a9d57e9`, merge commit `bed393b3346aa5afa9226fd3c206c725457c4eaf`, exact tree `72b7c6e6972d9db6418e85008f4d4b95cc06be0b`. Engineering `46971570966` and frozen-spec `46971570959` passed. The engineering run passed 227 unit tests and 88 browser scenarios; one transient socket error passed on retry.
-- Guarded staging run `46973219445` passed provenance, binding validation, named Preview deployment and health-only smoke. No migrations were pending after migration 0078. `/healthz` returned HTTP 200; `/`, `/admin/`, `/staff/`, `/api/v1/auth` and `/api/v1/admin` returned HTTP 404. Production was untouched.
-- PR #54 head `6ee97f0c387e47d1917a051db0034ed1a885e2f2`, merge commit `75bdeeecb52c3650a774bf5a107c547401fef5c6`, has the same tree `a88a2e36f481b1b6d80c5482540d52e7094944c2`. Engineering `46981058019` and frozen-spec `46981057830` passed; Codex review found no issues. PR #54 adds a regression test for the health-only staging Worker and updates authentication gap evidence; it has no runtime change.
-- PR #49 consolidated the implementation originating in PRs #46–#48. PRs #46–#48 are not represented as independent develop integrations. PRs #50, #51 and #53 are integrated; PR #52 was closed unmerged after source preservation. The service-day correction and local-auth regression are integrated through later qualified changes.
-- Integrated migrations: 0001–0078. Staging: 0001–0078, with the guarded workflow reporting no migrations pending. Synthetic recovery: 78 migrations, 8 R2 objects, 13 hashed files, 35.733 seconds. Production RPO/RTO are unmeasured.
+- Integrated run `46929285113` failed 310/311 on `tests/e2e/service-days.spec.ts`; the original trace/error artifact was unavailable.
+- Merged PR #50 corrected test synchronization: it waits for `GET /api/v1/staff/service-days/current`, asserts the persisted open-day response, then checks the loaded open state and preserves Bangkok business-date and UTC late-payment assertions. Exact engineering `46949578502` and frozen-spec `46949578858` passed. The same scenario passed in PR #53 engineering `46971570966` (227 unit + 88 browser tests; frozen-spec `46971570959` passed). This supports a test startup race; it did not demonstrate a production financial defect.
 
-## Current boundaries
+## Qualification and staging
 
-- The existing Preview is health-only at https://staging-nonna.admin-developer4562.workers.dev. Do not expose the full application or modify production resources.
-- `PRIV-005` engineering acceptance is complete; automatic deletion remains disabled and real-data retention activation requires owner/legal approval.
-- Actual restaurant, employee, bank and tax values remain unset. No actual provider message has been sent. Email verification is not MFA; authenticator-app MFA is owner-deferred.
-- CLOUD-001 publisher confirmation, physical iPad/printer acceptance, live provider acceptance, independent security review, legal/privacy activation, provider-native recovery, owner configuration and production release approval remain pending.
-- v0.19.0 is not qualified. G01–G12 are not all complete; G13 remains the explicit owner release decision. Application 0.1.0 is unreleased.
+- PR #53 is the latest qualified application runtime; its exact tree was merged at `bed393b3346aa5afa9226fd3c206c725457c4eaf`. Later PR #54/#55 changes added a health-only boundary regression and documentation/registry updates; runtime source remains unchanged. Synthetic recovery: 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds. Production RPO/RTO are unmeasured.
+- Guarded staging run `46973219445` passed exact provenance and health-only Preview smoke; migration 0078 was already applied (`46957003852`). Preview: https://staging-nonna.admin-developer4562.workers.dev. `/healthz` returned 200; `/`, `/admin/`, `/staff/`, `/api/v1/auth` and `/api/v1/admin` returned 404. Production was untouched.
+- Integrated/staging migrations: 0001–0078. Candidate migrations 0079–0081 are not integrated or staged.
 
-## Exact next task
+## Active candidate
 
-Implement AUTH-G-01 protected non-local owner/manager session resolution as a separate, disabled-by-default path. Preserve loopback-only development endpoints and synthetic data isolation, deny public owner enrollment, and add focused tests for environment separation, session expiry, revocation and role changes. Keep staging health-only and production untouched until application-side security review and owner activation pass.
+- PR #56: https://github.com/admindeveloper4562/nonna-cafe/pull/56
+- Branch `feature/v022-auth-g01-session-isolation`; latest source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` (tree `3590a71e66fc6a46187b1364e604791a93580de4`). It contains gated owner bootstrap, protected owner/marketing password sign-in/recovery, employee-PIN sign-in, iPad sign-in UI, and migrations 0079–0081.
+- Exact frozen-spec run `47006964538` passed. Exact engineering `47006964560` passed candidate validation but stopped at the intentional draft guard; static/unit/browser jobs were skipped. Current local focused auth tests passed 32/32; typecheck, targeted ESLint, build and diff check passed. Employee-auth Playwright passed 6/6 on preceding source `90d60825...` only. This is not full remote qualification.
+- Protected auth flags remain false. No identity was provisioned, no live email was sent, no candidate migration/deployment was applied, and production is untouched.
 
-For Codex Cloud, fetch `develop`, read `AGENTS.md`, this checkpoint, `docs/handover/CODEX_CLOUD.md`, and the relevant repository skills; create a new feature branch from the fetched canonical head. Do not reset historical SHAs or use local-PC credentials.
+## Remaining gates and next task
+
+Actual restaurant/employee/bank/tax values, remote CMS and business APIs, physical iPad/printer/QR acceptance, live Resend/LINE delivery, legal/privacy activation, independent security review, provider-native recovery, publisher-only CLOUD-001 confirmation, and exact production approval remain open. Email verification is not MFA; authenticator-app MFA is owner-deferred.
+
+**Next task:** implement the first explicitly gated protected admin API slice with provenance-separated synthetic/non-synthetic records and focused authorization tests. Keep development accounts loopback-only, staging health-only, protected flags false, and production untouched until exact qualification and independent review.

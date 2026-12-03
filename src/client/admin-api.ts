@@ -32,6 +32,7 @@ import { PublicApiError } from "./public-api";
 const accountListSchema = z.object({ accounts: z.array(DevelopmentAccountSchema) });
 const authAcceptedSchema = z.object({ accepted: z.literal(true) });
 const emailVerifiedSchema = z.object({ verified: z.literal(true) });
+const protectedOwnerSetupSchema = z.object({ verified: z.literal(true), passwordCreated: z.literal(true) });
 const credentialRecoveredSchema = z.object({ recovered: z.literal(true) });
 const developmentMailboxSchema = z.object({ messages: z.array(z.object({
   idempotencyKey: z.string(), to: z.array(z.string()), subject: z.string(), text: z.string(), createdAt: z.string(),
@@ -48,6 +49,33 @@ export async function getDevelopmentAccounts(): Promise<DevelopmentAccount[]> {
 
 export function createDevelopmentSession(userId: string): Promise<AdminSession> {
   return request("/api/v1/auth/dev/session", AdminSessionSchema, { method: "POST", body: { userId } });
+}
+
+export function isLocalDevelopmentBrowser() {
+  const hostname = window.location.hostname.toLowerCase();
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+}
+
+export function createProtectedPasswordSession(email: string, password: string): Promise<AdminSession> {
+  return request("/api/v1/auth/protected/password/session", AdminSessionSchema, { method: "POST", body: { email, password } });
+}
+
+export function requestProtectedOwnerBootstrap() {
+  return request("/api/v1/auth/protected/owner/bootstrap/request", authAcceptedSchema, { method: "POST", body: {} });
+}
+
+export function completeProtectedOwnerBootstrap(token: string, password: string, passwordConfirmation: string) {
+  return request("/api/v1/auth/protected/owner/bootstrap/complete", protectedOwnerSetupSchema,
+    { method: "POST", body: { token, password, passwordConfirmation } });
+}
+
+export function requestProtectedPasswordRecovery(email: string) {
+  return request("/api/v1/auth/protected/password/recovery/request", authAcceptedSchema, { method: "POST", body: { email } });
+}
+
+export function completeProtectedPasswordRecovery(token: string, password: string, passwordConfirmation: string) {
+  return request("/api/v1/auth/protected/password/recovery/complete", credentialRecoveredSchema,
+    { method: "POST", body: { token, password, passwordConfirmation } });
 }
 
 export function setupDevelopmentEmailPassword(password: string, passwordConfirmation: string, csrfToken: string) {
@@ -91,6 +119,10 @@ export function getDevelopmentMailbox(email: string) {
 
 export function createEmployeePinSession(employeeId: string, pin: string): Promise<AdminSession> {
   return request("/api/v1/auth/employee/session", AdminSessionSchema, { method: "POST", body: { employeeId, pin } });
+}
+
+export function createProtectedEmployeePinSession(employeeId: string, pin: string): Promise<AdminSession> {
+  return request("/api/v1/auth/protected/employee/session", AdminSessionSchema, { method: "POST", body: { employeeId, pin } });
 }
 
 export function setupEmployeePin(body: { employeeId: string; initialPin: string; pin: string; pinConfirmation: string }): Promise<AdminSession> {

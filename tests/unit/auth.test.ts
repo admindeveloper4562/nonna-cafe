@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { digest, type Actor } from "../../src/modules/auth";
+import { deriveSecretHash, toHex } from "../../src/modules/employee-auth";
 import worker from "../../src/worker";
 
 it("keeps synthetic account discovery and sign-in confined to loopback development", async () => {
@@ -59,6 +61,7 @@ type SessionFixture = {
 async function requestSession(session: SessionFixture) {
   let filters: unknown[] | undefined;
   const activityUpdates: unknown[][] = [];
+  const queries: string[] = [];
   const environment = {
     APP_ENV: "development",
     DEV_AUTH_ENABLED: "true",
@@ -66,8 +69,9 @@ async function requestSession(session: SessionFixture) {
     MEDIA_PUBLISHING_ENABLED: "false",
     ASSETS: { fetch: () => new Response() },
     DB: {
-      prepare: (query: string) => ({
-        bind: (...values: unknown[]) => ({
+      prepare: (query: string) => {
+        queries.push(query);
+        return { bind: (...values: unknown[]) => ({
           first: async () => {
             if (!query.includes("FROM sessions s")) return null;
             filters = values;
@@ -93,25 +97,26 @@ async function requestSession(session: SessionFixture) {
             activityUpdates.push(values);
             return { meta: { changes: 1 } };
           },
-        }),
-      }),
+        }) };
+      },
     } as unknown as D1Database,
   };
   const response = await worker.request("http://localhost/api/v1/auth/session", {
     headers: { cookie: "nonna_session=synthetic-session-token" },
   }, environment);
-  return { response, filters, activityUpdates };
+  return { response, filters, activityUpdates, queries };
 }
 
 it("enforces the 12-hour absolute and 30-minute idle bounds and refreshes activity", async () => {
   const now = Date.now();
-  const { response, filters, activityUpdates } = await requestSession({
+  const { response, filters, activityUpdates, queries } = await requestSession({
     issuedAt: new Date(now - 60 * 60 * 1000).toISOString(),
     expiresAt: new Date(now + 11 * 60 * 60 * 1000).toISOString(),
     lastSeenAt: new Date(now - 29 * 60 * 1000).toISOString(),
   });
 
   expect(response.status).toBe(200);
+  expect(queries[0]).not.toContain("account_auth_credentials");
   expect(filters).toHaveLength(4);
   const absoluteAgeMs = now - Date.parse(String(filters?.[2]));
   const idleAgeMs = now - Date.parse(String(filters?.[3]));
@@ -146,4 +151,196 @@ it("rejects a session beyond the 12-hour absolute age even if its stored expiry 
 
   expect(response.status).toBe(401);
   expect(activityUpdates).toHaveLength(0);
+});
+
+async function protectedAuthEnvironment(options: {
+  enabled: boolean; production?: boolean; identity?: boolean; role?: Actor["user"]["role"]; verifiedEmailHash?: string;
+}) {
+  const queries: string[] = [];
+  const email = "owner@example.invalid";
+  const role = options.role ?? "owner";
+  const identity = {
+    id: "owner-protected-test",
+    email,
+    displayName: "Synthetic protected owner",
+    role,
+    authMethod: role === "manager" || role === "staff" ? "employee_pin" : "email_password",
+    verifiedEmailHash: options.verifiedEmailHash ?? await digest(email),
+    sessionId: "protected-session",
+    csrfToken: "protected-csrf-token-value-32-chars",
+  };
+  const DB = {
+    prepare: (sql: string) => {
+      queries.push(sql);
+      return {
+        bind: () => ({
+          first: async () => sql.includes("FROM sessions s") && options.identity && sql.includes("protected_auth_identities") ? identity : null,
+          all: async () => ({ results: [] }),
+          run: async () => ({ meta: { changes: 1 } }),
+        }),
+      };
+    },
+  } as unknown as D1Database;
+  return {
+    queries,
+    env: {
+      APP_ENV: options.production ? "production" : "staging",
+      DEV_AUTH_ENABLED: "false",
+      PROTECTED_AUTH_ENABLED: options.enabled ? "true" : "false",
+      PUBLIC_ORIGIN: "",
+      MEDIA_PUBLISHING_ENABLED: "false",
+      ASSETS: { fetch: () => new Response() },
+      DB,
+    } as unknown as Env,
+  };
+}
+
+it("resolves only an activated non-synthetic identity in explicitly enabled staging", async () => {
+  const { env, queries } = await protectedAuthEnvironment({ enabled: true, identity: true });
+  const host = "https://staging-nonna.admin-developer4562.workers.dev";
+  const response = await worker.request(`${host}/api/v1/auth/session`, {
+    headers: { cookie: "nonna_session=opaque-protected-session" },
+  }, env);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ user: { id: "owner-protected-test", role: "owner" } });
+  expect(queries[0]).toContain("identity.is_synthetic = 0");
+  expect(queries[0]).toContain("u.is_synthetic = 0");
+  expect(queries[0]).toContain("identity.activated_at IS NOT NULL");
+  expect(queries[0]).toContain("identity.auth_method = s.auth_method");
+  expect(queries[0]).toContain("u.is_synthetic = 0");
+  expect(queries[0]).toContain("credential.email_verified_at IS NOT NULL");
+  expect(queries[0]).toContain("s.expires_at > ?");
+  expect(queries[0]).toContain("s.issued_at > ?");
+
+  const sessionQueries = queries.length;
+  const unqualifiedAdmin = await worker.request(`${host}/api/v1/admin/pages`, {
+    headers: { cookie: "nonna_session=opaque-protected-session" },
+  }, env);
+  expect(unqualifiedAdmin.status).toBe(401);
+  expect(queries).toHaveLength(sessionQueries);
+});
+
+it("requires protected manager PIN sessions to retain verified recovery email and active M classification", async () => {
+  const { env, queries } = await protectedAuthEnvironment({ enabled: true, identity: true, role: "manager" });
+  const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
+    headers: { cookie: "nonna_session=opaque-protected-session" },
+  }, env);
+
+  expect(response.status).toBe(200);
+  expect(queries[0]).toContain("employee.classification = 'M'");
+  expect(queries[0]).toContain("credential.pin_hash IS NOT NULL");
+  expect(queries[0]).toContain("recovery.email_verified_at IS NOT NULL");
+});
+
+it("rejects development identities without a protected identity and keeps production disabled", async () => {
+  const staging = await protectedAuthEnvironment({ enabled: true, identity: false });
+  const stagingResponse = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
+    headers: { cookie: "nonna_session=development-session-token" },
+  }, staging.env);
+  expect(stagingResponse.status).toBe(401);
+  expect(staging.queries[0]).toContain("protected_auth_identities");
+  expect(staging.queries[0]).toContain("identity.is_synthetic = 0");
+
+  const production = await protectedAuthEnvironment({ enabled: true, production: true, identity: true });
+  const productionResponse = await worker.request("https://nonna.example/api/v1/auth/session", {
+    headers: { cookie: "nonna_session=protected-session-token" },
+  }, production.env);
+  expect(productionResponse.status).toBe(401);
+  expect(production.queries).toHaveLength(0);
+});
+
+it("keeps protected staging session resolution off unless explicitly enabled", async () => {
+  const disabled = await protectedAuthEnvironment({ enabled: false, identity: true });
+  const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
+    headers: { cookie: "nonna_session=protected-session-token" },
+  }, disabled.env);
+  expect(response.status).toBe(401);
+  expect(disabled.queries).toHaveLength(0);
+});
+
+it("rejects a protected session when the verified email no longer matches the account address", async () => {
+  const { env } = await protectedAuthEnvironment({ enabled: true, identity: true, verifiedEmailHash: "f".repeat(64) });
+  const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
+    headers: { cookie: "nonna_session=stale-email-session" },
+  }, env);
+
+  expect(response.status).toBe(401);
+});
+
+it("creates a protected owner password session only for an activated non-synthetic staging identity", async () => {
+  const email = "owner@example.invalid";
+  const password = "synthetic-test-password";
+  const salt = new Uint8Array(16).fill(7);
+  const passwordHash = await deriveSecretHash(password, salt, 100_000);
+  const queries: string[] = [];
+  const statements: string[] = [];
+  const account = {
+    id: "owner-protected-test", email, displayName: "Test Owner", role: "owner", revision: 3,
+    passwordSalt: toHex(salt), passwordHash, passwordIterations: 100_000,
+    verifiedEmailHash: await digest(email), emailVerifiedAt: new Date().toISOString(),
+    failedAttempts: 0, lockedUntil: null,
+  };
+  const DB = {
+    prepare: (sql: string) => {
+      queries.push(sql);
+      return {
+        sql,
+        bind: (...values: unknown[]) => {
+          void values;
+          return {
+            sql,
+            first: async () => sql.includes("FROM users user JOIN account_auth_credentials") ? account : null,
+            all: async () => ({ results: [{ capability: "*" }] }),
+            run: async () => ({ meta: { changes: 1 } }),
+          };
+        },
+      };
+    },
+    batch: async (batchStatements: Array<{ sql: string }>) => {
+      statements.push(...batchStatements.map(({ sql }) => sql));
+      return batchStatements.map(() => ({ meta: { changes: 1 } }));
+    },
+  } as unknown as D1Database;
+  const env = {
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
+  } as unknown as Env;
+
+  const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/protected/password/session", {
+    method: "POST",
+    headers: {
+      Origin: "https://staging-nonna.admin-developer4562.workers.dev",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, password }),
+  }, env);
+
+  expect(response.status).toBe(201);
+  expect(await response.json()).toMatchObject({ user: { id: account.id, role: "owner" }, capabilities: ["*"] });
+  expect(response.headers.get("set-cookie")).toContain("HttpOnly; SameSite=Strict");
+  expect(response.headers.get("set-cookie")).toContain("Secure");
+  expect(queries[0]).toContain("user.is_synthetic = 0");
+  expect(queries[0]).toContain("identity.auth_method = 'email_password'");
+  expect(queries[0]).toContain("identity.activated_at IS NOT NULL");
+  expect(statements[0]).toContain("protected_auth_identities");
+  expect(statements[0]).toContain("user.is_synthetic = 0");
+});
+
+it("keeps protected password sign-in unavailable when disabled or in production", async () => {
+  for (const [appEnv, enabled] of [["staging", "false"], ["production", "true"]]) {
+    const env = {
+      APP_ENV: appEnv, DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: enabled,
+      PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() },
+      DB: { prepare: () => { throw new Error("disabled auth must not query D1"); } },
+    } as unknown as Env;
+    const host = appEnv === "production" ? "nonna.example.invalid" : "staging-nonna.admin-developer4562.workers.dev";
+    const response = await worker.request(`https://${host}/api/v1/auth/protected/password/session`, {
+      method: "POST",
+      headers: { Origin: `https://${host}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.invalid", password: "synthetic-test-password" }),
+    }, env);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
+  }
 });
