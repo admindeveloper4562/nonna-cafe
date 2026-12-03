@@ -209,4 +209,31 @@ describe("protected restaurant profile CMS", () => {
     expect(insert?.values.at(-2)).toBe(2);
     expect(insert?.values.at(-1)).toBe(99);
   });
+
+  it("verifies and publishes actual preparation stations without changing synthetic revisions", async () => {
+    const f = await fixture();
+    f.sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+      VALUES ('synthetic-stations', 'preparation_stations', 99, ?, 'published', 'synthetic-owner', ?),
+        ('actual-stations-1', 'preparation_stations', 1, ?, 'published', 'owner-1', ?),
+        ('actual-stations-2', 'preparation_stations', 2, ?, 'draft', 'owner-1', ?)`)
+      .run(JSON.stringify(stations("Synthetic")), new Date().toISOString(), JSON.stringify(stations("Actual")),
+        new Date().toISOString(), JSON.stringify(stations("Actual draft")), new Date().toISOString());
+    const mutationHeaders = { ...headers, Origin: f.host, "X-CSRF-Token": "csrf-token-123456789012345678901234", "Content-Type": "application/json" };
+    const verify = await worker.request(`${f.host}/api/v1/admin/preparation-stations/2/verify`, {
+      method: "POST", headers: mutationHeaders, body: JSON.stringify({ expectedRevision: 2 }),
+    }, f.env);
+    expect(verify.status).toBe(200);
+    expect(await verify.json()).toMatchObject({ revision: 2, status: "verified" });
+    for (const action of ["approve", "publish"] as const) {
+      const response = await worker.request(`${f.host}/api/v1/admin/preparation-stations/2/${action}`, {
+        method: "POST", headers: mutationHeaders, body: JSON.stringify({ expectedRevision: 2 }),
+      }, f.env);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ revision: 2, state: action === "approve" ? "approved" : "published" });
+    }
+    expect(f.sqlite.prepare("SELECT state FROM settings_revisions WHERE id = 'actual-stations-1'").get()).toEqual({ state: "archived" });
+    expect(f.sqlite.prepare("SELECT state FROM settings_revisions WHERE id = 'actual-stations-2'").get()).toEqual({ state: "published" });
+    expect(f.sqlite.prepare("SELECT state FROM settings_revisions WHERE id = 'synthetic-stations'").get()).toEqual({ state: "published" });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE details_json LIKE '%protected_actual%'").get()).toEqual({ count: 3 });
+  });
 });
