@@ -31,7 +31,7 @@ function setup() {
     CREATE TABLE users (
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, role TEXT NOT NULL,
       status TEXT NOT NULL, auth_provider TEXT NOT NULL, provider_subject TEXT, revision INTEGER NOT NULL,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1
     );
     CREATE TABLE sessions (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, csrf_token TEXT NOT NULL,
@@ -41,7 +41,7 @@ function setup() {
       id TEXT PRIMARY KEY, user_id TEXT, supervisor_user_id TEXT, employee_id TEXT NOT NULL, classification TEXT NOT NULL,
       full_name TEXT NOT NULL, nickname TEXT, email TEXT NOT NULL, phone TEXT, position TEXT NOT NULL,
       employment_started_on TEXT, internal_notes TEXT, employment_status TEXT NOT NULL, revision INTEGER NOT NULL,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1
     );
     CREATE TABLE employee_auth_credentials (
       employee_record_id TEXT PRIMARY KEY, setup_expires_at TEXT, activated_at TEXT, pin_salt TEXT, pin_hash TEXT, pin_iterations INTEGER,
@@ -89,9 +89,11 @@ function setup() {
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0072_auth_email_provider_acceptance.sql"), "utf8"));
 
   const now = new Date().toISOString();
-  sqlite.prepare(`INSERT INTO users VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject, revision, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
     .run("owner", "owner@example.invalid", "Synthetic owner", "owner", now, now);
-  sqlite.prepare(`INSERT INTO users VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject, revision, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
     .run("manager", "manager@example.invalid", "Synthetic manager", "manager", now, now);
   for (const [id, token, csrf] of [["owner", ownerToken, ownerCsrf], ["manager", managerToken, managerCsrf]]) {
     sqlite.prepare(`INSERT INTO sessions
@@ -105,7 +107,8 @@ function setup() {
 
   function employee(id: string, userId: string, employmentStatus: "active" | "resigned", updatedAt: string,
     role: "staff" | "manager" = "staff", classification: "R" | "M" = role === "manager" ? "M" : "R") {
-    sqlite.prepare(`INSERT INTO users VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
+    sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject, revision, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?)`)
       .run(userId, `${userId}@example.invalid`, "Synthetic employee", role, now, now);
     sqlite.prepare(`INSERT INTO employee_records
       (id, user_id, employee_id, classification, full_name, nickname, email, phone, position,
