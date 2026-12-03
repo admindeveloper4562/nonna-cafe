@@ -116,6 +116,21 @@ export const PrivacyAdminResponseSchema = z.object({
     employeeMetadata: z.array(EmployeeRetentionMetadataSchema).max(100),
   }),
 });
+export const ProtectedPrivacyRetentionPreviewSchema = z.object({
+  scope: z.literal("actual"), environment: z.literal("staging"), previewOnly: z.literal(true), deletionPerformed: z.literal(false),
+  asOf: z.string().datetime(),
+  records: z.array(z.object({
+    recordType: z.enum(["reservation", "feedback"]),
+    policyStatus: z.enum(["missing", "draft", "active", "retired"]),
+    policyRevision: z.number().int().nullable(), retentionDays: z.number().int().nullable(),
+    eligibleCount: z.number().int().nonnegative(),
+  })),
+  exclusions: z.object({
+    paymentEvidence: z.literal("manual_owner_disposition_360_days"),
+    financialRecords: z.literal("excluded_pending_legal_retention_policy"),
+    staff: z.literal("excluded_pending_actual_employee_retention_lifecycle"),
+  }),
+});
 export const PrivacyRequestResultSchema = z.object({
   id: z.string(), status: z.enum(["open", "approved", "completed", "denied"]), identityStatus: z.enum(["pending", "verified", "rejected"]), revision: z.number().int(),
   record: z.record(z.string(), z.unknown()).optional(),
@@ -128,3 +143,4 @@ export const PrivacyRequestDetailSchema = z.object({
 
 export type PrivacyAdminResponse = z.infer<typeof PrivacyAdminResponseSchema>;
 export type PrivacyRequestInput = z.infer<typeof PrivacyRequestInputSchema>;
+export type ProtectedPrivacyRetentionPreview = z.infer<typeof ProtectedPrivacyRetentionPreviewSchema>;
