@@ -64,6 +64,9 @@ export {
 } from "./payment-evidence";
 export type { PaymentEvidence, PaymentEvidenceDispositionInput, PaymentEvidenceHoldInput, PaymentEvidenceHoldReleaseInput, PaymentEvidenceReviewInput } from "./payment-evidence";
 export {
+  ProtectedActualServiceDayBlockersSchema,
+  ProtectedActualServiceDayCurrentSchema,
+  ProtectedActualServiceDayMutationSchema,
   ServiceDayCloseBlockersSchema,
   ServiceDayCloseInputSchema,
   ServiceDayCurrentSchema,
@@ -83,7 +86,7 @@ export {
   ServiceDaySchema,
   ServiceDayStatusSchema,
 } from "./service-days";
-export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayPaperPaymentInput, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
+export type { ProtectedActualServiceDayBlockers, ServiceDay, ServiceDayCloseBlockers, ServiceDayPaperPaymentInput, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
 export {
   GuestServiceRequestInputSchema,
   GuestServiceRequestReceiptSchema,
@@ -120,6 +123,7 @@ export {
 export type { AdminEmployee, EmployeeClassification, EmployeeCreateInput, EmployeeEditInput } from "./employees";
 export {
   AdminZoneLayoutSchema,
+  ProtectedAdminZoneLayoutSchema,
   DiningTableSchema,
   DiningTableStatusSchema,
   DiningTableCreateInputSchema,
@@ -173,10 +177,11 @@ export {
   EmployeeRetentionDispositionInputSchema,
   EmployeeRetentionDispositionResultSchema,
   PrivacyAdminResponseSchema,
+  ProtectedPrivacyRetentionPreviewSchema,
   PrivacyRequestResultSchema,
   PrivacyRequestDetailSchema,
 } from "./privacy";
-export type { PrivacyAdminResponse, PrivacyRequestInput } from "./privacy";
+export type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview } from "./privacy";
 export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEventNameSchema, AnalyticsRouteIdSchema } from "./analytics";
 export type { AnalyticsEventInput } from "./analytics";
 export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrendReportSchema } from "./analytics-reports";
@@ -293,6 +298,13 @@ export {
   ReservationStaffListSchema,
   ReservationStaffRecordSchema,
   ReservationArrivalOptionsSchema,
+  ProtectedReservationStaffListSchema,
+  ProtectedReservationStaffSummarySchema,
+  ProtectedReservationStaffRecordSchema,
+  ProtectedReservationZoneOptionSchema,
+  ProtectedReservationArrivalOptionsSchema,
+  ProtectedReservationArrivalInputSchema,
+  ProtectedReservationArrivalResultSchema,
   ReservationTableAssignmentInputSchema,
   ReservationTableAssignmentResultSchema,
   ReservationTransitionInputSchema,
@@ -311,7 +323,7 @@ export {
   ReservationPolicyEditInputSchema,
   ReservationSettingsWorkflowInputSchema,
 } from "./reservations";
-export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ReservationPolicy, ReservationPublicConfiguration, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
+export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ProtectedReservationZoneOption, ReservationPolicy, ReservationPublicConfiguration, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
 export {
   AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,

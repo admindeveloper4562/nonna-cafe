@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { AdminReportQuerySchema, AdminReportSchema, PreparedWeeklySettlementReportSchema,
   type AdminReport, type AdminReportQuery } from "../../packages/contracts/src";
 import { analyticsPeriod } from "../marketing/analytics-period";
-import { apiFailure, getActor, hasCapability, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, type RequestEnvironment } from "./auth";
 
 type Basis = "actual" | "synthetic";
 type EventRow = { day: string; synthetic: number; eventRecords: number; pageViews: number; menuViews: number };
@@ -28,7 +28,16 @@ export const adminReportsApi = new Hono<RequestEnvironment>();
 
 adminReportsApi.get("/admin/reports", async (context) => {
   context.header("Cache-Control", "no-store");
-  const actor = await getActor(context);
+  const actualSettlement = context.req.query("type") === "settlement" && context.req.query("basis") === "actual";
+  const protectedActual = actualSettlement && context.env.APP_ENV !== "development";
+  // This optional staging flag is intentionally absent from Wrangler until the actual-ledger integration is approved.
+  const actorResult = protectedActual
+    ? await getProtectedActor(context,
+      (context.env as Env & { PROTECTED_ACTUAL_REPORTING_ENABLED?: string }).PROTECTED_ACTUAL_REPORTING_ENABLED === "true",
+      "analytics:read")
+    : await getActor(context);
+  if (actorResult instanceof Response) return actorResult;
+  const actor = actorResult;
   if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to generate reports.", 401);
   if (!hasCapability(actor, "analytics:read")) return apiFailure(context, "FORBIDDEN", "This account cannot generate aggregate reports.", 403);
   const parsed = AdminReportQuerySchema.safeParse({
@@ -47,13 +56,15 @@ adminReportsApi.get("/admin/reports", async (context) => {
     const result = query.type === "campaign"
       ? await campaignReport(context.env.DB, query, window.endUtc)
       : query.type === "settlement"
-        ? await settlementReport(context.env.DB, query, window.startUtc, window.endUtc)
+        ? await settlementReport(context.env.DB, query, window.startUtc, window.endUtc,
+          query.basis === "actual" ? "actual" : "synthetic")
         : await dailyReport(context.env.DB, query, window.startUtc, window.endUtc, canReadFinancials);
     const response = AdminReportSchema.parse({
       reportVersion: "0.1.0", type: query.type,
       period: { from: query.from, to: query.to, timeZone: "Asia/Bangkok", granularity: reportGranularity(query.type) },
       basis: query.type === "settlement" && query.basis === "both" ? "synthetic" : query.basis,
-      generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type),
+      generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type,
+        query.type === "settlement" ? query.basis === "actual" ? "actual" : "synthetic" : undefined),
       rows: result.rows, truncated: result.truncated,
     });
     if (query.format === "csv") {
@@ -205,12 +216,12 @@ async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: st
   return { rows: grouped.map((row) => projectRow(row, query.type, canReadFinancials)), truncated: false };
 }
 
-async function settlementReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string) {
-  // The service-day ledger is synthetic-only today; never label it as actual settlement data.
-  if (query.basis === "actual") return { rows: [], truncated: false };
+async function settlementReport(db: D1Database, query: AdminReportQuery, startUtc: string, endUtc: string,
+  basis: "actual" | "synthetic" = query.basis === "actual" ? "actual" : "synthetic") {
+  const synthetic = basis === "synthetic" ? 1 : 0;
   const [days, payments, deposits, refunds, discounts, orderChanges, recoveries] = await Promise.all([
-    db.prepare("SELECT business_date AS day FROM service_days WHERE is_synthetic = 1 AND business_date >= ? AND business_date <= ? ORDER BY business_date")
-      .bind(query.from, query.to).all<{ day: string }>(),
+    db.prepare("SELECT business_date AS day FROM service_days WHERE is_synthetic = ? AND business_date >= ? AND business_date <= ? ORDER BY business_date")
+      .bind(synthetic, query.from, query.to).all<{ day: string }>(),
     db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT payment.id) AS verifiedPayments,
       SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
       SUM(CASE WHEN payment.method = 'cash' AND payment.private_event_deposit_id IS NULL THEN payment.change_satang ELSE 0 END) AS cashChangeSatang,
@@ -220,50 +231,50 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
       SUM(CASE WHEN payment.method = 'bank_transfer' THEN allocation.settledSatang ELSE 0 END) AS bankTransferSettledSatang,
       SUM(allocation.tipSatang) AS tipSatang
       FROM service_day_attributions attribution
-      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1
+      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = ?
       JOIN bill_payments payment ON payment.id = attribution.entity_id AND payment.status = 'verified'
-      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = ?
       JOIN (SELECT payment_id, SUM(amount_satang) AS settledSatang, SUM(tip_satang) AS tipSatang
         FROM bill_payment_allocations GROUP BY payment_id) allocation ON allocation.payment_id = payment.id
-      WHERE attribution.is_synthetic = 1 AND attribution.event_type = 'payment.verified'
+      WHERE attribution.is_synthetic = ? AND attribution.event_type = 'payment.verified'
         AND NOT EXISTS (SELECT 1 FROM bill_payment_reversals reversal WHERE reversal.payment_id = payment.id)
         AND day.business_date >= ? AND day.business_date <= ?
       GROUP BY day.business_date ORDER BY day.business_date`)
-      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+      .bind(synthetic, synthetic, synthetic, query.from, query.to).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day,
       SUM(CASE WHEN deposit.method = 'cash' THEN deposit.received_amount_satang ELSE 0 END) AS cashReceivedSatang,
       SUM(CASE WHEN deposit.method = 'cash' THEN deposit.change_satang ELSE 0 END) AS cashChangeSatang,
       SUM(CASE WHEN deposit.status IN ('verified_held', 'owner_review') THEN deposit.amount_satang ELSE 0 END) AS depositHeldSatang
       FROM private_event_deposits deposit JOIN service_days day
-        ON day.id = deposit.received_service_day_id AND day.is_synthetic = 1
-      WHERE deposit.is_synthetic = 1 AND day.business_date >= ? AND day.business_date <= ?
+        ON day.id = deposit.received_service_day_id AND day.is_synthetic = ?
+      WHERE deposit.is_synthetic = ? AND day.business_date >= ? AND day.business_date <= ?
         AND deposit.status IN ('verified_held', 'owner_review', 'applied')
       GROUP BY day.business_date ORDER BY day.business_date`)
-      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+      .bind(synthetic, synthetic, query.from, query.to).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day, SUM(refund.amount_satang) AS refundSatang,
         SUM(refund.tip_satang) AS refundedTipSatang
       FROM service_day_refund_attributions attribution
-      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = 1
+      JOIN service_days day ON day.id = attribution.service_day_id AND day.is_synthetic = ?
       JOIN bill_refunds refund ON refund.id = attribution.refund_id
-      JOIN bills bill ON bill.id = refund.bill_id AND bill.is_synthetic = 1
+      JOIN bills bill ON bill.id = refund.bill_id AND bill.is_synthetic = ?
       WHERE day.business_date >= ? AND day.business_date <= ? GROUP BY day.business_date`)
-      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+      .bind(synthetic, synthetic, query.from, query.to).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT date(adjustment.created_at, '+7 hours') AS day, SUM(adjustment.amount_satang) AS discountSatang
-      FROM bill_adjustments adjustment JOIN bills bill ON bill.id = adjustment.bill_id AND bill.is_synthetic = 1
+      FROM bill_adjustments adjustment JOIN bills bill ON bill.id = adjustment.bill_id AND bill.is_synthetic = ?
       WHERE adjustment.created_at >= ? AND adjustment.created_at < ? GROUP BY day`)
-      .bind(startUtc, endUtc).all<Record<string, string | number | null>>(),
+      .bind(synthetic, startUtc, endUtc).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT date(change.created_at, '+7 hours') AS day,
         COUNT(DISTINCT CASE WHEN change.action = 'customer_cancel' THEN change.source_order_id END) AS cancelledOrders,
         COUNT(DISTINCT CASE WHEN change.action = 'customer_edit' THEN change.source_order_id END) AS replacedOrders
-      FROM order_change_history change JOIN orders source ON source.id = change.source_order_id AND source.is_synthetic = 1
+      FROM order_change_history change JOIN orders source ON source.id = change.source_order_id AND source.is_synthetic = ?
       WHERE change.created_at >= ? AND change.created_at < ? GROUP BY day`)
-      .bind(startUtc, endUtc).all<Record<string, string | number | null>>(),
+      .bind(synthetic, startUtc, endUtc).all<Record<string, string | number | null>>(),
     db.prepare(`SELECT day.business_date AS day, COUNT(DISTINCT recovery.payment_id) AS recoveredPayments
-      FROM service_day_recoveries recovery JOIN service_days day ON day.id = recovery.service_day_id AND day.is_synthetic = 1
+      FROM service_day_recoveries recovery JOIN service_days day ON day.id = recovery.service_day_id AND day.is_synthetic = ?
       JOIN bill_payments payment ON payment.id = recovery.payment_id
-      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = 1
+      JOIN bills bill ON bill.id = payment.bill_id AND bill.is_synthetic = ?
       WHERE day.business_date >= ? AND day.business_date <= ? GROUP BY day.business_date`)
-      .bind(query.from, query.to).all<Record<string, string | number | null>>(),
+      .bind(synthetic, synthetic, query.from, query.to).all<Record<string, string | number | null>>(),
   ]);
 
   const daily = new Map<string, SettlementTotals>();
@@ -314,7 +325,7 @@ async function settlementReport(db: D1Database, query: AdminReportQuery, startUt
   }
   return {
     rows: [...weekly].map(([period, values]) => ({
-      ...projectRow(emptyDaily(period, "synthetic"), "settlement", true),
+      ...projectRow(emptyDaily(period, basis), "settlement", true),
       expectedDays: expectedDays.get(period) ?? 0,
       recordDays: values.serviceDays,
       settledRevenueSatang: values.settledRevenueSatang,
@@ -491,7 +502,7 @@ function bucket(date: string, granularity: "weekly" | "monthly", from: string, t
   return { label: `${monday < from ? from : monday}..${sunday > to ? to : sunday}` };
 }
 
-function reportDefinitions(type: AdminReportQuery["type"]): string[] {
+function reportDefinitions(type: AdminReportQuery["type"], settlementBasis: Basis = "synthetic"): string[] {
   const common = "ช่วงวันที่เป็น Asia/Bangkok; แถวที่ไม่มีเหตุการณ์ telemetry ใช้ null แทนจำนวนผู้เข้าชม เพราะไม่มี log ไม่ได้พิสูจน์ว่าไม่มีคน.";
   const definitions: Record<AdminReportQuery["type"], string[]> = {
     daily: [common, "Page views และ menu views เป็น client-unverified event counts ไม่ใช่ reach หรือ sessions."],
@@ -501,7 +512,7 @@ function reportDefinitions(type: AdminReportQuery["type"]): string[] {
     reservation: ["คำขอจัดตามวันสร้าง; ยืนยัน/มาถึงนับสถานะของคำขอเดียวกันถึง exclusive end ของช่วง." , "party size เป็นขนาดกลุ่มที่ขอ/จองไว้ ไม่ใช่จำนวนแขกจริง; ไม่รวมข้อมูลติดต่อ."],
     feedback: ["เฉพาะ feedback ที่ผ่าน moderation เป็น reviewed; export นี้มีแต่จำนวนและคะแนนเฉลี่ย ไม่รวมข้อความ."],
     financial: ["เฉพาะ daily-metric revision ที่อนุมัติ; actual ต้อง verified และ synthetic แยกจาก actual." , "ยอดเป็น satang; null คือไม่ทราบ/ไม่มี revision. รายได้ไม่ถูกจัดสรรให้ campaign และไม่ใช่กำไร."],
-    settlement: ["ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูลสังเคราะห์เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.",
+    settlement: [`ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูล${settlementBasis === "synthetic" ? "สังเคราะห์" : "จริง"}เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.`,
       "Tips, refunds, discounts, cancelled/replaced orders และ paper-recovery references แสดงแยก. Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ.",
       "Applied event deposits are included in settled revenue and shown as a subset. Held or owner-review deposits are not revenue until applied and are grouped by receipt service day.",
       "Held amounts reflect status when generated; immutable weekly snapshots preserve their as-of value. สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok และตัดตามช่วงที่เลือก. วันที่ไม่มี service-day/record จะไม่มีแถว; ค่า 0 ในวันที่มี service-day หมายถึงไม่พบระเบียนชนิดนั้น."],
