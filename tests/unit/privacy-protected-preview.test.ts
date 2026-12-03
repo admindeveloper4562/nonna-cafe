@@ -50,7 +50,7 @@ function database() {
 
 function env(overrides: Record<string, unknown> = {}) {
   return {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true",
     PUBLIC_ORIGIN: "https://staging.nonna.example", DB: database(),
     ASSETS: { fetch: async () => new Response() }, ...overrides,
   } as never;
@@ -109,9 +109,18 @@ it("keeps the protected preview unavailable outside staging protected auth", asy
     env({ APP_ENV: "production" }),
     env({ PROTECTED_AUTH_ENABLED: "false" }),
     env({ DEV_AUTH_ENABLED: "true" }),
+    env({ PROTECTED_PRIVACY_ENABLED: undefined }),
+    env({ PROTECTED_PRIVACY_ENABLED: "false" }),
   ]) {
     expect((await preview(environment)).status).toBe(404);
   }
+});
+
+it("keeps the privacy preview staging-only when its dedicated gate is enabled", async () => {
+  for (const environment of [env({ APP_ENV: "development" }), env({ APP_ENV: "production" })]) {
+    expect((await preview(environment)).status).toBe(404);
+  }
+  expect((await preview(env({ PROTECTED_PRIVACY_ENABLED: "true" }))).status).toBe(200);
 });
 
 it("requires the privacy capability and a valid CSRF token", async () => {

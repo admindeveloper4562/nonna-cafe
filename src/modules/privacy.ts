@@ -49,7 +49,9 @@ type PrivacyRequestRow = {
 export const privacyApi = new Hono<RequestEnvironment>();
 
 privacyApi.post("/admin/privacy/protected/retention-preview", async (context) => {
-  const actor = await getProtectedActor(context, true, "privacy:read", true);
+  const actor = await getProtectedActor(
+    context, String(context.env.PROTECTED_PRIVACY_ENABLED) === "true", "privacy:read", true,
+  );
   if (actor instanceof Response) return actor;
   if (actor.user.role !== "owner" && actor.user.role !== "manager") {
     return apiFailure(context, "FORBIDDEN", "This account cannot access protected privacy tools.", 403);
