@@ -12,7 +12,7 @@ import {
   EmployeeEditInputSchema,
   type EmployeeClassification,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { formatEmployeeId } from "./employee-id";
 import { inspectImage } from "../media/inspect-image";
 import { readBoundedBytes, readBoundedJsonBody } from "./request-body";
@@ -22,36 +22,39 @@ const maxEmployeePhotoBytes = 5 * 1024 * 1024;
 export const employeesAdminApi = new Hono<RequestEnvironment>();
 
 employeesAdminApi.get("/admin/employees", async (context) => {
-  const actor = await authorize(context, "employees:read");
-  if (actor instanceof Response) return actor;
+  const access = await authorizeRoster(context, "employees:read");
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const now = new Date().toISOString();
-  const rows = await context.env.DB!.prepare(`SELECT e.id, e.user_id AS userId, e.supervisor_user_id AS supervisorUserId,
+  const rows = await context.env.DB!.prepare(`SELECT e.id,
+      ${synthetic ? "e.user_id" : "NULL"} AS userId, ${synthetic ? "e.supervisor_user_id" : "NULL"} AS supervisorUserId,
       e.employee_id AS employeeId, e.classification, e.full_name AS fullName, e.nickname, e.email, e.phone,
       e.position, e.employment_started_on AS employmentStartedOn, e.internal_notes AS internalNotes,
       e.employment_status AS employmentStatus,
-      CASE WHEN e.user_id IS NULL THEN 'not_provisioned' ELSE COALESCE(u.status, 'disabled') END AS accessStatus,
-      CASE WHEN credential.employee_record_id IS NULL THEN 'not_started'
+      ${synthetic ? "CASE WHEN e.user_id IS NULL THEN 'not_provisioned' ELSE COALESCE(u.status, 'disabled') END" : "'not_provisioned'"} AS accessStatus,
+      ${synthetic ? `CASE WHEN credential.employee_record_id IS NULL THEN 'not_started'
         WHEN credential.activated_at IS NOT NULL THEN 'active'
-        WHEN credential.setup_expires_at <= ? THEN 'expired' ELSE 'pending' END AS pinSetupStatus,
-      credential.setup_expires_at AS pinSetupExpiresAt,
-      (SELECT photo.uploaded_at FROM employee_profile_photos photo
+        WHEN credential.setup_expires_at <= ? THEN 'expired' ELSE 'pending' END` : "'not_started'"} AS pinSetupStatus,
+      ${synthetic ? "credential.setup_expires_at" : "NULL"} AS pinSetupExpiresAt,
+      ${synthetic ? `(SELECT photo.uploaded_at FROM employee_profile_photos photo
         WHERE photo.employee_record_id = e.id AND photo.replaced_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM employee_retention_dispositions disposition
             WHERE disposition.photo_id = photo.id AND disposition.status = 'disposed')
-        LIMIT 1) AS profilePhotoUploadedAt,
+        LIMIT 1)` : "NULL"} AS profilePhotoUploadedAt,
       e.revision
-    FROM employee_records e LEFT JOIN users u ON u.id = e.user_id
-    LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id
-    WHERE (? = 'owner' OR e.supervisor_user_id = ?)
+    FROM employee_records e
+    ${synthetic ? "LEFT JOIN users u ON u.id = e.user_id LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id" : ""}
+    WHERE e.is_synthetic = ? AND (? = 'owner' OR e.supervisor_user_id = ?)
     ORDER BY e.classification, e.employee_id`)
-    .bind(now, actor.user.role, actor.user.id).all<Record<string, unknown>>();
+    .bind(...(synthetic ? [now] : []), Number(synthetic), actor.user.role, actor.user.id).all<Record<string, unknown>>();
   context.header("Cache-Control", "no-store");
-  return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic: true }));
+  return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic }));
 });
 
 employeesAdminApi.post("/admin/employees", async (context) => {
-  const actor = await authorize(context, "employees:write", true);
-  if (actor instanceof Response) return actor;
+  const access = await authorizeRoster(context, "employees:write", true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const body = await readBoundedJsonBody(context.req.raw, 4096);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the employee details.", body.kind === "too-large" ? 413 : 400);
   const parsed = EmployeeCreateInputSchema.safeParse(body.value);
@@ -59,17 +62,17 @@ employeesAdminApi.post("/admin/employees", async (context) => {
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "employee", [issue.message]])));
   if (!mayManageClassification(actor.user.role, parsed.data.classification)) return apiFailure(context, "FORBIDDEN", "Only an owner can create a manager or owner record.", 403);
 
-  const reusable = await context.env.DB!.prepare(`SELECT employee_id AS employeeId, released_at AS releasedAt,
+  const reusable = synthetic ? await context.env.DB!.prepare(`SELECT employee_id AS employeeId, released_at AS releasedAt,
       released_by AS releasedBy FROM employee_id_reuse_pool WHERE classification = ?
     ORDER BY released_at, employee_id LIMIT 1`).bind(parsed.data.classification)
-    .first<{ employeeId: string; releasedAt: string; releasedBy: string }>();
+    .first<{ employeeId: string; releasedAt: string; releasedBy: string }>() : null;
   const sequence = reusable ? null : await context.env.DB!.prepare("SELECT next_number AS nextNumber FROM employee_id_sequences WHERE prefix = ?")
     .bind(parsed.data.classification).first<{ nextNumber: number }>();
   if (!reusable && (!sequence || !Number.isSafeInteger(sequence.nextNumber))) return apiFailure(context, "SERVICE_UNAVAILABLE", "Employee numbering is unavailable.", 503);
   const employeeId = reusable?.employeeId ?? formatEmployeeId(parsed.data.classification, sequence!.nextNumber);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const setupExpiresAt = !["O"].includes(parsed.data.classification)
+  const setupExpiresAt = synthetic && !["O"].includes(parsed.data.classification)
     && !["resigned", "suspended"].includes(parsed.data.employmentStatus)
     ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
     : null;
@@ -85,12 +88,12 @@ employeesAdminApi.post("/admin/employees", async (context) => {
   const allocationIndex = 0;
   statements.push(db.prepare(`INSERT INTO employee_records
     (id, supervisor_user_id, employee_id, classification, full_name, nickname, email, phone, position,
-     employment_started_on, internal_notes, employment_status, created_at, updated_at)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+     employment_started_on, internal_notes, employment_status, created_at, updated_at, is_synthetic)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     WHERE ${reusable ? "NOT EXISTS (SELECT 1 FROM employee_id_reuse_pool WHERE employee_id = ?)" : "EXISTS (SELECT 1 FROM employee_id_sequences WHERE prefix = ? AND next_number = ?)"}`)
     .bind(id, actor.user.role === "manager" ? actor.user.id : null, employeeId, parsed.data.classification,
       parsed.data.fullName, parsed.data.nickname, parsed.data.email, parsed.data.phone, parsed.data.position,
-      parsed.data.employmentStartedOn, parsed.data.internalNotes, parsed.data.employmentStatus, now, now,
+      parsed.data.employmentStartedOn, parsed.data.internalNotes, parsed.data.employmentStatus, now, now, Number(synthetic),
       ...(reusable ? [employeeId] : [parsed.data.classification, sequence!.nextNumber + 1])));
   const employeeIndex = statements.length - 1;
   if (setupExpiresAt) {
@@ -129,7 +132,7 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
   const actor = await authorize(context, "employees:read");
   if (actor instanceof Response) return actor;
   const access = await context.env.DB!.prepare(`SELECT employee_id AS employeeId FROM employee_records
-    WHERE id = ? AND (? = 'owner' OR supervisor_user_id = ?)
+    WHERE id = ? AND is_synthetic = 1 AND (? = 'owner' OR supervisor_user_id = ?)
       AND (? = 'owner' OR classification IN ('S', 'R', 'C'))`)
     .bind(context.req.param("id"), actor.user.role, actor.user.id, actor.user.role).first<{ employeeId: string }>();
   if (!access) return apiFailure(context, "NOT_FOUND", "The employee record was not found.", 404);
@@ -168,7 +171,7 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
   const employee = await context.env.DB!.prepare(`SELECT 1 AS allowed FROM employee_records employee
     WHERE employee.id = ? AND (? = 'owner' OR employee.supervisor_user_id = ?)
       AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
-      AND employee.employment_status NOT IN ('resigned', 'suspended')`)
+      AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = 1`)
     .bind(id, actor.user.role, actor.user.id, actor.user.role).first<{ allowed: number }>();
   if (!employee) return apiFailure(context, "NOT_FOUND", "The employee record was not found or is not in your scope.", 404);
 
@@ -191,7 +194,7 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
           SELECT 1 FROM employee_records employee WHERE employee.id = ?
             AND (? = 'owner' OR employee.supervisor_user_id = ?)
             AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
-            AND employee.employment_status NOT IN ('resigned', 'suspended'))`)
+            AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = 1)`)
         .bind(actor.user.id, now, id, id, actor.user.role, actor.user.id, actor.user.role),
       context.env.DB!.prepare(`INSERT INTO employee_profile_photos
         (id, employee_record_id, object_key, content_type, byte_size, sha256, uploaded_by, uploaded_at, is_synthetic)
@@ -199,7 +202,7 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
           SELECT 1 FROM employee_records employee WHERE employee.id = ?
             AND (? = 'owner' OR employee.supervisor_user_id = ?)
             AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
-            AND employee.employment_status NOT IN ('resigned', 'suspended'))`)
+            AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = 1)`)
         .bind(photoId, id, objectKey, image.mime, body.bytes.byteLength, sha256, actor.user.id, now, Number(context.env.APP_ENV !== "production"),
           id, actor.user.role, actor.user.id, actor.user.role),
       context.env.DB!.prepare(`INSERT INTO audit_events
@@ -231,7 +234,7 @@ employeesAdminApi.get("/admin/employees/:id/photo", async (context) => {
       AND NOT EXISTS (SELECT 1 FROM employee_retention_dispositions disposition
         WHERE disposition.photo_id = photo.id AND disposition.status = 'disposed')
       AND (? = 'owner' OR employee.supervisor_user_id = ?)
-      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) LIMIT 1`)
+      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) AND employee.is_synthetic = 1 LIMIT 1`)
     .bind(context.req.param("id"), actor.user.role, actor.user.id, actor.user.role)
     .first<{ objectKey: string; contentType: string; byteSize: number }>();
   if (!photo) return apiFailure(context, "NOT_FOUND", "The employee photo was not found or is not in your scope.", 404);
@@ -256,7 +259,7 @@ employeesAdminApi.post("/admin/employees/:id/pin-reset", async (context) => {
       employee.classification, employee.user_id AS userId, employee.employment_status AS employmentStatus,
       employee.revision, user.status AS userStatus, user.auth_provider AS authProvider
     FROM employee_records employee LEFT JOIN users user ON user.id = employee.user_id
-    WHERE employee.id = ? AND (? = 'owner' OR employee.supervisor_user_id = ?) LIMIT 1`)
+    WHERE employee.id = ? AND employee.is_synthetic = 1 AND (? = 'owner' OR employee.supervisor_user_id = ?) LIMIT 1`)
     .bind(id, actor.user.role, actor.user.id).first<{
       id: string; employeeId: string; classification: EmployeeClassification; userId: string | null;
       employmentStatus: string; revision: number; userStatus: string | null; authProvider: string | null;
@@ -336,7 +339,7 @@ employeesAdminApi.post("/admin/employees/:id/release-expired-id", async (context
       employee.revision, credential.setup_expires_at AS setupExpiresAt, credential.activated_at AS activatedAt,
       credential.credential_revision AS credentialRevision
     FROM employee_records employee JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
-    WHERE employee.id = ? AND (? = 'owner' OR employee.supervisor_user_id = ?) LIMIT 1`)
+    WHERE employee.id = ? AND employee.is_synthetic = 1 AND (? = 'owner' OR employee.supervisor_user_id = ?) LIMIT 1`)
     .bind(id, actor.user.role, actor.user.id).first<{
       id: string; employeeId: string; classification: EmployeeClassification; userId: string | null;
       employmentStatus: string; revision: number; setupExpiresAt: string; activatedAt: string | null; credentialRevision: number;
@@ -391,8 +394,9 @@ employeesAdminApi.post("/admin/employees/:id/release-expired-id", async (context
 });
 
 employeesAdminApi.patch("/admin/employees/:id", async (context) => {
-  const actor = await authorize(context, "employees:write", true);
-  if (actor instanceof Response) return actor;
+  const access = await authorizeRoster(context, "employees:write", true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const body = await readBoundedJsonBody(context.req.raw, 4096);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the employee change.", body.kind === "too-large" ? 413 : 400);
   const parsed = EmployeeEditInputSchema.safeParse(body.value);
@@ -402,16 +406,22 @@ employeesAdminApi.patch("/admin/employees/:id", async (context) => {
 
   const id = context.req.param("id");
   const current = await context.env.DB!.prepare(`SELECT employee_id AS employeeId, classification, revision,
-      user_id AS userId, employment_status AS employmentStatus
+      user_id AS userId, email, employment_status AS employmentStatus
     FROM employee_records WHERE id = ? AND (? = 'owner' OR supervisor_user_id = ?)
-      AND (? = 'owner' OR classification IN ('S', 'R', 'C'))`)
-    .bind(id, actor.user.role, actor.user.id, actor.user.role).first<{
-      employeeId: string; classification: EmployeeClassification; revision: number; userId: string | null; employmentStatus: string;
+      AND (? = 'owner' OR classification IN ('S', 'R', 'C')) AND is_synthetic = ?`)
+    .bind(id, actor.user.role, actor.user.id, actor.user.role, Number(synthetic)).first<{
+      employeeId: string; classification: EmployeeClassification; revision: number; userId: string | null; email: string; employmentStatus: string;
     }>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The employee record was not found or is not in your scope.", 404);
   if (current.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The employee record changed. Reload before saving.", 409);
 
   const classificationChanged = current.classification !== parsed.data.classification;
+  if (!synthetic && current.userId && classificationChanged) {
+    return apiFailure(context, "CONFLICT", "An enrolled employee's classification cannot change through roster editing.", 409);
+  }
+  if (!synthetic && current.userId && parsed.data.email !== current.email) {
+    return apiFailure(context, "CONFLICT", "Verify the replacement employee email before changing this account.", 409);
+  }
   const employmentStatusChanged = current.employmentStatus !== parsed.data.employmentStatus;
   const sequence = classificationChanged
     ? await context.env.DB!.prepare("SELECT next_number AS nextNumber FROM employee_id_sequences WHERE prefix = ?")
@@ -431,19 +441,22 @@ employeesAdminApi.patch("/admin/employees/:id", async (context) => {
       revision = revision + 1, updated_at = ?
     WHERE id = ? AND revision = ? AND (? = 'owner' OR supervisor_user_id = ?)
       AND (? = 'owner' OR (classification IN ('S', 'R', 'C') AND ? IN ('S', 'R', 'C')))
-      AND (? = 0 OR EXISTS (SELECT 1 FROM employee_id_sequences WHERE prefix = ? AND next_number = ?))`)
+      AND (? = 0 OR EXISTS (SELECT 1 FROM employee_id_sequences WHERE prefix = ? AND next_number = ?))
+      AND (user_id IS NULL OR EXISTS (SELECT 1 FROM users existing_user WHERE existing_user.id = employee_records.user_id
+        AND existing_user.auth_provider = 'development' AND existing_user.is_synthetic = ?))
+      AND is_synthetic = ?`)
     .bind(nextEmployeeId, parsed.data.classification, parsed.data.fullName, parsed.data.nickname, parsed.data.email,
       parsed.data.phone, parsed.data.position, parsed.data.employmentStartedOn, parsed.data.internalNotes,
       parsed.data.employmentStatus, now, id, parsed.data.expectedRevision, actor.user.role, actor.user.id,
       actor.user.role, parsed.data.classification, Number(classificationChanged), parsed.data.classification,
-      sequence ? sequence.nextNumber + 1 : 0));
+      sequence ? sequence.nextNumber + 1 : 0, Number(synthetic), Number(synthetic)));
   statements.push(context.env.DB!.prepare(`UPDATE users SET email = ?, display_name = ?,
       role = CASE WHEN ? = 'M' THEN 'manager' WHEN ? IN ('S', 'R', 'C') THEN 'staff' ELSE role END,
       revision = revision + 1, updated_at = ?
-    WHERE id = ? AND auth_provider = 'development' AND EXISTS
+    WHERE id = ? AND auth_provider = 'development' AND is_synthetic = ? AND EXISTS
       (SELECT 1 FROM employee_records WHERE id = ? AND revision = ? AND employee_id = ? AND user_id = users.id)`)
     .bind(parsed.data.email, parsed.data.fullName, parsed.data.classification, parsed.data.classification, now,
-      current.userId, id, parsed.data.expectedRevision + 1, nextEmployeeId));
+      current.userId, Number(synthetic), id, parsed.data.expectedRevision + 1, nextEmployeeId));
   const userUpdateIndex = statements.length - 1;
   if (classificationChanged && sequence) {
     statements.push(context.env.DB!.prepare(`UPDATE employee_id_history SET retired_at = ?, retired_reason = 'classification_changed'
@@ -501,6 +514,21 @@ async function authorize(context: RequestContext, capability: string, mutation =
   if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "You cannot access employee records.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return actor;
+}
+
+async function authorizeRoster(context: RequestContext, capability: string, mutation = false) {
+  const synthetic = isLocalDevelopment(context);
+  const rosterEnabled = context.env.APP_ENV === "staging" && context.env.DEV_AUTH_ENABLED === "false"
+    && String(context.env.PROTECTED_AUTH_ENABLED) === "true"
+    && String((context.env as Env & { PROTECTED_EMPLOYEE_ROSTER_ENABLED?: string }).PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true";
+  if ((!synthetic && !rosterEnabled) || !context.env.DB) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  const actor = await getActor(context, { allowProtected: true });
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to manage employee records.", 401);
+  if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "You cannot access employee records.", 403);
+  if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  return { actor, synthetic };
 }
 
 async function hashPhoto(bytes: Uint8Array) {

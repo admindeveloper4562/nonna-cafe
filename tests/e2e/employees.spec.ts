@@ -96,3 +96,31 @@ test("manager manages scoped roster while owner controls privileged classificati
   }, { id: ownerRequests.managerRecord.id });
   expect(outsideScope).toBe(404);
 });
+
+test("protected roster mode hides synthetic PIN, photo, and history controls", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/admin/");
+  const owner = await login(page, "dev-owner");
+  expect(owner.status).toBe(201);
+  await page.route("**/api/v1/admin/employees", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await route.fulfill({ json: { synthetic: false, employees: [{
+      id: "actual-employee-sample", userId: null, supervisorUserId: null, employeeId: "R999",
+      classification: "R", fullName: "Roster sample", nickname: null, email: "roster.sample@example.test",
+      phone: null, position: "Reception", employmentStartedOn: null, internalNotes: null,
+      employmentStatus: "active", accessStatus: "not_provisioned", pinSetupStatus: "not_started",
+      pinSetupExpiresAt: null, profilePhotoUploadedAt: null, revision: 1,
+    }] } });
+  });
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
+  await page.getByRole("button", { name: "Employees" }).click();
+
+  await expect(page.getByText("protected staging roster")).toBeVisible();
+  await expect(page.getByText("ข้อมูลในทะเบียน staging แยกจากข้อมูลสังเคราะห์ ไม่มีการตั้ง PIN หรือส่งอีเมล และยังไม่สามารถใช้บัญชีพนักงานเข้าใช้งานได้"))
+    .toBeVisible();
+  await expect(page.getByText("Roster sample")).toBeVisible();
+  await expect(page.getByRole("button", { name: /ตั้งค่า PIN|รีเซ็ต PIN/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ประวัติรหัสพนักงาน" })).toHaveCount(0);
+  await expect(page.getByLabel("รูปโปรไฟล์ส่วนตัว")).toHaveCount(0);
+});

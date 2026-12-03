@@ -47,7 +47,7 @@ export const AdminEmployeeSchema = EmployeeFieldsSchema.extend({
   profilePhotoUploadedAt: z.string().nullable(),
   revision: z.number().int().positive(),
 });
-export const AdminEmployeesSchema = z.object({ employees: z.array(AdminEmployeeSchema), synthetic: z.literal(true) });
+export const AdminEmployeesSchema = z.object({ employees: z.array(AdminEmployeeSchema), synthetic: z.boolean() });
 export const AdminEmployeeMutationSchema = z.object({ id: z.string(), employeeId: z.string(), classification: EmployeeClassificationSchema, revision: z.number().int().positive(), setupExpiresAt: z.string().nullable().optional() });
 export const EmployeePinSetupMutationSchema = z.object({ employeeId: EmployeeIdSchema, setupExpiresAt: z.string(), pinSetupStatus: z.literal("pending"), revision: z.number().int().positive() });
 export const EmployeeIdReleaseMutationSchema = z.object({ employeeId: z.string(), released: z.literal(true) });

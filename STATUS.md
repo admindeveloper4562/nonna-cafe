@@ -1,32 +1,31 @@
 # Project status
 
-Document version: 0.2.82
+Document version: 0.2.84 candidate
 Updated: 2026-12-03
 
 Application version: 0.1.0 (unreleased)
 Frozen specifications: 0.1.0 and 0.2.0 (unchanged)
-Engineering target: 0.19.0 — Engineering Completion and Owner Configuration Readiness; **not qualified**
+Engineering milestone 0.19.0: **not qualified**; protected remote administration continues under v0.22.0.
 
-## Canonical repository
+## Repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Branch: `develop`; SHA `2129953094ab4bda766ac9e4620ad668e488015e`; tree `dff78c605b243f1b576ab67879b39bc60760e653`.
-- PR #55 docs/registry reconciliation merged at the current SHA. Its exact head `484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe` has the same tree. Engineering `46986306967` and frozen-spec `46986307176` passed.
-- PR #56 remains open as a draft from `feature/v022-auth-g01-session-isolation`. Latest source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` (tree `3590a71e66fc6a46187b1364e604791a93580de4`) adds a managed-email allowlisted owner bootstrap, protected password/PIN sign-in UI, email-verified password recovery and migration 0081; local synthetic sessions remain loopback-only. On this exact head, frozen-spec run `47006964538` passed; engineering run `47006964560` passed candidate validation then stopped at the intentional draft guard, skipping all application jobs. Local focused auth tests passed 32/32, typecheck/build/lint passed; employee-auth Playwright passed 6/6 on preceding source `90d60825...` only. This is not full remote qualification. Migrations 0079–0081 remain candidate-only; flags remain false; no staging migration/deployment, live email or production action occurred.
-- PR #53 remains the latest qualified application runtime: head `95c57250d924ce661e0e2dcc47ddaf472a9d57e9`, integrated at `bed393b3346aa5afa9226fd3c206c725457c4eaf`, exact tree match. PR #49 consolidated PRs #46–#48; they are not claimed as independent develop integrations. PR #55 is integrated; PR #56 is the only open PR.
+- Canonical `develop`: `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf`; tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`.
+- PR #56 is merged. Its exact qualified head is `0712cfdba3c8472e8be90a34b617dbca429e8db1`, with the same tree as the develop merge. Engineering run `47015021157` and frozen-spec run `47015021148` passed.
+- PRs #46–#48 are closed/merged in GitHub because their source commits are in PR #49’s integrated history; PR #49 remains their single qualification/integration boundary. PR #50 fixed service-day test synchronization. PRs #53–#56 integrate later qualified application and authentication work.
+- Open draft PR #57 tracks `feature/v022-protected-employee-roster`; the exact recorded head `61a142a7104af40d1e086d0abd7108567f59e6e7` was draft-guarded (engineering run `47020751547`; application jobs skipped) while frozen-spec run `47020751571` passed. Registry synchronization is now being committed; re-fetch the exact head before marking ready. Source implementation commit is `0fe4e94688054fb326bf58ee50a54f67c00451a2`. Migration 0082 is candidate-only.
 
-## Qualification and staging
-- The prior integrated 310/311 failure is resolved by merged PR #50. The original workflow had no trace/error artifact; the corrected test verifies the current-day API response and inserted open record before asserting the loaded heading and retaining Bangkok-date/UTC-payment attribution. PR #50 exact engineering `46949578502` and frozen-spec `46949578858` passed; PR #53 later passed the same scenario in engineering `46971570966`.
+## Verification and staging
 
-- PR #53 engineering `46971570966` passed: 227 unit tests across 59 files and 88 browser scenarios (core 54, privacy/settings 7, restaurant-day/website 27). One transient core socket error passed on retry; aggregate quality passed. Frozen-spec run `46971570959` passed.
-- Its synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds. Production RPO/RTO and provider-native recovery remain unmeasured.
-- Guarded staging run `46973219445` passed exact-tree provenance, binding validation, health-only Preview deploy and smoke. It reported no migrations pending after 0078. `/healthz` returned HTTP 200; `/`, `/admin/`, `/staff/`, `/api/v1/auth` and `/api/v1/admin` returned HTTP 404. Preview: https://staging-nonna.admin-developer4562.workers.dev. Production was untouched.
-- PR #55 is documentation/registry only and did not change runtime or infrastructure. PR #56 remains a partial, unqualified protected-auth candidate. Its UI and backend are not exposed in the current health-only Preview; the owner bootstrap requires managed `PROTECTED_OWNER_EMAIL` and separate live-email authorization. No full remote application qualification or staging run is claimed.
+- PR #56 qualification: 244 unit tests and 88 browser tests (54 core, 7 privacy/settings, 27 restaurant-day/website), 332 total passing. Recovery restored 81 migrations, 8 R2 objects and 13 hashed files in 29.724 seconds. Production RPO/RTO remain unmeasured.
+- Guarded staging workflow `47016365454` succeeded on integrated SHA `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf`. It applied migrations 0079–0081 and smoke-tested the named health-only Preview. `/healthz` returned 200; `/`, `/admin/`, `/staff/`, `/api/v1/auth` and `/api/v1/admin` returned 404. Preview: https://staging-nonna.admin-developer4562.workers.dev. Production was untouched.
+- Local roster checks: 6/6 focused API unit tests; 1/1 focused Playwright UI test; targeted ESLint, TypeScript, build and fresh SQLite replay of migrations 0001–0082 passed. The first UI-test attempt lacked the suite’s tablet viewport and timed out at navigation; the corrected test explicitly sets 820×1180 and passed. These checks do not replace exact remote PR qualification.
+- Staging and production feature flags remain false. The full application remains unavailable through the Preview.
 
-## Registry and remaining gates
+## Remaining work and gates
 
-Candidate registry snapshot 0.2.82: 101 tasks, 92 complete, 9 in progress, none not started. Canonical develop remains on registry 0.2.79 until an eligible merge. PRIV-005 is complete for integrated synthetic scope; production retention activation and real-data disposition remain owner/legal gates. The 251-entry, 17-category gap register is still being reconciled row by row; aggregate CI does not close it.
+Registry 0.2.84 tracks 101 tasks: 92 complete and 9 in progress. The 251-entry, 17-category NONNA-DELTA-001 gap register is being reconciled row by row; aggregate test results do not close its entries. Integrated and staging migration inventory is 0001–0081; 0082 is unqualified and not staged.
 
-Actual business and employee data, bank/tax settings, approved public content, protected owner activation, physical iPad/printer acceptance, live Resend/LINE tests, privacy/legal activation, independent security review, provider-native recovery, CLOUD-001 publisher confirmation and exact production approval remain open. Authenticator-app MFA is owner-deferred; email verification is not MFA. The application is unreleased, v0.19.0 is not qualified, and production deployment remains prohibited.
+Actual restaurant, employee, bank and tax values remain unset. Physical iPad/printer/QR acceptance, live Resend/LINE delivery, legal/privacy activation, independent security review, provider-native recovery, publisher-only CLOUD-001 confirmation and exact production approval remain pending. Email verification is not MFA; authenticator-app MFA is owner-deferred. THB 0 additional expenditure and no production deployment remain in force.
 
-**Next task:** implement the first explicitly gated protected admin API slice with provenance-separated synthetic/non-synthetic records and focused authorization tests. Keep development accounts loopback-only, staging health-only, protected flags false, and production untouched until exact qualification and independent review.
+See [CURRENT_CHECKPOINT.md](docs/handover/CURRENT_CHECKPOINT.md), [FINAL_ENGINEERING_STATUS.md](docs/handover/FINAL_ENGINEERING_STATUS.md), and [RELEASE_QUALIFICATION.md](docs/handover/RELEASE_QUALIFICATION.md) for the current evidence and exact next task.
