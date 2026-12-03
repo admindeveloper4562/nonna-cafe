@@ -75,6 +75,10 @@ function seedMenu() {
   database.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
     VALUES ('actual-owner', 'email_password', 0, ?, ?)`)
     .run(timestamp, timestamp);
+  database.prepare(`INSERT INTO actual_service_days
+    (id, business_date, status, revision, opened_by, opened_at, last_operation_id, created_at, updated_at)
+    VALUES ('actual-service-day', '2026-12-03', 'open', 1, 'actual-owner', ?, 'actual-service-day-open', ?, ?)`)
+    .run(timestamp, timestamp, timestamp);
 
   const categories = [
     { id: "category-synthetic", slug: "synthetic-category", synthetic: 1 as const },

@@ -23,6 +23,23 @@ export const ServiceDayCloseBlockersSchema = z.object({
   unreconciledPaymentMethods: z.number().int().nonnegative(),
 });
 
+export const ProtectedActualServiceDayBlockersSchema = z.object({
+  activeSessions: z.number().int().nonnegative(),
+  unresolvedOrders: z.number().int().nonnegative(),
+});
+
+export const ProtectedActualServiceDayCurrentSchema = z.object({
+  synthetic: z.literal(false),
+  serviceDay: ServiceDaySchema.nullable(),
+  blockers: ProtectedActualServiceDayBlockersSchema,
+});
+
+export const ProtectedActualServiceDayMutationSchema = z.object({
+  synthetic: z.literal(false),
+  serviceDay: ServiceDaySchema,
+  blockers: ProtectedActualServiceDayBlockersSchema,
+});
+
 export const ServiceDayReconciliationMethodSchema = z.enum(["cash", "bank_transfer"]);
 const satang = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const revision = z.number().int().positive();
@@ -142,6 +159,7 @@ export const ServiceDayMutationSchema = z.object({
 
 export type ServiceDay = z.infer<typeof ServiceDaySchema>;
 export type ServiceDayCloseBlockers = z.infer<typeof ServiceDayCloseBlockersSchema>;
+export type ProtectedActualServiceDayBlockers = z.infer<typeof ProtectedActualServiceDayBlockersSchema>;
 export type ServiceDayReconciliationInput = z.infer<typeof ServiceDayReconciliationInputSchema>;
 export type ServiceDayRecovery = z.infer<typeof ServiceDayRecoverySchema>;
 export type ServiceDayRecoveryInput = z.infer<typeof ServiceDayRecoveryInputSchema>;
