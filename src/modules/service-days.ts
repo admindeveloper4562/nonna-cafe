@@ -4,6 +4,8 @@ import {
   ServiceDayCurrentSchema,
   ServiceDayMutationSchema,
   ServiceDayOpenInputSchema,
+  ProtectedActualServiceDayCurrentSchema,
+  ProtectedActualServiceDayMutationSchema,
   ServiceDayPaperPaymentInputSchema,
   ServiceDayPaperPaymentResultSchema,
   ServiceDayRecoveryInputSchema,
@@ -13,10 +15,130 @@ import {
   RmsNotificationServiceDaySummaryPayloadSchema,
   RmsNotificationServiceDaySummaryResultSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const serviceDaysApi = new Hono<RequestEnvironment>();
+
+serviceDaysApi.get("/protected/actual/service-days/current", async (context) => {
+  const access = await authorizeActualServiceDays(context);
+  if (access instanceof Response) return access;
+  try {
+    const [day, blockers] = await Promise.all([
+      access.db.prepare(`SELECT id, business_date AS businessDate, status, revision,
+          opened_by AS openedBy, opened_at AS openedAt, closing_started_by AS closingStartedBy,
+          closing_started_at AS closingStartedAt, closed_by AS closedBy, closed_at AS closedAt
+        FROM actual_service_days
+        ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'closing' THEN 1 ELSE 2 END, business_date DESC LIMIT 1`)
+        .first<ServiceDayRow>(),
+      getActualServiceDayBlockers(access.db),
+    ]);
+    context.header("Cache-Control", "no-store");
+    return context.json(ProtectedActualServiceDayCurrentSchema.parse({ synthetic: false, serviceDay: day ?? null, blockers }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected actual service-day status is unavailable.", 503);
+  }
+});
+
+serviceDaysApi.post("/protected/actual/service-days/open", async (context) => {
+  const access = await authorizeActualServiceDays(context, true);
+  if (access instanceof Response) return access;
+  const body = await readBoundedJsonBody(context.req.raw, 1024);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The service-day request is too large.", 413);
+  const parsed = ServiceDayOpenInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Open a service day without client-supplied business dates.", 422);
+  const blockers = await getActualServiceDayBlockers(access.db);
+  if (hasActualServiceDayBlockers(blockers)) return actualServiceDayCloseBlocked(context, blockers);
+
+  const now = new Date().toISOString();
+  const businessDate = bangkokServiceDate(now);
+  const id = crypto.randomUUID();
+  const operationId = crypto.randomUUID();
+  try {
+    await access.db.batch([
+      access.db.prepare(`INSERT INTO actual_service_days
+        (id, business_date, status, revision, opened_by, opened_at, last_operation_id, created_at, updated_at)
+        VALUES (?, ?, 'open', 1, ?, ?, ?, ?, ?)`)
+        .bind(id, businessDate, access.actor.user.id, now, operationId, now, now),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        VALUES (?, ?, 'service_day.opened', 'service_day', ?, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ businessDate, revision: 1, synthetic: false })),
+    ]);
+  } catch {
+    return apiFailure(context, "CONFLICT", "An actual service day already exists for this business date or another actual operation remains open.", 409);
+  }
+  const created = await access.db.prepare(`SELECT id, business_date AS businessDate, status, revision,
+      opened_by AS openedBy, opened_at AS openedAt, closing_started_by AS closingStartedBy,
+      closing_started_at AS closingStartedAt, closed_by AS closedBy, closed_at AS closedAt
+    FROM actual_service_days WHERE id = ? AND last_operation_id = ?`).bind(id, operationId).first<ServiceDayRow>();
+  if (!created) return apiFailure(context, "SERVICE_UNAVAILABLE", "The actual service day was not persisted.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(ProtectedActualServiceDayMutationSchema.parse({
+    synthetic: false, serviceDay: created, blockers: await getActualServiceDayBlockers(access.db),
+  }), 201);
+});
+
+serviceDaysApi.post("/protected/actual/service-days/:id/close", async (context) => {
+  const access = await authorizeActualServiceDays(context, true);
+  if (access instanceof Response) return access;
+  const body = await readBoundedJsonBody(context.req.raw, 4096);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The close request is too large.", 413);
+  const parsed = ServiceDayCloseInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Provide the current service-day revision.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "body", [issue.message]])));
+  const id = context.req.param("id");
+  const current = await access.db.prepare("SELECT id, status, revision FROM actual_service_days WHERE id = ?")
+    .bind(id).first<{ id: string; status: string; revision: number }>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The actual service day was not found.", 404);
+  if (current.status !== "open" || current.revision !== parsed.data.expectedRevision) {
+    return apiFailure(context, "CONFLICT", "The actual service day changed. Reload before closing it.", 409);
+  }
+  const blockers = await getActualServiceDayBlockers(access.db);
+  if (hasActualServiceDayBlockers(blockers)) return actualServiceDayCloseBlocked(context, blockers);
+
+  const now = new Date().toISOString();
+  const closingOperationId = crypto.randomUUID();
+  const closedOperationId = crypto.randomUUID();
+  try {
+    await access.db.batch([
+      access.db.prepare(`UPDATE actual_service_days SET status = 'closing', revision = revision + 1,
+          closing_started_by = ?, closing_started_at = ?, last_operation_id = ?, updated_at = ?
+        WHERE id = ? AND status = 'open' AND revision = ?`)
+        .bind(access.actor.user.id, now, closingOperationId, now, id, parsed.data.expectedRevision),
+      access.db.prepare(`UPDATE actual_service_days SET status = 'closed', revision = revision + 1,
+          closed_by = ?, closed_at = ?, last_operation_id = ?, updated_at = ?
+        WHERE id = ? AND status = 'closing' AND revision = ? AND last_operation_id = ?`)
+        .bind(access.actor.user.id, now, closedOperationId, now, id, parsed.data.expectedRevision + 1, closingOperationId),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'service_day.closing', 'service_day', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM actual_service_days WHERE id = ? AND status = 'closed' AND last_operation_id = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ revision: parsed.data.expectedRevision + 1, synthetic: false }), id, closedOperationId),
+      access.db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'service_day.closed', 'service_day', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM actual_service_days WHERE id = ? AND status = 'closed' AND last_operation_id = ?)`)
+        .bind(crypto.randomUUID(), access.actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ revision: parsed.data.expectedRevision + 2, synthetic: false }), id, closedOperationId),
+    ]);
+  } catch {
+    const latestBlockers = await getActualServiceDayBlockers(access.db);
+    if (hasActualServiceDayBlockers(latestBlockers)) return actualServiceDayCloseBlocked(context, latestBlockers);
+    return apiFailure(context, "CONFLICT", "The actual service day changed while it was closing. Reload and try again.", 409);
+  }
+  const closed = await access.db.prepare(`SELECT id, business_date AS businessDate, status, revision,
+      opened_by AS openedBy, opened_at AS openedAt, closing_started_by AS closingStartedBy,
+      closing_started_at AS closingStartedAt, closed_by AS closedBy, closed_at AS closedAt
+    FROM actual_service_days WHERE id = ? AND status = 'closed' AND last_operation_id = ?`)
+    .bind(id, closedOperationId).first<ServiceDayRow>();
+  if (!closed || closed.revision !== parsed.data.expectedRevision + 2) {
+    return apiFailure(context, "CONFLICT", "The actual service day changed while it was closing. Reload and try again.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json(ProtectedActualServiceDayMutationSchema.parse({
+    synthetic: false, serviceDay: closed, blockers: await getActualServiceDayBlockers(access.db),
+  }));
+});
 
 serviceDaysApi.get("/staff/service-days/current", async (context) => {
   const access = await authorize(context);
@@ -708,6 +830,30 @@ export async function getCloseBlockers(db: D1Database) {
   };
 }
 
+export async function getActualServiceDayBlockers(db: D1Database) {
+  const [sessions, orders] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS count FROM dining_sessions WHERE is_synthetic = 0 AND status = 'active'")
+      .first<CountRow>(),
+    db.prepare(`SELECT COUNT(*) AS count FROM orders WHERE is_synthetic = 0
+      AND status NOT IN ('delivered', 'rejected', 'cancelled', 'corrected')`).first<CountRow>(),
+  ]);
+  return {
+    activeSessions: Number(sessions?.count ?? 0),
+    unresolvedOrders: Number(orders?.count ?? 0),
+  };
+}
+
+function hasActualServiceDayBlockers(blockers: Awaited<ReturnType<typeof getActualServiceDayBlockers>>) {
+  return blockers.activeSessions > 0 || blockers.unresolvedOrders > 0;
+}
+
+function actualServiceDayCloseBlocked(context: RequestContext, blockers: Awaited<ReturnType<typeof getActualServiceDayBlockers>>) {
+  const details: Record<string, string[]> = {};
+  if (blockers.activeSessions) details.activeSessions = [`${blockers.activeSessions} actual dining session(s) remain open.`];
+  if (blockers.unresolvedOrders) details.unresolvedOrders = [`${blockers.unresolvedOrders} actual order(s) remain unresolved.`];
+  return apiFailure(context, "CONFLICT", "Resolve actual restaurant operations before opening or closing the service day.", 409, details);
+}
+
 function hasBlockers(blockers: { activeSessions: number; unsettledBills: number; pendingPaymentVerifications: number; financialReconciliationIssues: number; unreconciledPaymentMethods: number }) {
   return blockers.activeSessions > 0 || blockers.unsettledBills > 0 || blockers.pendingPaymentVerifications > 0 || blockers.financialReconciliationIssues > 0 || blockers.unreconciledPaymentMethods > 0;
 }
@@ -730,6 +876,17 @@ async function authorize(context: RequestContext, mutation = false) {
   if (!hasCapability(actor, "service-days:manage")) return apiFailure(context, "FORBIDDEN", "Only authorized managers can manage service days.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return { db: context.env.DB, actor };
+}
+
+async function authorizeActualServiceDays(context: RequestContext, mutation = false) {
+  context.header("Cache-Control", "no-store");
+  const featureEnabled = String((context.env as Env & { PROTECTED_SERVICE_DAYS_ENABLED?: string }).PROTECTED_SERVICE_DAYS_ENABLED) === "true";
+  const actor = await getProtectedActor(context, featureEnabled, "service-days:manage", mutation);
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "Only an authorized owner or manager can manage actual service days.", 403);
+  }
+  return { db: context.env.DB!, actor };
 }
 
 async function createPaperBillAndPayment(
