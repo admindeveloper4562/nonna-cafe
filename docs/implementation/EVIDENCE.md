@@ -1,7 +1,15 @@
 # Verification evidence
 
-Document version: 0.2.82
+Document version: 0.2.83 candidate
 Updated: 2026-12-03
+
+## 2026-12-03 — PR #56 integration, staging, and protected roster candidate
+
+- PR #56 exact head `0712cfdba3c8472e8be90a34b617dbca429e8db1`, tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`, merged to `develop` at `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf` with the same tree. Exact engineering run `47015021157` and frozen-spec run `47015021148` passed. Engineering passed 244 unit and 88 browser tests (54 core, 7 privacy/settings, 27 restaurant-day/website), 332 total.
+- Recovery in the exact engineering run restored 81 migrations, 8 R2 objects and 13 hashed files in 29.724 seconds. Production/provider-native RPO/RTO were not measured. PRs #46–#48 source commits are included in PR #49’s integrated history; GitHub marks those source PRs closed/merged by ancestry. PR #49 remains the single independent qualification/integration boundary.
+- Guarded staging workflow `47016365454` passed provenance and binding checks, applied three pending migrations (0079–0081), deployed the existing health-only Preview, and passed smoke: `/healthz` returned 200; `/`, `/admin/`, `/staff/`, `/api/v1/auth`, and `/api/v1/admin` returned 404. Production was untouched. Migration 0082 has not been applied.
+- Candidate branch `feature/v022-protected-employee-roster`, implementation commit `0fe4e94688054fb326bf58ee50a54f67c00451a2`, adds separately gated staging roster reads and create/update with provenance filtering, revision checks, scoped capabilities and no actual-record PIN/photo/history endpoints. Both protected flags remain false.
+- Local focused verification: `tests/unit/employee-roster-api.test.ts` 6/6; `tests/e2e/employees.spec.ts` protected-roster UI check 1/1 (46.5 s); targeted ESLint, `npm run typecheck`, `npm run build`, and a fresh SQLite replay of migrations 0001–0082 with `quick_check=ok` and zero foreign-key violations. An initial browser attempt lacked the shared suite's 820×1180 viewport and timed out before navigation; the test now sets that viewport and passed. Exact remote candidate checks and staging application remain pending.
 
 ## 2026-12-03 — Current protected-auth candidate
 

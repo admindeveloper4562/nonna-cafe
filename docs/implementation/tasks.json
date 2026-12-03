@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.82",
+  "registryVersion": "0.2.83",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.19.0",
   "specificationBaseline": "0.1.0",
@@ -1998,19 +1998,19 @@
         "2026-12-02: PR #49 initial ready-head exact engineering run 46920080217 had 221 passing and 2 failing unit tests; frozen-spec run 46920080101 passed. Failure causes and focused fixture corrections are recorded in EVIDENCE.md and CURRENT_CHECKPOINT.md. The latest PR head requires exact full requalification; QA-005 remains in progress.",
         "2026-12-03: PR #49 exact engineering/frozen-spec checks passed on head de54f3770b01c81c8263bea7e23e95a64151e2c1; integrated workflow 46929285113 failed 1/311 (service-days.spec.ts) and skipped staging. PR #50 source-change commit e104dd3a4c71c3f42a30aa36108f8b2218f81e96 asserts the UI-requested service-day API response and waits for the loaded card; focused Playwright 1/1, targeted ESLint and diff check passed locally. That was a prior checkpoint; subsequent exact PR #50 runs are recorded below, while the refreshed PR head remains pending.",
         "2026-12-03: Integrated run 46929285113 failed at 310/311 and skipped staging. PR #50 exact head 3be61e7dc8287bc6327def7b393a6cd59f41c3df/tree 731b6a81fcbe91ac24880587ab86bec5f140764a passed engineering run 46940898697 and frozen-spec run 46940898553 (223 unit + 88 browser = 311); the service-days case passed 1/1. The current documentation refresh advances the PR head and requires its own exact checks. No staging 0078 or production qualification is claimed.",
-        "2026-12-03: The service-day failure from integrated run 46929285113 is resolved in merged PR #50. Original trace/error-context artifact was unavailable; the corrected test captures the current-day API response, inserted open-day state and loaded UI, retaining Bangkok business-date and UTC late-payment assertions. PR #50 runs 46949578502/46949578858 and PR #53 engineering 46971570966 passed the corrected scenario. The current PR #56 is a separate auth draft, not a service-day regression."
+        "2026-12-03: The service-day failure from integrated run 46929285113 is resolved in merged PR #50. Original trace/error-context artifact was unavailable; the corrected test captures the current-day API response, inserted open-day state and loaded UI, retaining Bangkok business-date and UTC late-payment assertions. PR #50 runs 46949578502/46949578858 and PR #53 engineering 46971570966 passed the corrected scenario. The current PR #56 is a separate auth draft, not a service-day regression.",
+        "2026-12-03: PR #56 exact candidate head 0712cfdba3c8472e8be90a34b617dbca429e8db1 integrated at 73b828c108fc9275fe5fb4972a730f3a8c2bcfcf; engineering 47015021157 and frozen-spec 47015021148 passed (244 unit, 88 browser). Guarded staging 47016365454 applied migrations 0079–0081 and passed health-only 200/404 smoke. Current roster branch migration 0082 is not remotely qualified."
       ],
       "targetMilestone": "0.19.0",
       "verification": {
-        "implementation": "in-progress",
-        "ci": "PR #50 exact source candidate passed 311/311 in 46940898697; frozen-spec 46940898553 passed. Current documentation-refresh head requires requalification; integrated develop run 46929285113 failed 310/311.",
-        "staging": "deployment skipped; staging last confirmed through migration 0077",
+        "implementation": "in-progress; PR #56 exact engineering and staging provenance passed, but v0.19.0 and current roster candidate are not fully qualified",
+        "ci": "PR #56 exact engineering 47015021157 and frozen-spec 47015021148 passed. Current feature/v022-protected-employee-roster candidate awaits exact remote checks.",
+        "staging": "Guarded run 47016365454 applied through 0081 and retained health-only route boundary; 0082 not applied.",
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Qualify the exact refreshed PR #50 head and merge only under repository rules.",
-        "Prove integrated tree provenance and complete guarded staging migration/deploy and health-only route smoke, including migration 0078.",
-        "Reconcile QA-RMS-01–18 and all P0 gap evidence; keep external, owner, legal, security and device gates separate."
+        "Complete exact-candidate qualification for the current coherent implementation.",
+        "Reconcile QA-RMS-01–18 and gap rows individually; keep external, owner, legal, security and device gates separate."
       ]
     },
     {
@@ -3008,19 +3008,19 @@
         "2026-12-02: PR #49 draft preserves source commits from PRs #46–#48 and adds focused reservation, published visit and QR export regression cases. No full combined CI or local execution is claimed.",
         "2026-12-03: Integrated run 46929285113 reported 223 unit + 87/88 browser checks, 310/311 total; the open-service-day Bangkok-midnight/late-payment scenario failed and aggregate qualification failed. PR #50 adds an assertion against the exact UI-triggered API response and waits for the loaded service-day card while retaining the open-state and financial attribution assertions. Focused local service-days E2E passed 1/1. At that prior checkpoint the exact PR #50 runs had not yet been reported; subsequent exact-run evidence is recorded below, while complete integrated synthetic qualification remains pending.",
         "2026-12-03: PR #50 exact candidate passed engineering run 46940898697 and frozen-spec 46940898553 (223 unit + 88 browser = 311); the corrected service-day scenario passed. The integrated predecessor remains 310/311 in run 46929285113, staging was skipped, and the current documentation-refresh PR head needs exact checks. This does not by itself complete QA-RMS-01–18 or establish physical/provider/production acceptance.",
-        "2026-12-03: The service-day failure from integrated run 46929285113 is resolved in merged PR #50. Original trace/error-context artifact was unavailable; the corrected test captures the current-day API response, inserted open-day state and loaded UI, retaining Bangkok business-date and UTC late-payment assertions. PR #50 runs 46949578502/46949578858 and PR #53 engineering 46971570966 passed the corrected scenario. The current PR #56 is a separate auth draft, not a service-day regression."
+        "2026-12-03: The service-day failure from integrated run 46929285113 is resolved in merged PR #50. Original trace/error-context artifact was unavailable; the corrected test captures the current-day API response, inserted open-day state and loaded UI, retaining Bangkok business-date and UTC late-payment assertions. PR #50 runs 46949578502/46949578858 and PR #53 engineering 46971570966 passed the corrected scenario. The current PR #56 is a separate auth draft, not a service-day regression.",
+        "2026-12-03: PR #56 exact 244 unit + 88 browser qualification passed in engineering 47015021157; frozen-spec 47015021148 passed. Guarded staging 47016365454 applied 0079–0081 and maintained health-only 200/404. Current roster branch is not qualified."
       ],
       "verification": {
-        "implementation": "partial",
+        "implementation": "partial; integrated synthetic acceptance is qualified through PR #56, full QA-RMS row-level evidence and external acceptance remain open",
         "local": "focused service-days Playwright 1/1 on PR #50; full integrated acceptance not run locally",
-        "ci": "Exact PR #50 candidate passed 311/311 in 46940898697; integrated develop run 46929285113 failed 310/311; refreshed PR head pending.",
-        "staging": "deployment skipped; application remains health-only",
+        "ci": "PR #56 exact engineering 47015021157 and frozen-spec 47015021148 passed; current roster candidate remote qualification pending.",
+        "staging": "Guarded staging run 47016365454 passed and migration checkpoint is 0081; application routes remain 404.",
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Qualify and integrate the refreshed exact PR candidate, then verify integrated provenance.",
-        "Run guarded staging deployment and confirm migration 0078, health 200, and application routes 404 without modifying production.",
-        "Complete row-level QA-RMS-01–18 evidence and keep actual device, owner, security, legal, provider and production gates separate."
+        "Reconcile each QA-RMS-01–18 criterion with direct implementation and test evidence.",
+        "Qualify and integrate the current roster candidate; keep physical device, owner, provider, security, legal and production gates separate."
       ]
     },
     {
@@ -3049,7 +3049,8 @@
         "2026-12-01: source commit be353d19a2dcb811cbf32521a918c6dc5ddc306c adds private employee-photo metadata migration 0058, development-only bounded/validated R2 upload/read APIs, manager/owner scope, explicit consent attestation, audit/history metadata, private no-store responses and iPad CMS upload. Old objects remain stored pending approved retention rules.",
         "2026-12-01: tests/e2e/employee-profile-photo.spec.ts passed 1/1 in Chromium, including consent requirement, byte-identical private read, replacement history, no public route, history/read/write scope, anonymous denial and iPad consent reset. Request-body unit tests passed 2/2; targeted ESLint, TypeScript and diff check passed. Full remote PR #18 qualification is pending; migration 0058 is not deployed.",
         "2026-12-01: PR #18 integrated migration 0058 and private employee-photo support at d77a4910775a8e101cac3ff24d711f985d7b7d98; staging run 46653897146 applied the migration. Owner/legal retention/deletion policy remains open.",
-        "2026-12-01: PR #19 lifecycle/revocation acceptance passed exact engineering run 46661005778 attempt 2 and frozen-spec run 46661005284; integrated at fd50fd3c7f5a7f3bcf171941cf827d87203131c8. Staging remains health-only. Owner/legal photo retention/deletion policy remains open."
+        "2026-12-01: PR #19 lifecycle/revocation acceptance passed exact engineering run 46661005778 attempt 2 and frozen-spec run 46661005284; integrated at fd50fd3c7f5a7f3bcf171941cf827d87203131c8. Staging remains health-only. Owner/legal photo retention/deletion policy remains open.",
+        "2026-12-03: protected employee roster candidate on feature/v022-protected-employee-roster has focused API unit 6/6 and UI Playwright 1/1 coverage, with migration 0082 locally replayed. This is not remote qualification, actual account provisioning, staging deployment or employee-photo lifecycle closure."
       ],
       "verification": {
         "implementation": "partial",
@@ -3116,7 +3117,8 @@
       "targetMilestone": "0.19.0",
       "evidence": [
         "Owner amendment recorded in DEC-004 on 2026-12-02.",
-        "2026-12-02: Owner setup and protected payment/tax configuration are included in PR #43; DEC-007 reaffirms unknown restaurant, bank and tax facts remain unset. The candidate has source-backed readiness for all 15 categories and a resumable existing-CMS setup panel. Exact full remote qualification is pending; actual device and owner configuration remain external."
+        "2026-12-02: Owner setup and protected payment/tax configuration are included in PR #43; DEC-007 reaffirms unknown restaurant, bank and tax facts remain unset. The candidate has source-backed readiness for all 15 categories and a resumable existing-CMS setup panel. Exact full remote qualification is pending; actual device and owner configuration remain external.",
+        "2026-12-03: separate actual-provenance employee roster candidate adds owner/manager list/create/update UI and API under disabled staging-only gates; source commit 0fe4e94688054fb326bf58ee50a54f67c00451a2, migration 0082. Focused local checks pass; exact remote qualification and activation remain pending."
       ],
       "verification": {
         "implementation": "implemented",
@@ -3156,17 +3158,19 @@
         "2026-12-02: Synthetic owner/marketing verification and manager verified-email own-PIN recovery are included through migration 0067 and bounded provider acceptance through 0072. Existing focused provider branch checks covered nine cases, targeted ESLint, typecheck, build and migration replay through 0073; exact combined candidate qualification and live email remain pending. DEC-007 defers authenticator-app MFA.",
         "2026-12-03: Draft PR #56 source 47ce27498d670008cc0cc068260a30a87fb2f3c6 adds protected owner/marketing verification request/completion. Focused tests passed 11/11; no exact remote qualification, live delivery or staging deployment. Allowlisted owner provisioning and manager email/PIN remain incomplete.",
         "2026-12-03: PR #56 source 0dd160da4c3899df269fe6d53147324e8ed5b1ca adds the staging-gated protected employee-PIN session endpoint. SQLite-backed employee-auth unit tests and existing employee-auth Playwright tests each passed 6/6; manager sessions require the current verified recovery email. Exact frozen-spec 47002849322 passed; engineering 47002849350 stopped at the intentional draft guard before app jobs. No owner provisioning, remote sign-in UI, staging enablement, live email or integration is claimed.",
-        "2026-12-03: Latest PR #56 source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e adds allowlisted owner bootstrap, password setup only after single-use email proof, protected owner/marketing recovery, and remote sign-in UI. Migration 0081 is candidate-only. Current frozen-spec 47006964538 passed; engineering 47006964560 stopped at draft guard before app jobs. Focused auth unit tests passed 32/32; full exact qualification, live delivery, protected business APIs and activation remain pending."
+        "2026-12-03: Latest PR #56 source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e adds allowlisted owner bootstrap, password setup only after single-use email proof, protected owner/marketing recovery, and remote sign-in UI. Migration 0081 is candidate-only. Current frozen-spec 47006964538 passed; engineering 47006964560 stopped at draft guard before app jobs. Focused auth unit tests passed 32/32; full exact qualification, live delivery, protected business APIs and activation remain pending.",
+        "2026-12-03: PR #56 protected identity foundation exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 is integrated at 73b828c108fc9275fe5fb4972a730f3a8c2bcfcf with identical tree. Engineering 47015021157 and frozen-spec 47015021148 passed: 244 unit + 88 browser tests. Guarded staging 47016365454 applied 0079–0081; auth/application routes remain 404, flags false, no identity provisioned or live email sent."
       ],
       "verification": {
-        "implementation": "partial; protected bootstrap/sign-in/recovery source is present on draft PR #56, not integrated or fully qualified",
-        "local": "tests/unit/auth.test.ts, tests/unit/credential-auth.test.ts, tests/unit/employee-auth.test.ts: 32/32; typecheck, targeted ESLint and build pass on latest source. Employee-auth Playwright 6/6 was on preceding source 90d60825 only.",
-        "ci": "Frozen-spec 47006964538 passed on latest source; engineering 47006964560 stopped at the draft guard before static/unit/browser jobs. Not full qualification.",
-        "staging": "not-run; candidate migrations 0079–0080 not applied.",
+        "implementation": "partial; protected identity foundation is integrated and exact-qualified, but actual account activation, protected business administration and employee provisioning remain incomplete",
+        "local": "PR #56 exact hosted engineering: 244 unit and 88 browser tests. Synthetic recovery restored 81 migrations, 8 R2 objects and 13 hashed files in 29.724 seconds.",
+        "ci": "PR #56 exact engineering 47015021157 SUCCESS; exact frozen-spec 47015021148 SUCCESS.",
+        "staging": "Guarded run 47016365454 applied 0079–0081 and retained health-only smoke: /healthz 200, application routes 404; no identity activation.",
         "production": "not-qualified"
       },
       "remainingAcceptance": [
-        "Complete protected employee and business administration with strict data provenance and reviewed authorization; exact full qualification remains required. Real email, owner activation and independent security review remain separate."
+        "Complete protected business administration and safe employee provisioning with strict data provenance and reviewed authorization.",
+        "Live email, owner/employee activation and independent security review remain separate external gates."
       ]
     },
     {
@@ -3211,7 +3215,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop 2129953094ab4bda766ac9e4620ad668e488015e (tree dff78c605b243f1b576ab67879b39bc60760e653). PR #56 latest application source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e (tree 3590a71e66fc6a46187b1364e604791a93580de4) adds allowlisted owner bootstrap, protected password/PIN sign-in, email-verified password recovery and migration 0081. Current exact frozen-spec run 47006964538 passed; engineering 47006964560 passed candidate validation but stopped at the intentional draft guard before application checks. Local focused auth tests passed 32/32, typecheck, lint, build and diff checks passed; employee-auth browser 6/6 was on preceding source 90d60825 only. PR remains draft, unqualified and unintegrated; 0079–0081 are candidate-only; no remote identity, live email, staging deployment or production change occurred.",
+  "candidateStatus": "Canonical develop 73b828c108fc9275fe5fb4972a730f3a8c2bcfcf (tree ead84f433e08112ff9d00906dc8d40e1111a2fa0). PR #56 exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 is integrated with identical tree; engineering 47015021157 and frozen-spec 47015021148 passed (244 unit + 88 browser). Guarded staging run 47016365454 applied 0079–0081 and retained health-only behavior. Feature branch feature/v022-protected-employee-roster at source 0fe4e94688054fb326bf58ee50a54f67c00451a2 adds a separately gated actual-provenance employee roster and candidate migration 0082. Focused local checks pass; exact remote qualification is pending; flags false; no 0082 staging or production action.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3388,23 +3392,21 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "2129953094ab4bda766ac9e4620ad668e488015e",
-    "tree": "dff78c605b243f1b576ab67879b39bc60760e653",
+    "commit": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "tree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
-    "merged": false,
-    "remoteBase": "2129953094ab4bda766ac9e4620ad668e488015e",
+    "merged": true,
+    "remoteBase": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
     "pullRequest": 56,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop remains at 2129953094ab4bda766ac9e4620ad668e488015e. PR #56 application source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e is pushed; this documentation checkpoint is published on the PR branch. Fetch the live PR head and exact workflows before resuming.",
-    "sourceCommit": "1156a4b9f12dd509e67b54deb3b367ede6cbd28e",
-    "integratedDevelopSha": "2129953094ab4bda766ac9e4620ad668e488015e",
-    "sourceTree": "3590a71e66fc6a46187b1364e604791a93580de4",
-    "pullRequestTree": null,
-    "openPullRequests": [
-      56
-    ]
+    "workingTreeNote": "Canonical develop is qualified through PR #56. The active protected employee-roster implementation is on feature/v022-protected-employee-roster; its exact remote qualification is pending.",
+    "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
+    "integratedDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "sourceTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
+    "pullRequestTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
+    "openPullRequests": []
   },
   "blockers": [
     {
@@ -3502,7 +3504,7 @@
       "id": "BLK-017",
       "state": "closed",
       "task": "CLOUD-001",
-      "summary": "PR #40 staging run 46779508896 verified exact qualification provenance and reused the existing nonna health-only Preview. No migrations pending; /healthz HTTP 200 and application routes HTTP 404 at https://staging-nonna.admin-developer4562.workers.dev. Production untouched.",
+      "summary": "Guarded staging workflow 47016365454 passed exact provenance and bindings, applied migrations 0079–0081, deployed the existing health-only Preview and verified /healthz 200 with application routes 404 at https://staging-nonna.admin-developer4562.workers.dev. Production untouched.",
       "status": "closed"
     },
     {
@@ -3514,26 +3516,26 @@
     {
       "id": "BLK-018",
       "state": "closed",
-      "summary": "The 310/311 integrated failure was isolated to the Bangkok-midnight service-day browser scenario. PR #50 added API-state synchronization while preserving the open state, business-date and UTC late-payment assertions; the corrected scenario passed in exact PR #53 engineering run 46971570966. Guarded staging smoke 46973219445 passed; staging has migrations through 0078. The original trace artifact was unavailable, so a startup race is supported by the correction but not proven from the trace.",
+      "summary": "The 310/311 integrated failure was isolated to the Bangkok-midnight service-day browser scenario. PR #50 synchronizes on the current-day API/persisted open state and preserves the business-date and UTC payment assertions; original trace was unavailable. Later exact qualification including PR #56 run 47015021157 passed. Staging is through migration 0081 in guarded run 47016365454.",
       "ownerAction": "Reopen only if the service-day scenario or its financial/timezone assertions fail in a later exact candidate.",
       "status": "closed",
       "task": "QA-005/RMSQA-001"
     },
     {
       "id": "BLK-020",
-      "state": "open",
-      "status": "open",
+      "state": "closed",
+      "status": "closed",
       "task": "QA-005",
-      "summary": "PR #56 latest source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e is still a draft. Frozen-spec 47006964538 passed; engineering 47006964560 stopped at the draft guard before application jobs. Local focused auth tests 32/32, typecheck, lint and build passed. Exact full application qualification remains pending.",
-      "ownerAction": "Complete an independently reviewed protected-admin slice with strict synthetic/non-synthetic data isolation, then mark a coherent candidate ready for exact full qualification. Keep staging health-only."
+      "summary": "PR #50 service-day synchronization correction and PR #51 local-auth regression are integrated; exact PR #53/#54 follow-up and health-only boundary checks passed. PR #56 exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 is integrated at 73b828c108fc9275fe5fb4972a730f3a8c2bcfcf with the qualified tree; engineering 47015021157 and frozen-spec 47015021148 passed. Staging run 47016365454 applied 0079–0081 and kept application routes 404.",
+      "ownerAction": "Reopen only if a later exact candidate or guarded staging deployment fails."
     },
     {
       "id": "BLK-021",
       "state": "open",
       "status": "open",
       "task": "AUTH-G-01 (mapped to existing AUTH-001/AUTH-002)",
-      "summary": "Draft PR #56 source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e adds protected owner bootstrap, owner/marketing password sign-in and recovery, employee-PIN sign-in UI, and candidate migrations 0079–0081. Frozen-spec 47006964538 passed; engineering 47006964560 stopped at the intentional draft guard. Protected admin APIs, safe employee provisioning, full qualification and independent review remain open; flags false, staging health-only, no real email/production action.",
-      "ownerAction": "Implement protected admin/API capability one bounded slice at a time with provenance-based isolation. Keep universal initial PIN synthetic-only; preserve disabled flags, exact qualification, security review and owner activation gates."
+      "summary": "Open protected remote administration engineering gate. PR #56 identity foundation is integrated and qualified, and guarded staging has migrations 0079–0081 while remaining health-only. Employee roster source 0fe4e94688054fb326bf58ee50a54f67c00451a2 on feature/v022-protected-employee-roster adds candidate migration 0082; local focused checks pass, exact remote qualification and integration are pending. Keep protected flags false and actual data unactivated.",
+      "ownerAction": "Qualify the separate 0082 employee-roster slice through exact remote checks and review. Keep both protected flags false, staging health-only and actual data unactivated; independent security review and owner acceptance remain required."
     }
   ],
   "evidence": {
@@ -4095,23 +4097,19 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.82",
+  "version": "0.2.83",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-03",
-    "baseDevelopSha": "2129953094ab4bda766ac9e4620ad668e488015e",
-    "sourceFeatureBranch": "docs/dec03-reconcile-qualified-evidence",
-    "sourceFeatureMerge": "2129953094ab4bda766ac9e4620ad668e488015e",
-    "sourceImplementationCommit": "484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe",
-    "pullRequest": 55,
-    "activePullRequest": 56,
-    "openSourcePullRequests": [
-      56
-    ],
-    "mergePolicy": "Preserve history; use protected PR merge and exact-head checks. Keep the feature PR draft until complete qualification; staging health-only and production untouched.",
+    "baseDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "sourceFeatureBranch": "feature/v022-protected-employee-roster",
+    "sourceImplementationCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
+    "pullRequest": null,
+    "openSourcePullRequests": [],
+    "mergePolicy": "Preserve history; use protected PR merge and exact-head checks. Keep the staging Preview health-only, protected flags false and production untouched.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #56 source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e: frozen-spec run 47006964538 passed; engineering 47006964560 candidate validation passed then intentional draft guard skipped static/unit/browser application jobs. No full application qualification. Prior integrated service-day correction is PR #50 exact runs 46949578502/46949578858; it passed again in PR #53 run 46971570966.",
+    "latestQualification": "PR #56 exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 passed engineering 47015021157 and frozen-spec 47015021148; 244 unit + 88 browser tests. Guarded staging run 47016365454 applied migrations 0079–0081 and passed health-only smoke. Current roster candidate is unqualified remotely.",
     "production": "untouched"
   },
   "phase8Evidence": {
@@ -4165,7 +4163,7 @@
     "notStarted": 0
   },
   "activeTaskClaims": [],
-  "nextDevelopmentTask": "Continue v0.22 protected remote administration by auditing and implementing one explicitly gated, provenance-separated admin API slice with focused authorization tests. Preserve loopback-only synthetic accounts, health-only staging and disabled protected-auth flags until exact qualification, independent review and owner activation.",
+  "nextDevelopmentTask": "Open and qualify the protected employee-roster PR from feature/v022-protected-employee-roster. Review exact head/base and checks; keep staging health-only and both protected flags false. Then continue the next dependency-ready v0.20/v0.21 CMS or restaurant-operations gap.",
   "operatingAuthority": {
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "activeImplementationAuthority": "The current owner-managed NONNA-Development Codex Cloud task",
@@ -4179,81 +4177,72 @@
     "prepared": true,
     "date": "2026-12-03",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
-    "cloudEnvironment": "Runtime execution is available; publisher-only confirmation remains tracked under CLOUD-001.",
+    "cloudEnvironment": "Runtime is connected with restricted/enforced egress and managed credentials ready by name; publisher-only confirmation remains under CLOUD-001.",
     "canonicalBranch": "develop",
-    "canonicalSha": "2129953094ab4bda766ac9e4620ad668e488015e",
-    "activeBranch": "feature/v022-auth-g01-session-isolation",
-    "activePullRequest": 56,
-    "activePullRequestState": "Open draft PR #56; owner bootstrap, protected password/PIN sign-in UI, email-verified password recovery and migration 0081 are partial, unqualified and unintegrated.",
+    "canonicalSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "activeBranch": "feature/v022-protected-employee-roster",
+    "activePullRequest": null,
+    "activePullRequestState": "Published feature branch; protected employee-roster source commit 0fe4e94688054fb326bf58ee50a54f67c00451a2, focused local checks pass; exact remote qualification pending.",
     "sourcePullRequestMerge": null,
-    "exactHeadEngineeringRun": 47006964560,
-    "exactHeadEngineeringResult": "Candidate validation succeeded; intentional draft guard stopped before static/unit/browser application jobs. Not application failure or full qualification.",
-    "exactHeadFrozenSpecRun": 47006964538,
-    "exactHeadFrozenSpecResult": "SUCCESS on source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e.",
-    "integratedQualificationRun": 46971570966,
-    "postMergeStagingRun": 46973219445,
-    "taskRegistryVersion": "0.2.82",
+    "exactHeadEngineeringRun": null,
+    "exactHeadEngineeringResult": "Pending on current branch.",
+    "exactHeadFrozenSpecRun": null,
+    "exactHeadFrozenSpecResult": "Pending on current branch.",
+    "integratedQualificationRun": 47015021157,
+    "postMergeStagingRun": 47016365454,
+    "taskRegistryVersion": "0.2.83",
     "taskCounts": {
       "total": 101,
       "complete": 92,
       "inProgress": 9,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Continue v0.22 protected remote administration by auditing and implementing one explicitly gated, provenance-separated admin API slice with focused authorization tests. Preserve loopback-only synthetic accounts, health-only staging and disabled protected-auth flags until exact qualification, independent review and owner activation.",
-    "sourceApplicationCommit": "1156a4b9f12dd509e67b54deb3b367ede6cbd28e",
-    "branchHeadNote": "Application-source SHA/tree identify the latest code. The docs checkpoint is committed to the PR branch; fetch the live branch head and exact workflows before resuming."
+    "nextDevelopmentTask": "Open and qualify the protected employee-roster PR from feature/v022-protected-employee-roster. Review exact head/base and checks; keep staging health-only and both protected flags false. Then continue the next dependency-ready v0.20/v0.21 CMS or restaurant-operations gap.",
+    "sourceApplicationCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
+    "branchHeadNote": "Fetch the current live feature branch and run state before proceeding. Candidate docs/tests are separate from the implementation commit; do not treat local checks as exact remote qualification."
   },
   "currentIntegrationEvidence": {
-    "sourceCommit": "484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe",
-    "integratedDevelopSha": "2129953094ab4bda766ac9e4620ad668e488015e",
-    "pullRequest": 55,
-    "baseSha": "75bdeeecb52c3650a774bf5a107c547401fef5c6",
+    "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
+    "integratedDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "pullRequest": 56,
+    "baseSha": "2129953094ab4bda766ac9e4620ad668e488015e",
     "exactHeadEngineeringRuns": [
-      46986306967
+      47015021157
     ],
     "exactHeadFrozenSpecRuns": [
-      46986307176
+      47015021148
     ],
-    "candidateTree": "dff78c605b243f1b576ab67879b39bc60760e653",
-    "mergeTree": "dff78c605b243f1b576ab67879b39bc60760e653",
-    "engineering": "All required documentation-branch engineering jobs passed. The change did not modify application source and test-count details were not re-extracted.",
-    "frozenSpec": "verify-baseline passed on the exact PR #55 head.",
-    "review": "GitHub merge API accepted the expected head after required checks passed; no review submissions were returned.",
-    "staging": "No runtime or infrastructure change; no deployment was run. The prior health-only staging evidence remains run 46973219445.",
-    "recovery": "Latest integrated runtime recovery remains PR #53 run 46971570966: 78 synthetic migrations, 8 R2 objects, 13 hashed files, 35.733 seconds; production RPO/RTO unmeasured.",
-    "migrations": "Integrated 0001–0078. Candidate migrations 0079–0081 are only in draft PR #56 and have not been applied to staging.",
+    "candidateTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
+    "mergeTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
+    "engineering": "SUCCESS: 244 unit tests plus 88 browser tests (core 54, privacy/settings 7, restaurant-day/website 27); aggregate qualification passed.",
+    "frozenSpec": "SUCCESS on the exact PR #56 head.",
+    "review": "Reviewed change keeps protected identity resolution explicit opt-in; Codex review found no findings before merge.",
+    "staging": "Guarded run 47016365454 applied migrations 0079–0081, deployed the existing health-only Preview and passed health 200/application routes 404. Production untouched.",
+    "recovery": "Synthetic recovery: 81 migrations, 8 R2 objects, 13 hashed files, 29.724 seconds; production/provider-native RPO/RTO unmeasured.",
+    "migrations": "Integrated and staged 0001–0081. Candidate migration 0082 is not integrated or staged.",
     "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pullRequest": 56,
-    "branch": "feature/v022-auth-g01-session-isolation",
-    "baseSha": "2129953094ab4bda766ac9e4620ad668e488015e",
-    "status": "draft; partial protected owner bootstrap/password/PIN sign-in UI, password recovery and migrations 0079–0081; business admin APIs and exact application qualification remain pending.",
+    "pullRequest": null,
+    "branch": "feature/v022-protected-employee-roster",
+    "baseSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "status": "Unqualified feature-branch candidate; provenance-separated employee roster is gated by PROTECTED_AUTH_ENABLED and PROTECTED_EMPLOYEE_ROSTER_ENABLED, both false by default. Candidate migration 0082 only; no production exposure.",
     "sourceCommits": [
-      "d11cc9d01f00013bb26893eb0e8cee42870bcd9a",
-      "a69630948194b32805d2c5da3749ecd544ac01bd",
-      "0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c",
-      "47ce27498d670008cc0cc068260a30a87fb2f3c6",
-      "0dd160da4c3899df269fe6d53147324e8ed5b1ca",
-      "90d60825",
-      "1156a4b9f12dd509e67b54deb3b367ede6cbd28e"
+      "0fe4e94688054fb326bf58ee50a54f67c00451a2"
     ],
-    "exactHeadEngineeringRun": 47006964560,
-    "engineering": "Candidate validation passed; intentional draft qualification guard stopped before static/unit/browser application jobs. Not application failure or qualification.",
-    "exactHeadFrozenSpecRun": 47006964538,
-    "frozenSpec": "Passed on latest application source 1156a4b9f12dd509e67b54deb3b367ede6cbd28e.",
-    "focusedLocal": "tests/unit/auth.test.ts, tests/unit/credential-auth.test.ts and tests/unit/employee-auth.test.ts: 32/32; npm run typecheck, targeted ESLint, npm run build and git diff --check passed on latest source. Existing employee-auth Playwright: 6/6 on preceding source 90d60825 only.",
-    "migration": "0079–0081 candidate only; not integrated or staged.",
-    "staging": "No protected-auth deployment or migration; existing Preview remains health-only.",
+    "focusedLocal": "tests/unit/employee-roster-api.test.ts 6/6; tests/e2e/employees.spec.ts protected-roster mode 1/1; targeted ESLint, npm run typecheck, npm run build and SQLite replay 0001–0082 with quick_check ok and no foreign-key violations. One first UI attempt timed out without tablet viewport; corrected 820x1180 test passed.",
+    "exactHeadEngineeringRun": null,
+    "engineering": "Pending exact remote qualification.",
+    "exactHeadFrozenSpecRun": null,
+    "frozenSpec": "Pending exact remote qualification.",
+    "migration": "0082 candidate-only; local replay passed.",
+    "staging": "No deployment or migration for this candidate; health-only Preview remains at develop through 0081.",
     "production": "untouched",
-    "remaining": "Business/admin APIs, secure employee provisioning/enrollment, exact full qualification, independent review and owner activation remain open. Keep PROTECTED_AUTH_ENABLED false; do not expose the health-only Preview.",
-    "applicationSourceCommit": "1156a4b9f12dd509e67b54deb3b367ede6cbd28e",
-    "applicationTree": "3590a71e66fc6a46187b1364e604791a93580de4",
-    "branchNote": "Application-source SHA/tree identify the code tested locally. The documentation checkpoint is committed to this PR branch; fetch the live PR head and exact workflows before resuming.",
-    "ciRuns": {
-      "engineering": 47006964560,
-      "frozenSpec": 47006964538
-    }
+    "remaining": "Exact PR qualification and review; integration; protected employee account provisioning and actual identity acceptance remain separate future work. Keep flags false and current Preview health-only.",
+    "applicationSourceCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
+    "applicationTree": null,
+    "branchNote": "The implementation commit identifies the code slice; current branch head also contains test and handover updates. Fetch the live branch before any merge.",
+    "ciRuns": {}
   },
   "parallelCandidateEvidence": null,
   "ownerDecisionAddendum": "docs/implementation/decisions/DEC-007-v0.19-owner-confirmation.md",
@@ -4292,14 +4281,17 @@
     }
   },
   "recentQualifiedIntegrationEvidence": {
-    "sourceCommit": "95c57250d924ce661e0e2dcc47ddaf472a9d57e9",
-    "integratedDevelopSha": "bed393b3346aa5afa9226fd3c206c725457c4eaf",
-    "pullRequest": 53,
-    "exactHeadEngineeringRun": 46971570966,
-    "exactHeadFrozenSpecRun": 46971570959,
-    "postMergeStagingRun": 46973219445,
-    "tree": "72b7c6e6972d9db6418e85008f4d4b95cc06be0b",
-    "engineering": "227 unit tests and 88 browser scenarios passed; aggregate quality passed; one transient core socket error passed on retry.",
-    "staging": "Exact tree provenance and guarded staging Preview deployment/smoke passed. /healthz returned HTTP 200 and application routes remained HTTP 404; no migrations pending after 0078. Production untouched."
+    "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
+    "integratedDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "pullRequest": 56,
+    "exactHeadEngineeringRun": 47015021157,
+    "exactHeadFrozenSpecRun": 47015021148,
+    "postMergeStagingRun": 47016365454,
+    "tree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
+    "engineering": "244 unit and 88 browser tests passed; all exact qualification jobs and aggregation passed.",
+    "frozenSpec": "SUCCESS on exact PR #56 head.",
+    "staging": "Guarded run 47016365454 applied 0079–0081, deployed health-only Preview, /healthz 200 and application routes 404.",
+    "recovery": "81 migrations, 8 R2 objects, 13 hashed files; 29.724 seconds. Production RPO/RTO unmeasured.",
+    "production": "untouched"
   }
 }

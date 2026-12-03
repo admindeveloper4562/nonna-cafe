@@ -1,10 +1,16 @@
 # Changelog
 
-Document version: 0.2.82
+Document version: 0.2.83 candidate
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
-### PR #56 protected owner bootstrap and recovery update — 2026-12-03
+### PR #56 integrated protected identity foundation — 2026-12-03
+
+- PR #56 exact head `0712cfdba3c8472e8be90a34b617dbca429e8db1`, tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`, is integrated on `develop` at `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf`. Exact engineering `47015021157` and frozen-spec `47015021148` passed (244 unit + 88 browser tests). Guarded staging run `47016365454` applied 0079–0081 and retained the health-only 200/404 boundary.
+- Authenticated session lookup is protected by explicit opt-in; legacy business APIs default to local-only sessions. Owner bootstrap, verified-email sign-in/recovery and protected employee PIN session remain disabled by default. No actual account or live message was created.
+- The separate employee roster slice is on `feature/v022-protected-employee-roster` with candidate migration 0082. Focused local checks pass; exact remote checks and staging remain pending.
+
+### PR #56 protected owner bootstrap and recovery update — historical pre-integration evidence — 2026-12-03
 
 - Latest source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` (tree `3590a71e66fc6a46187b1364e604791a93580de4`) adds the allowlisted owner bootstrap, protected sign-in screens, verified-email password recovery and migration 0081. The bootstrap recipient comes only from managed `PROTECTED_OWNER_EMAIL`; a password is created only after a single-use verification proof. Protected routes remain staging-flag-gated and disabled; local synthetic sign-in remains loopback-only.
 - Current exact frozen-spec run `47006964538` passed. Engineering run `47006964560` passed candidate validation then hit the intentional draft guard; static/unit/browser jobs were skipped. Local focused auth tests passed 32/32; typecheck, lint and build passed. This is not full remote qualification. No staging migration, live email, or production action occurred.
