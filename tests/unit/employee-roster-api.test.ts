@@ -6,10 +6,12 @@ type FixtureOptions = {
   appEnv?: "development" | "staging" | "production";
   protectedAuth?: string;
   protectedRoster?: string;
-  role?: "owner" | "manager";
+  protectedPhotoWrite?: string;
+  role?: "owner" | "manager" | "marketing";
   capabilities?: string[];
   employee?: Record<string, unknown> | null;
   photo?: { isSynthetic: number; objectKey: string; contentType: string; byteSize: number } | null;
+  photoHistory?: Array<Record<string, unknown>>;
 };
 
 function employee(synthetic: boolean, supervisorUserId: string | null = null) {
@@ -26,7 +28,7 @@ function employee(synthetic: boolean, supervisorUserId: string | null = null) {
 async function setup(options: FixtureOptions = {}) {
   const appEnv = options.appEnv ?? "staging";
   const role = options.role ?? "owner";
-  const actorId = role === "manager" ? "manager-1" : "owner-1";
+  const actorId = role === "manager" ? "manager-1" : role === "marketing" ? "marketing-1" : "owner-1";
   const email = `${role}@example.test`;
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
@@ -38,7 +40,7 @@ async function setup(options: FixtureOptions = {}) {
   } : options.photo;
   const session = {
     sessionId: "session-1", csrfToken: "csrf-token-123456789012345678901234", authMethod: "email_password",
-    verifiedEmailHash: await digest(email), id: actorId, email, displayName: role === "owner" ? "Owner" : "Manager", role,
+    verifiedEmailHash: await digest(email), id: actorId, email, displayName: role === "owner" ? "Owner" : role === "manager" ? "Manager" : "Marketing", role,
   };
   const DB = {
     prepare(sql: string) {
@@ -59,6 +61,15 @@ async function setup(options: FixtureOptions = {}) {
               && !["resigned", "suspended"].includes(String(candidate.employmentStatus))
               && candidate.isSynthetic === source ? { allowed: 1 } : null;
           }
+          if (sql.includes("SELECT employee.employee_id AS employeeId FROM employee_records employee")) {
+            const candidate = options.employee;
+            if (!candidate) return null;
+            const [id, source, scopeRole, supervisorId, classificationRole] = query.values;
+            const inRoleScope = scopeRole === "owner" || (candidate.supervisorUserId === supervisorId
+              && classificationRole !== "owner" && ["S", "R", "C"].includes(String(candidate.classification)));
+            return candidate.id === id && candidate.isSynthetic === source && inRoleScope
+              ? { employeeId: candidate.employeeId } : null;
+          }
           if (sql.includes("SELECT photo.object_key AS objectKey")) {
             const candidate = options.employee;
             if (!candidate) return null;
@@ -78,6 +89,12 @@ async function setup(options: FixtureOptions = {}) {
         },
         all: async () => {
           if (sql.includes("FROM role_permissions")) return { results: (options.capabilities ?? ["*"]).map((capability) => ({ capability })) };
+          if (sql.includes("FROM employee_id_history history JOIN employee_records employee")) {
+            return { results: [{ displayId: "R001", classification: "R", assignedAt: "2026-01-01T00:00:00.000Z", retiredAt: null, retiredReason: null }] };
+          }
+          if (sql.includes("FROM employee_profile_photos photo JOIN employee_records employee")) {
+            return { results: options.photoHistory ?? [] };
+          }
           if (sql.includes("FROM employee_records e\n")) {
             if (!options.employee) return { results: [] };
             const row = { ...options.employee };
@@ -106,6 +123,7 @@ async function setup(options: FixtureOptions = {}) {
     DEV_AUTH_ENABLED: appEnv === "development" ? "true" : "false",
     PROTECTED_AUTH_ENABLED: options.protectedAuth ?? (appEnv === "staging" ? "true" : "false"),
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: options.protectedRoster ?? "false",
+    PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED: options.protectedPhotoWrite ?? "false",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB, PRIVATE_MEDIA,
   } as unknown as Env;
   const host = appEnv === "development" ? "http://localhost" : appEnv === "production" ? "https://nonna.example.test" : "https://staging-nonna.example.test";
@@ -223,7 +241,7 @@ describe("employee roster environment boundary", () => {
   });
 
   it("lets a manager read and replace an actual photo using the protected roster scope", async () => {
-    const fixture = await setup({ protectedRoster: "true", role: "manager", employee: employee(false, "manager-1") });
+    const fixture = await setup({ protectedRoster: "true", protectedPhotoWrite: "true", role: "manager", employee: employee(false, "manager-1") });
     const read = await worker.request(`${fixture.host}/api/v1/admin/employees/actual-record/photo`, {
       headers: { Cookie: "nonna_session=opaque-session" },
     }, fixture.env);
@@ -249,6 +267,69 @@ describe("employee roster environment boundary", () => {
     expect(insert?.values[2]).not.toBe(fixture.photo!.objectKey);
     expect(insert?.values[8]).toBe(0);
     expect(insert?.values.at(-1)).toBe(0);
+  });
+
+  it("returns protected photo lifecycle history without exposing private object keys or bypassing holds", async () => {
+    const oldReplacement = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    const terminated = new Date(Date.now() - 100 * 86_400_000).toISOString();
+    const fixture = await setup({ protectedRoster: "true", employee: employee(false), photoHistory: [
+      { contentType: "image/png", byteSize: 1, uploadedAt: oldReplacement, replacedAt: oldReplacement, terminatedAt: null, dispositionStatus: "retained", activeLegalHold: 0, activeException: 0, objectKey: "private/secret" },
+      { contentType: "image/jpeg", byteSize: 2, uploadedAt: terminated, replacedAt: null, terminatedAt: terminated, dispositionStatus: "retained", activeLegalHold: 1, activeException: 0, objectKey: "private/held" },
+    ] });
+    const response = await worker.request(`${fixture.host}/api/v1/admin/employees/actual-record/history`, {
+      headers: { Cookie: "nonna_session=opaque-session" },
+    }, fixture.env);
+
+    expect(response.status).toBe(200);
+    const body = await response.json() as { employeeId: string; profilePhotos: Array<Record<string, unknown>> };
+    expect(body.employeeId).toBe("R001");
+    expect(body.profilePhotos[0]).toMatchObject({
+      reasonCode: "photo_replaced_30_days", eligible: true, activeLegalHold: false, dispositionStatus: "retained",
+    });
+    expect(body.profilePhotos[1]).toMatchObject({
+      reasonCode: "former_employee_photo_90_days", eligible: false, activeLegalHold: true,
+    });
+    expect(JSON.stringify(body)).not.toContain("private/");
+    const historyQuery = fixture.queries.find(({ sql }) => sql.includes("FROM employee_id_history history JOIN employee_records employee"));
+    const photoQuery = fixture.queries.find(({ sql }) => sql.includes("FROM employee_profile_photos photo JOIN employee_records employee"));
+    expect(historyQuery?.sql).toContain("employee.is_synthetic = ?");
+    expect(photoQuery?.sql).toContain("photo.is_synthetic = ? AND employee.is_synthetic = ?");
+    expect(photoQuery?.sql).toContain("hold.is_synthetic = employee.is_synthetic");
+    expect(photoQuery?.sql).toContain("exception.is_synthetic = employee.is_synthetic");
+    expect(photoQuery?.values[2]).toBe(0);
+    expect(photoQuery?.values[3]).toBe(0);
+  });
+
+  it("denies protected employee history to roles outside owner and manager", async () => {
+    const fixture = await setup({ protectedRoster: "true", role: "marketing", capabilities: ["employees:read"], employee: employee(false) });
+    const response = await worker.request(`${fixture.host}/api/v1/admin/employees/actual-record/history`, {
+      headers: { Cookie: "nonna_session=opaque-session" },
+    }, fixture.env);
+    const photo = await worker.request(`${fixture.host}/api/v1/admin/employees/actual-record/photo`, {
+      headers: { Cookie: "nonna_session=opaque-session" },
+    }, fixture.env);
+
+    expect(response.status).toBe(403);
+    expect(photo.status).toBe(403);
+    expect(fixture.queries.some(({ sql }) => sql.includes("FROM employee_profile_photos"))).toBe(false);
+
+    const outsideManager = await setup({ protectedRoster: "true", role: "manager", employee: employee(false, "another-manager") });
+    const scoped = await worker.request(`${outsideManager.host}/api/v1/admin/employees/actual-record/history`, {
+      headers: { Cookie: "nonna_session=opaque-session" },
+    }, outsideManager.env);
+    expect(scoped.status).toBe(404);
+    expect(outsideManager.queries.some(({ sql }) => sql.includes("FROM employee_profile_photos"))).toBe(false);
+  });
+
+  it("keeps actual photo replacement disabled by default even with the roster gate enabled", async () => {
+    const fixture = await setup({ protectedRoster: "true", role: "manager", employee: employee(false, "manager-1") });
+    const response = await worker.request(`${fixture.host}/api/v1/admin/employees/actual-record/photo`, {
+      method: "PUT", headers: photoHeaders(fixture), body: onePixelPng,
+    }, fixture.env);
+
+    expect(response.status).toBe(404);
+    expect(fixture.photoPuts).toHaveLength(0);
+    expect(fixture.batches).toHaveLength(0);
   });
 
   it("denies cross-scope photo access and gates writes on CSRF, capability, consent and roster opt-in", async () => {
@@ -279,7 +360,7 @@ describe("employee roster environment boundary", () => {
     expect(capabilityResponse.status).toBe(403);
     expect(noCapability.photoPuts).toHaveLength(0);
 
-    const noConsent = await setup({ protectedRoster: "true", role: "manager", employee: employee(false, "manager-1") });
+    const noConsent = await setup({ protectedRoster: "true", protectedPhotoWrite: "true", role: "manager", employee: employee(false, "manager-1") });
     const consentHeaders = { ...photoHeaders(noConsent) };
     delete consentHeaders["X-Employee-Photo-Consent"];
     const consentResponse = await worker.request(`${noConsent.host}/api/v1/admin/employees/actual-record/photo`, {

@@ -64,6 +64,8 @@ export const AdminEmployeeHistorySchema = z.object({
     contentType: z.enum(["image/jpeg", "image/png", "image/webp"]), byteSize: z.number().int().positive(),
     uploadedAt: z.string(), replacedAt: z.string().nullable(),
     dispositionStatus: z.enum(["retained", "disposing", "disposed"]),
+    reasonCode: z.enum(["photo_replaced_30_days", "former_employee_photo_90_days"]).nullable(),
+    eligibilityAt: z.string().nullable(), eligible: z.boolean(), activeLegalHold: z.boolean(), activeException: z.boolean(),
   })),
 });
 

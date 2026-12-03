@@ -97,7 +97,7 @@ test("manager manages scoped roster while owner controls privileged classificati
   expect(outsideScope).toBe(404);
 });
 
-test("protected roster mode hides synthetic PIN, photo, and history controls", async ({ page }) => {
+test("protected roster exposes scoped history without synthetic PIN controls", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   const owner = await login(page, "dev-owner");
@@ -112,6 +112,13 @@ test("protected roster mode hides synthetic PIN, photo, and history controls", a
       pinSetupExpiresAt: null, profilePhotoUploadedAt: null, revision: 1,
     }] } });
   });
+  await page.route("**/api/v1/admin/employees/actual-employee-sample/history", async (route) => {
+    await route.fulfill({ json: { employeeId: "R999", history: [], profilePhotos: [{
+      contentType: "image/png", byteSize: 16, uploadedAt: "2026-10-01T00:00:00.000Z", replacedAt: "2026-10-01T00:00:00.000Z",
+      dispositionStatus: "retained", reasonCode: "photo_replaced_30_days", eligibilityAt: "2026-10-31T00:00:00.000Z",
+      eligible: false, activeLegalHold: true, activeException: false,
+    }] } });
+  });
   await page.goto("/admin/");
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Employees" }).click();
@@ -120,7 +127,12 @@ test("protected roster mode hides synthetic PIN, photo, and history controls", a
   await expect(page.getByText("ข้อมูลในทะเบียน staging แยกจากข้อมูลสังเคราะห์ ไม่มีการตั้ง PIN หรือส่งอีเมล และยังไม่สามารถใช้บัญชีพนักงานเข้าใช้งานได้"))
     .toBeVisible();
   await expect(page.getByText("Roster sample")).toBeVisible();
+  const employeeCard = page.locator("details.admin-employee-card").filter({ hasText: "Roster sample" });
+  await employeeCard.locator("summary").click();
   await expect(page.getByRole("button", { name: /ตั้งค่า PIN|รีเซ็ต PIN/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "ประวัติรหัสพนักงาน" })).toHaveCount(0);
-  await expect(page.getByLabel("รูปโปรไฟล์ส่วนตัว")).toHaveCount(0);
+  const historyButton = employeeCard.getByRole("button", { name: "ประวัติพนักงานและรูปภาพ" });
+  await expect(historyButton).toBeVisible();
+  await historyButton.click();
+  await expect(page.getByText(/มี legal hold/)).toBeVisible();
+  await expect(employeeCard.getByLabel("รูปโปรไฟล์ส่วนตัว")).toHaveCount(0);
 });
