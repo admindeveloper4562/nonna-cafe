@@ -1,0 +1,239 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { afterEach, describe, expect, it } from "vitest";
+import { RestaurantSettingsSchema } from "../../packages/contracts/src";
+import { digest } from "../../src/modules/auth";
+import worker from "../../src/worker";
+
+const databases: DatabaseSync[] = [];
+
+class SqliteStatement {
+  constructor(private readonly db: DatabaseSync, private readonly sql: string,
+    private readonly values: SQLInputValue[], private readonly session: Record<string, unknown>,
+    private readonly queries: Array<{ sql: string; values: unknown[] }>) {}
+  bind(...values: SQLInputValue[]) { return new SqliteStatement(this.db, this.sql, values, this.session, this.queries); }
+  async first<T>() {
+    this.queries.push({ sql: this.sql, values: this.values });
+    if (this.sql.includes("SELECT s.id AS sessionId")) return this.session as T;
+    return (this.db.prepare(this.sql).get(...this.values) as T | undefined) ?? null;
+  }
+  async all<T>() {
+    this.queries.push({ sql: this.sql, values: this.values });
+    if (this.sql.includes("FROM role_permissions")) return { results: [{ capability: "*" }] as T[] };
+    return { results: this.db.prepare(this.sql).all(...this.values) as T[] };
+  }
+  async run() {
+    this.queries.push({ sql: this.sql, values: this.values });
+    if (this.sql.includes("UPDATE sessions SET last_seen_at")) return { meta: { changes: 1 } };
+    return { meta: { changes: Number(this.db.prepare(this.sql).run(...this.values).changes) } };
+  }
+  runSync() { return this.db.prepare(this.sql).run(...this.values); }
+}
+
+function profile(name: string) {
+  return RestaurantSettingsSchema.parse({
+    displayNameTh: name, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
+    directionsUrl: null, openingHours: Array.from({ length: 7 }, (_, weekday) => ({
+      weekday, status: "unknown", opensAt: null, closesAt: null,
+    })), dateOverrides: [], socialLinks: { facebook: null, instagram: null, tiktok: null, line: null },
+    enabledLanguages: ["th"], orderingDeviceLimit: 20, reservationRequestsEnabled: false,
+    emailNotificationsEnabled: false, lineNotificationsEnabled: false, privacyContact: null, privacyNoticeUrl: null,
+    icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" },
+  });
+}
+
+function stations(name: string) {
+  return { stations: [
+    { key: "food", displayNameTh: `${name} อาหาร`, displayNameEn: `${name} food` },
+    { key: "beverage", displayNameTh: `${name} เครื่องดื่ม`, displayNameEn: `${name} beverage` },
+  ] };
+}
+
+async function fixture(options: { appEnv?: "staging" | "production"; cms?: string; role?: "owner" | "manager" } = {}) {
+  const email = "owner@example.test";
+  const queries: Array<{ sql: string; values: unknown[] }> = [];
+  const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
+  const sqlite = new DatabaseSync(":memory:");
+  databases.push(sqlite);
+  sqlite.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY, is_synthetic INTEGER NOT NULL, role TEXT NOT NULL);
+    CREATE TABLE settings_revisions (id TEXT PRIMARY KEY, setting_key TEXT NOT NULL, revision INTEGER NOT NULL,
+      value_json TEXT NOT NULL, state TEXT NOT NULL, author_id TEXT, created_at TEXT NOT NULL, published_at TEXT,
+      UNIQUE(setting_key, revision));
+    CREATE TABLE audit_events (id TEXT PRIMARY KEY, actor_id TEXT, action TEXT NOT NULL, entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL, request_id TEXT NOT NULL, occurred_at TEXT NOT NULL, details_json TEXT NOT NULL);
+  `);
+  const now = new Date().toISOString();
+  sqlite.prepare("INSERT INTO users VALUES ('owner-1', 0, 'owner'), ('synthetic-owner', 1, 'owner')").run();
+  sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+    VALUES ('synthetic-settings', 'restaurant_profile', 99, ?, 'published', 'synthetic-owner', ?),
+      ('actual-settings-5', 'restaurant_profile', 5, ?, 'published', 'owner-1', ?),
+      ('actual-settings-7', 'restaurant_profile', 7, ?, 'draft', 'owner-1', ?)`)
+    .run(JSON.stringify(profile("Synthetic café")), now, JSON.stringify(profile("Actual café")), now,
+      JSON.stringify(profile("Actual café draft")), now);
+  const session = {
+    sessionId: "session-1", csrfToken: "csrf-token-123456789012345678901234", authMethod: "email_password",
+    verifiedEmailHash: await digest(email), id: "owner-1", email, displayName: "Owner", role: options.role ?? "owner",
+  };
+  const DB = {
+    prepare(sql: string) {
+      queries.push({ sql, values: [] });
+      return new SqliteStatement(sqlite, sql, [], session, queries);
+    },
+    async batch(statements: Array<{ sql: string; values: unknown[] }>) {
+      batches.push(statements);
+      sqlite.exec("BEGIN");
+      try {
+        const results = statements.map((statement) => ({ meta: { changes: Number(new SqliteStatement(
+          sqlite, statement.sql, statement.values as SQLInputValue[], session, queries).runSync().changes) } }));
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) { sqlite.exec("ROLLBACK"); throw error; }
+    },
+  } as unknown as D1Database;
+  const appEnv = options.appEnv ?? "staging";
+  const env = {
+    APP_ENV: appEnv, DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: options.cms ?? "true", DB,
+    MEDIA_PUBLISHING_ENABLED: "false", PUBLIC_ORIGIN: "", RESERVATIONS_ENABLED: "false",
+  } as unknown as Env;
+  const host = appEnv === "production" ? "https://nonna.example.test" : "https://staging-nonna.example.test";
+  return { env, host, queries, batches, sqlite };
+}
+
+afterEach(() => { for (const database of databases.splice(0)) database.close(); });
+
+const headers = { Cookie: "nonna_session=opaque-session" };
+
+describe("protected restaurant profile CMS", () => {
+  it("keeps the feature closed outside explicitly enabled protected staging", async () => {
+    for (const options of [{ cms: "false" }, { appEnv: "production" as const }]) {
+      const f = await fixture(options);
+      const response = await worker.request(`${f.host}/api/v1/admin/settings`, { headers }, f.env);
+      expect(response.status).toBe(404);
+      expect(f.queries).toHaveLength(0);
+    }
+  });
+
+  it("reads only actual-author revisions and never returns synthetic settings", async () => {
+    const f = await fixture();
+    const response = await worker.request(`${f.host}/api/v1/admin/settings`, { headers }, f.env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { current: { settings: { displayNameTh: string } }; latestRevision: number };
+    expect(body.current.settings.displayNameTh).toBe("Actual café");
+    expect(body.latestRevision).toBe(7);
+    expect(JSON.stringify(body)).not.toContain("Synthetic café");
+    expect(f.queries.filter(({ sql }) => sql.includes("FROM settings_revisions") && sql.includes("setting_key = 'restaurant_profile'"))
+      .every(({ sql }) => sql.includes("author.is_synthetic") && sql.includes("= 0"))).toBe(true);
+  });
+
+  it("reports protected readiness from actual settings rows without counting synthetic revisions", async () => {
+    const f = await fixture();
+    const response = await worker.request(`${f.host}/api/v1/admin/configuration/readiness`, { headers }, f.env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { configuration: { environment: string; categories: Record<string, { revision: number | null }> } };
+    expect(body.configuration.environment).toBe("staging");
+    expect(body.configuration.categories["business-identity"].revision).toBe(7);
+    expect(JSON.stringify(body)).not.toContain("Synthetic café");
+  });
+
+  it("saves a protected owner draft with scoped CAS and a globally unique revision", async () => {
+    const f = await fixture();
+    const response = await worker.request(`${f.host}/api/v1/admin/restaurant-settings/drafts`, {
+      method: "POST",
+      headers: { ...headers, Origin: f.host, "X-CSRF-Token": "csrf-token-123456789012345678901234", "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 7, settings: profile("Configured café") }),
+    }, f.env);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ revision: 100, state: "draft" });
+    const insert = f.batches[0]?.find(({ sql }) => sql.includes("INSERT INTO settings_revisions"));
+    expect(insert?.sql).toContain("author.is_synthetic");
+    expect(insert?.values[1]).toBe(100);
+    expect(insert?.values.at(-2)).toBe(7);
+    expect(insert?.values.at(-1)).toBe(99);
+  });
+
+  it("keeps verify, approval and publication owner-only for protected identities", async () => {
+    const f = await fixture({ role: "manager" });
+    const response = await worker.request(`${f.host}/api/v1/admin/restaurant-settings/drafts`, {
+      method: "POST",
+      headers: { ...headers, Origin: f.host, "X-CSRF-Token": "csrf-token-123456789012345678901234", "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 7, settings: profile("Configured café") }),
+    }, f.env);
+    expect(response.status).toBe(403);
+    expect(f.batches).toHaveLength(0);
+  });
+
+  it("does not allow an actual owner to verify a synthetic profile revision", async () => {
+    const f = await fixture();
+    const response = await worker.request(`${f.host}/api/v1/admin/restaurant-settings/99/verify`, {
+      method: "POST",
+      headers: { ...headers, Origin: f.host, "X-CSRF-Token": "csrf-token-123456789012345678901234", "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 99 }),
+    }, f.env);
+    expect(response.status).toBe(409);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events").get()).toEqual({ count: 0 });
+  });
+
+  it("reads only actual preparation-station revisions in protected staging", async () => {
+    const f = await fixture();
+    f.sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+      VALUES ('synthetic-stations', 'preparation_stations', 99, ?, 'published', 'synthetic-owner', ?),
+        ('actual-stations-1', 'preparation_stations', 1, ?, 'published', 'owner-1', ?),
+        ('actual-stations-2', 'preparation_stations', 2, ?, 'draft', 'owner-1', ?)`)
+      .run(JSON.stringify(stations("Synthetic")), new Date().toISOString(), JSON.stringify(stations("Actual")),
+        new Date().toISOString(), JSON.stringify(stations("Actual draft")), new Date().toISOString());
+    const response = await worker.request(`${f.host}/api/v1/admin/preparation-stations`, { headers }, f.env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { current: { settings: { stations: Array<{ displayNameEn: string }> } }; latestRevision: number };
+    expect(body.current.settings.stations[0]?.displayNameEn).toBe("Actual food");
+    expect(body.latestRevision).toBe(2);
+    expect(JSON.stringify(body)).not.toContain("Synthetic");
+  });
+
+  it("saves actual preparation-station drafts with scoped concurrency and unique revision numbers", async () => {
+    const f = await fixture();
+    f.sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+      VALUES ('synthetic-stations', 'preparation_stations', 99, ?, 'published', 'synthetic-owner', ?),
+        ('actual-stations', 'preparation_stations', 2, ?, 'published', 'owner-1', ?)`)
+      .run(JSON.stringify(stations("Synthetic")), new Date().toISOString(), JSON.stringify(stations("Actual")), new Date().toISOString());
+    const response = await worker.request(`${f.host}/api/v1/admin/preparation-stations/drafts`, {
+      method: "POST",
+      headers: { ...headers, Origin: f.host, "X-CSRF-Token": "csrf-token-123456789012345678901234", "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 2, settings: stations("Configured") }),
+    }, f.env);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ revision: 100, state: "draft" });
+    const insert = f.batches[0]?.find(({ sql }) => sql.includes("INSERT INTO settings_revisions"));
+    expect(insert?.sql).toContain("author.is_synthetic");
+    expect(insert?.values[1]).toBe(100);
+    expect(insert?.values.at(-2)).toBe(2);
+    expect(insert?.values.at(-1)).toBe(99);
+  });
+
+  it("verifies and publishes actual preparation stations without changing synthetic revisions", async () => {
+    const f = await fixture();
+    f.sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+      VALUES ('synthetic-stations', 'preparation_stations', 99, ?, 'published', 'synthetic-owner', ?),
+        ('actual-stations-1', 'preparation_stations', 1, ?, 'published', 'owner-1', ?),
+        ('actual-stations-2', 'preparation_stations', 2, ?, 'draft', 'owner-1', ?)`)
+      .run(JSON.stringify(stations("Synthetic")), new Date().toISOString(), JSON.stringify(stations("Actual")),
+        new Date().toISOString(), JSON.stringify(stations("Actual draft")), new Date().toISOString());
+    const mutationHeaders = { ...headers, Origin: f.host, "X-CSRF-Token": "csrf-token-123456789012345678901234", "Content-Type": "application/json" };
+    const verify = await worker.request(`${f.host}/api/v1/admin/preparation-stations/2/verify`, {
+      method: "POST", headers: mutationHeaders, body: JSON.stringify({ expectedRevision: 2 }),
+    }, f.env);
+    expect(verify.status).toBe(200);
+    expect(await verify.json()).toMatchObject({ revision: 2, status: "verified" });
+    for (const action of ["approve", "publish"] as const) {
+      const response = await worker.request(`${f.host}/api/v1/admin/preparation-stations/2/${action}`, {
+        method: "POST", headers: mutationHeaders, body: JSON.stringify({ expectedRevision: 2 }),
+      }, f.env);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ revision: 2, state: action === "approve" ? "approved" : "published" });
+    }
+    expect(f.sqlite.prepare("SELECT state FROM settings_revisions WHERE id = 'actual-stations-1'").get()).toEqual({ state: "archived" });
+    expect(f.sqlite.prepare("SELECT state FROM settings_revisions WHERE id = 'actual-stations-2'").get()).toEqual({ state: "published" });
+    expect(f.sqlite.prepare("SELECT state FROM settings_revisions WHERE id = 'synthetic-stations'").get()).toEqual({ state: "published" });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE details_json LIKE '%protected_actual%'").get()).toEqual({ count: 3 });
+  });
+});
