@@ -68,7 +68,7 @@ export async function effectiveBillingPaymentMethods(db: D1Database, localDevelo
 }
 
 businessSettingsApi.get("/public/restaurant-settings", async (context) => {
-  const protectedActual = context.env.APP_ENV !== "development" && String(context.env.PROTECTED_CMS_ENABLED) === "true";
+  const protectedActual = context.env.APP_ENV === "staging" && String(context.env.PROTECTED_CMS_ENABLED) === "true";
   if ((!protectedActual && context.env.APP_ENV !== "development") || !context.env.DB) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
@@ -89,7 +89,7 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
     JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner' AND actor.is_synthetic = ?
     WHERE event.entity_type = 'setting' AND event.entity_id = ? AND event.action = 'settings.restaurant_profile.verified'
     LIMIT 1`).bind(Number(synthetic), row.id).first<{ verified: number }>();
-  if (protectedActual && !ownerVerified) {
+  if (protectedActual && (!ownerVerified || !settings.enabledLanguages.includes(locale))) {
     return apiFailure(context, "NOT_FOUND", "Restaurant details have not been published.", 404);
   }
   const destinationCheck = await context.env.DB.prepare(`SELECT details_json AS detailsJson FROM audit_events event
@@ -105,6 +105,9 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
   const transferReady = isPaymentPolicyConfigured(settings.paymentPolicy) && qrAvailable;
   const publicMethods = settings.paymentPolicy.acceptedMethods.filter((method) =>
     method === "cash" || (transferReady && verifiedMethods.includes(method)));
+  const configuredTransfers = settings.paymentPolicy.acceptedMethods.filter((method) => method !== "cash");
+  const showSharedDestination = !protectedActual || (configuredTransfers.length > 0
+    && configuredTransfers.every((method) => publicMethods.includes(method)));
   const payment = ownerVerified && publicMethods.length > 0
     ? {
       acceptedMethods: publicMethods,
@@ -113,8 +116,10 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
         ? settings.paymentPolicy.destination.accountHolderName : null,
       bankAccountNumber: publicMethods.includes("bank_transfer") ? settings.paymentPolicy.destination.accountNumber : null,
       promptPayIdentifier: publicMethods.includes("promptpay") ? settings.paymentPolicy.destination.promptPayIdentifier : null,
-      instructions: locale === "th" ? settings.paymentPolicy.destination.instructionsTh : settings.paymentPolicy.destination.instructionsEn,
-      approvedQrUrl: transferReady && settings.paymentPolicy.officialQrMediaAssetId
+      instructions: showSharedDestination
+        ? (locale === "th" ? settings.paymentPolicy.destination.instructionsTh : settings.paymentPolicy.destination.instructionsEn)
+        : null,
+      approvedQrUrl: showSharedDestination && transferReady && settings.paymentPolicy.officialQrMediaAssetId
         ? `/media/assets/${encodeURIComponent(settings.paymentPolicy.officialQrMediaAssetId)}` : null,
       promptPayLedgerMethod: publicMethods.includes("promptpay") ? "bank_transfer" as const : null,
     } : undefined;
