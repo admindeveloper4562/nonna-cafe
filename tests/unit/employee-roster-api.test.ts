@@ -139,7 +139,7 @@ describe("employee roster environment boundary", () => {
     }
   });
 
-  it("reads only actual-provenance employees through the separately gated staging roster", async () => {
+  it("reads actual-provenance employees with only non-secret PIN readiness through the staging roster", async () => {
     const fixture = await setup({ protectedRoster: "true", employee: employee(false) });
     const response = await worker.request(`${fixture.host}/api/v1/admin/employees`, {
       headers: { Cookie: "nonna_session=opaque-session" },
@@ -149,9 +149,12 @@ describe("employee roster environment boundary", () => {
     expect(await response.json()).toMatchObject({ synthetic: false, employees: [{ id: "actual-record" }] });
     const list = fixture.queries.find(({ sql }) => sql.includes("FROM employee_records e\n"));
     expect(list?.sql).toContain("e.is_synthetic = ?");
-    expect(list?.sql).not.toContain("employee_auth_credentials");
+    expect(list?.sql).toContain("employee_auth_credentials");
+    expect(list?.sql).not.toContain("pin_hash");
+    expect(list?.sql).not.toContain("pin_salt");
+    expect(list?.sql).not.toContain("setup_token_hash");
     expect(list?.sql).toContain("photo.is_synthetic = e.is_synthetic");
-    expect(list?.values[0]).toBe(0);
+    expect(list?.values[1]).toBe(0);
   });
 
   it("creates actual roster rows without synthetic PIN setup or recycled IDs", async () => {

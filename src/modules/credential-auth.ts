@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { EmployeePinSchema } from "../../packages/contracts/src";
+import { EmployeeIdSchema, EmployeePinSchema } from "../../packages/contracts/src";
 import {
   apiFailure, digest, getActor, isLocalDevelopment, protectedStagingAuthEnabled, randomToken,
   sameOrigin, sessionCookie, sessionProfile, validCsrf, type Actor, type RequestContext, type RequestEnvironment,
@@ -20,6 +20,7 @@ const emailSchema = z.string().trim().email().max(254).transform((email) => emai
 const passwordSchema = z.string().min(12).max(128);
 const passwordSetupSchema = z.object({ password: passwordSchema, passwordConfirmation: passwordSchema }).strict();
 const emailRequestSchema = z.object({ email: emailSchema }).strict();
+const managerEmailVerificationRequestSchema = z.object({ employeeId: EmployeeIdSchema }).strict();
 const ownerBootstrapRequestSchema = z.object({}).strict();
 const ownerBootstrapCompletionSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/), password: passwordSchema, passwordConfirmation: passwordSchema,
@@ -132,6 +133,28 @@ credentialAuthApi.post("/protected/email/verification/request", async (context) 
   return accepted(context);
 });
 
+credentialAuthApi.post("/protected/manager/email-verification/request", async (context) => {
+  if (!await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
+  const input = await readInput(context, managerEmailVerificationRequestSchema);
+  if (input instanceof Response) return input;
+  const subject = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic, employee.id AS employeeId, employee.revision AS employeeRevision,
+      credential.verified_email_hash AS verifiedEmailHash
+    FROM employee_records employee JOIN users user ON user.id = employee.user_id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id
+    WHERE employee.employee_id = ? AND employee.classification = 'M' AND employee.is_synthetic = 0
+      AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.email = user.email
+      AND user.role = 'manager' AND user.status = 'active' AND user.auth_provider = 'development'
+      AND user.is_synthetic = 0 LIMIT 1`)
+    .bind(input.employeeId).first<AuthUser & { employeeId: string; employeeRevision: number }>();
+  if (subject && !await emailMatches(context, subject.id, subject.email)) {
+    await issueToken(context, { ...subject, role: "manager", isSynthetic: 0 }, "manager_email_verification",
+      { id: subject.employeeId, revision: subject.employeeRevision });
+  }
+  return accepted(context);
+});
+
 credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => {
   if (!await protectedPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
@@ -212,7 +235,7 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
   if (input instanceof Response) return input;
   const isSynthetic = syntheticOnly ? 1 : 0;
   const token = await loadToken(context, input.token, "account_email_verification", isSynthetic)
-    ?? (syntheticOnly ? await loadToken(context, input.token, "manager_email_verification", 1) : null);
+    ?? await loadToken(context, input.token, "manager_email_verification", isSynthetic);
   if (!token || !await tokenIsCurrent(token, false)) return expired(context);
   if (!syntheticOnly && await context.env.DB.prepare(`SELECT 1 AS pending FROM protected_owner_bootstrap
       WHERE user_id = ? AND email_hash = ? AND completed_at IS NULL`)
@@ -229,7 +252,18 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
       AND EXISTS (SELECT 1 FROM account_auth_credentials WHERE user_id = ? AND verified_email_hash = ? AND email_verified_at = ?)`)
       .bind(now, token.id, now, token.userId, token.emailHash, now),
   ];
-  if (!syntheticOnly) statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
+  if (!syntheticOnly && token.purpose === "manager_email_verification") statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
+      (user_id, auth_method, created_at, activated_at)
+    SELECT ?, 'employee_pin', ?, ? WHERE EXISTS (
+      SELECT 1 FROM users user JOIN account_auth_credentials recovery ON recovery.user_id = user.id
+      JOIN employee_records employee ON employee.user_id = user.id
+      JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+      WHERE user.id = ? AND user.status = 'active' AND user.is_synthetic = 0 AND user.role = 'manager'
+        AND employee.is_synthetic = 0 AND employee.classification = 'M'
+        AND employee.employment_status NOT IN ('resigned', 'suspended') AND pin.activated_at IS NOT NULL
+        AND recovery.email_verified_at = ? AND recovery.verified_email_hash = ? AND user.email = employee.email)`)
+    .bind(token.userId, now, now, token.userId, now, token.emailHash));
+  else if (!syntheticOnly) statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
       (user_id, auth_method, created_at, activated_at)
     SELECT ?, 'email_password', ?, ? WHERE EXISTS (
       SELECT 1 FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
@@ -243,10 +277,19 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
   if (!result) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
   if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) return expired(context);
   if (!syntheticOnly) {
+    const identityType = token.purpose === "manager_email_verification" ? "employee_pin" : "email_password";
     const identity = await context.env.DB.prepare(`SELECT 1 AS present FROM protected_auth_identities
-      WHERE user_id = ? AND auth_method = 'email_password' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      WHERE user_id = ? AND auth_method = ? AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      .bind(token.userId, identityType).first<{ present: number }>();
+    if (identityType === "employee_pin") {
+      const pin = await context.env.DB.prepare(`SELECT 1 AS present FROM employee_auth_credentials credential
+        JOIN employee_records employee ON employee.id = credential.employee_record_id
+        WHERE employee.user_id = ? AND employee.is_synthetic = 0 AND employee.classification = 'M'
+          AND employee.employment_status NOT IN ('resigned', 'suspended')
+          AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL`)
       .bind(token.userId).first<{ present: number }>();
-    if (!identity) return expired(context);
+      if (pin && !identity) return expired(context);
+    } else if (!identity) return expired(context);
   }
   context.header("Cache-Control", "no-store");
   return context.json({ verified: true });

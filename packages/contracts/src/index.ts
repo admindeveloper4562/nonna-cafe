@@ -115,6 +115,9 @@ export {
   EmployeePinSchema,
   EmployeePinSetupInputSchema,
   EmployeePinSetupMutationSchema,
+  ProtectedEmployeePinSetupInputSchema,
+  ProtectedEmployeePinSetupIssueSchema,
+  ProtectedEmployeePinSetupResultSchema,
   EmployeeProfilePhotoMutationSchema,
 } from "./employees";
 export type { AdminEmployee, EmployeeClassification, EmployeeCreateInput, EmployeeEditInput } from "./employees";

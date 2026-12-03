@@ -8,6 +8,7 @@ import {
   requestProtectedOwnerBootstrap,
 } from "../../../src/client/admin-api";
 import { PublicApiError } from "../../../src/client/public-api";
+import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
 
 type Mode = "sign_in" | "request_owner" | "complete_owner" | "request_recovery" | "complete_recovery";
 
@@ -106,6 +107,7 @@ export function ProtectedSignIn({ onAuthenticated, error }: {
         {mode === "sign_in" && <button className="admin-secondary-button" type="button" disabled={busy}
           onClick={() => { setMode("request_recovery"); setFormError(""); setMessage(""); }}>ลืมรหัสผ่าน</button>}
       </form>
+      <EmployeePinSignIn protectedIdentity onAuthenticated={onAuthenticated} />
       <p className="admin-signin__foot">การเข้าถึงนี้ต้องเปิดใช้โดยผู้ดูแลระบบและผ่านการตรวจสอบก่อนใช้งานจริง</p>
     </section>
   </main>;

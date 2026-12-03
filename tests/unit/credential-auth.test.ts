@@ -203,6 +203,54 @@ it("allows only a verified manager recovery email to reset that manager's own PI
   expect((await request("/dev/manager/pin-recovery/complete", { token: recoveryToken, pin: "246810", pinConfirmation: "246810" })).status).toBe(410);
 });
 
+it("verifies a protected actual manager recovery email before enabling PIN identity", async () => {
+  const { sqlite, messages, request } = setup({ APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true" });
+  const now = new Date().toISOString();
+  sqlite.exec(`ALTER TABLE employee_records ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 1 CHECK(is_synthetic IN (0,1));
+    DROP TRIGGER protected_auth_identity_insert_guard;
+    CREATE TRIGGER protected_auth_identity_insert_guard BEFORE INSERT ON protected_auth_identities
+    WHEN NOT EXISTS (
+      SELECT 1 FROM users user WHERE user.id=NEW.user_id AND user.status='active' AND user.is_synthetic=0 AND (
+        (NEW.auth_method='email_password' AND user.role IN ('owner','marketing') AND EXISTS (
+          SELECT 1 FROM account_auth_credentials credential WHERE credential.user_id=user.id
+            AND credential.password_hash IS NOT NULL AND credential.email_verified_at IS NOT NULL
+            AND credential.verified_email_hash IS NOT NULL)) OR
+        (NEW.auth_method='employee_pin' AND user.role IN ('manager','staff') AND EXISTS (
+          SELECT 1 FROM employee_records employee JOIN employee_auth_credentials pin ON pin.employee_record_id=employee.id
+          WHERE employee.user_id=user.id AND employee.is_synthetic=0 AND employee.employment_status NOT IN ('resigned','suspended')
+            AND pin.activated_at IS NOT NULL AND pin.pin_hash IS NOT NULL
+            AND ((user.role='manager' AND employee.classification='M')
+              OR (user.role='staff' AND employee.classification IN ('R','C','S')))))
+        AND (user.role<>'manager' OR EXISTS (SELECT 1 FROM account_auth_credentials recovery WHERE recovery.user_id=user.id
+          AND recovery.email_verified_at IS NOT NULL AND recovery.verified_email_hash IS NOT NULL))))
+    BEGIN SELECT RAISE(ABORT,'protected_auth_identity_requires_verified_active_account'); END;`);
+  sqlite.prepare(`INSERT INTO users(id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
+    VALUES('protected-manager','protected-manager@nonna.test','Protected manager','manager','active','development',?,?,0)`).run(now, now);
+  sqlite.prepare(`INSERT INTO employee_records(id,user_id,employee_id,classification,full_name,email,employment_status,updated_at,is_synthetic)
+    VALUES('protected-manager-record','protected-manager','M901','M','Protected manager','protected-manager@nonna.test','active',?,0)`).run(now);
+  sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
+    pin_iterations,created_at,updated_at) VALUES('protected-manager-record',?,'${now}','${"aa".repeat(16)}','${"bb".repeat(32)}',200000,?,?)`)
+    .run(new Date(Date.now() + 86_400_000).toISOString(), now, now);
+  sqlite.prepare("INSERT INTO account_auth_credentials(user_id,updated_at) VALUES('protected-manager',?)").run(now);
+
+  expect((await request("/protected/manager/email-verification/request", { employeeId: "M901" })).status).toBe(202);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toMatchObject({ to: ["protected-manager@nonna.test"], idempotencyKey: expect.stringMatching(/^auth-manager_email_verification:/) });
+  const token = rawToken(messages[0]!);
+  const stored = sqlite.prepare(`SELECT token_hash AS hash,is_synthetic AS isSynthetic,delivery_status AS delivery
+    FROM auth_email_tokens WHERE purpose='manager_email_verification'`).get() as { hash: string; isSynthetic: number; delivery: string };
+  expect(stored).toMatchObject({ isSynthetic: 0, delivery: "delivered" });
+  expect(stored.hash).not.toBe(token);
+
+  const verified = await request("/protected/email/verification/complete", { token });
+  expect(verified.status).toBe(200);
+  expect(await verified.json()).toEqual({ verified: true });
+  expect(sqlite.prepare(`SELECT auth_method AS method,is_synthetic AS isSynthetic FROM protected_auth_identities
+    WHERE user_id='protected-manager'`).get()).toMatchObject({ method: "employee_pin", isSynthetic: 0 });
+  expect(sqlite.prepare("SELECT verified_email_hash AS hash FROM account_auth_credentials WHERE user_id='protected-manager'").get())
+    .toMatchObject({ hash: createHash("sha256").update("protected-manager@nonna.test").digest("hex") });
+});
+
 it("enforces per-account cooldown and refuses expired email verification tokens", async () => {
   const { sqlite, messages, request } = setup();
   expect((await request("/dev/password/setup", { password: "synthetic-owner-password", passwordConfirmation: "synthetic-owner-password" }, "owner")).status).toBe(202);

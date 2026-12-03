@@ -10,6 +10,15 @@ export const EmployeePinSetupInputSchema = z.object({
   pin: EmployeePinSchema,
   pinConfirmation: EmployeePinSchema,
 }).strict();
+export const ProtectedEmployeePinSetupInputSchema = z.object({
+  employeeId: EmployeeIdSchema,
+  setupCode: z.string().regex(/^[a-f0-9]{64}$/),
+  pin: EmployeePinSchema,
+  pinConfirmation: EmployeePinSchema,
+}).strict().superRefine((value, context) => {
+  if (value.pin === "000000") context.addIssue({ code: "custom", path: ["pin"], message: "Choose a non-default PIN." });
+  if (value.pin !== value.pinConfirmation) context.addIssue({ code: "custom", path: ["pinConfirmation"], message: "PIN confirmation must match." });
+});
 export const EmployeePinLoginInputSchema = z.object({ employeeId: EmployeeIdSchema, pin: EmployeePinSchema }).strict();
 export const EmployeePinResetInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
 export const EmployeeIdReleaseInputSchema = z.object({ expectedRevision: z.number().int().positive() }).strict();
@@ -50,6 +59,8 @@ export const AdminEmployeeSchema = EmployeeFieldsSchema.extend({
 export const AdminEmployeesSchema = z.object({ employees: z.array(AdminEmployeeSchema), synthetic: z.boolean() });
 export const AdminEmployeeMutationSchema = z.object({ id: z.string(), employeeId: z.string(), classification: EmployeeClassificationSchema, revision: z.number().int().positive(), setupExpiresAt: z.string().nullable().optional() });
 export const EmployeePinSetupMutationSchema = z.object({ employeeId: EmployeeIdSchema, setupExpiresAt: z.string(), pinSetupStatus: z.literal("pending"), revision: z.number().int().positive() });
+export const ProtectedEmployeePinSetupIssueSchema = EmployeePinSetupMutationSchema.extend({ setupCode: z.string().regex(/^[a-f0-9]{64}$/) });
+export const ProtectedEmployeePinSetupResultSchema = z.object({ enrolled: z.literal(true), employeeId: EmployeeIdSchema, emailVerificationRequired: z.boolean() });
 export const EmployeeIdReleaseMutationSchema = z.object({ employeeId: z.string(), released: z.literal(true) });
 export const EmployeeProfilePhotoMutationSchema = z.object({
   contentType: z.enum(["image/jpeg", "image/png", "image/webp"]), byteSize: z.number().int().positive(), uploadedAt: z.string(),
