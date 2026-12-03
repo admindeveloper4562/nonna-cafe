@@ -32,6 +32,7 @@ import {
 import {
   apiFailure,
   getActor,
+  getProtectedActor,
   hasCapability,
   type Actor,
   type RequestEnvironment,
@@ -61,6 +62,261 @@ type MediaRow = {
   replacementOfId: string | null; replacedById: string | null;
 };
 
+adminApi.get("/protected/pages", async (context) => {
+  const access = await authorizeProtectedPages(context, "content:read");
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  try {
+    const result = await db.prepare(`
+      SELECT route.public_slug AS slug, page.kind, current.locale, current.revision, current.state,
+             current.approval_state AS approvalState, current.title,
+             current.seo_json AS seoJson, current.content_json AS contentJson,
+             current.is_synthetic AS synthetic, published.revision AS publishedRevision
+      FROM protected_page_routes route
+      JOIN pages page ON page.id = route.page_id AND page.is_synthetic = 0
+      JOIN content_page_revisions current ON current.page_id = page.id AND current.is_synthetic = 0
+        AND current.revision = (SELECT MAX(latest.revision) FROM content_page_revisions latest
+          WHERE latest.page_id = page.id AND latest.locale = current.locale AND latest.is_synthetic = 0)
+      LEFT JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = current.locale
+      LEFT JOIN content_page_revisions published ON published.id = publication.revision_id
+        AND published.page_id = page.id AND published.is_synthetic = 0
+      WHERE page.archived_at IS NULL AND page.is_synthetic = 0 AND current.is_synthetic = 0
+      ORDER BY route.public_slug, current.locale
+    `).all<PageRow>();
+    const response = AdminPagesResponseSchema.parse({ pages: result.results.map(toAdminPage) });
+    context.header("Cache-Control", "no-store");
+    return context.json(response);
+  } catch {
+    return unavailable(context);
+  }
+});
+
+adminApi.get("/protected/pages/:slug/revisions", async (context) => {
+  const access = await authorizeProtectedPages(context, "content:read");
+  if (access instanceof Response) return access;
+  const locale = parseStorageLocale(context.req.query("locale"));
+  if (!locale) return apiFailure(context, "INVALID_REQUEST", "Choose Thai or English content.", 400);
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const slug = context.req.param("slug");
+  try {
+    const result = await db.prepare(`
+      SELECT content.revision, CASE WHEN content.approval_state = 'approved' THEN 'approved' ELSE content.state END AS state,
+             content.title, content.created_at AS createdAt, content.published_at AS publishedAt
+      FROM protected_page_routes route
+      JOIN pages page ON page.id = route.page_id AND page.is_synthetic = 0
+      JOIN content_page_revisions content ON content.page_id = page.id AND content.is_synthetic = 0
+      WHERE route.public_slug = ? AND content.locale = ?
+      ORDER BY content.revision DESC
+    `).bind(slug, locale).all();
+    if (!result.results.length) return apiFailure(context, "NOT_FOUND", "Page revisions were not found.", 404);
+    const response = AdminPageRevisionsSchema.parse({ slug, locale: apiLocale(locale), revisions: result.results });
+    context.header("Cache-Control", "no-store");
+    return context.json(response);
+  } catch {
+    return unavailable(context);
+  }
+});
+
+adminApi.post("/protected/pages", async (context) => {
+  const access = await authorizeProtectedPages(context, "content:write", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminPageDraftInputSchema.safeParse(requestBody);
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const input = parsed.data;
+  if (!(await validContentMedia(db, input.blocks, false))) return apiFailure(context, "INVALID_REQUEST", "Select images approved for publication.", 422);
+  const existing = await db.prepare(`SELECT page.id, page.slug AS internalSlug, page.kind FROM protected_page_routes route
+    JOIN pages page ON page.id = route.page_id WHERE route.public_slug = ? AND page.is_synthetic = 0`)
+    .bind(input.slug).first<{ id: string; internalSlug: string; kind: "page" | "experience" }>();
+  if (existing?.kind !== undefined && existing.kind !== input.kind) {
+    return apiFailure(context, "CONFLICT", "This page address is already used by another content type.", 409);
+  }
+  if (existing && await db.prepare(`SELECT 1 AS found FROM content_page_revisions
+    WHERE page_id = ? AND locale = ? AND is_synthetic = 0 LIMIT 1`)
+    .bind(existing.id, storageLocale(input.locale)).first()) {
+    return apiFailure(context, "CONFLICT", "This page already has content in that language.", 409);
+  }
+
+  const pageId = existing?.id ?? crypto.randomUUID();
+  const internalSlug = existing?.internalSlug ?? `protected-${crypto.randomUUID().replaceAll("-", "")}`;
+  const revisionId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    await db.batch([
+      ...(!existing ? [
+        db.prepare(`INSERT INTO pages (id, slug, kind, is_synthetic, created_at, updated_at)
+          VALUES (?, ?, ?, 0, ?, ?)`).bind(pageId, internalSlug, input.kind, now, now),
+        db.prepare(`INSERT INTO protected_page_routes (page_id, public_slug, created_by, created_at)
+          VALUES (?, ?, ?, ?)`).bind(pageId, input.slug, access.user.id, now),
+      ] : []),
+      db.prepare(`INSERT INTO content_page_revisions
+        (id, slug, locale, revision, state, title, content_json, created_at, page_id, seo_json, author_id, approval_state, is_synthetic)
+        VALUES (?, ?, ?, 1, 'draft', ?, ?, ?, ?, ?, ?, 'none', 0)`)
+        .bind(revisionId, internalSlug, storageLocale(input.locale), input.title, JSON.stringify(input.blocks), now,
+          pageId, JSON.stringify({ description: input.description }), access.user.id),
+      ...(existing ? [db.prepare("UPDATE pages SET updated_at = ? WHERE id = ? AND is_synthetic = 0").bind(now, pageId)] : []),
+      pageAudit(db, access, existing ? "content.page.translation.created" : "content.page.created", input.slug,
+        storageLocale(input.locale), context.get("requestId"), now, 1, "draft", "none", pageId, revisionId),
+    ]);
+    context.header("Cache-Control", "no-store");
+    return context.json({ slug: input.slug, locale: input.locale, revision: 1, state: "draft" }, 201);
+  } catch {
+    const duplicate = await db.prepare(`SELECT 1 AS found FROM content_page_revisions revision
+      JOIN protected_page_routes route ON route.page_id = revision.page_id
+      WHERE route.public_slug = ? AND revision.locale = ? AND revision.is_synthetic = 0`)
+      .bind(input.slug, storageLocale(input.locale)).first();
+    return duplicate ? apiFailure(context, "CONFLICT", "This page already has content in that language.", 409) : unavailable(context);
+  }
+});
+
+adminApi.patch("/protected/pages/:slug", async (context) => {
+  const access = await authorizeProtectedPages(context, "content:write", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminPageEditInputSchema.safeParse(requestBody);
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const input = parsed.data;
+  if (!(await validContentMedia(db, input.blocks, false))) return apiFailure(context, "INVALID_REQUEST", "Select images approved for publication.", 422);
+  const slug = context.req.param("slug");
+  const locale = storageLocale(input.locale);
+  const now = new Date().toISOString();
+  const revision = input.expectedRevision + 1;
+  const revisionId = crypto.randomUUID();
+  try {
+    const result = await db.batch([
+      db.prepare(`INSERT INTO content_page_revisions
+        (id, slug, locale, revision, state, title, content_json, created_at, page_id, seo_json, author_id, approval_state, is_synthetic)
+        SELECT ?, page.slug, ?, ?, 'draft', ?, ?, ?, page.id, ?, ?, 'none', 0
+        FROM protected_page_routes route JOIN pages page ON page.id = route.page_id
+        WHERE route.public_slug = ? AND page.is_synthetic = 0 AND page.archived_at IS NULL
+          AND ? = COALESCE((SELECT MAX(latest.revision) FROM content_page_revisions latest
+            WHERE latest.page_id = page.id AND latest.locale = ? AND latest.is_synthetic = 0), 0)`)
+        .bind(revisionId, locale, revision, input.title, JSON.stringify(input.blocks), now,
+          JSON.stringify({ description: input.description }), access.user.id, slug, input.expectedRevision, locale),
+      db.prepare(`UPDATE pages SET updated_at = ? WHERE id = (
+        SELECT route.page_id FROM protected_page_routes route WHERE route.public_slug = ?
+      ) AND is_synthetic = 0 AND EXISTS (SELECT 1 FROM content_page_revisions current
+        WHERE current.id = ? AND current.page_id = pages.id AND current.locale = ? AND current.revision = ? AND current.is_synthetic = 0)`)
+        .bind(now, slug, revisionId, locale, revision),
+      pageAudit(db, access, "content.page.draft.saved", slug, locale, context.get("requestId"), now, revision,
+        "draft", "none", undefined, revisionId),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The page changed. Reload it before saving.", 409);
+    return context.json({ slug, locale: input.locale, revision, state: "draft" });
+  } catch {
+    return protectedPageConflict(context, db, slug, input.expectedRevision, locale);
+  }
+});
+
+for (const [action, capability, from, approval, to] of [
+  ["review", "content:review", "draft", "pending", "review"],
+  ["approve", "content:review", "review", "approved", "approved"],
+  ["publish", "content:publish", "review", "approved", "published"],
+] as const) {
+  adminApi.post(`/protected/pages/:slug/${action}`, async (context) => {
+    const access = await authorizeProtectedPages(context, capability, true);
+    if (access instanceof Response) return access;
+    const db = context.env.DB;
+    if (!db) return unavailable(context);
+    const requestBody = await readAdminJson(context);
+    if (requestBody instanceof Response) return requestBody;
+    const parsed = AdminPageWorkflowInputSchema.safeParse(requestBody);
+    if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+    const { locale: apiLocaleValue, expectedRevision } = parsed.data;
+    const locale = storageLocale(apiLocaleValue);
+    const slug = context.req.param("slug");
+    const now = new Date().toISOString();
+    try {
+      const dbState = action === "approve" ? "review" : to;
+      const requiredApproval = action === "review" ? "none" : action === "approve" ? "pending" : "approved";
+      const statements = [db.prepare(`UPDATE content_page_revisions SET
+        state = ?, approval_state = ?, ${to === "published" ? "published_at = ?" : "published_at = published_at"}
+        WHERE page_id = (SELECT route.page_id FROM protected_page_routes route
+          JOIN pages page ON page.id = route.page_id AND page.is_synthetic = 0
+          WHERE route.public_slug = ?)
+          AND is_synthetic = 0 AND locale = ? AND revision = ? AND state = ?
+          AND revision = (SELECT MAX(latest.revision) FROM content_page_revisions latest
+            WHERE latest.page_id = content_page_revisions.page_id AND latest.locale = ? AND latest.is_synthetic = 0)
+          AND approval_state = ?`)
+        .bind(...(to === "published" ? [dbState, approval, now, slug, locale, expectedRevision, from, locale, requiredApproval]
+          : [dbState, approval, slug, locale, expectedRevision, from, locale, requiredApproval]))];
+      if (action === "publish") statements.push(db.prepare(`INSERT INTO page_publications (page_id, locale, revision_id, published_at)
+        SELECT revision.page_id, revision.locale, revision.id, ? FROM content_page_revisions revision
+        JOIN pages page ON page.id = revision.page_id AND page.is_synthetic = 0
+        JOIN protected_page_routes route ON route.page_id = page.id
+        WHERE route.public_slug = ? AND revision.locale = ? AND revision.revision = ?
+          AND revision.state = 'published' AND revision.is_synthetic = 0 AND revision.published_at = ?
+        ON CONFLICT(page_id, locale) DO UPDATE SET revision_id = excluded.revision_id, published_at = excluded.published_at`)
+        .bind(now, slug, locale, expectedRevision, now));
+      const auditState = to === "published" ? "published" : to === "approved" ? "review" : "review";
+      const auditApproval = to === "published" ? "approved" : approval;
+      statements.push(pageAudit(db, access, `content.page.${action}`, slug, locale,
+        context.get("requestId"), now, expectedRevision, auditState, auditApproval));
+      const result = await db.batch(statements);
+      if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The page revision cannot make that transition.", 409);
+      return context.json({ slug, locale: apiLocaleValue, revision: expectedRevision, state: to });
+    } catch {
+      return protectedPageConflict(context, db, slug, expectedRevision, locale);
+    }
+  });
+}
+
+adminApi.post("/protected/pages/:slug/rollback", async (context) => {
+  const access = await authorizeProtectedPages(context, "content:publish", true);
+  if (access instanceof Response) return access;
+  const db = context.env.DB;
+  if (!db) return unavailable(context);
+  const requestBody = await readAdminJson(context);
+  if (requestBody instanceof Response) return requestBody;
+  const parsed = AdminPageRollbackInputSchema.safeParse(requestBody);
+  if (!parsed.success) return validationFailure(context, parsed.error.issues.map((issue) => [issue.path.join(".") || "body", issue.message]));
+  const { locale: apiLocaleValue, expectedRevision, targetRevision } = parsed.data;
+  if (targetRevision === expectedRevision) return apiFailure(context, "INVALID_REQUEST", "Choose a previous published revision.", 422);
+  const slug = context.req.param("slug");
+  const locale = storageLocale(apiLocaleValue);
+  const revision = expectedRevision + 1;
+  const revisionId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const result = await db.batch([
+      db.prepare(`INSERT INTO content_page_revisions
+        (id, slug, locale, revision, state, title, content_json, created_at, published_at, page_id, seo_json, author_id, approval_state, is_synthetic)
+        SELECT ?, target.slug, target.locale, ?, 'published', target.title, target.content_json, ?, ?, target.page_id,
+          target.seo_json, ?, 'approved', 0
+        FROM content_page_revisions target
+        JOIN pages page ON page.id = target.page_id AND page.is_synthetic = 0
+        JOIN protected_page_routes route ON route.page_id = page.id
+        WHERE route.public_slug = ? AND target.locale = ? AND target.revision = ? AND target.state = 'published'
+          AND target.is_synthetic = 0 AND target.revision <> ?
+          AND ? = (SELECT MAX(latest.revision) FROM content_page_revisions latest
+            WHERE latest.page_id = target.page_id AND latest.locale = target.locale AND latest.is_synthetic = 0)`)
+        .bind(revisionId, revision, now, now, access.user.id, slug, locale, targetRevision, expectedRevision, expectedRevision),
+      db.prepare(`INSERT INTO page_publications (page_id, locale, revision_id, published_at)
+        SELECT revision.page_id, revision.locale, revision.id, ? FROM content_page_revisions revision
+        JOIN pages page ON page.id = revision.page_id AND page.is_synthetic = 0
+        JOIN protected_page_routes route ON route.page_id = page.id
+        WHERE route.public_slug = ? AND revision.locale = ? AND revision.id = ?
+          AND revision.state = 'published' AND revision.is_synthetic = 0 AND revision.published_at = ?
+        ON CONFLICT(page_id, locale) DO UPDATE SET revision_id = excluded.revision_id, published_at = excluded.published_at`)
+        .bind(now, slug, locale, revisionId, now),
+      pageAudit(db, access, "content.page.rollback", slug, locale, context.get("requestId"), now, revision,
+        "published", "approved", undefined, revisionId),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The selected page revision is unavailable or the page changed.", 409);
+    return context.json({ slug, locale: apiLocaleValue, revision, state: "published", restoredRevision: targetRevision });
+  } catch {
+    return protectedPageConflict(context, db, slug, expectedRevision, locale);
+  }
+});
+
 adminApi.get("/pages", async (context) => {
   const access = await authorize(context, "content:read");
   if (access instanceof Response) return access;
@@ -77,7 +333,7 @@ adminApi.get("/pages", async (context) => {
         AND current.revision = (SELECT MAX(latest.revision) FROM content_page_revisions latest WHERE latest.page_id = page.id AND latest.locale = current.locale)
       LEFT JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = current.locale
       LEFT JOIN content_page_revisions published ON published.id = publication.revision_id
-      WHERE page.archived_at IS NULL
+      WHERE page.archived_at IS NULL AND page.is_synthetic = 1 AND current.is_synthetic = 1
       ORDER BY page.slug, current.locale
     `).all<PageRow>();
     const response = AdminPagesResponseSchema.parse({ pages: result.results.map(toAdminPage) });
@@ -102,7 +358,7 @@ adminApi.get("/pages/:slug/revisions", async (context) => {
              content.title, content.created_at AS createdAt, content.published_at AS publishedAt
       FROM content_page_revisions content
       JOIN pages page ON page.id = content.page_id
-      WHERE page.slug = ? AND content.locale = ?
+      WHERE page.slug = ? AND page.is_synthetic = 1 AND content.is_synthetic = 1 AND content.locale = ?
       ORDER BY content.revision DESC
     `).bind(slug, locale).all();
     if (!result.results.length) return apiFailure(context, "NOT_FOUND", "Page revisions were not found.", 404);
@@ -126,17 +382,17 @@ adminApi.post("/pages", async (context) => {
   const input = parsed.data;
   if (!(await validContentMedia(db, input.blocks, context.env.APP_ENV === "development"))) return apiFailure(context, "INVALID_REQUEST", "Select images approved for local development or publication.", 422);
   try {
-    const existing = await db.prepare("SELECT id, kind FROM pages WHERE slug = ? AND archived_at IS NULL").bind(input.slug).first<{ id: string; kind: string }>();
+    const existing = await db.prepare("SELECT id, kind FROM pages WHERE slug = ? AND is_synthetic = 1 AND archived_at IS NULL").bind(input.slug).first<{ id: string; kind: string }>();
     if (existing && existing.kind !== input.kind) return apiFailure(context, "CONFLICT", "This page address is already used by another content type.", 409);
     if (existing) {
-      const current = await db.prepare("SELECT 1 AS found FROM content_page_revisions WHERE page_id = ? AND locale = ? LIMIT 1").bind(existing.id, storageLocale(input.locale)).first();
+      const current = await db.prepare("SELECT 1 AS found FROM content_page_revisions WHERE page_id = ? AND is_synthetic = 1 AND locale = ? LIMIT 1").bind(existing.id, storageLocale(input.locale)).first();
       if (current) return apiFailure(context, "CONFLICT", "This page already has content in that language.", 409);
     }
     const pageId = existing?.id ?? crypto.randomUUID();
     const revisionId = crypto.randomUUID();
     const now = new Date().toISOString();
     const statements = [
-      ...(existing ? [] : [db.prepare("INSERT INTO pages (id, slug, kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").bind(pageId, input.slug, input.kind, now, now)]),
+      ...(existing ? [] : [db.prepare("INSERT INTO pages (id, slug, kind, is_synthetic, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)").bind(pageId, input.slug, input.kind, now, now)]),
       db.prepare(`INSERT INTO content_page_revisions
         (id, slug, locale, revision, state, title, content_json, created_at, page_id, seo_json, author_id, approval_state, is_synthetic)
         VALUES (?, ?, ?, 1, 'draft', ?, ?, ?, ?, ?, ?, 'none', 1)`)
@@ -171,10 +427,11 @@ adminApi.patch("/pages/:slug", async (context) => {
       db.prepare(`INSERT INTO content_page_revisions
         (id, slug, locale, revision, state, title, content_json, created_at, page_id, seo_json, author_id, approval_state, is_synthetic)
         SELECT ?, page.slug, ?, ?, 'draft', ?, ?, ?, page.id, ?, ?, 'none', 1
-        FROM pages page WHERE page.slug = ? AND page.archived_at IS NULL
-          AND ? = COALESCE((SELECT MAX(latest.revision) FROM content_page_revisions latest WHERE latest.page_id = page.id AND latest.locale = ?), 0)`)
+        FROM pages page WHERE page.slug = ? AND page.is_synthetic = 1 AND page.archived_at IS NULL
+          AND ? = COALESCE((SELECT MAX(latest.revision) FROM content_page_revisions latest
+            WHERE latest.page_id = page.id AND latest.locale = ? AND latest.is_synthetic = 1), 0)`)
         .bind(crypto.randomUUID(), locale, revision, input.title, JSON.stringify(input.blocks), now, JSON.stringify({ description: input.description }), access.user.id, slug, input.expectedRevision, locale),
-      db.prepare("UPDATE pages SET updated_at = ? WHERE slug = ? AND archived_at IS NULL").bind(now, slug),
+      db.prepare("UPDATE pages SET updated_at = ? WHERE slug = ? AND is_synthetic = 1 AND archived_at IS NULL").bind(now, slug),
       audit(db, access, "content.page.draft.saved", "page", slug, context.get("requestId"), now, revision),
     ]);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The page changed. Reload it before saving.", 409);
@@ -207,16 +464,17 @@ for (const [action, capability, from, approval, to] of [
       const requiredApproval = action === "review" ? "none" : action === "approve" ? "pending" : "approved";
       const statements = [db.prepare(`UPDATE content_page_revisions SET
         state = ?, approval_state = ?, ${to === "published" ? "published_at = ?" : "published_at = published_at"}
-        WHERE page_id = (SELECT id FROM pages WHERE slug = ? AND archived_at IS NULL)
-          AND locale = ? AND revision = ? AND state = ?
-          AND revision = (SELECT MAX(latest.revision) FROM content_page_revisions latest WHERE latest.page_id = content_page_revisions.page_id AND latest.locale = ?)
+        WHERE page_id = (SELECT id FROM pages WHERE slug = ? AND is_synthetic = 1 AND archived_at IS NULL)
+          AND is_synthetic = 1 AND locale = ? AND revision = ? AND state = ?
+          AND revision = (SELECT MAX(latest.revision) FROM content_page_revisions latest
+            WHERE latest.page_id = content_page_revisions.page_id AND latest.locale = ? AND latest.is_synthetic = 1)
           AND approval_state = ?`)
         .bind(...(to === "published" ? [dbState, approval, now, slug, locale, expectedRevision, from, locale, requiredApproval] : [dbState, approval, slug, locale, expectedRevision, from, locale, requiredApproval])),
       ];
       if (action === "publish") statements.push(db.prepare(`INSERT INTO page_publications (page_id, locale, revision_id, published_at)
         SELECT revision.page_id, revision.locale, revision.id, ? FROM content_page_revisions revision
-        JOIN pages page ON page.id = revision.page_id
-        WHERE page.slug = ? AND revision.locale = ? AND revision.revision = ? AND revision.state = 'published'
+        JOIN pages page ON page.id = revision.page_id AND page.is_synthetic = 1
+        WHERE page.slug = ? AND revision.locale = ? AND revision.revision = ? AND revision.state = 'published' AND revision.is_synthetic = 1
         ON CONFLICT(page_id, locale) DO UPDATE SET revision_id = excluded.revision_id, published_at = excluded.published_at`).bind(now, slug, locale, expectedRevision));
       statements.push(audit(db, access, `content.page.${action}`, "page", slug, context.get("requestId"), now, expectedRevision));
       const result = await db.batch(statements);
@@ -248,14 +506,15 @@ adminApi.post("/pages/:slug/rollback", async (context) => {
       db.prepare(`INSERT INTO content_page_revisions
         (id, slug, locale, revision, state, title, content_json, created_at, published_at, page_id, seo_json, author_id, approval_state, is_synthetic)
         SELECT ?, target.slug, target.locale, ?, 'published', target.title, target.content_json, ?, ?, target.page_id, target.seo_json, ?, 'approved', target.is_synthetic
-        FROM content_page_revisions target JOIN pages page ON page.id = target.page_id
-        WHERE page.slug = ? AND target.locale = ? AND target.revision = ? AND target.state = 'published'
-          AND target.revision <> ? AND ? = (SELECT MAX(latest.revision) FROM content_page_revisions latest WHERE latest.page_id = target.page_id AND latest.locale = target.locale)`)
+        FROM content_page_revisions target JOIN pages page ON page.id = target.page_id AND page.is_synthetic = 1
+        WHERE page.slug = ? AND target.locale = ? AND target.revision = ? AND target.state = 'published' AND target.is_synthetic = 1
+          AND target.revision <> ? AND ? = (SELECT MAX(latest.revision) FROM content_page_revisions latest
+            WHERE latest.page_id = target.page_id AND latest.locale = target.locale AND latest.is_synthetic = 1)`)
         .bind(crypto.randomUUID(), revision, now, now, access.user.id, slug, locale, targetRevision, expectedRevision, expectedRevision),
       db.prepare(`INSERT INTO page_publications (page_id, locale, revision_id, published_at)
         SELECT revision.page_id, revision.locale, revision.id, ? FROM content_page_revisions revision
-        JOIN pages page ON page.id = revision.page_id
-        WHERE page.slug = ? AND revision.locale = ? AND revision.revision = ? AND revision.state = 'published'
+        JOIN pages page ON page.id = revision.page_id AND page.is_synthetic = 1
+        WHERE page.slug = ? AND revision.locale = ? AND revision.revision = ? AND revision.state = 'published' AND revision.is_synthetic = 1
         ON CONFLICT(page_id, locale) DO UPDATE SET revision_id = excluded.revision_id, published_at = excluded.published_at`).bind(now, slug, locale, revision),
       audit(db, access, "content.page.rollback", "page", slug, context.get("requestId"), now, revision),
     ]);
@@ -1287,6 +1546,79 @@ async function authorize(context: RequestContext, capability: string, mutation =
   if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot perform that action.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return actor;
+}
+
+async function authorizeProtectedPages(
+  context: RequestContext,
+  capability: string,
+  mutation = false,
+): Promise<(Actor & { executionScope: "protected_actual" }) | Response> {
+  const featureEnabled = (context.env as Env & { PROTECTED_CMS_ENABLED?: string }).PROTECTED_CMS_ENABLED === "true";
+  const actor = await getProtectedActor(context, featureEnabled, capability, mutation);
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "This account cannot manage restaurant content.", 403);
+  }
+  return actor;
+}
+
+function pageAudit(
+  db: D1Database,
+  actor: Actor,
+  action: string,
+  slug: string,
+  locale: "th" | "en",
+  requestId: string,
+  now: string,
+  revision: number,
+  state: "draft" | "review" | "published",
+  approvalState: "none" | "pending" | "approved",
+  pageId?: string,
+  revisionId?: string,
+) {
+  return db.prepare(`INSERT INTO audit_events
+    (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    SELECT ?, ?, ?, 'page', ?, ?, ?, ? WHERE EXISTS (
+      SELECT 1 FROM protected_page_routes route
+      JOIN pages page ON page.id = route.page_id AND page.is_synthetic = 0
+      JOIN content_page_revisions content ON content.page_id = page.id AND content.is_synthetic = 0
+      WHERE route.public_slug = ? AND content.locale = ? AND content.revision = ?
+        AND content.state = ? AND content.approval_state = ?
+        AND content.revision = (SELECT MAX(latest.revision) FROM content_page_revisions latest
+          WHERE latest.page_id = page.id AND latest.locale = content.locale AND latest.is_synthetic = 0)
+        AND (? IS NULL OR page.id = ?) AND (? IS NULL OR content.id = ?)
+    ) AND NOT EXISTS (
+      SELECT 1 FROM audit_events prior WHERE prior.action = ? AND prior.entity_type = 'page'
+        AND prior.entity_id = ? AND prior.details_json = ?
+    )`).bind(...[
+    crypto.randomUUID(), actor.user.id, action, slug, requestId, now, JSON.stringify({ revision, locale }),
+    slug, locale, revision, state, approvalState, pageId ?? null, pageId ?? null, revisionId ?? null, revisionId ?? null,
+    action, slug, JSON.stringify({ revision, locale }),
+  ]);
+}
+
+async function protectedPageConflict(
+  context: RequestContext,
+  db: D1Database,
+  slug: string,
+  expectedRevision?: number,
+  locale?: "th" | "en",
+) {
+  try {
+    const current = await db.prepare(`SELECT MAX(content.revision) AS revision
+      FROM protected_page_routes route
+      JOIN pages page ON page.id = route.page_id AND page.is_synthetic = 0
+      LEFT JOIN content_page_revisions content ON content.page_id = page.id AND content.is_synthetic = 0
+        AND (? IS NULL OR content.locale = ?)
+      WHERE route.public_slug = ? GROUP BY page.id`).bind(locale ?? null, locale ?? null, slug).first<{ revision: number | null }>();
+    if (!current) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+    if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+      return apiFailure(context, "CONFLICT", "The page changed. Reload it before saving.", 409);
+    }
+    return unavailable(context);
+  } catch {
+    return unavailable(context);
+  }
 }
 
 function toAdminPage(row: PageRow) {
