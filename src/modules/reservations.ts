@@ -170,17 +170,20 @@ reservationApi.post("/staff/protected/reservations/:id/arrive", async (context) 
     Object.fromEntries(parsedInput.error.issues.map((issue) => [issue.path.join(".") || "request", [issue.message]])));
   const input = parsedInput.data;
   const db = context.env.DB!;
-  const current = await db.prepare(`SELECT request.status, request.revision, request.party_size AS partySize,
-      allocation.zone_id AS zoneId
+  const current = await db.prepare(`SELECT request.status, request.revision, request.business_date AS businessDate,
+      request.party_size AS partySize, allocation.zone_id AS zoneId
     FROM reservation_requests request
     JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
     JOIN zones zone ON zone.id = allocation.zone_id AND zone.is_synthetic = 0 AND zone.active = 1
     WHERE request.id = ? AND request.is_synthetic = 0 LIMIT 1`)
-    .bind(id).first<{ status: ReservationStatus["status"]; revision: number; partySize: number; zoneId: string }>();
+    .bind(id).first<{ status: ReservationStatus["status"]; revision: number; businessDate: string; partySize: number; zoneId: string }>();
   if (!current) return apiFailure(context, "NOT_FOUND", "The reservation was not found in actual scope.", 404);
   if (current.status !== "confirmed" || current.revision !== input.expectedRevision) {
     return apiFailure(context, "CONFLICT", "The reservation changed or is no longer confirmed.", 409);
   }
+  const serviceDay = await db.prepare(`SELECT id FROM actual_service_days
+    WHERE business_date = ? AND status = 'open' LIMIT 1`).bind(current.businessDate).first<{ id: string }>();
+  if (!serviceDay) return apiFailure(context, "CONFLICT", "Open the actual service day for this reservation before arrival.", 409);
   const activeSession = await db.prepare(`SELECT id FROM dining_sessions
     WHERE reservation_id = ? AND is_synthetic = 0 AND status = 'active' LIMIT 1`).bind(id).first<{ id: string }>();
   if (activeSession) return apiFailure(context, "CONFLICT", "This reservation already has an active dining session.", 409);
@@ -270,6 +273,9 @@ reservationApi.post("/staff/protected/reservations/:id/arrive", async (context) 
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
+    if (/actual_service_day_required/.test(message)) {
+      return apiFailure(context, "CONFLICT", "The actual service day is no longer open for this reservation. Reload before continuing.", 409);
+    }
     if (/reservation|table|capacity|zone|session|compatib|occupied/i.test(message)) {
       return apiFailure(context, "CONFLICT", "The reservation or seating changed. Reload before continuing.", 409);
     }

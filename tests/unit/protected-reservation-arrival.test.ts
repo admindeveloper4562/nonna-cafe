@@ -8,7 +8,8 @@ const reservationId = "00000000-0000-4000-8000-000000000501";
 const tableId = "00000000-0000-4000-8000-000000000601";
 const now = "2026-12-03T12:00:00.000Z";
 
-async function setup(options: { enabled?: boolean; appEnv?: "staging" | "production"; capabilities?: string[]; changesAt?: number } = {}) {
+async function setup(options: { enabled?: boolean; appEnv?: "staging" | "production"; capabilities?: string[]; changesAt?: number;
+  openActualServiceDay?: boolean; batchError?: string } = {}) {
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
   const email = "owner@example.test";
@@ -27,7 +28,10 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
       queries.push({ sql: this.sql, values: this.values });
       if (this.sql.includes("SELECT s.id AS sessionId")) return session as T;
       if (this.sql.includes("SELECT request.party_size AS partySize")) return { partySize: 3, zoneId: "actual-zone" } as T;
-      if (this.sql.includes("SELECT request.status, request.revision")) return { status: "confirmed", revision: 2, partySize: 3, zoneId: "actual-zone" } as T;
+      if (this.sql.includes("SELECT request.status, request.revision")) return { status: "confirmed", revision: 2, businessDate: "2026-12-03", partySize: 3, zoneId: "actual-zone" } as T;
+      if (this.sql.includes("FROM actual_service_days")) {
+        return options.openActualServiceDay === false ? null : { id: "actual-service-day-1" } as T;
+      }
       if (this.sql.includes("request.id = ? AND request.is_synthetic = 0 AND request.status IN")) return reservation as T;
       return null;
     }
@@ -47,6 +51,7 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
     prepare(sql: string) { return new Statement(sql); },
     async batch(statements: Statement[]) {
       batches.push(statements.map(({ sql, values }) => ({ sql, values })));
+      if (options.batchError) throw new Error(options.batchError);
       return statements.map((_, index) => ({ meta: { changes: index === options.changesAt ? 0 : 1 } }));
     },
   } as unknown as D1Database;
@@ -125,6 +130,17 @@ describe("protected actual reservation arrival", () => {
     expect(csrfFixture.batches).toHaveLength(0);
   });
 
+  it("requires an open actual service day for the reservation business date", async () => {
+    const fixture = await setup({ openActualServiceDay: false });
+    const response = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}/arrive`, {
+      method: "POST", headers: headers(true), body: JSON.stringify({ expectedRevision: 2, tableIds: [tableId] }),
+    }, fixture.env);
+    expect(response.status).toBe(409);
+    expect(fixture.queries.some(({ sql, values }) => sql.includes("FROM actual_service_days")
+      && sql.includes("business_date = ? AND status = 'open'") && values[0] === "2026-12-03")).toBe(true);
+    expect(fixture.batches).toHaveLength(0);
+  });
+
   it("atomically opens an actual dining session, assigns actual tables and records audited arrival", async () => {
     const fixture = await setup({ capabilities: ["reservations:write"] });
     const response = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}/arrive`, {
@@ -148,6 +164,15 @@ describe("protected actual reservation arrival", () => {
 
   it("does not claim arrival success when a revision-guarded batch write loses", async () => {
     const fixture = await setup({ changesAt: 4 });
+    const response = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}/arrive`, {
+      method: "POST", headers: headers(true), body: JSON.stringify({ expectedRevision: 2, tableIds: [tableId] }),
+    }, fixture.env);
+    expect(response.status).toBe(409);
+    expect(fixture.batches).toHaveLength(1);
+  });
+
+  it("maps a concurrent actual service-day close guard to conflict", async () => {
+    const fixture = await setup({ batchError: "actual_service_day_required" });
     const response = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}/arrive`, {
       method: "POST", headers: headers(true), body: JSON.stringify({ expectedRevision: 2, tableIds: [tableId] }),
     }, fixture.env);
