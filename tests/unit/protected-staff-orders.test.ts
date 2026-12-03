@@ -220,6 +220,21 @@ it("submits and idempotently replays an actual receptionist order at integer-sat
     .toMatchObject({ unitPriceSatang: 12_595, quantity: 2, lineTotalSatang: 25_190, synthetic: 0 });
 });
 
+it("returns a conflict directing staff to open the actual service day before ordering", async () => {
+  const fixture = await createFixture({ role: "staff", classification: "R" });
+  fixture.db.exec("DROP TRIGGER actual_service_day_attribution_immutable_delete");
+  fixture.db.prepare("DELETE FROM actual_service_day_attributions WHERE service_day_id = 'fixture-actual-service-day'").run();
+  fixture.db.prepare("DELETE FROM actual_service_days WHERE id = 'fixture-actual-service-day'").run();
+
+  const response = await orderRequest(fixture);
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    code: "CONFLICT",
+    message: "Open the actual service day before taking staff orders.",
+  });
+  expect(fixture.db.prepare("SELECT COUNT(*) AS count FROM orders WHERE is_synthetic=0").get()).toEqual({ count: 0 });
+});
+
 it("does not resolve synthetic menu records into actual orders", async () => {
   const fixture = await createFixture();
   expect((await orderRequest(fixture, { itemId: "synthetic-item" })).status).toBe(422);
