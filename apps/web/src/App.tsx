@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Link, useLocation } from "react-router";
-import type { ContentBlock, PublicMenuResponse, PublicPage, PublicRestaurantSettings, ResponsiveMediaAsset } from "../../../packages/contracts/src";
+import type { ContentBlock, PublicMenuResponse, PublicPage, PublicRestaurantSettings, PublicWebsiteNavigation, ResponsiveMediaAsset } from "../../../packages/contracts/src";
 import { copy, type Locale } from "../../../packages/i18n/src";
 import { ActionLink, ResponsivePhoto } from "../../../packages/ui/src";
 import { analyticsEnabled } from "../../../src/client/analytics-enabled";
-import { getPublicRestaurantSettings } from "../../../src/client/business-settings-api";
+import { getPublicRestaurantSettings, getPublicWebsiteNavigation } from "../../../src/client/business-settings-api";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
 
 export type Page =
@@ -96,6 +96,7 @@ function SiteExperience() {
   const location = useLocation();
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [siteNavigation, setSiteNavigation] = useState<PublicWebsiteNavigation | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const locale: Locale = location.pathname === "/en" || location.pathname.startsWith("/en/") ? "en" : "th";
   const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
@@ -134,6 +135,13 @@ function SiteExperience() {
   }, [isAdminRoute, isStaffRoute, locale, page, reduceMotion, routePath, guestOrderLocator]);
 
   useEffect(() => {
+    let active = true;
+    void getPublicWebsiteNavigation(locale).then((result) => { if (active) setSiteNavigation(result); })
+      .catch(() => { if (active) setSiteNavigation(null); });
+    return () => { active = false; };
+  }, [locale]);
+
+  useEffect(() => {
     if (selected && dialog.current && !dialog.current.open) dialog.current.showModal();
     if (!selected && dialog.current?.open) dialog.current.close();
   }, [selected]);
@@ -166,7 +174,7 @@ function SiteExperience() {
       /></Suspense>}
       <a className="skip-link" href="#main-content">{locale === "th" ? "ข้ามไปยังเนื้อหาหลัก" : "Skip to content"}</a>
       <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>
-      <SiteHeader locale={locale} page={page} path={location.pathname} />
+      <SiteHeader locale={locale} page={page} path={location.pathname} navigation={siteNavigation} />
       <main id="main-content" className="page-transition" key={`${locale}-${page}-${routePath}`}>
           {page === "home" && (import.meta.env.DEV
             ? <HomePage locale={locale} onPhotoOpen={openPhoto} />
@@ -189,7 +197,7 @@ function SiteExperience() {
             </Suspense>
           )}
         </main>
-      <SiteFooter locale={locale} />
+      <SiteFooter locale={locale} navigation={siteNavigation} />
 
       <dialog
         className="lightbox"
@@ -223,10 +231,14 @@ function SiteExperience() {
   );
 }
 
-function SiteHeader({ locale, page, path }: { locale: Locale; page: Page; path: string }) {
+function SiteHeader({ locale, page, path, navigation }: { locale: Locale; page: Page; path: string; navigation: PublicWebsiteNavigation | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const text = copy[locale];
   const close = () => dialog.current?.close();
+  const headerLinks = navigation?.locale === locale ? navigation.headerLinks : menuItems.map((item) => ({
+    path: pagePaths[item.page as Exclude<Page, "not-found">], label: text[item.label],
+  }));
+  const activePath = page === "not-found" ? normalizePath(locale === "en" ? path.slice(3) || "/" : path) : pagePaths[page as Exclude<Page, "not-found">];
 
   return (
     <header className={`site-header${page === "home" ? "" : " site-header--light"}`}>
@@ -235,9 +247,9 @@ function SiteHeader({ locale, page, path }: { locale: Locale; page: Page; path: 
         <span className="wordmark__latin">NONNA · ISAN COUNTRYSIDE</span>
       </Link>
       <nav className="desktop-nav" aria-label={text.mainNavigation}>
-        {menuItems.map((item) => (
-          <Link key={item.page} to={localizedPath(locale, pagePaths[item.page as Exclude<Page, "not-found">])} aria-current={page === item.page ? "page" : undefined}>
-            {text[item.label]}
+        {headerLinks.map((item) => (
+          <Link key={item.path} to={localizedPath(locale, item.path)} aria-current={activePath === item.path ? "page" : undefined}>
+            {item.label}
           </Link>
         ))}
       </nav>
@@ -256,9 +268,9 @@ function SiteHeader({ locale, page, path }: { locale: Locale; page: Page; path: 
           <button type="button" onClick={close}>{text.close}<span aria-hidden="true">×</span></button>
         </div>
         <nav aria-label={text.mainNavigation}>
-          {menuItems.map((item, index) => (
-            <Link key={item.page} to={localizedPath(locale, pagePaths[item.page as Exclude<Page, "not-found">])} onClick={close}>
-              <span>0{index + 1}</span>{text[item.label]}<span aria-hidden="true">↗</span>
+          {headerLinks.map((item, index) => (
+            <Link key={item.path} to={localizedPath(locale, item.path)} onClick={close}>
+              <span>0{index + 1}</span>{item.label}<span aria-hidden="true">↗</span>
             </Link>
           ))}
         </nav>
@@ -512,8 +524,13 @@ function VisitSection({ locale }: { locale: Locale }) {
   );
 }
 
-function SiteFooter({ locale }: { locale: Locale }) {
+function SiteFooter({ locale, navigation }: { locale: Locale; navigation: PublicWebsiteNavigation | null }) {
   const text = copy[locale];
+  const footerLinks = navigation?.locale === locale ? navigation.footerLinks : [
+    { path: pagePaths.feedback, label: text.feedbackPage },
+    { path: pagePaths.privacy, label: text.privacyPage },
+    { path: pagePaths.terms, label: text.termsPage },
+  ];
   const settingsLocale: PublicRestaurantSettings["locale"] = locale === "th" ? "th" : "en";
   const [settingsState, setSettingsState] = useState<{ locale: PublicRestaurantSettings["locale"]; value: PublicRestaurantSettings | null } | null>(null);
   useEffect(() => {
@@ -549,10 +566,8 @@ function SiteFooter({ locale }: { locale: Locale }) {
       </div>
       <div className="site-footer__bottom page-width">
         <p>{text.footerNote}</p>
-        <nav aria-label={locale === "th" ? "นโยบาย" : "Policies"}>
-          <Link to={localizedPath(locale, pagePaths.feedback)}>{text.feedbackPage}</Link>
-          <Link to={localizedPath(locale, pagePaths.privacy)}>{text.privacyPage}</Link>
-          <Link to={localizedPath(locale, pagePaths.terms)}>{text.termsPage}</Link>
+        <nav aria-label={locale === "th" ? "เมนูท้ายหน้า" : "Footer navigation"}>
+          {footerLinks.map((link) => <Link key={link.path} to={localizedPath(locale, link.path)}>{link.label}</Link>)}
         </nav>
       </div>
     </footer>

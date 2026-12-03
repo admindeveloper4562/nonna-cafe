@@ -492,6 +492,20 @@
 .admin-configuration-panel > p { max-width: 60rem; margin: 0; color: #596252; font-size: .78rem; }
 .admin-configuration-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
 .admin-configuration-card { display: grid; min-width: 0; align-content: start; gap: .4rem; padding: .8rem; border: 1px solid rgb(38 59 42 / 12%); background: #fff; }
+.admin-site-navigation { display: grid; gap: .8rem; margin-top: 1rem; }
+.admin-site-navigation > header { display: flex; align-items: start; justify-content: space-between; gap: .8rem; }
+.admin-site-navigation > header h2 { margin: .1rem 0 .35rem; font-size: 1rem; }
+.admin-site-navigation > header p:last-child, .admin-site-navigation__state { color: #596252; font-size: .75rem; }
+.admin-site-navigation__list { display: grid; gap: .55rem; padding: 0; margin: 0; list-style: none; }
+.admin-site-navigation__list > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .7rem; padding: .75rem; border: 1px solid rgb(38 59 42 / 12%); background: #fffdf8; }
+.admin-site-navigation__order { display: grid; grid-template-columns: repeat(2, 2.5rem); gap: .25rem; justify-items: center; }
+.admin-site-navigation__order span { grid-column: 1 / -1; font-weight: 700; }
+.admin-site-navigation__order button { min-width: 2.5rem; min-height: 2.5rem; border: 1px solid rgb(38 59 42 / 18%); background: white; color: #263b2a; }
+.admin-site-navigation__fields { min-width: 0; display: grid; gap: .55rem; }
+.admin-site-navigation__fields > strong { color: #596252; font-size: .72rem; font-weight: 500; }
+.admin-site-navigation__add { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.admin-site-navigation__add label { display: grid; flex: 1; min-width: min(100%, 16rem); gap: .3rem; font-size: .75rem; }
+@media (max-width: 620px) { .admin-site-navigation__list > li { grid-template-columns: auto minmax(0,1fr); } .admin-site-navigation__list > li > .admin-secondary-button { grid-column: 2; justify-self: start; } }
 .admin-configuration-card h3 { margin: 0; color: #263b2a; font-size: .78rem; font-weight: 650; }
 .admin-configuration-card small { color: #687260; font-size: .68rem; }
 .admin-configuration-status { margin: 0; }

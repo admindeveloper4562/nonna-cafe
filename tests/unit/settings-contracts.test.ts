@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AdminSettingsPatchInputSchema, PaymentPolicySchema, RestaurantSettingsSchema } from "../../packages/contracts/src";
+import { AdminSettingsPatchInputSchema, PaymentPolicySchema, RestaurantSettingsSchema, WebsiteNavigationSettingsSchema } from "../../packages/contracts/src";
 
 describe("partial restaurant settings updates", () => {
   it("does not reapply defaults to omitted fields", () => {
@@ -45,5 +45,32 @@ describe("partial restaurant settings updates", () => {
     expect(AdminSettingsPatchInputSchema.parse({ expectedRevision: 5, parkingInstructionsTh: "Use the marked entrance", dateOverrides: [] })).toEqual({
       expectedRevision: 5, parkingInstructionsTh: "Use the marked entrance", dateOverrides: [],
     });
+  });
+});
+
+describe("revisioned website navigation", () => {
+  it("requires at least one navigable page", () => {
+    expect(WebsiteNavigationSettingsSchema.safeParse({ links: [] }).success).toBe(false);
+  });
+
+  it("allows only known local routes with distinct, localized labels and placements", () => {
+    expect(WebsiteNavigationSettingsSchema.parse({ links: [
+      { path: "/menu", labelTh: "เมนู", labelEn: "Menu", inHeader: true, inFooter: false },
+    ] })).toEqual({ links: [
+      { path: "/menu", labelTh: "เมนู", labelEn: "Menu", inHeader: true, inFooter: false },
+    ] });
+    expect(WebsiteNavigationSettingsSchema.safeParse({ links: [
+      { path: "/menu", labelTh: "เมนู", labelEn: "Menu", inHeader: true, inFooter: false },
+      { path: "/menu", labelTh: "อาหาร", labelEn: "Food", inHeader: false, inFooter: true },
+    ] }).success).toBe(false);
+    expect(WebsiteNavigationSettingsSchema.safeParse({ links: [
+      { path: "https://attacker.example", labelTh: "เมนู", labelEn: "Menu", inHeader: true, inFooter: false },
+    ] }).success).toBe(false);
+    expect(WebsiteNavigationSettingsSchema.safeParse({ links: [
+      { path: "/menu", labelTh: " ", labelEn: "Menu", inHeader: true, inFooter: false },
+    ] }).success).toBe(false);
+    expect(WebsiteNavigationSettingsSchema.safeParse({ links: [
+      { path: "/menu", labelTh: "เมนู", labelEn: "Menu", inHeader: false, inFooter: false },
+    ] }).success).toBe(false);
   });
 });
