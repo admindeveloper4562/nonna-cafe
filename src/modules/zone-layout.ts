@@ -25,7 +25,7 @@ import {
   WaitlistSeatResultSchema,
   WaitlistTransitionInputSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const zoneLayoutApi = new Hono<RequestEnvironment>();
@@ -489,6 +489,200 @@ zoneLayoutApi.post("/staff/tables/:id/status", async (context) => {
   return context.json({ id, status: input.nextStatus, revision: input.expectedRevision + 1 });
 });
 
+// Protected actual configuration is deliberately exposed on a separate, staging-only route
+// family. The legacy `/admin/zones` routes below remain local synthetic tools.
+zoneLayoutApi.get("/admin/protected/zones", async (context) => {
+  const access = await authorizeProtectedLayout(context, "zones:read");
+  if (access instanceof Response) return access;
+  const [zones, tables, compatibility] = await Promise.all([
+    access.db.prepare(`SELECT id, prefix, name_th AS nameTh, name_en AS nameEn, capacity, active, revision, is_synthetic AS synthetic
+      FROM zones WHERE is_synthetic = 0 ORDER BY prefix LIMIT 100`).all<ZoneRow>(),
+    access.db.prepare(`SELECT table_row.id, table_row.zone_id AS zoneId, table_row.table_number AS tableNumber,
+      table_row.display_id AS displayId, table_row.capacity, table_row.layout_x AS layoutX, table_row.layout_y AS layoutY,
+      table_row.qr_locator AS qrLocator, table_row.operational_status AS status, table_row.revision,
+      table_row.is_synthetic AS synthetic
+      FROM dining_tables table_row JOIN zones ON zones.id = table_row.zone_id
+      WHERE table_row.is_synthetic = 0 AND zones.is_synthetic = 0
+      ORDER BY zones.prefix, table_row.table_number LIMIT 500`).all<TableRow>(),
+    access.db.prepare(`SELECT compatibility.id, compatibility.first_table_id AS firstTableId,
+      compatibility.second_table_id AS secondTableId, compatibility.active, compatibility.revision,
+      compatibility.is_synthetic AS synthetic
+      FROM table_compatibility compatibility
+      JOIN dining_tables first_table ON first_table.id = compatibility.first_table_id AND first_table.is_synthetic = 0
+      JOIN dining_tables second_table ON second_table.id = compatibility.second_table_id AND second_table.is_synthetic = 0
+      JOIN zones first_zone ON first_zone.id = first_table.zone_id AND first_zone.is_synthetic = 0
+      JOIN zones second_zone ON second_zone.id = second_table.zone_id AND second_zone.is_synthetic = 0
+      WHERE compatibility.is_synthetic = 0 ORDER BY compatibility.created_at DESC LIMIT 2000`).all<CompatibilityRow>(),
+  ]);
+  const byZone = new Map<string, TableRow[]>();
+  for (const table of tables.results) byZone.set(table.zoneId, [...(byZone.get(table.zoneId) ?? []), { ...table, synthetic: false }]);
+  const parsed = AdminZoneLayoutSchema.safeParse({
+    zones: zones.results.map((zone) => ({ ...zone, active: Boolean(zone.active), synthetic: false, tables: byZone.get(zone.id) ?? [] })),
+    compatibility: compatibility.results.map((item) => ({ ...item, active: Boolean(item.active), synthetic: false })),
+  });
+  if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "The floor plan data is unavailable.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(parsed.data);
+});
+
+zoneLayoutApi.post("/admin/protected/zones", async (context) => {
+  const access = await authorizeProtectedLayout(context, "zones:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, ZoneCreateInputSchema);
+  if (input instanceof Response) return input;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`INSERT INTO zones (id, prefix, name_th, name_en, capacity, active, is_synthetic, revision, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 1, 0, 1, ?, ?)`).bind(id, input.prefix, input.nameTh, input.nameEn, input.capacity, now, now),
+      protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "zone.created", "zone", id, now,
+        { revision: 1 }, "zones", 1),
+    ]);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The zone identifier is already in use.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "The zone prefix may already be in use.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, prefix: input.prefix, nameTh: input.nameTh, nameEn: input.nameEn, capacity: input.capacity,
+    active: true, revision: 1, synthetic: false, tables: [] }, 201);
+});
+
+zoneLayoutApi.patch("/admin/protected/zones/:id", async (context) => {
+  const access = await authorizeProtectedLayout(context, "zones:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, ZoneEditInputSchema);
+  if (input instanceof Response) return input;
+  const id = context.req.param("id");
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`UPDATE zones SET prefix = ?, name_th = ?, name_en = ?, capacity = ?, active = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND is_synthetic = 0 AND revision = ?`)
+        .bind(input.prefix, input.nameTh, input.nameEn, input.capacity, Number(input.active), now, id, input.expectedRevision),
+      protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "zone.updated", "zone", id, now,
+        { revision: input.expectedRevision + 1 }, "zones", input.expectedRevision + 1),
+    ]);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The zone changed, is in use, or cannot be edited.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "The zone prefix may be in use or the capacity conflicts with existing reservations.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision: input.expectedRevision + 1 });
+});
+
+zoneLayoutApi.post("/admin/protected/zones/:id/tables", async (context) => {
+  const access = await authorizeProtectedLayout(context, "zones:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, DiningTableCreateInputSchema);
+  if (input instanceof Response) return input;
+  const zoneId = context.req.param("id");
+  const zone = await access.db.prepare("SELECT prefix, active FROM zones WHERE id = ? AND is_synthetic = 0")
+    .bind(zoneId).first<{ prefix: string; active: number }>();
+  if (!zone) return apiFailure(context, "NOT_FOUND", "The zone was not found.", 404);
+  if (!zone.active) return apiFailure(context, "CONFLICT", "Tables cannot be added to an unavailable zone.", 409);
+  const id = crypto.randomUUID();
+  const displayId = `${zone.prefix}-${input.tableNumber}`;
+  const qrLocator = randomLocator();
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`INSERT INTO dining_tables
+        (id, zone_id, table_number, display_id, capacity, layout_x, layout_y, qr_locator, is_synthetic, created_at, updated_at)
+        SELECT ?, zones.id, ?, ?, ?, ?, ?, ?, 0, ?, ? FROM zones
+        WHERE zones.id = ? AND zones.is_synthetic = 0 AND zones.active = 1`)
+        .bind(id, input.tableNumber, displayId, input.capacity, input.layoutX, input.layoutY, qrLocator, now, now, zoneId),
+      protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "table.created", "dining_table", id, now,
+        { zoneId, displayId }, "dining_tables", 1),
+    ]);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The table number is already in use or the zone is unavailable.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "The table number is already in use.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, zoneId, ...input, displayId, qrLocator, status: "available", revision: 1, synthetic: false }, 201);
+});
+
+zoneLayoutApi.patch("/admin/protected/tables/:id", async (context) => {
+  const access = await authorizeProtectedLayout(context, "zones:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, DiningTableEditInputSchema);
+  if (input instanceof Response) return input;
+  const id = context.req.param("id");
+  const now = new Date().toISOString();
+  const results = await access.db.batch([
+    access.db.prepare(`UPDATE dining_tables SET capacity = ?, layout_x = ?, layout_y = ?, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND is_synthetic = 0 AND revision = ?
+        AND EXISTS (SELECT 1 FROM zones WHERE id = dining_tables.zone_id AND is_synthetic = 0)`)
+      .bind(input.capacity, input.layoutX, input.layoutY, now, id, input.expectedRevision),
+    protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "table.configuration.updated", "dining_table", id, now,
+      { revision: input.expectedRevision + 1 }, "dining_tables", input.expectedRevision + 1),
+  ]);
+  if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The table changed. Reload the floor plan and try again.", 409);
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision: input.expectedRevision + 1 });
+});
+
+zoneLayoutApi.post("/admin/protected/table-compatibility", async (context) => {
+  const access = await authorizeProtectedLayout(context, "zones:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, TableCompatibilityCreateInputSchema);
+  if (input instanceof Response) return input;
+  const pair = await access.db.prepare(`SELECT COUNT(*) AS count, MIN(first_table.zone_id) AS minZone,
+      MAX(second_table.zone_id) AS maxZone,
+      SUM(CASE WHEN first_table.operational_status = 'available' AND second_table.operational_status = 'available' THEN 1 ELSE 0 END) AS available
+    FROM dining_tables first_table JOIN dining_tables second_table ON second_table.id = ?
+    JOIN zones first_zone ON first_zone.id = first_table.zone_id AND first_zone.is_synthetic = 0
+    JOIN zones second_zone ON second_zone.id = second_table.zone_id AND second_zone.is_synthetic = 0
+    WHERE first_table.id = ? AND first_table.is_synthetic = 0 AND second_table.is_synthetic = 0`)
+    .bind(input.compatibleTableId, input.tableId)
+    .first<{ count: number; minZone: string | null; maxZone: string | null; available: number }>();
+  if (pair?.count !== 1) return apiFailure(context, "NOT_FOUND", "Both actual tables must exist.", 404);
+  if (pair.minZone !== pair.maxZone) return apiFailure(context, "INVALID_REQUEST", "Only tables in the same zone can be combined.", 422);
+  if (pair.available !== 1) return apiFailure(context, "CONFLICT", "Compatibility can only change while both tables are available.", 409);
+  const id = crypto.randomUUID();
+  const [first, second] = [input.tableId, input.compatibleTableId].sort();
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`INSERT INTO table_compatibility
+        (id, first_table_id, second_table_id, active, revision, is_synthetic, created_by, updated_by, created_at, updated_at)
+        SELECT ?, first_table.id, second_table.id, 1, 1, 0, ?, ?, ?, ?
+        FROM dining_tables first_table JOIN dining_tables second_table ON second_table.id = ?
+        JOIN zones first_zone ON first_zone.id = first_table.zone_id AND first_zone.is_synthetic = 0
+        JOIN zones second_zone ON second_zone.id = second_table.zone_id AND second_zone.is_synthetic = 0
+        WHERE first_table.id = ? AND first_table.is_synthetic = 0 AND second_table.is_synthetic = 0
+          AND first_table.zone_id = second_table.zone_id
+          AND first_table.operational_status = 'available' AND second_table.operational_status = 'available'`)
+        .bind(id, access.actor.user.id, access.actor.user.id, now, now, second, first),
+      protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "table.compatibility.created", "table_compatibility", id, now,
+        { revision: 1 }, "table_compatibility", 1),
+    ]);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "That table pair is unavailable or already configured.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "That table pair is already configured.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, firstTableId: first, secondTableId: second, active: true, revision: 1, synthetic: false }, 201);
+});
+
+zoneLayoutApi.patch("/admin/protected/table-compatibility/:id", async (context) => {
+  const access = await authorizeProtectedLayout(context, "zones:write", true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, TableCompatibilityEditInputSchema);
+  if (input instanceof Response) return input;
+  const id = context.req.param("id");
+  const now = new Date().toISOString();
+  const results = await access.db.batch([
+    access.db.prepare(`UPDATE table_compatibility SET active = ?, revision = revision + 1, updated_by = ?, updated_at = ?
+      WHERE id = ? AND is_synthetic = 0 AND revision = ?
+        AND EXISTS (SELECT 1 FROM dining_tables first_table JOIN dining_tables second_table
+          ON second_table.id = table_compatibility.second_table_id
+          JOIN zones first_zone ON first_zone.id = first_table.zone_id AND first_zone.is_synthetic = 0
+          JOIN zones second_zone ON second_zone.id = second_table.zone_id AND second_zone.is_synthetic = 0
+          WHERE first_table.id = table_compatibility.first_table_id AND first_table.is_synthetic = 0
+            AND second_table.is_synthetic = 0)`)
+      .bind(Number(input.active), access.actor.user.id, now, id, input.expectedRevision),
+    protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "table.compatibility.updated", "table_compatibility", id, now,
+      { active: input.active, revision: input.expectedRevision + 1 }, "table_compatibility", input.expectedRevision + 1),
+  ]);
+  if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The compatibility rule changed or the tables are in use.", 409);
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, revision: input.expectedRevision + 1, active: input.active });
+});
+
 zoneLayoutApi.get("/admin/zones", async (context) => {
   const access = await authorize(context, "zones:read");
   if (access instanceof Response) return access;
@@ -641,6 +835,13 @@ zoneLayoutApi.patch("/admin/table-compatibility/:id", async (context) => {
 
 type ZoneCapability = "zones:read" | "zones:write" | "tables:read" | "tables:clean" | "tables:manage" | "dining:read" | "dining:write";
 
+async function authorizeProtectedLayout(context: RequestContext, capability: "zones:read" | "zones:write", mutation = false) {
+  const featureEnabled = (context.env as Env & { PROTECTED_ZONE_LAYOUT_ENABLED?: string }).PROTECTED_ZONE_LAYOUT_ENABLED === "true";
+  const actor = await getProtectedActor(context, featureEnabled, capability, mutation);
+  if (actor instanceof Response) return actor;
+  return { db: context.env.DB!, actor };
+}
+
 async function authorize(context: RequestContext, capability: ZoneCapability | readonly ZoneCapability[], mutation = false) {
   if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   const actor = await getActor(context);
@@ -669,6 +870,27 @@ function audit(db: D1Database, actorId: string, requestId: string, action: strin
     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`)
     .bind(crypto.randomUUID(), actorId, action, action.startsWith("zone.") ? "zone" : action.startsWith("dining_session.") ? "dining_session" : action.startsWith("table.compatibility") ? "table_compatibility" : "dining_table",
       entityId, requestId, occurredAt, JSON.stringify(details));
+}
+
+type ProtectedLayoutTable = "zones" | "dining_tables" | "table_compatibility";
+
+function protectedLayoutAudit(
+  db: D1Database,
+  actorId: string,
+  requestId: string,
+  action: string,
+  entityType: "zone" | "dining_table" | "table_compatibility",
+  entityId: string,
+  occurredAt: string,
+  details: Record<string, unknown>,
+  table: ProtectedLayoutTable,
+  revision: number,
+) {
+  return db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1
+      AND EXISTS (SELECT 1 FROM ${table} WHERE id = ? AND is_synthetic = 0 AND revision = ?)`)
+    .bind(crypto.randomUUID(), actorId, action, entityType, entityId, requestId, occurredAt,
+      JSON.stringify({ ...details, executionScope: "protected_actual" }), entityId, revision);
 }
 
 function randomLocator() {
