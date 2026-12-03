@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   PrivacyAdminResponseSchema,
+  ProtectedPrivacyRetentionPreviewSchema,
   PrivacyRequestDetailSchema,
   PrivacyRequestResultSchema,
   PrivacyResolveInputSchema,
@@ -8,12 +9,18 @@ import {
   EmployeeRetentionDispositionInputSchema,
   EmployeeRetentionDispositionResultSchema,
   type PrivacyAdminResponse,
+  type ProtectedPrivacyRetentionPreview,
   type PrivacyRequestInput,
 } from "../../packages/contracts/src";
 
 const mutationResult = z.object({ id: z.string(), state: z.string().optional(), status: z.string().optional(), active: z.boolean().optional(), revision: z.number().int().optional() });
 
 export function getPrivacyManagement() { return request("/api/v1/admin/privacy", PrivacyAdminResponseSchema); }
+export function getProtectedPrivacyRetentionPreview(csrf: string): Promise<ProtectedPrivacyRetentionPreview> {
+  return request("/api/v1/admin/privacy/protected/retention-preview", ProtectedPrivacyRetentionPreviewSchema, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: "{}",
+  });
+}
 export function getPrivacyRequest(id: string) { return request(`/api/v1/admin/privacy/requests/${encodeURIComponent(id)}`, PrivacyRequestDetailSchema); }
 export function createPrivacyRequest(input: PrivacyRequestInput, csrf: string) {
   return mutate("/api/v1/admin/privacy/requests", input, csrf, PrivacyRequestResultSchema);
@@ -74,4 +81,4 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
   return schema.parse(await response.json());
 }
 
-export type { PrivacyAdminResponse, PrivacyRequestInput };
+export type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview };

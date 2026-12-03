@@ -304,6 +304,9 @@ async function submitOrder(
     if (String(error).includes("preparation_station_unavailable")) {
       return apiFailure(context, "INVALID_REQUEST", "One or more items are no longer available for ordering.", 422);
     }
+    if (executionScope === "protected_actual" && String(error).includes("actual_service_day_required")) {
+      return apiFailure(context, "CONFLICT", "Open the actual service day before taking staff orders.", 409);
+    }
     return apiFailure(context, "CONFLICT", "The table session or menu changed. Reload and try again.", 409);
   }
 }
