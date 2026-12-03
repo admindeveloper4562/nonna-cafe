@@ -136,6 +136,10 @@ export function AdminApp() {
     ? <DevSignIn accounts={accounts} error={error} busy={signingIn} onSignIn={signIn} onAuthenticated={setSession} />
     : <ProtectedSignIn error={error} onAuthenticated={setSession} />;
 
+  const canAccessPrivacy = localDevelopment
+    ? session.user.role === "owner"
+    : (session.user.role === "owner" || session.user.role === "manager") && can(session, "privacy:read");
+
   return (
     <div className="admin-app">
       <a className="admin-skip" href="#admin-main">ข้ามไปยังเนื้อหาหลัก</a>
@@ -158,7 +162,7 @@ export function AdminApp() {
         <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
           <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
           <nav aria-label="เมนูจัดการ">
-            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "System Health" ? can(session, "system:health:read") || can(session, "rms:notifications:manage") : item.name === "Users and Permissions" || item.name === "Privacy & Data" ? session.user.role === "owner" : true).map(({ name, icon: Icon, ready }) => (
+            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "System Health" ? can(session, "system:health:read") || can(session, "rms:notifications:manage") : item.name === "Users and Permissions" ? session.user.role === "owner" : item.name === "Privacy & Data" ? canAccessPrivacy : true).map(({ name, icon: Icon, ready }) => (
               <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
                 onClick={() => { setSection(name); setSidebarOpen(false); }}>
                 <Icon aria-hidden="true" size={18} />
@@ -188,7 +192,7 @@ export function AdminApp() {
           {section === "Contact Inbox" && (can(session, "contacts:read") ? <ContactManagement session={session} /> : <RestrictedSection name={section} />)}
           {section === "Settings" && (can(session, "settings:read") ? <><RestaurantSettingsManagement session={session} /><ConfigurationManagement session={session} onNavigate={(target) => setSection(target as Section)} /></> : <RestrictedSection name="Settings" />)}
           {section === "Users and Permissions" && (session.user.role === "owner" ? <UserManagement session={session} /> : <RestrictedSection name="Users and Permissions" />)}
-          {section === "Privacy & Data" && (session.user.role === "owner" ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
+          {section === "Privacy & Data" && (canAccessPrivacy ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดเครื่องมือความเป็นส่วนตัว…</main>}><PrivacyManagementView session={session} localDevelopment={localDevelopment} /></Suspense> : <RestrictedSection name="Privacy & Data" />)}
           {section === "Media Studio" && (can(session, "media:read") ? <MediaStudio session={session} /> : <RestrictedSection name="Media Studio" />)}
           {section === "System Health" && (can(session, "system:health:read") || can(session, "rms:notifications:manage") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังตรวจสอบระบบ…</main>}><SystemHealthView session={session} /></Suspense> : <RestrictedSection name="System Health" />)}
           {!menuSections.find((item) => item.name === section)?.ready && <UnavailableSection section={section} />}
