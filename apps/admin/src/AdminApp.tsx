@@ -20,7 +20,6 @@ import {
   getAdminPages,
   getAdminPageRevisions,
   setAdminMediaArchived,
-  getAdminMenu,
   getAdminMenuRevisions,
   getAdminMenuCategoryRevisions,
   getMenuEditorData,
@@ -396,7 +395,7 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
   const protectedActual = !localDevelopment;
   const [pages, setPages] = useState<AdminPageRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [media, setMedia] = useState<AdminMediaResponse["assets"]>([]);
+  const [media, setMedia] = useState<MenuEditorData["mediaAssets"]>([]);
   const [menuItems, setMenuItems] = useState<AdminMenuResponse["items"]>([]);
   const [selectedSlug, setSelectedSlug] = useState("");
   const [locale, setLocale] = useState<"th-TH" | "en">(initialLocale);
@@ -436,13 +435,9 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
   const canWrite = can(session, "content:write") && (localDevelopment || session.user.role === "owner" || session.user.role === "manager");
 
   async function reload(selectFirst = false) {
-    const [pageResult, mediaResult, menuResult] = await Promise.all([
-      getAdminPages(),
-      localDevelopment ? getAdminMedia() : Promise.resolve({ assets: [] } as AdminMediaResponse),
-      localDevelopment ? getAdminMenu() : Promise.resolve({ categories: [], items: [] } as AdminMenuResponse),
-    ]);
+    const [pageResult, menuResult] = await Promise.all([getAdminPages(), getMenuEditorData()]);
     setPages(pageResult.pages);
-    setMedia(mediaResult.assets.filter(selectableMedia));
+    setMedia(menuResult.mediaAssets);
     setMenuItems(menuResult.items);
     if (selectFirst && !selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
   }
@@ -451,12 +446,11 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
     let active = true;
     void Promise.all([
       getAdminPages(),
-      localDevelopment ? getAdminMedia() : Promise.resolve({ assets: [] } as AdminMediaResponse),
-      localDevelopment ? getAdminMenu() : Promise.resolve({ categories: [], items: [] } as AdminMenuResponse),
-    ]).then(([pageResult, mediaResult, menuResult]) => {
+      getMenuEditorData(),
+    ]).then(([pageResult, menuResult]) => {
       if (!active) return;
       setPages(pageResult.pages);
-      setMedia(mediaResult.assets.filter(selectableMedia));
+      setMedia(menuResult.mediaAssets);
       setMenuItems(menuResult.items);
       if (!selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
     }).catch(() => { if (active) setError(protectedActual
@@ -512,11 +506,13 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
   }
 
   function addBlock() {
-    const firstAsset = media[0]?.id ?? "FB-000011";
+    const firstAsset = media[0]?.id;
+    if ((newBlockType === "image" || newBlockType === "gallery") && !firstAsset) return;
+    if (newBlockType === "menu-highlights" && !menuItems.some((item) => item.publishedRevision !== null)) return;
     const block: ContentBlock = newBlockType === "heading" ? { type: "heading", level: 2, text: "หัวข้อใหม่" }
       : newBlockType === "paragraph" ? { type: "paragraph", text: "ข้อความใหม่" }
-      : newBlockType === "image" ? { type: "image", assetId: firstAsset, alt: "" }
-      : newBlockType === "gallery" ? { type: "gallery", assetIds: media.length ? [firstAsset] : [] }
+      : newBlockType === "image" ? { type: "image", assetId: firstAsset!, alt: "" }
+      : newBlockType === "gallery" ? { type: "gallery", assetIds: [firstAsset!] }
       : newBlockType === "menu-highlights" ? { type: "menu-highlights", itemIds: [] }
       : { type: "cta", label: "ดูเมนู", href: "/menu" };
     setDraft((current) => ({ ...current, blocks: [...current.blocks, block] }));
@@ -563,12 +559,11 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
             </div>
             <div className="admin-block-toolbar"><h2>บล็อกเนื้อหา</h2><div><label><span>เพิ่มบล็อก</span><select aria-label="ชนิดบล็อกใหม่" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as typeof newBlockType)}>
               <option value="heading">หัวข้อ</option><option value="paragraph">ย่อหน้า</option>
-              {localDevelopment && <><option value="image">ภาพ</option><option value="gallery">แกลเลอรี</option><option value="menu-highlights">เมนูแนะนำ</option></>}
+              {media.length > 0 && <><option value="image">ภาพที่อนุมัติ</option><option value="gallery">แกลเลอรีที่อนุมัติ</option></>}
+              {menuItems.some((item) => item.publishedRevision !== null) && <option value="menu-highlights">เมนูที่เผยแพร่แล้ว</option>}
               <option value="cta">ปุ่มเรียกดู</option>
             </select></label><button className="admin-secondary-button" type="button" onClick={addBlock}>เพิ่มบล็อก</button></div></div>
             <div className="admin-cms-blocks">
-              {protectedActual && draft.blocks.some((block) => block.type === "image" || block.type === "gallery" || block.type === "menu-highlights") &&
-                <p className="admin-inline-loading" role="status">บล็อกสื่อและเมนูเดิมจะถูกเก็บไว้ · เพิ่มหรือเปลี่ยนรายการได้เมื่อ Protected Media และ Menu CMS พร้อม</p>}
               {draft.blocks.map((block, index) => <PageBlockEditor key={`${selectedSlug}-${locale}-${index}`} block={block} media={media} menuItems={menuItems.filter((item) => item.publishedRevision !== null)} actualProtected={protectedActual} onChange={(next) => setDraft((current) => ({ ...current, blocks: current.blocks.map((old, slot) => slot === index ? next : old) }))} onRemove={() => setDraft((current) => ({ ...current, blocks: current.blocks.filter((_, slot) => slot !== index) }))} />)}
               {!draft.blocks.length && <p className="admin-empty-note">ยังไม่มีบล็อก เลือกชนิดบล็อกเพื่อเพิ่มเนื้อหา</p>}
             </div>
@@ -592,22 +587,16 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
 }
 
 function PageBlockEditor({ block, media, menuItems, actualProtected, onChange, onRemove }: {
-  block: ContentBlock; media: AdminMediaResponse["assets"]; menuItems: AdminMenuResponse["items"];
+  block: ContentBlock; media: MenuEditorData["mediaAssets"]; menuItems: AdminMenuResponse["items"];
   actualProtected: boolean; onChange: (block: ContentBlock) => void; onRemove: () => void;
 }) {
   return <fieldset className="admin-cms-block"><legend>{block.type}</legend>
     {block.type === "heading" && <><label><span>ระดับหัวข้อ</span><select value={block.level} onChange={(event) => onChange({ ...block, level: Number(event.target.value) as 2 | 3 })}><option value={2}>หัวข้อ 2</option><option value={3}>หัวข้อ 3</option></select></label><label><span>ข้อความหัวข้อ</span><input maxLength={500} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label></>}
     {block.type === "paragraph" && <label><span>ข้อความย่อหน้า</span><textarea rows={3} maxLength={5000} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label>}
-    {block.type === "image" && <>{actualProtected
-      ? <p>สื่อที่ผูกไว้: {block.assetId} · เปลี่ยนได้เมื่อ Protected Media CMS พร้อม</p>
-      : <label><span>ภาพที่อนุมัติสำหรับพัฒนา</span><select value={block.assetId} onChange={(event) => onChange({ ...block, assetId: event.target.value })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id}</option>)}</select></label>}
+    {block.type === "image" && <><label><span>{actualProtected ? "ภาพจริงที่อนุมัติสำหรับเผยแพร่" : "ภาพที่อนุมัติสำหรับพัฒนา"}</span><select value={block.assetId} onChange={(event) => onChange({ ...block, assetId: event.target.value })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id}</option>)}</select></label>
       <label><span>คำบรรยายภาพ</span><input maxLength={500} value={block.alt} onChange={(event) => onChange({ ...block, alt: event.target.value })} /></label></>}
-    {block.type === "gallery" && (actualProtected
-      ? <p>ภาพในแกลเลอรี: {block.assetIds.join(", ") || "ไม่มีภาพ"} · จัดการได้เมื่อ Protected Media CMS พร้อม</p>
-      : <label><span>เลือกภาพ · กดค้างเพื่อเลือกหลายภาพ</span><select multiple value={block.assetIds} onChange={(event) => onChange({ ...block, assetIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.alt ?? "ไม่มีคำบรรยาย"}</option>)}</select></label>)}
-    {block.type === "menu-highlights" && (actualProtected
-      ? <p>รายการเมนูที่ผูกไว้: {block.itemIds.join(", ") || "ไม่มีรายการ"} · จัดการได้เมื่อ Protected Menu CMS พร้อม</p>
-      : <label><span>เมนูที่เผยแพร่แล้ว · เลือกได้หลายรายการ</span><select multiple value={block.itemIds} onChange={(event) => onChange({ ...block, itemIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{menuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>)}
+    {block.type === "gallery" && <label><span>เลือกภาพ · กดค้างเพื่อเลือกหลายภาพ</span><select multiple value={block.assetIds} onChange={(event) => onChange({ ...block, assetIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.alt ?? "ไม่มีคำบรรยาย"}</option>)}</select></label>}
+    {block.type === "menu-highlights" && <label><span>เมนูที่เผยแพร่แล้ว · เลือกได้หลายรายการ</span><select multiple value={block.itemIds} onChange={(event) => onChange({ ...block, itemIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{menuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
     {block.type === "cta" && <><label><span>ข้อความปุ่ม</span><input maxLength={100} value={block.label} onChange={(event) => onChange({ ...block, label: event.target.value })} /></label><label><span>ปลายทาง · ใช้ URL ภายในหรือ HTTPS</span><input maxLength={2048} value={block.href} onChange={(event) => onChange({ ...block, href: event.target.value })} /></label></>}
     <button className="admin-text-button" type="button" onClick={onRemove}>ลบบล็อกนี้</button>
   </fieldset>;

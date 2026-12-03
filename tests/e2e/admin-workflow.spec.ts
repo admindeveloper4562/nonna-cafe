@@ -170,6 +170,11 @@ test("local RBAC and menu revisions publish to the public menu without exposing 
   await page.getByRole("textbox", { name: "หัวเรื่อง" }).fill("Synthetic UI page");
   await page.getByRole("button", { name: "เพิ่มบล็อก" }).click();
   await page.getByLabel("ข้อความย่อหน้า").fill("Content entered through the local CMS.");
+  await page.getByLabel("ชนิดบล็อกใหม่").selectOption("menu-highlights");
+  await page.getByRole("button", { name: "เพิ่มบล็อก" }).click();
+  const highlightedItems = page.getByLabel("เมนูที่เผยแพร่แล้ว · เลือกได้หลายรายการ");
+  await expect(highlightedItems.locator('option[value="item-sample-recommended"]')).toBeAttached();
+  await highlightedItems.selectOption("item-sample-recommended");
   const createUiResponse = page.waitForResponse((response) => response.url().endsWith("/api/v1/admin/pages") && response.request().method() === "POST");
   const reloadUiResponse = page.waitForResponse((response) => response.url().endsWith("/api/v1/admin/pages") && response.request().method() === "GET");
   await page.getByRole("button", { name: "บันทึกร่าง" }).click();
