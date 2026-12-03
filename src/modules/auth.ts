@@ -147,10 +147,13 @@ export async function getActor(context: RequestContext): Promise<Actor | null> {
             WHERE employee.user_id = u.id AND employee.classification IN ('R', 'C', 'S')
               AND employee.employment_status NOT IN ('resigned', 'suspended')
               AND credential.activated_at IS NOT NULL AND credential.pin_hash IS NOT NULL)))))`;
+  const verifiedEmailSelect = localDevelopment
+    ? "NULL AS verifiedEmailHash"
+    : `(SELECT credential.verified_email_hash FROM account_auth_credentials credential
+        WHERE credential.user_id = u.id) AS verifiedEmailHash`;
   const row = await context.env.DB.prepare(`
     SELECT s.id AS sessionId, s.csrf_token AS csrfToken, s.auth_method AS authMethod,
-           (SELECT credential.verified_email_hash FROM account_auth_credentials credential
-             WHERE credential.user_id = u.id) AS verifiedEmailHash,
+           ${verifiedEmailSelect},
            u.id, u.email, u.display_name AS displayName, u.role
     FROM sessions s
     JOIN users u ON u.id = s.user_id

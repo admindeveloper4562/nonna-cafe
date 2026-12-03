@@ -61,6 +61,7 @@ type SessionFixture = {
 async function requestSession(session: SessionFixture) {
   let filters: unknown[] | undefined;
   const activityUpdates: unknown[][] = [];
+  const queries: string[] = [];
   const environment = {
     APP_ENV: "development",
     DEV_AUTH_ENABLED: "true",
@@ -68,8 +69,9 @@ async function requestSession(session: SessionFixture) {
     MEDIA_PUBLISHING_ENABLED: "false",
     ASSETS: { fetch: () => new Response() },
     DB: {
-      prepare: (query: string) => ({
-        bind: (...values: unknown[]) => ({
+      prepare: (query: string) => {
+        queries.push(query);
+        return { bind: (...values: unknown[]) => ({
           first: async () => {
             if (!query.includes("FROM sessions s")) return null;
             filters = values;
@@ -95,25 +97,26 @@ async function requestSession(session: SessionFixture) {
             activityUpdates.push(values);
             return { meta: { changes: 1 } };
           },
-        }),
-      }),
+        }) };
+      },
     } as unknown as D1Database,
   };
   const response = await worker.request("http://localhost/api/v1/auth/session", {
     headers: { cookie: "nonna_session=synthetic-session-token" },
   }, environment);
-  return { response, filters, activityUpdates };
+  return { response, filters, activityUpdates, queries };
 }
 
 it("enforces the 12-hour absolute and 30-minute idle bounds and refreshes activity", async () => {
   const now = Date.now();
-  const { response, filters, activityUpdates } = await requestSession({
+  const { response, filters, activityUpdates, queries } = await requestSession({
     issuedAt: new Date(now - 60 * 60 * 1000).toISOString(),
     expiresAt: new Date(now + 11 * 60 * 60 * 1000).toISOString(),
     lastSeenAt: new Date(now - 29 * 60 * 1000).toISOString(),
   });
 
   expect(response.status).toBe(200);
+  expect(queries[0]).not.toContain("account_auth_credentials");
   expect(filters).toHaveLength(4);
   const absoluteAgeMs = now - Date.parse(String(filters?.[2]));
   const idleAgeMs = now - Date.parse(String(filters?.[3]));
