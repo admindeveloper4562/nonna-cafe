@@ -57,6 +57,39 @@ describe("reservation management execution scope", () => {
     await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenLastCalledWith(
       "protected_actual", "2026-12-03", "arrived", undefined,
     ));
+    expect(screen.getByLabelText("สถานะ")).toHaveProperty("disabled", true);
+    expect(screen.getByLabelText("สถานะ")).toHaveProperty("value", "arrived");
+    expect(screen.queryByText("กำลังโหลดรายการ…")).toBeNull();
+  });
+
+  it("reloads a synthetic history status filter and locks the fixed pending tab filter", async () => {
+    const syntheticReservation = { ...actualList.items[0], status: "arrived", synthetic: true };
+    api.getStaffReservationsForCurrentSession.mockResolvedValue({ scope: "synthetic", result: {
+      synthetic: true, businessDate: "2026-12-03", items: [syntheticReservation],
+    } });
+    api.getReservationConfiguration.mockResolvedValue({ zones: [] });
+    api.getStaffReservationsInScope.mockImplementation(async (_scope, date, status) => ({
+      synthetic: true, businessDate: date, items: status && status !== syntheticReservation.status ? [] : [syntheticReservation],
+    }));
+    render(<ReservationManagement session={owner} />);
+
+    expect(await screen.findByText("ข้อมูลสังเคราะห์ · 2026-12-03")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "ประวัติ" }));
+    const status = screen.getByLabelText("สถานะ");
+    expect(status).toHaveProperty("disabled", false);
+    fireEvent.change(status, { target: { value: "arrived" } });
+    await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenCalledWith(
+      "synthetic", "2026-12-03", "arrived", undefined,
+    ));
+    await waitFor(() => expect(screen.queryByText("กำลังโหลดรายการ…")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "รออนุมัติ" }));
+    expect(screen.getByLabelText("สถานะ")).toHaveProperty("disabled", true);
+    expect(screen.getByLabelText("สถานะ")).toHaveProperty("value", "pending");
+    await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenCalledWith(
+      "synthetic", "2026-12-03", "pending", undefined,
+    ));
+    await waitFor(() => expect(screen.queryByText("กำลังโหลดรายการ…")).toBeNull());
   });
 
   it("uses the protected actual arrival workflow without loading synthetic configuration or actions", async () => {

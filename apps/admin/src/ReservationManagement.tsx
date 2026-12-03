@@ -56,7 +56,9 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
   const canWrite = session.capabilities.includes("reservations:write") || session.capabilities.includes("*");
   const canConfigure = session.user.role === "owner" || session.user.role === "manager";
   const listStatus = scope === "protected_actual" ? (view === "history" ? "arrived" : statusFilter)
-    : view === "pending" ? "pending" : view === "history" ? "" : statusFilter;
+    : view === "pending" ? "pending" : statusFilter;
+  const fixedStatusFilter = view === "pending" || (scope === "protected_actual" && view === "history");
+  const statusFilterValue = fixedStatusFilter ? (view === "pending" ? "pending" : "arrived") : statusFilter;
   const [actualZones, setActualZones] = useState<ProtectedReservationZoneOption[]>([]);
 
   const reload = useCallback(async () => {
@@ -328,7 +330,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
           <label>เลือกวันที่<input type="date" value={date} onChange={(event) => { setDate(event.target.value); setLoading(true); }} /></label>
         </div>
         <div className="admin-res-filters">
-          <label>สถานะ<select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setLoading(true); }}>
+          <label>สถานะ<select value={statusFilterValue} disabled={fixedStatusFilter} onChange={(event) => { setStatusFilter(event.target.value); setLoading(true); }}>
             <option value="">ทุกสถานะ</option>{scope === "protected_actual" ? <><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option></> : <><option value="pending">รอตรวจสอบ</option><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option><option value="cancelled">ยกเลิก</option><option value="declined">ปฏิเสธ</option><option value="no_show">ไม่มาตามนัด</option><option value="expired">หมดอายุ</option></>}
           </select></label>
           <label>โซน<select value={zoneFilter} onChange={(event) => { setZoneFilter(event.target.value); setLoading(true); }}><option value="">ทุกโซน</option>{reservationZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.nameTh}</option>)}</select></label>
