@@ -9,6 +9,11 @@ import {
   ReservationStaffRecordSchema,
   ReservationArrivalOptionsSchema,
   ReservationTransitionInputSchema,
+  ProtectedReservationStaffListSchema,
+  ProtectedReservationStaffRecordSchema,
+  ProtectedReservationArrivalOptionsSchema,
+  ProtectedReservationArrivalInputSchema,
+  ProtectedReservationArrivalResultSchema,
   ReservationTableAssignmentInputSchema,
   ReservationTableAssignmentResultSchema,
   ReservationPolicyEditInputSchema,
@@ -21,6 +26,46 @@ export async function getStaffReservations(date: string, status?: string, zoneId
   if (status) query.set("status", status);
   if (zoneId) query.set("zoneId", zoneId);
   return request(`/api/v1/staff/reservations?${query}`, ReservationStaffListSchema);
+}
+
+export type ReservationScope = "synthetic" | "protected_actual";
+
+export async function getStaffReservationsForCurrentSession(date: string, status?: string, zoneId?: string) {
+  const query = new URLSearchParams({ date });
+  if (status) query.set("status", status);
+  if (zoneId) query.set("zoneId", zoneId);
+  const actual = await protectedRead(`/api/v1/staff/protected/reservations?${query}`, ProtectedReservationStaffListSchema);
+  return actual ? { scope: "protected_actual" as const, result: actual } : { scope: "synthetic" as const,
+    result: await getStaffReservations(date, status, zoneId) };
+}
+
+export function getStaffReservationsInScope(scope: ReservationScope, date: string, status?: string, zoneId?: string) {
+  if (scope === "protected_actual") {
+    const query = new URLSearchParams({ date });
+    if (status) query.set("status", status);
+    if (zoneId) query.set("zoneId", zoneId);
+    return request(`/api/v1/staff/protected/reservations?${query}`, ProtectedReservationStaffListSchema);
+  }
+  return getStaffReservations(date, status, zoneId);
+}
+
+export function getStaffReservationInScope(scope: ReservationScope, id: string): Promise<ReservationStaffRecord> {
+  return scope === "protected_actual"
+    ? request(`/api/v1/staff/protected/reservations/${encodeURIComponent(id)}`, ProtectedReservationStaffRecordSchema)
+    : getStaffReservation(id);
+}
+
+export function getReservationArrivalOptionsInScope(scope: ReservationScope, id: string) {
+  return scope === "protected_actual"
+    ? request(`/api/v1/staff/protected/reservations/${encodeURIComponent(id)}/arrival-options`, ProtectedReservationArrivalOptionsSchema)
+    : getReservationArrivalOptions(id);
+}
+
+export function arriveProtectedReservation(id: string, body: unknown, csrfToken: string) {
+  const input = ProtectedReservationArrivalInputSchema.parse(body);
+  return request(`/api/v1/staff/protected/reservations/${encodeURIComponent(id)}/arrive`, ProtectedReservationArrivalResultSchema, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken }, body: JSON.stringify(input),
+  });
 }
 
 export function getReservationConfiguration() {
@@ -103,6 +148,17 @@ async function request<S extends { parse: (value: unknown) => unknown }>(path: s
   if (!response.ok) {
     const error = ApiErrorSchema.safeParse(body);
     throw new Error(error.success ? error.data.message : "Reservation operations are unavailable.");
+  }
+  return schema.parse(body) as ReturnType<S["parse"]>;
+}
+
+async function protectedRead<S extends { parse: (value: unknown) => unknown }>(path: string, schema: S): Promise<ReturnType<S["parse"]> | null> {
+  const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+  const body: unknown = await response.json().catch(() => null);
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const error = ApiErrorSchema.safeParse(body);
+    throw new Error(error.success ? error.data.message : "Protected reservations are unavailable.");
   }
   return schema.parse(body) as ReturnType<S["parse"]>;
 }

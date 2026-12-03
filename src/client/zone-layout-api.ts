@@ -1,5 +1,6 @@
 import {
   AdminZoneLayoutSchema, DiningTableSchema, DiningZoneSchema, TableCompatibilitySchema,
+  ProtectedAdminZoneLayoutSchema,
   StaffTableOperationsSchema, StaffDiningSessionsSchema, DiningSessionCreateResultSchema, DiningSessionMoveResultSchema, DiningSessionCloseResultSchema,
   WaitlistEntrySchema, WaitlistListSchema, WaitlistMutationResultSchema, WaitlistSeatResultSchema,
   GuestOrderInputSchema, GuestOrderReceiptSchema, type GuestOrderInput, type GuestOrderReceipt, type AdminZoneLayout,
@@ -7,23 +8,36 @@ import {
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export function getZoneLayout() { return request("/api/v1/admin/zones", AdminZoneLayoutSchema); }
-export function createZone(body: unknown, csrf: string) {
-  return request("/api/v1/admin/zones", DiningZoneSchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+export type ZoneLayoutScope = "synthetic" | "protected_actual";
+
+export async function getZoneLayoutForCurrentSession(): Promise<{ scope: ZoneLayoutScope; layout: AdminZoneLayout }> {
+  const actual = await protectedZoneLayout(true);
+  return actual
+    ? { scope: "protected_actual", layout: actual }
+    : { scope: "synthetic", layout: await getZoneLayout() };
 }
-export function editZone(id: string, body: unknown, csrf: string) {
-  return request(`/api/v1/admin/zones/${encodeURIComponent(id)}`, undefined, { method: "PATCH", headers: headers(csrf), body: JSON.stringify(body) });
+
+export function getZoneLayoutInScope(scope: ZoneLayoutScope) {
+  return scope === "protected_actual" ? getProtectedZoneLayout() : getZoneLayout();
 }
-export function createDiningTable(zoneId: string, body: unknown, csrf: string) {
-  return request(`/api/v1/admin/zones/${encodeURIComponent(zoneId)}/tables`, DiningTableSchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+
+export function createZone(body: unknown, csrf: string, scope: ZoneLayoutScope = "synthetic") {
+  return request(`${adminRoot(scope)}/zones`, DiningZoneSchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }
-export function editDiningTable(id: string, body: unknown, csrf: string) {
-  return request(`/api/v1/admin/tables/${encodeURIComponent(id)}`, undefined, { method: "PATCH", headers: headers(csrf), body: JSON.stringify(body) });
+export function editZone(id: string, body: unknown, csrf: string, scope: ZoneLayoutScope = "synthetic") {
+  return request(`${adminRoot(scope)}/zones/${encodeURIComponent(id)}`, undefined, { method: "PATCH", headers: headers(csrf), body: JSON.stringify(body) });
 }
-export function createTableCompatibility(body: unknown, csrf: string) {
-  return request("/api/v1/admin/table-compatibility", TableCompatibilitySchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+export function createDiningTable(zoneId: string, body: unknown, csrf: string, scope: ZoneLayoutScope = "synthetic") {
+  return request(`${adminRoot(scope)}/zones/${encodeURIComponent(zoneId)}/tables`, DiningTableSchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }
-export function editTableCompatibility(id: string, body: unknown, csrf: string) {
-  return request(`/api/v1/admin/table-compatibility/${encodeURIComponent(id)}`, undefined, { method: "PATCH", headers: headers(csrf), body: JSON.stringify(body) });
+export function editDiningTable(id: string, body: unknown, csrf: string, scope: ZoneLayoutScope = "synthetic") {
+  return request(`${adminRoot(scope)}/tables/${encodeURIComponent(id)}`, undefined, { method: "PATCH", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function createTableCompatibility(body: unknown, csrf: string, scope: ZoneLayoutScope = "synthetic") {
+  return request(`${adminRoot(scope)}/table-compatibility`, TableCompatibilitySchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function editTableCompatibility(id: string, body: unknown, csrf: string, scope: ZoneLayoutScope = "synthetic") {
+  return request(`${adminRoot(scope)}/table-compatibility/${encodeURIComponent(id)}`, undefined, { method: "PATCH", headers: headers(csrf), body: JSON.stringify(body) });
 }
 export function getStaffTableOperations() { return request("/api/v1/staff/tables/cleaning", StaffTableOperationsSchema); }
 export function updateStaffTableStatus(id: string, body: unknown, csrf: string) {
@@ -65,6 +79,32 @@ export async function submitStaffDiningOrder(sessionId: string, input: GuestOrde
 }
 
 function headers(csrf: string) { return { "Content-Type": "application/json", "X-CSRF-Token": csrf }; }
+
+function adminRoot(scope: ZoneLayoutScope) {
+  return scope === "protected_actual" ? "/api/v1/admin/protected" : "/api/v1/admin";
+}
+
+async function getProtectedZoneLayout(): Promise<AdminZoneLayout> {
+  const result = await protectedZoneLayout(false);
+  if (!result) throw new Error("The protected actual floor plan is unavailable.");
+  return result;
+}
+
+async function protectedZoneLayout(notFoundIsUnavailable: boolean): Promise<AdminZoneLayout | null> {
+  const response = await fetch("/api/v1/admin/protected/zones", { credentials: "same-origin", headers: { Accept: "application/json" } });
+  const body: unknown = await response.json().catch(() => null);
+  if (response.status === 404 && notFoundIsUnavailable) return null;
+  if (!response.ok) {
+    const error = ApiErrorSchema.safeParse(body);
+    throw new Error(error.success ? error.data.message : "The protected actual floor plan is unavailable.");
+  }
+  const protectedLayout = ProtectedAdminZoneLayoutSchema.safeParse(body);
+  if (!protectedLayout.success) throw new Error("The protected actual floor plan could not be verified.");
+  const rowsAreActual = protectedLayout.data.zones.every((zone) => !zone.synthetic && zone.tables.every((table) => !table.synthetic))
+    && protectedLayout.data.compatibility.every((edge) => !edge.synthetic);
+  if (!rowsAreActual) throw new Error("The protected actual floor plan included an unexpected synthetic record.");
+  return protectedLayout.data;
+}
 
 async function request<S extends { parse: (value: unknown) => unknown } | undefined>(path: string, schema: S, init?: RequestInit) {
   const response = await fetch(path, { ...init, credentials: "same-origin", headers: { Accept: "application/json", ...init?.headers } });

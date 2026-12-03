@@ -15,6 +15,11 @@ import {
   ReservationPolicySchema,
   ReservationPublicConfigurationSchema,
   ReservationPolicyEditInputSchema,
+  ProtectedReservationStaffListSchema,
+  ProtectedReservationStaffRecordSchema,
+  ProtectedReservationArrivalOptionsSchema,
+  ProtectedReservationArrivalInputSchema,
+  ProtectedReservationArrivalResultSchema,
   ReservationSettingsWorkflowInputSchema,
   ReservationZoneEditInputSchema,
   ReservationServiceWindowCreateInputSchema,
@@ -25,7 +30,7 @@ import {
   ReservationServiceWindowSchema,
   type ReservationStatus,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 
 export const reservationApi = new Hono<RequestEnvironment>();
 
@@ -33,6 +38,258 @@ const localPolicySchema = ReservationPolicySchema;
 
 const maximumBodyBytes = 8192;
 const idempotencyKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+reservationApi.get("/staff/protected/reservations", async (context) => {
+  const actor = await protectedReservationActor(context, "reservations:read");
+  if (actor instanceof Response) return actor;
+  const businessDate = context.req.query("date") ?? bangkokToday();
+  if (!isDate(businessDate)) return apiFailure(context, "INVALID_REQUEST", "The requested date is invalid.", 400);
+  const status = context.req.query("status") ?? null;
+  if (status && !["confirmed", "arrived"].includes(status)) return apiFailure(context, "INVALID_REQUEST", "The requested status is invalid.", 400);
+  const zoneId = context.req.query("zoneId") ?? null;
+  const [result, zones] = await Promise.all([
+    context.env.DB!.prepare(`SELECT request.id, request.public_reference AS reference, request.locale,
+        request.business_date AS businessDate, request.requested_time_local AS requestedTimeLocal,
+        request.party_size AS partySize, request.status, request.updated_at AS updatedAt,
+        request.revision, allocation.zone_id AS zoneId, zone.name_th AS zoneNameTh,
+        zone.name_en AS zoneNameEn, request.created_at AS createdAt
+      FROM reservation_requests request
+      LEFT JOIN reservation_allocations allocation ON allocation.id = (
+        SELECT latest.id FROM reservation_allocations latest
+        JOIN zones latest_zone ON latest_zone.id = latest.zone_id AND latest_zone.is_synthetic = 0
+        WHERE latest.reservation_id = request.id ORDER BY latest.allocated_at DESC, latest.id DESC LIMIT 1)
+      LEFT JOIN zones zone ON zone.id = allocation.zone_id AND zone.is_synthetic = 0
+      WHERE request.is_synthetic = 0 AND request.status IN ('confirmed', 'arrived') AND request.business_date = ?
+        AND EXISTS (SELECT 1 FROM reservation_allocations source_allocation JOIN zones source_zone
+          ON source_zone.id = source_allocation.zone_id AND source_zone.is_synthetic = 0
+          WHERE source_allocation.reservation_id = request.id)
+        AND (? IS NULL OR request.status = ?) AND (? IS NULL OR allocation.zone_id = ?)
+      ORDER BY CASE request.status WHEN 'confirmed' THEN 0 ELSE 1 END,
+        request.requested_time_local, request.created_at LIMIT 200`)
+      .bind(businessDate, status, status, zoneId, zoneId).all<Record<string, unknown>>(),
+    context.env.DB!.prepare(`SELECT id, name_th AS nameTh, name_en AS nameEn FROM zones
+      WHERE is_synthetic = 0 ORDER BY prefix LIMIT 100`).all<{ id: string; nameTh: string; nameEn: string }>(),
+  ]);
+  const parsed = ProtectedReservationStaffListSchema.safeParse({ synthetic: false, businessDate,
+    zones: zones.results.map((zone) => ({ ...zone, synthetic: false })),
+    items: result.results.map((row) => ({ ...row, synthetic: false, zoneId: row.zoneId ?? null,
+      zoneNameTh: row.zoneNameTh ?? null, zoneNameEn: row.zoneNameEn ?? null })) });
+  if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected reservation list is unavailable.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(parsed.data);
+});
+
+reservationApi.get("/staff/protected/reservations/:id", async (context) => {
+  const actor = await protectedReservationActor(context, "reservations:read");
+  if (actor instanceof Response) return actor;
+  const id = context.req.param("id");
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  const row = await context.env.DB!.prepare(`SELECT request.id, request.public_reference AS reference, request.locale,
+      request.business_date AS businessDate, request.requested_time_local AS requestedTimeLocal,
+      request.party_size AS partySize, request.status, request.updated_at AS updatedAt,
+      request.revision, request.guest_name AS guestName, request.contact_type AS contactType,
+      request.contact_value AS contactValue, request.special_request AS specialRequest,
+      request.created_at AS createdAt, allocation.zone_id AS zoneId,
+      zone.name_th AS zoneNameTh, zone.name_en AS zoneNameEn
+    FROM reservation_requests request
+    LEFT JOIN reservation_allocations allocation ON allocation.id = (
+      SELECT latest.id FROM reservation_allocations latest
+      JOIN zones latest_zone ON latest_zone.id = latest.zone_id AND latest_zone.is_synthetic = 0
+      WHERE latest.reservation_id = request.id ORDER BY latest.allocated_at DESC, latest.id DESC LIMIT 1)
+    LEFT JOIN zones zone ON zone.id = allocation.zone_id AND zone.is_synthetic = 0
+    WHERE request.id = ? AND request.is_synthetic = 0 AND request.status IN ('confirmed', 'arrived')
+      AND EXISTS (SELECT 1 FROM reservation_allocations source_allocation JOIN zones source_zone
+        ON source_zone.id = source_allocation.zone_id AND source_zone.is_synthetic = 0
+        WHERE source_allocation.reservation_id = request.id) LIMIT 1`).bind(id).first<Record<string, unknown>>();
+  if (!row) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  const parsed = ProtectedReservationStaffRecordSchema.safeParse({ ...row, synthetic: false, zoneId: row.zoneId ?? null,
+    zoneNameTh: row.zoneNameTh ?? null, zoneNameEn: row.zoneNameEn ?? null, specialRequest: row.specialRequest ?? null });
+  if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected reservation details are unavailable.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(parsed.data);
+});
+
+reservationApi.get("/staff/protected/reservations/:id/arrival-options", async (context) => {
+  const actor = await protectedReservationActor(context, "reservations:write");
+  if (actor instanceof Response) return actor;
+  const id = context.req.param("id");
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  const booking = await context.env.DB!.prepare(`SELECT request.party_size AS partySize, allocation.zone_id AS zoneId
+    FROM reservation_requests request
+    JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
+    JOIN zones zone ON zone.id = allocation.zone_id AND zone.is_synthetic = 0 AND zone.active = 1
+    WHERE request.id = ? AND request.status = 'confirmed' AND request.is_synthetic = 0 LIMIT 1`)
+    .bind(id).first<{ partySize: number; zoneId: string }>();
+  if (!booking) return apiFailure(context, "CONFLICT", "Only a confirmed reservation with active actual seating can be assigned tables.", 409);
+  const [tables, pairs, assigned] = await Promise.all([
+    context.env.DB!.prepare(`SELECT table_row.id, table_row.display_id AS displayId, table_row.capacity
+      FROM dining_tables table_row JOIN zones ON zones.id = table_row.zone_id
+      WHERE table_row.zone_id = ? AND table_row.is_synthetic = 0 AND zones.is_synthetic = 0 AND zones.active = 1
+        AND (table_row.operational_status = 'available' OR EXISTS (
+          SELECT 1 FROM reservation_table_allocations assignment
+          JOIN reservation_requests assigned_request ON assigned_request.id = assignment.reservation_id
+            AND assigned_request.is_synthetic = 0
+          WHERE assignment.reservation_id = ? AND assignment.table_id = table_row.id AND assignment.released_at IS NULL))
+      ORDER BY table_row.table_number LIMIT 500`).bind(booking.zoneId, id).all<{ id: string; displayId: string; capacity: number }>(),
+    context.env.DB!.prepare(`SELECT pair.first_table_id AS firstTableId, pair.second_table_id AS secondTableId
+      FROM table_compatibility pair
+      JOIN dining_tables first_table ON first_table.id = pair.first_table_id AND first_table.is_synthetic = 0
+      JOIN dining_tables second_table ON second_table.id = pair.second_table_id AND second_table.is_synthetic = 0
+      JOIN zones first_zone ON first_zone.id = first_table.zone_id AND first_zone.is_synthetic = 0
+      JOIN zones second_zone ON second_zone.id = second_table.zone_id AND second_zone.is_synthetic = 0
+      WHERE pair.active = 1 AND pair.is_synthetic = 0 AND first_table.zone_id = ? AND second_table.zone_id = ?
+      LIMIT 2000`).bind(booking.zoneId, booking.zoneId).all<{ firstTableId: string; secondTableId: string }>(),
+    context.env.DB!.prepare(`SELECT assignment.table_id AS tableId FROM reservation_table_allocations assignment
+      JOIN reservation_requests request ON request.id = assignment.reservation_id AND request.is_synthetic = 0
+      JOIN dining_tables table_row ON table_row.id = assignment.table_id AND table_row.is_synthetic = 0
+      JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+      WHERE assignment.reservation_id = ? AND assignment.released_at IS NULL ORDER BY assignment.table_id`)
+      .bind(id).all<{ tableId: string }>(),
+  ]);
+  const parsed = ProtectedReservationArrivalOptionsSchema.safeParse({ synthetic: false, zoneId: booking.zoneId,
+    partySize: booking.partySize, tables: tables.results, compatiblePairs: pairs.results,
+    assignedTableIds: assigned.results.map(({ tableId }) => tableId) });
+  if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "Protected reservation seating options are unavailable.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(parsed.data);
+});
+
+reservationApi.post("/staff/protected/reservations/:id/arrive", async (context) => {
+  const actor = await protectedReservationActor(context, "reservations:write", true);
+  if (actor instanceof Response) return actor;
+  const id = context.req.param("id");
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return apiFailure(context, "NOT_FOUND", "The reservation was not found.", 404);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the table selection as JSON.", 415);
+  }
+  const body = await readLimitedJson(context.req.raw);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The table selection is too large.", 413);
+  if (body.kind === "invalid") return apiFailure(context, "INVALID_REQUEST", "The table selection is not valid JSON.", 400);
+  const parsedInput = ProtectedReservationArrivalInputSchema.safeParse(body.value);
+  if (!parsedInput.success) return apiFailure(context, "INVALID_REQUEST", "Choose compatible tables with enough seats.", 422,
+    Object.fromEntries(parsedInput.error.issues.map((issue) => [issue.path.join(".") || "request", [issue.message]])));
+  const input = parsedInput.data;
+  const db = context.env.DB!;
+  const current = await db.prepare(`SELECT request.status, request.revision, request.business_date AS businessDate,
+      request.party_size AS partySize, allocation.zone_id AS zoneId
+    FROM reservation_requests request
+    JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
+    JOIN zones zone ON zone.id = allocation.zone_id AND zone.is_synthetic = 0 AND zone.active = 1
+    WHERE request.id = ? AND request.is_synthetic = 0 LIMIT 1`)
+    .bind(id).first<{ status: ReservationStatus["status"]; revision: number; businessDate: string; partySize: number; zoneId: string }>();
+  if (!current) return apiFailure(context, "NOT_FOUND", "The reservation was not found in actual scope.", 404);
+  if (current.status !== "confirmed" || current.revision !== input.expectedRevision) {
+    return apiFailure(context, "CONFLICT", "The reservation changed or is no longer confirmed.", 409);
+  }
+  const serviceDay = await db.prepare(`SELECT id FROM actual_service_days
+    WHERE business_date = ? AND status = 'open' LIMIT 1`).bind(current.businessDate).first<{ id: string }>();
+  if (!serviceDay) return apiFailure(context, "CONFLICT", "Open the actual service day for this reservation before arrival.", 409);
+  const activeSession = await db.prepare(`SELECT id FROM dining_sessions
+    WHERE reservation_id = ? AND is_synthetic = 0 AND status = 'active' LIMIT 1`).bind(id).first<{ id: string }>();
+  if (activeSession) return apiFailure(context, "CONFLICT", "This reservation already has an active dining session.", 409);
+  const assigned = await db.prepare(`SELECT assignment.id, assignment.table_id AS tableId,
+      assignment.table_revision AS tableRevision, table_row.revision AS currentRevision
+    FROM reservation_table_allocations assignment
+    JOIN reservation_requests request ON request.id = assignment.reservation_id AND request.is_synthetic = 0
+    JOIN dining_tables table_row ON table_row.id = assignment.table_id AND table_row.is_synthetic = 0
+    JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+    WHERE assignment.reservation_id = ? AND assignment.released_at IS NULL ORDER BY assignment.table_id`)
+    .bind(id).all<{ id: string; tableId: string; tableRevision: number; currentRevision: number }>();
+  const assignedIds = assigned.results.map(({ tableId }) => tableId);
+  if (assignedIds.length && (assignedIds.length !== input.tableIds.length || assignedIds.some((tableId) => !input.tableIds.includes(tableId)))) {
+    return apiFailure(context, "CONFLICT", "Use the tables already assigned to this reservation.", 409);
+  }
+  const selection = await selectReservationTables(db, current.zoneId, current.partySize, input.tableIds, assignedIds, false);
+  if (selection.error) return selectionFailure(context, selection.error);
+
+  const now = new Date().toISOString();
+  const nextRevision = current.revision + 1;
+  const diningSessionId = crypto.randomUUID();
+  const operationId = crypto.randomUUID();
+  const statements: D1PreparedStatement[] = [];
+  const requiredChanges: Array<{ index: number; count: number }> = [];
+  const sessionInsertIndex = statements.length;
+  const add = (statement: D1PreparedStatement, count = 1) => {
+    requiredChanges.push({ index: statements.length, count });
+    statements.push(statement);
+  };
+  statements.push(db.prepare(`INSERT INTO dining_sessions
+    (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id, reservation_id)
+    SELECT ?, 'active', request.party_size, 1, 0, ?, ?, ?, request.id FROM reservation_requests request
+    JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
+    JOIN zones ON zones.id = allocation.zone_id AND zones.is_synthetic = 0 AND zones.active = 1
+    WHERE request.id = ? AND request.status = 'confirmed' AND request.revision = ? AND request.is_synthetic = 0
+      AND EXISTS (SELECT 1 FROM actual_service_days day
+        WHERE day.id = ? AND day.business_date = request.business_date AND day.status = 'open')
+    RETURNING id`)
+    .bind(diningSessionId, actor.user.id, now, operationId, id, input.expectedRevision, serviceDay.id));
+  add(protectedArrivalAudit(db, actor.user.id, context.get("requestId"), "reservation.dining_session_opened",
+    "dining_session", diningSessionId, now, { reservationId: id, partySize: current.partySize, tableCount: selection.tables.length }));
+  for (const table of selection.tables) {
+    add(db.prepare(`INSERT INTO table_allocations
+      (id, session_id, table_id, table_revision, allocated_by, allocated_at, is_synthetic, operation_id)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?)`)
+      .bind(crypto.randomUUID(), diningSessionId, table.id, table.revision, actor.user.id, now, operationId));
+    add(db.prepare(`UPDATE dining_tables SET operational_status = 'occupied', revision = revision + 1, updated_at = ?
+      WHERE id = ? AND is_synthetic = 0 AND operational_status = ? AND revision = ?
+        AND EXISTS (SELECT 1 FROM zones WHERE id = dining_tables.zone_id AND is_synthetic = 0 AND active = 1)`)
+      .bind(now, table.id, table.status, table.revision));
+    add(protectedArrivalAudit(db, actor.user.id, context.get("requestId"), "dining_session.table_allocated",
+      "dining_table", table.id, now, { sessionId: diningSessionId, reservationId: id, revision: table.revision + 1 }));
+  }
+  add(db.prepare(`UPDATE reservation_requests SET status = 'arrived', revision = revision + 1, updated_at = ?
+    WHERE id = ? AND is_synthetic = 0 AND status = 'confirmed' AND revision = ?
+      AND EXISTS (SELECT 1 FROM reservation_allocations allocation JOIN zones ON zones.id = allocation.zone_id
+        WHERE allocation.reservation_id = reservation_requests.id AND allocation.released_at IS NULL
+          AND zones.is_synthetic = 0 AND zones.active = 1)`)
+    .bind(now, id, input.expectedRevision));
+  add(db.prepare(`INSERT INTO reservation_events
+    (id, reservation_id, event_key, prior_state, next_state, actor_id, reason_code, request_id, occurred_at, revision)
+    SELECT ?, request.id, ?, 'confirmed', 'arrived', ?, 'guest_arrived', ?, ?, ?
+    FROM reservation_requests request WHERE request.id = ? AND request.status = 'arrived'
+      AND request.revision = ? AND request.is_synthetic = 0`)
+    .bind(crypto.randomUUID(), `protected-arrival:${id}:${nextRevision}`, actor.user.id, context.get("requestId"), now,
+      nextRevision, id, nextRevision));
+  add(protectedArrivalAudit(db, actor.user.id, context.get("requestId"), "reservation.arrived",
+    "reservation", id, now, { reasonCode: "guest_arrived", revision: nextRevision }));
+  if (assigned.results.length) {
+    add(db.prepare(`UPDATE reservation_table_allocations SET released_by = ?, released_at = ?,
+        release_reason = 'guest_arrived', release_actor_type = 'staff'
+      WHERE reservation_id = ? AND released_at IS NULL AND EXISTS (
+        SELECT 1 FROM reservation_requests request JOIN dining_tables table_row ON table_row.is_synthetic = 0
+          JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+        WHERE request.id = reservation_table_allocations.reservation_id AND request.status = 'arrived'
+          AND request.revision = ? AND request.is_synthetic = 0 AND table_row.id = reservation_table_allocations.table_id)`)
+      .bind(actor.user.id, now, id, nextRevision), assigned.results.length);
+  }
+  add(db.prepare(`UPDATE reservation_allocations SET released_at = ?, release_reason = 'guest_arrived'
+    WHERE reservation_id = ? AND released_at IS NULL AND EXISTS (
+      SELECT 1 FROM reservation_requests request JOIN zones ON zones.id = reservation_allocations.zone_id
+      WHERE request.id = reservation_allocations.reservation_id AND request.status = 'arrived'
+        AND request.revision = ? AND request.is_synthetic = 0 AND zones.is_synthetic = 0)`)
+    .bind(now, id, nextRevision));
+  add(protectedArrivalAudit(db, actor.user.id, context.get("requestId"), "reservation.capacity_released",
+    "reservation", id, now, { reasonCode: "guest_arrived", revision: nextRevision }));
+  try {
+    const results = await db.batch<{ id: string }>(statements);
+    if (results[sessionInsertIndex]?.results?.[0]?.id !== diningSessionId
+      || requiredChanges.some(({ index, count }) => results[index]?.meta.changes !== count)) {
+      return apiFailure(context, "CONFLICT", "The reservation or selected table changed. Reload before continuing.", 409);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/actual_service_day_required/.test(message)) {
+      return apiFailure(context, "CONFLICT", "The actual service day is no longer open for this reservation. Reload before continuing.", 409);
+    }
+    if (/reservation|table|capacity|zone|session|compatib|occupied/i.test(message)) {
+      return apiFailure(context, "CONFLICT", "The reservation or seating changed. Reload before continuing.", 409);
+    }
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected arrival could not be saved.", 503);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json(ProtectedReservationArrivalResultSchema.parse({ id, status: "arrived", revision: nextRevision,
+    zoneId: current.zoneId, updatedAt: now, diningSessionId, tableCount: selection.tables.length, synthetic: false }));
+});
 
 reservationApi.post("/reservations", async (context) => {
   const environment = reservationEnvironment(context);
@@ -1102,6 +1359,29 @@ function reservationEnvironment(context: RequestContext) {
   return { db: context.env.DB, secret: context.env.RESERVATION_TOKEN_SECRET };
 }
 
+function protectedReservationActor(context: RequestContext, capability: string, mutation = false) {
+  const enabled = (context.env as Env & { PROTECTED_ACTUAL_ARRIVALS_ENABLED?: string })
+    .PROTECTED_ACTUAL_ARRIVALS_ENABLED === "true";
+  return getProtectedActor(context, enabled, capability, mutation);
+}
+
+function protectedArrivalAudit(
+  db: D1Database,
+  actorId: string,
+  requestId: string,
+  action: string,
+  entityType: string,
+  entityId: string,
+  occurredAt: string,
+  details: Record<string, unknown>,
+) {
+  return db.prepare(`INSERT INTO audit_events
+    (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(crypto.randomUUID(), actorId, action, entityType, entityId, requestId, occurredAt,
+      JSON.stringify({ ...details, executionScope: "protected_actual" }));
+}
+
 export function reservationNotificationChannel(isSynthetic: boolean, contactType: string, nextState: string): "email" | "synthetic" {
   return isSynthetic && contactType === "email"
     && ["confirmed", "declined", "cancelled"].includes(nextState) ? "email" : "synthetic";
@@ -1143,13 +1423,15 @@ async function selectReservationTables(
   partySize: number,
   tableIds: string[],
   assignedTableIds: string[],
+  synthetic = true,
 ): Promise<{ tables: SelectedReservationTable[]; error?: never } | { tables?: never; error: ReservationTableSelectionError }> {
   const placeholders = tableIds.map(() => "?").join(",");
+  const provenance = Number(synthetic);
   const selected = await db.prepare(`SELECT table_row.id, table_row.zone_id AS zoneId, table_row.capacity,
       table_row.operational_status AS status, table_row.revision, zones.active AS zoneActive
     FROM dining_tables table_row JOIN zones ON zones.id = table_row.zone_id
-    WHERE table_row.id IN (${placeholders}) AND table_row.is_synthetic = 1 AND zones.is_synthetic = 1`)
-    .bind(...tableIds).all<SelectedReservationTable>();
+    WHERE table_row.id IN (${placeholders}) AND table_row.is_synthetic = ? AND zones.is_synthetic = ?`)
+    .bind(...tableIds, provenance, provenance).all<SelectedReservationTable>();
   if (selected.results.length !== tableIds.length) return { error: "not_found" };
   if (selected.results.some((table) => table.zoneId !== zoneId)) return { error: "zone" };
   if (selected.results.some((table) => !table.zoneActive ||
@@ -1161,9 +1443,9 @@ async function selectReservationTables(
     const ids = selected.results.map((table) => table.id);
     const pairPlaceholders = ids.map(() => "?").join(",");
     const pairs = await db.prepare(`SELECT first_table_id AS firstTableId, second_table_id AS secondTableId
-      FROM table_compatibility WHERE active = 1 AND is_synthetic = 1
+      FROM table_compatibility WHERE active = 1 AND is_synthetic = ?
         AND first_table_id IN (${pairPlaceholders}) AND second_table_id IN (${pairPlaceholders})`)
-      .bind(...ids, ...ids).all<{ firstTableId: string; secondTableId: string }>();
+      .bind(provenance, ...ids, ...ids).all<{ firstTableId: string; secondTableId: string }>();
     const compatible = new Set(pairs.results.map(({ firstTableId, secondTableId }) => `${firstTableId}\0${secondTableId}`));
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
       const [first, second] = [ids[i]!, ids[j]!].sort();
@@ -1174,7 +1456,7 @@ async function selectReservationTables(
 }
 
 function selectionFailure(context: RequestContext, error: ReservationTableSelectionError) {
-  if (error === "not_found") return apiFailure(context, "NOT_FOUND", "One or more synthetic tables were not found.", 404);
+  if (error === "not_found") return apiFailure(context, "NOT_FOUND", "One or more tables were not found in this operating scope.", 404);
   if (error === "unavailable") return apiFailure(context, "CONFLICT", "One or more tables are no longer available.", 409);
   const message = error === "zone" ? "Choose tables in the confirmed reservation zone."
     : error === "capacity" ? "The selected tables do not have enough seats."
