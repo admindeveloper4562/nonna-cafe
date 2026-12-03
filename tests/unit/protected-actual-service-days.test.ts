@@ -56,10 +56,12 @@ function database(through = 88) {
   return db;
 }
 
-function asD1(db: DatabaseSync, includeTriggerChanges = false, changeCounts?: Array<{ sql: string; changes: number }>): D1Database {
+function asD1(db: DatabaseSync, includeTriggerChanges = false, changeCounts?: Array<{ sql: string; changes: number }>,
+  beforeBatch?: () => void): D1Database {
   return {
     prepare(sql: string) { return new SQLiteD1Statement(db, sql, [], includeTriggerChanges, changeCounts) as unknown as D1PreparedStatement; },
     async batch(statements: D1PreparedStatement[]) {
+      beforeBatch?.();
       db.exec("BEGIN IMMEDIATE");
       try {
         const results = [];
@@ -113,7 +115,7 @@ function syntheticServiceDay(db: DatabaseSync, businessDate: string, openedAt = 
 
 function request(db: DatabaseSync, path: string, options: {
   method?: string; body?: unknown; featureEnabled?: boolean; csrfToken?: string; arrivalFeatureEnabled?: boolean;
-  includeTriggerChanges?: boolean; changeCounts?: Array<{ sql: string; changes: number }>;
+  includeTriggerChanges?: boolean; changeCounts?: Array<{ sql: string; changes: number }>; beforeBatch?: () => void;
 } = {}) {
   const method = options.method ?? "GET";
   const headers = new Headers({ Origin: "http://localhost", Cookie: `nonna_session=${token}` });
@@ -125,7 +127,7 @@ function request(db: DatabaseSync, path: string, options: {
     APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     ...(options.featureEnabled === undefined ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: String(options.featureEnabled) }),
     ...(options.arrivalFeatureEnabled === undefined ? {} : { PROTECTED_ACTUAL_ARRIVALS_ENABLED: String(options.arrivalFeatureEnabled) }),
-    DB: asD1(db, options.includeTriggerChanges, options.changeCounts),
+    DB: asD1(db, options.includeTriggerChanges, options.changeCounts, options.beforeBatch),
   };
   return worker.request(`http://localhost/api/v1${path}`, {
     method, headers, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
@@ -344,6 +346,38 @@ it("accepts a protected reservation arrival when D1 changes include the migratio
     });
   expect(db.prepare("SELECT status FROM reservation_requests WHERE id=?").get(reservationId)).toEqual({ status: "arrived" });
   expect(db.prepare("SELECT operational_status FROM dining_tables WHERE id=?").get(tableId)).toEqual({ operational_status: "occupied" });
+});
+
+it("rejects arrival without writes if another actual day opens before the reservation batch", async () => {
+  const db = database();
+  const now = await seedProtectedOwner(db);
+  const { serviceDay } = await openActualDay(db);
+  const { reservationId, tableId } = actualReservation(db, now, serviceDay.businessDate);
+  const nextDate = new Date(Date.parse(serviceDay.businessDate) + 86_400_000).toISOString().slice(0, 10);
+
+  const response = await request(db, `/staff/protected/reservations/${reservationId}/arrive`, {
+    method: "POST", body: { expectedRevision: 2, tableIds: [tableId] }, arrivalFeatureEnabled: true,
+    beforeBatch: () => {
+      db.prepare(`UPDATE actual_service_days SET status = 'closing', revision = revision + 1,
+        closing_started_by = ?, closing_started_at = ?, last_operation_id = 'race-closing' WHERE id = ?`)
+        .run(ownerId, now, serviceDay.id);
+      db.prepare(`UPDATE actual_service_days SET status = 'closed', revision = revision + 1,
+        closed_by = ?, closed_at = ?, last_operation_id = 'race-closed' WHERE id = ?`)
+        .run(ownerId, now, serviceDay.id);
+      db.prepare(`INSERT INTO actual_service_days
+        (id, business_date, status, revision, opened_by, opened_at, last_operation_id, created_at, updated_at)
+        VALUES ('next-day', ?, 'open', 1, ?, ?, 'race-next-open', ?, ?)`).run(nextDate, ownerId, now, now, now);
+    },
+  });
+
+  expect(response.status, await response.clone().text()).toBe(409);
+  expect(db.prepare("SELECT id FROM actual_service_days WHERE status = 'open'").get()).toEqual({ id: "next-day" });
+  expect(db.prepare("SELECT id FROM dining_sessions WHERE reservation_id = ?").get(reservationId)).toBeUndefined();
+  expect(db.prepare("SELECT id FROM actual_service_day_attributions").all()).toEqual([]);
+  expect(db.prepare("SELECT status, revision FROM reservation_requests WHERE id = ?").get(reservationId))
+    .toEqual({ status: "confirmed", revision: 2 });
+  expect(db.prepare("SELECT operational_status, revision FROM dining_tables WHERE id = ?").get(tableId))
+    .toEqual({ operational_status: "available", revision: 1 });
 });
 
 it("does not let synthetic active sessions block actual day closure", async () => {
