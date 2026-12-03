@@ -558,8 +558,10 @@ zoneLayoutApi.patch("/admin/protected/zones/:id", async (context) => {
   try {
     const results = await access.db.batch([
       access.db.prepare(`UPDATE zones SET prefix = ?, name_th = ?, name_en = ?, capacity = ?, active = ?, revision = revision + 1, updated_at = ?
-        WHERE id = ? AND is_synthetic = 0 AND revision = ?`)
-        .bind(input.prefix, input.nameTh, input.nameEn, input.capacity, Number(input.active), now, id, input.expectedRevision),
+        WHERE id = ? AND is_synthetic = 0 AND revision = ?
+          AND (prefix = ? OR NOT EXISTS (SELECT 1 FROM dining_tables table_row
+            WHERE table_row.zone_id = zones.id AND table_row.is_synthetic = 0))`)
+        .bind(input.prefix, input.nameTh, input.nameEn, input.capacity, Number(input.active), now, id, input.expectedRevision, input.prefix),
       protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "zone.updated", "zone", id, now,
         { revision: input.expectedRevision + 1 }, "zones", input.expectedRevision + 1),
     ]);
