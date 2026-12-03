@@ -210,6 +210,18 @@ it("attributes actual sessions and orders only to actual days and isolates close
   syntheticServiceDay(db, date, now);
   db.prepare(`INSERT INTO dining_sessions (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
     VALUES ('synthetic-session', 'active', 2, 1, 1, 'synthetic-manager', ?, 'synthetic-session-open')`).run(now);
+
+  expect(() => db.prepare(`INSERT INTO dining_sessions
+    (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
+    VALUES ('actual-session-before-day', 'active', 2, 1, 0, ?, ?, 'actual-session-before-day-open')`).run(ownerId, now))
+    .toThrow(/actual_service_day_required/);
+  expect(() => db.prepare(`INSERT INTO orders
+    (id, session_id, idempotency_key, request_hash, status, revision, total_satang, currency, locale,
+     is_synthetic, created_at, entry_source, entered_by)
+    VALUES ('actual-order-before-day', 'missing-session', 'actual-order-before-day-key', ?, 'building', 0, 0,
+      'THB', 'th-TH', 0, ?, 'staff', ?)`)
+    .run("d".repeat(64), now, ownerId)).toThrow(/actual_service_day_required/);
+
   const opened = await openActualDay(db);
   actualTableAndSession(db, now);
   const sessionAttribution = db.prepare(`SELECT service_day_id, event_type FROM actual_service_day_attributions

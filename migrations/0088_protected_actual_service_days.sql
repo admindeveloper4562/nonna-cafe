@@ -132,6 +132,20 @@ BEGIN
   SELECT RAISE(ABORT, 'immutable_actual_service_day_attribution');
 END;
 
+CREATE TRIGGER actual_service_day_required_for_session
+BEFORE INSERT ON dining_sessions
+WHEN NEW.is_synthetic = 0 AND NOT EXISTS (SELECT 1 FROM actual_service_days WHERE status = 'open')
+BEGIN
+  SELECT RAISE(ABORT, 'actual_service_day_required');
+END;
+
+CREATE TRIGGER actual_service_day_required_for_order
+BEFORE INSERT ON orders
+WHEN NEW.is_synthetic = 0 AND NOT EXISTS (SELECT 1 FROM actual_service_days WHERE status = 'open')
+BEGIN
+  SELECT RAISE(ABORT, 'actual_service_day_required');
+END;
+
 CREATE TRIGGER actual_service_day_attribute_session_open
 AFTER INSERT ON dining_sessions
 WHEN NEW.is_synthetic = 0 AND NEW.source = 'dining'

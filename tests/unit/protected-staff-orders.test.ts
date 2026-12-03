@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import worker from "../../src/worker";
 import { digest } from "../../src/modules/auth";
+import { bangkokServiceDate } from "../../src/modules/service-days";
 
 const databases: DatabaseSync[] = [];
 const migrationsPath = join(process.cwd(), "migrations");
@@ -62,6 +63,27 @@ async function createFixture(options: {
   db.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
     VALUES (?, 'employee_pin', 0, ?, ?)`)
     .run(userId, now, now);
+
+  let dayOpenedBy = userId;
+  if (role === "staff") {
+    dayOpenedBy = "protected-service-day-owner";
+    const ownerEmail = `${dayOpenedBy}@example.test`;
+    db.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
+      VALUES (?, ?, 'Service-day owner', 'owner', 'active', 'development', ?, ?, 0)`)
+      .run(dayOpenedBy, ownerEmail, now, now);
+    db.prepare(`INSERT INTO account_auth_credentials
+      (user_id, password_salt, password_hash, password_iterations, verified_email_hash, email_verified_at, updated_at)
+      VALUES (?, ?, ?, 100000, ?, ?, ?)`)
+      .run(dayOpenedBy, "c".repeat(32), "d".repeat(64), await digest(ownerEmail), now, now);
+    db.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
+      VALUES (?, 'email_password', 0, ?, ?)`)
+      .run(dayOpenedBy, now, now);
+  }
+  const businessDate = bangkokServiceDate(now);
+  db.prepare(`INSERT INTO actual_service_days
+    (id, business_date, status, revision, opened_by, opened_at, last_operation_id, created_at, updated_at)
+    VALUES ('fixture-actual-service-day', ?, 'open', 1, ?, ?, 'fixture-actual-service-day-open', ?, ?)`)
+    .run(businessDate, dayOpenedBy, now, now, now);
 
   const sessionToken = "protected-staff-order-session-token";
   const csrfToken = "protected-staff-order-csrf-token-1234567890";
