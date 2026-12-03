@@ -14,6 +14,8 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [tableQr, setTableQr] = useState<{ zoneId: string; displayId: string; url: string; dataUrl: string; synthetic: boolean } | null>(null);
+  const localQrPreviewAllowed = typeof window !== "undefined"
+    && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname);
 
   async function reload() {
     setError("");
@@ -58,13 +60,9 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
   }
   async function showTableQr(zoneId: string, table: DiningTable) {
     setError(""); setNotice(""); setTableQr(null);
-    if (!table.synthetic) {
-      setNotice("QR actual ยังรอการกำหนดและตรวจสอบ public origin ที่อนุมัติก่อนส่งออก");
-      return;
-    }
-    // Synthetic QR output is for local review only; actual QR needs a validated public ordering origin.
-    if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)) {
-      setError("ไม่สามารถส่งออก QR ตัวอย่างจากเว็บไซต์ระยะไกลได้");
+    if (!localQrPreviewAllowed) {
+      if (table.synthetic) setError("QR ตัวอย่างแสดงได้เฉพาะในเครื่อง loopback");
+      else setNotice("QR actual ยังรอการกำหนดและตรวจสอบ public origin ที่อนุมัติก่อนส่งออก");
       return;
     }
     try {
@@ -126,9 +124,11 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
           <label>ที่นั่ง<input name="capacity" type="number" min={1} max={30} defaultValue={table.capacity} /></label>
           <label>X<input name="layoutX" type="number" min={0} max={100} defaultValue={table.layoutX} /></label>
           <label>Y<input name="layoutY" type="number" min={0} max={100} defaultValue={table.layoutY} /></label>
-          {table.synthetic
+          {localQrPreviewAllowed
             ? <button type="button" disabled={busy} onClick={() => void showTableQr(zone.id, table)}>แสดง QR {table.displayId}</button>
-            : <p role="status">QR export pending · ต้องตรวจสอบ public origin ที่อนุมัติก่อน</p>}
+            : table.synthetic
+              ? <p role="status">QR ตัวอย่างแสดงได้เฉพาะในเครื่อง loopback</p>
+              : <p role="status">QR export pending · ต้องตรวจสอบ public origin ที่อนุมัติก่อน</p>}
           <button type="submit" disabled={busy}>บันทึกผัง</button>
         </form>)}</div>
         {tableQr?.zoneId === zone.id && <aside className="admin-table-qr" aria-label={`QR ถาวรสำหรับโต๊ะ ${tableQr.displayId}`}>

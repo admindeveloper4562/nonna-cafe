@@ -84,4 +84,20 @@ describe("zone management scope", () => {
     expect(screen.queryByRole("img", { name: "QR สั่งอาหารสำหรับโต๊ะ A-1" })).toBeNull();
     expect(screen.queryByRole("link", { name: "ดาวน์โหลด PNG" })).toBeNull();
   });
+
+  it("keeps synthetic QR preview unavailable on a remote origin", async () => {
+    api.getZoneLayoutForCurrentSession.mockResolvedValue({ scope: "synthetic", layout: {
+      zones: [{ id: "zone-1", prefix: "S", nameTh: "โซนตัวอย่าง", nameEn: "Synthetic zone", capacity: 8, active: true, revision: 1,
+        synthetic: true, tables: [{ id: "table-1", zoneId: "zone-1", tableNumber: 1, displayId: "S-1", capacity: 4,
+          layoutX: 50, layoutY: 50, qrLocator: "c".repeat(48), status: "available", revision: 1, synthetic: true }] }],
+      compatibility: [],
+    } });
+    render(<ZoneManagement session={owner} />);
+
+    expect(window.location.hostname).toBe("staging-nonna.admin.workers.dev");
+    expect(await screen.findByText(/QR ตัวอย่างแสดงได้เฉพาะในเครื่อง loopback/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "แสดง QR S-1" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "QR สั่งอาหารสำหรับโต๊ะ S-1" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "ดาวน์โหลด PNG" })).toBeNull();
+  });
 });
