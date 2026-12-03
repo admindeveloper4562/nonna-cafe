@@ -17,6 +17,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   const [edits, setEdits] = useState<Record<string, EmployeeDraft>>({});
   const [histories, setHistories] = useState<Record<string, EmployeeHistory>>({});
   const [photoConsent, setPhotoConsent] = useState<Record<string, boolean>>({});
+  const [synthetic, setSynthetic] = useState<boolean | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   async function reload() {
     const result = await getAdminEmployees();
     setEmployees(result.employees);
+    setSynthetic(result.synthetic);
     setEdits(Object.fromEntries(result.employees.map((employee) => [employee.id, toDraft(employee)])));
   }
 
@@ -35,6 +37,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
     void getAdminEmployees().then((result) => {
       if (!active) return;
       setEmployees(result.employees);
+      setSynthetic(result.synthetic);
       setEdits(Object.fromEntries(result.employees.map((employee) => [employee.id, toDraft(employee)])));
     }).catch(() => { if (active) setError("โหลดรายชื่อพนักงานไม่ได้ ตรวจสอบสิทธิ์และลองอีกครั้ง"); })
       .finally(() => { if (active) setLoading(false); });
@@ -51,7 +54,9 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
       const result = await createAdminEmployee(draft, session.csrfToken);
-      await reload(); setDraft(blankDraft); setNotice(`เพิ่มข้อมูลพนักงาน ${result.employeeId} แล้ว · ตั้ง PIN ได้ภายในหนึ่งวัน`);
+      await reload(); setDraft(blankDraft); setNotice(synthetic
+        ? `เพิ่มข้อมูลพนักงาน ${result.employeeId} แล้ว · ตั้ง PIN ได้ภายในหนึ่งวัน`
+        : `เพิ่มข้อมูลพนักงาน ${result.employeeId} แล้ว · ยังไม่มีการเปิดบัญชีหรือส่งอีเมล`);
     } catch { setError("บันทึกข้อมูลไม่ได้ ตรวจสอบอีเมล การจัดประเภท และสิทธิ์ของบัญชี"); }
     finally { setBusy(false); }
   }
@@ -108,10 +113,14 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   }
 
   return <section className="admin-view admin-employee-management">
-    <header className="admin-page-heading"><p className="admin-kicker">บุคลากร · local synthetic roster</p><h1>พนักงาน</h1><p>จัดการข้อมูลพนักงาน สิทธิ์ตามประเภท และวงจรการตั้ง PIN สำหรับข้อมูลสังเคราะห์ในเครื่องพัฒนา</p></header>
-    <p className="admin-form-warning">พนักงานใหม่มีเวลาหนึ่งวันเพื่อตั้ง PIN ด้วยรหัสเริ่มต้น 000000 และยืนยัน PIN ส่วนตัวสองครั้ง เจ้าของหรือผู้จัดการในขอบเขตงานเปิดการตั้งค่าใหม่ได้ การยกเลิกหรือเปลี่ยนสิทธิ์จะเพิกถอน session ทันที ไม่มีการส่งอีเมลจริง</p>
+    <header className="admin-page-heading"><p className="admin-kicker">บุคลากร · {synthetic === null ? "กำลังตรวจสอบพื้นที่" : synthetic ? "local synthetic roster" : "protected staging roster"}</p><h1>พนักงาน</h1><p>{synthetic === false
+      ? "จัดการทะเบียนพนักงานใน staging ที่ป้องกันด้วยบัญชีที่ยืนยันแล้ว ข้อมูลยังไม่เปิดสิทธิ์เข้าใช้งานร้านจริง"
+      : "จัดการทะเบียนข้อมูลสังเคราะห์ในเครื่องพัฒนา"}</p></header>
+    {synthetic !== null && <p className="admin-form-warning">{synthetic
+      ? "พนักงานใหม่มีเวลาหนึ่งวันเพื่อตั้ง PIN ด้วยรหัสเริ่มต้น 000000 และยืนยัน PIN ส่วนตัวสองครั้ง การยกเลิกหรือเปลี่ยนสิทธิ์จะเพิกถอน session ทันที ไม่มีการส่งอีเมลจริง"
+      : "ข้อมูลในทะเบียน staging แยกจากข้อมูลสังเคราะห์ ไม่มีการตั้ง PIN หรือส่งอีเมล และยังไม่สามารถใช้บัญชีพนักงานเข้าใช้งานได้"}</p>}
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
-    <form className="admin-panel admin-employee-form" onSubmit={(event) => void create(event)}>
+    {synthetic !== null && <form className="admin-panel admin-employee-form" onSubmit={(event) => void create(event)}>
       <h2>เพิ่มพนักงาน</h2>
       <div className="admin-form-grid">
         <label>ประเภท<select value={draft.classification} onChange={(event) => setDraft({ ...draft, classification: event.target.value as EmployeeClassification })}>{prefixes.filter((prefix) => owner || ["S", "R", "C"].includes(prefix)).map((prefix) => <option key={prefix} value={prefix}>{prefix} · {classificationNames[prefix]}</option>)}</select></label>
@@ -125,7 +134,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
       </div>
       <label className="admin-employee-notes">บันทึกภายใน<textarea maxLength={1000} rows={3} value={draft.internalNotes ?? ""} onChange={(event) => setDraft({ ...draft, internalNotes: event.target.value || null })} /></label>
       <button className="admin-primary-button" disabled={busy} type="submit">{busy ? "กำลังบันทึก…" : "เพิ่มในทะเบียน"}</button>
-    </form>
+    </form>}
 
     <section className="admin-panel" aria-labelledby="employee-list-heading">
       <div className="admin-section-title"><h2 id="employee-list-heading">ทะเบียนพนักงาน</h2><label>ค้นหา<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="รหัส ชื่อ อีเมล หรือตำแหน่ง" /></label></div>
@@ -133,16 +142,16 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
         {filtered.map((employee) => {
           const edit = edits[employee.id] ?? toDraft(employee);
           return <details className="admin-employee-card" key={employee.id}>
-            <summary><span><strong>{employee.employeeId} · {employee.fullName}</strong><small>{classificationNames[employee.classification]} · {statusNames[employee.employmentStatus]} · บัญชี {accessName(employee.accessStatus)} · PIN {pinStatusName(employee.pinSetupStatus)}</small></span></summary>
+            <summary><span><strong>{employee.employeeId} · {employee.fullName}</strong><small>{classificationNames[employee.classification]} · {statusNames[employee.employmentStatus]}{synthetic && ` · บัญชี ${accessName(employee.accessStatus)} · PIN ${pinStatusName(employee.pinSetupStatus)}`}</small></span></summary>
             <form className="admin-employee-edit" onSubmit={(event) => { event.preventDefault(); void save(employee); }}>
-              <div className="admin-employee-photo">
+              {synthetic && <div className="admin-employee-photo">
                 {employee.profilePhotoUploadedAt
                   ? <img src={`/api/v1/admin/employees/${encodeURIComponent(employee.id)}/photo?v=${encodeURIComponent(employee.profilePhotoUploadedAt)}`} alt={`รูปโปรไฟล์ ${employee.fullName}`} />
                   : <span aria-hidden="true">ไม่มีรูปโปรไฟล์</span>}
                 <label className="admin-employee-photo-consent"><input type="checkbox" checked={photoConsent[employee.id] ?? false} disabled={busy} onChange={(event) => { const checked = event.currentTarget.checked; setPhotoConsent((current) => ({ ...current, [employee.id]: checked })); }} />ยืนยันว่าได้รับอนุญาตและความยินยอมจากพนักงานแล้ว</label>
                 <label>รูปโปรไฟล์ส่วนตัว<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !photoConsent[employee.id] || employee.employmentStatus === "resigned" || employee.employmentStatus === "suspended"} onChange={(event) => { void uploadPhoto(employee, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
                 <small>บันทึกรูปและประวัติไว้ในพื้นที่ส่วนตัว รุ่นเดิมยังไม่ถูกลบจนกว่าจะมีนโยบายเก็บรักษาที่อนุมัติ</small>
-              </div>
+              </div>}
               <div className="admin-form-grid">
                 <label>ประเภท<select value={edit.classification} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, classification: event.target.value as EmployeeClassification } }))}>{prefixes.filter((prefix) => owner || ["S", "R", "C"].includes(prefix)).map((prefix) => <option key={prefix} value={prefix}>{prefix} · {classificationNames[prefix]}</option>)}</select></label>
                 <label>ตำแหน่ง<input required maxLength={120} value={edit.position} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, position: event.target.value } }))} /></label>
@@ -154,14 +163,14 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
                 <label>สถานะการทำงาน<select value={edit.employmentStatus} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, employmentStatus: event.target.value as AdminEmployee["employmentStatus"] } }))}>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select></label>
               </div>
               <label className="admin-employee-notes">บันทึกภายใน<textarea rows={3} maxLength={1000} value={edit.internalNotes ?? ""} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, internalNotes: event.target.value || null } }))} /></label>
-              <div className="admin-form-actions"><button className="admin-secondary-button" disabled={busy} type="submit">บันทึกการเปลี่ยนแปลง</button><button className="admin-secondary-button" type="button" onClick={() => void showHistory(employee)}>ประวัติรหัสพนักงาน</button></div>
-              {employee.classification !== "O" && (owner || employee.classification !== "M") && employee.employmentStatus !== "resigned" && employee.employmentStatus !== "suspended" && employee.accessStatus !== "disabled" && <div className="admin-form-actions admin-employee-pin-actions">
+              <div className="admin-form-actions"><button className="admin-secondary-button" disabled={busy} type="submit">บันทึกการเปลี่ยนแปลง</button>{synthetic && <button className="admin-secondary-button" type="button" onClick={() => void showHistory(employee)}>ประวัติรหัสพนักงาน</button>}</div>
+              {synthetic && employee.classification !== "O" && (owner || employee.classification !== "M") && employee.employmentStatus !== "resigned" && employee.employmentStatus !== "suspended" && employee.accessStatus !== "disabled" && <div className="admin-form-actions admin-employee-pin-actions">
                 <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void openPinSetup(employee)}>{employee.pinSetupStatus === "active" ? "รีเซ็ต PIN" : employee.pinSetupStatus === "not_started" ? "เปิดการตั้งค่า PIN" : "เปิดการตั้งค่า PIN ใหม่"}</button>
                 {owner && employee.pinSetupStatus === "expired" && employee.userId === null && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void releaseExpiredId(employee)}>คืนรหัสที่หมดอายุ</button>}
                 {employee.pinSetupExpiresAt && <small>หมดเวลาตั้งค่า {new Date(employee.pinSetupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</small>}
               </div>}
-              {histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].history.map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}
-              {histories[employee.id]?.profilePhotos.map((photo) => <p className="admin-employee-photo-history" key={photo.uploadedAt}>{photo.contentType} · {new Date(photo.uploadedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {photo.dispositionStatus === "disposed" ? "ลบตามกำหนดแล้ว" : photo.dispositionStatus === "disposing" ? "รอลบจาก private storage" : photo.replacedAt ? "ถูกแทนที่" : "ปัจจุบัน"}</p>)}
+              {synthetic && histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].history.map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}
+              {synthetic && histories[employee.id]?.profilePhotos.map((photo) => <p className="admin-employee-photo-history" key={photo.uploadedAt}>{photo.contentType} · {new Date(photo.uploadedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {photo.dispositionStatus === "disposed" ? "ลบตามกำหนดแล้ว" : photo.dispositionStatus === "disposing" ? "รอลบจาก private storage" : photo.replacedAt ? "ถูกแทนที่" : "ปัจจุบัน"}</p>)}
             </form>
           </details>;
         })}
