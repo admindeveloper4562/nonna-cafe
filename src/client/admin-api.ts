@@ -239,27 +239,31 @@ export function adminMediaPreviewUrl(id: string) {
 }
 
 export function getAdminPages(): Promise<AdminPagesResponse> {
-  return request("/api/v1/admin/pages", AdminPagesResponseSchema);
+  return request(pageAdminRoute(), AdminPagesResponseSchema);
 }
 
 export function getAdminPageRevisions(slug: string, locale: "th-TH" | "en"): Promise<AdminPageRevisions> {
-  return request(`/api/v1/admin/pages/${encodeURIComponent(slug)}/revisions?locale=${locale}`, AdminPageRevisionsSchema);
+  return request(`${pageAdminRoute()}/${encodeURIComponent(slug)}/revisions?locale=${locale}`, AdminPageRevisionsSchema);
 }
 
 export function createAdminPage(body: unknown, csrfToken: string) {
-  return request("/api/v1/admin/pages", pageMutationSchema, { method: "POST", body, csrfToken });
+  return request(pageAdminRoute(), pageMutationSchema, { method: "POST", body, csrfToken });
 }
 
 export function editAdminPage(slug: string, body: unknown, csrfToken: string) {
-  return request(`/api/v1/admin/pages/${encodeURIComponent(slug)}`, pageMutationSchema, { method: "PATCH", body, csrfToken });
+  return request(`${pageAdminRoute()}/${encodeURIComponent(slug)}`, pageMutationSchema, { method: "PATCH", body, csrfToken });
 }
 
 export function transitionAdminPage(slug: string, action: "review" | "approve" | "publish", locale: "th-TH" | "en", expectedRevision: number, csrfToken: string) {
-  return request(`/api/v1/admin/pages/${encodeURIComponent(slug)}/${action}`, pageMutationSchema, { method: "POST", body: { locale, expectedRevision }, csrfToken });
+  return request(`${pageAdminRoute()}/${encodeURIComponent(slug)}/${action}`, pageMutationSchema, { method: "POST", body: { locale, expectedRevision }, csrfToken });
 }
 
 export function rollbackAdminPage(slug: string, locale: "th-TH" | "en", expectedRevision: number, targetRevision: number, csrfToken: string) {
-  return request(`/api/v1/admin/pages/${encodeURIComponent(slug)}/rollback`, pageRollbackSchema, { method: "POST", body: { locale, expectedRevision, targetRevision }, csrfToken });
+  return request(`${pageAdminRoute()}/${encodeURIComponent(slug)}/rollback`, pageRollbackSchema, { method: "POST", body: { locale, expectedRevision, targetRevision }, csrfToken });
+}
+
+function pageAdminRoute() {
+  return isLocalDevelopmentBrowser() ? "/api/v1/admin/pages" : "/api/v1/admin/protected/pages";
 }
 
 export function getAdminMenuRevisions(id: string): Promise<AdminMenuRevisions> {
