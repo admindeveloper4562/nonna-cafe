@@ -12,6 +12,7 @@
     "DEV_AUTH_ENABLED": "true",
     "PROTECTED_AUTH_ENABLED": "false",
     "PROTECTED_EMPLOYEE_ROSTER_ENABLED": "false",
+    "PROTECTED_CMS_ENABLED": "false",
     "RESERVATIONS_ENABLED": "true",
     "RESERVATION_TOKEN_SECRET": "nonna-local-synthetic-reservation-token-key-v1",
     "PUBLIC_ORIGIN": "",
@@ -51,6 +52,7 @@
         "DEV_AUTH_ENABLED": "false",
         "PROTECTED_AUTH_ENABLED": "false",
         "PROTECTED_EMPLOYEE_ROSTER_ENABLED": "false",
+        "PROTECTED_CMS_ENABLED": "false",
         "RESERVATIONS_ENABLED": "false",
         "PUBLIC_ORIGIN": "",
         "MEDIA_PUBLISHING_ENABLED": "false"
@@ -69,6 +71,7 @@
         "DEV_AUTH_ENABLED": "false",
         "PROTECTED_AUTH_ENABLED": "false",
         "PROTECTED_EMPLOYEE_ROSTER_ENABLED": "false",
+        "PROTECTED_CMS_ENABLED": "false",
         "RESERVATIONS_ENABLED": "false",
         "PUBLIC_ORIGIN": "",
         "MEDIA_PUBLISHING_ENABLED": "false"
