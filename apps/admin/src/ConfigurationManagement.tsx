@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { AdminConfigurationReadiness, AdminPreparationStations, AdminSession, PreparationStationsSettings } from "../../../packages/contracts/src";
+import { isLocalDevelopmentBrowser } from "../../../src/client/admin-api";
 import { getConfigurationReadiness, getPreparationStations, savePreparationStationsDraft, transitionPreparationStations, verifyPreparationStations } from "../../../src/client/business-settings-api";
 
 const categoryLabels: Record<keyof AdminConfigurationReadiness["configuration"]["categories"], string> = {
@@ -59,6 +60,7 @@ const setupSteps: { category: keyof AdminConfigurationReadiness["configuration"]
 
 export function ConfigurationManagement({ session, onNavigate }: { session: AdminSession; onNavigate?: (section: string) => void }) {
   const owner = session.user.role === "owner";
+  const localDevelopment = isLocalDevelopmentBrowser();
   const [stations, setStations] = useState<AdminPreparationStations | null>(null);
   const [readiness, setReadiness] = useState<AdminConfigurationReadiness | null>(null);
   const [form, setForm] = useState<PreparationStationsSettings>(emptyStations());
@@ -123,7 +125,8 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
       if (action === "verify") await verifyPreparationStations(stations.latest.revision, session.csrfToken);
       else await transitionPreparationStations(stations.latest.revision, action, session.csrfToken);
       await reload();
-      setNotice(action === "verify" ? "ตรวจสอบข้อมูล revision แล้ว" : action === "approve" ? "ตรวจทาน revision แล้ว" : "เผยแพร่ revision ในสภาพแวดล้อมสังเคราะห์แล้ว");
+      setNotice(action === "verify" ? "ตรวจสอบข้อมูล revision แล้ว" : action === "approve" ? "ตรวจทาน revision แล้ว"
+        : localDevelopment ? "เผยแพร่ revision ในสภาพแวดล้อมสังเคราะห์แล้ว" : "เผยแพร่ revision ในพื้นที่ staging ส่วนตัวแล้ว");
     } catch {
       setError("เปลี่ยนสถานะไม่ได้ ตรวจชื่อสถานีและ revision ล่าสุด");
     } finally { setBusy(false); }
@@ -151,17 +154,17 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
               <p className={`admin-configuration-status status-${value.status}`}><span>{statusLabels[value.status]}</span></p>
               {key === "brand-media-website" && <small>อ้างอิงหน้าภาษาไทยที่เผยแพร่ใน CMS เท่านั้น; ไม่ใช่การอนุมัติเนื้อหาจากเจ้าของ</small>}
               {key === "business-identity" && <small>สถานะครบเมื่อกำหนดชื่อธุรกิจและสถานะเวลาเปิด-ปิดครบทั้ง 7 วัน</small>}
-              {key === "privacy-lifecycle" && <small>อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย</small>}
+              {key === "privacy-lifecycle" && <small>{localDevelopment ? "อ้างอิงนโยบายสังเคราะห์ใน local เท่านั้น; ไม่ใช่การอนุมัติจากเจ้าของหรือคำแนะนำทางกฎหมาย" : "อ้างอิงข้อมูลจริงใน protected staging; ไม่ใช่การอนุมัตินโยบายจริง กฎหมาย หรือการเปิดใช้ retention"}</small>}
               {key === "employees-permissions" && <small>แสดงเฉพาะสถานะทะเบียนพนักงานและเมทริกซ์สิทธิ์ ไม่แสดงข้อมูลส่วนบุคคล</small>}
               {key === "billing-settlement-evidence" && <small>โอน/PromptPay ต้องมีปลายทาง; readiness คงรอตรวจสอบจนมีหลักฐานยืนยันอิสระ. VAT ที่ไม่ทราบไม่ขัดขวางข้อมูลร้านและใบเสร็จยังเป็นเอกสารธรรมดา</small>}
-              {key === "zones-tables-dining" && <small>สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน</small>}
+              {key === "zones-tables-dining" && <small>{localDevelopment ? "สถานะอ้างอิงโซนและโต๊ะสังเคราะห์ที่เปิดใช้งาน" : "สถานะจะพร้อมเมื่อมีโซนและโต๊ะจริงที่ผ่าน protected configuration; ยังไม่เปิดใช้การปฏิบัติงานจริง"}</small>}
               {key === "preparation-delivery-cleaning" && <small>ต้องมีชื่อสถานีอาหารและเครื่องดื่ม พร้อมนโยบายน้ำแข็งและบรรจุภัณฑ์ที่ระบุแล้ว</small>}
-              {key === "qr-orders-service" && <small>อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง</small>}
+              {key === "qr-orders-service" && <small>{localDevelopment ? "อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง" : "สถานะอ้างอิงเฉพาะเมนูจริงที่เผยแพร่และการตั้งค่า QR; protected ordering ยังไม่เปิดใช้จริง"}</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
-              {key === "governance" && <small>อ่านจาก revision สังเคราะห์ที่เผยแพร่พร้อม audit โดย owner; ไม่ใช่การอนุมัตินโยบายจริงหรือกฎหมาย</small>}
-              {key === "identity-security-access" && <small>การยืนยันอีเมลยังเป็นงานสังเคราะห์ในเครื่อง; การเปิดใช้ตัวตนจริงและการตรวจความปลอดภัยเป็น gate ภายนอก โดย MFA ผ่านแอปถูกเลื่อนตามการตัดสินใจของเจ้าของ</small>}
+              {key === "governance" && <small>{localDevelopment ? "อ่านจาก revision สังเคราะห์ที่เผยแพร่พร้อม audit โดย owner; ไม่ใช่การอนุมัตินโยบายจริงหรือกฎหมาย" : "อ่านจาก revision จริงและ audit ใน protected staging; ไม่แทนการอนุมัติทางกฎหมายหรือ production"}</small>}
+              {key === "identity-security-access" && <small>ยืนยันอีเมลไม่ใช่ MFA; การเปิดใช้ตัวตนและการตรวจความปลอดภัยเป็น gate ภายนอก โดย authenticator-app MFA ถูกเลื่อนตามการตัดสินใจของเจ้าของ</small>}
               {key === "dashboards-ipad-cms" && <small>อ่านจาก revision CMS ที่บันทึกไว้; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
-              {key === "marketing-bi" && <small>ต้องมีแคมเปญสังเคราะห์ที่กำลังทำงาน, analytics สังเคราะห์ และ daily metric ที่ owner อนุมัติ; ไม่ยืนยันผลธุรกิจจริง</small>}
+              {key === "marketing-bi" && <small>{localDevelopment ? "ต้องมีแคมเปญสังเคราะห์ที่กำลังทำงาน, analytics สังเคราะห์ และ daily metric ที่ owner อนุมัติ; ไม่ยืนยันผลธุรกิจจริง" : "แสดงสถานะจากข้อมูล actual ที่เชื่อมแล้วเท่านั้น; synthetic analytics ไม่ถูกรวมเป็นข้อมูลธุรกิจจริง"}</small>}
               {key === "infrastructure-integrations" && <small>ตรวจพบ D1 และ R2 local bindings เท่านั้น; ไม่ทดสอบการเชื่อมต่อภายนอก และ Resend/LINE ยังปิดการส่งจริง</small>}
               {key === "backup-continuity-handover" && <small>การกู้คืนในเครื่องไม่ยืนยัน encrypted backup/restore ของผู้ให้บริการ; ต้องทดสอบและอนุมัติจากภายนอกก่อนเปิดใช้จริง</small>}
               {key === "backup-continuity-handover" && <small>ยังไม่มีหลักฐานสำรอง/กู้คืนจากผู้ให้บริการที่บันทึกในระบบ; การทดสอบ local ไม่ยืนยัน RPO/RTO</small>}
@@ -209,7 +212,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
             <button className="admin-primary-button" type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกร่างสถานี"}</button>
             {owner && stations.latest?.state === "draft" && (readiness.configuration.categories["preparation-delivery-cleaning"].status === "configured" || readiness.configuration.categories["preparation-delivery-cleaning"].status === "pending_verification") && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ตรวจสอบข้อมูลใน revision</button>}
             {owner && stations.latest?.state === "draft" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>}
-            {owner && stations.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
+            {owner && stations.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>{localDevelopment ? "เผยแพร่ในเครื่อง" : "เผยแพร่ใน staging ส่วนตัว"}</button>}
           </div>
         </form>
       </section>
