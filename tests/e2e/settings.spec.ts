@@ -418,7 +418,12 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "ตั้งค่าร้านบน iPad" })).toBeVisible();
-  await expect(page.locator(".admin-owner-setup progress")).toHaveAttribute("max", "13");
+  await expect(page.locator(".admin-owner-setup progress")).toHaveAttribute("max", "15");
+  await expect(page.locator(".admin-owner-setup__steps > li")).toHaveCount(15);
+  await expect(page.locator('.admin-owner-setup__steps [data-category="identity-security-access"]')).toContainText("ต้องดำเนินการหรือรอหลักฐานจากภายนอก");
+  await expect(page.locator('.admin-owner-setup__steps [data-category="infrastructure-integrations"] a[href="https://resend.com/domains"]')).toBeVisible();
+  await expect(page.locator('.admin-owner-setup__steps [data-category="infrastructure-integrations"] a[href="https://developers.line.biz/console/"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "อัปเดตความคืบหน้าจากข้อมูลที่บันทึก" })).toBeVisible();
   await page.getByLabel("ชื่อภาษาไทย").fill("Synthetic payment setup");
   await page.getByLabel("คำแนะนำเรื่องที่จอดรถ ภาษาไทย").fill("Synthetic parking instructions");
   await page.getByLabel("Parking instructions in English").fill("Synthetic parking instructions in English");
@@ -457,6 +462,12 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   await page.getByLabel("มีขั้นตอนสำรองด้วยกระดาษ").selectOption("false");
   await page.getByRole("button", { name: "บันทึกร่าง revision ใหม่" }).click();
   await expect(page.locator(".admin-success")).toContainText("บันทึก revision");
+  await page.getByRole("button", { name: "อัปเดตความคืบหน้าจากข้อมูลที่บันทึก" }).click();
+  const savedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
+    configuration: { categories: Record<string, { status: string }> };
+  });
+  const readyCategoryCount = Object.values(savedReadiness.configuration.categories).filter(({ status }) => ["configured", "verified", "approved"].includes(status)).length;
+  await expect(page.locator(".admin-owner-setup progress")).toHaveAttribute("value", String(readyCategoryCount));
   await expect(page.getByText("สถานะวิธีชำระจาก revision")).toContainText("รอการยืนยันปลายทางหรือการตั้งค่าภาษีที่ยังไม่ทราบ");
 
   const persisted = await page.evaluate(async () => {
