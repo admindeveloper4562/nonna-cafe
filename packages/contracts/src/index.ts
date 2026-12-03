@@ -173,10 +173,11 @@ export {
   EmployeeRetentionDispositionInputSchema,
   EmployeeRetentionDispositionResultSchema,
   PrivacyAdminResponseSchema,
+  ProtectedPrivacyRetentionPreviewSchema,
   PrivacyRequestResultSchema,
   PrivacyRequestDetailSchema,
 } from "./privacy";
-export type { PrivacyAdminResponse, PrivacyRequestInput } from "./privacy";
+export type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview } from "./privacy";
 export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEventNameSchema, AnalyticsRouteIdSchema } from "./analytics";
 export type { AnalyticsEventInput } from "./analytics";
 export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrendReportSchema } from "./analytics-reports";
