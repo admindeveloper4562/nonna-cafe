@@ -126,6 +126,78 @@ describe("protected restaurant profile CMS", () => {
       .every(({ sql }) => sql.includes("author.is_synthetic") && sql.includes("= 0"))).toBe(true);
   });
 
+  it("publishes only owner-verified actual settings when the protected CMS is enabled", async () => {
+    const f = await fixture();
+    const now = new Date().toISOString();
+    const base = profile("Actual café");
+    const settings = {
+      ...base,
+      privacyContact: "private-owner@example.test",
+      privacyNoticeUrl: "https://private.example.test/privacy",
+      paymentPolicy: {
+        ...base.paymentPolicy,
+        acceptedMethods: ["bank_transfer" as const],
+        destination: { ...base.paymentPolicy.destination, bankName: "Example Bank", accountHolderName: "NONNA",
+          accountNumber: "1234567890", instructionsTh: "โอนเงินไปยังบัญชีร้าน", instructionsEn: "Transfer to restaurant account" },
+      },
+    };
+    f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'").run(JSON.stringify(settings));
+    f.sqlite.prepare(`INSERT INTO audit_events
+      VALUES ('actual-verification', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
+        'actual-settings-5', 'request-1', ?, '{}')`).run(now);
+
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { displayName: string | null; synthetic: boolean };
+    expect(body.displayName).toBe("Actual café");
+    expect(body.synthetic).toBe(false);
+    expect(JSON.stringify(body)).not.toContain("Synthetic café");
+    expect(JSON.stringify(body)).not.toContain("private-owner@example.test");
+    expect(JSON.stringify(body)).not.toContain("1234567890");
+    expect(f.queries.some(({ sql }) => sql.includes("FROM settings_revisions")
+      && sql.includes("COALESCE(author.is_synthetic, 1) = ?"))).toBe(true);
+  });
+
+  it("reveals only the approved destination after its own revision-bound owner verification", async () => {
+    const f = await fixture();
+    const now = new Date().toISOString();
+    const base = profile("Actual café");
+    f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'").run(JSON.stringify({
+      ...base,
+      paymentPolicy: { ...base.paymentPolicy, acceptedMethods: ["bank_transfer"], destination: {
+        ...base.paymentPolicy.destination, bankName: "Example Bank", accountHolderName: "NONNA",
+        accountNumber: "1234567890", instructionsTh: "โอนเงินไปยังบัญชีร้าน", instructionsEn: "Transfer to restaurant account",
+      } },
+    }));
+    f.sqlite.prepare(`INSERT INTO audit_events VALUES
+      ('actual-profile-verification', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
+        'actual-settings-5', 'request-1', ?, '{}'),
+      ('actual-destination-verification', 'owner-1', 'settings.restaurant_profile.payment_destination.verified', 'setting',
+        'actual-settings-5', 'request-2', ?, ?)`)
+      .run(now, now, JSON.stringify({ revision: 5, verification: "owner_attested_external_check", verifiedMethods: ["bank_transfer"] }));
+
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      synthetic: false,
+      payment: { acceptedMethods: ["bank_transfer"], bankName: "Example Bank", bankAccountNumber: "1234567890" },
+    });
+  });
+
+  it("does not expose unverified actual or synthetic profile data publicly", async () => {
+    const f = await fixture();
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(404);
+    expect(f.queries.some(({ sql }) => sql.includes("COALESCE(author.is_synthetic, 1) = ?"))).toBe(true);
+  });
+
+  it("keeps the public actual-settings route closed while protected CMS is disabled", async () => {
+    const f = await fixture({ cms: "false" });
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(404);
+    expect(f.queries).toHaveLength(0);
+  });
+
   it("reports protected readiness from actual settings rows without counting synthetic revisions", async () => {
     const f = await fixture();
     const response = await worker.request(`${f.host}/api/v1/admin/configuration/readiness`, { headers }, f.env);

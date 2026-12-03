@@ -68,28 +68,40 @@ export async function effectiveBillingPaymentMethods(db: D1Database, localDevelo
 }
 
 businessSettingsApi.get("/public/restaurant-settings", async (context) => {
-  if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const protectedActual = context.env.APP_ENV !== "development" && String(context.env.PROTECTED_CMS_ENABLED) === "true";
+  if ((!protectedActual && context.env.APP_ENV !== "development") || !context.env.DB) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  const synthetic = !protectedActual;
   const locale = context.req.query("locale") ?? "th";
   if (locale !== "th" && locale !== "en") return apiFailure(context, "INVALID_REQUEST", "Choose Thai or English.", 400);
-  const row = await context.env.DB.prepare(`SELECT id, revision, value_json AS valueJson FROM settings_revisions
-    WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
-    .first<{ id: string; revision: number; valueJson: string }>();
+  const row = await context.env.DB.prepare(`SELECT revision.id, revision.revision, revision.value_json AS valueJson,
+      COALESCE(author.is_synthetic, 1) AS synthetic
+    FROM settings_revisions revision LEFT JOIN users author ON author.id = revision.author_id
+    WHERE revision.setting_key = 'restaurant_profile' AND revision.state = 'published'
+      AND COALESCE(author.is_synthetic, 1) = ?
+    ORDER BY revision.revision DESC LIMIT 1`).bind(Number(synthetic))
+    .first<{ id: string; revision: number; valueJson: string; synthetic: number }>();
   if (!row) return apiFailure(context, "NOT_FOUND", "Restaurant details have not been published.", 404);
   const settings = parseSettings(row.valueJson);
   if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published restaurant details are unavailable.", 503);
   const ownerVerified = await context.env.DB.prepare(`SELECT 1 AS verified FROM audit_events event
-    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner' AND actor.is_synthetic = ?
     WHERE event.entity_type = 'setting' AND event.entity_id = ? AND event.action = 'settings.restaurant_profile.verified'
-    LIMIT 1`).bind(row.id).first<{ verified: number }>();
+    LIMIT 1`).bind(Number(synthetic), row.id).first<{ verified: number }>();
+  if (protectedActual && !ownerVerified) {
+    return apiFailure(context, "NOT_FOUND", "Restaurant details have not been published.", 404);
+  }
   const destinationCheck = await context.env.DB.prepare(`SELECT details_json AS detailsJson FROM audit_events event
-    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner' AND actor.is_synthetic = ?
     WHERE event.entity_type = 'setting' AND event.entity_id = ?
       AND event.action = 'settings.restaurant_profile.payment_destination.verified'
-    ORDER BY event.occurred_at DESC LIMIT 1`).bind(row.id).first<{ detailsJson: string }>();
+    ORDER BY event.occurred_at DESC LIMIT 1`).bind(Number(synthetic), row.id).first<{ detailsJson: string }>();
   const verifiedMethods = verifiedDestinationMethods(destinationCheck?.detailsJson ?? null, row.revision);
   const qrAvailable = !settings.paymentPolicy.officialQrMediaAssetId
     || (Boolean(context.env.MEDIA) && context.env.MEDIA_PUBLISHING_ENABLED === "true"
-      && await isApprovedPaymentQrAsset(context.env.DB, settings.paymentPolicy.officialQrMediaAssetId, true));
+      && await isApprovedPaymentQrAsset(context.env.DB, settings.paymentPolicy.officialQrMediaAssetId,
+        context.env.APP_ENV === "development" && synthetic));
   const transferReady = isPaymentPolicyConfigured(settings.paymentPolicy) && qrAvailable;
   const publicMethods = settings.paymentPolicy.acceptedMethods.filter((method) =>
     method === "cash" || (transferReady && verifiedMethods.includes(method)));
@@ -124,7 +136,7 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
     icePolicy: settings.icePolicy,
     takeawayPackagingPolicy: settings.takeawayPackagingPolicy,
     ...(payment ? { payment } : {}),
-    synthetic: true,
+    synthetic: row.synthetic === 1,
   }));
 });
 
