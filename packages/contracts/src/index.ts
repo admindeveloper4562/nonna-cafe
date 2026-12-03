@@ -64,6 +64,9 @@ export {
 } from "./payment-evidence";
 export type { PaymentEvidence, PaymentEvidenceDispositionInput, PaymentEvidenceHoldInput, PaymentEvidenceHoldReleaseInput, PaymentEvidenceReviewInput } from "./payment-evidence";
 export {
+  ProtectedActualServiceDayBlockersSchema,
+  ProtectedActualServiceDayCurrentSchema,
+  ProtectedActualServiceDayMutationSchema,
   ServiceDayCloseBlockersSchema,
   ServiceDayCloseInputSchema,
   ServiceDayCurrentSchema,
@@ -83,7 +86,7 @@ export {
   ServiceDaySchema,
   ServiceDayStatusSchema,
 } from "./service-days";
-export type { ServiceDay, ServiceDayCloseBlockers, ServiceDayPaperPaymentInput, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
+export type { ProtectedActualServiceDayBlockers, ServiceDay, ServiceDayCloseBlockers, ServiceDayPaperPaymentInput, ServiceDayReconciliationInput, ServiceDayRecovery, ServiceDayRecoveryInput } from "./service-days";
 export {
   GuestServiceRequestInputSchema,
   GuestServiceRequestReceiptSchema,
