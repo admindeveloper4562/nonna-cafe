@@ -65,9 +65,16 @@ export const ReservationStaffRecordSchema = ReservationStaffSummarySchema.extend
 
 export const ProtectedReservationStaffSummarySchema = ReservationStaffSummarySchema.extend({ synthetic: z.literal(false) });
 export const ProtectedReservationStaffRecordSchema = ReservationStaffRecordSchema.extend({ synthetic: z.literal(false) });
+export const ProtectedReservationZoneOptionSchema = z.object({
+  id: z.string().min(1),
+  nameTh: z.string().min(1).max(100),
+  nameEn: z.string().min(1).max(100),
+  synthetic: z.literal(false),
+});
 export const ProtectedReservationStaffListSchema = z.object({
   synthetic: z.literal(false),
   businessDate: localDate,
+  zones: z.array(ProtectedReservationZoneOptionSchema).max(100),
   items: z.array(ProtectedReservationStaffSummarySchema),
 });
 
@@ -260,6 +267,7 @@ export type ReservationStatus = z.infer<typeof ReservationStatusSchema>;
 export type ReservationStaffSummary = z.infer<typeof ReservationStaffSummarySchema>;
 export type ReservationStaffRecord = z.infer<typeof ReservationStaffRecordSchema>;
 export type ReservationArrivalOptions = z.infer<typeof ReservationArrivalOptionsSchema>;
+export type ProtectedReservationZoneOption = z.infer<typeof ProtectedReservationZoneOptionSchema>;
 export type ReservationPolicy = z.infer<typeof ReservationPolicySchema>;
 export type ReservationPublicConfiguration = z.infer<typeof ReservationPublicConfigurationSchema>;
 export type ReservationZone = z.infer<typeof ReservationZoneSchema>;

@@ -34,6 +34,9 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
     async all<T>() {
       queries.push({ sql: this.sql, values: this.values });
       if (this.sql.includes("FROM role_permissions")) return { results: (options.capabilities ?? ["*"]).map((capability) => ({ capability })) as T[] };
+      if (this.sql.includes("FROM zones") && this.sql.includes("WHERE is_synthetic = 0")) {
+        return { results: [{ id: "actual-zone", nameTh: "ห้องอาหาร", nameEn: "Dining" }] as T[] };
+      }
       if (this.sql.includes("FROM reservation_requests request")) return { results: [reservation] as T[] };
       if (this.sql.includes("FROM dining_tables table_row JOIN zones")) return { results: [table] as T[] };
       return { results: [] as T[] };
@@ -81,8 +84,11 @@ describe("protected actual reservation arrival", () => {
     const fixture = await setup({ capabilities: ["reservations:read", "reservations:write"] });
     const list = await worker.request(`${host}/api/v1/staff/protected/reservations?date=2026-12-03`, { headers: headers() }, fixture.env);
     expect(list.status).toBe(200);
-    expect(await list.json()).toMatchObject({ synthetic: false, items: [{ synthetic: false, id: reservationId }] });
+    expect(await list.json()).toMatchObject({ synthetic: false,
+      zones: [{ id: "actual-zone", nameTh: "ห้องอาหาร", synthetic: false }],
+      items: [{ synthetic: false, id: reservationId }] });
     expect(fixture.queries.some(({ sql }) => sql.includes("request.is_synthetic = 0") && sql.includes("source_zone.is_synthetic = 0"))).toBe(true);
+    expect(fixture.queries.some(({ sql }) => sql.includes("FROM zones") && sql.includes("WHERE is_synthetic = 0 ORDER BY prefix"))).toBe(true);
 
     const detail = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}`, { headers: headers() }, fixture.env);
     expect(detail.status).toBe(200);

@@ -47,26 +47,31 @@ reservationApi.get("/staff/protected/reservations", async (context) => {
   const status = context.req.query("status") ?? null;
   if (status && !["confirmed", "arrived"].includes(status)) return apiFailure(context, "INVALID_REQUEST", "The requested status is invalid.", 400);
   const zoneId = context.req.query("zoneId") ?? null;
-  const result = await context.env.DB!.prepare(`SELECT request.id, request.public_reference AS reference, request.locale,
-      request.business_date AS businessDate, request.requested_time_local AS requestedTimeLocal,
-      request.party_size AS partySize, request.status, request.updated_at AS updatedAt,
-      request.revision, allocation.zone_id AS zoneId, zone.name_th AS zoneNameTh,
-      zone.name_en AS zoneNameEn, request.created_at AS createdAt
-    FROM reservation_requests request
-    LEFT JOIN reservation_allocations allocation ON allocation.id = (
-      SELECT latest.id FROM reservation_allocations latest
-      JOIN zones latest_zone ON latest_zone.id = latest.zone_id AND latest_zone.is_synthetic = 0
-      WHERE latest.reservation_id = request.id ORDER BY latest.allocated_at DESC, latest.id DESC LIMIT 1)
-    LEFT JOIN zones zone ON zone.id = allocation.zone_id AND zone.is_synthetic = 0
-    WHERE request.is_synthetic = 0 AND request.status IN ('confirmed', 'arrived') AND request.business_date = ?
-      AND EXISTS (SELECT 1 FROM reservation_allocations source_allocation JOIN zones source_zone
-        ON source_zone.id = source_allocation.zone_id AND source_zone.is_synthetic = 0
-        WHERE source_allocation.reservation_id = request.id)
-      AND (? IS NULL OR request.status = ?) AND (? IS NULL OR allocation.zone_id = ?)
-    ORDER BY CASE request.status WHEN 'confirmed' THEN 0 ELSE 1 END,
-      request.requested_time_local, request.created_at LIMIT 200`)
-    .bind(businessDate, status, status, zoneId, zoneId).all<Record<string, unknown>>();
+  const [result, zones] = await Promise.all([
+    context.env.DB!.prepare(`SELECT request.id, request.public_reference AS reference, request.locale,
+        request.business_date AS businessDate, request.requested_time_local AS requestedTimeLocal,
+        request.party_size AS partySize, request.status, request.updated_at AS updatedAt,
+        request.revision, allocation.zone_id AS zoneId, zone.name_th AS zoneNameTh,
+        zone.name_en AS zoneNameEn, request.created_at AS createdAt
+      FROM reservation_requests request
+      LEFT JOIN reservation_allocations allocation ON allocation.id = (
+        SELECT latest.id FROM reservation_allocations latest
+        JOIN zones latest_zone ON latest_zone.id = latest.zone_id AND latest_zone.is_synthetic = 0
+        WHERE latest.reservation_id = request.id ORDER BY latest.allocated_at DESC, latest.id DESC LIMIT 1)
+      LEFT JOIN zones zone ON zone.id = allocation.zone_id AND zone.is_synthetic = 0
+      WHERE request.is_synthetic = 0 AND request.status IN ('confirmed', 'arrived') AND request.business_date = ?
+        AND EXISTS (SELECT 1 FROM reservation_allocations source_allocation JOIN zones source_zone
+          ON source_zone.id = source_allocation.zone_id AND source_zone.is_synthetic = 0
+          WHERE source_allocation.reservation_id = request.id)
+        AND (? IS NULL OR request.status = ?) AND (? IS NULL OR allocation.zone_id = ?)
+      ORDER BY CASE request.status WHEN 'confirmed' THEN 0 ELSE 1 END,
+        request.requested_time_local, request.created_at LIMIT 200`)
+      .bind(businessDate, status, status, zoneId, zoneId).all<Record<string, unknown>>(),
+    context.env.DB!.prepare(`SELECT id, name_th AS nameTh, name_en AS nameEn FROM zones
+      WHERE is_synthetic = 0 ORDER BY prefix LIMIT 100`).all<{ id: string; nameTh: string; nameEn: string }>(),
+  ]);
   const parsed = ProtectedReservationStaffListSchema.safeParse({ synthetic: false, businessDate,
+    zones: zones.results.map((zone) => ({ ...zone, synthetic: false })),
     items: result.results.map((row) => ({ ...row, synthetic: false, zoneId: row.zoneId ?? null,
       zoneNameTh: row.zoneNameTh ?? null, zoneNameEn: row.zoneNameEn ?? null })) });
   if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected reservation list is unavailable.", 503);

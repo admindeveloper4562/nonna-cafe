@@ -297,6 +297,7 @@ export {
   ProtectedReservationStaffListSchema,
   ProtectedReservationStaffSummarySchema,
   ProtectedReservationStaffRecordSchema,
+  ProtectedReservationZoneOptionSchema,
   ProtectedReservationArrivalOptionsSchema,
   ProtectedReservationArrivalInputSchema,
   ProtectedReservationArrivalResultSchema,
@@ -318,7 +319,7 @@ export {
   ReservationPolicyEditInputSchema,
   ReservationSettingsWorkflowInputSchema,
 } from "./reservations";
-export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ReservationPolicy, ReservationPublicConfiguration, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
+export type { ReservationRequestInput, ReservationReceipt, ReservationStatus, ReservationStaffSummary, ReservationStaffRecord, ReservationArrivalOptions, ProtectedReservationZoneOption, ReservationPolicy, ReservationPublicConfiguration, ReservationZone, ReservationServiceWindow, ReservationBlackout } from "./reservations";
 export {
   AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,

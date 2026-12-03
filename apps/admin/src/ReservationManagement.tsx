@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import type { AdminSession, ReservationArrivalOptions, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
+import type { AdminSession, ProtectedReservationZoneOption, ReservationArrivalOptions, ReservationStaffRecord, ReservationStaffSummary } from "../../../packages/contracts/src";
 import {
   draftReservationPolicy,
   getReservationConfiguration,
@@ -55,22 +55,26 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
   const [notice, setNotice] = useState("");
   const canWrite = session.capabilities.includes("reservations:write") || session.capabilities.includes("*");
   const canConfigure = session.user.role === "owner" || session.user.role === "manager";
+  const listStatus = scope === "protected_actual" ? (view === "history" ? "arrived" : statusFilter)
+    : view === "pending" ? "pending" : view === "history" ? "" : statusFilter;
+  const [actualZones, setActualZones] = useState<ProtectedReservationZoneOption[]>([]);
 
   const reload = useCallback(async () => {
     try {
       const loaded = scope
-        ? { scope, result: await getStaffReservationsInScope(scope, date, statusFilter || undefined, zoneFilter || undefined) }
-        : await getStaffReservationsForCurrentSession(date, statusFilter || undefined, zoneFilter || undefined);
+        ? { scope, result: await getStaffReservationsInScope(scope, date, listStatus || undefined, zoneFilter || undefined) }
+        : await getStaffReservationsForCurrentSession(date, listStatus || undefined, zoneFilter || undefined);
       setScope(loaded.scope);
       if (loaded.scope === "protected_actual" && scope !== loaded.scope) { setView("calendar"); setStatusFilter(""); }
       setItems(loaded.result.items);
+      setActualZones("zones" in loaded.result ? loaded.result.zones as ProtectedReservationZoneOption[] : []);
       setError("");
     } catch {
       setError("โหลดรายการสำรองที่นั่งไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง");
     } finally {
       setLoading(false);
     }
-  }, [date, statusFilter, zoneFilter, scope]);
+  }, [date, listStatus, zoneFilter, scope]);
 
   const reloadConfig = useCallback(async () => {
     try { setConfiguration(await getReservationConfiguration()); }
@@ -80,21 +84,22 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
   useEffect(() => {
     let active = true;
     const pending = scope
-      ? getStaffReservationsInScope(scope, date, statusFilter || undefined, zoneFilter || undefined)
+      ? getStaffReservationsInScope(scope, date, listStatus || undefined, zoneFilter || undefined)
         .then((result) => ({ scope, result }))
-      : getStaffReservationsForCurrentSession(date, statusFilter || undefined, zoneFilter || undefined);
+      : getStaffReservationsForCurrentSession(date, listStatus || undefined, zoneFilter || undefined);
     void pending.then((loaded) => {
       if (!active) return;
       setScope(loaded.scope);
       if (loaded.scope === "protected_actual" && scope !== loaded.scope) { setView("calendar"); setStatusFilter(""); }
       setItems(loaded.result.items);
+      setActualZones("zones" in loaded.result ? loaded.result.zones as ProtectedReservationZoneOption[] : []);
       setError("");
       setLoading(false);
     }).catch(() => {
       if (active) { setError("โหลดรายการสำรองที่นั่งไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); setLoading(false); }
     });
     return () => { active = false; };
-  }, [date, statusFilter, zoneFilter, scope]);
+  }, [date, listStatus, zoneFilter, scope]);
   useEffect(() => {
     if (scope !== "synthetic") return;
     let active = true;
@@ -297,8 +302,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
     { id: "notifications", label: "การแจ้งเตือน" },
     ...(canConfigure ? [{ id: "private-events" as const, label: "งานเลี้ยงส่วนตัว" }] : []),
   ];
-  const listStatus = scope === "protected_actual" ? (view === "history" ? "arrived" : statusFilter)
-    : view === "pending" ? "pending" : view === "history" ? "" : statusFilter;
+  const reservationZones = scope === "protected_actual" ? actualZones : configuration?.zones ?? [];
 
   return (
     <section className="admin-view admin-reservations">
@@ -327,7 +331,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
           <label>สถานะ<select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setLoading(true); }}>
             <option value="">ทุกสถานะ</option>{scope === "protected_actual" ? <><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option></> : <><option value="pending">รอตรวจสอบ</option><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option><option value="cancelled">ยกเลิก</option><option value="declined">ปฏิเสธ</option><option value="no_show">ไม่มาตามนัด</option><option value="expired">หมดอายุ</option></>}
           </select></label>
-          <label>โซน<select value={zoneFilter} onChange={(event) => { setZoneFilter(event.target.value); setLoading(true); }}><option value="">ทุกโซน</option>{configuration?.zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.nameTh}</option>)}</select></label>
+          <label>โซน<select value={zoneFilter} onChange={(event) => { setZoneFilter(event.target.value); setLoading(true); }}><option value="">ทุกโซน</option>{reservationZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.nameTh}</option>)}</select></label>
           <label>ค้นหารหัส / เวลา / จำนวน<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
           <span className="admin-synthetic-tag">{scope === "protected_actual" ? "ข้อมูลจริงที่ได้รับการป้องกัน" : "ข้อมูลสังเคราะห์"} · {date}</span>
         </div>

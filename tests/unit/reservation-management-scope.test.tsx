@@ -25,7 +25,9 @@ const owner = {
   csrfToken: "owner-csrf-token", capabilities: ["*"],
 } as unknown as AdminSession;
 const reservationId = "00000000-0000-4000-8000-000000000501";
-const actualList = { synthetic: false, businessDate: "2026-12-03", items: [{
+const actualList = { synthetic: false, businessDate: "2026-12-03", zones: [
+  { id: "actual-zone", nameTh: "ห้องอาหาร", nameEn: "Dining", synthetic: false as const },
+], items: [{
   id: reservationId, reference: "NNA-20261203-0001", locale: "en", businessDate: "2026-12-03",
   requestedTimeLocal: "19:00", partySize: 2, status: "confirmed", updatedAt: "2026-12-03T12:00:00.000Z",
   revision: 2, zoneId: "actual-zone", zoneNameTh: "ห้องอาหาร", zoneNameEn: "Dining", createdAt: "2026-12-03T12:00:00.000Z", synthetic: false,
@@ -45,6 +47,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("reservation management execution scope", () => {
+  it("loads authorized actual zones and requests arrived history from the server", async () => {
+    render(<ReservationManagement session={owner} />);
+
+    expect(await screen.findByRole("option", { name: "ห้องอาหาร" })).toBeTruthy();
+    expect(api.getReservationConfiguration).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "มาถึงแล้ว" }));
+
+    await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenLastCalledWith(
+      "protected_actual", "2026-12-03", "arrived", undefined,
+    ));
+  });
+
   it("uses the protected actual arrival workflow without loading synthetic configuration or actions", async () => {
     render(<ReservationManagement session={owner} />);
 
