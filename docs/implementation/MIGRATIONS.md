@@ -98,7 +98,7 @@ npm run db:fixtures:local applies synthetic fixtures 0001–0010 after migration
 | 0079 | `0079_protected_auth_identity_resolution.sql` | Integrated through PR #56 exact-qualified head `0712cfdba3c8472e8be90a34b617dbca429e8db1`; guarded staging run `47016365454` applied it. Synthetic identity provenance remains explicit and immutable. |
 | 0080 | `0080_protected_auth_email_verification.sql` | Integrated through PR #56 and applied by guarded staging run `47016365454`; preserves provenance-matched verification state and synthetic isolation. |
 | 0081 | `0081_protected_owner_bootstrap.sql` | Integrated through PR #56 and applied by guarded staging run `47016365454`; verified, single-use proof is required before protected password creation. Feature flags remain false and no owner identity was provisioned. |
-| 0082 | `0082_employee_roster_provenance.sql` | Candidate on `feature/v022-protected-employee-roster` (source commit `0fe4e94688054fb326bf58ee50a54f67c00451a2`). Marks employee records synthetic by default and guards matching identity provenance. Local migration replay passed; not integrated or staged. |
+| 0082 | `0082_employee_roster_provenance.sql` | Candidate in draft PR #57 on `feature/v022-protected-employee-roster` (source commit `0fe4e94688054fb326bf58ee50a54f67c00451a2`). Marks employee records synthetic by default and guards matching identity provenance. Local migration replay passed; not integrated or staged. |
 
 ## Safety
 

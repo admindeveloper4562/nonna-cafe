@@ -1,6 +1,6 @@
 # Changelog
 
-Document version: 0.2.83 candidate
+Document version: 0.2.84 candidate
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
 
@@ -8,7 +8,7 @@ Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unrel
 
 - PR #56 exact head `0712cfdba3c8472e8be90a34b617dbca429e8db1`, tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`, is integrated on `develop` at `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf`. Exact engineering `47015021157` and frozen-spec `47015021148` passed (244 unit + 88 browser tests). Guarded staging run `47016365454` applied 0079–0081 and retained the health-only 200/404 boundary.
 - Authenticated session lookup is protected by explicit opt-in; legacy business APIs default to local-only sessions. Owner bootstrap, verified-email sign-in/recovery and protected employee PIN session remain disabled by default. No actual account or live message was created.
-- The separate employee roster slice is on `feature/v022-protected-employee-roster` with candidate migration 0082. Focused local checks pass; exact remote checks and staging remain pending.
+- Draft PR #57 publishes the separate employee roster slice on `feature/v022-protected-employee-roster` with candidate migration 0082. Focused local checks pass; engineering run `47020751547` stopped at the draft guard and skipped application jobs. Frozen-spec run `47020751571` passed on the earlier head. Ready-head qualification and staging remain pending.
 
 ### PR #56 protected owner bootstrap and recovery update — historical pre-integration evidence — 2026-12-03
 

@@ -1,5 +1,5 @@
 {
-  "registryVersion": "0.2.83",
+  "registryVersion": "0.2.84",
   "applicationVersion": "0.1.0",
   "targetMilestone": "0.19.0",
   "specificationBaseline": "0.1.0",
@@ -3215,7 +3215,7 @@
       ]
     }
   ],
-  "candidateStatus": "Canonical develop 73b828c108fc9275fe5fb4972a730f3a8c2bcfcf (tree ead84f433e08112ff9d00906dc8d40e1111a2fa0). PR #56 exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 is integrated with identical tree; engineering 47015021157 and frozen-spec 47015021148 passed (244 unit + 88 browser). Guarded staging run 47016365454 applied 0079–0081 and retained health-only behavior. Feature branch feature/v022-protected-employee-roster at source 0fe4e94688054fb326bf58ee50a54f67c00451a2 adds a separately gated actual-provenance employee roster and candidate migration 0082. Focused local checks pass; exact remote qualification is pending; flags false; no 0082 staging or production action.",
+  "candidateStatus": "Canonical develop 73b828c108fc9275fe5fb4972a730f3a8c2bcfcf (tree ead84f433e08112ff9d00906dc8d40e1111a2fa0). PR #56 exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 is integrated with identical tree; engineering 47015021157 and frozen-spec 47015021148 passed (244 unit + 88 browser). Guarded staging run 47016365454 applied 0079–0081 and retained health-only behavior. Draft PR #57 on feature/v022-protected-employee-roster contains gated actual-provenance employee roster work from implementation commit 0fe4e94688054fb326bf58ee50a54f67c00451a2 and candidate migration 0082. Draft engineering check 47020751547 ran only the draft guard; application jobs were skipped and aggregate qualification failed by design. Frozen-spec run 47020751571 passed on that earlier draft head. The PR must be made ready and exact-head qualification rerun. Protected flags remain false; no 0082 staging or production action.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3401,12 +3401,14 @@
     "remoteBase": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
     "pullRequest": 56,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop is qualified through PR #56. The active protected employee-roster implementation is on feature/v022-protected-employee-roster; its exact remote qualification is pending.",
+    "workingTreeNote": "Canonical develop is qualified through PR #56. Draft PR #57 contains the protected employee-roster candidate; its prior draft engineering run did not execute application jobs. Exact ready-PR qualification is pending.",
     "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
     "integratedDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
     "sourceTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
     "pullRequestTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
-    "openPullRequests": []
+    "openPullRequests": [
+      57
+    ]
   },
   "blockers": [
     {
@@ -4097,19 +4099,21 @@
     },
     "releaseStatus": "0.9.0 not qualified; owner/legal policy, independent staging security and actual Codex Cloud remain open; application 0.1.0 unreleased"
   },
-  "version": "0.2.83",
+  "version": "0.2.84",
   "effectiveSpecificationVersion": "0.2.0",
   "synchronization": {
     "date": "2026-12-03",
     "baseDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
     "sourceFeatureBranch": "feature/v022-protected-employee-roster",
     "sourceImplementationCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
-    "pullRequest": null,
-    "openSourcePullRequests": [],
+    "pullRequest": 57,
+    "openSourcePullRequests": [
+      57
+    ],
     "mergePolicy": "Preserve history; use protected PR merge and exact-head checks. Keep the staging Preview health-only, protected flags false and production untouched.",
     "activeImplementationEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "latestQualification": "PR #56 exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 passed engineering 47015021157 and frozen-spec 47015021148; 244 unit + 88 browser tests. Guarded staging run 47016365454 applied migrations 0079–0081 and passed health-only smoke. Current roster candidate is unqualified remotely.",
+    "latestQualification": "PR #56 exact engineering 47015021157 and frozen-spec 47015021148 passed; guarded staging 47016365454 applied 0079–0081 with health-only routing. PR #57 is currently draft; its draft guard run 47020751547 skipped application jobs, while frozen-spec 47020751571 passed on the prior draft head. Exact ready-head qualification remains pending.",
     "production": "untouched"
   },
   "phase8Evidence": {
@@ -4163,7 +4167,7 @@
     "notStarted": 0
   },
   "activeTaskClaims": [],
-  "nextDevelopmentTask": "Open and qualify the protected employee-roster PR from feature/v022-protected-employee-roster. Review exact head/base and checks; keep staging health-only and both protected flags false. Then continue the next dependency-ready v0.20/v0.21 CMS or restaurant-operations gap.",
+  "nextDevelopmentTask": "Complete final PR #57 review, mark it ready, verify exact-head engineering and frozen-spec checks, and merge only through repository protections. Keep flags false and staging health-only; stage migration 0082 only through the guarded workflow after merge. Then continue the next dependency-ready v0.20/v0.21 gap.",
   "operatingAuthority": {
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "activeImplementationAuthority": "The current owner-managed NONNA-Development Codex Cloud task",
@@ -4181,23 +4185,23 @@
     "canonicalBranch": "develop",
     "canonicalSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
     "activeBranch": "feature/v022-protected-employee-roster",
-    "activePullRequest": null,
-    "activePullRequestState": "Published feature branch; protected employee-roster source commit 0fe4e94688054fb326bf58ee50a54f67c00451a2, focused local checks pass; exact remote qualification pending.",
+    "activePullRequest": 57,
+    "activePullRequestState": "Draft PR #57 on feature/v022-protected-employee-roster. Draft guard engineering run 47020751547 skipped application jobs; frozen-spec run 47020751571 passed on the prior head. Ready exact-head qualification pending.",
     "sourcePullRequestMerge": null,
-    "exactHeadEngineeringRun": null,
-    "exactHeadEngineeringResult": "Pending on current branch.",
-    "exactHeadFrozenSpecRun": null,
-    "exactHeadFrozenSpecResult": "Pending on current branch.",
+    "exactHeadEngineeringRun": 47020751547,
+    "exactHeadEngineeringResult": "Not qualified: draft guard only; application jobs skipped.",
+    "exactHeadFrozenSpecRun": 47020751571,
+    "exactHeadFrozenSpecResult": "Passed on the prior draft head; exact ready-head run pending.",
     "integratedQualificationRun": 47015021157,
     "postMergeStagingRun": 47016365454,
-    "taskRegistryVersion": "0.2.83",
+    "taskRegistryVersion": "0.2.84",
     "taskCounts": {
       "total": 101,
       "complete": 92,
       "inProgress": 9,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Open and qualify the protected employee-roster PR from feature/v022-protected-employee-roster. Review exact head/base and checks; keep staging health-only and both protected flags false. Then continue the next dependency-ready v0.20/v0.21 CMS or restaurant-operations gap.",
+    "nextDevelopmentTask": "Complete final PR #57 review, mark it ready, verify exact-head engineering and frozen-spec checks, and merge only through repository protections. Keep flags false and staging health-only; stage migration 0082 only through the guarded workflow after merge. Then continue the next dependency-ready v0.20/v0.21 gap.",
     "sourceApplicationCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
     "branchHeadNote": "Fetch the current live feature branch and run state before proceeding. Candidate docs/tests are separate from the implementation commit; do not treat local checks as exact remote qualification."
   },
@@ -4223,26 +4227,29 @@
     "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pullRequest": null,
+    "pullRequest": 57,
     "branch": "feature/v022-protected-employee-roster",
     "baseSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
-    "status": "Unqualified feature-branch candidate; provenance-separated employee roster is gated by PROTECTED_AUTH_ENABLED and PROTECTED_EMPLOYEE_ROSTER_ENABLED, both false by default. Candidate migration 0082 only; no production exposure.",
+    "status": "Draft PR #57; exact ready-head qualification pending. Provenance-separated employee roster is gated by PROTECTED_AUTH_ENABLED and PROTECTED_EMPLOYEE_ROSTER_ENABLED, both false by default. Candidate migration 0082 only; no production exposure.",
     "sourceCommits": [
       "0fe4e94688054fb326bf58ee50a54f67c00451a2"
     ],
     "focusedLocal": "tests/unit/employee-roster-api.test.ts 6/6; tests/e2e/employees.spec.ts protected-roster mode 1/1; targeted ESLint, npm run typecheck, npm run build and SQLite replay 0001–0082 with quick_check ok and no foreign-key violations. One first UI attempt timed out without tablet viewport; corrected 820x1180 test passed.",
-    "exactHeadEngineeringRun": null,
-    "engineering": "Pending exact remote qualification.",
-    "exactHeadFrozenSpecRun": null,
-    "frozenSpec": "Pending exact remote qualification.",
+    "exactHeadEngineeringRun": 47020751547,
+    "engineering": "Draft guard only: static/unit and all browser jobs skipped; aggregate quality failed because the PR was draft. This is not application test evidence. Re-run on the ready exact head.",
+    "exactHeadFrozenSpecRun": 47020751571,
+    "frozenSpec": "Passed on the earlier draft head; rerun exact candidate verification after marking PR ready.",
     "migration": "0082 candidate-only; local replay passed.",
     "staging": "No deployment or migration for this candidate; health-only Preview remains at develop through 0081.",
     "production": "untouched",
     "remaining": "Exact PR qualification and review; integration; protected employee account provisioning and actual identity acceptance remain separate future work. Keep flags false and current Preview health-only.",
     "applicationSourceCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
     "applicationTree": null,
-    "branchNote": "The implementation commit identifies the code slice; current branch head also contains test and handover updates. Fetch the live branch before any merge.",
-    "ciRuns": {}
+    "branchNote": "The recorded implementation commit identifies the code slice; PR #57 currently includes subsequent tests/docs. Fetch its exact live head before qualification or merge.",
+    "ciRuns": {
+      "draftEngineering": 47020751547,
+      "draftFrozenSpec": 47020751571
+    }
   },
   "parallelCandidateEvidence": null,
   "ownerDecisionAddendum": "docs/implementation/decisions/DEC-007-v0.19-owner-confirmation.md",

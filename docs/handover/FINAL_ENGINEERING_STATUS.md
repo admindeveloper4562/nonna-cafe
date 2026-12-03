@@ -7,8 +7,8 @@ Updated: 2026-12-03. This is a current engineering checkpoint, not a release cer
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
 - Canonical branch: `develop`, SHA `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf`, tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`.
 - PR #56 exact qualified head `0712cfdba3c8472e8be90a34b617dbca429e8db1` has the same tree as its integration. Engineering run `47015021157` and frozen-spec run `47015021148` passed.
-- PRs #46–#48 source commits are present in PR #49’s integrated history; GitHub marks those source PRs closed/merged by ancestry. PR #49 is the single qualification/integration boundary for that work. PR #56 is integrated. The current employee-roster source is on `feature/v022-protected-employee-roster`, implementation commit `0fe4e94688054fb326bf58ee50a54f67c00451a2`; it is not yet exact-qualified or integrated.
-- Registry candidate 0.2.83: 101 tasks, 92 complete, 9 in progress, none not started. The 251 gap entries across 17 categories remain subject to row-level evidence reconciliation.
+- PRs #46–#48 source commits are present in PR #49’s integrated history; GitHub marks those source PRs closed/merged by ancestry. PR #49 is the single qualification/integration boundary for that work. PR #56 is integrated. Draft PR #57 contains the current employee-roster source from `feature/v022-protected-employee-roster`, implementation commit `0fe4e94688054fb326bf58ee50a54f67c00451a2`; engineering run 47020751547 stopped at the draft guard with all application jobs skipped; frozen-spec run 47020751571 passed on its prior head. Exact ready-head qualification and integration are pending.
+- Registry candidate 0.2.84: 101 tasks, 92 complete, 9 in progress, none not started. The 251 gap entries across 17 categories remain subject to row-level evidence reconciliation.
 - Application version 0.1.0 is unreleased. Frozen specs 0.1.0 and 0.2.0 are unchanged. Engineering milestone 0.19.0 is **not qualified**; later v0.20–v0.22 work continues.
 
 ## Qualification evidence
@@ -42,6 +42,6 @@ Pending external acceptance includes protected owner activation, actual employee
 
 ## Next task and Cloud continuation
 
-**Next exact task:** open or update the protected employee-roster PR from `feature/v022-protected-employee-roster`; verify base/head/review, run exact engineering and frozen-spec checks, then merge only through repository protections. Keep both protected flags false and staging health-only. Continue with the next dependency-ready CMS/operations acceptance gap after this slice.
+**Next exact task:** commit the PR #57 registry synchronization, refresh the exact live head, mark it ready after review, run full engineering and frozen-spec checks, then merge only through repository protections. Keep both protected flags false and staging health-only. Continue with the next dependency-ready CMS/operations acceptance gap after this slice.
 
 From Codex Cloud, fetch `develop`, read `CURRENT_CHECKPOINT.md`, `CODEX_CLOUD.md`, this dossier and `AGENTS.md`; use a new feature branch, preserve history, and fetch live PR/check state. The active Cloud environment is connected with restricted enforced network policy and managed GitHub/Cloudflare credentials available by name; never print or copy their values. The owner does not need a local PC or local credentials for further repository engineering.

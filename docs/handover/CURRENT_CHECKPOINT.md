@@ -18,13 +18,13 @@ Updated: 2026-12-03
 
 ## Active implementation
 
-- Branch: `feature/v022-protected-employee-roster`.
+- Draft PR #57: https://github.com/admindeveloper4562/nonna-cafe/pull/57; branch `feature/v022-protected-employee-roster`. Prior head `61a142a7104af40d1e086d0abd7108567f59e6e7`; refresh exact head after registry sync.
 - Source commit: `0fe4e94688054fb326bf58ee50a54f67c00451a2`; migration 0082 is candidate-only. The branch adds a separate staging-only, provenance-filtered employee roster path with its flag disabled by default; it does not provision accounts or enable PIN/photo/history workflows for actual records.
-- Focused local checks: API unit 6/6; UI Playwright 1/1; targeted ESLint, TypeScript, production build, and fresh SQLite replay of migrations 0001–0082 passed. Exact remote qualification is pending; no 0082 staging application occurred.
-- Registered task registry 0.2.83 candidate: 101 tasks, 92 complete, 9 in progress. Gap-register closure is row-by-row; no aggregate closure is claimed.
+- Focused local checks: API unit 6/6; UI Playwright 1/1; targeted ESLint, TypeScript, production build, and fresh SQLite replay of migrations 0001–0082 passed. Engineering run 47020751547 stopped at the draft guard and skipped application jobs; frozen-spec run 47020751571 passed on the prior head. Exact ready-head checks remain pending; no 0082 staging application occurred.
+- Registered task registry 0.2.84 candidate: 101 tasks, 92 complete, 9 in progress. Gap-register closure is row-by-row; no aggregate closure is claimed.
 
 ## Gates and next task
 
 Actual restaurant, employee, bank and tax values remain unset. Physical device, provider delivery, legal/privacy activation, independent security, provider-native recovery, CLOUD-001 publisher confirmation, and exact production approval remain open. Authenticator-app MFA is owner-deferred; email verification is not MFA. Keep THB 0 additional expenditure, no live messages without authorization, and no production deployment.
 
-**Next task:** create/refresh the protected employee-roster PR from this branch, run exact engineering and frozen-spec qualification, review the resulting checks, and merge only through repository protections. Keep both protected flags false and staging health-only. Then continue the next dependency-ready v0.20/v0.21 CMS or operational gap and preserve the remaining external gates.
+**Next task:** refresh PR #57 from the live branch, mark it ready only after the implementation/review checkpoint is complete, run exact engineering and frozen-spec qualification, then merge only through repository protections. Keep both protected flags false and staging health-only. Then continue the next dependency-ready v0.20/v0.21 CMS or operational gap and preserve the remaining external gates.

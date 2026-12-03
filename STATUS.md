@@ -1,6 +1,6 @@
 # Project status
 
-Document version: 0.2.83 candidate
+Document version: 0.2.84 candidate
 Updated: 2026-12-03
 
 Application version: 0.1.0 (unreleased)
@@ -13,7 +13,7 @@ Engineering milestone 0.19.0: **not qualified**; protected remote administration
 - Canonical `develop`: `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf`; tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`.
 - PR #56 is merged. Its exact qualified head is `0712cfdba3c8472e8be90a34b617dbca429e8db1`, with the same tree as the develop merge. Engineering run `47015021157` and frozen-spec run `47015021148` passed.
 - PRs #46–#48 are closed/merged in GitHub because their source commits are in PR #49’s integrated history; PR #49 remains their single qualification/integration boundary. PR #50 fixed service-day test synchronization. PRs #53–#56 integrate later qualified application and authentication work.
-- The current work branch is `feature/v022-protected-employee-roster`, source commit `0fe4e94688054fb326bf58ee50a54f67c00451a2`. Its exact remote qualification is pending; migration 0082 is candidate-only.
+- Open draft PR #57 tracks `feature/v022-protected-employee-roster`; the exact recorded head `61a142a7104af40d1e086d0abd7108567f59e6e7` was draft-guarded (engineering run `47020751547`; application jobs skipped) while frozen-spec run `47020751571` passed. Registry synchronization is now being committed; re-fetch the exact head before marking ready. Source implementation commit is `0fe4e94688054fb326bf58ee50a54f67c00451a2`. Migration 0082 is candidate-only.
 
 ## Verification and staging
 
@@ -24,7 +24,7 @@ Engineering milestone 0.19.0: **not qualified**; protected remote administration
 
 ## Remaining work and gates
 
-Registry 0.2.83 tracks 101 tasks: 92 complete and 9 in progress. The 251-entry, 17-category NONNA-DELTA-001 gap register is being reconciled row by row; aggregate test results do not close its entries. Integrated and staging migration inventory is 0001–0081; 0082 is unqualified and not staged.
+Registry 0.2.84 tracks 101 tasks: 92 complete and 9 in progress. The 251-entry, 17-category NONNA-DELTA-001 gap register is being reconciled row by row; aggregate test results do not close its entries. Integrated and staging migration inventory is 0001–0081; 0082 is unqualified and not staged.
 
 Actual restaurant, employee, bank and tax values remain unset. Physical iPad/printer/QR acceptance, live Resend/LINE delivery, legal/privacy activation, independent security review, provider-native recovery, publisher-only CLOUD-001 confirmation and exact production approval remain pending. Email verification is not MFA; authenticator-app MFA is owner-deferred. THB 0 additional expenditure and no production deployment remain in force.
 

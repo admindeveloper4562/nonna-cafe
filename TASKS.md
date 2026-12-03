@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.83 candidate
+Document version: 0.2.84 candidate
 Updated: 2026-12-03
 
 Application version: 0.1.0 (unreleased)
@@ -18,7 +18,7 @@ Canonical `develop` is `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf` (tree `ead84f4
 
 ## Current candidate
 
-`feature/v022-protected-employee-roster` adds a separate disabled-by-default staging roster path with employee provenance isolation. Source implementation commit: `0fe4e94688054fb326bf58ee50a54f67c00451a2`; migration 0082 is candidate-only. Exact remote qualification, protected application activation, actual employee provisioning and independent security review remain open.
+Draft PR #57 on `feature/v022-protected-employee-roster` adds a separate disabled-by-default staging roster path with employee provenance isolation. Source implementation commit: `0fe4e94688054fb326bf58ee50a54f67c00451a2`; migration 0082 is candidate-only. Run 47020751547 hit the intentional draft guard; static/unit and browser jobs were skipped, so exact application qualification remains open. Frozen-spec run 47020751571 passed on the earlier draft head. After registry sync, fetch the exact head and run full ready-PR checks. Protected application activation, actual employee provisioning and independent security review remain separate gates.
 
 Focused local evidence: API unit tests 6/6; protected roster UI browser test 1/1; targeted ESLint, TypeScript, build and SQLite migration replay through 0082 passed. No remote staging migration or application exposure was performed for this branch.
 

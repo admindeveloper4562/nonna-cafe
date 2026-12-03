@@ -1,7 +1,13 @@
 # Verification evidence
 
-Document version: 0.2.83 candidate
+Document version: 0.2.84 candidate
 Updated: 2026-12-03
+
+## 2026-12-03 — PR #57 draft guard; application qualification pending
+
+- PR #57 draft head `61a142a7104af40d1e086d0abd7108567f59e6e7` is based on `develop` and includes employee roster migration 0082. Engineering run `47020751547` passed candidate metadata validation but correctly stopped at the draft guard; static/unit, core, privacy/settings, and restaurant-day browser jobs were skipped, and aggregate `quality` failed by design. This is not application test failure or qualification.
+- Frozen-spec run `47020751571` passed on that earlier head. Registry synchronization adds a follow-up documentation commit, so both checks must be rerun against the exact ready PR head.
+- Focused local evidence recorded below remains 6/6 API unit tests, 1/1 protected roster browser test, lint, typecheck, build, and SQLite migration replay 0001–0082. Migration 0082 is not integrated or staged; flags remain false.
 
 ## 2026-12-03 — PR #56 integration, staging, and protected roster candidate
 
