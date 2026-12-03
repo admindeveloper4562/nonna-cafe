@@ -1,8 +1,37 @@
-import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, PaymentDestinationVerificationInputSchema, PaymentDestinationVerificationResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, PublicRestaurantSettingsSchema, QrOrderingSuspensionInputSchema, QrOrderingSuspensionSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type PreparationStationsSettings, type PublicRestaurantSettings, type QrOrderingSuspension, type RestaurantSettings } from "../../packages/contracts/src";
+import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, AdminWebsiteNavigationSchema, PaymentDestinationVerificationInputSchema, PaymentDestinationVerificationResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, PublicRestaurantSettingsSchema, PublicWebsiteNavigationSchema, QrOrderingSuspensionInputSchema, QrOrderingSuspensionSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, WebsiteNavigationDraftInputSchema, WebsiteNavigationSettingsSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type AdminWebsiteNavigation, type PreparationStationsSettings, type PublicRestaurantSettings, type PublicWebsiteNavigation, type QrOrderingSuspension, type RestaurantSettings, type WebsiteNavigationSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getPublicRestaurantSettings(locale: PublicRestaurantSettings["locale"]): Promise<PublicRestaurantSettings> {
   return request(`/api/v1/public/restaurant-settings?locale=${encodeURIComponent(locale)}`, PublicRestaurantSettingsSchema);
+}
+
+export async function getPublicWebsiteNavigation(locale: PublicWebsiteNavigation["locale"], signal?: AbortSignal): Promise<PublicWebsiteNavigation> {
+  return request(`/api/v1/public/site-navigation?locale=${encodeURIComponent(locale)}`, PublicWebsiteNavigationSchema, { signal });
+}
+
+export async function getAdminWebsiteNavigation(): Promise<AdminWebsiteNavigation> {
+  return request("/api/v1/admin/site-navigation", AdminWebsiteNavigationSchema);
+}
+
+export async function saveWebsiteNavigationDraft(expectedRevision: number, settings: WebsiteNavigationSettings, csrf: string) {
+  const payload = WebsiteNavigationDraftInputSchema.parse({ expectedRevision, settings: WebsiteNavigationSettingsSchema.parse(settings) });
+  return request("/api/v1/admin/site-navigation/drafts", undefined, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  }) as Promise<{ revision: number; state: "draft" }>;
+}
+
+export async function verifyWebsiteNavigation(revision: number, csrf: string) {
+  const payload = RestaurantSettingsWorkflowInputSchema.parse({ expectedRevision: revision });
+  return request(`/api/v1/admin/site-navigation/${revision}/verify`, RestaurantSettingsVerificationResultSchema, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
+}
+
+export async function transitionWebsiteNavigation(revision: number, action: "approve" | "publish", csrf: string) {
+  const payload = RestaurantSettingsWorkflowInputSchema.parse({ expectedRevision: revision });
+  return request(`/api/v1/admin/site-navigation/${revision}/${action}`, undefined, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  }) as Promise<{ revision: number; state: "approved" | "published" }>;
 }
 
 export async function getAdminRestaurantSettings(): Promise<AdminRestaurantSettings> {

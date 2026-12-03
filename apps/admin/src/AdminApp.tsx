@@ -4,7 +4,7 @@ import {
   Images, Languages, LayoutDashboard, Leaf, LogOut, Megaphone, Menu as MenuIcon,
   Map as MapIcon, MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, X,
 } from "lucide-react";
-import type { AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, ContentBlock, DevelopmentAccount } from "../../../packages/contracts/src";
+import type { AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, AdminWebsiteNavigation, ContentBlock, DevelopmentAccount, WebsiteNavigationSettings } from "../../../packages/contracts/src";
 import { ResponsivePhoto } from "../../../packages/ui/src";
 import { mediaManifest } from "../../../src/media/manifest";
 import {
@@ -55,6 +55,7 @@ import { AccountAccessPanel } from "./AccountAccessPanel";
 import { ZoneManagement } from "./ZoneManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
+import { getAdminWebsiteNavigation, saveWebsiteNavigationDraft, transitionWebsiteNavigation, verifyWebsiteNavigation } from "../../../src/client/business-settings-api";
 const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard").then((module) => ({ default: module.AnalyticsDashboard })));
 const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({ default: module.SystemHealth })));
 const PrivacyManagementView = lazy(() => import("./PrivacyManagement").then((module) => ({ default: module.PrivacyManagement })));
@@ -258,6 +259,126 @@ function WebsiteWorkspace({ session, onNavigate }: { session: AdminSession; onNa
       <article className="admin-panel"><p>Approved media</p><strong>Owner-reviewed assets</strong><small>จัดการ media review, replacement และ publication permissions ในระบบเดิม</small>
         <button className="admin-primary-button" type="button" disabled={!can(session, "media:read")} onClick={() => onNavigate("Media Studio")}>เปิด Media Studio</button></article>
     </div>
+    <WebsiteNavigationEditor session={session} />
+  </section>;
+}
+
+const websiteNavigationPaths = [
+  { path: "/our-story", labelTh: "เรื่องราว", labelEn: "Our story" },
+  { path: "/menu", labelTh: "เมนู", labelEn: "Menu" },
+  { path: "/experiences", labelTh: "ประสบการณ์", labelEn: "Experiences" },
+  { path: "/gallery", labelTh: "แกลเลอรี", labelEn: "Gallery" },
+  { path: "/promotions", labelTh: "โปรโมชั่น", labelEn: "Promotions" },
+  { path: "/visit", labelTh: "การเดินทาง", labelEn: "Visit" },
+  { path: "/events", labelTh: "กิจกรรม", labelEn: "Events" },
+  { path: "/journal", labelTh: "บทความ", labelEn: "Journal" },
+  { path: "/contact", labelTh: "ติดต่อ", labelEn: "Contact" },
+  { path: "/reservations", labelTh: "สำรองที่นั่ง", labelEn: "Reservations" },
+  { path: "/feedback", labelTh: "ข้อเสนอแนะ", labelEn: "Feedback" },
+  { path: "/policies/privacy", labelTh: "นโยบายความเป็นส่วนตัว", labelEn: "Privacy" },
+  { path: "/policies/terms", labelTh: "ข้อกำหนด", labelEn: "Terms" },
+] as const;
+
+function WebsiteNavigationEditor({ session }: { session: AdminSession }) {
+  const owner = session.user.role === "owner";
+  const canWrite = can(session, "content:write");
+  const [data, setData] = useState<AdminWebsiteNavigation | null>(null);
+  const [links, setLinks] = useState<WebsiteNavigationSettings["links"]>([]);
+  const [newPath, setNewPath] = useState<string>(websiteNavigationPaths[0].path);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function reload() {
+    setLoading(true); setError("");
+    try {
+      const result = await getAdminWebsiteNavigation();
+      setData(result);
+      setLinks(result.latest?.settings.links ?? result.current?.settings.links ?? []);
+    } catch { setError("โหลดเมนูเว็บไซต์ไม่ได้ ตรวจสิทธิ์หรือเชื่อมต่อแล้วลองใหม่"); }
+    finally { setLoading(false); }
+  }
+
+  useEffect(() => {
+    let active = true;
+    void getAdminWebsiteNavigation().then((result) => {
+      if (!active) return;
+      setData(result);
+      setLinks(result.latest?.settings.links ?? result.current?.settings.links ?? []);
+    }).catch(() => {
+      if (active) setError("โหลดเมนูเว็บไซต์ไม่ได้ ตรวจสิทธิ์หรือเชื่อมต่อแล้วลองใหม่");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  function updateLink(index: number, value: Partial<WebsiteNavigationSettings["links"][number]>) {
+    setLinks((current) => current.map((link, slot) => slot === index ? { ...link, ...value } : link));
+  }
+
+  function moveLink(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= links.length) return;
+    setLinks((current) => {
+      const next = [...current];
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      return next;
+    });
+  }
+
+  async function save() {
+    if (!data) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await saveWebsiteNavigationDraft(data.latestRevision, { links }, session.csrfToken);
+      await reload(); setNotice(`บันทึกเมนูเป็นร่าง revision ${result.revision} แล้ว ยังไม่แสดงต่อสาธารณะ`);
+    } catch (reason) { setError(reason instanceof PublicApiError && reason.status === 409 ? "มี revision ใหม่กว่าแล้ว โหลดข้อมูลล่าสุดก่อนบันทึก" : "บันทึกเมนูไม่ได้ ตรวจป้ายชื่อสองภาษาแล้วลองอีกครั้ง"); }
+    finally { setBusy(false); }
+  }
+
+  async function verify() {
+    if (!data?.latest) return;
+    setBusy(true); setError(""); setNotice("");
+    try { await verifyWebsiteNavigation(data.latest.revision, session.csrfToken); await reload(); setNotice("เจ้าของตรวจสอบ revision นี้แล้ว"); }
+    catch { setError("ตรวจสอบ revision ไม่สำเร็จ โหลดข้อมูลล่าสุดแล้วลองอีกครั้ง"); }
+    finally { setBusy(false); }
+  }
+
+  async function transition(action: "approve" | "publish") {
+    if (!data?.latest) return;
+    setBusy(true); setError(""); setNotice("");
+    try { await transitionWebsiteNavigation(data.latest.revision, action, session.csrfToken); await reload(); setNotice(action === "publish" ? "เผยแพร่เมนูเว็บไซต์แล้ว" : "อนุมัติ revision แล้ว"); }
+    catch { setError("เปลี่ยนสถานะ revision ไม่สำเร็จ ตรวจสอบสิทธิ์และ revision ล่าสุด"); }
+    finally { setBusy(false); }
+  }
+
+  const available = websiteNavigationPaths.filter((option) => !links.some((link) => link.path === option.path));
+  return <section className="admin-panel admin-site-navigation" aria-labelledby="site-navigation-title">
+    <header><div><p className="admin-kicker">เว็บไซต์ · การนำทาง</p><h2 id="site-navigation-title">เมนูและลิงก์ท้ายหน้า</h2><p>เลือกเฉพาะหน้าภายในที่มีอยู่ ปรับป้ายชื่อไทย/อังกฤษและลำดับได้ การบันทึกเป็นร่างยังไม่เปลี่ยนเว็บไซต์</p></div>
+      {data?.latest && <StateBadge state={data.latest.state} />}</header>
+    {loading && <p role="status">กำลังโหลด revision…</p>}
+    {error && <p className="admin-alert" role="alert">{error}</p>}
+    {!loading && data && <>
+      <p className="admin-site-navigation__state">เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ใช้เมนูมาตรฐานของเว็บไซต์"} · ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision}` : "ยังไม่มี"}</p>
+      {links.length === 0 && <p className="admin-form-warning">ยังไม่มีฉบับที่บันทึกไว้ เมื่อเผยแพร่ครั้งแรก เมนูมาตรฐานปัจจุบันจะยังคงเป็น fallback จนกว่าจะมี revision ที่เผยแพร่</p>}
+      <ol className="admin-site-navigation__list">
+        {links.map((link, index) => <li key={link.path}>
+          <div className="admin-site-navigation__order"><span>{index + 1}</span><button type="button" aria-label={`ย้าย ${link.labelTh} ขึ้น`} disabled={!canWrite || index === 0 || busy} onClick={() => moveLink(index, -1)}>↑</button><button type="button" aria-label={`ย้าย ${link.labelTh} ลง`} disabled={!canWrite || index === links.length - 1 || busy} onClick={() => moveLink(index, 1)}>↓</button></div>
+          <div className="admin-site-navigation__fields"><strong>{link.path}</strong><div className="admin-form-grid">
+            <label><span>ป้ายชื่อภาษาไทย</span><input maxLength={60} value={link.labelTh} disabled={!canWrite || busy} onChange={(event) => updateLink(index, { labelTh: event.target.value })} /></label>
+            <label><span>English label</span><input maxLength={60} value={link.labelEn} disabled={!canWrite || busy} onChange={(event) => updateLink(index, { labelEn: event.target.value })} /></label>
+          </div><div className="admin-checkbox-row"><label><input type="checkbox" checked={link.inHeader} disabled={!canWrite || busy} onChange={(event) => updateLink(index, { inHeader: event.target.checked })} />แสดงที่เมนูหลัก</label><label><input type="checkbox" checked={link.inFooter} disabled={!canWrite || busy} onChange={(event) => updateLink(index, { inFooter: event.target.checked })} />แสดงท้ายหน้า</label></div></div>
+          <button className="admin-secondary-button" type="button" disabled={!canWrite || busy} onClick={() => setLinks((current) => current.filter((_, slot) => slot !== index))}>นำออก</button>
+        </li>)}
+      </ol>
+      {canWrite && available.length > 0 && <div className="admin-site-navigation__add"><label><span>เพิ่มหน้าลงเมนู</span><select aria-label="เพิ่มหน้าลงเมนู" value={newPath} onChange={(event) => setNewPath(event.target.value)}>{available.map((option) => <option key={option.path} value={option.path}>{option.labelTh} · {option.path}</option>)}</select></label><button className="admin-secondary-button" type="button" disabled={busy} onClick={() => { const option = websiteNavigationPaths.find((item) => item.path === newPath); if (option) setLinks((current) => [...current, { ...option, inHeader: true, inFooter: false }]); }}>เพิ่มลิงก์</button></div>}
+      {notice && <p className="admin-success" role="status">{notice}</p>}
+      {canWrite && <div className="admin-form-actions"><button className="admin-primary-button" type="button" disabled={busy} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : "บันทึกร่าง revision ใหม่"}</button>
+        {owner && data.latest?.state === "draft" && !data.latest.verified && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void verify()}>เจ้าของตรวจสอบข้อมูลนี้</button>}
+        {owner && data.latest?.state === "draft" && data.latest.verified && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>อนุมัติ revision</button>}
+        {owner && data.latest?.state === "approved" && <button className="admin-primary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่เมนู</button>}
+      </div>}
+    </>}
   </section>;
 }
 

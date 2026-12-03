@@ -3,6 +3,7 @@ import {
   AdminConfigurationReadinessSchema,
   AdminPreparationStationsSchema,
   AdminRestaurantSettingsSchema,
+  AdminWebsiteNavigationSchema,
   AdminSettingsPatchInputSchema,
   QrOrderingSuspensionInputSchema,
   QrOrderingSuspensionSchema,
@@ -20,11 +21,13 @@ import {
   RestaurantSettingsVerificationResultSchema,
   RestaurantSettingsSchema,
   RestaurantSettingsWorkflowInputSchema,
+  WebsiteNavigationDraftInputSchema,
+  WebsiteNavigationSettingsSchema,
   type AdminConfigurationReadiness,
   type PreparationStationsSettings,
   type RestaurantSettings,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readQrOrderingSuspension } from "./guest-ordering";
 
 export const businessSettingsApi = new Hono<RequestEnvironment>();
@@ -450,6 +453,141 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (
   return context.json({ revision, state });
 });
 
+businessSettingsApi.get("/admin/site-navigation", async (context) => {
+  const access = await websiteNavigationActor(context, "content:read");
+  if (access instanceof Response) return access;
+  const synthetic = Number(access.synthetic);
+  const [current, latest] = await Promise.all([
+    context.env.DB!.prepare(`SELECT revision.revision, revision.value_json AS valueJson FROM settings_revisions revision
+      JOIN users author ON author.id = revision.author_id AND author.is_synthetic = ?
+      WHERE revision.setting_key = 'website_navigation' AND revision.state = 'published' ORDER BY revision.revision DESC LIMIT 1`)
+      .bind(synthetic).first<{ revision: number; valueJson: string }>(),
+    context.env.DB!.prepare(`SELECT revision.id, revision.revision, revision.state, revision.value_json AS valueJson FROM settings_revisions revision
+      JOIN users author ON author.id = revision.author_id AND author.is_synthetic = ?
+      WHERE revision.setting_key = 'website_navigation' ORDER BY revision.revision DESC LIMIT 1`)
+      .bind(synthetic).first<{ id: string; revision: number; state: "draft" | "approved" | "published" | "archived"; valueJson: string }>(),
+  ]);
+  const parse = (row: { revision: number; valueJson: string } | null) => {
+    if (!row) return null;
+    try { return { revision: row.revision, settings: WebsiteNavigationSettingsSchema.parse(JSON.parse(row.valueJson)) }; }
+    catch { return undefined; }
+  };
+  const parsedCurrent = parse(current);
+  const parsedLatest = parse(latest);
+  if (parsedCurrent === undefined || parsedLatest === undefined) return apiFailure(context, "SERVICE_UNAVAILABLE", "The saved website navigation is invalid.", 503);
+  const verified = latest && await context.env.DB!.prepare("SELECT 1 AS verified FROM audit_events WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.website_navigation.verified' LIMIT 1")
+    .bind(latest.id).first<{ verified: number }>();
+  context.header("Cache-Control", "no-store");
+  return context.json(AdminWebsiteNavigationSchema.parse({
+    current: parsedCurrent,
+    latest: latest && parsedLatest ? { ...parsedLatest, state: latest.state, verified: Boolean(verified?.verified) } : null,
+    latestRevision: latest?.revision ?? 0,
+  }));
+});
+
+businessSettingsApi.post("/admin/site-navigation/drafts", async (context) => {
+  const access = await websiteNavigationActor(context, "content:write", true);
+  if (access instanceof Response) return access;
+  const synthetic = Number(access.synthetic);
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the website navigation draft.", body.kind === "large" ? 413 : 400);
+  const parsed = WebsiteNavigationDraftInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Review the page links and bilingual labels.", 422,
+    Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "settings", [issue.message]])));
+  const [latest, globalLatest] = await Promise.all([
+    context.env.DB!.prepare(`SELECT COALESCE(MAX(revision.revision), 0) AS revision FROM settings_revisions revision
+      JOIN users author ON author.id = revision.author_id AND author.is_synthetic = ?
+      WHERE revision.setting_key = 'website_navigation'`).bind(synthetic).first<{ revision: number }>(),
+    context.env.DB!.prepare("SELECT COALESCE(MAX(revision), 0) AS revision FROM settings_revisions WHERE setting_key = 'website_navigation'").first<{ revision: number }>(),
+  ]);
+  const currentRevision = latest?.revision ?? 0;
+  if (currentRevision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "Navigation changed. Reload before saving.", 409);
+  const revision = (globalLatest?.revision ?? 0) + 1;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    const result = await context.env.DB!.batch([
+      context.env.DB!.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+        SELECT ?, 'website_navigation', ?, ?, 'draft', ?, ? WHERE
+          COALESCE((SELECT MAX(revision.revision) FROM settings_revisions revision JOIN users author ON author.id = revision.author_id
+            WHERE revision.setting_key = 'website_navigation' AND author.is_synthetic = ?), 0) = ?
+          AND COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'website_navigation'), 0) = ?`)
+        .bind(id, revision, JSON.stringify(parsed.data.settings), access.actor.user.id, now, synthetic, currentRevision, revision - 1),
+      websiteNavigationAudit(context, access.actor.user.id, "settings.website_navigation.drafted", id, revision, "draft", now, access.synthetic),
+    ]);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Navigation changed. Reload before saving.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "Navigation changed. Reload before saving.", 409); }
+  context.header("Cache-Control", "no-store");
+  return context.json({ revision, state: "draft" }, 201);
+});
+
+businessSettingsApi.post("/admin/site-navigation/:revision/verify", async (context) => {
+  const access = await websiteNavigationActor(context, "content:write", true, true);
+  if (access instanceof Response) return access;
+  const synthetic = Number(access.synthetic);
+  const revision = Number(context.req.param("revision"));
+  if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid navigation revision.", 400);
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Confirm the navigation revision.", body.kind === "large" ? 413 : 400);
+  const parsed = RestaurantSettingsWorkflowInputSchema.safeParse(body.value);
+  if (!parsed.success || parsed.data.expectedRevision !== revision) return apiFailure(context, "INVALID_REQUEST", "Confirm the exact navigation revision.", 422);
+  const row = await context.env.DB!.prepare(`SELECT revision.id FROM settings_revisions revision JOIN users author ON author.id = revision.author_id
+    WHERE revision.setting_key = 'website_navigation' AND revision.revision = ? AND revision.state = 'draft' AND author.is_synthetic = ?`)
+    .bind(revision, synthetic).first<{ id: string }>();
+  const latest = await context.env.DB!.prepare(`SELECT MAX(revision.revision) AS revision FROM settings_revisions revision JOIN users author ON author.id = revision.author_id
+    WHERE revision.setting_key = 'website_navigation' AND author.is_synthetic = ?`).bind(synthetic).first<{ revision: number | null }>();
+  if (!row || latest?.revision !== revision) return apiFailure(context, "CONFLICT", "Only the latest navigation draft can be verified.", 409);
+  const existing = await context.env.DB!.prepare("SELECT occurred_at AS verifiedAt FROM audit_events WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.website_navigation.verified' ORDER BY occurred_at LIMIT 1")
+    .bind(row.id).first<{ verifiedAt: string }>();
+  if (existing) return context.json({ revision, status: "verified", verifiedAt: existing.verifiedAt });
+  const now = new Date().toISOString();
+  try {
+    const result = await websiteNavigationAudit(context, access.actor.user.id, "settings.website_navigation.verified", row.id, revision, "draft", now, access.synthetic).run();
+    if (result.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Navigation changed before verification.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "Navigation changed before verification.", 409); }
+  return context.json({ revision, status: "verified", verifiedAt: now });
+});
+
+businessSettingsApi.post("/admin/site-navigation/:revision/:action", async (context) => {
+  const access = await websiteNavigationActor(context, "content:write", true, true);
+  if (access instanceof Response) return access;
+  const synthetic = Number(access.synthetic);
+  const revision = Number(context.req.param("revision"));
+  const action = context.req.param("action");
+  if (!Number.isSafeInteger(revision) || revision < 1 || !["approve", "publish"].includes(action)) return apiFailure(context, "INVALID_REQUEST", "The navigation action is invalid.", 400);
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Confirm the navigation revision.", body.kind === "large" ? 413 : 400);
+  const parsed = RestaurantSettingsWorkflowInputSchema.safeParse(body.value);
+  if (!parsed.success || parsed.data.expectedRevision !== revision) return apiFailure(context, "INVALID_REQUEST", "Confirm the exact navigation revision.", 422);
+  const state = action === "approve" ? "approved" : "published";
+  const previousState = action === "approve" ? "draft" : "approved";
+  const row = await context.env.DB!.prepare(`SELECT revision.id, revision.value_json AS valueJson FROM settings_revisions revision
+    JOIN users author ON author.id = revision.author_id
+    WHERE revision.setting_key = 'website_navigation' AND revision.revision = ? AND revision.state = ? AND author.is_synthetic = ?`)
+    .bind(revision, previousState, synthetic).first<{ id: string; valueJson: string }>();
+  const verified = row && await context.env.DB!.prepare("SELECT 1 AS verified FROM audit_events WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.website_navigation.verified'")
+    .bind(row.id).first<{ verified: number }>();
+  if (!row || !verified) return apiFailure(context, "CONFLICT", "Verify this exact owner-reviewed navigation revision before approval or publication.", 409);
+  if (action === "publish") {
+    try { WebsiteNavigationSettingsSchema.parse(JSON.parse(row.valueJson)); }
+    catch { return apiFailure(context, "CONFLICT", "Only a valid approved navigation revision can be published.", 409); }
+  }
+  const now = new Date().toISOString();
+  const statements = [context.env.DB!.prepare(`UPDATE settings_revisions SET state = ?, published_at = ? WHERE setting_key = 'website_navigation' AND revision = ? AND state = ?
+    AND revision = (SELECT MAX(candidate.revision) FROM settings_revisions candidate JOIN users author ON author.id = candidate.author_id
+      WHERE candidate.setting_key = 'website_navigation' AND author.is_synthetic = ?)`)
+    .bind(state, action === "publish" ? now : null, revision, previousState, synthetic)];
+  if (action === "publish") statements.push(context.env.DB!.prepare(`UPDATE settings_revisions SET state = 'archived' WHERE setting_key = 'website_navigation' AND state = 'published' AND revision <> ?
+    AND author_id IN (SELECT id FROM users WHERE is_synthetic = ?)
+    AND EXISTS (SELECT 1 FROM settings_revisions WHERE setting_key = 'website_navigation' AND revision = ? AND state = 'published')`).bind(revision, synthetic, revision));
+  statements.push(websiteNavigationAudit(context, access.actor.user.id, `settings.website_navigation.${state}`, row.id, revision, state, now, access.synthetic));
+  try {
+    const result = await context.env.DB!.batch(statements);
+    if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Navigation changed before this action.", 409);
+  } catch { return apiFailure(context, "CONFLICT", "Navigation changed before this action.", 409); }
+  return context.json({ revision, state });
+});
+
 businessSettingsApi.get("/admin/preparation-stations", async (context) => {
   const actor = await settingsActor(context, "settings:read");
   if (actor instanceof Response) return actor;
@@ -811,6 +949,22 @@ async function settingsActor(context: RequestContext, capability: "settings:read
   return actor;
 }
 
+async function websiteNavigationActor(context: RequestContext, capability: "content:read" | "content:write", mutation = false, ownerOnly = false): Promise<{ actor: Actor; synthetic: boolean } | Response> {
+  if (context.env.APP_ENV === "development") {
+    if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+    const actor = await getActor(context);
+    if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local administration workspace.", 401);
+    if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot manage website navigation.", 403);
+    if (ownerOnly && actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can verify and publish website navigation.", 403);
+    if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+    return { actor, synthetic: true };
+  }
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  if (actor instanceof Response) return actor;
+  if (ownerOnly && actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can verify and publish website navigation.", 403);
+  return { actor, synthetic: false };
+}
+
 function emptySettings(): RestaurantSettings {
   return RestaurantSettingsSchema.parse({
     displayNameTh: null, displayNameEn: null, phone: null, email: null, addressTh: null, addressEn: null,
@@ -1030,6 +1184,13 @@ function configurationAudit(context: RequestContext, actorId: string, action: st
     SELECT ?, ?, ?, 'setting', ?, ?, ?, ? WHERE EXISTS
       (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'preparation_stations' AND revision = ? AND state = ?)`)
     .bind(crypto.randomUUID(), actorId, action, String(revision), context.get("requestId"), now, JSON.stringify({ revision }), rowId, revision, state);
+}
+
+function websiteNavigationAudit(context: RequestContext, actorId: string, action: string, rowId: string, revision: number, state: string, now: string, synthetic: boolean) {
+  return context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+    SELECT ?, ?, ?, 'setting', ?, ?, ?, ? WHERE EXISTS
+      (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'website_navigation' AND revision = ? AND state = ?)`)
+    .bind(crypto.randomUUID(), actorId, action, rowId, context.get("requestId"), now, JSON.stringify({ revision, source: synthetic ? "synthetic" : "actual" }), rowId, revision, state);
 }
 
 async function readJson(request: Request): Promise<{ kind: "valid"; value: unknown } | { kind: "invalid" } | { kind: "large" }> {

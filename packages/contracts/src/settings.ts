@@ -300,6 +300,49 @@ export const AdminConfigurationReadinessSchema = z.object({
   }).strict()).length(2),
 }).strict();
 
+export const WebsiteNavigationPathSchema = z.enum([
+  "/our-story", "/menu", "/experiences", "/gallery", "/promotions", "/visit",
+  "/events", "/journal", "/contact", "/reservations", "/feedback",
+  "/policies/privacy", "/policies/terms",
+]);
+
+const WebsiteNavigationLinkSchema = z.object({
+  path: WebsiteNavigationPathSchema,
+  labelTh: z.string().trim().min(1).max(60),
+  labelEn: z.string().trim().min(1).max(60),
+  inHeader: z.boolean(),
+  inFooter: z.boolean(),
+}).strict().refine((link) => link.inHeader || link.inFooter, "Show each link in the header, footer, or both.");
+
+export const WebsiteNavigationSettingsSchema = z.object({
+  links: z.array(WebsiteNavigationLinkSchema).min(1).max(20).superRefine((links, context) => {
+    const paths = new Set<string>();
+    for (const [index, link] of links.entries()) {
+      if (paths.has(link.path)) context.addIssue({ code: "custom", message: "Each page can appear once.", path: [index, "path"] });
+      paths.add(link.path);
+    }
+  }),
+}).strict();
+
+export const WebsiteNavigationDraftInputSchema = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+  settings: WebsiteNavigationSettingsSchema,
+}).strict();
+
+export const AdminWebsiteNavigationSchema = z.object({
+  current: z.object({ revision: z.number().int().positive(), settings: WebsiteNavigationSettingsSchema }).nullable(),
+  latest: z.object({ revision: z.number().int().positive(), state: z.enum(["draft", "approved", "published", "archived"]), verified: z.boolean(), settings: WebsiteNavigationSettingsSchema }).nullable(),
+  latestRevision: z.number().int().nonnegative(),
+}).strict();
+
+export const PublicWebsiteNavigationSchema = z.object({
+  revision: z.number().int().positive(),
+  locale: z.enum(["th", "en"]),
+  headerLinks: z.array(z.object({ path: WebsiteNavigationPathSchema, label: z.string().min(1).max(60) }).strict()).max(20),
+  footerLinks: z.array(z.object({ path: WebsiteNavigationPathSchema, label: z.string().min(1).max(60) }).strict()).max(20),
+  synthetic: z.boolean(),
+}).strict();
+
 export type RestaurantSettings = z.infer<typeof RestaurantSettingsSchema>;
 export type ServiceItemPolicy = z.infer<typeof ServiceItemPolicySchema>;
 export type PaymentPolicy = z.infer<typeof PaymentPolicySchema>;
@@ -309,5 +352,8 @@ export type PublicRestaurantSettings = z.infer<typeof PublicRestaurantSettingsSc
 export type PreparationStationsSettings = z.infer<typeof PreparationStationsSettingsSchema>;
 export type AdminPreparationStations = z.infer<typeof AdminPreparationStationsSchema>;
 export type AdminConfigurationReadiness = z.infer<typeof AdminConfigurationReadinessSchema>;
+export type WebsiteNavigationSettings = z.infer<typeof WebsiteNavigationSettingsSchema>;
+export type AdminWebsiteNavigation = z.infer<typeof AdminWebsiteNavigationSchema>;
+export type PublicWebsiteNavigation = z.infer<typeof PublicWebsiteNavigationSchema>;
 export type QrOrderingSuspension = z.infer<typeof QrOrderingSuspensionSchema>;
 export type QrOrderingSuspensionInput = z.infer<typeof QrOrderingSuspensionInputSchema>;
