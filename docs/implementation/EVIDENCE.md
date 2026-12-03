@@ -1,7 +1,19 @@
 # Verification evidence
 
-Document version: 0.2.80
+Document version: 0.2.82
 Updated: 2026-12-03
+
+## 2026-12-03 — Current protected-auth candidate
+
+- PR #56 source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` (tree `3590a71e66fc6a46187b1364e604791a93580de4`) includes allowlisted owner bootstrap, protected owner/marketing password sign-in and recovery, employee-PIN sign-in, iPad sign-in UI, and migration 0081. Email delivery remains gated by managed configuration; `PROTECTED_AUTH_ENABLED` remains false. No remote identity was provisioned.
+- Exact frozen-spec run `47006964538` passed. Exact engineering run `47006964560` passed candidate validation but the intentional draft guard skipped static/unit/browser jobs. Local `tests/unit/{auth,credential-auth,employee-auth}.test.ts` passed 32/32; `npm run typecheck`, `npm run build`, targeted ESLint, and `git diff --check` passed. Employee-auth Playwright passed 6/6 on preceding source `90d60825...`, not the current head. This is not exact full candidate qualification.
+
+
+## 2026-12-03 — Protected employee-PIN session slice
+
+- PR #56 source 0dd160da4c3899df269fe6d53147324e8ed5b1ca (tree a0c0d341ba14c9c22bc7c9ad82f921931568900f) adds POST /api/v1/auth/protected/employee/session. Only staging with PROTECTED_AUTH_ENABLED=true and DEV_AUTH_ENABLED=false can reach it; same-origin JSON is required. The query and transactional session insert require an active non-synthetic user with an activated non-synthetic employee_pin mapping. Managers need a verified recovery-email hash matching the current email. PIN lockout, session limits, role/capability derivation, secure cookies and audit records reuse the existing path. Local setup/sign-in remains loopback-only and synthetic-only.
+- tests/unit/employee-auth.test.ts passed 6/6 using SQLite-backed statements, covering protected staff and manager success, manager email mismatch, failed-PIN recording and environment/origin denial. Existing tests/e2e/zz-employee-auth.spec.ts passed 6/6. Targeted ESLint, npx tsc --noEmit and npm run build passed; the build retains the existing large-chunk warning.
+- Exact source frozen-spec run 47002849322 passed. Engineering run 47002849350 candidate validation passed; the intentional draft guard stopped qualification and skipped static/unit/browser jobs. This is not full application qualification. No staging deployment, migration application or production change occurred; the flag remains false. The endpoint authenticates only already provisioned identities; safe owner/employee provisioning and remote sign-in UI remain missing.
 
 ## 2026-12-03 — PR #56 protected owner email-verification slice
 

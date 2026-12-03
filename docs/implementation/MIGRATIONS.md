@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.23
+Document version: 0.1.24
 Updated: 2026-12-03
 
-Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains integrated migrations 0001–0078. Migration 0078 was applied to staging in guarded run 46957003852; run 46973219445 reported none pending and passed the health-only Preview smoke. Draft PR #56 now contains candidate migrations 0079–0080; neither is integrated or staged. A fresh in-memory SQLite replay of all 80 migrations passed with zero foreign-key violations. The latest integrated synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; provider-native production RPO/RTO remain unmeasured. Production D1 is untouched and live provider delivery remains disabled.
+Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains integrated migrations 0001–0078. Migration 0078 was applied to staging in guarded run 46957003852; run 46973219445 reported none pending and passed the health-only Preview smoke. Draft PR #56 contains candidate migrations 0079–0081; none are integrated or staged. Local SQLite replay of migrations 0001–0081 completed with 81 migrations and a clean foreign-key check; this is local migration evidence, not remote qualification. The latest integrated synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; provider-native production RPO/RTO remain unmeasured. Production D1 is untouched and live provider delivery remains disabled.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -91,12 +91,13 @@ Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains integrate
 
 npm run db:fixtures:local applies synthetic fixtures 0001–0010 after migrations. The browser harness uses its ignored .local/e2e-state directory and replays its fixtures for an isolated run. Employee and menu-routing fixtures are 0008-synthetic-employees.sql, 0009-synthetic-menu-routing.sql and 0010-synthetic-rms-operators.sql. Browser-only 0011-synthetic-feedback-privacy.sql seeds synthetic notice revisions without publishing them by default; only the feedback/reservation tests that require a notice publish it explicitly. It is not a numbered D1 migration. No fixture contains real employee or customer data.
 
-## Candidate migration (not integrated)
+## Candidate migrations (not integrated)
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
 | 0079 | `0079_protected_auth_identity_resolution.sql` | Draft PR #56 only; marks users synthetic by default and immutable, and adds the protected identity mapping guard. Fresh local SQLite replay passed; not integrated or applied to staging.
 | 0080 | `0080_protected_auth_email_verification.sql` | Draft PR #56 only; permits provenance-matched non-synthetic owner/marketing verification tokens while preserving synthetic isolation and the privacy retention guard. In-memory replay of 0001–0080 and foreign-key check passed; not integrated or applied to staging. |
+| 0081 | `0081_protected_owner_bootstrap.sql` | Draft PR #56 only; reserves a singleton allowlisted owner bootstrap, requires verified single-use email proof before password creation, and keeps token eligibility bounded. Candidate-only, not staged. |
 
 ## Safety
 

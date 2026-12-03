@@ -4,16 +4,16 @@ Updated: 2026-12-03
 
 ## Current status
 
-Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53 remains the latest qualified application runtime and its guarded health-only staging smoke passed. PR #55 is integrated as a docs/registry-only change after exact checks. PR #56 is an unqualified draft containing partial AUTH-G-01 session resolution, password sign-in and protected email verification. Nine registered tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
+Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53 remains the latest qualified application runtime and guarded health-only staging smoke passed. PR #55 is integrated after exact checks. PR #56 is an open unqualified draft; latest source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` adds allowlisted owner bootstrap, protected sign-in and email recovery, with migration 0081. Exact frozen-spec `47006964538` passed; engineering `47006964560` stopped at the draft guard before application jobs. Nine registered tasks and substantial gap-register/external acceptance remain open. Application 0.1.0 is unreleased; production deployment is prohibited.
 
 ## Repository
 
 - Repository: https://github.com/admindeveloper4562/nonna-cafe
 - Canonical branch and SHA: develop at 2129953094ab4bda766ac9e4620ad668e488015e; tree dff78c605b243f1b576ab67879b39bc60760e653.
 - PR #55 head 484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe has the same merge tree; exact engineering 46986306967 and frozen-spec 46986307176 passed. It updates documentation and registry only.
-- PR #53 exact qualified head: 95c57250d924ce661e0e2dcc47ddaf472a9d57e9, same tree as integrated develop; merge commit bed393b3346aa5afa9226fd3c206c725457c4eaf.
+- PR #53 exact qualified head: `95c57250d924ce661e0e2dcc47ddaf472a9d57e9`, merged at `bed393b3346aa5afa9226fd3c206c725457c4eaf` with tree `72b7c6e6972d9db6418e85008f4d4b95cc06be0b`. PR #54/#55 later added a health-boundary regression and docs/registry updates; current develop tree is `dff78c605b243f1b576ab67879b39bc60760e653`, with the qualified application runtime unchanged.
 - PR #50's service-day synchronization correction and PR #51's development-auth isolation regression are integrated. PR #52 is closed unmerged after its intended source was confirmed in the later integrated change. PRs #46–#48 were consolidated through #49 and are not claimed as individually merged.
-- PR #56 is the only open PR. Source `47ce27498d670008cc0cc068260a30a87fb2f3c6` (tree `d4623a950b967935da77998bd4b995bc67f5a28e`) adds staging-gated protected owner/marketing email-verification request/completion before password sign-in. Focused credential-auth tests passed 11/11; targeted lint, typecheck, build and replay 0001–0080 passed locally. Frozen-spec `46998829239` passed; engineering `46998829251` validated the candidate but hit the intentional draft qualification guard, skipping application jobs. This is not an application failure or full qualification. No live email, staging deployment or production action occurred. The candidate remains draft, unqualified and unintegrated; allowlisted owner provisioning, manager/staff PIN access and sign-in UI remain missing.
+- PR #56 is the only open PR. Latest source `1156a4b9f12dd509e67b54deb3b367ede6cbd28e` (tree `3590a71e66fc6a46187b1364e604791a93580de4`) adds gated owner bootstrap, verified-email password recovery, protected password/PIN sign-in and iPad sign-in UI; migrations 0079–0081 are candidates. Local focused auth tests passed 32/32, typecheck/lint/build passed. Exact frozen-spec `47006964538` passed; engineering `47006964560` stopped at the intentional draft guard before application jobs. This is not full qualification. Employee/admin business APIs remain unavailable, flags are false, no live email/staging deployment/production change occurred.
 - Canonical task registry 0.2.79: 101 registered tasks, 92 complete, 9 in progress, zero not started; `PRIV-005` is complete for its registered synthetic engineering scope; the status is not 251-gap closure or a release-readiness percentage.
 - Application 0.1.0, unreleased; effective/frozen specification 0.2.0; frozen 0.1.0 remains unchanged.
 
@@ -35,7 +35,7 @@ Remaining registered tasks: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-00
 
 ## Data and infrastructure
 
-- Integrated/staging migration inventory: 0001–0078. Candidate migrations 0079–0080 are draft-only and have not been integrated or applied to staging.
+- Integrated/staging migration inventory: 0001–0078. Candidate migrations 0079–0081 are draft-only and have not been integrated or applied to staging.
 - Guarded staging run 46973219445 passed provenance and deployed the existing health-only Preview. Integrated requalification was skipped because the tree matched the exact qualified PR candidate.
 - Staging migration 0078_bill_payment_verification_reversals.sql was applied in run 46957003852; the later deployment reported no migrations pending. Preview: https://staging-nonna.admin-developer4562.workers.dev.
 - Runner smoke verified /healthz status ok and HTTP 404 for /, /admin/, /staff/, /api/v1/auth, and /api/v1/admin. Direct egress from this Cloud task was blocked by its proxy (403); GitHub runner smoke is the current remote observation.
@@ -52,6 +52,6 @@ The authoritative G01–G13 definitions and current evidence are in RELEASE_QUAL
 
 ## Continuation
 
-**Next exact task:** implement allowlisted initial owner provisioning without public enrollment/default credentials/source secrets, then protected manager/staff PIN sign-in and an iPad sign-in UI. Keep all protected-auth flags false and staging health-only until the complete path is reviewed and exactly qualified.
+**Next exact task:** implement allowlisted initial-owner email verification before password creation, then add the remote iPad sign-in UI for existing protected endpoints. Keep flags false and staging health-only.
 
 For Codex Cloud, fetch develop, read this document and CURRENT_CHECKPOINT.md, use the pinned setup/preflight instructions in CODEX_CLOUD.md, and continue on a new feature branch. Do not reset historical SHAs or use local-PC credentials.
