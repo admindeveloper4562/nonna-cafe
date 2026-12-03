@@ -9,6 +9,7 @@ import {
   AdminMediaReviewInputSchema,
   AdminMediaReviewResultSchema,
   AdminMenuResponseSchema,
+  ProtectedAdminMenuResponseSchema,
   AdminMenuCategoryRevisionsSchema,
   AdminMenuRevisionsSchema,
   AdminOverviewSchema,
@@ -160,20 +161,53 @@ export function getAdminMenu(): Promise<AdminMenuResponse> {
   return request("/api/v1/admin/menu", AdminMenuResponseSchema);
 }
 
-export function createAdminMenuCategory(body: unknown, csrfToken: string) {
-  return request("/api/v1/admin/menu/categories", mutationSchema, { method: "POST", body, csrfToken });
+export type MenuEditorSource = "local_synthetic" | "protected_actual";
+export type MenuEditorData = AdminMenuResponse & {
+  source: MenuEditorSource;
+  mediaAssets: Array<{ id: string; alt: string | null }>;
+};
+
+export async function getMenuEditorData(): Promise<MenuEditorData> {
+  let actual: ReturnType<typeof ProtectedAdminMenuResponseSchema.parse>;
+  try {
+    actual = await request("/api/v1/admin/protected/menu", ProtectedAdminMenuResponseSchema);
+  } catch (error) {
+    if (!(error instanceof PublicApiError) || error.status !== 404) throw error;
+    return getLocalMenuEditorData();
+  }
+  return actual;
 }
 
-export function editAdminMenuCategory(id: string, body: unknown, csrfToken: string) {
-  return request(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}`, mutationSchema, { method: "PATCH", body, csrfToken });
+async function getLocalMenuEditorData(): Promise<MenuEditorData> {
+  const [menu, media] = await Promise.all([getAdminMenu(), getAdminMedia()]);
+  if (menu.items.some((item) => !item.synthetic)) throw new Error("The local menu response contains non-synthetic records.");
+  return {
+    ...menu,
+    source: "local_synthetic",
+    mediaAssets: media.assets.filter((asset) => !asset.archived && asset.rightsState === "approved"
+      && (asset.localDevelopmentApproved || asset.publicationStatus === "approved"))
+      .map(({ id, alt }) => ({ id, alt })),
+  };
 }
 
-export function transitionAdminMenuCategory(id: string, action: "review" | "approve" | "publish" | "archive", expectedRevision: number, csrfToken: string) {
-  return request(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}/${action}`, mutationSchema, { method: "POST", body: { expectedRevision }, csrfToken });
+function menuPath(path: string, source: MenuEditorSource) {
+  return source === "protected_actual" ? path.replace("/api/v1/admin/menu", "/api/v1/admin/protected/menu") : path;
 }
 
-export function getAdminMenuCategoryRevisions(id: string) {
-  return request(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}/revisions`, AdminMenuCategoryRevisionsSchema);
+export function createAdminMenuCategory(body: unknown, csrfToken: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath("/api/v1/admin/menu/categories", source), mutationSchema, { method: "POST", body, csrfToken });
+}
+
+export function editAdminMenuCategory(id: string, body: unknown, csrfToken: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}`, source), mutationSchema, { method: "PATCH", body, csrfToken });
+}
+
+export function transitionAdminMenuCategory(id: string, action: "review" | "approve" | "publish" | "archive", expectedRevision: number, csrfToken: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}/${action}`, source), mutationSchema, { method: "POST", body: { expectedRevision }, csrfToken });
+}
+
+export function getAdminMenuCategoryRevisions(id: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath(`/api/v1/admin/menu/categories/${encodeURIComponent(id)}/revisions`, source), AdminMenuCategoryRevisionsSchema);
 }
 
 export function getAdminMedia(showArchived = false): Promise<AdminMediaResponse> {
@@ -262,24 +296,24 @@ export function rollbackAdminPage(slug: string, locale: "th-TH" | "en", expected
   return request(`/api/v1/admin/pages/${encodeURIComponent(slug)}/rollback`, pageRollbackSchema, { method: "POST", body: { locale, expectedRevision, targetRevision }, csrfToken });
 }
 
-export function getAdminMenuRevisions(id: string): Promise<AdminMenuRevisions> {
-  return request(`/api/v1/admin/menu/items/${encodeURIComponent(id)}/revisions`, AdminMenuRevisionsSchema);
+export function getAdminMenuRevisions(id: string, source: MenuEditorSource = "local_synthetic"): Promise<AdminMenuRevisions> {
+  return request(menuPath(`/api/v1/admin/menu/items/${encodeURIComponent(id)}/revisions`, source), AdminMenuRevisionsSchema);
 }
 
-export function createAdminMenuItem(body: unknown, csrfToken: string) {
-  return request("/api/v1/admin/menu/items", mutationSchema, { method: "POST", body, csrfToken });
+export function createAdminMenuItem(body: unknown, csrfToken: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath("/api/v1/admin/menu/items", source), mutationSchema, { method: "POST", body, csrfToken });
 }
 
-export function editAdminMenuItem(id: string, body: unknown, csrfToken: string) {
-  return request(`/api/v1/admin/menu/items/${encodeURIComponent(id)}`, mutationSchema, { method: "PATCH", body, csrfToken });
+export function editAdminMenuItem(id: string, body: unknown, csrfToken: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath(`/api/v1/admin/menu/items/${encodeURIComponent(id)}`, source), mutationSchema, { method: "PATCH", body, csrfToken });
 }
 
-export function transitionAdminMenuItem(id: string, action: "review" | "approve" | "publish" | "archive", expectedRevision: number, csrfToken: string) {
-  return request(`/api/v1/admin/menu/items/${encodeURIComponent(id)}/${action}`, mutationSchema, { method: "POST", body: { expectedRevision }, csrfToken });
+export function transitionAdminMenuItem(id: string, action: "review" | "approve" | "publish" | "archive", expectedRevision: number, csrfToken: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath(`/api/v1/admin/menu/items/${encodeURIComponent(id)}/${action}`, source), mutationSchema, { method: "POST", body: { expectedRevision }, csrfToken });
 }
 
-export function rollbackAdminMenuItem(id: string, expectedRevision: number, targetRevision: number, csrfToken: string) {
-  return request(`/api/v1/admin/menu/items/${encodeURIComponent(id)}/rollback`, rollbackSchema, { method: "POST", body: { expectedRevision, targetRevision }, csrfToken });
+export function rollbackAdminMenuItem(id: string, expectedRevision: number, targetRevision: number, csrfToken: string, source: MenuEditorSource = "local_synthetic") {
+  return request(menuPath(`/api/v1/admin/menu/items/${encodeURIComponent(id)}/rollback`, source), rollbackSchema, { method: "POST", body: { expectedRevision, targetRevision }, csrfToken });
 }
 
 async function request<T>(path: string, schema: z.ZodType<T>, options: { method?: string; body?: unknown; csrfToken?: string } = {}, uploadToken?: string): Promise<T> {
