@@ -13,13 +13,34 @@ const csrf = "protected-actual-service-day-csrf-token";
 const ownerId = "actual-owner";
 
 class SQLiteD1Statement {
-  constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly values: SQLInputValue[] = []) {}
-  bind(...values: SQLInputValue[]) { return new SQLiteD1Statement(this.db, this.sql, values); }
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly sql: string,
+    private readonly values: SQLInputValue[] = [],
+    private readonly includeTriggerChanges = false,
+    private readonly changeCounts?: Array<{ sql: string; changes: number }>,
+  ) {}
+  bind(...values: SQLInputValue[]) { return new SQLiteD1Statement(this.db, this.sql, values, this.includeTriggerChanges, this.changeCounts); }
   async first<T>() { return (this.db.prepare(this.sql).get(...this.values) as T | undefined) ?? null; }
   async all<T>() { return { results: this.db.prepare(this.sql).all(...this.values) as T[], success: true }; }
   async run() {
-    const result = this.db.prepare(this.sql).run(...this.values);
-    return { success: true as const, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+    const before = this.includeTriggerChanges
+      ? Number((this.db.prepare("SELECT total_changes() AS count").get() as { count: number }).count)
+      : 0;
+    const hasReturning = /\bRETURNING\b/i.test(this.sql);
+    const statement = this.db.prepare(this.sql);
+    const result = hasReturning ? statement.all(...this.values) : statement.run(...this.values);
+    const after = this.includeTriggerChanges
+      ? Number((this.db.prepare("SELECT total_changes() AS count").get() as { count: number }).count)
+      : 0;
+    const changes = this.includeTriggerChanges ? after - before
+      : hasReturning ? (result as Record<string, unknown>[]).length : Number((result as { changes: number }).changes);
+    this.changeCounts?.push({ sql: this.sql, changes });
+    return {
+      success: true as const,
+      ...(hasReturning ? { results: result as Record<string, unknown>[] } : {}),
+      meta: { changes, last_row_id: hasReturning ? 0 : Number((result as { lastInsertRowid: number }).lastInsertRowid ?? 0) },
+    };
   }
 }
 
@@ -35,9 +56,9 @@ function database(through = 88) {
   return db;
 }
 
-function asD1(db: DatabaseSync): D1Database {
+function asD1(db: DatabaseSync, includeTriggerChanges = false, changeCounts?: Array<{ sql: string; changes: number }>): D1Database {
   return {
-    prepare(sql: string) { return new SQLiteD1Statement(db, sql) as unknown as D1PreparedStatement; },
+    prepare(sql: string) { return new SQLiteD1Statement(db, sql, [], includeTriggerChanges, changeCounts) as unknown as D1PreparedStatement; },
     async batch(statements: D1PreparedStatement[]) {
       db.exec("BEGIN IMMEDIATE");
       try {
@@ -91,7 +112,8 @@ function syntheticServiceDay(db: DatabaseSync, businessDate: string, openedAt = 
 }
 
 function request(db: DatabaseSync, path: string, options: {
-  method?: string; body?: unknown; featureEnabled?: boolean; csrfToken?: string;
+  method?: string; body?: unknown; featureEnabled?: boolean; csrfToken?: string; arrivalFeatureEnabled?: boolean;
+  includeTriggerChanges?: boolean; changeCounts?: Array<{ sql: string; changes: number }>;
 } = {}) {
   const method = options.method ?? "GET";
   const headers = new Headers({ Origin: "http://localhost", Cookie: `nonna_session=${token}` });
@@ -102,7 +124,8 @@ function request(db: DatabaseSync, path: string, options: {
   const env = {
     APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     ...(options.featureEnabled === undefined ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: String(options.featureEnabled) }),
-    DB: asD1(db),
+    ...(options.arrivalFeatureEnabled === undefined ? {} : { PROTECTED_ACTUAL_ARRIVALS_ENABLED: String(options.arrivalFeatureEnabled) }),
+    DB: asD1(db, options.includeTriggerChanges, options.changeCounts),
   };
   return worker.request(`http://localhost/api/v1${path}`, {
     method, headers, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
@@ -132,6 +155,35 @@ function actualTableAndSession(db: DatabaseSync, now: string) {
     VALUES ('actual-allocation', 'actual-session', 'actual-table', 1, ?, ?, 0, 'actual-session-open')`)
     .run(ownerId, now);
   db.prepare("UPDATE dining_tables SET operational_status = 'occupied', revision = 2 WHERE id = 'actual-table'").run();
+}
+
+function actualReservation(db: DatabaseSync, now: string, businessDate: string) {
+  const zoneId = "actual-arrival-zone";
+  const tableId = "actual-arrival-table";
+  const reservationId = "00000000-0000-4000-8000-000000008001";
+  const startsAtUtc = new Date(`${businessDate}T19:00:00+07:00`).toISOString();
+  const endsAtUtc = new Date(`${businessDate}T20:30:00+07:00`).toISOString();
+  const weekday = new Date(`${businessDate}T12:00:00+07:00`).getUTCDay();
+  db.prepare(`INSERT INTO zones (id, prefix, name_th, name_en, capacity, active, is_synthetic, revision, created_at, updated_at)
+    VALUES (?, 'ACTARR', 'ทดสอบ', 'Arrival test', 4, 1, 0, 1, ?, ?)`).run(zoneId, now, now);
+  db.prepare(`INSERT INTO dining_tables
+    (id, zone_id, table_number, display_id, capacity, layout_x, layout_y, qr_locator, operational_status,
+     revision, is_synthetic, created_at, updated_at)
+    VALUES (?, ?, 1, 'ACTARR-001', 4, 50, 50, ?, 'available', 1, 0, ?, ?)`).run(tableId, zoneId, "1".repeat(48), now, now);
+  db.prepare(`INSERT INTO reservation_service_windows (id, zone_id, weekday, starts_at_local, ends_at_local, duration_minutes, active, is_synthetic)
+    VALUES ('actual-arrival-window', ?, ?, '19:00', '21:00', 90, 1, 0)`).run(zoneId, weekday);
+  db.prepare(`INSERT INTO reservation_requests
+    (id, public_reference, locale, business_date, requested_time_local, starts_at_utc, party_size,
+     seating_preference, guest_name, contact_type, contact_value, special_request, consent_notice_version,
+     status, revision, status_token_hash, status_token_expires_at, is_synthetic, created_at, updated_at)
+    VALUES (?, 'NNA-TEST-ARRIVAL', 'en', ?, '19:00', ?, 2, ?, 'Arrival Guest', 'phone', '+66812345678', NULL,
+      'privacy-v1', 'confirmed', 2, ?, ?, 0, ?, ?)`)
+    .run(reservationId, businessDate, startsAtUtc, zoneId, hash("actual-arrival-status-token"),
+      new Date(Date.now() + 24 * 60 * 60_000).toISOString(), now, now);
+  db.prepare(`INSERT INTO reservation_allocations
+    (id, reservation_id, zone_id, guest_count, starts_at_utc, ends_at_utc, allocated_by, allocated_at)
+    VALUES ('actual-arrival-capacity', ?, ?, 2, ?, ?, ?, ?)`).run(reservationId, zoneId, startsAtUtc, endsAtUtc, ownerId, now);
+  return { reservationId, tableId };
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
@@ -261,6 +313,37 @@ it("attributes actual sessions and orders only to actual days and isolates close
     (id, service_day_id, event_type, entity_id, occurred_at)
     VALUES ('bad-provenance', ?, 'dining_session.opened', 'synthetic-session', ?)`);
   expect(() => crossScope.run(opened.serviceDay.id, now)).toThrow(/actual_service_day_attribution_provenance_mismatch/);
+});
+
+it("accepts a protected reservation arrival when D1 changes include the migration 0088 attribution trigger", async () => {
+  const db = database();
+  const now = await seedProtectedOwner(db);
+  const opened = await openActualDay(db);
+  const { reservationId, tableId } = actualReservation(db, now, opened.serviceDay.businessDate);
+  const triggerInclusiveChanges: Array<{ sql: string; changes: number }> = [];
+
+  const response = await request(db, `/staff/protected/reservations/${reservationId}/arrive`, {
+    method: "POST",
+    body: { expectedRevision: 2, tableIds: [tableId] },
+    arrivalFeatureEnabled: true,
+    includeTriggerChanges: true,
+    changeCounts: triggerInclusiveChanges,
+  });
+
+  expect(response.status, await response.clone().text()).toBe(200);
+  const result = await response.json() as { synthetic: false; status: string; diningSessionId: string };
+  expect(result).toMatchObject({ synthetic: false, status: "arrived" });
+  expect(triggerInclusiveChanges.find(({ sql }) => sql.includes("INSERT INTO dining_sessions"))?.changes).toBeGreaterThan(1);
+  expect(db.prepare("SELECT id, reservation_id, is_synthetic FROM dining_sessions WHERE id=?").get(result.diningSessionId))
+    .toEqual({ id: result.diningSessionId, reservation_id: reservationId, is_synthetic: 0 });
+  expect(db.prepare(`SELECT service_day_id, event_type, entity_id FROM actual_service_day_attributions WHERE entity_id=?`)
+    .get(result.diningSessionId)).toEqual({
+      service_day_id: opened.serviceDay.id,
+      event_type: "dining_session.opened",
+      entity_id: result.diningSessionId,
+    });
+  expect(db.prepare("SELECT status FROM reservation_requests WHERE id=?").get(reservationId)).toEqual({ status: "arrived" });
+  expect(db.prepare("SELECT operational_status FROM dining_tables WHERE id=?").get(tableId)).toEqual({ operational_status: "occupied" });
 });
 
 it("does not let synthetic active sessions block actual day closure", async () => {

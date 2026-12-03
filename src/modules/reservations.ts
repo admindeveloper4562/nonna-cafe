@@ -208,16 +208,18 @@ reservationApi.post("/staff/protected/reservations/:id/arrive", async (context) 
   const operationId = crypto.randomUUID();
   const statements: D1PreparedStatement[] = [];
   const requiredChanges: Array<{ index: number; count: number }> = [];
+  const sessionInsertIndex = statements.length;
   const add = (statement: D1PreparedStatement, count = 1) => {
     requiredChanges.push({ index: statements.length, count });
     statements.push(statement);
   };
-  add(db.prepare(`INSERT INTO dining_sessions
+  statements.push(db.prepare(`INSERT INTO dining_sessions
     (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id, reservation_id)
     SELECT ?, 'active', request.party_size, 1, 0, ?, ?, ?, request.id FROM reservation_requests request
     JOIN reservation_allocations allocation ON allocation.reservation_id = request.id AND allocation.released_at IS NULL
     JOIN zones ON zones.id = allocation.zone_id AND zones.is_synthetic = 0 AND zones.active = 1
-    WHERE request.id = ? AND request.status = 'confirmed' AND request.revision = ? AND request.is_synthetic = 0`)
+    WHERE request.id = ? AND request.status = 'confirmed' AND request.revision = ? AND request.is_synthetic = 0
+    RETURNING id`)
     .bind(diningSessionId, actor.user.id, now, operationId, id, input.expectedRevision));
   add(protectedArrivalAudit(db, actor.user.id, context.get("requestId"), "reservation.dining_session_opened",
     "dining_session", diningSessionId, now, { reservationId: id, partySize: current.partySize, tableCount: selection.tables.length }));
@@ -267,8 +269,9 @@ reservationApi.post("/staff/protected/reservations/:id/arrive", async (context) 
   add(protectedArrivalAudit(db, actor.user.id, context.get("requestId"), "reservation.capacity_released",
     "reservation", id, now, { reasonCode: "guest_arrived", revision: nextRevision }));
   try {
-    const results = await db.batch(statements);
-    if (requiredChanges.some(({ index, count }) => results[index]?.meta.changes !== count)) {
+    const results = await db.batch<{ id: string }>(statements);
+    if (results[sessionInsertIndex]?.results?.[0]?.id !== diningSessionId
+      || requiredChanges.some(({ index, count }) => results[index]?.meta.changes !== count)) {
       return apiFailure(context, "CONFLICT", "The reservation or selected table changed. Reload before continuing.", 409);
     }
   } catch (error) {

@@ -9,7 +9,7 @@ const tableId = "00000000-0000-4000-8000-000000000601";
 const now = "2026-12-03T12:00:00.000Z";
 
 async function setup(options: { enabled?: boolean; appEnv?: "staging" | "production"; capabilities?: string[]; changesAt?: number;
-  openActualServiceDay?: boolean; batchError?: string } = {}) {
+  openActualServiceDay?: boolean; batchError?: string; sessionInsertChanges?: number; sessionInsertMissing?: boolean } = {}) {
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
   const email = "owner@example.test";
@@ -52,7 +52,10 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
     async batch(statements: Statement[]) {
       batches.push(statements.map(({ sql, values }) => ({ sql, values })));
       if (options.batchError) throw new Error(options.batchError);
-      return statements.map((_, index) => ({ meta: { changes: index === options.changesAt ? 0 : 1 } }));
+      return statements.map((statement, index) => ({
+        results: index === 0 && !options.sessionInsertMissing ? [{ id: statement.values[0] }] : [],
+        meta: { changes: index === 0 ? options.sessionInsertChanges ?? 1 : index === options.changesAt ? 0 : 1 },
+      }));
     },
   } as unknown as D1Database;
   const env = {
@@ -142,14 +145,15 @@ describe("protected actual reservation arrival", () => {
   });
 
   it("atomically opens an actual dining session, assigns actual tables and records audited arrival", async () => {
-    const fixture = await setup({ capabilities: ["reservations:write"] });
+    const fixture = await setup({ capabilities: ["reservations:write"], sessionInsertChanges: 2 });
     const response = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}/arrive`, {
       method: "POST", headers: headers(true), body: JSON.stringify({ expectedRevision: 2, tableIds: [tableId] }),
     }, fixture.env);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ synthetic: false, id: reservationId, status: "arrived", revision: 3, tableCount: 1 });
     const batch = fixture.batches[0] ?? [];
-    expect(batch.some(({ sql }) => sql.includes("INSERT INTO dining_sessions") && sql.includes("request.party_size, 1, 0, ?"))).toBe(true);
+    expect(batch.some(({ sql }) => sql.includes("INSERT INTO dining_sessions") && sql.includes("request.party_size, 1, 0, ?")
+      && sql.includes("RETURNING id"))).toBe(true);
     expect(batch.some(({ sql }) => sql.includes("INSERT INTO table_allocations") && sql.includes("VALUES (?, ?, ?, ?, ?, ?, 0, ?)"))).toBe(true);
     expect(batch.some(({ sql }) => sql.includes("UPDATE dining_tables") && sql.includes("is_synthetic = 0") && sql.includes("revision = ?"))).toBe(true);
     expect(batch.some(({ sql }) => sql.includes("UPDATE reservation_requests") && sql.includes("is_synthetic = 0") && sql.includes("revision = ?"))).toBe(true);
@@ -160,6 +164,14 @@ describe("protected actual reservation arrival", () => {
     const selection = fixture.queries.find(({ sql }) => sql.includes("table_row.id IN"));
     expect(selection?.sql).toContain("table_row.is_synthetic = ? AND zones.is_synthetic = ?");
     expect(selection?.values.slice(-2)).toEqual([0, 0]);
+  });
+
+  it("requires the direct returned session row even when trigger-inclusive changes are nonzero", async () => {
+    const fixture = await setup({ sessionInsertChanges: 2, sessionInsertMissing: true });
+    const response = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}/arrive`, {
+      method: "POST", headers: headers(true), body: JSON.stringify({ expectedRevision: 2, tableIds: [tableId] }),
+    }, fixture.env);
+    expect(response.status).toBe(409);
   });
 
   it("does not claim arrival success when a revision-guarded batch write loses", async () => {
