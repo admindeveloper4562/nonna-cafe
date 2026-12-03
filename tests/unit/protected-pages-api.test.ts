@@ -284,6 +284,18 @@ it("authors, publishes, revises, and rolls back actual content without crossing 
     }, fixture.env);
     expect(response.status, action).toBe(200);
   }
+  const publicPage = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, fixture.env);
+  expect(publicPage.status).toBe(200);
+  expect(await publicPage.json()).toMatchObject({ slug: "about-us", title: "About us", synthetic: false });
+  const disabledStaging = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, {
+    ...fixture.env, PROTECTED_CMS_ENABLED: "false",
+  } as unknown as Env);
+  expect(disabledStaging.status).toBe(404);
+  const localSynthetic = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, {
+    ...fixture.env, APP_ENV: "development", DEV_AUTH_ENABLED: "true", PROTECTED_AUTH_ENABLED: "false", PROTECTED_CMS_ENABLED: "false",
+  } as unknown as Env);
+  expect(localSynthetic.status).toBe(200);
+  expect(await localSynthetic.json()).toMatchObject({ slug: "about-us", synthetic: true });
   expect(fixture.sqlite.prepare(`SELECT is_synthetic, state FROM content_page_revisions
     WHERE page_id = (SELECT page_id FROM protected_page_routes WHERE public_slug = 'about-us')`).get()).toEqual({
     is_synthetic: 0, state: "published",
@@ -322,4 +334,31 @@ it("authors, publishes, revises, and rolls back actual content without crossing 
   ]);
   expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM audit_events WHERE entity_type = 'page'").get()).toMatchObject({ total: 7 });
   expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM pages WHERE slug = 'about-us' AND is_synthetic = 1").get()).toEqual({ total: 1 });
+});
+
+it("publishes actual experiences through their protected public slugs only in gated staging", async () => {
+  const fixture = await protectedPageDatabase();
+  const headers = {
+    Cookie: "nonna_session=protected-token", Origin: fixture.origin,
+    "X-CSRF-Token": "protected-csrf-token-12345678901234567890", "Content-Type": "application/json",
+  };
+  const pagesUrl = `${fixture.origin}/api/v1/admin/protected/pages`;
+  const created = await worker.request(pagesUrl, {
+    method: "POST", headers,
+    body: JSON.stringify({ slug: "seasonal-evening", kind: "experience", locale: "en", title: "Seasonal evening", description: null, blocks: [] }),
+  }, fixture.env);
+  expect(created.status).toBe(201);
+  for (const action of ["review", "approve", "publish"]) {
+    expect((await worker.request(`${pagesUrl}/seasonal-evening/${action}`, {
+      method: "POST", headers, body: JSON.stringify({ locale: "en", expectedRevision: 1 }),
+    }, fixture.env)).status).toBe(200);
+  }
+  const publicExperiences = await worker.request(`${fixture.origin}/api/v1/public/experiences?locale=en`, {}, fixture.env);
+  expect(publicExperiences.status).toBe(200);
+  expect(await publicExperiences.json()).toMatchObject({ items: [{ slug: "seasonal-evening", synthetic: false }] });
+  const disabled = await worker.request(`${fixture.origin}/api/v1/public/experiences?locale=en`, {}, {
+    ...fixture.env, PROTECTED_CMS_ENABLED: "false",
+  } as unknown as Env);
+  expect(disabled.status).toBe(200);
+  expect(await disabled.json()).toEqual({ locale: "en", items: [] });
 });

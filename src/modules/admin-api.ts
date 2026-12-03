@@ -1553,7 +1553,7 @@ async function authorizeProtectedPages(
   capability: string,
   mutation = false,
 ): Promise<(Actor & { executionScope: "protected_actual" }) | Response> {
-  const featureEnabled = (context.env as Env & { PROTECTED_CMS_ENABLED?: string }).PROTECTED_CMS_ENABLED === "true";
+  const featureEnabled = String(context.env.PROTECTED_CMS_ENABLED) === "true";
   const actor = await getProtectedActor(context, featureEnabled, capability, mutation);
   if (actor instanceof Response) return actor;
   if (actor.user.role !== "owner" && actor.user.role !== "manager") {

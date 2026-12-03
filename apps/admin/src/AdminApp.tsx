@@ -385,6 +385,8 @@ function WebsiteNavigationEditor({ session }: { session: AdminSession }) {
 function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }: {
   session: AdminSession; initialLocale?: "th-TH" | "en"; translationMode?: boolean;
 }) {
+  const localDevelopment = isLocalDevelopmentBrowser();
+  const protectedActual = !localDevelopment;
   const [pages, setPages] = useState<AdminPageRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [media, setMedia] = useState<AdminMediaResponse["assets"]>([]);
@@ -424,10 +426,14 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
   }));
   const historyKey = selected ? `${selected.slug}:${selected.locale}:${selected.revision}` : "";
   const history = historyState.key === historyKey ? historyState.revisions : [];
-  const canWrite = can(session, "content:write");
+  const canWrite = can(session, "content:write") && (localDevelopment || session.user.role === "owner" || session.user.role === "manager");
 
   async function reload(selectFirst = false) {
-    const [pageResult, mediaResult, menuResult] = await Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]);
+    const [pageResult, mediaResult, menuResult] = await Promise.all([
+      getAdminPages(),
+      localDevelopment ? getAdminMedia() : Promise.resolve({ assets: [] } as AdminMediaResponse),
+      localDevelopment ? getAdminMenu() : Promise.resolve({ categories: [], items: [] } as AdminMenuResponse),
+    ]);
     setPages(pageResult.pages);
     setMedia(mediaResult.assets.filter(selectableMedia));
     setMenuItems(menuResult.items);
@@ -436,15 +442,21 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAdminPages(), getAdminMedia(), getAdminMenu()]).then(([pageResult, mediaResult, menuResult]) => {
+    void Promise.all([
+      getAdminPages(),
+      localDevelopment ? getAdminMedia() : Promise.resolve({ assets: [] } as AdminMediaResponse),
+      localDevelopment ? getAdminMenu() : Promise.resolve({ categories: [], items: [] } as AdminMenuResponse),
+    ]).then(([pageResult, mediaResult, menuResult]) => {
       if (!active) return;
       setPages(pageResult.pages);
       setMedia(mediaResult.assets.filter(selectableMedia));
       setMenuItems(menuResult.items);
       if (!selectionMade.current) setSelectedSlug(pageResult.pages[0]?.slug ?? "");
-    }).catch(() => { if (active) setError("โหลดหน้าและคลังสื่อไม่ได้"); }).finally(() => { if (active) setLoading(false); });
+    }).catch(() => { if (active) setError(protectedActual
+      ? "พื้นที่แก้ไขเนื้อหาจริงยังไม่พร้อมใน staging หรือยังไม่ได้เปิดใช้งาน"
+      : "โหลดหน้าและคลังสื่อไม่ได้"); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [localDevelopment, protectedActual]);
   useEffect(() => {
     if (!historyKey) return;
     void getAdminPageRevisions(selectedSlug, locale).then((result) => setHistoryState({ key: historyKey, revisions: result.revisions })).catch(() => setHistoryState({ key: historyKey, revisions: [] }));
@@ -505,9 +517,11 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
 
   return (
     <section className="admin-view">
-      <PageHeading eyebrow={translationMode ? "Localization · English translation" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
+      <PageHeading eyebrow={translationMode ? "Localization · English translation" : protectedActual ? "Protected staging · actual records" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
         title={translationMode ? "Translations · EN" : "Pages · ระบบจัดการเนื้อหา"}
-        note="แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่" />
+        note={protectedActual
+          ? "พื้นที่ staging ที่ป้องกันไว้ · การเผยแพร่มีผลเฉพาะ staging และไม่เปลี่ยน production · การแก้ไขสื่อจริงใช้ได้เมื่อ Protected Media CMS พร้อม"
+          : "แก้ไขบล็อกข้อความและสื่อแยกตามภาษา บันทึกร่างจะไม่เปลี่ยนหน้าสาธารณะจนกว่าจะผ่านตรวจทานและเผยแพร่"} />
       {translationMode && !loading && <div className="admin-translation-summary admin-configuration-panel" role="status">
         <p>ต้นฉบับภาษาไทย {thaiPages.length} หน้า · มีฉบับภาษาอังกฤษ {thaiPages.length - missingTranslations.length} หน้า · เผยแพร่ภาษาอังกฤษ {thaiPages.length - missingTranslations.length - unpublishedTranslations.length} หน้า</p>
         {missingTranslations.length > 0 && <p>ยังไม่มีฉบับอังกฤษ: {missingTranslations.map((page) => page.slug).join(", ")} · เลือก slug เพื่อสร้างร่างคำแปล</p>}
@@ -541,10 +555,14 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
               <label className="admin-cms-wide"><span>คำอธิบายสำหรับการค้นหา</span><textarea rows={2} maxLength={320} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
             </div>
             <div className="admin-block-toolbar"><h2>บล็อกเนื้อหา</h2><div><label><span>เพิ่มบล็อก</span><select aria-label="ชนิดบล็อกใหม่" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as typeof newBlockType)}>
-              <option value="heading">หัวข้อ</option><option value="paragraph">ย่อหน้า</option><option value="image">ภาพ</option><option value="gallery">แกลเลอรี</option><option value="menu-highlights">เมนูแนะนำ</option><option value="cta">ปุ่มเรียกดู</option>
+              <option value="heading">หัวข้อ</option><option value="paragraph">ย่อหน้า</option>
+              {localDevelopment && <><option value="image">ภาพ</option><option value="gallery">แกลเลอรี</option><option value="menu-highlights">เมนูแนะนำ</option></>}
+              <option value="cta">ปุ่มเรียกดู</option>
             </select></label><button className="admin-secondary-button" type="button" onClick={addBlock}>เพิ่มบล็อก</button></div></div>
             <div className="admin-cms-blocks">
-              {draft.blocks.map((block, index) => <PageBlockEditor key={`${selectedSlug}-${locale}-${index}`} block={block} media={media} menuItems={menuItems.filter((item) => item.publishedRevision !== null)} onChange={(next) => setDraft((current) => ({ ...current, blocks: current.blocks.map((old, slot) => slot === index ? next : old) }))} onRemove={() => setDraft((current) => ({ ...current, blocks: current.blocks.filter((_, slot) => slot !== index) }))} />)}
+              {protectedActual && draft.blocks.some((block) => block.type === "image" || block.type === "gallery" || block.type === "menu-highlights") &&
+                <p className="admin-inline-loading" role="status">บล็อกสื่อและเมนูเดิมจะถูกเก็บไว้ · เพิ่มหรือเปลี่ยนรายการได้เมื่อ Protected Media และ Menu CMS พร้อม</p>}
+              {draft.blocks.map((block, index) => <PageBlockEditor key={`${selectedSlug}-${locale}-${index}`} block={block} media={media} menuItems={menuItems.filter((item) => item.publishedRevision !== null)} actualProtected={protectedActual} onChange={(next) => setDraft((current) => ({ ...current, blocks: current.blocks.map((old, slot) => slot === index ? next : old) }))} onRemove={() => setDraft((current) => ({ ...current, blocks: current.blocks.filter((_, slot) => slot !== index) }))} />)}
               {!draft.blocks.length && <p className="admin-empty-note">ยังไม่มีบล็อก เลือกชนิดบล็อกเพื่อเพิ่มเนื้อหา</p>}
             </div>
             {selected && <p className="admin-form-warning">แก้ไขสร้าง revision ใหม่ · ปัจจุบัน {selected.revision} · เผยแพร่แล้ว {selected.publishedRevision ?? "ไม่มี"}</p>}
@@ -555,7 +573,7 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
             <div className="admin-workflow__actions">
               {selected.state === "draft" && can(session, "content:review") && <button type="button" onClick={() => void transition("review")} disabled={busy}>ส่งตรวจทาน</button>}
               {selected.state === "review" && can(session, "content:review") && <button type="button" onClick={() => void transition("approve")} disabled={busy}>อนุมัติ revision</button>}
-              {selected.state === "approved" && can(session, "content:publish") && <button className="admin-primary-button" type="button" onClick={() => void transition("publish")} disabled={busy}>เผยแพร่ในเครื่อง</button>}
+              {selected.state === "approved" && can(session, "content:publish") && <button className="admin-primary-button" type="button" onClick={() => void transition("publish")} disabled={busy}>{protectedActual ? "เผยแพร่ใน staging" : "เผยแพร่ในเครื่อง"}</button>}
             </div>
             {history.filter((revision) => revision.state === "published" && revision.revision !== selected.revision).map((revision) => <button className="admin-history-button" key={revision.revision} type="button" disabled={busy || !can(session, "content:publish")} onClick={() => void rollback(revision.revision)}>กู้คืน revision {revision.revision} · {revision.title}</button>)}
           </section>}
@@ -566,16 +584,23 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
   );
 }
 
-function PageBlockEditor({ block, media, menuItems, onChange, onRemove }: {
+function PageBlockEditor({ block, media, menuItems, actualProtected, onChange, onRemove }: {
   block: ContentBlock; media: AdminMediaResponse["assets"]; menuItems: AdminMenuResponse["items"];
-  onChange: (block: ContentBlock) => void; onRemove: () => void;
+  actualProtected: boolean; onChange: (block: ContentBlock) => void; onRemove: () => void;
 }) {
   return <fieldset className="admin-cms-block"><legend>{block.type}</legend>
     {block.type === "heading" && <><label><span>ระดับหัวข้อ</span><select value={block.level} onChange={(event) => onChange({ ...block, level: Number(event.target.value) as 2 | 3 })}><option value={2}>หัวข้อ 2</option><option value={3}>หัวข้อ 3</option></select></label><label><span>ข้อความหัวข้อ</span><input maxLength={500} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label></>}
     {block.type === "paragraph" && <label><span>ข้อความย่อหน้า</span><textarea rows={3} maxLength={5000} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} /></label>}
-    {block.type === "image" && <><label><span>ภาพที่อนุมัติสำหรับพัฒนา</span><select value={block.assetId} onChange={(event) => onChange({ ...block, assetId: event.target.value })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id}</option>)}</select></label><label><span>คำบรรยายภาพ</span><input maxLength={500} value={block.alt} onChange={(event) => onChange({ ...block, alt: event.target.value })} /></label></>}
-    {block.type === "gallery" && <label><span>เลือกภาพ · กดค้างเพื่อเลือกหลายภาพ</span><select multiple value={block.assetIds} onChange={(event) => onChange({ ...block, assetIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.alt ?? "ไม่มีคำบรรยาย"}</option>)}</select></label>}
-    {block.type === "menu-highlights" && <label><span>เมนูที่เผยแพร่แล้ว · เลือกได้หลายรายการ</span><select multiple value={block.itemIds} onChange={(event) => onChange({ ...block, itemIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{menuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+    {block.type === "image" && <>{actualProtected
+      ? <p>สื่อที่ผูกไว้: {block.assetId} · เปลี่ยนได้เมื่อ Protected Media CMS พร้อม</p>
+      : <label><span>ภาพที่อนุมัติสำหรับพัฒนา</span><select value={block.assetId} onChange={(event) => onChange({ ...block, assetId: event.target.value })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id}</option>)}</select></label>}
+      <label><span>คำบรรยายภาพ</span><input maxLength={500} value={block.alt} onChange={(event) => onChange({ ...block, alt: event.target.value })} /></label></>}
+    {block.type === "gallery" && (actualProtected
+      ? <p>ภาพในแกลเลอรี: {block.assetIds.join(", ") || "ไม่มีภาพ"} · จัดการได้เมื่อ Protected Media CMS พร้อม</p>
+      : <label><span>เลือกภาพ · กดค้างเพื่อเลือกหลายภาพ</span><select multiple value={block.assetIds} onChange={(event) => onChange({ ...block, assetIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{media.map((asset) => <option key={asset.id} value={asset.id}>{asset.id} · {asset.alt ?? "ไม่มีคำบรรยาย"}</option>)}</select></label>)}
+    {block.type === "menu-highlights" && (actualProtected
+      ? <p>รายการเมนูที่ผูกไว้: {block.itemIds.join(", ") || "ไม่มีรายการ"} · จัดการได้เมื่อ Protected Menu CMS พร้อม</p>
+      : <label><span>เมนูที่เผยแพร่แล้ว · เลือกได้หลายรายการ</span><select multiple value={block.itemIds} onChange={(event) => onChange({ ...block, itemIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{menuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>)}
     {block.type === "cta" && <><label><span>ข้อความปุ่ม</span><input maxLength={100} value={block.label} onChange={(event) => onChange({ ...block, label: event.target.value })} /></label><label><span>ปลายทาง · ใช้ URL ภายในหรือ HTTPS</span><input maxLength={2048} value={block.href} onChange={(event) => onChange({ ...block, href: event.target.value })} /></label></>}
     <button className="admin-text-button" type="button" onClick={onRemove}>ลบบล็อกนี้</button>
   </fieldset>;
