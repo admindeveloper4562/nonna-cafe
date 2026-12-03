@@ -40,6 +40,18 @@ BEGIN
   SELECT RAISE(ABORT, 'protected_page_route_requires_actual_page_author');
 END;
 
+CREATE TRIGGER protected_page_route_identity_immutable
+BEFORE UPDATE ON protected_page_routes
+BEGIN
+  SELECT RAISE(ABORT, 'protected_page_route_identity_immutable');
+END;
+
+CREATE TRIGGER protected_page_route_no_delete
+BEFORE DELETE ON protected_page_routes
+BEGIN
+  SELECT RAISE(ABORT, 'protected_page_route_no_delete');
+END;
+
 CREATE TRIGGER content_page_revision_provenance_insert_guard
 BEFORE INSERT ON content_page_revisions
 WHEN NEW.page_id IS NULL OR NOT EXISTS (
@@ -51,9 +63,9 @@ WHEN NEW.page_id IS NULL OR NOT EXISTS (
 )) OR (NEW.is_synthetic = 0 AND (
   NEW.author_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM protected_page_routes route
-    JOIN users author ON author.id = route.created_by
-    WHERE route.page_id = NEW.page_id AND author.is_synthetic = 0
-      AND author.status = 'active' AND author.role IN ('owner', 'manager')
+    JOIN users editor ON editor.id = NEW.author_id
+    WHERE route.page_id = NEW.page_id AND editor.is_synthetic = 0
+      AND editor.status = 'active' AND editor.role IN ('owner', 'manager')
   )
 ))
 BEGIN

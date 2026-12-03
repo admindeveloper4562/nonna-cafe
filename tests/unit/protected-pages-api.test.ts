@@ -19,6 +19,9 @@ it("preserves synthetic page provenance and isolates protected page routes in mi
     VALUES ('synthetic-owner', 'synthetic@example.test', 'Synthetic Owner', 'owner', 'active', 'development', ?, ?),
       ('actual-owner', 'actual@example.test', 'Owner', 'owner', 'active', 'development', ?, ?)`)
     .run(now, now, now, now);
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
+    VALUES ('actual-marketing', 'marketing@example.test', 'Marketing', 'marketing', 'active', 'development', ?, ?, 0)`)
+    .run(now, now);
   sqlite.prepare("UPDATE users SET is_synthetic = 0 WHERE id = 'actual-owner'").run();
   sqlite.prepare("INSERT INTO pages (id, slug, kind, created_at, updated_at) VALUES ('synthetic-home', 'home', 'page', ?, ?)")
     .run(now, now);
@@ -53,6 +56,12 @@ it("preserves synthetic page provenance and isolates protected page routes in mi
     (id, slug, locale, revision, state, title, content_json, created_at, page_id, seo_json, author_id, approval_state, is_synthetic)
     VALUES ('mixed-provenance', 'protected-home-actual', 'th', 1, 'draft', 'Mixed', '[]', ?, 'actual-home', '{}', 'actual-owner', 'none', 1)`)
     .run(now)).toThrow(/content_page_revision_provenance_mismatch/);
+  expect(() => sqlite.prepare(`INSERT INTO content_page_revisions
+    (id, slug, locale, revision, state, title, content_json, created_at, page_id, seo_json, author_id, approval_state, is_synthetic)
+    VALUES ('unauthorized-author', 'protected-home-actual', 'th', 1, 'draft', 'Mixed', '[]', ?, 'actual-home', '{}', 'actual-marketing', 'none', 0)`)
+    .run(now)).toThrow(/content_page_revision_provenance_mismatch/);
+  expect(() => sqlite.prepare("UPDATE protected_page_routes SET public_slug = 'renamed' WHERE page_id = 'actual-home'").run())
+    .toThrow(/protected_page_route_identity_immutable/);
   expect(() => sqlite.prepare("UPDATE content_page_revisions SET title = 'Changed' WHERE id = 'actual-home-en'").run())
     .toThrow(/protected_page_revision_content_immutable/);
   expect(() => sqlite.prepare("DELETE FROM content_page_revisions WHERE id = 'actual-home-en'").run())
