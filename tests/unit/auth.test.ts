@@ -197,7 +197,8 @@ async function protectedAuthEnvironment(options: {
 
 it("resolves only an activated non-synthetic identity in explicitly enabled staging", async () => {
   const { env, queries } = await protectedAuthEnvironment({ enabled: true, identity: true });
-  const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
+  const host = "https://staging-nonna.admin-developer4562.workers.dev";
+  const response = await worker.request(`${host}/api/v1/auth/session`, {
     headers: { cookie: "nonna_session=opaque-protected-session" },
   }, env);
 
@@ -211,6 +212,13 @@ it("resolves only an activated non-synthetic identity in explicitly enabled stag
   expect(queries[0]).toContain("credential.email_verified_at IS NOT NULL");
   expect(queries[0]).toContain("s.expires_at > ?");
   expect(queries[0]).toContain("s.issued_at > ?");
+
+  const sessionQueries = queries.length;
+  const unqualifiedAdmin = await worker.request(`${host}/api/v1/admin/pages`, {
+    headers: { cookie: "nonna_session=opaque-protected-session" },
+  }, env);
+  expect(unqualifiedAdmin.status).toBe(401);
+  expect(queries).toHaveLength(sessionQueries);
 });
 
 it("requires protected manager PIN sessions to retain verified recovery email and active M classification", async () => {

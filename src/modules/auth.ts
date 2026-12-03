@@ -91,14 +91,14 @@ authApi.post("/dev/session", async (context) => {
 });
 
 authApi.get("/session", async (context) => {
-  const actor = await getActor(context);
+  const actor = await getActor(context, { allowProtected: true });
   if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to access this workspace.", 401);
   context.header("Cache-Control", "no-store");
   return context.json(AdminSessionSchema.parse(actor));
 });
 
 authApi.post("/logout", async (context) => {
-  const actor = await getActor(context);
+  const actor = await getActor(context, { allowProtected: true });
   if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to access this workspace.", 401);
   if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   const now = new Date().toISOString();
@@ -111,9 +111,10 @@ authApi.post("/logout", async (context) => {
   return context.body(null, 204);
 });
 
-export async function getActor(context: RequestContext): Promise<Actor | null> {
+export async function getActor(context: RequestContext, options: { allowProtected?: boolean } = {}): Promise<Actor | null> {
   const localDevelopment = isLocalDevelopment(context);
-  if ((!localDevelopment && !protectedStagingAuthEnabled(context)) || !context.env.DB) return null;
+  const protectedSessionAllowed = options.allowProtected === true && protectedStagingAuthEnabled(context);
+  if ((!localDevelopment && !protectedSessionAllowed) || !context.env.DB) return null;
   const token = readCookie(context.req.header("cookie"), cookieName);
   if (!token) return null;
   const tokenHash = await digest(token);
