@@ -806,7 +806,7 @@ async function protectedConfigurationReadiness(context: RequestContext) {
     const verifications = await db.prepare(`SELECT event.entity_id AS revisionId, MAX(event.occurred_at) AS verifiedAt
       FROM audit_events event JOIN users owner ON owner.id = event.actor_id AND owner.role = 'owner' AND owner.is_synthetic = 0
       WHERE event.entity_type = 'setting' AND event.action IN ('settings.preparation_stations.verified',
-        'settings.restaurant_profile.verified', 'settings.restaurant_profile.payment_destination.verified',
+        'settings.restaurant_profile.verified',
         'settings.private_event_policy.verified') GROUP BY event.entity_id`).all<{ revisionId: string; verifiedAt: string }>();
     const destinationVerifications = await db.prepare(`SELECT event.entity_id AS revisionId, event.occurred_at AS verifiedAt,
         event.details_json AS detailsJson

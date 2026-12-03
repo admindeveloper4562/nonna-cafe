@@ -1,3 +1,4 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
 import { expect, it } from "vitest";
@@ -22,7 +23,7 @@ function actualItem() {
   };
 }
 
-async function setup(options: { cms?: string; auth?: string; role?: "owner" | "manager"; firstChange?: number } = {}) {
+async function setup(options: { cms?: string; auth?: string; role?: "owner" | "manager"; firstChange?: number; archiveDb?: DatabaseSync; beforeArchive?: () => void } = {}) {
   const email = options.role === "manager" ? "manager@example.test" : "owner@example.test";
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
@@ -42,6 +43,9 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
         async first<T>() {
           if (sql.includes("SELECT s.id AS sessionId")) return session as T;
           if (sql.includes("FROM role_permissions")) return null;
+          if (options.archiveDb && sql.includes("FROM menu_items") && sql.includes("archived_at IS NULL")) {
+            return (options.archiveDb.prepare(sql).get(...query.values as SQLInputValue[]) as T) ?? null;
+          }
           if (sql.includes("FROM menu_categories WHERE id = ? AND is_synthetic = 0")) return { found: 1 } as T;
           if (sql.includes("FROM menu_items WHERE id = ? AND is_synthetic = 0 AND revision = ?")) return { id: "actual-item" } as T;
           if (sql.includes("FROM audit_events WHERE entity_id = ? AND request_id = ?")) return { found: 1 } as T;
@@ -61,6 +65,12 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
     },
     async batch(statements: Array<{ sql: string; values: unknown[] }>) {
       batches.push(statements);
+      const update = statements[0];
+      if (options.archiveDb && update?.sql.includes("UPDATE menu_categories")) {
+        options.beforeArchive?.();
+        const changes = Number(options.archiveDb.prepare(update.sql).run(...update.values as SQLInputValue[]).changes);
+        return [{ meta: { changes } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }];
+      }
       return statements.map((_, index) => ({ meta: { changes: index === 0 ? options.firstChange ?? 1 : 1 } }));
     },
   } as unknown as D1Database;
@@ -139,4 +149,36 @@ it("does not report or audit a workflow transition when the guarded revision upd
   expect(response.status).toBe(409);
   expect((await response.json() as { code: string }).code).toBe("CONFLICT");
   expect(fixture.batches[0]?.[1]?.sql).toContain("changes() = 1");
+});
+
+
+it("keeps a category with a published item even when its draft moved, including at the write guard", async () => {
+  for (const concurrent of [false, true]) {
+    const db = new DatabaseSync(":memory:");
+    try {
+      db.exec(`
+        CREATE TABLE menu_categories (
+          id TEXT PRIMARY KEY, revision INTEGER, state TEXT, active INTEGER, published_revision INTEGER,
+          archived_at TEXT, updated_at TEXT, is_synthetic INTEGER
+        );
+        CREATE TABLE menu_items (id TEXT PRIMARY KEY, category_id TEXT, published_revision INTEGER, is_synthetic INTEGER, archived_at TEXT);
+        CREATE TABLE menu_item_revisions (item_id TEXT, revision INTEGER, category_id TEXT, state TEXT);
+        INSERT INTO menu_categories VALUES ('published-category', 1, 'published', 1, 1, NULL, NULL, 0);
+      `);
+      const publish = () => db.exec(`
+        INSERT INTO menu_items VALUES ('moved-item', 'draft-category', 1, 0, NULL);
+        INSERT INTO menu_item_revisions VALUES ('moved-item', 1, 'published-category', 'published');
+        INSERT INTO menu_item_revisions VALUES ('moved-item', 2, 'draft-category', 'draft');
+      `);
+      if (!concurrent) publish();
+      const fixture = await setup({ archiveDb: db, beforeArchive: concurrent ? publish : undefined });
+      const result = await worker.fetch(request("/api/v1/admin/protected/menu/categories/published-category/archive",
+        "POST", { expectedRevision: 1 }), fixture.env);
+      expect(result.status).toBe(409);
+      expect(fixture.batches).toHaveLength(concurrent ? 1 : 0);
+      expect(db.prepare("SELECT state FROM menu_categories").get()).toEqual({ state: "published" });
+    } finally {
+      db.close();
+    }
+  }
 });

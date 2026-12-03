@@ -136,6 +136,24 @@ describe("protected restaurant profile CMS", () => {
     expect(JSON.stringify(body)).not.toContain("Synthetic café");
   });
 
+  it("does not count a payment destination check as profile verification", async () => {
+    const f = await fixture();
+    const at = "2026-12-03T00:00:00.000Z";
+    const insert = f.sqlite.prepare(`INSERT INTO audit_events VALUES (?, 'owner-1', ?, 'setting',
+      'actual-settings-7', ?, ?, '{}')`);
+    insert.run("destination-check", "settings.restaurant_profile.payment_destination.verified", "request-1", at);
+    const read = () => worker.request(`${f.host}/api/v1/admin/configuration/readiness`, { headers }, f.env);
+    const unchecked = await read();
+    expect(unchecked.status).toBe(200);
+    expect(await unchecked.json()).toMatchObject({
+      configuration: { categories: { governance: { status: "pending_verification", lastVerifiedAt: null } } },
+    });
+    insert.run("profile-check", "settings.restaurant_profile.verified", "request-2", at);
+    expect(await (await read()).json()).toMatchObject({
+      configuration: { categories: { governance: { status: "verified", lastVerifiedAt: at } } },
+    });
+  });
+
   it("saves a protected owner draft with scoped CAS and a globally unique revision", async () => {
     const f = await fixture();
     const response = await worker.request(`${f.host}/api/v1/admin/restaurant-settings/drafts`, {

@@ -102,7 +102,8 @@ adminApi.get("/protected/pages/:slug/revisions", async (context) => {
   const slug = context.req.param("slug");
   try {
     const result = await db.prepare(`
-      SELECT content.revision, CASE WHEN content.approval_state = 'approved' THEN 'approved' ELSE content.state END AS state,
+      SELECT content.revision, CASE WHEN content.state = 'published' THEN 'published'
+        WHEN content.approval_state = 'approved' THEN 'approved' ELSE content.state END AS state,
              content.title, content.created_at AS createdAt, content.published_at AS publishedAt
       FROM protected_page_routes route
       JOIN pages page ON page.id = route.page_id AND page.is_synthetic = 0

@@ -235,15 +235,22 @@ menuAdminApi.post("/protected/menu/categories/:id/archive", async (context) => {
   const revision = expectedRevision + 1;
   const now = new Date().toISOString();
   const db = context.env.DB!;
-  const activeItems = await db.prepare("SELECT COUNT(*) AS count FROM menu_items WHERE category_id = ? AND is_synthetic = 0 AND archived_at IS NULL")
-    .bind(id).first<{ count: number }>();
-  if ((activeItems?.count ?? 0) > 0) return conflict(context, "Archive or move every active actual menu item before archiving this category.");
+  const activeItemsInCategory = `
+    SELECT 1 FROM menu_items item
+    WHERE item.is_synthetic = 0 AND item.archived_at IS NULL
+      AND (item.category_id = ? OR EXISTS (
+        SELECT 1 FROM menu_item_revisions published
+        WHERE published.item_id = item.id AND published.revision = item.published_revision
+          AND published.state = 'published' AND published.category_id = ?
+      ))`;
+  const activeItem = await db.prepare(activeItemsInCategory).bind(id, id).first();
+  if (activeItem) return conflict(context, "Archive or move every active actual menu item before archiving this category.");
   try {
     const results = await db.batch([
       db.prepare(`UPDATE menu_categories SET revision = ?, state = 'archived', active = 0, published_revision = NULL, archived_at = ?, updated_at = ?
         WHERE id = ? AND is_synthetic = 0 AND revision = ? AND archived_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM menu_items WHERE category_id = ? AND is_synthetic = 0 AND archived_at IS NULL)`)
-        .bind(revision, now, now, id, expectedRevision, id),
+          AND NOT EXISTS (${activeItemsInCategory})`)
+        .bind(revision, now, now, id, expectedRevision, id, id),
       auditAfterChange(db, actor, "menu.category.archived", "menu_category", id, context.get("requestId"), now, revision, id, revision),
       db.prepare(`INSERT INTO menu_category_revisions (category_id, revision, slug, sort_order, active, state, author_id, created_at)
         SELECT id, ?, slug, sort_order, 0, 'archived', ?, ? FROM menu_categories WHERE id = ? AND is_synthetic = 0 AND revision = ?`)

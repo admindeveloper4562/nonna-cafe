@@ -308,6 +308,11 @@ it("authors, publishes, revises, and rolls back actual content without crossing 
     body: JSON.stringify({ locale: "en", title: "Revised about page", description: null, blocks: [], expectedRevision: 1 }),
   }, fixture.env);
   expect(edited.status).toBe(200);
+  const history = await worker.request(`${pageUrl}/about-us/revisions?locale=en`, { headers }, fixture.env);
+  expect(history.status).toBe(200);
+  expect(await history.json()).toMatchObject({
+    revisions: [{ revision: 2, state: "draft" }, { revision: 1, state: "published" }],
+  });
   const stalePublish = await worker.request(`${pageUrl}/about-us/publish`, {
     method: "POST", headers, body: JSON.stringify({ locale: "en", expectedRevision: 1 }),
   }, fixture.env);
