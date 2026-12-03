@@ -204,7 +204,7 @@ export const PublicRestaurantSettingsSchema = z.object({
   openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks,
   dateOverrides: RestaurantSettingsSchema.shape.dateOverrides.optional(), parkingInstructions: z.string().nullable().optional(),
   icePolicy: ServiceItemPolicySchema, takeawayPackagingPolicy: ServiceItemPolicySchema,
-  payment: PublicPaymentSettingsSchema.optional(), synthetic: z.literal(true),
+  payment: PublicPaymentSettingsSchema.optional(), synthetic: z.boolean(),
 });
 
 const PreparationStationNameSchema = z.string().trim().min(1).max(100).nullable();
