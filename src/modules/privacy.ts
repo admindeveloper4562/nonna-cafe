@@ -13,7 +13,7 @@ import {
   EmployeeRetentionDispositionInputSchema,
   EmployeeRetentionDispositionResultSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 const ledgerPrefix = "private/privacy-tombstones/v1/";
@@ -47,6 +47,51 @@ type PrivacyRequestRow = {
 };
 
 export const privacyApi = new Hono<RequestEnvironment>();
+
+privacyApi.post("/admin/privacy/protected/retention-preview", async (context) => {
+  const actor = await getProtectedActor(
+    context, String(context.env.PROTECTED_PRIVACY_ENABLED) === "true", "privacy:read", true,
+  );
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "This account cannot access protected privacy tools.", 403);
+  }
+  const input = await readInput(context, z.object({}).strict(), 1024);
+  if (input instanceof Response) return input;
+  try {
+    const now = new Date().toISOString();
+    const policies = await context.env.DB!.prepare(`SELECT record_type AS recordType, retention_days AS retentionDays,
+        state, revision, approved_by AS approvedBy, approved_at AS approvedAt
+      FROM retention_policies WHERE is_synthetic = 0 AND record_type IN ('reservation', 'feedback')
+      ORDER BY record_type, revision DESC`).all<{
+        recordType: "reservation" | "feedback"; retentionDays: number | null;
+        state: "draft" | "active" | "retired"; revision: number; approvedBy: string | null; approvedAt: string | null;
+      }>();
+    const latest = new Map<string, (typeof policies.results)[number]>();
+    for (const policy of policies.results) if (!latest.has(policy.recordType)) latest.set(policy.recordType, policy);
+    const records = await Promise.all((['reservation', 'feedback'] as const).map(async (recordType) => {
+      const policy = latest.get(recordType);
+      const previewable = typeof policy?.retentionDays === "number"
+        && (policy.state === "draft" || (policy.state === "active" && Boolean(policy.approvedBy && policy.approvedAt)));
+      return {
+        recordType,
+        policyStatus: !policy ? "missing" : policy.state,
+        policyRevision: policy?.revision ?? null,
+        retentionDays: policy?.retentionDays ?? null,
+        eligibleCount: previewable ? await countRetentionEligible(context, recordType, policy.retentionDays!, false) : 0,
+      };
+    }));
+    await audit(context, actor, "privacy.retention.previewed", "protected-actual-retention",
+      { scope: "actual", previewOnly: true, at: now, records }, now).run();
+    context.header("Cache-Control", "no-store");
+    return context.json({
+      scope: "actual", environment: "staging", previewOnly: true, deletionPerformed: false, asOf: now, records,
+      exclusions: { paymentEvidence: "manual_owner_disposition_360_days", financialRecords: "excluded_pending_legal_retention_policy", staff: "excluded_pending_actual_employee_retention_lifecycle" },
+    });
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected retention preview is temporarily unavailable.", 503);
+  }
+});
 
 privacyApi.get("/admin/privacy", async (context) => {
   const actor = await owner(context);
@@ -1274,7 +1319,7 @@ async function reconcileOne(context: RequestContext, actor: Actor, entry: z.infe
 
 async function countRetentionEligible(context: RequestContext, type: RecordType, days: number, synthetic: boolean) {
   const table = type === "reservation" ? "reservation_requests" : type === "feedback" ? "customer_feedback" : "users";
-  const syntheticPredicate = type === "staff" ? (synthetic ? "auth_provider = 'development'" : "auth_provider <> 'development'") : "is_synthetic = ?";
+  const syntheticPredicate = "record.is_synthetic = ?";
   const terminal = type === "reservation" ? " AND record.status NOT IN ('pending', 'confirmed')" : type === "staff"
     ? ` AND (record.status = 'disabled' OR EXISTS (SELECT 1 FROM employee_records employee
         WHERE employee.user_id = record.id AND employee.employment_status = 'resigned'))` : "";
@@ -1306,8 +1351,7 @@ async function countRetentionEligible(context: RequestContext, type: RecordType,
       AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = ?
         AND exception.record_id = record.id AND exception.active = 1 AND exception.is_synthetic = ?
         AND (exception.expires_at IS NULL OR exception.expires_at > ?))`)
-    .bind(...(type === "staff" ? [cutoff, type, Number(synthetic), type, Number(synthetic), new Date().toISOString()] :
-      [cutoff, Number(synthetic), type, Number(synthetic), type, Number(synthetic), new Date().toISOString()]))
+    .bind(cutoff, Number(synthetic), type, Number(synthetic), type, Number(synthetic), new Date().toISOString())
     .first<{ count: number }>();
   return Number(rows?.count ?? 0);
 }

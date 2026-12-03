@@ -79,7 +79,19 @@ publicApi.get("/pages/:slug", async (context) => {
 
   try {
     const locale = storageLocale(localeResult.data);
-    const row = await context.env.DB.prepare(`
+    const row = protectedCmsEnabled(context)
+      ? await context.env.DB.prepare(`
+      SELECT route.public_slug AS slug, r.revision, r.title, r.content_json AS contentJson,
+             r.seo_json AS seoJson, r.is_synthetic AS synthetic
+      FROM protected_page_routes route
+      JOIN pages p ON p.id = route.page_id AND p.is_synthetic = 0
+      JOIN page_publications publication ON publication.page_id = p.id AND publication.locale = ?
+      JOIN content_page_revisions r ON r.id = publication.revision_id AND r.page_id = p.id AND r.is_synthetic = 0
+      WHERE route.public_slug = ? AND p.kind = 'page' AND p.archived_at IS NULL
+        AND r.locale = publication.locale AND r.state = 'published'
+      LIMIT 1
+    `).bind(locale, slug).first<PageRow>()
+      : await context.env.DB.prepare(`
       SELECT p.slug, r.revision, r.title, r.content_json AS contentJson,
              r.seo_json AS seoJson, r.is_synthetic AS synthetic
       FROM pages p
@@ -87,7 +99,7 @@ publicApi.get("/pages/:slug", async (context) => {
       JOIN content_page_revisions r ON r.id = publication.revision_id AND r.page_id = p.id
       WHERE p.slug = ? AND p.kind = 'page' AND p.archived_at IS NULL
         AND r.locale = publication.locale AND r.state = 'published'
-        AND (r.is_synthetic = 0 OR ? = 1)
+        AND p.is_synthetic = 1 AND r.is_synthetic = 1 AND ? = 1
       LIMIT 1
     `).bind(locale, slug, Number(context.env.APP_ENV === "development")).first<PageRow>();
 
@@ -110,7 +122,19 @@ publicApi.get("/experiences", async (context) => {
 
   try {
     const locale = storageLocale(localeResult.data);
-    const result = await context.env.DB.prepare(`
+    const result = protectedCmsEnabled(context)
+      ? await context.env.DB.prepare(`
+      SELECT route.public_slug AS slug, r.revision, r.title, r.content_json AS contentJson,
+             r.seo_json AS seoJson, r.is_synthetic AS synthetic
+      FROM protected_page_routes route
+      JOIN pages p ON p.id = route.page_id AND p.is_synthetic = 0
+      JOIN page_publications publication ON publication.page_id = p.id AND publication.locale = ?
+      JOIN content_page_revisions r ON r.id = publication.revision_id AND r.page_id = p.id AND r.is_synthetic = 0
+      WHERE p.kind = 'experience' AND p.archived_at IS NULL
+        AND r.locale = publication.locale AND r.state = 'published'
+      ORDER BY route.public_slug LIMIT 20
+    `).bind(locale).all<PageRow>()
+      : await context.env.DB.prepare(`
       SELECT p.slug, r.revision, r.title, r.content_json AS contentJson,
              r.seo_json AS seoJson, r.is_synthetic AS synthetic
       FROM pages p
@@ -118,7 +142,7 @@ publicApi.get("/experiences", async (context) => {
       JOIN content_page_revisions r ON r.id = publication.revision_id AND r.page_id = p.id
       WHERE p.kind = 'experience' AND p.archived_at IS NULL
         AND r.locale = publication.locale AND r.state = 'published'
-        AND (r.is_synthetic = 0 OR ? = 1)
+        AND p.is_synthetic = 1 AND r.is_synthetic = 1 AND ? = 1
       ORDER BY p.slug LIMIT 20
     `).bind(locale, Number(context.env.APP_ENV === "development")).all<PageRow>();
     const pages = result.results.map((row) => parsePage(row, localeResult.data));
@@ -341,4 +365,9 @@ function failure(
 function unavailable(context: Context<PublicApiEnv>) {
   console.error(JSON.stringify({ level: "error", code: "PUBLIC_CONTENT_UNAVAILABLE", requestId: context.get("requestId") }));
   return failure(context, "SERVICE_UNAVAILABLE", "Published content is temporarily unavailable.", 503);
+}
+
+function protectedCmsEnabled(context: Context<PublicApiEnv>) {
+  return context.env.APP_ENV === "staging"
+    && String(context.env.PROTECTED_CMS_ENABLED) === "true";
 }

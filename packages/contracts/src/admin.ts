@@ -110,6 +110,13 @@ export const AdminMenuResponseSchema = z.object({
   categories: z.array(AdminMenuCategorySchema),
   items: z.array(AdminMenuItemSchema),
 });
+export const AdminMenuMediaResponseSchema = z.object({
+  assets: z.array(z.object({ id: z.string().min(1).max(100), alt: z.string().nullable() })),
+});
+export const ProtectedAdminMenuResponseSchema = AdminMenuResponseSchema.extend({
+  source: z.literal("protected_actual"),
+  mediaAssets: AdminMenuMediaResponseSchema.shape.assets,
+});
 
 export const AdminMenuRevisionsSchema = z.object({
   itemId: z.string(),

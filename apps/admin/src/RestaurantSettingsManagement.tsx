@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PaymentPolicySchema } from "../../../packages/contracts/src";
 import type { AdminConfigurationReadiness, AdminMediaResponse, AdminRestaurantSettings, AdminSession, PublicMenuItem, QrOrderingSuspension, RestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
-import { getAdminMedia } from "../../../src/client/admin-api";
+import { getAdminMedia, isLocalDevelopmentBrowser } from "../../../src/client/admin-api";
 import { getAdminSettings, getConfigurationReadiness, getQrOrderingSuspension, patchAdminSettings, setQrOrderingSuspension, transitionRestaurantSettings, verifyPaymentDestination, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
 import { fetchPublicMenu } from "../../../src/client/public-api";
 
@@ -9,6 +9,7 @@ const weekdays = ["อาทิตย์", "จันทร์", "อังค�
 
 export function RestaurantSettingsManagement({ session }: { session: AdminSession }) {
   const owner = session.user.role === "owner";
+  const localDevelopment = isLocalDevelopmentBrowser();
   const [data, setData] = useState<AdminRestaurantSettings | null>(null);
   const [readiness, setReadiness] = useState<AdminConfigurationReadiness | null>(null);
   const [form, setForm] = useState<RestaurantSettings>(emptySettings());
@@ -44,11 +45,12 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   return () => { active = false; }; }, []);
 
   useEffect(() => {
+    if (!localDevelopment) return;
     let active = true;
     void getQrOrderingSuspension().then((result) => { if (active) setQrSuspension(result); })
       .catch(() => { if (active) setQrError("โหลดสถานะการหยุด QR ไม่ได้ กรุณาโหลดใหม่ก่อนเปลี่ยนสถานะ"); });
     return () => { active = false; };
-  }, []);
+  }, [localDevelopment]);
 
   useEffect(() => {
     if (!owner) return;
@@ -101,7 +103,8 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
       else await transitionRestaurantSettings(data.latest.revision, action, data.latest.revision, session.csrfToken);
       await reload();
       setNotice(action === "verify" ? "ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว"
-        : action === "approve" ? "ตรวจทาน revision แล้ว" : "เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
+        : action === "approve" ? "ตรวจทาน revision แล้ว"
+          : localDevelopment ? "เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว" : "เผยแพร่การตั้งค่าไว้ในพื้นที่ staging ส่วนตัว ยังไม่เปิดสู่สาธารณะ");
     } catch { setError("เปลี่ยนสถานะไม่ได้ ตรวจ revision และข้อกำหนดช่องทางแจ้งเตือน"); }
     finally { setBusy(false); }
   }
@@ -137,11 +140,11 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   }
 
   return <section className="admin-view admin-business-settings">
-    <header className="admin-page-heading"><p className="admin-kicker">ตั้งค่าธุรกิจ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p><h1>ข้อมูลร้านและนโยบาย</h1><p>{owner ? "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ใช้กับสภาพแวดล้อมพัฒนาในเครื่องเท่านั้น" : "ผู้จัดการแก้ไขข้อมูลติดต่อ เวลาเปิดบริการ และภาษาที่ใช้ได้ การเปลี่ยนแปลงจะรอเจ้าของตรวจทานก่อนเผยแพร่"}</p></header>
+    <header className="admin-page-heading"><p className="admin-kicker">ตั้งค่าธุรกิจ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p><h1>ข้อมูลร้านและนโยบาย</h1><p>{owner ? localDevelopment ? "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ใช้กับข้อมูลสังเคราะห์ในเครื่องเท่านั้น" : "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ยังคงอยู่ในพื้นที่ staging ส่วนตัว" : "ผู้จัดการแก้ไขข้อมูลติดต่อ เวลาเปิดบริการ และภาษาที่ใช้ได้ การเปลี่ยนแปลงจะรอเจ้าของตรวจทานก่อนเผยแพร่"}</p></header>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !data ? <p className="admin-inline-loading" role="status">กำลังโหลด revision…</p> : <>
-      <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">ข้อมูลสังเคราะห์ · local only</span>{data.redacted && <span>ซ่อนข้อมูลระดับเจ้าของ</span>}</div>
-      <section className="admin-configuration-panel" aria-labelledby="qr-ordering-suspension-heading">
+      <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">{localDevelopment ? "ข้อมูลสังเคราะห์ · local only" : "การตั้งค่าจริง · protected staging"}</span>{data.redacted && <span>ซ่อนข้อมูลระดับเจ้าของ</span>}</div>
+      {localDevelopment ? <section className="admin-configuration-panel" aria-labelledby="qr-ordering-suspension-heading">
         <div className="admin-configuration-panel__heading"><div><p className="admin-kicker">ควบคุมฉุกเฉิน</p><h2 id="qr-ordering-suspension-heading">การสั่งผ่าน QR สำหรับแขก</h2></div>
           {qrSuspension && <span className={`admin-synthetic-tag${qrSuspension.suspended ? " is-suspended" : ""}`}>{qrSuspension.suspended ? "หยุดอยู่" : "เปิดอยู่"} · revision {qrSuspension.revision}</span>}
         </div>
@@ -153,7 +156,7 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
             </button></div>
           : <p className="admin-form-warning">บัญชีนี้ดูสถานะได้ แต่ไม่มีสิทธิ์เปลี่ยนการตั้งค่าฉุกเฉิน</p>
           : <p className="admin-inline-loading" role="status">กำลังโหลดสถานะ QR…</p>}
-      </section>
+      </section> : <p className="admin-form-warning">การควบคุม QR ฉุกเฉินสำหรับข้อมูลจริงรอการรับรองเส้นทางปฏิบัติงานแบบป้องกัน</p>}
       {owner && <p className={`admin-configuration-status status-${readiness?.configuration.categories["billing-settlement-evidence"].status ?? "pending_verification"}`}>สถานะวิธีชำระจาก revision บันทึกไว้: {paymentReadinessLabel(readiness?.configuration.categories["billing-settlement-evidence"].status)}</p>}
       <form className="admin-settings-form" onSubmit={(event) => void save(event)}>
         <fieldset><legend>ชื่อและการติดต่อ</legend><div className="admin-form-grid">
