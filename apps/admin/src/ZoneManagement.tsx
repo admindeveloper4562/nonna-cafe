@@ -57,9 +57,13 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
     await run(() => editDiningTable(table.id, { expectedRevision: table.revision, capacity: Number(form.get("capacity")), layoutX: Number(form.get("layoutX")), layoutY: Number(form.get("layoutY")) }, session.csrfToken, scope), `บันทึก ${table.displayId} แล้ว`);
   }
   async function showTableQr(zoneId: string, table: DiningTable) {
-    setError(""); setTableQr(null);
-    // Synthetic QR output is for local review only; authorized actual tables use the protected admin origin.
-    if (table.synthetic && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)) {
+    setError(""); setNotice(""); setTableQr(null);
+    if (!table.synthetic) {
+      setNotice("QR actual ยังรอการกำหนดและตรวจสอบ public origin ที่อนุมัติก่อนส่งออก");
+      return;
+    }
+    // Synthetic QR output is for local review only; actual QR needs a validated public ordering origin.
+    if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)) {
       setError("ไม่สามารถส่งออก QR ตัวอย่างจากเว็บไซต์ระยะไกลได้");
       return;
     }
@@ -122,7 +126,9 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
           <label>ที่นั่ง<input name="capacity" type="number" min={1} max={30} defaultValue={table.capacity} /></label>
           <label>X<input name="layoutX" type="number" min={0} max={100} defaultValue={table.layoutX} /></label>
           <label>Y<input name="layoutY" type="number" min={0} max={100} defaultValue={table.layoutY} /></label>
-          <button type="button" disabled={busy} onClick={() => void showTableQr(zone.id, table)}>แสดง QR {table.displayId}</button>
+          {table.synthetic
+            ? <button type="button" disabled={busy} onClick={() => void showTableQr(zone.id, table)}>แสดง QR {table.displayId}</button>
+            : <p role="status">QR export pending · ต้องตรวจสอบ public origin ที่อนุมัติก่อน</p>}
           <button type="submit" disabled={busy}>บันทึกผัง</button>
         </form>)}</div>
         {tableQr?.zoneId === zone.id && <aside className="admin-table-qr" aria-label={`QR ถาวรสำหรับโต๊ะ ${tableQr.displayId}`}>
