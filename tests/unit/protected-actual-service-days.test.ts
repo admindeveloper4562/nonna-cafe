@@ -114,7 +114,7 @@ function syntheticServiceDay(db: DatabaseSync, businessDate: string, openedAt = 
 }
 
 function request(db: DatabaseSync, path: string, options: {
-  method?: string; body?: unknown; featureEnabled?: boolean; csrfToken?: string; arrivalFeatureEnabled?: boolean;
+  method?: string; body?: unknown; featureEnabled?: boolean; csrfToken?: string; arrivalFeatureEnabled?: boolean; layoutFeatureEnabled?: boolean;
   includeTriggerChanges?: boolean; changeCounts?: Array<{ sql: string; changes: number }>; beforeBatch?: () => void;
 } = {}) {
   const method = options.method ?? "GET";
@@ -127,6 +127,7 @@ function request(db: DatabaseSync, path: string, options: {
     APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     ...(options.featureEnabled === undefined ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: String(options.featureEnabled) }),
     ...(options.arrivalFeatureEnabled === undefined ? {} : { PROTECTED_ACTUAL_ARRIVALS_ENABLED: String(options.arrivalFeatureEnabled) }),
+    PROTECTED_ZONE_LAYOUT_ENABLED: String(options.layoutFeatureEnabled === true),
     DB: asD1(db, options.includeTriggerChanges, options.changeCounts, options.beforeBatch),
   };
   return worker.request(`http://localhost/api/v1${path}`, {
@@ -346,6 +347,23 @@ it("accepts a protected reservation arrival when D1 changes include the migratio
     });
   expect(db.prepare("SELECT status FROM reservation_requests WHERE id=?").get(reservationId)).toEqual({ status: "arrived" });
   expect(db.prepare("SELECT operational_status FROM dining_tables WHERE id=?").get(tableId)).toEqual({ operational_status: "occupied" });
+});
+
+it("rejects a stale zone prefix before creating a permanent table identifier", async () => {
+  const db = database();
+  const now = await seedProtectedOwner(db);
+  db.prepare(`INSERT INTO zones (id, prefix, name_th, name_en, capacity, active, is_synthetic, revision, created_at, updated_at)
+    VALUES ('empty-zone', 'OLD', 'ทดสอบ', 'Test', 8, 1, 0, 1, ?, ?)`).run(now, now);
+  const path = "/admin/protected/zones/empty-zone/tables";
+  const options = { method: "POST", layoutFeatureEnabled: true, body: { tableNumber: 1, capacity: 4, layoutX: 30, layoutY: 60 } };
+  const stale = await request(db, path, { ...options, beforeBatch: () => {
+    db.exec("UPDATE zones SET prefix = 'NEW', revision = revision + 1 WHERE id = 'empty-zone'");
+  } });
+  expect(stale.status, await stale.clone().text()).toBe(409);
+  expect(db.prepare("SELECT display_id FROM dining_tables WHERE zone_id = 'empty-zone'").all()).toEqual([]);
+  const retry = await request(db, path, options);
+  expect(retry.status, await retry.clone().text()).toBe(201);
+  expect(await retry.json()).toMatchObject({ displayId: "NEW-1" });
 });
 
 it("rejects arrival without writes if another actual day opens before the reservation batch", async () => {

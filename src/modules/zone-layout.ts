@@ -590,12 +590,12 @@ zoneLayoutApi.post("/admin/protected/zones/:id/tables", async (context) => {
       access.db.prepare(`INSERT INTO dining_tables
         (id, zone_id, table_number, display_id, capacity, layout_x, layout_y, qr_locator, is_synthetic, created_at, updated_at)
         SELECT ?, zones.id, ?, ?, ?, ?, ?, ?, 0, ?, ? FROM zones
-        WHERE zones.id = ? AND zones.is_synthetic = 0 AND zones.active = 1`)
-        .bind(id, input.tableNumber, displayId, input.capacity, input.layoutX, input.layoutY, qrLocator, now, now, zoneId),
+        WHERE zones.id = ? AND zones.is_synthetic = 0 AND zones.active = 1 AND zones.prefix = ?`)
+        .bind(id, input.tableNumber, displayId, input.capacity, input.layoutX, input.layoutY, qrLocator, now, now, zoneId, zone.prefix),
       protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "table.created", "dining_table", id, now,
         { zoneId, displayId }, "dining_tables", 1),
     ]);
-    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The table number is already in use or the zone is unavailable.", 409);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The table number is already in use or the zone changed.", 409);
   } catch { return apiFailure(context, "CONFLICT", "The table number is already in use.", 409); }
   context.header("Cache-Control", "no-store");
   return context.json({ id, zoneId, ...input, displayId, qrLocator, status: "available", revision: 1, synthetic: false }, 201);
