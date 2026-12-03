@@ -23,7 +23,7 @@ function actualItem() {
   };
 }
 
-async function setup(options: { cms?: string; auth?: string; role?: "owner" | "manager"; firstChange?: number; archiveDb?: DatabaseSync; beforeArchive?: () => void; rollbackDb?: DatabaseSync } = {}) {
+async function setup(options: { cms?: string; auth?: string; role?: "owner" | "manager"; firstChange?: number; archiveDb?: DatabaseSync; beforeArchive?: () => void; mutationDb?: DatabaseSync; beforeMutation?: () => void } = {}) {
   const email = options.role === "manager" ? "manager@example.test" : "owner@example.test";
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
@@ -48,8 +48,8 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
           }
           if (sql.includes("FROM menu_categories WHERE id = ? AND is_synthetic = 0")) return { found: 1 } as T;
           if (sql.includes("FROM menu_items WHERE id = ? AND is_synthetic = 0 AND revision = ?")) return { id: "actual-item" } as T;
-          if (options.rollbackDb && sql.includes("FROM audit_events")) {
-            return (options.rollbackDb.prepare(sql).get(...query.values as SQLInputValue[]) as T) ?? null;
+          if (options.mutationDb && sql.includes("FROM audit_events")) {
+            return (options.mutationDb.prepare(sql).get(...query.values as SQLInputValue[]) as T) ?? null;
           }
           if (sql.includes("FROM audit_events WHERE entity_id = ? AND request_id = ?")) return { found: 1 } as T;
           if (sql.includes("FROM menu_items WHERE slug = ?")) return null;
@@ -68,8 +68,9 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
     },
     async batch(statements: Array<{ sql: string; values: unknown[] }>) {
       batches.push(statements);
-      if (options.rollbackDb) {
-        const db = options.rollbackDb;
+      if (options.mutationDb) {
+        const db = options.mutationDb;
+        options.beforeMutation?.();
         db.exec("BEGIN");
         try {
           const results = statements.map(({ sql, values }) => ({
@@ -154,7 +155,7 @@ it("creates menu items in actual provenance with integer satang and station assi
   const insert = statements.find(({ sql }) => sql.includes("INSERT INTO menu_items"));
   const revision = statements.find(({ sql }) => sql.includes("INSERT INTO menu_item_revisions"));
   expect(insert?.sql).toContain("is_synthetic");
-  expect(insert?.sql).toContain("VALUES (?, ?, ?, ?, 'THB', ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM menu_items WHERE category_id = ? AND is_synthetic = 0), 0, 0");
+  expect(insert?.sql).toContain("SELECT ?, ?, ?, ?, 'THB', ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM menu_items WHERE category_id = ? AND is_synthetic = 0), 0, 0");
   expect(insert?.values).toContain(12550);
   expect(revision?.values).toContain("food");
   expect(revision?.sql).toContain("FROM menu_items WHERE id = ? AND is_synthetic = 0");
@@ -232,7 +233,7 @@ it.each([true, false])("only rolls back to a currently published actual category
       INSERT INTO menu_translations VALUES ('actual-item', 1, 'th-TH', 'เมนูเดิม', '', NULL, 'published');
     `);
     if (archived) db.exec("UPDATE menu_categories SET state = 'archived', active = 0, published_revision = NULL, archived_at = '2026-12-03'");
-    const fixture = await setup({ rollbackDb: db });
+    const fixture = await setup({ mutationDb: db });
     const result = await worker.fetch(request("/api/v1/admin/protected/menu/items/actual-item/rollback",
       "POST", { expectedRevision: 2, targetRevision: 1 }), fixture.env);
     expect(result.status).toBe(archived ? 409 : 200);
@@ -244,6 +245,60 @@ it.each([true, false])("only rolls back to a currently published actual category
       expect(db.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE revision = 3`).get()).toEqual({ count: archived ? 0 : 1 });
     }
     expect(db.prepare("SELECT COUNT(*) AS count FROM audit_events").get()).toEqual({ count: archived ? 0 : 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
+it.each(["POST", "PATCH"])("rejects %s when the category is archived after preflight", async (method) => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE menu_categories (
+        id TEXT PRIMARY KEY, is_synthetic INTEGER, active INTEGER, state TEXT, published_revision INTEGER, archived_at TEXT
+      );
+      CREATE TABLE menu_items (
+        id TEXT PRIMARY KEY, slug TEXT, category_id TEXT, price_satang INTEGER, currency TEXT, available INTEGER,
+        sold_out INTEGER, image_id TEXT, sort_order INTEGER, revision INTEGER, is_synthetic INTEGER,
+        created_at TEXT, updated_at TEXT, archived_at TEXT
+      );
+      CREATE TABLE menu_item_revisions (
+        item_id TEXT, revision INTEGER, category_id TEXT, price_satang INTEGER, currency TEXT, available INTEGER,
+        sold_out INTEGER, image_id TEXT, preparation_station TEXT, option_choices_json TEXT, state TEXT, author_id TEXT, created_at TEXT
+      );
+      CREATE TABLE menu_translations (
+        item_id TEXT, revision INTEGER, locale TEXT, name TEXT, description TEXT, allergen_note TEXT, state TEXT
+      );
+      CREATE TABLE audit_events (
+        id TEXT, actor_id TEXT, action TEXT, entity_type TEXT, entity_id TEXT, request_id TEXT, occurred_at TEXT, details_json TEXT
+      );
+      INSERT INTO menu_categories VALUES ('target-category', 0, 1, 'published', 1, NULL);
+      INSERT INTO menu_items (id, slug, category_id, revision, is_synthetic) VALUES
+        ('actual-item', 'existing-item', 'current-category', 1, 0);
+    `);
+    const fixture = await setup({ mutationDb: db, beforeMutation: () => db.exec(
+      "UPDATE menu_categories SET active = 0, state = 'archived', published_revision = NULL WHERE id = 'target-category'",
+    ) });
+    const payload = {
+      slug: "new-menu-item", categoryId: "target-category", price: "125.50", preparationStation: "food",
+      available: true, soldOut: false, imageId: null, optionChoices: [],
+      translations: [
+        { locale: "th-TH", name: "เมนูใหม่", description: "", allergenNote: null },
+        { locale: "en", name: "New menu item", description: "", allergenNote: null },
+      ],
+    };
+    const root = "/api/v1/admin/protected/menu/items";
+    const response = await worker.fetch(request(method === "POST" ? root : `${root}/actual-item`, method,
+      method === "POST" ? payload : { ...payload, expectedRevision: 1 }), fixture.env);
+    expect(response.status).toBe(409);
+    expect(fixture.batches).toHaveLength(1);
+    expect(db.prepare("SELECT id, category_id, revision FROM menu_items").all()).toEqual([
+      { id: "actual-item", category_id: "current-category", revision: 1 },
+    ]);
+    for (const table of ["menu_item_revisions", "menu_translations", "audit_events"]) {
+      expect(db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()).toEqual({ count: 0 });
+    }
   } finally {
     db.close();
   }
