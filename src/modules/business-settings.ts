@@ -182,8 +182,9 @@ businessSettingsApi.patch("/admin/qr-ordering-suspension", async (context) => {
 });
 
 businessSettingsApi.patch("/admin/settings", async (context) => {
-  const actor = await settingsActor(context, "settings:write", true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileActor(context, "settings:write", true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const body = await readJson(context.req.raw);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the settings update.", body.kind === "large" ? 413 : 400);
   const parsed = AdminSettingsPatchInputSchema.safeParse(body.value);
@@ -194,9 +195,12 @@ businessSettingsApi.patch("/admin/settings", async (context) => {
   if (actor.user.role !== "owner" && Object.keys(updates).some((key) => !managerFields.has(key))) {
     return apiFailure(context, "FORBIDDEN", "This setting requires owner authorization.", 403);
   }
-  const [latest, published] = await Promise.all([
-    context.env.DB!.prepare("SELECT revision, value_json AS valueJson FROM settings_revisions WHERE setting_key = 'restaurant_profile' ORDER BY revision DESC LIMIT 1").first<{ revision: number; valueJson: string }>(),
-    context.env.DB!.prepare("SELECT revision, value_json AS valueJson FROM settings_revisions WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1").first<{ revision: number; valueJson: string }>(),
+  const [latest, published, globalLatest] = await Promise.all([
+    context.env.DB!.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions revision
+      WHERE setting_key = 'restaurant_profile' AND ${settingRevisionScope("revision", synthetic)} ORDER BY revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>(),
+    context.env.DB!.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions revision
+      WHERE setting_key = 'restaurant_profile' AND state = 'published' AND ${settingRevisionScope("revision", synthetic)} ORDER BY revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>(),
+    context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'").first<{ revision: number | null }>(),
   ]);
   const currentRevision = latest?.revision ?? 0;
   if (currentRevision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409);
@@ -209,18 +213,23 @@ businessSettingsApi.patch("/admin/settings", async (context) => {
   }
   const currentSettings = published ? parseSettings(published.valueJson) : null;
   if (published && !currentSettings) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published settings are unavailable.", 503);
-  const revision = currentRevision + 1;
+  const revision = (globalLatest?.revision ?? 0) + 1;
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   try {
     const result = await context.env.DB!.batch([
       context.env.DB!.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
-        SELECT ?, 'restaurant_profile', ?, ?, 'draft', ?, ? WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'restaurant_profile'), 0) = ?`)
-        .bind(id, revision, JSON.stringify(validated.data), actor.user.id, now, parsed.data.expectedRevision),
+        SELECT ?, 'restaurant_profile', ?, ?, 'draft', ?, ? WHERE
+          COALESCE((SELECT MAX(revision) FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile'
+            AND ${settingRevisionScope("current", synthetic)}), 0) = ?
+          AND COALESCE((SELECT MAX(revision) FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile'), 0) = ?`)
+        .bind(id, revision, JSON.stringify(validated.data), actor.user.id, now, parsed.data.expectedRevision, revision - 1),
       context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
         SELECT ?, ?, 'settings.configuration.drafted', 'setting', ?, ?, ?, ? WHERE EXISTS
-          (SELECT 1 FROM settings_revisions WHERE id = ? AND state = 'draft')`)
-        .bind(crypto.randomUUID(), actor.user.id, String(revision), context.get("requestId"), now, JSON.stringify({ revision, changedFields: Object.keys(updates).sort() }), id),
+          (SELECT 1 FROM settings_revisions current WHERE current.id = ? AND current.setting_key = 'restaurant_profile'
+            AND current.state = 'draft' AND ${settingRevisionScope("current", synthetic)})`)
+        .bind(crypto.randomUUID(), actor.user.id, String(revision), context.get("requestId"), now,
+          JSON.stringify({ revision, environment: synthetic ? "synthetic" : "protected_actual", changedFields: Object.keys(updates).sort() }), id),
     ]);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409);
   } catch { return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409); }
@@ -232,18 +241,20 @@ businessSettingsApi.patch("/admin/settings", async (context) => {
 });
 
 async function adminSettings(context: RequestContext, ownerOnly = false) {
-  const actor = ownerOnly ? await owner(context) : await settingsActor(context, "settings:read");
-  if (actor instanceof Response) return actor;
+  const access = ownerOnly ? await restaurantProfileOwner(context) : await restaurantProfileActor(context, "settings:read");
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const [current, latest] = await Promise.all([
-    context.env.DB!.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions
-      WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>(),
-    context.env.DB!.prepare(`SELECT revision, state, value_json AS valueJson FROM settings_revisions
-      WHERE setting_key = 'restaurant_profile' ORDER BY revision DESC LIMIT 1`).first<{ revision: number; state: "draft" | "approved" | "published" | "archived"; valueJson: string }>(),
+    context.env.DB!.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions revision
+      WHERE setting_key = 'restaurant_profile' AND state = 'published' AND ${settingRevisionScope("revision", synthetic)} ORDER BY revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>(),
+    context.env.DB!.prepare(`SELECT revision, state, value_json AS valueJson FROM settings_revisions revision
+      WHERE setting_key = 'restaurant_profile' AND ${settingRevisionScope("revision", synthetic)} ORDER BY revision DESC LIMIT 1`).first<{ revision: number; state: "draft" | "approved" | "published" | "archived"; valueJson: string }>(),
   ]);
   const currentSettings = current ? parseSettings(current.valueJson) : null;
   const latestSettings = latest ? parseSettings(latest.valueJson) : null;
   if ((current && !currentSettings) || (latest && !latestSettings)) return apiFailure(context, "SERVICE_UNAVAILABLE", "Restaurant settings are unavailable.", 503);
-  const max = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'").first<{ revision: number | null }>();
+  const max = await context.env.DB!.prepare(`SELECT MAX(revision) AS revision FROM settings_revisions revision
+    WHERE setting_key = 'restaurant_profile' AND ${settingRevisionScope("revision", synthetic)}`).first<{ revision: number | null }>();
   context.header("Cache-Control", "no-store");
   const redact = actor.user.role !== "owner";
   return context.json(AdminRestaurantSettingsSchema.parse({
@@ -255,29 +266,37 @@ async function adminSettings(context: RequestContext, ownerOnly = false) {
 }
 
 businessSettingsApi.post("/admin/restaurant-settings/drafts", async (context) => {
-  const actor = await owner(context, true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileOwner(context, true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const body = await readJson(context.req.raw);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the settings draft.", body.kind === "large" ? 413 : 400);
   const parsed = RestaurantSettingsDraftInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the restaurant settings and opening hours.", 422,
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "settings", [issue.message]])));
-  const latest = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'").first<{ revision: number | null }>();
+  const [latest, globalLatest] = await Promise.all([
+    context.env.DB!.prepare(`SELECT MAX(revision.revision) AS revision FROM settings_revisions revision
+      WHERE revision.setting_key = 'restaurant_profile' AND ${settingRevisionScope("revision", synthetic)}`).first<{ revision: number | null }>(),
+    context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'").first<{ revision: number | null }>(),
+  ]);
   const currentRevision = latest?.revision ?? 0;
   if (currentRevision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409);
   if (parsed.data.settings.paymentPolicy.officialQrMediaAssetId
     && !await isApprovedPaymentQrAsset(context.env.DB!, parsed.data.settings.paymentPolicy.officialQrMediaAssetId, context.env.APP_ENV === "development")) {
     return apiFailure(context, "INVALID_REQUEST", "Select an approved, available payment QR image asset.", 422);
   }
-  const revision = currentRevision + 1;
+  const revision = (globalLatest?.revision ?? 0) + 1;
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   try {
     const result = await context.env.DB!.batch([
       context.env.DB!.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
-        VALUES (?, 'restaurant_profile', ?, ?, 'draft', ?, ?)`)
-        .bind(id, revision, JSON.stringify(parsed.data.settings), actor.user.id, now),
-      audit(context, actor.user.id, "settings.restaurant.drafted", revision, "draft", now),
+        SELECT ?, 'restaurant_profile', ?, ?, 'draft', ?, ? WHERE
+          COALESCE((SELECT MAX(current.revision) FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile'
+            AND ${settingRevisionScope("current", synthetic)}), 0) = ?
+          AND COALESCE((SELECT MAX(current.revision) FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile'), 0) = ?`)
+        .bind(id, revision, JSON.stringify(parsed.data.settings), actor.user.id, now, parsed.data.expectedRevision, revision - 1),
+      audit(context, actor.user.id, "settings.restaurant.drafted", revision, "draft", now, synthetic),
     ]);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409);
   } catch { return apiFailure(context, "CONFLICT", "Settings changed. Reload them before saving.", 409); }
@@ -286,8 +305,9 @@ businessSettingsApi.post("/admin/restaurant-settings/drafts", async (context) =>
 });
 
 businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (context) => {
-  const actor = await owner(context, true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileOwner(context, true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const revision = Number(context.req.param("revision"));
   if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid restaurant settings revision.", 400);
   const body = await readJson(context.req.raw);
@@ -295,10 +315,11 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
   const parsed = RestaurantSettingsWorkflowInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the restaurant revision.", 422);
   if (parsed.data.expectedRevision !== revision) return apiFailure(context, "CONFLICT", "Restaurant revision changed. Reload before verifying.", 409);
-  const row = await context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions
-    WHERE setting_key = 'restaurant_profile' AND revision = ? LIMIT 1`).bind(revision)
+  const row = await context.env.DB!.prepare(`SELECT row.id, row.value_json AS valueJson, row.state FROM settings_revisions row
+    WHERE row.setting_key = 'restaurant_profile' AND row.revision = ? AND ${settingRevisionScope("row", synthetic)} LIMIT 1`).bind(revision)
     .first<{ id: string; valueJson: string; state: "draft" | "approved" | "published" | "archived" }>();
-  const latest = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'")
+  const latest = await context.env.DB!.prepare(`SELECT MAX(row.revision) AS revision FROM settings_revisions row
+    WHERE row.setting_key = 'restaurant_profile' AND ${settingRevisionScope("row", synthetic)}`)
     .first<{ revision: number | null }>();
   if (!row || row.state !== "draft" || latest?.revision !== revision) {
     return apiFailure(context, "CONFLICT", "Only the latest draft restaurant settings revision can be verified.", 409);
@@ -312,7 +333,7 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
     return apiFailure(context, "INVALID_REQUEST", "The referenced payment QR image is no longer approved or available.", 422);
   }
   for (const [label, policy] of [["ice", settings.icePolicy], ["takeaway packaging", settings.takeawayPackagingPolicy]] as const) {
-    if (policy.mode === "menu_item" && !await isPublishedOrderableMenuItem(context.env.DB!, policy.menuItemId)) {
+    if (policy.mode === "menu_item" && !await isPublishedOrderableMenuItem(context.env.DB!, policy.menuItemId, synthetic)) {
       return apiFailure(context, "INVALID_REQUEST", `The ${label} policy must reference a currently published, orderable menu item.`, 422);
     }
   }
@@ -328,13 +349,15 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
     const result = await context.env.DB!.prepare(`INSERT INTO audit_events
       (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
       SELECT ?, ?, 'settings.restaurant_profile.verified', 'setting', ?, ?, ?, ?
-      WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'restaurant_profile'
+      WHERE EXISTS (SELECT 1 FROM settings_revisions row WHERE row.id = ? AND row.setting_key = 'restaurant_profile'
         AND revision = ? AND state = 'draft'
-        AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'restaurant_profile'))
+        AND ${settingRevisionScope("row", synthetic)}
+        AND revision = (SELECT MAX(current.revision) FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile'
+          AND ${settingRevisionScope("current", synthetic)}))
         AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = ?
           AND action = 'settings.restaurant_profile.verified')`)
       .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now,
-        JSON.stringify({ revision, basis: "owner_review", environment: "synthetic" }), row.id, revision, row.id)
+        JSON.stringify({ revision, basis: "owner_review", environment: synthetic ? "synthetic" : "protected_actual" }), row.id, revision, row.id)
       .run();
     if (result.meta.changes !== 1) {
       const recorded = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
@@ -351,8 +374,9 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify", async (c
 
 businessSettingsApi.post("/admin/restaurant-settings/:revision/verify-payment-destination", async (context) => {
   context.header("Cache-Control", "no-store");
-  const actor = await owner(context, true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileOwner(context, true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const revision = Number(context.req.param("revision"));
   if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid restaurant settings revision.", 400);
   const body = await readJson(context.req.raw);
@@ -362,10 +386,11 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify-payment-de
     return apiFailure(context, "INVALID_REQUEST", "Confirm the exact restaurant revision and selected transfer methods.", 422);
   }
   const [row, latest] = await Promise.all([
-    context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions
-      WHERE setting_key = 'restaurant_profile' AND revision = ? LIMIT 1`).bind(revision)
+    context.env.DB!.prepare(`SELECT row.id, row.value_json AS valueJson, row.state FROM settings_revisions row
+      WHERE row.setting_key = 'restaurant_profile' AND row.revision = ? AND ${settingRevisionScope("row", synthetic)} LIMIT 1`).bind(revision)
       .first<{ id: string; valueJson: string; state: "draft" | "approved" | "published" | "archived" }>(),
-    context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'restaurant_profile'")
+    context.env.DB!.prepare(`SELECT MAX(row.revision) AS revision FROM settings_revisions row
+      WHERE row.setting_key = 'restaurant_profile' AND ${settingRevisionScope("row", synthetic)}`)
       .first<{ revision: number | null }>(),
   ]);
   if (!row || row.state !== "draft" || latest?.revision !== revision) {
@@ -393,9 +418,11 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify-payment-de
     const result = await context.env.DB!.prepare(`INSERT INTO audit_events
       (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
       SELECT ?, ?, 'settings.restaurant_profile.payment_destination.verified', 'setting', ?, ?, ?, ?
-      WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'restaurant_profile'
+      WHERE EXISTS (SELECT 1 FROM settings_revisions row WHERE row.id = ? AND row.setting_key = 'restaurant_profile'
         AND revision = ? AND state = 'draft'
-        AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'restaurant_profile'))
+        AND ${settingRevisionScope("row", synthetic)}
+        AND revision = (SELECT MAX(current.revision) FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile'
+          AND ${settingRevisionScope("current", synthetic)}))
         AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = ?
           AND action = 'settings.restaurant_profile.payment_destination.verified')`)
       .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now,
@@ -407,8 +434,9 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/verify-payment-de
 });
 
 businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (context) => {
-  const actor = await owner(context, true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileOwner(context, true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const revision = Number(context.req.param("revision"));
   const action = context.req.param("action");
   if (!Number.isSafeInteger(revision) || revision < 1 || !["approve", "publish"].includes(action)) return apiFailure(context, "INVALID_REQUEST", "The settings action is invalid.", 400);
@@ -420,7 +448,8 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (
   const previousState = action === "approve" ? "draft" : "approved";
   const now = new Date().toISOString();
   const workflowRow = await context.env.DB!.prepare(`SELECT id FROM settings_revisions
-    WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = ? LIMIT 1`)
+    WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = ?
+      AND ${settingRevisionScope("settings_revisions", synthetic)} LIMIT 1`)
     .bind(revision, previousState).first<{ id: string }>();
   const ownerVerified = workflowRow && await context.env.DB!.prepare(`SELECT 1 AS verified FROM audit_events
     WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.restaurant_profile.verified' LIMIT 1`)
@@ -428,7 +457,8 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (
   if (!ownerVerified) return apiFailure(context, "CONFLICT", "Verify this exact owner settings revision before approval or publication.", 409);
   if (action === "publish") {
     const row = await context.env.DB!.prepare(`SELECT value_json AS valueJson FROM settings_revisions
-      WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = 'approved'`).bind(revision).first<{ valueJson: string }>();
+      WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = 'approved'
+        AND ${settingRevisionScope("settings_revisions", synthetic)}`).bind(revision).first<{ valueJson: string }>();
     const settings = row && parseSettings(row.valueJson);
     if (!settings) return apiFailure(context, "CONFLICT", "Only a valid approved settings revision can be published.", 409);
     if (settings.paymentPolicy.officialQrMediaAssetId
@@ -438,13 +468,16 @@ businessSettingsApi.post("/admin/restaurant-settings/:revision/:action", async (
     if (settings.emailNotificationsEnabled || settings.lineNotificationsEnabled) return apiFailure(context, "FORBIDDEN", "Email and LINE delivery are not authorized in this development milestone.", 403);
   }
   const statements = [context.env.DB!.prepare(`UPDATE settings_revisions SET state = ?, published_at = ?
-    WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = ? AND revision = ?`)
+    WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = ? AND revision = ?
+      AND ${settingRevisionScope("settings_revisions", synthetic)}`)
     .bind(state, action === "publish" ? now : null, revision, previousState, parsed.data.expectedRevision)];
   if (action === "publish") statements.push(context.env.DB!.prepare(`UPDATE settings_revisions SET state = 'archived'
-    WHERE setting_key = 'restaurant_profile' AND state = 'published' AND revision <> ? AND EXISTS
-      (SELECT 1 FROM settings_revisions WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = 'published')`)
+    WHERE setting_key = 'restaurant_profile' AND state = 'published' AND revision <> ?
+      AND ${settingRevisionScope("settings_revisions", synthetic)} AND EXISTS
+      (SELECT 1 FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile' AND current.revision = ? AND current.state = 'published'
+        AND ${settingRevisionScope("current", synthetic)})`)
     .bind(revision, revision));
-  statements.push(audit(context, actor.user.id, `settings.restaurant.${state}`, revision, state, now));
+  statements.push(audit(context, actor.user.id, `settings.restaurant.${state}`, revision, state, now, synthetic));
   try {
     const result = await context.env.DB!.batch(statements);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Settings changed or cannot make that transition.", 409);
@@ -589,16 +622,20 @@ businessSettingsApi.post("/admin/site-navigation/:revision/:action", async (cont
 });
 
 businessSettingsApi.get("/admin/preparation-stations", async (context) => {
-  const actor = await settingsActor(context, "settings:read");
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileActor(context, "settings:read");
+  if (access instanceof Response) return access;
+  const { synthetic } = access;
   const [current, latest, max] = await Promise.all([
-    context.env.DB!.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions
-      WHERE setting_key = 'preparation_stations' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
+    context.env.DB!.prepare(`SELECT revision.revision, revision.value_json AS valueJson FROM settings_revisions revision
+      WHERE revision.setting_key = 'preparation_stations' AND revision.state = 'published'
+        AND ${settingRevisionScope("revision", synthetic)} ORDER BY revision.revision DESC LIMIT 1`)
       .first<{ revision: number; valueJson: string }>(),
-    context.env.DB!.prepare(`SELECT revision, state, value_json AS valueJson FROM settings_revisions
-      WHERE setting_key = 'preparation_stations' ORDER BY revision DESC LIMIT 1`)
+    context.env.DB!.prepare(`SELECT revision.revision, revision.state, revision.value_json AS valueJson FROM settings_revisions revision
+      WHERE revision.setting_key = 'preparation_stations' AND ${settingRevisionScope("revision", synthetic)}
+      ORDER BY revision.revision DESC LIMIT 1`)
       .first<{ revision: number; state: "draft" | "approved" | "published" | "archived"; valueJson: string }>(),
-    context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'preparation_stations'")
+    context.env.DB!.prepare(`SELECT MAX(revision.revision) AS revision FROM settings_revisions revision
+      WHERE revision.setting_key = 'preparation_stations' AND ${settingRevisionScope("revision", synthetic)}`)
       .first<{ revision: number | null }>(),
   ]);
   const currentSettings = current && parsePreparationStations(current.valueJson);
@@ -615,26 +652,35 @@ businessSettingsApi.get("/admin/preparation-stations", async (context) => {
 });
 
 businessSettingsApi.post("/admin/preparation-stations/drafts", async (context) => {
-  const actor = await settingsActor(context, "settings:write", true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileActor(context, "settings:write", true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const body = await readJson(context.req.raw);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the preparation station draft.", body.kind === "large" ? 413 : 400);
   const parsed = PreparationStationsDraftInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the food and beverage station names.", 422,
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "settings", [issue.message]])));
-  const latest = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'preparation_stations'")
-    .first<{ revision: number | null }>();
+  const [latest, globalLatest] = await Promise.all([
+    context.env.DB!.prepare(`SELECT MAX(revision.revision) AS revision FROM settings_revisions revision
+      WHERE revision.setting_key = 'preparation_stations' AND ${settingRevisionScope("revision", synthetic)}`)
+      .first<{ revision: number | null }>(),
+    context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'preparation_stations'")
+      .first<{ revision: number | null }>(),
+  ]);
   const currentRevision = latest?.revision ?? 0;
   if (currentRevision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "Preparation settings changed. Reload before saving.", 409);
-  const revision = currentRevision + 1;
+  const revision = (globalLatest?.revision ?? 0) + 1;
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   try {
     const result = await context.env.DB!.batch([
       context.env.DB!.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
-        SELECT ?, 'preparation_stations', ?, ?, 'draft', ?, ? WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'preparation_stations'), 0) = ?`)
-        .bind(id, revision, JSON.stringify(parsed.data.settings), actor.user.id, now, parsed.data.expectedRevision),
-      configurationAudit(context, actor.user.id, "settings.preparation_stations.drafted", revision, "draft", now, id),
+        SELECT ?, 'preparation_stations', ?, ?, 'draft', ?, ? WHERE
+          COALESCE((SELECT MAX(current.revision) FROM settings_revisions current WHERE current.setting_key = 'preparation_stations'
+            AND ${settingRevisionScope("current", synthetic)}), 0) = ?
+          AND COALESCE((SELECT MAX(current.revision) FROM settings_revisions current WHERE current.setting_key = 'preparation_stations'), 0) = ?`)
+        .bind(id, revision, JSON.stringify(parsed.data.settings), actor.user.id, now, parsed.data.expectedRevision, revision - 1),
+      configurationAudit(context, actor.user.id, "settings.preparation_stations.drafted", revision, "draft", now, id, synthetic),
     ]);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Preparation settings changed. Reload before saving.", 409);
   } catch { return apiFailure(context, "CONFLICT", "Preparation settings changed. Reload before saving.", 409); }
@@ -643,8 +689,9 @@ businessSettingsApi.post("/admin/preparation-stations/drafts", async (context) =
 });
 
 businessSettingsApi.post("/admin/preparation-stations/:revision/verify", async (context) => {
-  const actor = await owner(context, true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileOwner(context, true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const revision = Number(context.req.param("revision"));
   if (!Number.isSafeInteger(revision) || revision < 1) return apiFailure(context, "INVALID_REQUEST", "Choose a valid station revision.", 400);
   const body = await readJson(context.req.raw);
@@ -652,10 +699,12 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/verify", async (
   const parsed = RestaurantSettingsWorkflowInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the station revision.", 422);
   if (parsed.data.expectedRevision !== revision) return apiFailure(context, "CONFLICT", "Station revision changed. Reload before verifying.", 409);
-  const row = await context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions
-    WHERE setting_key = 'preparation_stations' AND revision = ? LIMIT 1`).bind(revision)
+  const row = await context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions row
+    WHERE row.setting_key = 'preparation_stations' AND row.revision = ?
+      AND ${settingRevisionScope("row", synthetic)} LIMIT 1`).bind(revision)
     .first<{ id: string; valueJson: string; state: "draft" | "approved" | "published" | "archived" }>();
-  const latest = await context.env.DB!.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'preparation_stations'")
+  const latest = await context.env.DB!.prepare(`SELECT MAX(row.revision) AS revision FROM settings_revisions row
+    WHERE row.setting_key = 'preparation_stations' AND ${settingRevisionScope("row", synthetic)}`)
     .first<{ revision: number | null }>();
   if (!row || row.state !== "draft" || latest?.revision !== revision) {
     return apiFailure(context, "CONFLICT", "Only the latest draft station revision can be verified.", 409);
@@ -665,28 +714,32 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/verify", async (
   if (!isPreparationStationsConfigured(settings)) return apiFailure(context, "INVALID_REQUEST", "Add a Thai or English name for both stations before verification.", 422);
   const previous = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
     WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.preparation_stations.verified'
-    ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string }>();
+      AND actor_id IN (SELECT id FROM users WHERE is_synthetic = ?) ORDER BY occurred_at DESC LIMIT 1`)
+    .bind(row.id, Number(synthetic)).first<{ verifiedAt: string }>();
   if (previous) {
     context.header("Cache-Control", "no-store");
     return context.json(PreparationStationsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: previous.verifiedAt }));
   }
   const now = new Date().toISOString();
   try {
-    const result = await context.env.DB!.prepare(`INSERT INTO audit_events
+  const result = await context.env.DB!.prepare(`INSERT INTO audit_events
       (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
       SELECT ?, ?, 'settings.preparation_stations.verified', 'setting', ?, ?, ?, ?
-      WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'preparation_stations'
-        AND revision = ? AND state = 'draft'
-        AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'preparation_stations'))
-        AND NOT EXISTS (SELECT 1 FROM audit_events WHERE entity_type = 'setting' AND entity_id = ?
-          AND action = 'settings.preparation_stations.verified')`)
+      WHERE EXISTS (SELECT 1 FROM settings_revisions row WHERE row.id = ? AND row.setting_key = 'preparation_stations'
+        AND row.revision = ? AND row.state = 'draft' AND ${settingRevisionScope("row", synthetic)}
+        AND row.revision = (SELECT MAX(current.revision) FROM settings_revisions current
+          WHERE current.setting_key = 'preparation_stations' AND ${settingRevisionScope("current", synthetic)}))
+        AND NOT EXISTS (SELECT 1 FROM audit_events event JOIN users verifier ON verifier.id = event.actor_id
+          WHERE event.entity_type = 'setting' AND event.entity_id = ?
+            AND event.action = 'settings.preparation_stations.verified' AND verifier.is_synthetic = ?)`)
       .bind(crypto.randomUUID(), actor.user.id, row.id, context.get("requestId"), now,
-        JSON.stringify({ revision, basis: "owner_review", environment: "synthetic" }), row.id, revision, row.id)
+        JSON.stringify({ revision, basis: "owner_review", environment: synthetic ? "synthetic" : "protected_actual" }), row.id, revision, row.id, Number(synthetic))
       .run();
     if (result.meta.changes !== 1) {
-      const recorded = await context.env.DB!.prepare(`SELECT occurred_at AS verifiedAt FROM audit_events
-        WHERE entity_type = 'setting' AND entity_id = ? AND action = 'settings.preparation_stations.verified'
-        ORDER BY occurred_at DESC LIMIT 1`).bind(row.id).first<{ verifiedAt: string }>();
+      const recorded = await context.env.DB!.prepare(`SELECT event.occurred_at AS verifiedAt FROM audit_events event
+        JOIN users verifier ON verifier.id = event.actor_id WHERE event.entity_type = 'setting' AND event.entity_id = ?
+          AND event.action = 'settings.preparation_stations.verified' AND verifier.is_synthetic = ?
+        ORDER BY event.occurred_at DESC LIMIT 1`).bind(row.id, Number(synthetic)).first<{ verifiedAt: string }>();
       if (!recorded) return apiFailure(context, "CONFLICT", "Station revision changed. Reload before verifying.", 409);
       context.header("Cache-Control", "no-store");
       return context.json(PreparationStationsVerificationResultSchema.parse({ revision, status: "verified", verifiedAt: recorded.verifiedAt }));
@@ -697,8 +750,9 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/verify", async (
 });
 
 businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async (context) => {
-  const actor = await owner(context, true);
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileOwner(context, true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
   const revision = Number(context.req.param("revision"));
   const action = context.req.param("action");
   if (!Number.isSafeInteger(revision) || revision < 1 || (action !== "approve" && action !== "publish")) {
@@ -709,8 +763,8 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
   const parsed = RestaurantSettingsWorkflowInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the station revision.", 422);
   if (parsed.data.expectedRevision !== revision) return apiFailure(context, "CONFLICT", "Station revision changed. Reload before continuing.", 409);
-  const row = await context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions
-    WHERE setting_key = 'preparation_stations' AND revision = ? LIMIT 1`).bind(revision)
+  const row = await context.env.DB!.prepare(`SELECT id, value_json AS valueJson, state FROM settings_revisions row
+    WHERE row.setting_key = 'preparation_stations' AND row.revision = ? AND ${settingRevisionScope("row", synthetic)} LIMIT 1`).bind(revision)
     .first<{ id: string; valueJson: string; state: "draft" | "approved" | "published" | "archived" }>();
   const settings = row && parsePreparationStations(row.valueJson);
   if (!row || !settings || (action === "approve" && row.state !== "draft") || (action === "publish" && row.state !== "approved")) {
@@ -722,13 +776,17 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
   const now = new Date().toISOString();
   const statements = [context.env.DB!.prepare(`UPDATE settings_revisions SET state = ?, published_at = ?
     WHERE setting_key = 'preparation_stations' AND revision = ? AND state = ? AND revision = ?
-      AND revision = (SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'preparation_stations')`)
+      AND ${settingRevisionScope("settings_revisions", synthetic)}
+      AND revision = (SELECT MAX(current.revision) FROM settings_revisions current WHERE current.setting_key = 'preparation_stations'
+        AND ${settingRevisionScope("current", synthetic)})`)
     .bind(state, action === "publish" ? now : null, revision, previousState, parsed.data.expectedRevision)];
   if (action === "publish") statements.push(context.env.DB!.prepare(`UPDATE settings_revisions SET state = 'archived'
-    WHERE setting_key = 'preparation_stations' AND state = 'published' AND revision <> ? AND EXISTS
-      (SELECT 1 FROM settings_revisions WHERE setting_key = 'preparation_stations' AND revision = ? AND state = 'published')`)
+    WHERE setting_key = 'preparation_stations' AND state = 'published' AND revision <> ?
+      AND ${settingRevisionScope("settings_revisions", synthetic)} AND EXISTS
+      (SELECT 1 FROM settings_revisions current WHERE current.setting_key = 'preparation_stations'
+        AND current.revision = ? AND current.state = 'published' AND ${settingRevisionScope("current", synthetic)})`)
     .bind(revision, revision));
-  statements.push(configurationAudit(context, actor.user.id, `settings.preparation_stations.${state}`, revision, state, now, row.id));
+  statements.push(configurationAudit(context, actor.user.id, `settings.preparation_stations.${state}`, revision, state, now, row.id, synthetic));
   try {
     const result = await context.env.DB!.batch(statements);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Station settings changed or cannot make that transition.", 409);
@@ -737,9 +795,104 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
   return context.json({ revision, state });
 });
 
+async function protectedConfigurationReadiness(context: RequestContext) {
+  const db = context.env.DB!;
+  try {
+    const rows = await db.prepare(`SELECT revision.id, revision.setting_key AS settingKey, revision.revision,
+        revision.state, revision.value_json AS valueJson
+      FROM settings_revisions revision JOIN users author ON author.id = revision.author_id AND author.is_synthetic = 0
+      WHERE revision.setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy', 'private_event_policy')
+      ORDER BY revision.revision DESC`).all<ReadinessRevisionRow>();
+    const verifications = await db.prepare(`SELECT event.entity_id AS revisionId, MAX(event.occurred_at) AS verifiedAt
+      FROM audit_events event JOIN users owner ON owner.id = event.actor_id AND owner.role = 'owner' AND owner.is_synthetic = 0
+      WHERE event.entity_type = 'setting' AND event.action IN ('settings.preparation_stations.verified',
+        'settings.restaurant_profile.verified',
+        'settings.private_event_policy.verified') GROUP BY event.entity_id`).all<{ revisionId: string; verifiedAt: string }>();
+    const destinationVerifications = await db.prepare(`SELECT event.entity_id AS revisionId, event.occurred_at AS verifiedAt,
+        event.details_json AS detailsJson
+      FROM audit_events event JOIN users owner ON owner.id = event.actor_id AND owner.role = 'owner' AND owner.is_synthetic = 0
+      WHERE event.entity_type = 'setting' AND event.action = 'settings.restaurant_profile.payment_destination.verified'
+      ORDER BY event.occurred_at DESC`).all<{ revisionId: string; verifiedAt: string; detailsJson: string }>();
+    const latest = new Map<string, ReadinessRevisionRow>();
+    const effective = new Map<string, ReadinessRevisionRow>();
+    for (const row of rows.results ?? []) {
+      if (!latest.has(row.settingKey)) latest.set(row.settingKey, row);
+      if (row.state === 'published' && !effective.has(row.settingKey)) effective.set(row.settingKey, row);
+    }
+    const verifiedAt = new Map((verifications.results ?? []).map((row) => [row.revisionId, row.verifiedAt]));
+    const destinationEvidence = new Map<string, { verifiedAt: string; detailsJson: string }>();
+    for (const row of destinationVerifications.results ?? []) {
+      if (!destinationEvidence.has(row.revisionId)) destinationEvidence.set(row.revisionId, row);
+    }
+    const categories = emptyReadinessCategories();
+    categories["identity-security-access"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+    categories["privacy-lifecycle"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+    categories["backup-continuity-handover"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+    if (context.env.MEDIA && context.env.PRIVATE_MEDIA) {
+      categories["infrastructure-integrations"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    }
+    const profile = latest.get("restaurant_profile");
+    if (profile) {
+      const settings = parseSettings(profile.valueJson);
+      const profileVerified = verifiedAt.get(profile.id) ?? null;
+      categories.governance = readinessCategory(profile, settings !== null, settings !== null, profileVerified);
+      categories["business-identity"] = readinessCategory(profile, settings !== null,
+        settings !== null && isRestaurantProfileConfigured(settings), profileVerified);
+      categories["billing-settlement-evidence"] = paymentReadiness(profile, settings, profileVerified,
+        destinationEvidence.get(profile.id) ?? null);
+    }
+    const station = latest.get("preparation_stations");
+    const serviceProfile = effective.get("restaurant_profile") ?? profile;
+    const serviceRows = [station, serviceProfile].filter((row): row is ReadinessRevisionRow => Boolean(row));
+    const preparationReadiness: ReadinessCategory[] = [];
+    if (station) {
+      const stations = parsePreparationStations(station.valueJson);
+      preparationReadiness.push(readinessCategory(station, stations !== null,
+        stations !== null && isPreparationStationsConfigured(stations), verifiedAt.get(station.id) ?? null));
+    }
+    if (serviceProfile) {
+      const settings = parseSettings(serviceProfile.valueJson);
+      preparationReadiness.push(
+        readinessCategory(serviceProfile, settings !== null, Boolean(settings && settings.icePolicy.mode !== "unconfigured"
+          && settings.takeawayPackagingPolicy.mode !== "unconfigured"), verifiedAt.get(serviceProfile.id) ?? null),
+      );
+    }
+    if (preparationReadiness.length) categories["preparation-delivery-cleaning"] = combineReadiness(...preparationReadiness);
+    if (serviceRows.length) categories["dashboards-ipad-cms"] = combineReadiness(...serviceRows.map((row) => {
+      const settings = row.settingKey === "restaurant_profile" ? parseSettings(row.valueJson) : parsePreparationStations(row.valueJson);
+      return readinessCategory(row, settings !== null, settings !== null, verifiedAt.get(row.id) ?? null);
+    }));
+    const reservation = latest.get("reservation_policy");
+    const event = latest.get("private_event_policy");
+    if (reservation && event) {
+      const reservationSettings = parseReservationPolicy(reservation.valueJson);
+      const eventSettings = parsePrivateEventDepositPolicy(event.valueJson);
+      categories["reservations-events"] = combineReadiness(
+        readinessCategory(reservation, reservationSettings !== null, reservationSettings !== null, verifiedAt.get(reservation.id) ?? null),
+        readinessCategory(event, eventSettings !== null, Boolean(eventSettings && eventSettings.mode !== "unconfigured"), verifiedAt.get(event.id) ?? null),
+      );
+    }
+    context.header("Cache-Control", "no-store");
+    return context.json(AdminConfigurationReadinessSchema.parse({
+      configuration: { schemaVersion: "0.2.0", environment: "staging", categories },
+      providers: [
+        { provider: "resend", adapterStatus: "installed",
+          status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT"]),
+          setupUrl: "https://resend.com/domains" },
+        { provider: "line", adapterStatus: "installed",
+          status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
+          setupUrl: "https://developers.line.biz/console/" },
+      ],
+    }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Configuration readiness is temporarily unavailable.", 503);
+  }
+}
+
 businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
-  const actor = await settingsActor(context, "settings:read");
-  if (actor instanceof Response) return actor;
+  const access = await restaurantProfileActor(context, "settings:read");
+  if (access instanceof Response) return access;
+  if (!access.synthetic) return protectedConfigurationReadiness(context);
   const now = new Date().toISOString();
   const [rows, verifications, rmsLayout, employeeConfiguration, qrOrderSources, privacyLifecycle, brandWebsite, governanceEvidence, marketingBi] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, setting_key AS settingKey, revision, state, value_json AS valueJson
@@ -931,13 +1084,26 @@ export function maskedProviderStatus(env: unknown, deliveryFlags: readonly strin
   return deliveryEnabled ? "pending_verification" as const : "configured" as const;
 }
 
-async function owner(context: RequestContext, mutation = false) {
-  if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
-  const actor = await getActor(context);
-  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local administration workspace.", 401);
-  if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner role can manage restaurant settings.", 403);
-  if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
-  return actor;
+type RestaurantProfileAccess = { actor: Actor; synthetic: boolean };
+
+async function restaurantProfileActor(context: RequestContext, capability: "settings:read" | "settings:write", mutation = false): Promise<RestaurantProfileAccess | Response> {
+  if (isLocalDevelopment(context)) {
+    const actor = await settingsActor(context, capability, mutation);
+    return actor instanceof Response ? actor : { actor, synthetic: true };
+  }
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  return actor instanceof Response ? actor : { actor, synthetic: false };
+}
+
+async function restaurantProfileOwner(context: RequestContext, mutation = false): Promise<RestaurantProfileAccess | Response> {
+  const access = await restaurantProfileActor(context, "settings:write", mutation);
+  if (access instanceof Response) return access;
+  if (access.actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can verify and publish restaurant settings.", 403);
+  return access;
+}
+
+function settingRevisionScope(alias: string, synthetic: boolean) {
+  return `COALESCE((SELECT author.is_synthetic FROM users author WHERE author.id = ${alias}.author_id), 1) = ${Number(synthetic)}`;
 }
 
 async function settingsActor(context: RequestContext, capability: "settings:read" | "settings:write", mutation = false) {
@@ -976,7 +1142,7 @@ function emptySettings(): RestaurantSettings {
   });
 }
 
-async function isPublishedOrderableMenuItem(db: D1Database, itemId: string): Promise<boolean> {
+async function isPublishedOrderableMenuItem(db: D1Database, itemId: string, synthetic = true): Promise<boolean> {
   const item = await db.prepare(`SELECT item.id FROM menu_items item
     JOIN menu_item_revisions revision ON revision.item_id = item.id
       AND revision.revision = item.published_revision AND revision.state = 'published'
@@ -984,10 +1150,11 @@ async function isPublishedOrderableMenuItem(db: D1Database, itemId: string): Pro
       AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
     JOIN menu_category_revisions category_revision ON category_revision.category_id = category.id
       AND category_revision.revision = category.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
-    WHERE item.id = ? AND item.archived_at IS NULL AND revision.preparation_station IN ('food', 'beverage')
+    WHERE item.id = ? AND item.is_synthetic = ? AND category.is_synthetic = ?
+      AND item.archived_at IS NULL AND revision.preparation_station IN ('food', 'beverage')
       AND EXISTS (SELECT 1 FROM menu_translations translation WHERE translation.item_id = item.id
         AND translation.revision = revision.revision AND translation.state = 'published' AND translation.locale = 'th-TH')
-    LIMIT 1`).bind(itemId).first<{ id: string }>();
+    LIMIT 1`).bind(itemId, Number(synthetic), Number(synthetic)).first<{ id: string }>();
   return item !== null;
 }
 
@@ -1172,18 +1339,22 @@ function isReceiptConfigurationComplete(receipt: RestaurantSettings["paymentPoli
     && (receipt.manualFallbackEnabled === false || receipt.manualFallbackInstructionsTh || receipt.manualFallbackInstructionsEn));
 }
 
-function audit(context: RequestContext, actorId: string, action: string, revision: number, state: string, now: string) {
+function audit(context: RequestContext, actorId: string, action: string, revision: number, state: string, now: string, synthetic: boolean) {
   return context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
     SELECT ?, ?, ?, 'setting', ?, ?, ?, ? WHERE EXISTS
-      (SELECT 1 FROM settings_revisions WHERE setting_key = 'restaurant_profile' AND revision = ? AND state = ?)`)
-    .bind(crypto.randomUUID(), actorId, action, String(revision), context.get("requestId"), now, JSON.stringify({ revision }), revision, state);
+      (SELECT 1 FROM settings_revisions current WHERE current.setting_key = 'restaurant_profile' AND current.revision = ? AND current.state = ?
+        AND ${settingRevisionScope("current", synthetic)})`)
+    .bind(crypto.randomUUID(), actorId, action, String(revision), context.get("requestId"), now,
+      JSON.stringify({ revision, environment: synthetic ? "synthetic" : "protected_actual" }), revision, state);
 }
 
-function configurationAudit(context: RequestContext, actorId: string, action: string, revision: number, state: string, now: string, rowId: string) {
+function configurationAudit(context: RequestContext, actorId: string, action: string, revision: number, state: string, now: string, rowId: string, synthetic: boolean) {
   return context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
     SELECT ?, ?, ?, 'setting', ?, ?, ?, ? WHERE EXISTS
-      (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'preparation_stations' AND revision = ? AND state = ?)`)
-    .bind(crypto.randomUUID(), actorId, action, String(revision), context.get("requestId"), now, JSON.stringify({ revision }), rowId, revision, state);
+      (SELECT 1 FROM settings_revisions current WHERE current.id = ? AND current.setting_key = 'preparation_stations'
+        AND current.revision = ? AND current.state = ? AND ${settingRevisionScope("current", synthetic)})`)
+    .bind(crypto.randomUUID(), actorId, action, String(revision), context.get("requestId"), now,
+      JSON.stringify({ revision, environment: synthetic ? "synthetic" : "protected_actual" }), rowId, revision, state);
 }
 
 function websiteNavigationAudit(context: RequestContext, actorId: string, action: string, rowId: string, revision: number, state: string, now: string, synthetic: boolean) {
