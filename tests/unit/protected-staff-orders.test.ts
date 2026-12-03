@@ -24,6 +24,7 @@ async function createFixture(options: {
   role?: "manager" | "staff";
   classification?: "M" | "R" | "C";
   feature?: boolean;
+  serviceDaysFeature?: boolean;
   occupied?: boolean;
 } = {}) {
   const db = new DatabaseSync(":memory:");
@@ -159,6 +160,7 @@ async function createFixture(options: {
   const env = {
     APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB,
     ...(options.feature === false ? {} : { PROTECTED_STAFF_ORDERING_ENABLED: "true" }),
+    ...(options.serviceDaysFeature === false ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: "true" }),
   } as unknown as Env;
   return { db, env, userId, sessionToken, csrfToken, origin: "https://staging-nonna.example.test" };
 }
@@ -181,11 +183,41 @@ function orderRequest(fixture: Awaited<ReturnType<typeof createFixture>>, option
   }, fixture.env);
 }
 
+function sessionsRequest(fixture: Awaited<ReturnType<typeof createFixture>>) {
+  return worker.request(`${fixture.origin}/api/v1/protected/staff/dining-sessions`, {
+    headers: { Cookie: `nonna_session=${fixture.sessionToken}` },
+  }, fixture.env);
+}
+
 it("fails closed when protected staff-ordering is not configured", async () => {
   const fixture = await createFixture({ feature: false });
   const response = await orderRequest(fixture);
   expect(response.status).toBe(404);
   expect(fixture.db.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
+
+it("fails closed when either protected staff ordering or actual service days is disabled", async () => {
+  const orderingOff = await createFixture({ feature: false });
+  expect((await sessionsRequest(orderingOff)).status).toBe(404);
+  const serviceDaysOff = await createFixture({ serviceDaysFeature: false });
+  expect((await sessionsRequest(serviceDaysOff)).status).toBe(404);
+});
+
+it("returns only open, occupied actual sessions and identifies the response as actual", async () => {
+  const fixture = await createFixture({ role: "staff", classification: "R" });
+  const response = await sessionsRequest(fixture);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({
+    synthetic: false,
+    sessions: [{ id: "actual-session", partySize: 2, openedAt: expect.any(String), revision: 1,
+      tables: [{ displayId: "ACT-001", zoneName: "ทดสอบ" }] }],
+  });
+
+  const unoccupiedFixture = await createFixture({ role: "staff", classification: "R", occupied: false });
+  const unoccupied = await sessionsRequest(unoccupiedFixture);
+  expect(unoccupied.status).toBe(200);
+  expect(await unoccupied.json()).toEqual({ synthetic: false, sessions: [] });
 });
 
 it("requires a qualified protected operator and same-origin CSRF token", async () => {

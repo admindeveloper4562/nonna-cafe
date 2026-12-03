@@ -77,6 +77,7 @@ export const GuestOrderReceiptSchema = z.object({
   currency: z.literal("THB"),
   synthetic: z.literal(true),
 });
+export const ProtectedStaffOrderReceiptSchema = GuestOrderReceiptSchema.extend({ synthetic: z.literal(false) });
 
 export const GuestCurrentOrdersSchema = z.object({
   orders: z.array(z.object({

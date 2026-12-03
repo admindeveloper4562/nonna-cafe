@@ -134,6 +134,7 @@ export {
   StaffTableOperationsSchema,
   WalkInDiningSessionInputSchema,
   StaffDiningSessionsSchema,
+  ProtectedStaffDiningSessionsSchema,
   DiningSessionCreateResultSchema,
   DiningSessionMoveInputSchema,
   DiningSessionMoveResultSchema,
@@ -259,7 +260,7 @@ export {
 } from "./public";
 export type { ApiLocale, ContentBlock, MenuOptionChoice, PublicMenuOptionChoice, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
 export {
-  GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema,
+  GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema, ProtectedStaffOrderReceiptSchema,
   GuestOrderEditInputSchema, GuestOrderCancelInputSchema, ManagerOrderCorrectionInputSchema,
   ManagerOrderCorrectionContextSchema,
   OrderChangeResultSchema,

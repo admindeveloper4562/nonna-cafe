@@ -16,6 +16,7 @@ import {
   TableCompatibilityEditInputSchema,
   TableStatusOperationInputSchema,
   WalkInDiningSessionInputSchema,
+  ProtectedStaffDiningSessionsSchema,
   ZoneCreateInputSchema,
   ZoneEditInputSchema,
   WaitlistCreateInputSchema,
@@ -54,6 +55,79 @@ zoneLayoutApi.get("/staff/dining-sessions", async (context) => {
   if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "Dining session data is unavailable.", 503);
   context.header("Cache-Control", "no-store");
   return context.json(parsed.data);
+});
+
+zoneLayoutApi.get("/protected/staff/dining-sessions", async (context) => {
+  context.header("Cache-Control", "no-store");
+  context.header("X-Robots-Tag", "noindex, nofollow");
+  const env = context.env as Env & {
+    PROTECTED_STAFF_ORDERING_ENABLED?: string;
+    PROTECTED_SERVICE_DAYS_ENABLED?: string;
+  };
+  const featureEnabled = env.PROTECTED_STAFF_ORDERING_ENABLED === "true"
+    && env.PROTECTED_SERVICE_DAYS_ENABLED === "true";
+  const actor = await getProtectedActor(context, featureEnabled, "dining:write");
+  if (actor instanceof Response) return actor;
+  const db = context.env.DB;
+  if (!db) return apiFailure(context, "SERVICE_UNAVAILABLE", "Actual dining sessions are unavailable.", 503);
+  if (actor.user.role !== "owner" && actor.user.role !== "manager" && actor.user.role !== "staff") {
+    return apiFailure(context, "FORBIDDEN", "This account cannot enter orders for a table.", 403);
+  }
+  if (actor.user.role === "staff") {
+    const receptionist = await db.prepare(`SELECT 1 AS allowed FROM users user
+      JOIN employee_records employee ON employee.user_id = user.id AND employee.is_synthetic = 0
+      WHERE user.id = ? AND user.role = 'staff' AND user.status = 'active' AND user.is_synthetic = 0
+        AND employee.classification = 'R' AND employee.employment_status = 'active' LIMIT 1`)
+      .bind(actor.user.id).first<{ allowed: number }>();
+    if (!receptionist) return apiFailure(context, "FORBIDDEN", "Only an active receptionist can enter table orders.", 403);
+  }
+
+  try {
+    const sessions = await db.prepare(`SELECT session.id, session.party_size AS partySize,
+        session.opened_at AS openedAt, session.revision
+      FROM dining_sessions session
+      WHERE session.status = 'active' AND session.is_synthetic = 0
+        AND EXISTS (SELECT 1 FROM actual_service_days day WHERE day.status = 'open')
+        AND EXISTS (SELECT 1 FROM table_allocations allocation
+          JOIN dining_tables table_row ON table_row.id = allocation.table_id AND table_row.is_synthetic = 0
+          JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+          WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
+            AND allocation.operation_id = session.last_operation_id AND allocation.is_synthetic = 0
+            AND table_row.operational_status = 'occupied')
+        AND NOT EXISTS (SELECT 1 FROM table_allocations allocation
+          JOIN dining_tables table_row ON table_row.id = allocation.table_id
+          JOIN zones zone ON zone.id = table_row.zone_id
+          WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
+            AND allocation.operation_id = session.last_operation_id
+            AND (allocation.is_synthetic <> 0 OR table_row.is_synthetic <> 0 OR zone.is_synthetic <> 0
+              OR table_row.operational_status <> 'occupied'))
+      ORDER BY session.opened_at DESC LIMIT 500`).all<SessionRow>();
+    if (!sessions.results.length) {
+      return context.json(ProtectedStaffDiningSessionsSchema.parse({ synthetic: false, sessions: [] }));
+    }
+    const ids = sessions.results.map((session) => session.id);
+    const allocations = await db.prepare(`SELECT allocation.session_id AS sessionId,
+        table_row.display_id AS displayId, zone.name_th AS zoneName
+      FROM table_allocations allocation
+      JOIN dining_sessions session ON session.id = allocation.session_id AND session.is_synthetic = 0
+      JOIN dining_tables table_row ON table_row.id = allocation.table_id AND table_row.is_synthetic = 0
+      JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+      WHERE allocation.session_id IN (${ids.map(() => "?").join(",")})
+        AND allocation.released_at IS NULL AND allocation.operation_id = session.last_operation_id
+        AND allocation.is_synthetic = 0 AND table_row.operational_status = 'occupied'
+      ORDER BY zone.prefix, table_row.table_number`).bind(...ids).all<SessionTableRow>();
+    const bySession = new Map<string, SessionTableRow[]>();
+    for (const table of allocations.results) bySession.set(table.sessionId, [...(bySession.get(table.sessionId) ?? []), table]);
+    return context.json(ProtectedStaffDiningSessionsSchema.parse({
+      synthetic: false,
+      sessions: sessions.results.map((session) => ({
+        ...session,
+        tables: (bySession.get(session.id) ?? []).map(({ displayId, zoneName }) => ({ displayId, zoneName })),
+      })),
+    }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Actual dining sessions are unavailable.", 503);
+  }
 });
 
 zoneLayoutApi.get("/staff/waitlist", async (context) => {
