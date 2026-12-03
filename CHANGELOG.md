@@ -1,8 +1,13 @@
 # Changelog
 
-Document version: 0.2.79
+Document version: 0.2.80
 
 Application releases follow MAJOR.MINOR.PATCH. `VERSION` remains 0.1.0 and unreleased. Milestones 0.2.0–0.8.0 are qualified locally; owner approval, staging, physical-device acceptance and production release remain separate gates.
+
+### PR #56 protected owner email verification slice — 2026-12-03
+
+- Source commit `47ce27498d670008cc0cc068260a30a87fb2f3c6` adds a staging-gated verification request/completion path for active, non-synthetic owner/marketing accounts with a password. Tokens are random, hash-only at rest, rate-limited, expiring, single-use, revocable and audited; successful verification creates the protected identity mapping transactionally. Mocked tests prove login is denied until verification and succeeds afterward.
+- Candidate migration 0080 preserves token delivery state, synthetic isolation and the privacy retention guard. Focused credential-auth tests passed 11/11; targeted ESLint, typecheck, build and full 0001–0080 in-memory migration replay with zero foreign-key violations passed. No live email was sent. PR #56 remains draft, unqualified and unstaged; owner provisioning, employee PIN access and iPad sign-in UI remain open.
 
 ### PR #56 protected password sign-in slice — 2026-12-03
 

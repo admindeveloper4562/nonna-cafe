@@ -1,9 +1,9 @@
 # D1 migration inventory
 
-Document version: 0.1.22
+Document version: 0.1.23
 Updated: 2026-12-03
 
-Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains migrations 0001–0078. Migration 0078_bill_payment_verification_reversals.sql was applied to staging in guarded run 46957003852; guarded run 46973219445 reported no migrations pending and passed the health-only Preview smoke. PR #55 changed documentation only. Draft PR #56 application work includes migration 0079; it is not integrated or staged. A fresh local in-memory SQLite replay of 0001–0079 passed, but staging remains through 0078. The latest integrated synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; provider-native production RPO/RTO remain unmeasured. Production D1 is untouched and live provider delivery remains disabled.
+Canonical develop at 2129953094ab4bda766ac9e4620ad668e488015e contains integrated migrations 0001–0078. Migration 0078 was applied to staging in guarded run 46957003852; run 46973219445 reported none pending and passed the health-only Preview smoke. Draft PR #56 now contains candidate migrations 0079–0080; neither is integrated or staged. A fresh in-memory SQLite replay of all 80 migrations passed with zero foreign-key violations. The latest integrated synthetic recovery restored 78 migrations, 8 R2 objects and 13 hashed files in 35.733 seconds; provider-native production RPO/RTO remain unmeasured. Production D1 is untouched and live provider delivery remains disabled.
 
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
@@ -96,6 +96,7 @@ npm run db:fixtures:local applies synthetic fixtures 0001–0010 after migration
 | Number | File | Scope / checkpoint |
 | ---: | --- | --- |
 | 0079 | `0079_protected_auth_identity_resolution.sql` | Draft PR #56 only; marks users synthetic by default and immutable, and adds the protected identity mapping guard. Fresh local SQLite replay passed; not integrated or applied to staging.
+| 0080 | `0080_protected_auth_email_verification.sql` | Draft PR #56 only; permits provenance-matched non-synthetic owner/marketing verification tokens while preserving synthetic isolation and the privacy retention guard. In-memory replay of 0001–0080 and foreign-key check passed; not integrated or applied to staging. |
 
 ## Safety
 

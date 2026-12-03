@@ -1,7 +1,13 @@
 # Verification evidence
 
-Document version: 0.2.79
+Document version: 0.2.80
 Updated: 2026-12-03
+
+## 2026-12-03 — PR #56 protected owner email-verification slice
+
+- Source `47ce27498d670008cc0cc068260a30a87fb2f3c6` (tree `d4623a950b967935da77998bd4b995bc67f5a28e`) extends draft PR #56 with staging-only `/api/v1/auth/protected/email/verification/request` and `/complete` routes. Only active, non-synthetic owner/marketing accounts with an existing password qualify; generic responses avoid account enumeration. Tokens are cryptographically random, hashed at rest, per-account throttled/cooldown-bound, expiring, revocable, single-use, delivery-state tracked and audited. Verification creates the protected email-password identity in the same D1 batch after current-email validation. No identity activation or live provider delivery was enabled.
+- `tests/unit/credential-auth.test.ts` passed 11/11, including protected verification before sign-in and denial without separate live-send authorization. Targeted ESLint, `npm run typecheck`, `npm run build`, and an in-memory replay of migrations 0001–0080 with zero foreign-key violations passed. Provider calls used a mocked fetcher only.
+- Exact source workflows: frozen-spec `46998829239` passed; engineering `46998829251` passed candidate validation but rejected the draft at the intentional qualification guard. Static/unit and browser application jobs were skipped. This is not an application failure or full qualification. No staging or production migration/deployment occurred.
 
 
 ## 2026-12-03 — Protected password sign-in candidate

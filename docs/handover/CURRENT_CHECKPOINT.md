@@ -23,10 +23,10 @@ Updated: 2026-12-03
 ## Active candidate
 
 - PR #56: https://github.com/admindeveloper4562/nonna-cafe/pull/56
-- Branch `feature/v022-auth-g01-session-isolation`; last application-source commit `0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c`; application tree `eb5483ce9b611464192fe2bc6736454b2e265327`. The PR branch includes documentation-only checkpoint commits; fetch the live PR #56 head before resuming.
-- Draft, partial and unintegrated. It adds the staging-only gated resolver and a staging-flag-gated owner/marketing password endpoint for activated non-synthetic identities. It does not implement safe provisioning, production email-verification issuance, manager/staff PIN access or the iPad sign-in UI.
-- Local focused evidence on the latest source: auth tests 12/12, targeted ESLint and `npm run typecheck`. A fresh in-memory SQLite replay of 0001–0079 passed on the prior source commit; this slice adds no migration. `npm run ops:recovery:verify` could not run because its isolated `.local/e2e-state` prerequisite is absent.
-- For the prior resolver source, engineering run `46991256883` stopped at the intentional draft guard and skipped app jobs; frozen-spec `46991256784` passed. For the current source, frozen-spec `46995119103` passed and engineering `46995119123` failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. This is not full candidate qualification. Migration 0079 is not integrated or staged.
+- Branch `feature/v022-auth-g01-session-isolation`; latest source commit `47ce27498d670008cc0cc068260a30a87fb2f3c6`, tree `d4623a950b967935da77998bd4b995bc67f5a28e`. Draft PR #56 now includes protected email-verification issuance/completion plus the prior session resolver/password sign-in. Fetch GitHub for the exact live PR head and workflow runs before resuming.
+- Draft, partial and unintegrated. Migrations 0079–0080 add immutable provenance, protected identity mapping and provenance-matched non-synthetic owner/marketing verification tokens. Protected verification and password routes require staging flags and same-origin JSON. Safe owner provisioning, manager/staff PIN access and the iPad sign-in UI remain incomplete; flags remain false.
+- Local focused evidence on source 47ce274: `tests/unit/credential-auth.test.ts` 11/11; targeted ESLint; `npm run typecheck`; `npm run build`; in-memory replay of 0001–0080 with zero foreign-key violations. These are local checks only, not exact remote qualification. No live email was sent.
+- Exact source runs: frozen-spec `46998829239` passed; engineering `46998829251` passed candidate validation but stopped at the intentional draft guard, skipping static/unit/browser application jobs. This is not a candidate test failure or full qualification. Migrations 0079–0080 remain candidate-only and are not staged.
 - `PROTECTED_AUTH_ENABLED` remains false in development, staging and production. Local synthetic routes remain loopback-only. No staging deployment or production action was performed.
 
 ## Remaining external gates
@@ -35,4 +35,4 @@ Actual restaurant, employee, bank and tax information; physical iPad/printer/QR 
 
 ## Exact next task
 
-Continue AUTH-G-01: implement safe verified owner provisioning and protected email-verification issuance, then manager/staff PIN auth and the iPad sign-in UI without public enrollment, default credentials or bootstrap secrets in source. Keep the feature disabled, preserve synthetic account isolation, and require exact remote qualification plus the applicable independent security and owner activation gates before any non-local exposure.
+Continue AUTH-G-01: implement allowlisted owner provisioning without public enrollment, default credentials or source secrets, then protected manager/staff PIN sign-in and the iPad sign-in UI. Keep all flags false and staging health-only. Keep the feature disabled, preserve synthetic account isolation, and require exact remote qualification plus the applicable independent security and owner activation gates before any non-local exposure.

@@ -1,6 +1,6 @@
 # Project task register
 
-Document version: 0.2.79
+Document version: 0.2.80
 Updated: 2026-12-03
 
 Application version: 0.1.0 (unreleased)
@@ -10,7 +10,7 @@ The canonical machine-readable register is [docs/implementation/tasks.json](docs
 
 ## Current inventory
 
-Registry 0.2.79: 101 tasks — 92 complete, 9 in progress, 0 not started (91.1%). This counts registered engineering tasks only; it does not close the 251 NONNA-DELTA-001 entries or establish release readiness.
+Candidate registry snapshot 0.2.80: 101 tasks — 92 complete, 9 in progress, 0 not started (91.1%). Canonical develop remains on registry 0.2.79 until an eligible merge. This counts registered engineering tasks only; it does not close the 251 NONNA-DELTA-001 entries or establish release readiness.
 
 In progress: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-003, RMSQA-001, AUTH-EMAIL-001, RESEND-001.
 
@@ -22,7 +22,7 @@ PR #53 engineering run `46971570966` and frozen-spec run `46971570959` passed on
 
 Guarded staging run `46973219445` passed provenance, binding validation, deployment, and the health-only smoke. It reported no migrations pending; migration 0078 had already been applied in guarded run `46957003852`. `/healthz` returned HTTP 200 and protected application routes returned HTTP 404. Production was untouched.
 
-PR #55 exact engineering `46986306967` and frozen-spec `46986307176` passed; it reconciles documentation and the registry and is merged. PR #56 last application-source commit `0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c` (tree `eb5483ce9b611464192fe2bc6736454b2e265327`) adds protected owner/marketing password sign-in behind the staging-only flag and activated non-synthetic identity checks. Focused `tests/unit/auth.test.ts` passed 12/12; targeted ESLint and typecheck passed. Frozen-spec run `46995119103` passed; engineering run `46995119123` failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. The PR remains draft and is not qualified or integrated.
+PR #55 exact engineering `46986306967` and frozen-spec `46986307176` passed; it reconciles documentation and the registry and is merged. PR #56 source `47ce27498d670008cc0cc068260a30a87fb2f3c6` (tree `d4623a950b967935da77998bd4b995bc67f5a28e`) adds protected owner/marketing email-verification request/completion to the previously implemented password sign-in/session resolver. Focused credential-auth tests passed 11/11; targeted ESLint, typecheck, build and migration replay 0001–0080 passed locally. Frozen-spec run `46998829239` passed on `47ce27498d670008cc0cc068260a30a87fb2f3c6`. Engineering run `46998829251` passed candidate validation but failed at the intentional draft qualification guard; static/unit and all browser jobs were skipped. This is not an application failure or a qualification result. No staging deployment or live email occurred. The PR remains draft, unqualified and unintegrated.
 
 ## Open task boundaries
 
@@ -31,7 +31,7 @@ PR #55 exact engineering `46986306967` and frozen-spec `46986307176` passed; it 
 - CFG-001 / CFG-002 / CFG-003: source-backed CMS and readiness functionality exists; actual restaurant, payment and tax values remain unset; protected owner activation and physical iPad acceptance remain pending.
 - EMP-003: synthetic employee-photo lifecycle engineering is integrated; actual-data activation and legal approval remain separate.
 - AUTH-EMAIL-001 / RESEND-001: email verification and disabled-by-default provider engineering remain distinct from protected remote identity and authorized real delivery. Email is not MFA.
-- AUTH-G-01 (mapped to existing AUTH-001/AUTH-002, not a new registry task): PR #56 now includes gated owner/marketing password sign-in plus protected session resolution. Account provisioning, production email verification, manager/staff protected PIN, iPad sign-in UI, full qualification, independent review and owner activation remain incomplete.
+- AUTH-G-01 (mapped to existing AUTH-001/AUTH-002, not a new registry task): PR #56 includes gated protected session resolution, password sign-in and owner/marketing email verification. Source 47ce274 is unqualified and unintegrated. Allowlisted owner provisioning, manager/staff PIN, iPad sign-in UI, full qualification, independent review and owner activation remain incomplete.
 - PRIV-005: registered synthetic engineering acceptance is complete; owner/legal activation and real-data disposition remain external gates.
 
 Do not close tasks from aggregate test results alone. v0.19.0 remains unqualified; application 0.1.0 remains unreleased; production requires the outstanding gates and explicit owner approval.

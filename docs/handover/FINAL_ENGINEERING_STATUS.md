@@ -4,7 +4,7 @@ Updated: 2026-12-03
 
 ## Current status
 
-Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53 remains the latest qualified application runtime and its guarded health-only staging smoke passed. PR #55 is integrated as a docs/registry-only change after exact checks. PR #56 is an unqualified draft containing partial AUTH-G-01 session resolution and staging-flag-gated owner/marketing password sign-in. Nine registered engineering tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
+Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness — is **not qualified**. PR #53 remains the latest qualified application runtime and its guarded health-only staging smoke passed. PR #55 is integrated as a docs/registry-only change after exact checks. PR #56 is an unqualified draft containing partial AUTH-G-01 session resolution, password sign-in and protected email verification. Nine registered tasks and substantial gap-register and external acceptance remain open. Application 0.1.0 is unreleased. Production deployment is prohibited.
 
 ## Repository
 
@@ -13,7 +13,7 @@ Milestone 0.19.0 — Engineering Completion and Owner Configuration Readiness �
 - PR #55 head 484ffe5d2b230a80b2ea7d93f4b5fe4ff6c7cafe has the same merge tree; exact engineering 46986306967 and frozen-spec 46986307176 passed. It updates documentation and registry only.
 - PR #53 exact qualified head: 95c57250d924ce661e0e2dcc47ddaf472a9d57e9, same tree as integrated develop; merge commit bed393b3346aa5afa9226fd3c206c725457c4eaf.
 - PR #50's service-day synchronization correction and PR #51's development-auth isolation regression are integrated. PR #52 is closed unmerged after its intended source was confirmed in the later integrated change. PRs #46–#48 were consolidated through #49 and are not claimed as individually merged.
-- PR #56 is the only open PR. Last application-source commit `0c06d78dccdfd19ad3b0d6408cdf4b4dfd2da43c` (tree `eb5483ce9b611464192fe2bc6736454b2e265327`) adds POST `/api/v1/auth/protected/password/session` for owner/marketing identities when the staging flag is explicitly enabled, requiring active non-synthetic provenance, an activated identity mapping and verified email. The feature flag remains false. Focused auth tests 12/12, targeted lint and typecheck passed; frozen-spec 46995119103 passed and engineering 46995119123 failed at the intentional draft qualification guard; static/unit and browser application jobs were skipped. This is not an application failure or a qualification result. The candidate is unqualified and unintegrated. It adds no owner provisioning, protected email verification flow, manager/staff PIN access or sign-in UI. Fetch GitHub for the live PR head.
+- PR #56 is the only open PR. Source `47ce27498d670008cc0cc068260a30a87fb2f3c6` (tree `d4623a950b967935da77998bd4b995bc67f5a28e`) adds staging-gated protected owner/marketing email-verification request/completion before password sign-in. Focused credential-auth tests passed 11/11; targeted lint, typecheck, build and replay 0001–0080 passed locally. Frozen-spec `46998829239` passed; engineering `46998829251` validated the candidate but hit the intentional draft qualification guard, skipping application jobs. This is not an application failure or full qualification. No live email, staging deployment or production action occurred. The candidate remains draft, unqualified and unintegrated; allowlisted owner provisioning, manager/staff PIN access and sign-in UI remain missing.
 - Canonical task registry 0.2.79: 101 registered tasks, 92 complete, 9 in progress, zero not started; `PRIV-005` is complete for its registered synthetic engineering scope; the status is not 251-gap closure or a release-readiness percentage.
 - Application 0.1.0, unreleased; effective/frozen specification 0.2.0; frozen 0.1.0 remains unchanged.
 
@@ -35,7 +35,7 @@ Remaining registered tasks: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-00
 
 ## Data and infrastructure
 
-- Integrated migration inventory: 0001–0078 (78 migrations). Candidate migration 0079 is only in draft PR #56; it has not been integrated or applied to staging.
+- Integrated/staging migration inventory: 0001–0078. Candidate migrations 0079–0080 are draft-only and have not been integrated or applied to staging.
 - Guarded staging run 46973219445 passed provenance and deployed the existing health-only Preview. Integrated requalification was skipped because the tree matched the exact qualified PR candidate.
 - Staging migration 0078_bill_payment_verification_reversals.sql was applied in run 46957003852; the later deployment reported no migrations pending. Preview: https://staging-nonna.admin-developer4562.workers.dev.
 - Runner smoke verified /healthz status ok and HTTP 404 for /, /admin/, /staff/, /api/v1/auth, and /api/v1/admin. Direct egress from this Cloud task was blocked by its proxy (403); GitHub runner smoke is the current remote observation.
@@ -44,7 +44,7 @@ Remaining registered tasks: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-00
 
 ## Owner decisions and external acceptance
 
-Actual restaurant, employee, bank and tax values remain unset. Keep the approved temporary Resend sender in managed provider configuration; do not put credentials or bank details in CMS, documentation or Git. Live Resend/LINE delivery remains unauthorized. Email verification is not MFA; authenticator-app MFA is owner-deferred. No Cloudflare Access, Zero Trust or Turnstile is introduced.
+Actual restaurant, employee, bank and tax values remain unset. Keep the approved temporary Resend sender in managed provider configuration; do not put credentials or bank details in CMS, documentation or Git. Protected verification was tested with mock delivery only; live Resend/LINE delivery remains unauthorized. Email verification is not MFA; authenticator-app MFA is owner-deferred. No Cloudflare Access, Zero Trust or Turnstile is introduced.
 
 Pending owner/external acceptance: actual business configuration and public copy/media; protected owner account activation; physical iPad, QR and receipt-printer workflows; actual bank and tax verification; live Resend and LINE tests; privacy/legal activation; independent technical security review; provider-native encrypted backup/recovery; CLOUD-001 publisher confirmation; and exact production candidate approval.
 
@@ -52,6 +52,6 @@ The authoritative G01–G13 definitions and current evidence are in RELEASE_QUAL
 
 ## Continuation
 
-**Next exact task:** implement allowlisted, single-use email-verified initial owner provisioning and protected email verification without public enrollment or bootstrap secrets; add synthetic coverage while keeping staging and production flags disabled. Then complete employee PIN access and the owner sign-in UI before proposing the full path for remote qualification.
+**Next exact task:** implement allowlisted initial owner provisioning without public enrollment/default credentials/source secrets, then protected manager/staff PIN sign-in and an iPad sign-in UI. Keep all protected-auth flags false and staging health-only until the complete path is reviewed and exactly qualified.
 
 For Codex Cloud, fetch develop, read this document and CURRENT_CHECKPOINT.md, use the pinned setup/preflight instructions in CODEX_CLOUD.md, and continue on a new feature branch. Do not reset historical SHAs or use local-PC credentials.
