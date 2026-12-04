@@ -83,7 +83,7 @@ export function OperationalEmergencyControl({ session }: { session: AdminSession
     } finally { setBusy(false); }
   }
 
-  const localText = localDevelopment ? "ข้อมูลสังเคราะห์ · local only" : "ข้อมูลจริง · owner-protected runtime";
+  const localText = localDevelopment ? "ข้อมูลสังเคราะห์ · local only" : "ข้อมูลจริง · owner/manager-protected runtime";
   return <section className="admin-panel admin-operational-emergency" aria-labelledby="operational-emergency-title">
     <div className="admin-configuration-panel__heading">
       <div><p className="admin-kicker">การควบคุมฉุกเฉิน · {localText}</p><h2 id="operational-emergency-title">หยุดรับงานใหม่อย่างปลอดภัย</h2></div>

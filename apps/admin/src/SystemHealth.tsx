@@ -15,6 +15,8 @@ import {
 export function SystemHealth({ session }: { session: AdminSession }) {
   const canReadHealth = session.capabilities.includes("system:health:read") || session.capabilities.includes("*");
   const canReadRuntimeReadiness = session.user.role === "owner" && canReadHealth;
+  const canManageOperationalSafety = (session.user.role === "owner" || session.user.role === "manager")
+    && (session.capabilities.includes("settings:read") || session.capabilities.includes("*"));
   const canManageNotifications = session.capabilities.includes("rms:notifications:manage")
     || session.capabilities.includes("system:health:read") || session.capabilities.includes("*");
   const [health, setHealth] = useState<AdminSystemHealth | null>(null);
@@ -149,7 +151,7 @@ export function SystemHealth({ session }: { session: AdminSession }) {
       <p>Readiness shows configuration evidence only. Technical qualification must be checked against the exact candidate; it is never inferred from a runtime flag. This screen has no activation control. Owner approval, independent security review, provider verification and production release approval remain separate gates. Secret values and resource identifiers are never displayed.</p>
       {runtime.issues.length > 0 && <ul aria-label="Runtime blockers">{runtime.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
     </section>}
-    {canReadHealth && <OperationalEmergencyControl session={session} />}
+    {canManageOperationalSafety && <OperationalEmergencyControl session={session} />}
     {queue && <section className="admin-panel admin-health-panel" aria-labelledby="system-alerts-title">
       <h2 id="system-alerts-title">Internal privacy and system notifications</h2>
       <p>ผู้รับแบบ managed runtime: {queue.recipientConfigured ? "กำหนดแล้ว" : "ยังไม่กำหนด"}. การส่งจริง {queue.deliveryEnabled ? "เปิดตาม runtime settings" : "ปิดอยู่"}; domain verification เพียงอย่างเดียวไม่ส่งอีเมล</p>
