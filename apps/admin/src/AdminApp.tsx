@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, CalendarDays, ChartNoAxesCombined, ChevronLeft, CircleHelp, FileText,
   Images, Languages, LayoutDashboard, Leaf, LogOut, Megaphone, Menu as MenuIcon,
-  Map as MapIcon, MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, X,
+  Map as MapIcon, MessageSquare, Settings, ShieldCheck, Users, UtensilsCrossed, ClipboardList, X,
 } from "lucide-react";
 import type { AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMediaResponse, AdminOverview, AdminPageRecord, AdminSession, AdminWebsiteNavigation, ContentBlock, DevelopmentAccount, WebsiteNavigationSettings } from "../../../packages/contracts/src";
 import { ResponsivePhoto } from "../../../packages/ui/src";
@@ -54,7 +54,7 @@ import { EmployeeManagement } from "./EmployeeManagement";
 import { EmployeePinSignIn } from "../../../src/components/EmployeePinSignIn";
 import { ProtectedSignIn } from "./ProtectedSignIn";
 import { AccountAccessPanel } from "./AccountAccessPanel";
-import { ZoneManagement } from "./ZoneManagement";
+import { ProtectedStaffOrderManagement, ZoneManagement } from "./ZoneManagement";
 import { MarketingWorkspace } from "./MarketingWorkspace";
 import { ContentCalendar } from "./ContentCalendar";
 import { getAdminWebsiteNavigation, saveWebsiteNavigationDraft, transitionWebsiteNavigation, verifyWebsiteNavigation } from "../../../src/client/business-settings-api";
@@ -63,7 +63,7 @@ const SystemHealthView = lazy(() => import("./SystemHealth").then((module) => ({
 const PrivacyManagementView = lazy(() => import("./PrivacyManagement").then((module) => ({ default: module.PrivacyManagement })));
 import "./admin.css";
 
-type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Contact Inbox" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
+type Section = "Overview" | "Website" | "Pages" | "Digital Menu" | "Media Studio" | "Reservations" | "Staff Orders" | "Employees" | "Zones and Tables" | "Marketing" | "Content Calendar" | "Content Studio" | "Analytics" | "Customer Feedback" | "Contact Inbox" | "Translations" | "Users and Permissions" | "Privacy & Data" | "Settings" | "System Health";
 const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolean }[] = [
   { name: "Overview", icon: LayoutDashboard, ready: true },
   { name: "Website", icon: Leaf, ready: true },
@@ -71,6 +71,7 @@ const menuSections: { name: Section; icon: typeof LayoutDashboard; ready: boolea
   { name: "Digital Menu", icon: UtensilsCrossed, ready: true },
   { name: "Media Studio", icon: Images, ready: true },
   { name: "Reservations", icon: CalendarDays, ready: true },
+  { name: "Staff Orders", icon: ClipboardList, ready: true },
   { name: "Employees", icon: Users, ready: true },
   { name: "Zones and Tables", icon: MapIcon, ready: true },
   { name: "Marketing", icon: Megaphone, ready: true },
@@ -161,7 +162,7 @@ export function AdminApp() {
         <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
           <p className="admin-sidebar__label">พื้นที่ทำงาน</p>
           <nav aria-label="เมนูจัดการ">
-            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "System Health" ? can(session, "system:health:read") || can(session, "rms:notifications:manage") : item.name === "Users and Permissions" ? session.user.role === "owner" : item.name === "Privacy & Data" ? canAccessPrivacy : true).map(({ name, icon: Icon, ready }) => (
+            {menuSections.filter((item) => item.name === "Employees" ? can(session, "employees:read") : item.name === "Staff Orders" ? !localDevelopment && can(session, "dining:write") : item.name === "Zones and Tables" ? can(session, "zones:read") : item.name === "Settings" ? can(session, "settings:read") : item.name === "Contact Inbox" ? can(session, "contacts:read") : item.name === "System Health" ? can(session, "system:health:read") || can(session, "rms:notifications:manage") : item.name === "Users and Permissions" ? session.user.role === "owner" : item.name === "Privacy & Data" ? canAccessPrivacy : true).map(({ name, icon: Icon, ready }) => (
               <button key={name} type="button" className={`admin-nav-item${section === name ? " is-active" : ""}`} aria-current={section === name ? "page" : undefined}
                 onClick={() => { setSection(name); setSidebarOpen(false); }}>
                 <Icon aria-hidden="true" size={18} />
@@ -184,6 +185,7 @@ export function AdminApp() {
           {section === "Content Studio" && (can(session, "campaigns:read") ? <ContentCalendar session={session} mode="studio" /> : <RestrictedSection name="Content Studio" />)}
           {section === "Analytics" && (can(session, "analytics:read") ? <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดข้อมูลวิเคราะห์…</main>}><AnalyticsDashboard session={session} /></Suspense> : <RestrictedSection name="Analytics" />)}
           {section === "Reservations" && (can(session, "reservations:read") ? <ReservationManagement session={session} /> : <RestrictedSection name="Reservations" />)}
+          {section === "Staff Orders" && (can(session, "dining:write") ? <ProtectedStaffOrderManagement session={session} /> : <RestrictedSection name="Staff Orders" />)}
           {section === "Employees" && (can(session, "employees:read") ? <EmployeeManagement session={session} /> : <RestrictedSection name="Employees" />)}
           {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
           {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
