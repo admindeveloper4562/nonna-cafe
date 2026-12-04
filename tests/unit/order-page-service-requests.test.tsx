@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.menu.mockResolvedValue({ categories: [], items: [] });
   api.settings.mockResolvedValue(null);
-  api.table.mockResolvedValue({ table: { id: "table-1", displayId: "T-1", zoneName: "Synthetic zone" } });
+  api.table.mockResolvedValue({ table: { id: "table-1", displayId: "T-1", zoneName: "Synthetic zone" }, synthetic: true });
   api.orders.mockResolvedValue({ orders: [], totalSatang: 0, synthetic: true });
   api.history.mockResolvedValue({ requests: [], synthetic: true });
   api.submitService.mockResolvedValue(receipt);
