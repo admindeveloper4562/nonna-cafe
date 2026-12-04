@@ -49,6 +49,21 @@ describe("runtime environment policy", () => {
     expect(protectedAuthRuntimeEnabled({ ...ownerSetup, PRODUCTION_OWNER_ACCESS_APPROVED: "false" })).toBe(false);
   });
 
+  it("keeps owner access available while maintenance disables production operation", () => {
+    const maintenance = {
+      APP_ENV: "production", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
+      PRODUCTION_OWNER_ACCESS_APPROVED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+      PROTECTED_OWNER_EMAIL: "owner@example.invalid", DB: {}, MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {},
+    };
+    expect(productionOwnerAccessAuthorized(maintenance)).toBe(true);
+    expect(protectedAuthRuntimeEnabled(maintenance)).toBe(true);
+    expect(productionOperationAuthorized(maintenance)).toBe(false);
+    expect(evaluateRuntimePolicy(maintenance)).toMatchObject({
+      lifecycle: "maintenance", state: "maintenance", productionOperationAuthorized: false, publicContentAuthorized: false,
+    });
+  });
+
   it("requires disposable scope and explicit isolated test mode for production-equivalent fixtures", () => {
     const isolatedTest = {
       APP_ENV: "test", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "disposable",

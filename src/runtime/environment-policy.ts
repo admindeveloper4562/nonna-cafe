@@ -162,9 +162,12 @@ export function protectedAuthRuntimeEnabled(env: RuntimeEnvironment): boolean {
 }
 
 export function productionOperationAuthorized(env: RuntimeEnvironment): boolean {
-  return productionOwnerAccessAuthorized(env)
-    && env.PRODUCTION_OPERATION_ENABLED === "true"
-    && env.PRODUCTION_RELEASE_APPROVED === "true";
+  const { config, issues } = parseConfiguration(env);
+  return issues.length === 0 && config?.APP_ENV === "production"
+    && config.APP_LIFECYCLE === "operational"
+    && productionOwnerAccessAuthorized(env)
+    && config.PRODUCTION_OPERATION_ENABLED === true
+    && config.PRODUCTION_RELEASE_APPROVED === true;
 }
 
 export function isolatedTestOperationAuthorized(env: RuntimeEnvironment): boolean {

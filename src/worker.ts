@@ -36,11 +36,16 @@ import { rmsNotificationApi } from "./modules/rms-notifications";
 import { handleSystemNotificationsScheduled, systemNotificationApi } from "./modules/system-notifications";
 import { contactApi } from "./modules/contact";
 import { handleWeeklySettlementScheduled } from "./modules/weekly-settlement-snapshots";
-import { evaluateRuntimePolicy, readyForRequests } from "./runtime/environment-policy";
+import { evaluateRuntimePolicy, readyForRequests, type RuntimeEnvironment } from "./runtime/environment-policy";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
 const requestIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
+
+function publicContentAvailable(env: RuntimeEnvironment) {
+  const policy = evaluateRuntimePolicy(env);
+  return policy.environment === "development" || policy.publicContentAuthorized;
+}
 
 app.use("*", async (context, next) => {
   const supplied = context.req.header("x-request-id")?.trim();
@@ -75,23 +80,35 @@ app.get("/readyz", async (context) => {
 });
 
 app.use("/api/v1/public", async (context, next) => {
-  const policy = evaluateRuntimePolicy(context.env);
-  if (policy.environment !== "development" && !policy.publicContentAuthorized) {
+  if (!publicContentAvailable(context.env)) {
     return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   await next();
 });
 
 app.use("/api/v1/public/*", async (context, next) => {
-  const policy = evaluateRuntimePolicy(context.env);
-  if (policy.environment !== "development" && !policy.publicContentAuthorized) {
+  if (!publicContentAvailable(context.env)) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
+});
+
+app.use("/api/v1/contact", async (context, next) => {
+  if (!publicContentAvailable(context.env)) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
+});
+
+app.use("/r/*", async (context, next) => {
+  if (!publicContentAvailable(context.env)) {
     return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   await next();
 });
 
 app.get("/media/assets/:id", async (context) => {
-  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+  if (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
     return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   }
   const approved = await context.env.DB.prepare(`SELECT derivative.object_key AS objectKey FROM media_derivatives derivative
@@ -142,7 +159,7 @@ app.route("/api/v1", systemNotificationApi);
 app.route("/api/v1", contactApi);
 
 app.get("/media/*", async (context) => {
-  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+  if (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
     return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   }
 
@@ -173,6 +190,10 @@ app.notFound(async (context) => {
   if ((adminShell || staticAsset) && context.env.ASSETS?.fetch) {
     return context.env.ASSETS.fetch(context.req.raw);
   }
+  if (policy.environment === "production" && policy.lifecycle === "maintenance" && !adminShell) {
+    context.header("Cache-Control", "no-store");
+    return context.html(maintenancePage, 503);
+  }
   if (policy.environment === "production" && !policy.publicContentAuthorized
     && !adminShell) {
     context.header("Cache-Control", "no-store");
@@ -199,6 +220,7 @@ function errorResponse(
 }
 
 const unconfiguredPage = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NONNA Café</title></head><body><main><h1>NONNA</h1><p>เว็บไซต์กำลังจัดเตรียม</p><p lang="en">The website is being prepared.</p></main></body></html>`;
+const maintenancePage = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NONNA Café</title></head><body><main><h1>NONNA</h1><p>ขณะนี้เว็บไซต์กำลังปิดปรับปรุง โปรดกลับมาอีกครั้ง</p><p lang="en">The website is temporarily unavailable for maintenance. Please check back later.</p></main></body></html>`;
 
 async function handleScheduled(event: Pick<ScheduledEvent, "scheduledTime" | "cron">, environment: Env) {
   await Promise.all([

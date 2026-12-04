@@ -159,6 +159,39 @@ describe("Worker foundation", () => {
     expect(assetRequests).toEqual(["/admin", "/assets/admin.js"]);
   });
 
+  it("serves a private-cache maintenance page while preserving the owner app shell", async () => {
+    const assetRequests: string[] = [];
+    const media = syntheticR2Bucket();
+    const maintenance = {
+      APP_ENV: "production", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "actual",
+      RESOURCE_SCOPE: "production", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+      PRODUCTION_AUTH_ENABLED: "true", PRODUCTION_OWNER_ACCESS_APPROVED: "true",
+      PRODUCTION_SECURITY_REVIEW_APPROVED: "true", PROTECTED_OWNER_EMAIL: "owner@example.invalid",
+      MEDIA_PUBLISHING_ENABLED: "true", MEDIA: media, DB: { prepare: () => { throw new Error("maintenance must stop public data access"); } },
+      ASSETS: { fetch: (request: Request) => { assetRequests.push(new URL(request.url).pathname); return new Response("owner app shell"); } },
+    } as never;
+    const homepage = await worker.request("https://nonna.example/en/menu", {}, maintenance);
+    const admin = await worker.request("https://nonna.example/admin", {}, maintenance);
+    const publicSettings = await worker.request("https://nonna.example/api/v1/public/restaurant-settings?locale=th", {}, maintenance);
+    const contact = await worker.request("https://nonna.example/api/v1/contact", { method: "POST" }, maintenance);
+    const campaignLink = await worker.request("https://nonna.example/r/0123456789abcdef0123456789abcdef", {}, maintenance);
+    const publicMedia = await worker.request(`https://nonna.example/media/${syntheticMediaKey}`, {}, maintenance);
+
+    expect(homepage.status).toBe(503);
+    expect(homepage.headers.get("Cache-Control")).toBe("no-store");
+    const page = await homepage.text();
+    expect(page).toContain("ขณะนี้เว็บไซต์กำลังปิดปรับปรุง");
+    expect(page).toContain("The website is temporarily unavailable for maintenance.");
+    expect(page).not.toContain("database");
+    expect(await admin.text()).toBe("owner app shell");
+    expect(publicSettings.status).toBe(404);
+    expect(contact.status).toBe(404);
+    expect(campaignLink.status).toBe(404);
+    expect(publicMedia.status).toBe(404);
+    expect(media.reads).toEqual([]);
+    expect(assetRequests).toEqual(["/admin"]);
+  });
+
   it("returns ready only after explicit production gates, isolated bindings and a live D1 check", async () => {
     const production = {
       APP_ENV: "production", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual",
