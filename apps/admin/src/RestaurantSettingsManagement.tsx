@@ -4,7 +4,6 @@ import type { AdminConfigurationReadiness, AdminMediaResponse, AdminRestaurantSe
 import { getAdminMedia, isLocalDevelopmentBrowser } from "../../../src/client/admin-api";
 import { getAdminSettings, getConfigurationReadiness, patchAdminSettings, transitionRestaurantSettings, verifyPaymentDestination, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
 import { fetchPublicMenu } from "../../../src/client/public-api";
-import { QrOrderingEmergencyControl } from "./QrOrderingEmergencyControl";
 
 const weekdays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
@@ -69,7 +68,9 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
     if (!data) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const patch = owner ? form : {
+      const ownerPatch: Partial<RestaurantSettings> = { ...form };
+      if (!localDevelopment) delete ownerPatch.reservationRequestsEnabled;
+      const managerPatch: Partial<RestaurantSettings> = {
         displayNameTh: form.displayNameTh, displayNameEn: form.displayNameEn, phone: form.phone,
         email: form.email, addressTh: form.addressTh, addressEn: form.addressEn,
         directionsUrl: form.directionsUrl, parkingInstructionsTh: form.parkingInstructionsTh,
@@ -78,6 +79,8 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
         enabledLanguages: form.enabledLanguages, orderingDeviceLimit: form.orderingDeviceLimit,
         reservationRequestsEnabled: form.reservationRequestsEnabled,
       };
+      if (!localDevelopment) delete managerPatch.reservationRequestsEnabled;
+      const patch = owner ? (localDevelopment ? form : ownerPatch) : managerPatch;
       const result = await patchAdminSettings(data.latestRevision, patch, session.csrfToken);
       setDestinationCheckConfirmed(false);
       await reload(); setNotice(`บันทึก revision ${String(result.revision)} เป็นร่างแล้ว`);
@@ -93,7 +96,7 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
       await reload();
       setNotice(action === "verify" ? "ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว"
         : action === "approve" ? "ตรวจทาน revision แล้ว"
-          : localDevelopment ? "เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว" : "เผยแพร่การตั้งค่าไว้ในพื้นที่ staging ส่วนตัว ยังไม่เปิดสู่สาธารณะ");
+          : localDevelopment ? "เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว" : "เผยแพร่ revision ใน protected runtime แล้ว; การเข้าถึงสาธารณะยังขึ้นกับ approval และ runtime gates แยกต่างหาก");
     } catch { setError("เปลี่ยนสถานะไม่ได้ ตรวจ revision และข้อกำหนดช่องทางแจ้งเตือน"); }
     finally { setBusy(false); }
   }
@@ -113,11 +116,10 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   }
 
   return <section className="admin-view admin-business-settings">
-    <header className="admin-page-heading"><p className="admin-kicker">ตั้งค่าธุรกิจ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p><h1>ข้อมูลร้านและนโยบาย</h1><p>{owner ? localDevelopment ? "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ใช้กับข้อมูลสังเคราะห์ในเครื่องเท่านั้น" : "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ยังคงอยู่ในพื้นที่ staging ส่วนตัว" : "ผู้จัดการแก้ไขข้อมูลติดต่อ เวลาเปิดบริการ และภาษาที่ใช้ได้ การเปลี่ยนแปลงจะรอเจ้าของตรวจทานก่อนเผยแพร่"}</p></header>
+    <header className="admin-page-heading"><p className="admin-kicker">ตั้งค่าธุรกิจ · {owner ? "เจ้าของ" : "ผู้จัดการ"}</p><h1>ข้อมูลร้านและนโยบาย</h1><p>{owner ? localDevelopment ? "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision และการเผยแพร่ใช้กับข้อมูลสังเคราะห์ในเครื่องเท่านั้น" : "เว้นข้อมูลที่ยังไม่ยืนยันไว้เป็นค่าว่าง ทุกการบันทึกเป็น revision; การเผยแพร่ไม่ข้ามการอนุมัติเนื้อหาและ runtime release gates" : "ผู้จัดการแก้ไขข้อมูลติดต่อ เวลาเปิดบริการ และภาษาที่ใช้ได้ การเปลี่ยนแปลงจะรอเจ้าของตรวจทานก่อนเผยแพร่"}</p></header>
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !data ? <p className="admin-inline-loading" role="status">กำลังโหลด revision…</p> : <>
-      <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">{localDevelopment ? "ข้อมูลสังเคราะห์ · local only" : "การตั้งค่าจริง · protected staging"}</span>{data.redacted && <span>ซ่อนข้อมูลระดับเจ้าของ</span>}</div>
-      <QrOrderingEmergencyControl session={session} localDevelopment={localDevelopment} />
+      <div className="admin-settings-state"><span>เผยแพร่แล้ว: {data.current ? `revision ${data.current.revision}` : "ยังไม่มี"}</span><span>ฉบับล่าสุด: {data.latest ? `revision ${data.latest.revision} · ${data.latest.state}` : "ยังไม่มี"}</span><span className="admin-synthetic-tag">{localDevelopment ? "ข้อมูลสังเคราะห์ · local only" : "การตั้งค่าจริง · protected runtime"}</span>{data.redacted && <span>ซ่อนข้อมูลระดับเจ้าของ</span>}</div>
       {owner && <p className={`admin-configuration-status status-${readiness?.configuration.categories["billing-settlement-evidence"].status ?? "pending_verification"}`}>สถานะวิธีชำระจาก revision บันทึกไว้: {paymentReadinessLabel(readiness?.configuration.categories["billing-settlement-evidence"].status)}</p>}
       <form className="admin-settings-form" onSubmit={(event) => void save(event)}>
         <fieldset><legend>ชื่อและการติดต่อ</legend><div className="admin-form-grid">
@@ -232,11 +234,12 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
           {menuError && <p className="admin-form-warning" role="alert">โหลดเมนูที่เผยแพร่ไม่ได้ จึงเลือกหรือยืนยันรายการคิดเงินไม่ได้</p>}
           <p className="admin-form-warning">จานและช้อนส้อมเพิ่มเติมเป็นคำขอไม่มีค่าใช้จ่ายตามการสาธิต การบันทึกเป็นร่างยังไม่เปลี่ยนนโยบายที่ลูกค้าเห็น</p>
         </fieldset>}
-        <fieldset><legend>การสั่งอาหารผ่าน QR · synthetic local</legend><label>จำนวนอุปกรณ์ต่อเซสชัน<input aria-label="จำนวนอุปกรณ์ต่อเซสชัน" type="number" min="1" max="100" value={form.orderingDeviceLimit} onChange={(event) => setField("orderingDeviceLimit", Number(event.target.value))} /></label><p className="admin-form-warning">ค่าเริ่มต้น 20 เครื่อง ใช้กับการทดสอบในเครื่องเท่านั้น การสแกน QR ที่คัดลอกยังเป็นความเสี่ยงที่ต้องตรวจสอบก่อนใช้จริง</p></fieldset>
+        <fieldset><legend>การสั่งอาหารผ่าน QR · {localDevelopment ? "ข้อมูลสังเคราะห์ในเครื่อง" : "ค่าที่บันทึก ไม่ใช่การอนุมัติเปิดใช้"}</legend><label>จำนวนอุปกรณ์ต่อเซสชัน<input aria-label="จำนวนอุปกรณ์ต่อเซสชัน" type="number" min="1" max="100" value={form.orderingDeviceLimit} onChange={(event) => setField("orderingDeviceLimit", Number(event.target.value))} /></label><p className="admin-form-warning">ค่าเริ่มต้น 20 เครื่อง การเปิดสั่งจริงยังขึ้นกับ QR ที่ผ่านการตรวจ การอนุมัติและ runtime gates; ความเสี่ยงจาก QR ที่คัดลอกยังรอการตรวจสอบ</p></fieldset>
         <fieldset><legend>ภาษาและการเปิดใช้</legend><div className="admin-checkbox-row">
           <label><input type="checkbox" checked disabled />ภาษาไทย</label>
           <label><input type="checkbox" checked={form.enabledLanguages.includes("en")} onChange={(event) => setField("enabledLanguages", event.target.checked ? ["th", "en"] : ["th"])} />ภาษาอังกฤษ</label>
-          <label><input type="checkbox" checked={form.reservationRequestsEnabled} onChange={(event) => setField("reservationRequestsEnabled", event.target.checked)} />รับคำขอสำรองที่นั่งใน local</label>
+          {localDevelopment && <label><input type="checkbox" checked={form.reservationRequestsEnabled} onChange={(event) => setField("reservationRequestsEnabled", event.target.checked)} />รับคำขอสำรองที่นั่งใน local</label>}
+          {!localDevelopment && <p className="admin-form-warning">การรับจองจริงใช้ policy และ service windows ใน Reservations; ตัวเลือก local นี้ไม่เปิดการรับคำขอจริง</p>}
           {owner && <label><input type="checkbox" checked={form.emailNotificationsEnabled} onChange={(event) => setField("emailNotificationsEnabled", event.target.checked)} />อีเมล</label>}
           {owner && <label><input type="checkbox" checked={form.lineNotificationsEnabled} onChange={(event) => setField("lineNotificationsEnabled", event.target.checked)} />LINE</label>}
         </div><p className="admin-form-warning">อีเมลและ LINE ยังไม่มีผู้ให้บริการที่อนุมัติ จึงเผยแพร่การเปิดใช้ไม่ได้ · ภาษาเยอรมันและจีนยังไม่เปิด</p></fieldset>
@@ -245,7 +248,7 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
             <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("verify")}>ยืนยันข้อมูลร้านและเวลาเปิดบริการ</button>
             <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("approve")}>ตรวจทาน revision</button>
           </>}
-          {owner && data.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>เผยแพร่ในเครื่อง</button>}
+          {owner && data.latest?.state === "approved" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void transition("publish")}>{localDevelopment ? "เผยแพร่ในเครื่อง" : "เผยแพร่ revision จริง"}</button>}
         </div>
       </form>
     </>}

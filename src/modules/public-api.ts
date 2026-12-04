@@ -12,7 +12,7 @@ import {
   type PublicPage,
 } from "../../packages/contracts/src";
 import { resolveGuestTable } from "./guest-ordering";
-import { evaluateRuntimePolicy } from "../runtime/environment-policy";
+import { publicContentServingAuthorized } from "../runtime/environment-policy";
 
 type PublicApiEnv = { Bindings: Env; Variables: { requestId: string } };
 type MenuRow = {
@@ -370,5 +370,5 @@ function unavailable(context: Context<PublicApiEnv>) {
 
 function protectedCmsEnabled(context: Context<PublicApiEnv>) {
   return (String(context.env.APP_ENV) === "production" || String(context.env.APP_ENV) === "test")
-    && evaluateRuntimePolicy(context.env).publicContentAuthorized;
+    && publicContentServingAuthorized(context.env);
 }

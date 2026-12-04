@@ -5,12 +5,14 @@ const disabled = Object.fromEntries([
   "DEV_AUTH_ENABLED", "PROTECTED_AUTH_ENABLED", "PROTECTED_CMS_ENABLED", "PROTECTED_PRIVACY_ENABLED",
   "PROTECTED_EMPLOYEE_ROSTER_ENABLED", "PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED", "PROTECTED_STAFF_ORDERING_ENABLED",
   "PROTECTED_SERVICE_DAYS_ENABLED", "PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED", "PROTECTED_ACTUAL_KITCHEN_ENABLED",
+  "PROTECTED_ACTUAL_RESERVATIONS_ENABLED", "PROTECTED_ACTUAL_ARRIVALS_ENABLED", "PROTECTED_ZONE_LAYOUT_ENABLED",
+  "PROTECTED_ACTUAL_REPORTING_ENABLED", "PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED",
   "PRODUCTION_AUTH_ENABLED", "PRODUCTION_OWNER_ACCESS_APPROVED", "PRODUCTION_OPERATION_ENABLED",
-  "PRODUCTION_PUBLIC_CONTENT_ENABLED", "PRODUCTION_SECURITY_REVIEW_APPROVED", "PRODUCTION_RELEASE_APPROVED",
+  "PRODUCTION_PUBLIC_CONTENT_ENABLED", "PRODUCTION_PUBLIC_CONTENT_APPROVED", "PRODUCTION_SECURITY_REVIEW_APPROVED", "PRODUCTION_RELEASE_APPROVED",
   "TEST_OPERATION_ENABLED", "TEST_PUBLIC_CONTENT_ENABLED",
   "PUBLIC_CONTENT_ENABLED", "MEDIA_PUBLISHING_ENABLED", "RESERVATIONS_ENABLED", "RESEND_DELIVERY_ENABLED",
   "RESEND_LIVE_DELIVERY_APPROVED", "AUTH_EMAIL_LIVE_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED",
-  "LINE_DELIVERY_ENABLED", "LINE_LIVE_DELIVERY_APPROVED",
+  "SYSTEM_NOTIFICATION_DELIVERY_ENABLED", "LINE_DELIVERY_ENABLED", "LINE_LIVE_DELIVERY_APPROVED", "PRIVACY_POLICY_APPROVED",
 ].map((key) => [key, "false"]));
 
 const configuration = () => ({
@@ -45,12 +47,14 @@ const staging = {
   },
 };
 const migrations = ["0001_schema.sql", "0002_more.sql"];
+const migrationFiles = migrations.map((name, index) => ({ path: `migrations/${name}`, sha256: String(index + 1).repeat(64), bytes: 128 }));
 const artifacts = [
   { path: "client/index.html", sha256: "a".repeat(64), bytes: 20 },
   { path: "worker/index.js", sha256: "b".repeat(64), bytes: 400 },
 ];
 const candidate = (overrides = {}) => evaluateReleasePreflight({
-  config: configuration(), stagingConfig: staging, migrationNames: migrations, artifactFiles: artifacts,
+  config: configuration(), stagingConfig: staging, migrationNames: migrations, migrationFiles, artifactFiles: artifacts,
+  dependencyLockSha256: "e".repeat(64), dependencyLockVersion: 3, dependencyRootVersion: "0.1.0",
   sourceSha: "a".repeat(40), sourceTree: "b".repeat(40), workingTreeClean: true, ...overrides,
 });
 

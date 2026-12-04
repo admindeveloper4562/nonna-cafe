@@ -70,7 +70,7 @@ export function FeedbackPage({ locale }: { locale: Locale }) {
       <p className="eyebrow eyebrow--dark">{copy[locale].feedbackPage}</p>
       <h1 id="feedback-title">{text.feedbackTitle}</h1>
       <p>{text.feedbackIntro}</p>
-      <p className="feedback-synthetic">{text.feedbackDevelopmentNotice}</p>
+      {(import.meta.env.DEV || privacy?.synthetic) && <p className="feedback-synthetic" role="note">{text.feedbackDevelopmentNotice}</p>}
     </header>
     {receipt ? <section className="feedback-receipt" aria-live="polite" aria-labelledby="feedback-received">
       <p className="eyebrow eyebrow--dark">{text.feedbackReceived}</p>

@@ -541,6 +541,14 @@
 .admin-provider-readiness li { display: grid; grid-template-columns: minmax(5rem, .4fr) minmax(10rem, 1fr) minmax(12rem, .8fr); align-items: center; gap: .55rem; padding: .55rem .65rem; border: 1px solid rgb(38 59 42 / 10%); font-size: .72rem; }
 .admin-provider-readiness a { color: #52602e; text-underline-offset: .18em; }
 .admin-configuration-panel .admin-settings-form { margin-top: .25rem; }
+.admin-operational-emergency { display: grid; gap: .8rem; margin-block: 1rem; }
+.admin-emergency-options { display: grid; gap: .45rem; margin: 0; padding: .8rem; border: 1px solid rgb(38 59 42 / 14%); }
+.admin-emergency-options legend { padding-inline: .35rem; color: #263b2a; font-size: .78rem; font-weight: 700; }
+.admin-emergency-options label { display: flex; min-height: 2.75rem; align-items: center; gap: .65rem; padding: .45rem .55rem; border: 1px solid rgb(38 59 42 / 10%); background: #fff; font-size: .78rem; }
+.admin-emergency-options input { width: 1.2rem; height: 1.2rem; accent-color: #8a3427; }
+.admin-emergency-options strong { margin-left: auto; color: #8a3427; font-size: .7rem; }
+.admin-emergency-reason { display: grid; max-width: 30rem; gap: .35rem; font-size: .76rem; }
+.admin-emergency-reason select { min-height: 2.75rem; padding-inline: .65rem; }
 @media (max-width: 680px) {
   .admin-provider-readiness li { grid-template-columns: 1fr; }
 }

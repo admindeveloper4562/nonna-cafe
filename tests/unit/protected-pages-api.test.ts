@@ -294,7 +294,8 @@ it("authors, publishes, revises, and rolls back actual content without crossing 
   } as unknown as Env);
   expect(disabledProduction.status).toBe(404);
   const localSynthetic = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, {
-    ...fixture.env, APP_ENV: "development", DEV_AUTH_ENABLED: "true", PROTECTED_AUTH_ENABLED: "false", PROTECTED_CMS_ENABLED: "false",
+    ...fixture.env, APP_ENV: "development", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "synthetic", RESOURCE_SCOPE: "local",
+    DEV_AUTH_ENABLED: "true", PROTECTED_AUTH_ENABLED: "false", PROTECTED_CMS_ENABLED: "false",
   } as unknown as Env);
   expect(localSynthetic.status).toBe(200);
   expect(await localSynthetic.json()).toMatchObject({ slug: "about-us", synthetic: true });

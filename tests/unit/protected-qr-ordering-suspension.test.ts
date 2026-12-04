@@ -104,7 +104,7 @@ async function request(db: DatabaseSync, account: typeof owner, path: string, me
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
 
-it("keeps missing actual QR safety fail-closed until owner initialization, then applies manager suspension and owner-only resume", async () => {
+it("preserves legacy QR stops in the shared emergency control and enforces owner-only resume", async () => {
   const db = database();
   seedIdentity(db, owner, "owner");
   seedIdentity(db, manager, "manager");
@@ -113,38 +113,63 @@ it("keeps missing actual QR safety fail-closed until owner initialization, then 
   db.prepare(`INSERT INTO settings_revisions
     (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
     VALUES ('synthetic-qr-state','qr_ordering_emergency',1,'{"suspended":false}','published','synthetic-owner',?,?)`).run(now, now);
+  db.prepare(`INSERT INTO settings_revisions
+    (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
+    VALUES ('actual-legacy-qr-state','qr_ordering_emergency',2,'{"suspended":true}','published',?,?,?)`).run(owner.id, now, now);
 
   const failedClosed = await worker.request(`${origin}/api/v1/public/tables/${"0".repeat(48)}/resolve`, {
     method: "POST", headers: { Origin: origin },
   }, env(db, { PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "true" }));
   expect(failedClosed.status).toBe(503);
-  const missing = await request(db, owner, "qr-ordering-suspension");
+  const missing = await request(db, owner, "operational-emergency");
   expect(missing.status).toBe(200);
-  expect(await missing.json()).toEqual({ configured: false, suspended: null, revision: 0 });
+  expect(await missing.json()).toMatchObject({
+    configured: false, revision: 0, suspendedModules: ["guest_ordering"], reasonCode: "other", updatedAt: now,
+  });
 
-  const initialized = await request(db, owner, "qr-ordering-suspension", "PATCH", { suspended: false, expectedRevision: 0 });
+  const initialized = await request(db, owner, "operational-emergency", "PATCH", {
+    suspendedModules: ["guest_ordering"], reasonCode: "other", expectedRevision: 0,
+  });
   expect(initialized.status).toBe(200);
-  const initialState = await initialized.json() as { configured: boolean; suspended: boolean; revision: number };
-  expect(initialState).toMatchObject({ configured: true, suspended: false, revision: 2 });
-  const revisionAuthor = db.prepare("SELECT author_id FROM settings_revisions WHERE setting_key='qr_ordering_emergency' AND revision=2").get();
+  const initialState = await initialized.json() as { configured: boolean; revision: number; suspendedModules: string[] };
+  expect(initialState).toMatchObject({ configured: true, revision: 1, suspendedModules: ["guest_ordering"] });
+  const revisionAuthor = db.prepare("SELECT author_id FROM settings_revisions WHERE setting_key='operational_emergency_suspension' AND revision=1").get();
   expect(revisionAuthor).toEqual({ author_id: owner.id });
 
-  const managerSuspends = await request(db, manager, "qr-ordering-suspension", "PATCH", { suspended: true, expectedRevision: 2 });
+  const managerSuspends = await request(db, manager, "operational-emergency", "PATCH", {
+    suspendedModules: ["guest_ordering", "service_day"], reasonCode: "safety_incident", expectedRevision: 1,
+  });
   expect(managerSuspends.status).toBe(200);
-  expect(await managerSuspends.json()).toMatchObject({ configured: true, suspended: true, revision: 3 });
+  expect(await managerSuspends.json()).toMatchObject({
+    configured: true, suspendedModules: ["guest_ordering", "service_day"], revision: 2,
+  });
 
-  const managerResume = await request(db, manager, "qr-ordering-suspension", "PATCH", { suspended: false, expectedRevision: 3 });
+  const intake = await worker.request(`${origin}/api/v1/public/tables/${"0".repeat(48)}/resolve`, {
+    method: "POST", headers: { Origin: origin },
+  }, env(db, { PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "true" }));
+  expect(intake.status).toBe(503);
+
+  const legacyControl = await request(db, owner, "qr-ordering-suspension", "PATCH", { suspended: false, expectedRevision: 0 });
+  expect(legacyControl.status).toBe(409);
+
+  const managerResume = await request(db, manager, "operational-emergency", "PATCH", {
+    suspendedModules: ["service_day"], reasonCode: "operational_capacity", expectedRevision: 2,
+  });
   expect(managerResume.status).toBe(403);
-  const ownerResumes = await request(db, owner, "qr-ordering-suspension", "PATCH", { suspended: false, expectedRevision: 3 });
+  const ownerResumes = await request(db, owner, "operational-emergency", "PATCH", {
+    suspendedModules: [], reasonCode: null, expectedRevision: 2,
+  });
   expect(ownerResumes.status).toBe(200);
-  expect(await ownerResumes.json()).toMatchObject({ configured: true, suspended: false, revision: 4 });
-  expect(db.prepare(`SELECT action FROM audit_events WHERE entity_id='qr_ordering_emergency' ORDER BY occurred_at, id`)
+  expect(await ownerResumes.json()).toMatchObject({ configured: true, suspendedModules: [], revision: 3 });
+  expect(db.prepare(`SELECT action FROM audit_events WHERE entity_id='operational_emergency_suspension' ORDER BY occurred_at, id`)
     .all()).toEqual([
-      { action: "settings.qr_ordering.initialized" },
-      { action: "settings.qr_ordering.suspended" },
-      { action: "settings.qr_ordering.resumed" },
+      { action: "operational.emergency.initialized" },
+      { action: "operational.emergency.updated" },
+      { action: "operational.emergency.resumed" },
     ]);
 
-  const stale = await request(db, owner, "qr-ordering-suspension", "PATCH", { suspended: true, expectedRevision: 3 });
+  const stale = await request(db, owner, "operational-emergency", "PATCH", {
+    suspendedModules: ["guest_ordering"], reasonCode: "other", expectedRevision: 2,
+  });
   expect(stale.status).toBe(409);
 });

@@ -916,7 +916,7 @@ zoneLayoutApi.patch("/admin/table-compatibility/:id", async (context) => {
 type ZoneCapability = "zones:read" | "zones:write" | "tables:read" | "tables:clean" | "tables:manage" | "dining:read" | "dining:write";
 
 async function authorizeProtectedLayout(context: RequestContext, capability: "zones:read" | "zones:write", mutation = false) {
-  const featureEnabled = (context.env as Env & { PROTECTED_ZONE_LAYOUT_ENABLED?: string }).PROTECTED_ZONE_LAYOUT_ENABLED === "true";
+  const featureEnabled = String((context.env as unknown as { PROTECTED_ZONE_LAYOUT_ENABLED?: string }).PROTECTED_ZONE_LAYOUT_ENABLED) === "true";
   const actor = await getProtectedActor(context, featureEnabled, capability, mutation);
   if (actor instanceof Response) return actor;
   return { db: context.env.DB!, actor };

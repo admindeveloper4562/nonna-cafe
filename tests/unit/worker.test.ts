@@ -159,6 +159,30 @@ describe("Worker foundation", () => {
     expect(assetRequests).toEqual(["/admin", "/assets/admin.js"]);
   });
 
+  it("keeps every HTML entrypoint fail-closed when production configuration is invalid", async () => {
+    const assetRequests: string[] = [];
+    const invalid = {
+      APP_ENV: "production", APP_LIFECYCLE: "operatinal", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "false", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+      PRODUCTION_PUBLIC_CONTENT_ENABLED: "true", PRODUCTION_PUBLIC_CONTENT_APPROVED: "true",
+      PUBLIC_CONTENT_ENABLED: "true", PUBLIC_ORIGIN: "https://nonnacafe.cc.cd", DB: {}, MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {},
+      ASSETS: { fetch: (request: Request) => { assetRequests.push(new URL(request.url).pathname); return new Response("built artifact"); } },
+    } as never;
+    const homepage = await worker.request("https://nonna.example/", {}, invalid);
+    const indexDocument = await worker.request("https://nonna.example/index.html", {}, invalid);
+    const publicApi = await worker.request("https://nonna.example/api/v1/public/restaurant-settings?locale=th", {}, invalid);
+    const script = await worker.request("https://nonna.example/assets/app.js", {}, invalid);
+
+    expect(homepage.status).toBe(200);
+    expect(indexDocument.status).toBe(200);
+    expect(await homepage.text()).toContain("The website is being prepared.");
+    expect(await indexDocument.text()).toContain("The website is being prepared.");
+    expect(publicApi.status).toBe(404);
+    expect(script.status).toBe(200);
+    expect(await script.text()).toBe("built artifact");
+    expect(assetRequests).toEqual(["/assets/app.js"]);
+  });
+
   it("serves a private-cache maintenance page while preserving the owner app shell", async () => {
     const assetRequests: string[] = [];
     const media = syntheticR2Bucket();
@@ -198,7 +222,7 @@ describe("Worker foundation", () => {
       RESOURCE_SCOPE: "production", PUBLIC_ORIGIN: "https://nonna.example", PROTECTED_OWNER_EMAIL: "owner@example.invalid",
       DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
       PRODUCTION_OWNER_ACCESS_APPROVED: "true",
-      PRODUCTION_OPERATION_ENABLED: "true", PRODUCTION_PUBLIC_CONTENT_ENABLED: "true",
+      PRODUCTION_OPERATION_ENABLED: "true", PRODUCTION_PUBLIC_CONTENT_ENABLED: "true", PRODUCTION_PUBLIC_CONTENT_APPROVED: "true",
       PUBLIC_CONTENT_ENABLED: "true",
       PRODUCTION_SECURITY_REVIEW_APPROVED: "true", PRODUCTION_RELEASE_APPROVED: "true",
       DB: { prepare: () => ({ first: async () => ({ ready: 1 }) }) },

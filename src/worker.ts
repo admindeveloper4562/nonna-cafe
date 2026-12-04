@@ -36,15 +36,15 @@ import { rmsNotificationApi } from "./modules/rms-notifications";
 import { handleSystemNotificationsScheduled, systemNotificationApi } from "./modules/system-notifications";
 import { contactApi } from "./modules/contact";
 import { handleWeeklySettlementScheduled } from "./modules/weekly-settlement-snapshots";
-import { evaluateRuntimePolicy, readyForRequests, type RuntimeEnvironment } from "./runtime/environment-policy";
+import { evaluateRuntimePolicy, isolatedTestOperationAuthorized, productionOperationAuthorized, protectedAuthRuntimeEnabled, publicContentServingAuthorized, readyForRequests, type RuntimeEnvironment } from "./runtime/environment-policy";
+import { emergencyControlRequired, emergencyIntakeModule, readOperationalEmergency } from "./runtime/operational-emergency";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
 const requestIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
 
 function publicContentAvailable(env: RuntimeEnvironment) {
-  const policy = evaluateRuntimePolicy(env);
-  return policy.environment === "development" || policy.publicContentAuthorized;
+  return publicContentServingAuthorized(env);
 }
 
 app.use("*", async (context, next) => {
@@ -123,6 +123,27 @@ app.get("/media/assets/:id", async (context) => {
   return response ?? errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
 });
 
+app.use("/api/v1/*", async (context, next) => {
+  const suspendedModule = emergencyIntakeModule(context.req.method, context.req.path);
+  if (!suspendedModule) return next();
+  const operationMode = productionOperationAuthorized(context.env)
+    || isolatedTestOperationAuthorized(context.env)
+    || (context.env.APP_ENV === "staging" && protectedAuthRuntimeEnabled(context.env));
+  if (suspendedModule && operationMode && emergencyControlRequired(context.env, suspendedModule)) {
+    if (!context.env.DB) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
+    try {
+      const safety = await readOperationalEmergency(context.env.DB, false);
+      if (!safety?.configured) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
+      if (safety.suspendedModules.includes(suspendedModule)) {
+        return errorResponse(context, "SERVICE_UNAVAILABLE", "This service is temporarily unavailable.", 503);
+      }
+    } catch {
+      return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
+    }
+  }
+  await next();
+});
+
 app.route("/api/v1/public", publicApi);
 app.route("/api/v1/auth", authApi);
 app.route("/api/v1/auth", employeeAuthApi);
@@ -186,19 +207,20 @@ app.notFound(async (context) => {
   }
   const policy = evaluateRuntimePolicy(context.env);
   const adminShell = path === "/admin" || path.startsWith("/admin/") || path === "/staff" || path.startsWith("/staff/");
-  const staticAsset = path.startsWith("/assets/") || /\.[a-z0-9]{2,8}$/i.test(path);
-  if ((adminShell || staticAsset) && context.env.ASSETS?.fetch) {
+  const htmlDocument = path === "/" || /^\/index\.html?$/i.test(path) || /\.html?$/i.test(path);
+  const staticAsset = !htmlDocument && (path.startsWith("/assets/") || /\.[a-z0-9]{2,8}$/i.test(path));
+  if (adminShell && context.env.ASSETS?.fetch) {
     return context.env.ASSETS.fetch(context.req.raw);
   }
-  if (policy.environment === "production" && policy.lifecycle === "maintenance" && !adminShell) {
+  if (policy.environment === "production" && policy.lifecycle === "maintenance") {
     context.header("Cache-Control", "no-store");
     return context.html(maintenancePage, 503);
   }
-  if (policy.environment === "production" && !policy.publicContentAuthorized
-    && !adminShell) {
+  if (!publicContentAvailable(context.env) && !staticAsset) {
     context.header("Cache-Control", "no-store");
     return context.html(unconfiguredPage, 200);
   }
+  if (staticAsset && context.env.ASSETS?.fetch) return context.env.ASSETS.fetch(context.req.raw);
   return context.env.ASSETS?.fetch
     ? context.env.ASSETS.fetch(context.req.raw)
     : errorResponse(context, "SERVICE_UNAVAILABLE", "The application is temporarily unavailable.", 503);

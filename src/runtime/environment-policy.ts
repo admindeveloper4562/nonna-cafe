@@ -4,7 +4,7 @@ const booleanFlag = z.enum(["true", "false"]).optional().transform((value) => va
 
 export const RuntimeConfigurationSchema = z.object({
   APP_ENV: z.enum(["development", "test", "staging", "production"]),
-  APP_LIFECYCLE: z.enum(["unconfigured", "maintenance", "operational"]).optional(),
+  APP_LIFECYCLE: z.enum(["unconfigured", "configured", "maintenance", "operational"]).optional(),
   DATA_PROVENANCE: z.enum(["synthetic", "isolated", "actual"]).optional(),
   RESOURCE_SCOPE: z.enum(["local", "disposable", "staging", "production"]).optional(),
   TEST_RESOURCE_SCOPE: z.enum(["disposable"]).optional(),
@@ -18,9 +18,16 @@ export const RuntimeConfigurationSchema = z.object({
   PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED: booleanFlag,
   PROTECTED_STAFF_ORDERING_ENABLED: booleanFlag,
   PROTECTED_SERVICE_DAYS_ENABLED: booleanFlag,
+  PROTECTED_ACTUAL_RESERVATIONS_ENABLED: booleanFlag,
+  PROTECTED_ACTUAL_ARRIVALS_ENABLED: booleanFlag,
+  PROTECTED_ZONE_LAYOUT_ENABLED: booleanFlag,
+  PROTECTED_ACTUAL_REPORTING_ENABLED: booleanFlag,
+  PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED: booleanFlag,
   PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: booleanFlag,
   PROTECTED_ACTUAL_KITCHEN_ENABLED: booleanFlag,
   ANALYTICS_ENABLED: booleanFlag,
+  ANALYTICS_RATE_LIMIT: z.string().regex(/^[1-9][0-9]{0,3}$/).optional(),
+  ANALYTICS_RETENTION_DAYS: z.string().regex(/^[1-9][0-9]{0,3}$/).optional(),
   RESERVATIONS_ENABLED: booleanFlag,
   MEDIA_PUBLISHING_ENABLED: booleanFlag,
   RESERVATION_EMAIL_DELIVERY_ENABLED: booleanFlag,
@@ -29,6 +36,7 @@ export const RuntimeConfigurationSchema = z.object({
   PRODUCTION_OWNER_ACCESS_APPROVED: booleanFlag,
   PRODUCTION_OPERATION_ENABLED: booleanFlag,
   PRODUCTION_PUBLIC_CONTENT_ENABLED: booleanFlag,
+  PRODUCTION_PUBLIC_CONTENT_APPROVED: booleanFlag,
   PRODUCTION_SECURITY_REVIEW_APPROVED: booleanFlag,
   PRODUCTION_RELEASE_APPROVED: booleanFlag,
   PUBLIC_CONTENT_ENABLED: booleanFlag,
@@ -41,14 +49,18 @@ export const RuntimeConfigurationSchema = z.object({
   PUBLIC_ORIGIN: z.string().url().or(z.literal("")).optional(),
   LINE_DELIVERY_ENABLED: booleanFlag,
   LINE_LIVE_DELIVERY_APPROVED: booleanFlag,
+  SYSTEM_NOTIFICATION_DELIVERY_ENABLED: booleanFlag,
+  SYSTEM_NOTIFICATION_RECIPIENT: z.string().trim().email().max(254).optional(),
+  NONNA_APPLICATION_BASE_URL: z.string().url().optional(),
+  PRIVACY_POLICY_APPROVED: booleanFlag,
   PROTECTED_OWNER_EMAIL: z.string().trim().email().max(254).optional(),
   RESERVATION_TOKEN_SECRET: z.string().min(32).optional(),
 }).strict();
 
 export type ApplicationEnvironment = "development" | "test" | "staging" | "production";
 export type DataProvenance = "synthetic" | "isolated" | "actual" | "unknown";
-export type ApplicationLifecycle = "unconfigured" | "maintenance" | "operational";
-export type ReadinessState = "ready" | "unconfigured" | "maintenance" | "blocked";
+export type ApplicationLifecycle = "unconfigured" | "configured" | "maintenance" | "operational";
+export type ReadinessState = "ready" | "unconfigured" | "configured" | "maintenance" | "blocked";
 
 export interface RuntimeEnvironment {
   APP_ENV?: string;
@@ -66,9 +78,16 @@ export interface RuntimeEnvironment {
   PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED?: string;
   PROTECTED_STAFF_ORDERING_ENABLED?: string;
   PROTECTED_SERVICE_DAYS_ENABLED?: string;
+  PROTECTED_ACTUAL_RESERVATIONS_ENABLED?: string;
+  PROTECTED_ACTUAL_ARRIVALS_ENABLED?: string;
+  PROTECTED_ZONE_LAYOUT_ENABLED?: string;
+  PROTECTED_ACTUAL_REPORTING_ENABLED?: string;
+  PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED?: string;
   PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED?: string;
   PROTECTED_ACTUAL_KITCHEN_ENABLED?: string;
   ANALYTICS_ENABLED?: string;
+  ANALYTICS_RATE_LIMIT?: string;
+  ANALYTICS_RETENTION_DAYS?: string;
   RESERVATIONS_ENABLED?: string;
   MEDIA_PUBLISHING_ENABLED?: string;
   RESERVATION_EMAIL_DELIVERY_ENABLED?: string;
@@ -77,6 +96,7 @@ export interface RuntimeEnvironment {
   PRODUCTION_OWNER_ACCESS_APPROVED?: string;
   PRODUCTION_OPERATION_ENABLED?: string;
   PRODUCTION_PUBLIC_CONTENT_ENABLED?: string;
+  PRODUCTION_PUBLIC_CONTENT_APPROVED?: string;
   PRODUCTION_SECURITY_REVIEW_APPROVED?: string;
   PRODUCTION_RELEASE_APPROVED?: string;
   PUBLIC_CONTENT_ENABLED?: string;
@@ -89,6 +109,10 @@ export interface RuntimeEnvironment {
   PUBLIC_ORIGIN?: string;
   LINE_DELIVERY_ENABLED?: string;
   LINE_LIVE_DELIVERY_APPROVED?: string;
+  SYSTEM_NOTIFICATION_DELIVERY_ENABLED?: string;
+  SYSTEM_NOTIFICATION_RECIPIENT?: string;
+  NONNA_APPLICATION_BASE_URL?: string;
+  PRIVACY_POLICY_APPROVED?: string;
   PROTECTED_OWNER_EMAIL?: string;
   RESERVATION_TOKEN_SECRET?: string;
   DB?: unknown;
@@ -115,10 +139,13 @@ export interface RuntimePolicy {
     resendReplyToConfigured: boolean;
     lineChannelTokenConfigured: boolean;
     lineRecipientConfigured: boolean;
+    systemNotificationRecipientConfigured: boolean;
   };
   providers: {
     resend: { credentialConfigured: boolean; deliveryRequested: boolean; liveDeliveryAuthorized: boolean };
     line: { credentialConfigured: boolean; deliveryRequested: boolean; liveDeliveryAuthorized: boolean };
+    authEmail: { deliveryRequested: boolean; liveDeliveryAuthorized: boolean };
+    systemNotifications: { deliveryRequested: boolean; liveDeliveryAuthorized: boolean; recipientConfigured: boolean; applicationBaseUrlConfigured: boolean };
   };
   issues: string[];
 }
@@ -146,6 +173,28 @@ export function productionOwnerAccessAuthorized(env: RuntimeEnvironment): boolea
     && config.DATA_PROVENANCE === "actual";
 }
 
+/** First-owner setup is allowed only before operations start, under explicit owner and security approval. */
+export function productionOwnerBootstrapAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  return issues.length === 0 && config?.APP_ENV === "production"
+    && config.APP_LIFECYCLE !== undefined && config.APP_LIFECYCLE !== "operational"
+    && config.RESOURCE_SCOPE === "production" && config.DATA_PROVENANCE === "actual"
+    && config.DEV_AUTH_ENABLED === false && config.PROTECTED_AUTH_ENABLED === true
+    && config.PRODUCTION_AUTH_ENABLED === true && config.PRODUCTION_OWNER_ACCESS_APPROVED === true
+    && config.PRODUCTION_SECURITY_REVIEW_APPROVED === true && Boolean(config.PROTECTED_OWNER_EMAIL)
+    && Boolean(env.DB);
+}
+
+/** Owner bootstrap email has a separate explicit provider gate because no owner session exists yet. */
+export function productionOwnerBootstrapEmailAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  if (issues.length !== 0 || !config) return false;
+  return productionOwnerBootstrapAuthorized(env)
+    && config.AUTH_EMAIL_LIVE_ENABLED === true && config.RESEND_DELIVERY_ENABLED === true
+    && config.RESEND_LIVE_DELIVERY_APPROVED === true && Boolean(config.RESEND_API_KEY?.trim())
+    && Boolean(config.RESEND_REPLY_TO);
+}
+
 export function protectedAuthRuntimeEnabled(env: RuntimeEnvironment): boolean {
   if (env.DEV_AUTH_ENABLED !== "false" || env.PROTECTED_AUTH_ENABLED !== "true") return false;
   if (env.APP_ENV === "staging") {
@@ -170,6 +219,63 @@ export function productionOperationAuthorized(env: RuntimeEnvironment): boolean 
     && config.PRODUCTION_RELEASE_APPROVED === true;
 }
 
+export function protectedEmployeePhotoWriteAuthorized(env: RuntimeEnvironment): boolean {
+  if (env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED !== "true"
+    || env.PROTECTED_EMPLOYEE_ROSTER_ENABLED !== "true" || !env.PRIVATE_MEDIA) return false;
+  if (env.APP_ENV === "staging") return protectedAuthRuntimeEnabled(env);
+  return env.APP_ENV === "production" && env.PRIVACY_POLICY_APPROVED === "true"
+    && productionOperationAuthorized(env);
+}
+
+/** Owner bootstrap, verification and recovery can run before restaurant operations. */
+export function authEmailLiveDeliveryAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  if (issues.length !== 0 || !config
+    || config.AUTH_EMAIL_LIVE_ENABLED !== true
+    || config.RESEND_DELIVERY_ENABLED !== true
+    || config.RESEND_LIVE_DELIVERY_APPROVED !== true
+    || !config.RESEND_API_KEY?.trim()
+    || !config.RESEND_REPLY_TO) return false;
+
+  if (config.APP_ENV === "production") {
+    return productionOwnerAccessAuthorized(env) || productionOwnerBootstrapEmailAuthorized(env);
+  }
+  if (config.APP_ENV === "staging") return protectedAuthRuntimeEnabled(env);
+  return false;
+}
+
+/** Live operational email is distinct from the owner bootstrap and recovery email gate. */
+export function systemNotificationLiveDeliveryAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  return issues.length === 0 && config?.APP_ENV === "production"
+    && productionOperationAuthorized(env)
+    && config.PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED === true
+    && config.SYSTEM_NOTIFICATION_DELIVERY_ENABLED === true
+    && config.RESEND_DELIVERY_ENABLED === true && config.RESEND_LIVE_DELIVERY_APPROVED === true
+    && Boolean(config.RESEND_API_KEY?.trim()) && Boolean(config.RESEND_REPLY_TO)
+    && Boolean(config.SYSTEM_NOTIFICATION_RECIPIENT)
+    && validApplicationBaseUrl(config.NONNA_APPLICATION_BASE_URL);
+}
+
+export function productionPublicContentAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  return issues.length === 0 && config?.APP_ENV === "production"
+    && (config.APP_LIFECYCLE === "configured" || config.APP_LIFECYCLE === "operational")
+    && config.RESOURCE_SCOPE === "production" && config.DATA_PROVENANCE === "actual"
+    && config.DEV_AUTH_ENABLED === false
+    && config.PRODUCTION_SECURITY_REVIEW_APPROVED === true
+    && config.PRODUCTION_PUBLIC_CONTENT_ENABLED === true && config.PRODUCTION_PUBLIC_CONTENT_APPROVED === true
+    && config.PUBLIC_CONTENT_ENABLED === true
+    && validHttpsOrigin(config.PUBLIC_ORIGIN)
+    && Boolean(env.DB);
+}
+
+/** Every public renderer must share the same validated, fail-closed publication decision. */
+export function publicContentServingAuthorized(env: RuntimeEnvironment): boolean {
+  const policy = evaluateRuntimePolicy(env, { executionMode: env.APP_ENV === "test" ? "isolated_test" : "worker" });
+  return policy.issues.length === 0 && policy.publicContentAuthorized;
+}
+
 export function isolatedTestOperationAuthorized(env: RuntimeEnvironment): boolean {
   const { config, issues } = parseConfiguration(env);
   return issues.length === 0 && config?.APP_ENV === "test"
@@ -178,9 +284,24 @@ export function isolatedTestOperationAuthorized(env: RuntimeEnvironment): boolea
     && config.TEST_OPERATION_ENABLED === true && protectedAuthRuntimeEnabled(env);
 }
 
+/** Synthetic scheduled work is restricted to a disposable test resource with development auth off. */
+export function isolatedSyntheticOperationAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  if (issues.length !== 0 || !config) return false;
+  const policy = evaluateRuntimePolicy(env, { executionMode: "isolated_test" });
+  return policy.issues.length === 0 && config.APP_ENV === "test"
+    && config.APP_LIFECYCLE === "operational" && config.DATA_PROVENANCE === "synthetic"
+    && config.RESOURCE_SCOPE === "disposable" && config.TEST_RESOURCE_SCOPE === "disposable"
+    && config.TEST_OPERATION_ENABLED === true && config.DEV_AUTH_ENABLED === false
+    && config.PROTECTED_AUTH_ENABLED === false && Boolean(env.DB);
+}
+
 function configurationProjection(env: RuntimeEnvironment) {
   const { config, issues } = parseConfiguration(env);
-  const environment: ApplicationEnvironment | "invalid" = config?.APP_ENV ?? "invalid";
+  const declaredEnvironment = env.APP_ENV;
+  const environment: ApplicationEnvironment | "invalid" = config?.APP_ENV
+    ?? (declaredEnvironment === "development" || declaredEnvironment === "test"
+      || declaredEnvironment === "staging" || declaredEnvironment === "production" ? declaredEnvironment : "invalid");
   const lifecycle: ApplicationLifecycle = config?.APP_LIFECYCLE ?? (environment === "development" || environment === "test" ? "operational" : "unconfigured");
   const provenance: DataProvenance = config?.DATA_PROVENANCE ?? (environment === "development" ? "synthetic" : "unknown");
   const resourceScope = config?.RESOURCE_SCOPE ?? (environment === "development" ? "local" : "unknown");
@@ -215,13 +336,29 @@ export function evaluateRuntimePolicy(
   }
   if (environment === "staging" && resourceScope !== "staging") issues.push("resources.staging_scope_mismatch");
   if (environment === "production" && resourceScope !== "production") issues.push("resources.production_scope_mismatch");
+  if (config && environment !== "production" && [
+    config.PRODUCTION_AUTH_ENABLED,
+    config.PRODUCTION_OWNER_ACCESS_APPROVED,
+    config.PRODUCTION_OPERATION_ENABLED,
+    config.PRODUCTION_PUBLIC_CONTENT_ENABLED,
+    config.PRODUCTION_PUBLIC_CONTENT_APPROVED,
+    config.PRODUCTION_SECURITY_REVIEW_APPROVED,
+    config.PRODUCTION_RELEASE_APPROVED,
+  ].some(Boolean)) issues.push("configuration.production_flags_outside_production");
+  if (config && environment !== "production" && config.PRIVACY_POLICY_APPROVED) {
+    issues.push("configuration.production_privacy_approval_outside_production");
+  }
+  if (config && environment !== "test" && (config.TEST_OPERATION_ENABLED || config.TEST_PUBLIC_CONTENT_ENABLED)) {
+    issues.push("configuration.test_flags_outside_test");
+  }
+  if (config?.DEV_AUTH_ENABLED && config.PROTECTED_AUTH_ENABLED) issues.push("authentication.modes_conflict");
   if (environment !== "development" && !bindings.database) issues.push("binding.database_missing");
 
   const ownerAccess = productionOwnerAccessAuthorized(env);
   const productionOperation = productionOperationAuthorized(env);
   const publicContent = environment === "development"
     || (environment === "test" && config?.TEST_PUBLIC_CONTENT_ENABLED === true && isolatedTestOperationAuthorized(env))
-    || (productionOperation && config?.PRODUCTION_PUBLIC_CONTENT_ENABLED === true && config.PUBLIC_CONTENT_ENABLED === true);
+    || (environment === "production" && productionPublicContentAuthorized(env));
   const protectedAuth = protectedAuthRuntimeEnabled(env);
 
   if (environment === "production") {
@@ -229,20 +366,59 @@ export function evaluateRuntimePolicy(
     if (!bindings.privateMedia) issues.push("binding.private_media_missing");
     if (!bindings.backups) issues.push("binding.backups_missing");
     if (config?.PRODUCTION_AUTH_ENABLED && (!ownerAccess || !protectedAuth)) issues.push("activation.production_auth_blocked");
+    if (config?.PROTECTED_CMS_ENABLED && !protectedAuth) issues.push("activation.protected_cms_blocked");
     if (config?.PRODUCTION_AUTH_ENABLED && !config.PROTECTED_OWNER_EMAIL) issues.push("identity.owner_bootstrap_email_missing");
     if (config?.PRODUCTION_OPERATION_ENABLED && !productionOperation) issues.push("activation.production_approval_incomplete");
-    if (config?.PRODUCTION_PUBLIC_CONTENT_ENABLED && !publicContent) issues.push("activation.public_content_blocked");
-    if (config?.RESERVATIONS_ENABLED && !config.RESERVATION_TOKEN_SECRET) issues.push("secret.reservation_token_secret_missing");
-    if (config?.PRODUCTION_PUBLIC_CONTENT_ENABLED && (!config.PUBLIC_ORIGIN || !config.PUBLIC_ORIGIN.startsWith("https://"))) {
+    const protectedOperationRequested = [
+      config?.PROTECTED_PRIVACY_ENABLED,
+      config?.PROTECTED_EMPLOYEE_ROSTER_ENABLED,
+      config?.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED,
+      config?.PROTECTED_STAFF_ORDERING_ENABLED,
+      config?.PROTECTED_SERVICE_DAYS_ENABLED,
+      config?.PROTECTED_ACTUAL_RESERVATIONS_ENABLED,
+      config?.PROTECTED_ACTUAL_ARRIVALS_ENABLED,
+      config?.PROTECTED_ZONE_LAYOUT_ENABLED,
+      config?.PROTECTED_ACTUAL_REPORTING_ENABLED,
+      config?.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED,
+      config?.PROTECTED_ACTUAL_KITCHEN_ENABLED,
+      config?.PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED,
+    ].some(Boolean);
+    if (protectedOperationRequested && !productionOperation) issues.push("activation.protected_operation_blocked");
+    if (config?.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED
+      && (config.PROTECTED_EMPLOYEE_ROSTER_ENABLED !== true
+        || config.PRIVACY_POLICY_APPROVED !== true || !bindings.privateMedia)) {
+      issues.push("activation.employee_photo_write_blocked");
+    }
+    if ((config?.PRODUCTION_PUBLIC_CONTENT_ENABLED || config?.PRODUCTION_PUBLIC_CONTENT_APPROVED) && !publicContent) {
+      issues.push("activation.public_content_blocked");
+    }
+    if ((config?.RESERVATIONS_ENABLED || config?.PROTECTED_ACTUAL_RESERVATIONS_ENABLED)
+      && !config.RESERVATION_TOKEN_SECRET) issues.push("secret.reservation_token_secret_missing");
+    if (config?.RESERVATION_TOKEN_SECRET === "nonna-local-synthetic-reservation-token-key-v1") {
+      issues.push("secret.reservation_token_secret_is_development_default");
+    }
+    if ((config?.PRODUCTION_PUBLIC_CONTENT_ENABLED || config?.PRODUCTION_PUBLIC_CONTENT_APPROVED)
+      && !validHttpsOrigin(config.PUBLIC_ORIGIN)) {
       issues.push("configuration.production_https_origin_missing");
     }
     if (config?.MEDIA_PUBLISHING_ENABLED && !publicContent) issues.push("activation.media_publication_blocked");
     if (lifecycle === "operational" && !productionOperation) issues.push("lifecycle.operational_not_authorized");
-    if ((config?.AUTH_EMAIL_LIVE_ENABLED || config?.RESERVATION_EMAIL_DELIVERY_ENABLED)
+    if (config?.AUTH_EMAIL_LIVE_ENABLED && !authEmailLiveDeliveryAuthorized(env)) {
+      issues.push("provider.auth_email_live_delivery_not_authorized");
+    }
+    if (config?.RESERVATION_EMAIL_DELIVERY_ENABLED
       && (!resendLiveDeliveryAuthorized(env) || !config?.RESEND_API_KEY || !config.RESEND_REPLY_TO)) {
       issues.push("provider.resend_live_delivery_not_authorized");
     }
-    if (config?.RESEND_DELIVERY_ENABLED && !resendLiveDeliveryAuthorized(env)) issues.push("provider.resend_live_delivery_not_authorized");
+    if (config?.RESEND_DELIVERY_ENABLED && !resendLiveDeliveryAuthorized(env) && !authEmailLiveDeliveryAuthorized(env)) {
+      issues.push("provider.resend_live_delivery_not_authorized");
+    }
+    if (config?.SYSTEM_NOTIFICATION_DELIVERY_ENABLED && (!resendLiveDeliveryAuthorized(env)
+      || !config.RESEND_API_KEY || !config.RESEND_REPLY_TO || !config.SYSTEM_NOTIFICATION_RECIPIENT
+      || !validApplicationBaseUrl(config.NONNA_APPLICATION_BASE_URL)
+      || !systemNotificationLiveDeliveryAuthorized(env))) {
+      issues.push("provider.system_notifications_not_authorized");
+    }
     if (config?.LINE_DELIVERY_ENABLED && (!lineLiveDeliveryAuthorized(env) || !config.LINE_CHANNEL_ACCESS_TOKEN || !config.LINE_RECIPIENT_ID)) {
       issues.push("provider.line_live_delivery_not_authorized");
     }
@@ -251,6 +427,7 @@ export function evaluateRuntimePolicy(
   let state: ReadinessState;
   if (issues.length) state = "blocked";
   else if (lifecycle === "unconfigured") state = "unconfigured";
+  else if (environment === "production" && lifecycle === "configured" && !productionOperation) state = "configured";
   else if (lifecycle === "maintenance") state = "maintenance";
   else if (environment === "production" && !productionOperation) state = "unconfigured";
   else state = "ready";
@@ -273,8 +450,13 @@ export function evaluateRuntimePolicy(
       resendReplyToConfigured: Boolean(env.RESEND_REPLY_TO?.trim()),
       lineChannelTokenConfigured: Boolean(env.LINE_CHANNEL_ACCESS_TOKEN?.trim()),
       lineRecipientConfigured: Boolean(env.LINE_RECIPIENT_ID?.trim()),
+      systemNotificationRecipientConfigured: Boolean(config?.SYSTEM_NOTIFICATION_RECIPIENT),
     },
     providers: {
+      authEmail: {
+        deliveryRequested: config?.AUTH_EMAIL_LIVE_ENABLED ?? false,
+        liveDeliveryAuthorized: authEmailLiveDeliveryAuthorized(env),
+      },
       resend: {
         credentialConfigured: Boolean(env.RESEND_API_KEY?.trim()),
         deliveryRequested: config?.RESEND_DELIVERY_ENABLED ?? false,
@@ -284,6 +466,12 @@ export function evaluateRuntimePolicy(
         credentialConfigured: Boolean(env.LINE_CHANNEL_ACCESS_TOKEN?.trim()),
         deliveryRequested: config?.LINE_DELIVERY_ENABLED ?? false,
         liveDeliveryAuthorized: lineLiveDeliveryAuthorized(env),
+      },
+      systemNotifications: {
+        deliveryRequested: config?.SYSTEM_NOTIFICATION_DELIVERY_ENABLED ?? false,
+        liveDeliveryAuthorized: systemNotificationLiveDeliveryAuthorized(env),
+        recipientConfigured: Boolean(config?.SYSTEM_NOTIFICATION_RECIPIENT),
+        applicationBaseUrlConfigured: validApplicationBaseUrl(config?.NONNA_APPLICATION_BASE_URL),
       },
     },
     issues: [...new Set(issues)],
@@ -304,4 +492,22 @@ function resendLiveDeliveryAuthorized(env: RuntimeEnvironment) {
 function lineLiveDeliveryAuthorized(env: RuntimeEnvironment) {
   return env.APP_ENV === "production" && productionOperationAuthorized(env)
     && env.LINE_DELIVERY_ENABLED === "true" && env.LINE_LIVE_DELIVERY_APPROVED === "true";
+}
+
+function validApplicationBaseUrl(value: string | undefined): boolean {
+  if (!value || value.length > 300) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash
+      && url.pathname === "/" && /(^|\.)nonnacafe\.cc\.cd$/i.test(url.hostname);
+  } catch { return false; }
+}
+
+function validHttpsOrigin(value: string | undefined): boolean {
+  if (!value || value.length > 300) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password
+      && !url.search && !url.hash && url.pathname === "/";
+  } catch { return false; }
 }

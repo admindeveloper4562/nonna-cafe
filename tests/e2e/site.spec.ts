@@ -320,7 +320,8 @@ test("no-JavaScript fallback retains essential content", async ({ browser }) => 
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "ความสุขกลางทุ่งนา" })).toBeVisible();
-  await expect(page.locator("main.static-fallback")).toContainText("ยังไม่เปิดรับจอง");
+  await expect(page.getByRole("heading", { level: 1, name: "NONNA" })).toBeVisible();
+  await expect(page.locator("main.static-fallback")).toContainText("กำลังจัดเตรียมข้อมูลที่ได้รับอนุมัติ");
+  await expect(page.locator("main.static-fallback")).toContainText("Approved information is being prepared.");
   await context.close();
 });

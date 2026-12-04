@@ -12,10 +12,11 @@ import {
   EmployeeEditInputSchema,
   type EmployeeClassification,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, protectedExecutionEnabled, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { formatEmployeeId } from "./employee-id";
 import { inspectImage } from "../media/inspect-image";
 import { readBoundedBytes, readBoundedJsonBody } from "./request-body";
+import { protectedEmployeePhotoWriteAuthorized } from "../runtime/environment-policy";
 
 const maxEmployeePhotoBytes = 5 * 1024 * 1024;
 
@@ -48,8 +49,7 @@ employeesAdminApi.get("/admin/employees", async (context) => {
     WHERE e.is_synthetic = ? AND (? = 'owner' OR e.supervisor_user_id = ?)
     ORDER BY e.classification, e.employee_id`)
     .bind(...(synthetic ? [now] : []), Number(synthetic), actor.user.role, actor.user.id).all<Record<string, unknown>>();
-  const photoWriteEnabled = synthetic || (protectedExecutionEnabled(context)
-    && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
+  const photoWriteEnabled = synthetic || protectedEmployeePhotoWriteAuthorized(context.env);
   context.header("Cache-Control", "no-store");
   return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic, photoWriteEnabled }));
 });
@@ -202,7 +202,8 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
   });
   const photoDispositionEnabled = actor.user.role === "owner" && (synthetic
     ? context.env.APP_ENV === "development"
-    : context.env.APP_ENV === "staging" && String(context.env.PROTECTED_PRIVACY_ENABLED) === "true");
+    : String(context.env.PROTECTED_PRIVACY_ENABLED) === "true"
+      && (context.env.APP_ENV === "staging" || context.env.APP_ENV === "production" && String(context.env.PRIVACY_POLICY_APPROVED) === "true"));
   context.header("Cache-Control", "no-store");
   return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results,
     profilePhotos: photos, photoDispositionEnabled }));
@@ -215,8 +216,7 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
   if (actor.user.role !== "owner" && actor.user.role !== "manager") {
     return apiFailure(context, "FORBIDDEN", "Only an owner or manager can update employee photos.", 403);
   }
-  const photoWriteEnabled = synthetic || (context.env.APP_ENV === "staging"
-    && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
+  const photoWriteEnabled = synthetic || protectedEmployeePhotoWriteAuthorized(context.env);
   if (!photoWriteEnabled) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   if (context.req.header("x-employee-photo-consent") !== "confirmed") {
     return apiFailure(context, "INVALID_REQUEST", "Confirm the employee's permission before uploading a profile photo.", 422);
@@ -587,10 +587,13 @@ async function authorize(context: RequestContext, capability: string, mutation =
 
 async function authorizeRoster(context: RequestContext, capability: string, mutation = false) {
   const synthetic = isLocalDevelopment(context);
-  const rosterEnabled = protectedExecutionEnabled(context)
-    && String((context.env as Env & { PROTECTED_EMPLOYEE_ROSTER_ENABLED?: string }).PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true";
-  if ((!synthetic && !rosterEnabled) || !context.env.DB) {
+  const rosterEnabled = String((context.env as Env & { PROTECTED_EMPLOYEE_ROSTER_ENABLED?: string }).PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true";
+  if (!context.env.DB) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  if (!synthetic) {
+    const actor = await getProtectedActor(context, rosterEnabled, capability, mutation);
+    return actor instanceof Response ? actor : { actor, synthetic: false };
   }
   const actor = await getActor(context, { allowProtected: true });
   if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to manage employee records.", 401);

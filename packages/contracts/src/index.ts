@@ -398,6 +398,10 @@ export {
   ProtectedQrOrderingSuspensionSchema,
   QrOrderingSuspensionValueSchema,
   QrOrderingSuspensionInputSchema,
+  EmergencySuspendedModuleSchema,
+  OperationalEmergencyReasonSchema,
+  OperationalEmergencyStateSchema,
+  OperationalEmergencyInputSchema,
   PreparationStationsDraftInputSchema,
   AdminPreparationStationsSchema,
   PreparationStationsVerificationResultSchema,
@@ -413,7 +417,7 @@ export {
   AdminWebsiteNavigationSchema,
   PublicWebsiteNavigationSchema,
 } from "./settings";
-export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, ProtectedQrOrderingSuspension, QrOrderingSuspensionInput, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, ProtectedQrOrderingSuspension, QrOrderingSuspensionInput, OperationalEmergencyState, OperationalEmergencyInput, EmergencySuspendedModule, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

@@ -10,7 +10,7 @@ import {
   StaffServiceRequestsSchema,
   type ServiceRequestRecord,
 } from "../../packages/contracts/src";
-import { activeGuestSession } from "./guest-ordering";
+import { activeGuestSession, guestOrderingSuspended } from "./guest-ordering";
 import { apiFailure, digest, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
@@ -50,6 +50,9 @@ serviceRequestsApi.post("/public/service-requests", async (context) => {
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "request", [issue.message]])));
   const guest = await activeGuestSession(context);
   if (!guest) return apiFailure(context, "NOT_FOUND", "The occupied table session is no longer available.", 404);
+  if (await guestOrderingSuspended(context.env.DB, true)) {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Table service requests are temporarily unavailable.", 503);
+  }
 
   const input = parsed.data;
   const requestHash = await digest(JSON.stringify(input));

@@ -1,5 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { join, resolve } from "node:path";
 import { RestaurantSettingsSchema } from "../../packages/contracts/src";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
@@ -55,16 +57,16 @@ async function fixture(options: { appEnv?: "staging" | "production"; cms?: strin
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
-  sqlite.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY, is_synthetic INTEGER NOT NULL, role TEXT NOT NULL);
-    CREATE TABLE settings_revisions (id TEXT PRIMARY KEY, setting_key TEXT NOT NULL, revision INTEGER NOT NULL,
-      value_json TEXT NOT NULL, state TEXT NOT NULL, author_id TEXT, created_at TEXT NOT NULL, published_at TEXT,
-      UNIQUE(setting_key, revision));
-    CREATE TABLE audit_events (id TEXT PRIMARY KEY, actor_id TEXT, action TEXT NOT NULL, entity_type TEXT NOT NULL,
-      entity_id TEXT NOT NULL, request_id TEXT NOT NULL, occurred_at TEXT NOT NULL, details_json TEXT NOT NULL);
-  `);
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  const migrationDirectory = resolve(process.cwd(), "migrations");
+  for (const migration of readdirSync(migrationDirectory).filter((file) => /^\d{4}_.+\.sql$/.test(file)).sort()) {
+    sqlite.exec(readFileSync(join(migrationDirectory, migration), "utf8"));
+  }
   const now = new Date().toISOString();
-  sqlite.prepare("INSERT INTO users VALUES ('owner-1', 0, 'owner'), ('synthetic-owner', 1, 'owner')").run();
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
+    VALUES ('owner-1', 'owner@example.test', 'Owner', 'owner', 'active', 'development', ?, ?, 0),
+      ('synthetic-owner', 'synthetic-owner@example.test', 'Synthetic Owner', 'owner', 'active', 'development', ?, ?, 1)`)
+    .run(now, now, now, now);
   sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
     VALUES ('synthetic-settings', 'restaurant_profile', 99, ?, 'published', 'synthetic-owner', ?),
       ('actual-settings-5', 'restaurant_profile', 5, ?, 'published', 'owner-1', ?),
@@ -226,13 +228,16 @@ describe("protected restaurant profile CMS", () => {
 
   it("keeps approved QR and transfer instructions private until the destination is verified", async () => {
     const f = await fixture({ approvedMedia: true });
-    f.sqlite.exec(`
-      CREATE TABLE media_asset_records (asset_id TEXT, archived_at TEXT, rights_state TEXT,
-        local_development_approved INTEGER, owner_publication_status TEXT);
-      CREATE TABLE media_derivatives (media_id TEXT);
-      INSERT INTO media_asset_records VALUES ('approved-qr', NULL, 'approved', 0, 'approved');
-      INSERT INTO media_derivatives VALUES ('approved-qr');
-    `);
+    f.sqlite.prepare(`INSERT INTO media_asset_records
+      (asset_id, source_sha256, source_platform, source_post_url, commercial_status, venue_review,
+       people_review, watermark_review, owner_publication_status, created_at, rights_state, approval_actor,
+       local_development_approved)
+      VALUES ('approved-qr', ?, 'owner_upload', '', 'permitted', 'not_applicable', 'not_applicable',
+        'not_applicable', 'approved', ?, 'approved', 'owner-1', 0)`).run("a".repeat(64), new Date().toISOString());
+    f.sqlite.prepare(`INSERT INTO media_derivatives
+      (id, media_id, variant, object_key, mime, width, height, bytes, checksum, created_at)
+      VALUES ('approved-qr-thumbnail', 'approved-qr', 'thumbnail', 'private/approved-qr.webp',
+        'image/webp', 128, 128, 256, ?, ?)`).run("b".repeat(64), new Date().toISOString());
     const base = profile("Actual café");
     f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'").run(JSON.stringify({
       ...base, paymentPolicy: {
@@ -274,6 +279,8 @@ describe("protected restaurant profile CMS", () => {
   it("does not count a payment destination check as profile verification", async () => {
     const f = await fixture();
     const at = "2026-12-03T00:00:00.000Z";
+    f.sqlite.prepare(`INSERT INTO audit_events VALUES
+      ('profile-published', 'owner-1', 'settings.restaurant.published', 'setting', '5', 'request-publish', ?, '{}')`).run(at);
     const insert = f.sqlite.prepare(`INSERT INTO audit_events VALUES (?, 'owner-1', ?, 'setting',
       'actual-settings-7', ?, ?, '{}')`);
     insert.run("destination-check", "settings.restaurant_profile.payment_destination.verified", "request-1", at);

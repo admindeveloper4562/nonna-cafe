@@ -9,14 +9,20 @@ const flagNames = [
   "DEV_AUTH_ENABLED", "PROTECTED_AUTH_ENABLED", "PROTECTED_CMS_ENABLED", "PROTECTED_PRIVACY_ENABLED",
   "PROTECTED_EMPLOYEE_ROSTER_ENABLED", "PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED", "PROTECTED_STAFF_ORDERING_ENABLED",
   "PROTECTED_SERVICE_DAYS_ENABLED", "PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED", "PROTECTED_ACTUAL_KITCHEN_ENABLED",
+  "PROTECTED_ACTUAL_RESERVATIONS_ENABLED", "PROTECTED_ACTUAL_ARRIVALS_ENABLED", "PROTECTED_ZONE_LAYOUT_ENABLED",
+  "PROTECTED_ACTUAL_REPORTING_ENABLED",
+  "PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED",
   "PRODUCTION_AUTH_ENABLED", "PRODUCTION_OWNER_ACCESS_APPROVED",
-  "PRODUCTION_OPERATION_ENABLED", "PRODUCTION_PUBLIC_CONTENT_ENABLED", "PRODUCTION_SECURITY_REVIEW_APPROVED",
+  "PRODUCTION_OPERATION_ENABLED", "PRODUCTION_PUBLIC_CONTENT_ENABLED", "PRODUCTION_PUBLIC_CONTENT_APPROVED",
+  "PRODUCTION_SECURITY_REVIEW_APPROVED",
   "PRODUCTION_RELEASE_APPROVED", "TEST_OPERATION_ENABLED", "TEST_PUBLIC_CONTENT_ENABLED",
   "PUBLIC_CONTENT_ENABLED", "MEDIA_PUBLISHING_ENABLED", "RESERVATIONS_ENABLED",
   "RESEND_DELIVERY_ENABLED", "RESEND_LIVE_DELIVERY_APPROVED", "AUTH_EMAIL_LIVE_ENABLED",
-  "RESERVATION_EMAIL_DELIVERY_ENABLED", "LINE_DELIVERY_ENABLED", "LINE_LIVE_DELIVERY_APPROVED",
+  "RESERVATION_EMAIL_DELIVERY_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED", "LINE_DELIVERY_ENABLED", "LINE_LIVE_DELIVERY_APPROVED",
+  "PRIVACY_POLICY_APPROVED",
 ];
-const managedSecretNames = ["PROTECTED_OWNER_EMAIL", "RESERVATION_TOKEN_SECRET", "RESEND_API_KEY", "RESEND_REPLY_TO", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID"];
+const managedSecretNames = ["PROTECTED_OWNER_EMAIL", "RESERVATION_TOKEN_SECRET", "RESEND_API_KEY", "RESEND_REPLY_TO", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "SYSTEM_NOTIFICATION_RECIPIENT"];
+const managedSettingNames = ["NONNA_APPLICATION_BASE_URL"];
 
 export function parseJsonc(source) {
   let output = "";
@@ -48,7 +54,7 @@ export function parseJsonc(source) {
   return JSON.parse(output.replace(/,\s*([}\]])/g, "$1"));
 }
 
-export function evaluateReleasePreflight({ config, localConfig = config, stagingConfig, migrationNames, artifactFiles, applicationVersion = "0.1.0", configSha256 = null, configSource = "repository", sourceSha = "unknown", sourceTree = "unknown", workingTreeClean = false }) {
+export function evaluateReleasePreflight({ config, localConfig = config, stagingConfig, migrationNames, migrationFiles, artifactFiles, clientSecretBindingNames = [], applicationVersion = "0.1.0", configSha256 = null, configSource = "repository", dependencyLockSha256 = null, dependencyLockVersion = null, dependencyRootVersion = null, sourceSha = "unknown", sourceTree = "unknown", workingTreeClean = false }) {
   const issues = [];
   const production = config.env?.production;
   const vars = production?.vars ?? {};
@@ -64,6 +70,9 @@ export function evaluateReleasePreflight({ config, localConfig = config, staging
   }
   if (!workingTreeClean) issues.push("source.working_tree_dirty");
   if (!/^[0-9a-f]{40}$/.test(sourceSha)) issues.push("source.commit_unknown");
+  if (!isSha256(dependencyLockSha256)) issues.push("dependencies.lock_missing_or_unhashed");
+  if (!Number.isSafeInteger(dependencyLockVersion) || dependencyLockVersion < 1) issues.push("dependencies.lock_version_invalid");
+  if (dependencyRootVersion !== applicationVersion) issues.push("dependencies.root_version_mismatch");
 
   const productionDatabases = production?.d1_databases ?? [];
   const localDatabases = [...(localConfig.d1_databases ?? []), ...(localConfig.env?.staging?.d1_databases ?? []), ...(stagingConfig?.previews?.d1_databases ?? [])];
@@ -81,6 +90,12 @@ export function evaluateReleasePreflight({ config, localConfig = config, staging
     else if (localBuckets.some((binding) => binding.bucket_name === bucket.bucket_name)) issues.push(`production.binding_not_isolated:${bindingName}`);
   }
   if (new Set(productionBuckets.map(({ binding }) => binding)).size !== productionBuckets.length) issues.push("production.binding_duplicate");
+  const requiredProductionBuckets = ["MEDIA", "PRIVATE_MEDIA", "BACKUPS"]
+    .map((bindingName) => productionBuckets.find((binding) => binding.binding === bindingName)?.bucket_name)
+    .filter((name) => typeof name === "string" && name.length > 0);
+  if (new Set(requiredProductionBuckets).size !== requiredProductionBuckets.length) {
+    issues.push("production.storage_buckets_not_separate");
+  }
 
   const orderedMigrations = [...migrationNames].sort();
   const unique = new Set(orderedMigrations);
@@ -93,6 +108,15 @@ export function evaluateReleasePreflight({ config, localConfig = config, staging
     }
   }
   if (orderedMigrations.length === 0) issues.push("migrations.inventory_missing");
+  const migrationInventory = [...(migrationFiles ?? [])]
+    .map((file) => ({ ...file, path: file.path.replaceAll("\\", "/") }))
+    .sort((left, right) => left.path.localeCompare(right.path));
+  const migrationFileNames = migrationInventory.map((file) => file.path.split("/").at(-1));
+  if (migrationFileNames.length !== orderedMigrations.length
+    || migrationFileNames.some((name, index) => name !== orderedMigrations[index])) issues.push("migrations.inventory_mismatch");
+  if (migrationInventory.some((file) => !isSha256(file.sha256) || !Number.isSafeInteger(file.bytes) || file.bytes <= 0)) {
+    issues.push("migrations.file_unhashed_or_empty");
+  }
 
   const files = [...artifactFiles].map((artifact) => typeof artifact === "string"
     ? { path: artifact, sha256: null, bytes: null }
@@ -104,14 +128,18 @@ export function evaluateReleasePreflight({ config, localConfig = config, staging
   if (!files.some((file) => /(?:^|\/)(?:_worker\.js\/index|worker\/index|_worker|worker)\.(?:js|mjs)$/.test(file.path) && isSha256(file.sha256))) {
     issues.push("artifact.worker_missing_or_unhashed");
   }
+  if (clientSecretBindingNames.length) issues.push("artifact.client_secret_binding_exposed");
 
   const manifest = {
     schemaVersion: 1,
     candidate: { sourceSha, sourceTree, applicationVersion, configSource, configSha256 },
     target: { worker: production?.name ?? null, lifecycle: vars.APP_LIFECYCLE ?? null, dataProvenance: vars.DATA_PROVENANCE ?? null },
-    migrations: { count: orderedMigrations.length, files: orderedMigrations, sha256: sha256(JSON.stringify(orderedMigrations)) },
+    migrations: { count: orderedMigrations.length, files: migrationInventory,
+      sha256: sha256(JSON.stringify(migrationInventory)) },
     artifacts: files,
-    managedRuntimeConfiguration: { secretNames: managedSecretNames, valuesIncluded: false, externalVerification: "required" },
+    clientCredentialExposure: { checked: true, detectedBindings: [...new Set(clientSecretBindingNames)].sort() },
+    managedRuntimeConfiguration: { secretNames: managedSecretNames, settingNames: managedSettingNames, valuesIncluded: false, externalVerification: "required" },
+    dependencies: { lockfile: "package-lock.json", lockfileVersion: dependencyLockVersion, rootVersion: dependencyRootVersion, lockfileSha256: dependencyLockSha256 },
     status: issues.length === 0 ? "ready_for_owner_review" : "blocked",
     releaseQualified: false,
     productionDeploymentAuthorized: false,
@@ -137,6 +165,26 @@ function listFiles(directory, distRoot = directory) {
   });
 }
 
+function findClientSecretBindings(directory) {
+  if (!existsSync(directory)) return [];
+  const names = ["PROTECTED_OWNER_EMAIL", "RESERVATION_TOKEN_SECRET", "RESEND_API_KEY", "RESEND_REPLY_TO",
+    "LINE_CHANNEL_ACCESS_TOKEN", "SYSTEM_NOTIFICATION_RECIPIENT"];
+  const exposed = new Set();
+  const visit = (path) => {
+    for (const name of readdirSync(path)) {
+      const child = join(path, name);
+      if (statSync(child).isDirectory()) { visit(child); continue; }
+      const relativePath = relative(directory, child).replaceAll("\\", "/");
+      if (!/\.(?:html|js|mjs|json|css|map)$/i.test(relativePath)
+        || /(?:^|\/)(?:_worker|worker)(?:\/|\.)/.test(relativePath)) continue;
+      const source = readFileSync(child, "utf8");
+      for (const binding of names) if (source.includes(binding)) exposed.add(binding);
+    }
+  };
+  visit(directory);
+  return [...exposed];
+}
+
 function run() {
   const projectConfigText = readFileSync(join(root, "wrangler.jsonc"), "utf8");
   const localConfig = parseJsonc(projectConfigText);
@@ -145,18 +193,27 @@ function run() {
   const config = externalConfigPath ? parseJsonc(configText) : localConfig;
   const stagingConfig = JSON.parse(readFileSync(join(root, "wrangler.staging-preview.json"), "utf8"));
   const migrationNames = readdirSync(join(root, "migrations")).filter((name) => /^\d{4}_.+\.sql$/.test(name));
+  const migrationFiles = migrationNames.map((name) => {
+    const bytes = readFileSync(join(root, "migrations", name));
+    return { path: `migrations/${name}`, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
   const artifactFiles = listFiles(join(root, "dist"));
+  const clientSecretBindingNames = findClientSecretBindings(join(root, "dist"));
   const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const sourceSha = git(["rev-parse", "HEAD"]);
   const sourceTree = git(["rev-parse", "HEAD^{tree}"]);
   const workingTreeClean = git(["status", "--porcelain"]) === "";
   const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const packageLock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
   const result = evaluateReleasePreflight({
-    config, stagingConfig, migrationNames, artifactFiles,
+    config, stagingConfig, migrationNames, migrationFiles, artifactFiles, clientSecretBindingNames,
     localConfig,
     applicationVersion: packageJson.version,
     configSha256: sha256(JSON.stringify({ production: sha256(configText), staging: sha256(JSON.stringify(stagingConfig)), local: sha256(projectConfigText) })),
     configSource: externalConfigPath ? "external" : "repository",
+    dependencyLockSha256: sha256(readFileSync(join(root, "package-lock.json"))),
+    dependencyLockVersion: packageLock.lockfileVersion,
+    dependencyRootVersion: packageLock.packages?.[""]?.version ?? null,
     sourceSha,
     sourceTree,
     workingTreeClean,

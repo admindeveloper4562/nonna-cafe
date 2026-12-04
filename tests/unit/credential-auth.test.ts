@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import worker from "../../src/worker";
 import { deriveSecretHash, fromHex } from "../../src/modules/employee-auth";
 
@@ -143,7 +143,10 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false, 
   return { sqlite, messages, request, mailbox, ownerToken, managerToken };
 }
 
-afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const db of databases.splice(0)) db.close();
+});
 
 function rawToken(message: MailMessage) { return message.text.split(": ").at(-1)!; }
 
@@ -365,6 +368,53 @@ it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and stagin
     method: "POST", headers: { Origin: "http://localhost", "Content-Type": "application/json" }, body: "{}",
   }, { APP_ENV: "development", DEV_AUTH_ENABLED: "true", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test" } as never);
   expect(local.status).toBe(404);
+});
+
+it("runs production owner bootstrap only with explicit email approvals and an isolated provider stub", async () => {
+  const email = "first-owner@nonna.test";
+  const requests: Array<{ url: string; init: RequestInit }> = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({ url: String(input), init: init ?? {} });
+    return new Response(JSON.stringify({ id: "isolated-resend-acceptance" }), { status: 200 });
+  }));
+  const authorized = {
+    APP_ENV: "production", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+    DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
+    PRODUCTION_OWNER_ACCESS_APPROVED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+    PROTECTED_OWNER_EMAIL: email, AUTH_EMAIL_LIVE_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
+    RESEND_LIVE_DELIVERY_APPROVED: "true", RESEND_API_KEY: "isolated-placeholder-key", RESEND_REPLY_TO: "owner@example.test",
+  };
+  const { sqlite, messages, request } = setup(authorized);
+
+  expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect(messages).toHaveLength(0);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.url).toBe("https://api.resend.com/emails");
+  const payload = JSON.parse(String(requests[0]?.init.body)) as { to: string[]; text: string };
+  expect(payload.to).toEqual([email]);
+  const token = payload.text.split(": ").at(-1)!;
+  const storedToken = sqlite.prepare("SELECT is_synthetic AS isSynthetic,delivery_status AS status,token_hash AS tokenHash FROM auth_email_tokens")
+    .get() as { isSynthetic: number; status: string; tokenHash: string };
+  expect(storedToken).toMatchObject({
+    isSynthetic: 0, status: "provider_accepted", tokenHash: createHash("sha256").update(token).digest("hex"),
+  });
+  expect(storedToken.tokenHash).not.toBe(token);
+
+  const completion = await request("/protected/owner/bootstrap/complete", {
+    token, password: "first-owner-password", passwordConfirmation: "first-owner-password",
+  });
+  expect(completion.status).toBe(200);
+  expect(sqlite.prepare(`SELECT bootstrap.completed_at AS completed, credential.email_verified_at AS verified,
+      credential.password_hash AS passwordHash
+    FROM protected_owner_bootstrap bootstrap JOIN account_auth_credentials credential ON credential.user_id = bootstrap.user_id
+    WHERE bootstrap.singleton_id = 1`).get()).toMatchObject({
+    completed: expect.any(String), verified: expect.any(String), passwordHash: expect.any(String),
+  });
+
+  const blocked = setup({ ...authorized, AUTH_EMAIL_LIVE_ENABLED: "false" });
+  expect((await blocked.request("/protected/owner/bootstrap/request", {})).status).toBe(404);
+  expect(blocked.messages).toHaveLength(0);
+  expect(blocked.sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 0 });
 });
 
 it("allows protected password recovery only through the verified email and revokes prior sessions", async () => {

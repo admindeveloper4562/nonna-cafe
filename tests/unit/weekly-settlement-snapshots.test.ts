@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import worker from "../../src/worker";
 import { previousBangkokWeek, weeklySettlementCron } from "../../src/modules/weekly-settlement-snapshots";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 
 type SnapshotRow = {
   weekStartDate: string;
@@ -14,8 +15,10 @@ type SnapshotRow = {
 function environment(capabilities = ["analytics:read", "metrics:read"]) {
   let snapshot: SnapshotRow | null = null;
   let inserts = 0;
+  let prepares = 0;
   const DB = {
     prepare(sql: string) {
+      prepares += 1;
       const makeStatement = (values: unknown[] = []) => ({
         bind: (...boundValues: unknown[]) => makeStatement(boundValues),
         first: async () => {
@@ -49,8 +52,13 @@ function environment(capabilities = ["analytics:read", "metrics:read"]) {
   } as unknown as D1Database;
   return {
     DB,
-    counters: () => ({ inserts }),
+    counters: () => ({ inserts, prepares }),
     requestEnvironment: { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB } as unknown as Env,
+    scheduledEnvironment: {
+      APP_ENV: "test", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "synthetic", RESOURCE_SCOPE: "disposable",
+      TEST_RESOURCE_SCOPE: "disposable", TEST_OPERATION_ENABLED: "true", DEV_AUTH_ENABLED: "false",
+      PROTECTED_AUTH_ENABLED: "false", DB,
+    } as unknown as Env,
   };
 }
 
@@ -69,8 +77,8 @@ describe("weekly settlement report preparation", () => {
     const scheduledTime = Date.parse("2026-12-06T17:15:00.000Z");
     const event = { scheduledTime, cron: weeklySettlementCron };
 
-    await worker.scheduled(event, test.requestEnvironment);
-    await worker.scheduled(event, test.requestEnvironment);
+    await worker.scheduled(event, test.scheduledEnvironment);
+    await worker.scheduled(event, test.scheduledEnvironment);
 
     expect(test.counters().inserts).toBe(1);
     const response = await worker.request("http://localhost/api/v1/admin/reports/prepared-weekly", {
@@ -96,12 +104,35 @@ describe("weekly settlement report preparation", () => {
 
   it("does not persist an unrelated cron and restricts retrieval to finance-capable roles", async () => {
     const test = environment();
-    await worker.scheduled({ scheduledTime: Date.parse("2026-12-06T17:15:00.000Z"), cron: "0 0 * * *" }, test.requestEnvironment);
+    await worker.scheduled({ scheduledTime: Date.parse("2026-12-06T17:15:00.000Z"), cron: "0 0 * * *" }, test.scheduledEnvironment);
     expect(test.counters().inserts).toBe(0);
     const marketing = environment(["analytics:read"]);
     const response = await worker.request("http://localhost/api/v1/admin/reports/prepared-weekly", {
       headers: { cookie: "nonna_session=synthetic-session" },
     }, marketing.requestEnvironment);
     expect(response.status).toBe(403);
+  });
+
+  it("never prepares the synthetic snapshot in a production runtime, even when operations are authorized", async () => {
+    const test = environment();
+    const production = {
+      APP_ENV: "production", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
+      PRODUCTION_OWNER_ACCESS_APPROVED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+      PRODUCTION_OPERATION_ENABLED: "true", PRODUCTION_RELEASE_APPROVED: "true",
+      PROTECTED_OWNER_EMAIL: "owner@example.invalid", DB: test.DB, MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {},
+    } as unknown as Env;
+    const event = { scheduledTime: Date.parse("2026-12-06T17:15:00.000Z"), cron: weeklySettlementCron };
+    await worker.scheduled(event, production);
+
+    expect(test.counters()).toEqual({ inserts: 0, prepares: 0 });
+  });
+
+  it("does not prepare a synthetic snapshot inside production-equivalent actual test scope", async () => {
+    const test = environment();
+    const actualTest = isolatedActualTestEnv({ DB: test.DB, TEST_OPERATION_ENABLED: "true" });
+    await worker.scheduled({ scheduledTime: Date.parse("2026-12-06T17:15:00.000Z"), cron: weeklySettlementCron }, actualTest);
+
+    expect(test.counters()).toEqual({ inserts: 0, prepares: 0 });
   });
 });

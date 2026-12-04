@@ -522,7 +522,7 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
 
   return (
     <section className="admin-view">
-      <PageHeading eyebrow={translationMode ? "Localization · English translation" : protectedActual ? "Protected staging · actual records" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
+      <PageHeading eyebrow={translationMode ? "Localization · English translation" : protectedActual ? "Protected actual content" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
         title={translationMode ? "Translations · EN" : "Pages · ระบบจัดการเนื้อหา"}
         note={protectedActual
           ? "พื้นที่ staging ที่ป้องกันไว้ · การเผยแพร่มีผลเฉพาะ staging และไม่เปลี่ยน production · การแก้ไขสื่อจริงใช้ได้เมื่อ Protected Media CMS พร้อม"

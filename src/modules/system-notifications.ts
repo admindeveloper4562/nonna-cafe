@@ -2,8 +2,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { SystemNotificationIncidentInputSchema, SystemNotificationIncidentResultSchema, SystemNotificationDispatchResultSchema, SystemNotificationQueueSchema } from "../../packages/contracts/src";
 import { createResendAdapter, ProviderAdapterError } from "../providers/notification-adapters";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
+import { isolatedTestOperationAuthorized, systemNotificationLiveDeliveryAuthorized, type RuntimeEnvironment } from "../runtime/environment-policy";
 
 const recipientKey = "owner-operations";
 const maxAttempts = 4;
@@ -16,6 +17,7 @@ type Runtime = Env & {
   RESEND_REPLY_TO?: string;
   SYSTEM_NOTIFICATION_RECIPIENT?: string;
   NONNA_APPLICATION_BASE_URL?: string;
+  PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED?: string;
 };
 type NotificationRow = {
   id: string; eventKey: string; classification: string; reference: string; cmsPath: string;
@@ -28,16 +30,17 @@ type NotificationRow = {
 export const systemNotificationApi = new Hono<RequestEnvironment>();
 
 systemNotificationApi.get("/admin/system-notifications", async (context) => {
-  const access = await authorize(context);
+  const access = await authorize(context, false, "rms:notifications:manage", "cms");
   if (access instanceof Response) return access;
   try {
+    const env = context.env as Runtime;
     const result = await access.db.prepare(`SELECT id, event_key AS eventKey, classification, reference, cms_path AS cmsPath,
         request_type AS requestType, record_type AS recordType, request_status AS requestStatus,
         incident_type AS incidentType, occurred_at AS occurredAt, is_synthetic AS isSynthetic,
         state, attempt_count AS attempts, max_attempts AS maxAttempts, next_attempt_at AS nextAttemptAt,
         last_error_code AS errorCode, provider_accepted_at AS providerAcceptedAt, revision
-      FROM system_notification_outbox ORDER BY created_at DESC, id DESC LIMIT 100`).all<Record<string, unknown>>();
-    const env = context.env as Runtime;
+      FROM system_notification_outbox WHERE is_synthetic = ? ORDER BY created_at DESC, id DESC LIMIT 100`)
+      .bind(Number(context.env.APP_ENV === "development")).all<Record<string, unknown>>();
     context.header("Cache-Control", "no-store");
     return context.json(SystemNotificationQueueSchema.parse({
       items: result.results.map((row) => ({ ...row, isSynthetic: Boolean(row.isSynthetic),
@@ -55,14 +58,15 @@ systemNotificationApi.get("/admin/system-notifications", async (context) => {
 });
 
 systemNotificationApi.post("/admin/system-notifications/:id/dispatch", async (context) => {
-  const access = await authorize(context, true);
+  const access = await authorize(context, true, "rms:notifications:manage");
   if (access instanceof Response) return access;
   const body = await readBoundedJsonBody(context.req.raw, 1024);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST",
     "The notification revision is invalid.", body.kind === "too-large" ? 413 : 400);
   const parsed = z.object({ expectedRevision: z.number().int().positive() }).strict().safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "The notification revision is invalid.", 400);
-  const result = await dispatchSystemNotification(access.db, context.env as Runtime, context.req.param("id"), parsed.data.expectedRevision);
+  const result = await dispatchSystemNotification(access.db, context.env as Runtime, context.req.param("id"), parsed.data.expectedRevision,
+    fetch, { actorId: access.actor.user.id, requestId: context.get("requestId") });
   if (result.kind === "disabled") return apiFailure(context, "FORBIDDEN", "System notification delivery is not enabled.", 403);
   if (result.kind === "not_found") return apiFailure(context, "NOT_FOUND", "The notification was not found.", 404);
   if (result.kind === "deferred") return apiFailure(context, "CONFLICT", "The notification is not ready for another attempt.", 409);
@@ -73,7 +77,7 @@ systemNotificationApi.post("/admin/system-notifications/:id/dispatch", async (co
 });
 
 systemNotificationApi.post("/admin/system-health/incidents", async (context) => {
-  const access = await authorize(context, true);
+  const access = await authorize(context, true, "system:health:read");
   if (access instanceof Response) return access;
   const body = await readBoundedJsonBody(context.req.raw, 2048);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST",
@@ -83,7 +87,7 @@ systemNotificationApi.post("/admin/system-health/incidents", async (context) => 
   const now = new Date().toISOString();
   try {
     const result = await createVerifiedSystemIncident(access.db, access.actor.user,
-      { ...input.data, isSynthetic: context.env.APP_ENV !== "production", requestId: context.get("requestId"), now });
+      { ...input.data, isSynthetic: access.synthetic, requestId: context.get("requestId"), now });
     context.header("Cache-Control", "no-store");
     return context.json(SystemNotificationIncidentResultSchema.parse(result), 201);
   } catch {
@@ -92,14 +96,21 @@ systemNotificationApi.post("/admin/system-health/incidents", async (context) => 
 });
 
 export async function dispatchSystemNotification(db: D1Database, env: Runtime, id: string,
-  expectedRevision?: number, fetcher: typeof fetch = fetch) {
-  if (!notificationDeliveryReady(env)) return { kind: "disabled" as const };
+  expectedRevision?: number, fetcher: typeof fetch = fetch,
+  auditContext: { actorId?: string; requestId?: string } = {}) {
+  if (!notificationDeliveryReady(env, fetcher)) return { kind: "disabled" as const };
   const row = await db.prepare(`SELECT id, event_key AS eventKey, classification, reference, cms_path AS cmsPath,
       request_type AS requestType, record_type AS recordType, request_status AS requestStatus,
       incident_type AS incidentType, recipient, occurred_at AS occurredAt, is_synthetic AS isSynthetic,
       state, attempt_count AS attempts, max_attempts AS maxAttempts, next_attempt_at AS nextAttemptAt, revision
     FROM system_notification_outbox WHERE id = ?`).bind(id).first<NotificationRow>();
   if (!row) return { kind: "not_found" as const };
+  const isolatedSyntheticAdapter = String(env.APP_ENV) === "test" && fetcher !== fetch
+    && isolatedTestOperationAuthorized(env as RuntimeEnvironment);
+  const syntheticScope = env.APP_ENV === "development" || isolatedSyntheticAdapter;
+  if ((syntheticScope && row.isSynthetic !== 1) || (!syntheticScope && row.isSynthetic !== 0)) {
+    return { kind: "disabled" as const };
+  }
   if (row.state === "accepted" || row.state === "failed") {
     return { kind: "complete" as const, id, state: row.state, attempts: row.attempts, revision: row.revision };
   }
@@ -111,6 +122,7 @@ export async function dispatchSystemNotification(db: D1Database, env: Runtime, i
   const recipient = row.recipient === recipientKey ? configuredRecipient(env) : null;
   if (!message || !recipient) return { kind: "disabled" as const };
   const attemptNumber = row.attempts + 1;
+  const attemptId = crypto.randomUUID();
   const idempotencyKey = `nonna-system:${row.eventKey}`;
   let outcome: "accepted" | "transient_failure" | "permanent_failure";
   let errorCode: SystemNotificationError | null = null;
@@ -146,12 +158,19 @@ export async function dispatchSystemNotification(db: D1Database, env: Runtime, i
           error_code, provider_request_id, started_at, finished_at, result_revision)
         SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, revision
         FROM system_notification_outbox WHERE id = ? AND revision = ? AND attempt_count = ? AND state = ?`)
-        .bind(crypto.randomUUID(), attemptNumber, `attempt:${row.eventKey}:${attemptNumber}`, requestHash,
+        .bind(attemptId, attemptNumber, `attempt:${row.eventKey}:${attemptNumber}`, requestHash,
           outcome, resolved.state, resolved.errorCode,
           resolved.state === "accepted" ? providerRequestId : null, startedAt, finishedAt,
           id, row.revision + 1, attemptNumber, resolved.state),
+      db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'system.notification.provider_attempt', 'system_notification', ?, ?, ?,
+          json_object('attempt', ?, 'outcome', ?, 'state', ?)
+        WHERE EXISTS (SELECT 1 FROM system_notification_attempts WHERE id = ? AND outbox_id = ? AND attempt_number = ?)`)
+        .bind(crypto.randomUUID(), auditContext.actorId ?? null, id, auditContext.requestId ?? `scheduled:${startedAt}`,
+          finishedAt, attemptNumber, outcome, resolved.state, attemptId, id, attemptNumber),
     ]);
-    if (changed[0]?.meta.changes !== 1 || changed[1]?.meta.changes !== 1) return { kind: "conflict" as const };
+    if (changed[0]?.meta.changes !== 1 || changed[1]?.meta.changes !== 1 || changed[2]?.meta.changes !== 1) return { kind: "conflict" as const };
   } catch {
     return { kind: "conflict" as const };
   }
@@ -160,7 +179,7 @@ export async function dispatchSystemNotification(db: D1Database, env: Runtime, i
 
 export async function handleSystemNotificationsScheduled(event: { scheduledTime: number; cron: string }, env: Runtime,
   fetcher: typeof fetch = fetch) {
-  if (event.cron !== systemNotificationCron || !env.DB || !notificationDeliveryReady(env)) return { kind: "skipped" as const };
+  if (event.cron !== systemNotificationCron || !env.DB || !notificationDeliveryReady(env, fetcher)) return { kind: "skipped" as const };
   const now = new Date().toISOString();
   const due = await env.DB.prepare(`SELECT id, revision FROM system_notification_outbox
     WHERE state IN ('pending', 'retry') AND attempt_count < max_attempts
@@ -222,10 +241,17 @@ function notificationMessage(row: NotificationRow, baseUrl: string | undefined) 
   return { subject, text };
 }
 
-function notificationDeliveryReady(env: Runtime) {
-  return String(env.SYSTEM_NOTIFICATION_DELIVERY_ENABLED) === "true" && String(env.RESEND_DELIVERY_ENABLED) === "true"
-    && Boolean(env.RESEND_API_KEY?.trim()) && Boolean(env.RESEND_REPLY_TO?.trim())
-    && configuredRecipient(env) !== null && Boolean(applicationOrigin(env.NONNA_APPLICATION_BASE_URL));
+function notificationDeliveryReady(env: Runtime, fetcher: typeof fetch = fetch) {
+  const liveAuthorized = systemNotificationLiveDeliveryAuthorized(env);
+  const isolatedAdapter = String(env.APP_ENV) === "test" && fetcher !== fetch
+    && isolatedTestOperationAuthorized(env as RuntimeEnvironment);
+  const isolatedDeliveryConfigured = String(env.SYSTEM_NOTIFICATION_DELIVERY_ENABLED) === "true"
+    && String(env.RESEND_DELIVERY_ENABLED) === "true"
+    && Boolean(env.RESEND_API_KEY?.trim())
+    && Boolean(env.RESEND_REPLY_TO && z.string().email().max(254).safeParse(env.RESEND_REPLY_TO).success)
+    && configuredRecipient(env) !== null
+    && applicationOrigin(env.NONNA_APPLICATION_BASE_URL) !== null;
+  return liveAuthorized || (isolatedAdapter && isolatedDeliveryConfigured);
 }
 
 function configuredRecipient(env: Runtime) {
@@ -261,14 +287,25 @@ function sha256(value: string) {
     [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join(""));
 }
 
-async function authorize(context: RequestContext, mutation = false) {
-  if (!isLocalDevelopment(context) || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The local operations workspace is unavailable.", 404);
-  const actor = await getActor(context);
-  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the local operations workspace.", 401);
-  if ((actor.user.role !== "owner" && actor.user.role !== "manager")
-    || (!hasCapability(actor, "rms:notifications:manage") && !hasCapability(actor, "system:health:read"))) {
+async function authorize(context: RequestContext, mutation = false, capability = "rms:notifications:manage",
+  feature: "cms" | "systemNotifications" = "systemNotifications") {
+  if (!context.env.DB) return apiFailure(context, "NOT_FOUND", "The operations workspace is unavailable.", 404);
+  let actor;
+  if (isLocalDevelopment(context)) {
+    actor = await getActor(context);
+    if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to the operations workspace.", 401);
+    if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot manage system notifications.", 403);
+    if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
+  } else {
+    const protectedActor = await getProtectedActor(context,
+      feature === "cms" ? String(context.env.PROTECTED_CMS_ENABLED) === "true"
+        : String((context.env as Runtime).PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED) === "true",
+      capability, mutation, feature === "cms" ? "configuration" : "operation");
+    if (protectedActor instanceof Response) return protectedActor;
+    actor = protectedActor;
+  }
+  if ((actor.user.role !== "owner" && actor.user.role !== "manager")) {
     return apiFailure(context, "FORBIDDEN", "This account cannot manage system notifications.", 403);
   }
-  if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
-  return { actor, db: context.env.DB };
+  return { actor, db: context.env.DB, synthetic: isLocalDevelopment(context) };
 }

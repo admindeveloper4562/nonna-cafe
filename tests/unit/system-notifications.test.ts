@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createVerifiedSystemIncident, dispatchSystemNotification, handleSystemNotificationsScheduled,
   resolveSystemNotificationState, systemNotificationCron } from "../../src/modules/system-notifications";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 
 const databases: DatabaseSync[] = [];
 class Statement {
@@ -52,6 +53,12 @@ function database(seedBeforeMigration = false) {
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+
+function isolatedDeliveryEnv(db: D1Database, overrides: Record<string, unknown> = {}) {
+  return isolatedActualTestEnv({ SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
+    RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test", SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
+    NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB: db, ...overrides }) as unknown as Env;
+}
 
 describe("system notification records", () => {
   it("queues deduplicated privacy receipt and lifecycle notices without requester details", () => {
@@ -113,12 +120,7 @@ describe("system notification records", () => {
     expect(disabled.kind).toBe("disabled");
     expect(fetcher).not.toHaveBeenCalled();
 
-    const accepted = await dispatchSystemNotification(db, {
-      APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
-      RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
-      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
-      NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/",
-    } as unknown as Env, notification.id, notification.revision, fetcher);
+    const accepted = await dispatchSystemNotification(db, isolatedDeliveryEnv(db), notification.id, notification.revision, fetcher);
     expect(accepted).toMatchObject({ kind: "complete", state: "accepted", attempts: 1, revision: 2 });
     expect(sqlite.prepare("SELECT state, attempt_count, provider_accepted_at, provider_request_id FROM system_notification_outbox WHERE id=?").get(notification.id))
       .toMatchObject({ state: "accepted", attempt_count: 1, provider_request_id: "re_system_notice_123" });
@@ -130,12 +132,7 @@ describe("system notification records", () => {
     const { db, sqlite } = database();
     const notification = sqlite.prepare("SELECT id, revision FROM system_notification_outbox LIMIT 1").get() as { id: string; revision: number };
     const fetcher = vi.fn(async () => { throw new Error("token=secret-value"); });
-    const result = await dispatchSystemNotification(db, {
-      APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
-      RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
-      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
-      NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/",
-    } as unknown as Env, notification.id, notification.revision, fetcher as typeof fetch);
+    const result = await dispatchSystemNotification(db, isolatedDeliveryEnv(db), notification.id, notification.revision, fetcher as typeof fetch);
     expect(result).toMatchObject({ kind: "complete", state: "retry", attempts: 1 });
     expect(sqlite.prepare("SELECT state, last_error_code FROM system_notification_outbox WHERE id=?").get(notification.id))
       .toEqual({ state: "retry", last_error_code: "provider_transport_failed" });
@@ -147,12 +144,7 @@ describe("system notification records", () => {
     const { db, sqlite } = database();
     const notification = sqlite.prepare("SELECT id, revision FROM system_notification_outbox LIMIT 1").get() as { id: string; revision: number };
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ message: "rejected" }), { status: 403 }));
-    const result = await dispatchSystemNotification(db, {
-      APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
-      RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
-      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
-      NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/",
-    } as unknown as Env, notification.id, notification.revision, fetcher as typeof fetch);
+    const result = await dispatchSystemNotification(db, isolatedDeliveryEnv(db), notification.id, notification.revision, fetcher as typeof fetch);
     expect(result).toMatchObject({ kind: "complete", state: "failed", attempts: 1 });
     expect(sqlite.prepare("SELECT state, attempt_count, last_error_code FROM system_notification_outbox WHERE id=?").get(notification.id))
       .toEqual({ state: "failed", attempt_count: 1, last_error_code: "provider_request_rejected" });
@@ -170,10 +162,7 @@ describe("system notification records", () => {
     }
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: "re_system_notice_batch" }), { status: 200 }));
     const event = { scheduledTime: Date.now(), cron: systemNotificationCron };
-    const env = { APP_ENV: "development", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
-      RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test",
-      SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
-      NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB: db } as unknown as Env;
+    const env = isolatedDeliveryEnv(db);
     const disabled = await handleSystemNotificationsScheduled(event, { ...env, SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "false" }, fetcher);
     expect(disabled).toEqual({ kind: "skipped" });
     expect(fetcher).not.toHaveBeenCalled();
@@ -186,6 +175,27 @@ describe("system notification records", () => {
     expect(fetcher).toHaveBeenCalledTimes(10);
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM system_notification_outbox WHERE state='pending'").get())
       .toEqual({ count: 3 });
+  });
+
+  it("requires centralized live-provider approval for both manual and scheduled production dispatch", async () => {
+    const { db, sqlite } = database();
+    const notification = sqlite.prepare("SELECT id, revision FROM system_notification_outbox LIMIT 1").get() as { id: string; revision: number };
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: "must-not-be-sent" }), { status: 200 }));
+    const env = {
+      APP_ENV: "production", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "owner@example.test",
+      PRODUCTION_AUTH_ENABLED: "true", PRODUCTION_OWNER_ACCESS_APPROVED: "true",
+      PRODUCTION_OPERATION_ENABLED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true", PRODUCTION_RELEASE_APPROVED: "true",
+      PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED: "true", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true",
+      RESEND_DELIVERY_ENABLED: "true", RESEND_LIVE_DELIVERY_APPROVED: "false",
+      RESEND_API_KEY: "test-only", RESEND_REPLY_TO: "support@example.test", SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
+      NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB: db, MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {},
+    } as unknown as Env;
+
+    expect(await dispatchSystemNotification(db, env, notification.id, notification.revision, fetcher)).toEqual({ kind: "disabled" });
+    expect(await handleSystemNotificationsScheduled({ scheduledTime: Date.now(), cron: systemNotificationCron }, env, fetcher))
+      .toEqual({ kind: "skipped" });
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("uses bounded retry and terminal failure states", () => {

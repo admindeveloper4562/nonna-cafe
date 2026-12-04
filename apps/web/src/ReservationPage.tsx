@@ -124,7 +124,7 @@ export function ReservationPage({ locale }: { locale: Locale }) {
         <p className="eyebrow eyebrow--dark">{text.reservationKicker} · NONNA</p>
         <h1>{copy[locale].reservationsPage}</h1>
         <p>{text.reservationIntro}</p>
-        <p className="reservation-page__development" role="note">{text.reservationDevelopmentNotice}</p>
+        {import.meta.env.DEV && <p className="reservation-page__development" role="note">{text.reservationDevelopmentNotice}</p>}
       </div>
 
       <div className="reservation-page__grid">

@@ -33,7 +33,7 @@ adminReportsApi.get("/admin/reports", async (context) => {
   // This optional staging flag is intentionally absent from Wrangler until the actual-ledger integration is approved.
   const actorResult = protectedActual
     ? await getProtectedActor(context,
-      (context.env as Env & { PROTECTED_ACTUAL_REPORTING_ENABLED?: string }).PROTECTED_ACTUAL_REPORTING_ENABLED === "true",
+      String((context.env as unknown as { PROTECTED_ACTUAL_REPORTING_ENABLED?: string }).PROTECTED_ACTUAL_REPORTING_ENABLED) === "true",
       "analytics:read")
     : await getActor(context);
   if (actorResult instanceof Response) return actorResult;

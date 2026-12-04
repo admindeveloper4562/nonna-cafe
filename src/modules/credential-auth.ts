@@ -5,6 +5,12 @@ import {
   apiFailure, digest, getActor, isLocalDevelopment, protectedExecutionEnabled, randomToken,
   sameOrigin, sessionCookie, sessionProfile, validCsrf, type Actor, type RequestContext, type RequestEnvironment,
 } from "./auth";
+import {
+  authEmailLiveDeliveryAuthorized,
+  productionOwnerAccessAuthorized,
+  productionOwnerBootstrapAuthorized,
+  productionOwnerBootstrapEmailAuthorized,
+} from "../runtime/environment-policy";
 import { constantTimeEqual, deriveSecretHash, fromHex, toHex } from "./employee-auth";
 import { readBoundedJsonBody } from "./request-body";
 import { createResendAdapter, ProviderAdapterError } from "../providers/notification-adapters";
@@ -133,7 +139,7 @@ credentialAuthApi.post("/protected/email/verification/request", async (context) 
 });
 
 credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => {
-  if (!await protectedPost(context)) return notFound(context);
+  if (!await ownerBootstrapRequestPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
   const input = await readInput(context, ownerBootstrapRequestSchema);
   if (input instanceof Response) return input;
@@ -197,7 +203,7 @@ credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => 
     }
   }
 
-  if (user) await issueToken(context, user, "account_email_verification");
+  if (user) await issueToken(context, user, "account_email_verification", undefined, "owner_bootstrap");
   return accepted(context);
 });
 
@@ -253,7 +259,7 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
 }
 
 async function completeOwnerBootstrap(context: RequestContext) {
-  if (!await protectedPost(context)) return notFound(context);
+  if (!await ownerBootstrapPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
   const input = await readInput(context, ownerBootstrapCompletionSchema);
   if (input instanceof Response) return input;
@@ -577,7 +583,8 @@ credentialAuthApi.post("/dev/manager/pin-recovery/complete", async (context) => 
   return context.json({ recovered: true, employeeId: employee.employeeId });
 });
 
-async function issueToken(context: RequestContext, user: AuthUser, purpose: AuthPurpose, employee?: AuthEmployee) {
+async function issueToken(context: RequestContext, user: AuthUser, purpose: AuthPurpose, employee?: AuthEmployee,
+  emailScope: "authenticated" | "owner_bootstrap" = "authenticated") {
   const db = context.env.DB!;
   const now = new Date();
   const createdAt = now.toISOString();
@@ -630,7 +637,7 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
     text: `Use this one-time code before ${expiresAt}: ${rawToken}`,
   };
   try {
-    const delivery = await sendAuthEmail(context, message, tokenId);
+    const delivery = await sendAuthEmail(context, message, tokenId, emailScope);
     const acceptedAt = new Date().toISOString();
     await db.batch([
       db.prepare(`UPDATE auth_email_tokens SET delivery_status = ?, provider_accepted_at = ?, provider_request_id = ?
@@ -654,22 +661,31 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
   }
 }
 
-async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage, tokenId: string): Promise<AuthEmailDelivery> {
+async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage, tokenId: string,
+  emailScope: "authenticated" | "owner_bootstrap" = "authenticated"): Promise<AuthEmailDelivery> {
   const bindings = context.env as AuthEmailBindings;
   const sink = bindings.AUTH_EMAIL_SINK;
-  if (sink) {
+  if (sink && context.env.APP_ENV !== "production") {
     await recordDeliveryAttempt(context, tokenId);
     const result = await sink.sendEmail(message);
     if (result.accepted !== true) throw new Error("mock email was not accepted");
     return { deliveryStatus: "delivered", providerRequestId: null };
   }
-  if (String(bindings.AUTH_EMAIL_LIVE_ENABLED) === "true" && String(bindings.RESEND_DELIVERY_ENABLED) === "true"
-      && (context.env.APP_ENV === "staging" || bindings.AUTH_EMAIL_FETCHER)) {
+  const isolatedAdapterAuthorized = context.env.APP_ENV === "development" && isLocalDevelopment(context)
+    && typeof bindings.AUTH_EMAIL_FETCHER === "function"
+    && String(bindings.AUTH_EMAIL_LIVE_ENABLED) === "true" && String(bindings.RESEND_DELIVERY_ENABLED) === "true"
+    && Boolean(bindings.RESEND_API_KEY?.trim()) && Boolean(bindings.RESEND_REPLY_TO?.trim());
+  const productionAuthorized = context.env.APP_ENV !== "production"
+    ? authEmailLiveDeliveryAuthorized(bindings)
+    : emailScope === "owner_bootstrap"
+      ? productionOwnerBootstrapEmailAuthorized(bindings) && await pendingOwnerBootstrapDelivery(context, tokenId)
+      : productionOwnerAccessAuthorized(bindings) && authEmailLiveDeliveryAuthorized(bindings);
+  if (productionAuthorized || isolatedAdapterAuthorized) {
     const adapter = createResendAdapter({
       deliveryEnabled: bindings.RESEND_DELIVERY_ENABLED,
       apiKey: bindings.RESEND_API_KEY,
       replyTo: bindings.RESEND_REPLY_TO,
-      fetcher: bindings.AUTH_EMAIL_FETCHER,
+      fetcher: context.env.APP_ENV === "production" ? undefined : bindings.AUTH_EMAIL_FETCHER,
     });
     // Retry once in this request with the same idempotency key; an exhausted token is revoked.
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -806,6 +822,42 @@ async function localPost(context: RequestContext) {
 async function protectedPost(context: RequestContext) {
   if (!protectedExecutionEnabled(context) || !sameOrigin(context)) return false;
   return context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false;
+}
+
+async function ownerBootstrapRequestPost(context: RequestContext) {
+  if (context.env.APP_ENV === "production") {
+    return productionOwnerBootstrapEmailAuthorized(context.env)
+      && sameOrigin(context)
+      && (context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false);
+  }
+  return protectedPost(context);
+}
+
+async function ownerBootstrapPost(context: RequestContext) {
+  if (context.env.APP_ENV === "production") {
+    return productionOwnerBootstrapAuthorized(context.env)
+      && sameOrigin(context)
+      && (context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false);
+  }
+  return protectedPost(context);
+}
+
+async function pendingOwnerBootstrapDelivery(context: RequestContext, tokenId: string) {
+  const ownerEmail = (context.env as AuthEmailBindings).PROTECTED_OWNER_EMAIL?.trim().toLowerCase();
+  if (!ownerEmail || !context.env.DB) return false;
+  const emailHash = await digest(ownerEmail);
+  return Boolean(await context.env.DB.prepare(`SELECT 1 AS pending
+    FROM auth_email_tokens token
+    JOIN protected_owner_bootstrap bootstrap ON bootstrap.singleton_id = 1
+      AND bootstrap.user_id = token.user_id AND bootstrap.email_hash = token.email_hash
+    JOIN users owner ON owner.id = token.user_id AND owner.email = ? AND owner.role = 'owner'
+      AND owner.status = 'active' AND owner.is_synthetic = 0
+    JOIN account_auth_credentials credential ON credential.user_id = owner.id
+      AND credential.password_hash IS NULL AND credential.email_verified_at IS NULL
+    WHERE token.id = ? AND token.purpose = 'account_email_verification' AND token.is_synthetic = 0
+      AND token.email_hash = ? AND token.delivery_status = 'pending' AND token.revoked_at IS NULL
+      AND token.consumed_at IS NULL AND token.expires_at > ? AND bootstrap.completed_at IS NULL LIMIT 1`)
+    .bind(ownerEmail, tokenId, emailHash, new Date().toISOString()).first());
 }
 
 async function localActor(context: RequestContext, mutation: boolean): Promise<Actor | Response> {

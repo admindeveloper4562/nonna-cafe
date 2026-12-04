@@ -195,6 +195,38 @@ export const QrOrderingSuspensionInputSchema = z.object({
   expectedRevision: z.number().int().nonnegative(),
 }).strict();
 
+export const EmergencySuspendedModuleSchema = z.enum([
+  "reservations", "guest_ordering", "staff_ordering", "billing", "service_day",
+]);
+export const OperationalEmergencyReasonSchema = z.enum([
+  "safety_incident", "provider_unavailable", "operational_capacity", "other",
+]);
+export const OperationalEmergencyStateSchema = z.object({
+  configured: z.boolean(),
+  revision: z.number().int().nonnegative(),
+  suspendedModules: z.array(EmergencySuspendedModuleSchema).max(5),
+  reasonCode: OperationalEmergencyReasonSchema.nullable(),
+  updatedAt: z.string().datetime().nullable(),
+}).strict().refine((value) => value.configured || (value.revision === 0 && value.suspendedModules.length === 0
+  && value.reasonCode === null && value.updatedAt === null
+  || value.revision === 0 && value.suspendedModules.length === 1 && value.suspendedModules[0] === "guest_ordering"
+    && value.reasonCode === "other" && value.updatedAt !== null), {
+  message: "An unconfigured emergency control may retain only a legacy QR suspension.",
+}).refine((value) => new Set(value.suspendedModules).size === value.suspendedModules.length, {
+  message: "Suspended modules must be unique.",
+}).refine((value) => (value.suspendedModules.length > 0) === (value.reasonCode !== null), {
+  message: "A reason is required while a module is suspended.",
+});
+export const OperationalEmergencyInputSchema = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+  suspendedModules: z.array(EmergencySuspendedModuleSchema).max(5),
+  reasonCode: OperationalEmergencyReasonSchema.nullable(),
+}).strict().refine((value) => new Set(value.suspendedModules).size === value.suspendedModules.length, {
+  message: "Suspended modules must be unique.",
+}).refine((value) => (value.suspendedModules.length > 0) === (value.reasonCode !== null), {
+  message: "A reason is required while a module is suspended.",
+});
+
 export const PublicPaymentSettingsSchema = z.object({
   acceptedMethods: z.array(z.enum(["cash", "bank_transfer", "promptpay"])).min(1).max(3),
   bankName: z.string().nullable(),
@@ -286,6 +318,10 @@ export const EffectiveConfigurationReadinessSchema = z.object({
     "brand-media-website": ConfigurationReadinessCategorySchema,
     "identity-security-access": ConfigurationReadinessCategorySchema,
     "employees-permissions": ConfigurationReadinessCategorySchema,
+    "employee-roster": ConfigurationReadinessCategorySchema,
+    "role-capabilities": ConfigurationReadinessCategorySchema,
+    "staff-ordering-roles": ConfigurationReadinessCategorySchema,
+    "fulfillment-roles": ConfigurationReadinessCategorySchema,
     "reservations-events": ConfigurationReadinessCategorySchema,
     "zones-tables-dining": ConfigurationReadinessCategorySchema,
     "qr-orders-service": ConfigurationReadinessCategorySchema,
@@ -366,3 +402,6 @@ export type PublicWebsiteNavigation = z.infer<typeof PublicWebsiteNavigationSche
 export type QrOrderingSuspension = z.infer<typeof QrOrderingSuspensionSchema>;
 export type ProtectedQrOrderingSuspension = z.infer<typeof ProtectedQrOrderingSuspensionSchema>;
 export type QrOrderingSuspensionInput = z.infer<typeof QrOrderingSuspensionInputSchema>;
+export type EmergencySuspendedModule = z.infer<typeof EmergencySuspendedModuleSchema>;
+export type OperationalEmergencyState = z.infer<typeof OperationalEmergencyStateSchema>;
+export type OperationalEmergencyInput = z.infer<typeof OperationalEmergencyInputSchema>;

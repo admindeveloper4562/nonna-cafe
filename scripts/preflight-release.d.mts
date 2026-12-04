@@ -9,10 +9,15 @@ export interface PreflightInput {
   localConfig?: Record<string, unknown>;
   stagingConfig?: Record<string, unknown>;
   migrationNames: string[];
+  migrationFiles: PreflightArtifact[];
   artifactFiles: Array<string | PreflightArtifact>;
+  clientSecretBindingNames?: string[];
   applicationVersion?: string;
   configSha256?: string | null;
   configSource?: "repository" | "external";
+  dependencyLockSha256?: string | null;
+  dependencyLockVersion?: number | null;
+  dependencyRootVersion?: string | null;
   sourceSha?: string;
   sourceTree?: string;
   workingTreeClean?: boolean;

@@ -51,6 +51,11 @@ function database(withActualPolicy = true) {
     .run("a".repeat(32), "b".repeat(64), emailHash, now, now);
   db.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
     VALUES ('actual-author', 'email_password', 0, ?, ?)`).run(now, now);
+  db.prepare(`INSERT INTO settings_revisions
+    (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+    VALUES ('actual-operational-emergency', 'operational_emergency_suspension', 1,
+      '{"suspendedModules":[],"reasonCode":null}', 'published', 'actual-author', ?, ?)`)
+    .run(now, now);
   db.prepare(`INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at, auth_method)
     VALUES ('actual-reservation-session', 'actual-author', ?, ?, ?, ?, 'email_password')`)
     .run(tokenHash, staffCsrf, now, new Date(Date.now() + 60 * 60_000).toISOString());

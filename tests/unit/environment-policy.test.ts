@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateRuntimePolicy,
+  authEmailLiveDeliveryAuthorized,
   productionOperationAuthorized,
   productionOwnerAccessAuthorized,
+  productionOwnerBootstrapAuthorized,
+  productionOwnerBootstrapEmailAuthorized,
   isolatedTestOperationAuthorized,
+  isolatedSyntheticOperationAuthorized,
   protectedAuthRuntimeEnabled,
+  protectedEmployeePhotoWriteAuthorized,
+  publicContentServingAuthorized,
   readyForRequests,
 } from "../../src/runtime/environment-policy";
 import { MODULE_REGISTRY, moduleRegistryCycles, runtimeModules, validateModuleActivation } from "../../src/runtime/module-registry";
@@ -89,6 +95,19 @@ describe("runtime environment policy", () => {
     expect(evaluateRuntimePolicy(testRuntime, { executionMode: "isolated_test" }).productionOperationAuthorized).toBe(false);
   });
 
+  it("permits synthetic scheduled work only in disposable test scope with both auth modes closed", () => {
+    const syntheticRuntime = {
+      APP_ENV: "test", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "synthetic", RESOURCE_SCOPE: "disposable",
+      TEST_RESOURCE_SCOPE: "disposable", TEST_OPERATION_ENABLED: "true",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "false", DB: {},
+    };
+    expect(isolatedSyntheticOperationAuthorized(syntheticRuntime)).toBe(true);
+    expect(isolatedSyntheticOperationAuthorized({ ...syntheticRuntime, DATA_PROVENANCE: "actual" })).toBe(false);
+    expect(isolatedSyntheticOperationAuthorized({ ...syntheticRuntime, RESOURCE_SCOPE: "production" })).toBe(false);
+    expect(isolatedSyntheticOperationAuthorized({ ...syntheticRuntime, DEV_AUTH_ENABLED: "true" })).toBe(false);
+    expect(isolatedSyntheticOperationAuthorized({ ...syntheticRuntime, PROTECTED_AUTH_ENABLED: "true" })).toBe(false);
+  });
+
   it("reports missing production bindings and never returns secret values", () => {
     const report = evaluateRuntimePolicy({ APP_ENV: "production", DEV_AUTH_ENABLED: "true", DATA_PROVENANCE: "synthetic",
       RESEND_API_KEY: "private-test-value", LINE_CHANNEL_ACCESS_TOKEN: "private-test-value" });
@@ -97,9 +116,60 @@ describe("runtime environment policy", () => {
     expect(report.issues).toContain("binding.database_missing");
     expect(JSON.stringify(report)).not.toContain("private-test-value");
     expect(report.providers).toEqual({
+      authEmail: { deliveryRequested: false, liveDeliveryAuthorized: false },
       resend: { credentialConfigured: true, deliveryRequested: false, liveDeliveryAuthorized: false },
       line: { credentialConfigured: true, deliveryRequested: false, liveDeliveryAuthorized: false },
+      systemNotifications: { deliveryRequested: false, liveDeliveryAuthorized: false,
+        recipientConfigured: false, applicationBaseUrlConfigured: false },
     });
+  });
+
+  it("serves production content only from a fully valid, explicitly approved configuration", () => {
+    const publishable = {
+      APP_ENV: "production", APP_LIFECYCLE: "configured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+      PRODUCTION_PUBLIC_CONTENT_ENABLED: "true", PRODUCTION_PUBLIC_CONTENT_APPROVED: "true",
+      PUBLIC_CONTENT_ENABLED: "true", PUBLIC_ORIGIN: "https://nonnacafe.cc.cd", DB: {}, MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {},
+    };
+    expect(publicContentServingAuthorized(publishable)).toBe(true);
+    expect(publicContentServingAuthorized({ ...publishable, APP_LIFECYCLE: "configurd" })).toBe(false);
+    expect(publicContentServingAuthorized({ ...publishable, PRODUCTION_PUBLIC_CONTENT_APPROVED: "false" })).toBe(false);
+  });
+
+  it("separates first-owner bootstrap approval from separately approved live email delivery", () => {
+    const bootstrap = {
+      APP_ENV: "production", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
+      PRODUCTION_OWNER_ACCESS_APPROVED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+      PROTECTED_OWNER_EMAIL: "owner@example.invalid", DB: {},
+    };
+    expect(productionOwnerBootstrapAuthorized(bootstrap)).toBe(true);
+    expect(productionOwnerBootstrapEmailAuthorized(bootstrap)).toBe(false);
+    expect(authEmailLiveDeliveryAuthorized(bootstrap)).toBe(false);
+    const approvedDelivery = {
+      ...bootstrap, AUTH_EMAIL_LIVE_ENABLED: "true", RESEND_DELIVERY_ENABLED: "true",
+      RESEND_LIVE_DELIVERY_APPROVED: "true", RESEND_API_KEY: "isolated-placeholder",
+      RESEND_REPLY_TO: "owner@example.invalid",
+    };
+    expect(productionOwnerBootstrapEmailAuthorized(approvedDelivery)).toBe(true);
+    expect(authEmailLiveDeliveryAuthorized(approvedDelivery)).toBe(true);
+    expect(productionOwnerBootstrapEmailAuthorized({ ...approvedDelivery, APP_LIFECYCLE: "operational" })).toBe(false);
+  });
+
+  it("requires an active employee roster, private storage, privacy approval, and operational approval for photo writes", () => {
+    const operational = {
+      APP_ENV: "production", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
+      PRODUCTION_OWNER_ACCESS_APPROVED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+      PRODUCTION_OPERATION_ENABLED: "true", PRODUCTION_RELEASE_APPROVED: "true", PROTECTED_OWNER_EMAIL: "owner@example.invalid",
+      PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED: "true",
+      PRIVACY_POLICY_APPROVED: "true", DB: {}, MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {},
+    };
+    expect(protectedEmployeePhotoWriteAuthorized(operational)).toBe(true);
+    expect(protectedEmployeePhotoWriteAuthorized({ ...operational, PROTECTED_EMPLOYEE_ROSTER_ENABLED: "false" })).toBe(false);
+    expect(protectedEmployeePhotoWriteAuthorized({ ...operational, PRIVATE_MEDIA: undefined })).toBe(false);
+    expect(protectedEmployeePhotoWriteAuthorized({ ...operational, PRIVACY_POLICY_APPROVED: "false" })).toBe(false);
+    expect(protectedEmployeePhotoWriteAuthorized({ ...operational, PRODUCTION_RELEASE_APPROVED: "false" })).toBe(false);
   });
 });
 
@@ -114,7 +184,7 @@ describe("module activation dependencies", () => {
     const modules = runtimeModules({ APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "false" });
     expect(modules.find(({ id }) => id === "billing")).toMatchObject({
       state: "not_configurable", activation: { requested: false, authorized: false, effective: false },
-      blockers: ["service_day", "activation_control_not_configured"],
+      blockers: expect.arrayContaining(["identity", "staff_ordering", "service_day", "activation_control_not_configured"]),
     });
     expect(modules.find(({ id }) => id === "identity")?.state).toBe("disabled");
   });
@@ -122,10 +192,10 @@ describe("module activation dependencies", () => {
   it("separates implementation, qualification, request, authorization, and effective module state", () => {
     const localWebsite = runtimeModules({
       APP_ENV: "development", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "synthetic", RESOURCE_SCOPE: "local",
-      DEV_AUTH_ENABLED: "true", PUBLIC_CONTENT_ENABLED: "true",
+      DEV_AUTH_ENABLED: "true", PUBLIC_CONTENT_ENABLED: "true", DB: {}, MEDIA: {},
     }).find(({ id }) => id === "public_website");
     expect(localWebsite).toMatchObject({
-      state: "enabled", implementationAvailability: "unassessed", qualification: "unverified",
+      state: "enabled", implementationAvailability: "source_present", qualification: "unverified",
       activation: { requested: true, authorized: true, effective: true },
     });
 
@@ -134,9 +204,41 @@ describe("module activation dependencies", () => {
       DEV_AUTH_ENABLED: "false", PRODUCTION_PUBLIC_CONTENT_ENABLED: "true",
     }).find(({ id }) => id === "public_website");
     expect(requestedButBlocked).toMatchObject({
-      state: "blocked", implementationAvailability: "unassessed", qualification: "unverified",
+      state: "blocked", implementationAvailability: "source_present", qualification: "unverified",
       activation: { requested: true, authorized: false, effective: false },
     });
     expect(requestedButBlocked?.blockers).toContain("activation.operation_gate");
+  });
+
+  it("keeps staff, service-day, photo, and fulfillment readiness tied to role and storage evidence", () => {
+    const production = {
+      APP_ENV: "production", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
+      PRODUCTION_OWNER_ACCESS_APPROVED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+      PRODUCTION_OPERATION_ENABLED: "true", PRODUCTION_RELEASE_APPROVED: "true", PROTECTED_OWNER_EMAIL: "owner@example.invalid",
+      PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED: "true",
+      PROTECTED_PRIVACY_ENABLED: "true", PROTECTED_STAFF_ORDERING_ENABLED: "true", PROTECTED_SERVICE_DAYS_ENABLED: "true",
+      PRIVACY_POLICY_APPROVED: "true", DB: {}, MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {},
+    };
+    const categories = {
+      "role-capabilities": { status: "missing" as const },
+      "staff-ordering-roles": { status: "missing" as const },
+      "fulfillment-roles": { status: "missing" as const },
+    };
+    const modules = runtimeModules(production, "worker", true, [], categories);
+    const byId = new Map(modules.map((module) => [module.id, module]));
+    const employees = byId.get("employees")!;
+    expect(employees.authorizationRequirements.find(({ activationFlag }) => activationFlag === "PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED"))
+      .toMatchObject({ capability: "employees:write", roles: ["owner", "manager"], status: "blocked" });
+    expect(employees.authorizationRequirements.find(({ activationFlag }) => activationFlag === "PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED")?.blockers)
+      .toContain("configuration.role_capabilities:missing");
+    expect(byId.get("staff_ordering")?.authorizationRequirements[0]).toMatchObject({
+      capability: "dining:write", roles: ["owner", "manager", "staff"], status: "blocked",
+      blockers: ["configuration.staff_ordering_roles:missing"],
+    });
+    expect(byId.get("service_day")?.authorizationRequirements[0]).toMatchObject({
+      capability: "service-days:manage", roles: ["owner", "manager"], status: "blocked",
+    });
+    expect(byId.get("fulfillment")?.configurationReadiness).toContainEqual({ requirement: "fulfillment_roles", status: "missing" });
   });
 });
