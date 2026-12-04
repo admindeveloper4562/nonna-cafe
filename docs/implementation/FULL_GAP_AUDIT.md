@@ -166,7 +166,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | --- | --- | --- | --- | --- | --- |
 | EVT-G-01 | Missing | Public inquiry | Events page and approved event request flow. | EVT-001, WEB-005 | Unreconciled |
 | EVT-G-02 | Partial | Custom event menus | Event-specific approved pricing/items rather than only ordinary menu preorders. | EVT-001, MENU-002 | Unreconciled |
-| EVT-G-03 | Verify | Assigned coordinator | Authorized manager assignment and visibility. | EVT-001, RMS-01 | Unreconciled |
+| EVT-G-03 | Verify | Assigned coordinator | Authorized manager assignment and visibility. | EVT-001, RMS-01 | Implemented but unqualified (blue): PR #82 source commit `b0d61ab429a1354c89de85b89bfab4330d273f5c` adds revisioned owner/manager assignment, active synthetic-manager validation, name-only visibility, and audit evidence. API/UI tests passed 7/7, TypeScript, targeted ESLint, diff check, and fresh local migration replay passed. Exact remote engineering/frozen-spec qualification and independent review are pending. Synthetic/local only; integrate after PR #77 migration 0091. |
 | EVT-G-04 | Partial | Separate event-table bills | Support per-table settlement without duplicate financial recognition; event/ordinary partition alone insufficient. | EVT-001, BILL-001 | Unreconciled |
 | EVT-G-05 | Partial | Deposit cancellation | Explicit owner-review state and policy-driven resolution. | EVT-001, PAY-001 | Unreconciled |
 | EVT-G-06 | Verify | Deposit refund | Audited disposition linked to original verified deposit. | EVT-001, PAY-001 | Unreconciled |
