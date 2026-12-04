@@ -30,8 +30,12 @@ import "./kitchen-display.css";
 
 type Action = "accept" | "start" | "ready" | "reject" | "delivered";
 
-export function KitchenDisplay({ session, station = "food" }: { session: AdminSession; station?: "food" | "beverage" }) {
+export function KitchenDisplay({ session, station = "food", protectedActual = false }: {
+  session: AdminSession; station?: "food" | "beverage"; protectedActual?: boolean;
+}) {
   const queuePath = station === "food" ? "kitchen" : "beverages";
+  const staffApi = protectedActual ? "/api/v1/protected/staff" : "/api/v1/staff";
+  const adminApi = protectedActual ? "/api/v1/protected/admin" : "/api/v1/admin";
   const isBeverage = station === "beverage";
   const [items, setItems] = useState<KitchenQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,7 +61,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   const canPauseStation = session.capabilities.includes("*") || session.capabilities.includes("settings:write");
   const canReviewIssues = (session.user.role === "owner" || session.user.role === "manager") && canPauseStation;
   const canManageAvailability = session.capabilities.includes("*") || session.capabilities.includes(isBeverage ? "beverage:write" : "kitchen:write");
-  const canCorrectOrders = !isBeverage && session.user.role === "manager" && session.capabilities.includes("kitchen:write");
+  const canCorrectOrders = !protectedActual && !isBeverage && session.user.role === "manager" && session.capabilities.includes("kitchen:write");
   const [correctingOrderId, setCorrectingOrderId] = useState("");
   const previousOrderIds = useRef<Set<string> | null>(null);
   const reloadSequence = useRef(0);
@@ -70,9 +74,9 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     const sequence = ++reloadSequence.current;
     try {
       const [queueResponse, operationsResponse, issuesResponse] = await Promise.all([
-        fetch(`/api/v1/staff/${queuePath}/orders`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }),
-        fetch(`/api/v1/staff/${queuePath}/operations`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }),
-        canReviewIssues ? fetch("/api/v1/admin/kitchen/issues", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }) : Promise.resolve(null),
+        fetch(`${staffApi}/${queuePath}/orders`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }),
+        fetch(`${staffApi}/${queuePath}/operations`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }),
+        canReviewIssues ? fetch(`${adminApi}/kitchen/issues`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }) : Promise.resolve(null),
       ]);
       const [queueBody, operationsBody, issuesBody] = await Promise.all([
         queueResponse.json().catch(() => null), operationsResponse.json().catch(() => null),
@@ -108,7 +112,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
       setError("");
     } catch { if (sequence === reloadSequence.current) setError("โหลดคิวครัวไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
     finally { if (sequence === reloadSequence.current) setLoading(false); }
-  }, [canReviewIssues, isBeverage, queuePath]);
+  }, [adminApi, canReviewIssues, isBeverage, queuePath, staffApi]);
 
   useEffect(() => {
     let active = true;
@@ -131,11 +135,11 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
 
   useEffect(() => {
     let active = true;
-    void loadPreparationStationSettings().then((configuredStations) => {
+    void loadPreparationStationSettings(protectedActual).then((configuredStations) => {
       if (active && configuredStations) setStationSettings(configuredStations);
     });
     return () => { active = false; };
-  }, [queuePath]);
+  }, [protectedActual, queuePath]);
 
   useEffect(() => () => {
     soundEnabledRef.current = false;
@@ -191,7 +195,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     if (action === "reject" && !reason.trim()) { setError("ระบุเหตุผลก่อนปฏิเสธรายการ"); return; }
     setBusyId(item.id); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/v1/staff/${queuePath}/items/${encodeURIComponent(item.id)}/transition`, {
+      const response = await fetch(`${staffApi}/${queuePath}/items/${encodeURIComponent(item.id)}/transition`, {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken },
         body: JSON.stringify({ expectedRevision: item.revision, action, ...(action === "reject" ? { reason: reason.trim() } : {}) }),
@@ -208,7 +212,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
     if (!operations) return;
     setStationBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/v1/staff/${queuePath}/pause`, {
+      const response = await fetch(`${staffApi}/${queuePath}/pause`, {
         method: "PATCH", credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken },
         body: JSON.stringify({ expectedRevision: operations.revision, paused }),
@@ -225,7 +229,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   async function setItemSoldOut(item: KitchenStationOperations["items"][number], soldOut: boolean) {
     setAvailabilityBusyId(item.id); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/v1/staff/${queuePath}/items/${encodeURIComponent(item.id)}/availability`, {
+      const response = await fetch(`${staffApi}/${queuePath}/items/${encodeURIComponent(item.id)}/availability`, {
         method: "PATCH", credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken },
         body: JSON.stringify({ expectedRevision: item.revision, soldOut }),
@@ -242,7 +246,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   async function reportIssue(item: KitchenQueueItem) {
     setBusyId(item.id); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/v1/staff/kitchen/items/${encodeURIComponent(item.id)}/issues`, {
+      const response = await fetch(`${staffApi}/${queuePath}/items/${encodeURIComponent(item.id)}/issues`, {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken, "Idempotency-Key": crypto.randomUUID() },
         body: JSON.stringify({ expectedRevision: item.revision, issueCode }),
@@ -260,7 +264,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   async function acknowledgeIssue(issue: KitchenIssueRecord) {
     setIssueBusyId(issue.id); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/v1/admin/kitchen/issues/${encodeURIComponent(issue.id)}/acknowledge`, {
+      const response = await fetch(`${adminApi}/kitchen/issues/${encodeURIComponent(issue.id)}/acknowledge`, {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken, "Idempotency-Key": crypto.randomUUID() },
         body: "{}",
@@ -275,14 +279,16 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
   }
 
   return <section className="staff-kitchen" aria-labelledby="preparation-title">
-    <div className="staff-heading"><div><p className="staff-eyebrow">PREPARATION · LOCAL SYNTHETIC</p><h1 id="preparation-title">{stationLabel}</h1></div><div className="staff-kitchen__controls">
+    <div className="staff-heading"><div><p className="staff-eyebrow">{protectedActual ? "PREPARATION · PROTECTED STAGING" : "PREPARATION · LOCAL SYNTHETIC"}</p><h1 id="preparation-title">{stationLabel}</h1></div><div className="staff-kitchen__controls">
       {!isBeverage && <button className="staff-button staff-button--quiet" type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()}>{soundEnabled ? "ปิดเสียงแจ้งเตือน" : "เปิดเสียงแจ้งเตือน"}</button>}
       <button className="staff-button staff-button--quiet" type="button" disabled={notificationPermission !== "default"} aria-pressed={notificationPermission === "granted"} onClick={() => void enableOffScreenNotifications()}>
         {notificationPermission === "granted" ? "เปิดการแจ้งเตือนนอกจอแล้ว" : notificationPermission === "denied" ? "อนุญาตแจ้งเตือนในการตั้งค่าเบราว์เซอร์" : notificationPermission === "unsupported" ? "เบราว์เซอร์ไม่รองรับการแจ้งเตือน" : "เปิดการแจ้งเตือนเมื่อลดหน้าต่าง"}
       </button>
       <button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button>
     </div></div>
-    <p className="staff-kitchen__note">ข้อมูลสังเคราะห์สำหรับทดสอบ · ระบบไม่แสดงการเตรียมอาหารหรือส่งออเดอร์ให้ร้านจริง</p>
+    <p className="staff-kitchen__note">{protectedActual
+      ? "ข้อมูลจริงในสภาพแวดล้อม staging · ยังไม่เปิดใช้กับการปฏิบัติงานของร้านจริง"
+      : "ข้อมูลสังเคราะห์สำหรับทดสอบ · ระบบไม่แสดงการเตรียมอาหารหรือส่งออเดอร์ให้ร้านจริง"}</p>
     {notificationNotice && <p className="staff-kitchen__sound-status" role="status">{notificationNotice}</p>}
     <p className="staff-kitchen__sound-status">การแจ้งเตือนนอกจอเป็นแบบ best-effort; เปิดหน้านี้ค้างไว้ และระบบปฏิบัติการอาจพักแท็บเบื้องหลัง</p>
     {!isBeverage && soundNotice && <p className="staff-kitchen__sound-status" role="status">{soundNotice}</p>}
@@ -324,7 +330,7 @@ export function KitchenDisplay({ session, station = "food" }: { session: AdminSe
         <p className="staff-kitchen__time">รับรายการ {new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}{item.preparationStartedAt ? ` · เริ่ม ${new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.preparationStartedAt))}` : ""}</p>
         {item.preparationStartedAt && <p className="staff-kitchen__elapsed"><span>เวลาเตรียมที่ผ่านไป</span><strong aria-label={`เวลาเตรียม ${formatPreparationElapsed(elapsedPreparationSeconds(item.preparationStartedAt, clockNow))}`}>{formatPreparationElapsed(elapsedPreparationSeconds(item.preparationStartedAt, clockNow))}</strong></p>}
         {item.delayReportedAt && <p className="staff-kitchen__delay-reported"><strong>รายงานล่าช้า · รอผู้จัดการรับทราบ</strong><span>{new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }).format(new Date(item.delayReportedAt))}</span></p>}
-        {!isBeverage && (item.status === "accepted" || item.status === "preparing") && (reportingId === item.id
+        {(!isBeverage || protectedActual) && (item.status === "accepted" || item.status === "preparing") && (reportingId === item.id
           ? <div className="staff-kitchen__issue-form">
             <label htmlFor={`issue-code-${item.id}`}>ประเภทปัญหา<select id={`issue-code-${item.id}`} value={issueCode} onChange={(event) => setIssueCode(KitchenIssueCodeSchema.parse(event.target.value))}>
               <option value="delay">เตรียมล่าช้า</option><option value="equipment">อุปกรณ์</option><option value="ingredient">วัตถุดิบ</option><option value="quality">คุณภาพ</option><option value="other">อื่น ๆ</option>
@@ -367,9 +373,11 @@ function playNewOrderCue(context: AudioContext | null) {
   oscillator.stop(start + 0.32);
 }
 
-async function loadPreparationStationSettings() {
+async function loadPreparationStationSettings(protectedActual: boolean) {
   try {
-    const response = await fetch("/api/v1/staff/preparation-stations", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+    const response = await fetch(`${protectedActual ? "/api/v1/protected/staff" : "/api/v1/staff"}/preparation-stations`, {
+      credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" },
+    });
     if (!response.ok) return null;
     return PreparationStationsSettingsSchema.parse(await response.json());
   } catch { return null; }
