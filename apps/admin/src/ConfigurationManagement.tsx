@@ -84,6 +84,15 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
     }
   }
 
+  async function refreshReadiness() {
+    setError("");
+    try {
+      setReadiness(await getConfigurationReadiness());
+    } catch {
+      setError("อัปเดตความพร้อมไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง");
+    }
+  }
+
   useEffect(() => {
     let active = true;
     void Promise.all([getPreparationStations(), getConfigurationReadiness()]).then(([stationData, readinessData]) => {
@@ -141,7 +150,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !readiness || !stations ? <p className="admin-inline-loading" role="status">กำลังโหลดสถานะการตั้งค่า…</p> : <>
-      {owner && <OwnerSetupResume readiness={readiness} onNavigate={onNavigate} onRefresh={() => { void reload(); }} />}
+      {owner && <OwnerSetupResume readiness={readiness} onNavigate={onNavigate} onRefresh={() => { void refreshReadiness(); }} />}
       <section className="admin-configuration-panel" aria-labelledby="configuration-readiness-heading">
         <div className="admin-configuration-panel__heading">
           <div><p className="admin-kicker">ข้อกำหนด v0.2.0</p><h2 id="configuration-readiness-heading">สถานะการตั้งค่า 15 หมวด</h2></div>

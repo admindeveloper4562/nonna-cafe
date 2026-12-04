@@ -204,11 +204,11 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await expect(page.locator(".admin-success")).toContainText("บันทึก revision");
   const uiRevision = completeProfileRevision + 1;
   await page.getByRole("button", { name: "ยืนยันข้อมูลร้านและเวลาเปิดบริการ" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว");
   await page.locator(".admin-business-settings").getByRole("button", { name: "ตรวจทาน revision" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("ตรวจทาน revision แล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("ตรวจทาน revision แล้ว");
   await page.locator(".admin-business-settings").getByRole("button", { name: "เผยแพร่ในเครื่อง" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
   await page.goto("/en/visit");
   await expect(page.getByRole("heading", { level: 1, name: "Visit us" })).toBeVisible();
   await expect(page.locator("#main-content").getByText("Synthetic local settings, not restaurant-approved information.")).toBeVisible();
@@ -424,6 +424,9 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   await expect(page.locator('.admin-owner-setup__steps [data-category="infrastructure-integrations"] a[href="https://resend.com/domains"]')).toBeVisible();
   await expect(page.locator('.admin-owner-setup__steps [data-category="infrastructure-integrations"] a[href="https://developers.line.biz/console/"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "อัปเดตความคืบหน้าจากข้อมูลที่บันทึก" })).toBeVisible();
+  await page.getByLabel("ชื่อสถานีครัว ภาษาไทย").fill("Synthetic unsaved station name");
+  await page.getByRole("button", { name: "อัปเดตความคืบหน้าจากข้อมูลที่บันทึก" }).click();
+  await expect(page.getByLabel("ชื่อสถานีครัว ภาษาไทย")).toHaveValue("Synthetic unsaved station name");
   await page.getByLabel("ชื่อภาษาไทย").fill("Synthetic payment setup");
   await page.getByLabel("คำแนะนำเรื่องที่จอดรถ ภาษาไทย").fill("Synthetic parking instructions");
   await page.getByLabel("Parking instructions in English").fill("Synthetic parking instructions in English");
@@ -490,11 +493,11 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   expect(JSON.stringify(persisted.publicSettings)).not.toContain("0812345678");
 
   await page.locator(".admin-business-settings").getByRole("button", { name: "ยืนยันข้อมูลร้านและเวลาเปิดบริการ" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว");
   await page.locator(".admin-business-settings").getByRole("button", { name: "ตรวจทาน revision" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("ตรวจทาน revision แล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("ตรวจทาน revision แล้ว");
   await page.locator(".admin-business-settings").getByRole("button", { name: "เผยแพร่ในเครื่อง" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
   let publishedSettings = await page.evaluate(async () => await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as {
     dateOverrides?: Array<{ date: string; status: string; opensAt: string | null; closesAt: string | null }>;
     parkingInstructions?: string;
@@ -511,11 +514,11 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   await page.getByRole("button", { name: "บันทึกผลตรวจปลายทางแยกจากข้อมูลร้าน" }).click();
   await expect(page.locator(".admin-success")).toContainText("บันทึกผลตรวจปลายทาง");
   await page.locator(".admin-business-settings").getByRole("button", { name: "ยืนยันข้อมูลร้านและเวลาเปิดบริการ" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("ตรวจทานข้อมูลร้านและเวลาเปิดบริการแล้ว");
   await page.locator(".admin-business-settings").getByRole("button", { name: "ตรวจทาน revision" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("ตรวจทาน revision แล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("ตรวจทาน revision แล้ว");
   await page.locator(".admin-business-settings").getByRole("button", { name: "เผยแพร่ในเครื่อง" }).click();
-  await expect(page.locator(".admin-business-settings [role='status']")).toContainText("เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
+  await expect(page.locator(".admin-business-settings .admin-success")).toContainText("เผยแพร่ projection สังเคราะห์ในเครื่องแล้ว");
   publishedSettings = await page.evaluate(async () => await (await fetch("/api/v1/public/restaurant-settings?locale=th")).json() as {
     dateOverrides?: Array<{ date: string; status: string; opensAt: string | null; closesAt: string | null }>;
     parkingInstructions?: string;
