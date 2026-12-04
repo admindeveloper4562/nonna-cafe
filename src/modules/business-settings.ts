@@ -7,12 +7,14 @@ import {
   AdminSettingsPatchInputSchema,
   QrOrderingSuspensionInputSchema,
   QrOrderingSuspensionSchema,
+  QrOrderingSuspensionValueSchema,
   PrivateEventDepositPolicySchema,
   AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
   PaymentPolicySchema,
   PaymentDestinationVerificationInputSchema,
   PaymentDestinationVerificationResultSchema,
+  ProtectedQrOrderingSuspensionSchema,
   PreparationStationsDraftInputSchema,
   PreparationStationsVerificationResultSchema,
   PreparationStationsSettingsSchema,
@@ -196,6 +198,75 @@ businessSettingsApi.patch("/admin/qr-ordering-suspension", async (context) => {
     }
   } catch { return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409); }
   return context.json(QrOrderingSuspensionSchema.parse({ suspended: parsed.data.suspended, revision }));
+});
+
+businessSettingsApi.get("/admin/protected/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:read");
+  if (actor instanceof Response) return actor;
+  const state = await readProtectedQrOrderingSuspension(context.env.DB!);
+  if (!state) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  return context.json(ProtectedQrOrderingSuspensionSchema.parse(state));
+});
+
+businessSettingsApi.patch("/admin/protected/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:write", true);
+  if (actor instanceof Response) return actor;
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the QR ordering safety update.", body.kind === "large" ? 413 : 400);
+  const parsed = QrOrderingSuspensionInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the QR ordering safety update.", 422);
+
+  const db = context.env.DB!;
+  const current = await readProtectedQrOrderingSuspension(db);
+  if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  if (parsed.data.expectedRevision !== current.revision) return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+  if (!current.configured && actor.user.role !== "owner") {
+    return apiFailure(context, "FORBIDDEN", "Only the owner can initialize QR ordering safety.", 403);
+  }
+  if (current.configured && actor.user.role !== "owner" && !parsed.data.suspended) {
+    return apiFailure(context, "FORBIDDEN", "Only the owner can resume QR ordering.", 403);
+  }
+
+  const globalRevision = await db.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'")
+    .first<{ revision: number | null }>();
+  const previousGlobalRevision = globalRevision?.revision ?? 0;
+  const revision = previousGlobalRevision + 1;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const action = !current.configured ? "settings.qr_ordering.initialized"
+    : parsed.data.suspended ? "settings.qr_ordering.suspended" : "settings.qr_ordering.resumed";
+  try {
+    const results = await db.batch<{ id: string; revision: number }>([
+      db.prepare(`INSERT INTO settings_revisions
+        (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+        SELECT ?, 'qr_ordering_emergency', ?, ?, 'published', ?, ?, ?
+        WHERE COALESCE((SELECT MAX(actual.revision) FROM settings_revisions actual
+          JOIN users author ON author.id = actual.author_id AND author.is_synthetic = 0
+          WHERE actual.setting_key = 'qr_ordering_emergency' AND actual.state = 'published'), 0) = ?
+          AND COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'), 0) = ?
+        RETURNING id, revision`)
+        .bind(id, revision, JSON.stringify({ suspended: parsed.data.suspended }), actor.user.id, now, now,
+          current.revision, previousGlobalRevision),
+      db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'setting', 'qr_ordering_emergency', ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM settings_revisions setting JOIN users author
+          ON author.id = setting.author_id AND author.is_synthetic = 0
+          WHERE setting.id = ? AND setting.setting_key = 'qr_ordering_emergency'
+            AND setting.revision = ? AND setting.state = 'published')
+        RETURNING id`)
+        .bind(crypto.randomUUID(), actor.user.id, action, context.get("requestId"), now,
+          JSON.stringify({ suspended: parsed.data.suspended, revision, initialized: !current.configured }), id, revision),
+    ]);
+    if (results[0]?.results?.[0]?.id !== id || results[1]?.results?.[0]?.id === undefined) {
+      return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409);
+  }
+  return context.json(ProtectedQrOrderingSuspensionSchema.parse({ configured: true, suspended: parsed.data.suspended, revision }));
 });
 
 businessSettingsApi.patch("/admin/settings", async (context) => {
@@ -1102,6 +1173,18 @@ export function maskedProviderStatus(env: unknown, deliveryFlags: readonly strin
 }
 
 type RestaurantProfileAccess = { actor: Actor; synthetic: boolean };
+
+async function readProtectedQrOrderingSuspension(db: D1Database) {
+  const row = await db.prepare(`SELECT revision.revision, revision.value_json AS valueJson FROM settings_revisions revision
+    JOIN users author ON author.id = revision.author_id AND author.is_synthetic = 0
+    WHERE revision.setting_key = 'qr_ordering_emergency' AND revision.state = 'published'
+    ORDER BY revision.revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>();
+  if (!row) return ProtectedQrOrderingSuspensionSchema.parse({ configured: false, suspended: null, revision: 0 });
+  try {
+    const value = QrOrderingSuspensionValueSchema.parse(JSON.parse(row.valueJson));
+    return ProtectedQrOrderingSuspensionSchema.parse({ configured: true, suspended: value.suspended, revision: row.revision });
+  } catch { return null; }
+}
 
 async function restaurantProfileActor(context: RequestContext, capability: "settings:read" | "settings:write", mutation = false): Promise<RestaurantProfileAccess | Response> {
   if (isLocalDevelopment(context)) {

@@ -54,6 +54,7 @@ export const StaffDiningSessionsSchema = z.object({ sessions: z.array(z.object({
   id: z.string().min(1), partySize: z.number().int().positive(), openedAt: z.string().min(1), revision: z.number().int().positive(),
   tables: z.array(z.object({ displayId: z.string().min(1), zoneName: z.string().min(1) })).min(1).max(10),
 })).max(500) });
+export const ProtectedStaffDiningSessionsSchema = StaffDiningSessionsSchema.extend({ synthetic: z.literal(false) });
 export const DiningSessionCreateResultSchema = z.object({
   id: z.string().min(1), partySize: z.number().int().positive(), openedAt: z.string().min(1),
   revision: z.number().int().positive(), tableCount: z.number().int().positive().max(10),

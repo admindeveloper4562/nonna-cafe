@@ -1,10 +1,12 @@
 import {
   AdminZoneLayoutSchema, DiningTableSchema, DiningZoneSchema, TableCompatibilitySchema,
   ProtectedAdminZoneLayoutSchema,
-  ProtectedActualStaffTableOperationsSchema,
-  StaffTableOperationsSchema, StaffDiningSessionsSchema, DiningSessionCreateResultSchema, DiningSessionMoveResultSchema, DiningSessionCloseResultSchema,
+  ProtectedActualStaffTableOperationsSchema, ProtectedStaffDiningSessionsSchema,
+  StaffTableOperationsSchema, StaffDiningSessionsSchema,
+  DiningSessionCreateResultSchema, DiningSessionMoveResultSchema, DiningSessionCloseResultSchema,
   WaitlistEntrySchema, WaitlistListSchema, WaitlistMutationResultSchema, WaitlistSeatResultSchema,
-  GuestOrderInputSchema, GuestOrderReceiptSchema, type GuestOrderInput, type GuestOrderReceipt, type AdminZoneLayout,
+  GuestOrderInputSchema, GuestOrderReceiptSchema, ProtectedStaffOrderReceiptSchema,
+  type GuestOrderInput, type GuestOrderReceipt, type AdminZoneLayout,
 } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
@@ -52,6 +54,17 @@ export function updateProtectedActualTableStatus(id: string, body: unknown, csrf
     { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }
 export function getStaffDiningSessions() { return request("/api/v1/staff/dining-sessions", StaffDiningSessionsSchema); }
+export async function getProtectedStaffDiningSessions() {
+  const response = await fetch("/api/v1/protected/staff/dining-sessions", {
+    credentials: "same-origin", headers: { Accept: "application/json" },
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = ApiErrorSchema.safeParse(body);
+    throw new Error(error.success ? error.data.message : "Actual dining sessions are unavailable.");
+  }
+  return ProtectedStaffDiningSessionsSchema.parse(body);
+}
 export function getStaffWaitlist() { return request("/api/v1/staff/waitlist", WaitlistListSchema); }
 export function addStaffWaitlist(body: unknown, csrf: string) {
   return request("/api/v1/staff/waitlist", WaitlistEntrySchema, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
@@ -84,6 +97,22 @@ export async function submitStaffDiningOrder(sessionId: string, input: GuestOrde
     throw new Error(error.success ? error.data.message : "The staff order could not be submitted.");
   }
   return GuestOrderReceiptSchema.parse(result);
+}
+
+export async function submitProtectedStaffDiningOrder(sessionId: string, input: GuestOrderInput, csrf: string, idempotencyKey: string) {
+  const body = GuestOrderInputSchema.parse(input);
+  const response = await fetch(`/api/v1/protected/staff/dining-sessions/${encodeURIComponent(sessionId)}/orders`, {
+    method: "POST", credentials: "same-origin", headers: { Accept: "application/json", ...headers(csrf), "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
+  });
+  const result: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = ApiErrorSchema.safeParse(result);
+    throw Object.assign(new Error(error.success ? error.data.message : "The protected actual staff order could not be submitted."), {
+      status: response.status,
+    });
+  }
+  return ProtectedStaffOrderReceiptSchema.parse(result);
 }
 
 function headers(csrf: string) { return { "Content-Type": "application/json", "X-CSRF-Token": csrf }; }

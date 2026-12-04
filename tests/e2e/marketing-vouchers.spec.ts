@@ -42,9 +42,29 @@ test("synthetic offers issue private codes and enforce staff redemption, replay,
   expect(replay.body).toEqual(redeemed.body);
   expect((await api(page, "/api/v1/staff/vouchers/redeem", { method: "POST", csrf: staffCsrf, body: { code: first.code, idempotencyKey: crypto.randomUUID() } })).status).toBe(409);
 
+  let releaseFirstSessionRead!: () => void;
+  const firstSessionReadGate = new Promise<void>((resolve) => { releaseFirstSessionRead = resolve; });
+  let finishFirstSessionRead!: () => void;
+  const firstSessionReadFinished = new Promise<void>((resolve) => { finishFirstSessionRead = resolve; });
+  let sessionReadCount = 0;
+  await page.route("**/api/v1/auth/session", async (route) => {
+    const readNumber = ++sessionReadCount;
+    const response = await route.fetch();
+    if (readNumber === 1) {
+      await firstSessionReadGate;
+      await route.fulfill({ response });
+      finishFirstSessionRead();
+      return;
+    }
+    await route.fulfill({ response });
+  });
   await page.goto("/staff/");
   await page.setViewportSize({ width: 820, height: 1180 });
+  await expect.poll(() => sessionReadCount).toBeGreaterThanOrEqual(2);
   await page.getByRole("button", { name: "ตรวจสอบวอเชอร์" }).click();
+  await expect(page.getByRole("heading", { name: "ตรวจสอบรหัสแลกใช้" })).toBeVisible();
+  releaseFirstSessionRead();
+  await firstSessionReadFinished;
   await expect(page.getByRole("heading", { name: "ตรวจสอบรหัสแลกใช้" })).toBeVisible();
   await page.getByLabel("รหัสจากลูกค้า").fill(second.code);
   const verifyButton = page.getByRole("button", { name: "ตรวจสอบสิทธิ์" });
