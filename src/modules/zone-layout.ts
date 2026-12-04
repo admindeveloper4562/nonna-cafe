@@ -83,45 +83,49 @@ zoneLayoutApi.get("/protected/staff/dining-sessions", async (context) => {
   }
 
   try {
-    const sessions = await db.prepare(`SELECT session.id, session.party_size AS partySize,
-        session.opened_at AS openedAt, session.revision
-      FROM dining_sessions session
-      WHERE session.status = 'active' AND session.is_synthetic = 0
-        AND EXISTS (SELECT 1 FROM actual_service_days day WHERE day.status = 'open')
-        AND EXISTS (SELECT 1 FROM table_allocations allocation
-          JOIN dining_tables table_row ON table_row.id = allocation.table_id AND table_row.is_synthetic = 0
-          JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
-          WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-            AND allocation.operation_id = session.last_operation_id AND allocation.is_synthetic = 0
-            AND table_row.operational_status = 'occupied')
-        AND NOT EXISTS (SELECT 1 FROM table_allocations allocation
-          JOIN dining_tables table_row ON table_row.id = allocation.table_id
-          JOIN zones zone ON zone.id = table_row.zone_id
-          WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
-            AND allocation.operation_id = session.last_operation_id
-            AND (allocation.is_synthetic <> 0 OR table_row.is_synthetic <> 0 OR zone.is_synthetic <> 0
-              OR table_row.operational_status <> 'occupied'))
-      ORDER BY session.opened_at DESC LIMIT 500`).all<SessionRow>();
-    if (!sessions.results.length) {
-      return context.json(ProtectedStaffDiningSessionsSchema.parse({ synthetic: false, sessions: [] }));
-    }
-    const allocations = await db.prepare(`SELECT allocation.session_id AS sessionId,
-        table_row.display_id AS displayId, zone.name_th AS zoneName
-      FROM table_allocations allocation
-      JOIN dining_sessions session ON session.id = allocation.session_id AND session.is_synthetic = 0 AND session.status = 'active'
+    const rows = await db.prepare(`WITH eligible_sessions AS (
+        SELECT session.id, session.party_size AS partySize, session.opened_at AS openedAt,
+          session.revision, session.last_operation_id AS lastOperationId
+        FROM dining_sessions session
+        WHERE session.status = 'active' AND session.is_synthetic = 0
+          AND EXISTS (SELECT 1 FROM actual_service_days day WHERE day.status = 'open')
+          AND EXISTS (SELECT 1 FROM table_allocations allocation
+            JOIN dining_tables table_row ON table_row.id = allocation.table_id AND table_row.is_synthetic = 0
+            JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+            WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
+              AND allocation.operation_id = session.last_operation_id AND allocation.is_synthetic = 0
+              AND table_row.operational_status = 'occupied')
+          AND NOT EXISTS (SELECT 1 FROM table_allocations allocation
+            JOIN dining_tables table_row ON table_row.id = allocation.table_id
+            JOIN zones zone ON zone.id = table_row.zone_id
+            WHERE allocation.session_id = session.id AND allocation.released_at IS NULL
+              AND allocation.operation_id = session.last_operation_id
+              AND (allocation.is_synthetic <> 0 OR table_row.is_synthetic <> 0 OR zone.is_synthetic <> 0
+                OR table_row.operational_status <> 'occupied'))
+        ORDER BY session.opened_at DESC LIMIT 500
+      )
+      SELECT eligible.id, eligible.partySize, eligible.openedAt, eligible.revision,
+        eligible.id AS sessionId, table_row.display_id AS displayId, zone.name_th AS zoneName
+      FROM eligible_sessions eligible
+      JOIN table_allocations allocation ON allocation.session_id = eligible.id
+        AND allocation.released_at IS NULL AND allocation.operation_id = eligible.lastOperationId
+        AND allocation.is_synthetic = 0
       JOIN dining_tables table_row ON table_row.id = allocation.table_id AND table_row.is_synthetic = 0
+        AND table_row.operational_status = 'occupied'
       JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
-      WHERE allocation.released_at IS NULL AND allocation.operation_id = session.last_operation_id
-        AND allocation.is_synthetic = 0 AND table_row.operational_status = 'occupied'
-      ORDER BY zone.prefix, table_row.table_number LIMIT 5000`).all<SessionTableRow>();
-    const bySession = new Map<string, SessionTableRow[]>();
-    for (const table of allocations.results) bySession.set(table.sessionId, [...(bySession.get(table.sessionId) ?? []), table]);
+      ORDER BY eligible.openedAt DESC, zone.prefix, table_row.table_number`).all<SessionRow & SessionTableRow>();
+    const sessions = new Map<string, SessionRow & { tables: Array<{ displayId: string; zoneName: string }> }>();
+    for (const row of rows.results) {
+      let session = sessions.get(row.id);
+      if (!session) {
+        session = { id: row.id, partySize: row.partySize, openedAt: row.openedAt, revision: row.revision, tables: [] };
+        sessions.set(row.id, session);
+      }
+      session.tables.push({ displayId: row.displayId, zoneName: row.zoneName });
+    }
     return context.json(ProtectedStaffDiningSessionsSchema.parse({
       synthetic: false,
-      sessions: sessions.results.map((session) => ({
-        ...session,
-        tables: (bySession.get(session.id) ?? []).map(({ displayId, zoneName }) => ({ displayId, zoneName })),
-      })),
+      sessions: [...sessions.values()],
     }));
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Actual dining sessions are unavailable.", 503);

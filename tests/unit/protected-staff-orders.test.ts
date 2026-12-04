@@ -10,8 +10,16 @@ const databases: DatabaseSync[] = [];
 const migrationsPath = join(process.cwd(), "migrations");
 
 class SQLiteD1Statement {
-  constructor(private readonly db: DatabaseSync, private readonly sql: string, private readonly values: SQLInputValue[] = []) {}
-  bind(...values: SQLInputValue[]) { return new SQLiteD1Statement(this.db, this.sql, values); }
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly sql: string,
+    private readonly values: SQLInputValue[] = [],
+    private readonly parameterLimit = Number.POSITIVE_INFINITY,
+  ) {}
+  bind(...values: SQLInputValue[]) {
+    if (values.length > this.parameterLimit) throw new Error("D1 query parameter limit exceeded");
+    return new SQLiteD1Statement(this.db, this.sql, values, this.parameterLimit);
+  }
   async first<T>() { return (this.db.prepare(this.sql).get(...this.values) as T | undefined) ?? null; }
   async all<T>() { return { results: this.db.prepare(this.sql).all(...this.values) as T[], success: true }; }
   async run() {
@@ -26,6 +34,7 @@ async function createFixture(options: {
   feature?: boolean;
   serviceDaysFeature?: boolean;
   occupied?: boolean;
+  d1ParameterLimit?: number;
 } = {}) {
   const db = new DatabaseSync(":memory:");
   databases.push(db);
@@ -143,7 +152,7 @@ async function createFixture(options: {
     .run();
 
   const DB = {
-    prepare(sql: string) { return new SQLiteD1Statement(db, sql); },
+    prepare(sql: string) { return new SQLiteD1Statement(db, sql, [], options.d1ParameterLimit); },
     async batch(statements: SQLiteD1Statement[]) {
       const result: Array<{ success: true; meta: { changes: number; last_row_id: number } }> = [];
       db.exec("BEGIN");
@@ -218,6 +227,38 @@ it("returns only open, occupied actual sessions and identifies the response as a
   const unoccupied = await sessionsRequest(unoccupiedFixture);
   expect(unoccupied.status).toBe(200);
   expect(await unoccupied.json()).toEqual({ synthetic: false, sessions: [] });
+});
+
+it("lists more than 100 actual sessions without exceeding D1's bind limit", async () => {
+  const fixture = await createFixture({ d1ParameterLimit: 100 });
+  const now = new Date().toISOString();
+  for (let number = 2; number <= 121; number++) {
+    const suffix = String(number).padStart(3, "0");
+    const tableId = `actual-table-${suffix}`;
+    const sessionId = `actual-session-${suffix}`;
+    const operationId = `actual-operation-${suffix}`;
+    fixture.db.prepare(`INSERT INTO dining_tables
+      (id, zone_id, table_number, display_id, capacity, layout_x, layout_y, qr_locator, operational_status,
+       revision, is_synthetic, created_at, updated_at)
+      VALUES (?, 'actual-zone', ?, ?, 4, 50, 50, ?, 'available', 1, 0, ?, ?)`)
+      .run(tableId, number, `ACT-${suffix}`, number.toString(16).padStart(48, "0"), now, now);
+    fixture.db.prepare(`INSERT INTO dining_sessions (id, status, party_size, revision, is_synthetic, opened_by, opened_at, last_operation_id)
+      VALUES (?, 'active', 2, 1, 0, ?, ?, ?)`)
+      .run(sessionId, fixture.userId, now, operationId);
+    fixture.db.prepare(`INSERT INTO table_allocations
+      (id, session_id, table_id, table_revision, allocated_by, allocated_at, is_synthetic, operation_id)
+      VALUES (?, ?, ?, 1, ?, ?, 0, ?)`)
+      .run(`actual-allocation-${suffix}`, sessionId, tableId, fixture.userId, now, operationId);
+    fixture.db.prepare("UPDATE dining_tables SET operational_status = 'occupied', revision = 2 WHERE id = ?")
+      .run(tableId);
+  }
+
+  const response = await sessionsRequest(fixture);
+  expect(response.status).toBe(200);
+  const body = await response.json() as { synthetic: boolean; sessions: Array<{ id: string; tables: unknown[] }> };
+  expect(body.synthetic).toBe(false);
+  expect(body.sessions).toHaveLength(121);
+  expect(body.sessions.every((session) => session.tables.length === 1)).toBe(true);
 });
 
 it("requires a qualified protected operator and same-origin CSRF token", async () => {
