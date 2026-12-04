@@ -69,6 +69,27 @@ describe("protected staff order entry", () => {
     expect(clients.submitProtectedStaffDiningOrder).not.toHaveBeenCalled();
   });
 
+  it("keeps an oversized Thai-note basket editable before submitting", async () => {
+    const menuItems = Array.from({ length: 20 }, (_, index) => ({
+      ...menuItem, id: `actual-item-${index}`, slug: `actual-meal-${index}`, name: `เมนู ${index}`,
+    }));
+    clients.fetchAllPublicMenu.mockResolvedValue({ syntheticContent: false, items: menuItems });
+    render(<ProtectedStaffOrderManagement session={receptionist} />);
+
+    const menu = await screen.findByRole("combobox", { name: "เมนูที่เผยแพร่" });
+    const note = "ก".repeat(300);
+    for (const [index, item] of menuItems.entries()) {
+      if (index > 0) fireEvent.change(menu, { target: { value: item.id } });
+      fireEvent.click(screen.getByRole("button", { name: "เพิ่มรายการ" }));
+      fireEvent.change(screen.getAllByLabelText("หมายเหตุการทำอาหาร")[index], { target: { value: note } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "ส่งคำสั่งไปยังครัวและเครื่องดื่ม" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("ย่อหมายเหตุ");
+    expect(clients.submitProtectedStaffDiningOrder).not.toHaveBeenCalled();
+    expect(screen.getAllByLabelText("หมายเหตุการทำอาหาร").every((input) => !(input as HTMLInputElement).disabled)).toBe(true);
+  });
+
   it("does not fall back to local synthetic sessions when protected actual access fails", async () => {
     clients.getProtectedStaffDiningSessions.mockRejectedValue(new Error("Protected operation is disabled."));
     render(<ProtectedStaffOrderManagement session={receptionist} />);
@@ -87,6 +108,15 @@ describe("protected staff order entry", () => {
     expect((screen.getByRole("spinbutton", { name: "จำนวน" }) as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByRole("button", { name: "เพิ่มรายการ" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("button", { name: "ส่งคำสั่งไปยังครัวและเครื่องดื่ม" }) as HTMLButtonElement).disabled).toBe(false);
+
+    cleanup();
+    clients.submitProtectedStaffDiningOrder.mockClear();
+    clients.submitProtectedStaffDiningOrder.mockRejectedValueOnce(Object.assign(new Error("คำสั่งใหญ่เกินไป"), { status: 413 }));
+    render(<ProtectedStaffOrderManagement session={receptionist} />);
+    fireEvent.click(await screen.findByRole("button", { name: "เพิ่มรายการ" }));
+    fireEvent.click(screen.getByRole("button", { name: "ส่งคำสั่งไปยังครัวและเครื่องดื่ม" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("ใหญ่เกินไป");
+    expect((screen.getByRole("spinbutton", { name: "จำนวน" }) as HTMLInputElement).disabled).toBe(false);
 
     cleanup();
     clients.submitProtectedStaffDiningOrder.mockClear();

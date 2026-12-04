@@ -260,7 +260,7 @@ export {
 } from "./public";
 export type { ApiLocale, ContentBlock, MenuOptionChoice, PublicMenuOptionChoice, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
 export {
-  GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema, ProtectedStaffOrderReceiptSchema,
+  GUEST_ORDER_BODY_MAX_BYTES, GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema, ProtectedStaffOrderReceiptSchema,
   GuestOrderEditInputSchema, GuestOrderCancelInputSchema, ManagerOrderCorrectionInputSchema,
   ManagerOrderCorrectionContextSchema,
   OrderChangeResultSchema,

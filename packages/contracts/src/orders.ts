@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { ApiLocaleSchema, PublicMenuOptionChoiceSchema } from "./public";
 
+export const GUEST_ORDER_BODY_MAX_BYTES = 16_384;
+
 const GuestOrderItemInputSchema = z.object({
   itemId: z.string().min(1).max(80),
   quantity: z.number().int().min(1).max(20),

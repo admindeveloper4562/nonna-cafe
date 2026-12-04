@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { AdminSession, DiningTable, GuestOrderInput, PublicMenuItem } from "../../../packages/contracts/src";
+import { GUEST_ORDER_BODY_MAX_BYTES, GuestOrderInputSchema, type AdminSession, type DiningTable, type GuestOrderInput, type PublicMenuItem } from "../../../packages/contracts/src";
 import {
   createDiningTable, createTableCompatibility, createZone, editDiningTable,
   editTableCompatibility, editZone, getZoneLayoutForCurrentSession, getZoneLayoutInScope,
@@ -220,16 +220,22 @@ export function ProtectedStaffOrderManagement({ session }: { session: AdminSessi
     event.preventDefault();
     setError(""); setNotice("");
     if (!selectedSessionId || lines.length === 0) { setError("เลือกโต๊ะและเพิ่มรายการอาหารก่อนส่งคำสั่ง"); return; }
+    const parsedInput = GuestOrderInputSchema.safeParse({ locale: "th-TH", items: lines });
+    if (!parsedInput.success) { setError("ตรวจสอบรายการและหมายเหตุการทำอาหารก่อนส่งคำสั่งอีกครั้ง"); return; }
+    if (new TextEncoder().encode(JSON.stringify(parsedInput.data)).byteLength > GUEST_ORDER_BODY_MAX_BYTES) {
+      setError("คำสั่งนี้ยาวเกินไป กรุณาย่อหมายเหตุหรือเอารายการออกก่อนส่งอีกครั้ง");
+      return;
+    }
     try {
       const key = idempotencyKey.current ?? crypto.randomUUID();
       idempotencyKey.current = key;
       setAttempted(true); setBusy(true);
-      const receipt = await submitProtectedStaffDiningOrder(selectedSessionId, { locale: "th-TH", items: lines }, session.csrfToken, key);
+      const receipt = await submitProtectedStaffDiningOrder(selectedSessionId, parsedInput.data, session.csrfToken, key);
       setNotice(`ส่งคำสั่ง actual แล้ว · ${receipt.lineCount} รายการ · ${formatSatang(receipt.totalSatang)}`);
       setLines([]); setAttempted(false); idempotencyKey.current = null;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "ส่งคำสั่ง actual ไม่สำเร็จ");
-      if (typeof reason === "object" && reason !== null && "status" in reason && reason.status === 422) {
+      if (typeof reason === "object" && reason !== null && "status" in reason && (reason.status === 413 || reason.status === 422)) {
         setAttempted(false);
         idempotencyKey.current = null;
       }

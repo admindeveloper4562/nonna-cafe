@@ -5,6 +5,7 @@ import {
   GuestCurrentOrdersSchema,
   GuestOrderInputSchema,
   GuestOrderReceiptSchema,
+  GUEST_ORDER_BODY_MAX_BYTES,
   MenuOptionChoicesSchema,
   ManagerOrderCorrectionInputSchema,
   ManagerOrderCorrectionContextSchema,
@@ -32,7 +33,7 @@ guestOrdersApi.post("/public/orders", async (context) => {
   const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
   if (!idempotencyKeyPattern.test(idempotencyKey)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
 
-  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  const body = await readBoundedJsonBody(context.req.raw, GUEST_ORDER_BODY_MAX_BYTES);
   if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The order is too large.", 413);
   if (body.kind !== "valid") return apiFailure(context, "INVALID_REQUEST", "The order is not valid JSON.", 400);
   const parsed = GuestOrderInputSchema.safeParse(body.value);
@@ -61,7 +62,7 @@ guestOrdersApi.post("/staff/dining-sessions/:sessionId/orders", async (context) 
   }
   const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
   if (!idempotencyKeyPattern.test(idempotencyKey)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
-  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  const body = await readBoundedJsonBody(context.req.raw, GUEST_ORDER_BODY_MAX_BYTES);
   if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The order is too large.", 413);
   if (body.kind !== "valid") return apiFailure(context, "INVALID_REQUEST", "The order is not valid JSON.", 400);
   const parsed = GuestOrderInputSchema.safeParse(body.value);
@@ -108,7 +109,7 @@ guestOrdersApi.post("/protected/staff/dining-sessions/:sessionId/orders", async 
   }
   const idempotencyKey = context.req.header("idempotency-key")?.trim() ?? "";
   if (!idempotencyKeyPattern.test(idempotencyKey)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
-  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  const body = await readBoundedJsonBody(context.req.raw, GUEST_ORDER_BODY_MAX_BYTES);
   if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The order is too large.", 413);
   if (body.kind !== "valid") return apiFailure(context, "INVALID_REQUEST", "The order is not valid JSON.", 400);
   const parsed = GuestOrderInputSchema.safeParse(body.value);
@@ -357,7 +358,7 @@ guestOrdersApi.post("/public/orders/:orderId/edit", async (context) => {
   if (access instanceof Response) return access;
   const key = context.req.header("idempotency-key")?.trim() ?? "";
   if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
-  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  const body = await readBoundedJsonBody(context.req.raw, GUEST_ORDER_BODY_MAX_BYTES);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the order changes and try again.", body.kind === "too-large" ? 413 : 400);
   const parsed = GuestOrderEditInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the order changes and try again.", 422,
@@ -426,7 +427,7 @@ guestOrdersApi.post("/staff/orders/:orderId/correction", async (context) => {
   if (!validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   const key = context.req.header("idempotency-key")?.trim() ?? "";
   if (!idempotencyKeyPattern.test(key)) return apiFailure(context, "INVALID_REQUEST", "A valid retry key is required.", 400);
-  const body = await readBoundedJsonBody(context.req.raw, 16_384);
+  const body = await readBoundedJsonBody(context.req.raw, GUEST_ORDER_BODY_MAX_BYTES);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the manager correction and try again.", body.kind === "too-large" ? 413 : 400);
   const parsed = ManagerOrderCorrectionInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the manager correction and reason.", 422,
