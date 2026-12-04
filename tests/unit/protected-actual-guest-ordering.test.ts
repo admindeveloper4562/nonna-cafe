@@ -76,7 +76,7 @@ function profile(deviceLimit = 20) {
   });
 }
 
-function seedOwner(db: DatabaseSync) {
+function seedOwner(db: DatabaseSync, withQrSafety = true) {
   db.prepare(`INSERT INTO users (id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
     VALUES (?, 'owner@example.test', 'Test owner', 'owner', 'active', 'development', ?, ?, 0)`).run(ownerId, now, now);
   db.prepare(`INSERT INTO account_auth_credentials
@@ -87,8 +87,10 @@ function seedOwner(db: DatabaseSync) {
   db.prepare(`INSERT INTO actual_service_days
     (id,business_date,status,revision,opened_by,opened_at,last_operation_id,created_at,updated_at)
     VALUES ('actual-day','2026-12-03','open',1,?,?,'actual-day-open',?,?)`).run(ownerId, now, now, now);
-  db.prepare(`INSERT INTO settings_revisions (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
-    VALUES ('actual-qr-setting','qr_ordering_emergency',1,'{"suspended":false}','published',?,?,?)`).run(ownerId, now, now);
+  if (withQrSafety) {
+    db.prepare(`INSERT INTO settings_revisions (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
+      VALUES ('actual-qr-setting','qr_ordering_emergency',1,'{"suspended":false}','published',?,?,?)`).run(ownerId, now, now);
+  }
   db.prepare(`INSERT INTO settings_revisions (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
     VALUES ('actual-profile','restaurant_profile',1,?,'published',?,?,?)`).run(JSON.stringify(profile()), ownerId, now, now);
 }
@@ -189,6 +191,51 @@ it("requires an open actual service day and enforces the actual profile device l
   expect((await resolve(unconfigured)).status).toBe(503);
   expect(unconfigured.prepare("SELECT COUNT(*) AS count FROM guest_device_sessions WHERE is_synthetic=0").get())
     .toEqual({ count: 0 });
+});
+
+it("initializes protected actual QR safety through the owner API before QR resolution", async () => {
+  const db = database();
+  seedOwner(db, false);
+  seedActualTable(db);
+  db.prepare(`INSERT INTO users (id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
+    VALUES ('synthetic-qr-owner','synthetic@example.test','Synthetic owner','owner','active','development',?,?,1)`).run(now, now);
+  db.prepare(`INSERT INTO settings_revisions (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
+    VALUES ('synthetic-qr-safety','qr_ordering_emergency',1,'{"suspended":true}','published','synthetic-qr-owner',?,?)`).run(now, now);
+
+  const ownerToken = "c".repeat(64);
+  const csrf = "actual-qr-safety-owner-csrf";
+  const sessionNow = new Date().toISOString();
+  db.prepare("UPDATE account_auth_credentials SET verified_email_hash=? WHERE user_id=?")
+    .run(hash("owner@example.test"), ownerId);
+  db.prepare(`INSERT INTO sessions (id,user_id,token_hash,csrf_token,issued_at,expires_at,auth_method)
+    VALUES ('actual-qr-owner-session',?,?,?,?,?,'email_password')`)
+    .run(ownerId, hash(ownerToken), csrf, sessionNow, new Date(Date.now() + 60 * 60_000).toISOString());
+  const protectedEnv = env(db, { PROTECTED_CMS_ENABLED: "true" });
+  const adminHeaders = { Origin: origin, Cookie: `nonna_session=${ownerToken}` };
+  const status = await worker.request(`${origin}/api/v1/admin/protected/qr-ordering-suspension`,
+    { headers: adminHeaders }, protectedEnv);
+  const statusBody = await status.json();
+  expect(status.status, JSON.stringify(statusBody)).toBe(200);
+  expect(statusBody).toEqual({ configured: false, suspended: null, revision: 0 });
+
+  expect((await resolve(db)).status).toBe(503);
+  const initialized = await worker.request(`${origin}/api/v1/admin/protected/qr-ordering-suspension`, {
+    method: "PATCH",
+    headers: { ...adminHeaders, "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ suspended: false, expectedRevision: 0 }),
+  }, protectedEnv);
+  expect(initialized.status).toBe(200);
+  expect(await initialized.json()).toEqual({ configured: true, suspended: false, revision: 2 });
+
+  const actualSetting = db.prepare(`SELECT author_id AS authorId, value_json AS valueJson FROM settings_revisions
+    WHERE setting_key='qr_ordering_emergency' AND revision=2`).get() as { authorId: string; valueJson: string };
+  expect(actualSetting).toEqual({ authorId: ownerId, valueJson: "{\"suspended\":false}" });
+  expect(db.prepare("SELECT value_json AS valueJson FROM settings_revisions WHERE id='synthetic-qr-safety'").get())
+    .toEqual({ valueJson: "{\"suspended\":true}" });
+
+  const resolved = await resolve(db);
+  expect(resolved.status).toBe(200);
+  expect(await resolved.json()).toMatchObject({ table: { displayId: "A-01" }, synthetic: false });
 });
 
 it("prices only the actual published menu, replays idempotently, edits/cancels before preparation, and hides preparation state", async () => {
