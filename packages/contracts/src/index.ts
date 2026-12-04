@@ -342,6 +342,8 @@ export {
   PrivateEventDepositPolicyTransitionResultSchema,
   PrivateEventDepositPolicyVerificationResultSchema,
   PrivateEventDepositPolicyWorkflowInputSchema,
+  PrivateEventCoordinatorAssignmentInputSchema,
+  PrivateEventCoordinatorsSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
   PrivateEventPreorderConversionInputSchema,
@@ -353,7 +355,7 @@ export {
   PrivateEventStatusSchema,
   PrivateEventSchema,
 } from "./private-events";
-export type { PrivateEvent, PrivateEventDeposit, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
+export type { PrivateEvent, PrivateEventCoordinator, PrivateEventDeposit, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,
