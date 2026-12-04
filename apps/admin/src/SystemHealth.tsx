@@ -122,8 +122,15 @@ export function SystemHealth({ session }: { session: AdminSession }) {
         <li><span>LINE live delivery</span><strong>{runtime.providers.line.liveDeliveryAuthorized ? "authorized" : "disabled"}</strong></li>
       </ul>
       <h3>Modules</h3>
-      <ul>{runtime.modules.map((module) => <li key={module.id}><span>{module.title} · needs {module.configurationRequirements.join(", ")}{module.blockers.length ? ` · blocked: ${module.blockers.join(", ")}` : ""}</span><strong>{module.state}</strong></li>)}</ul>
-      <p>Readiness shows configuration evidence only. It does not replace owner approval, independent security review, provider verification or production release approval. Secret values and resource identifiers are never displayed.</p>
+      <ul className="runtime-module-list">{runtime.modules.map((module) => <li key={module.id} data-testid={`runtime-module-${module.id}`}>
+        <span><strong>{module.title}</strong> · needs {module.configurationRequirements.join(", ")}
+          <br /><small>Implementation: {module.implementationAvailability === "unassessed" ? "not assessed against feature inventory" : module.implementationAvailability === "source_present" ? "source present" : module.implementationAvailability.replaceAll("_", " ")}</small>
+          <br /><small>Technical qualification: {module.qualification === "unverified" ? "not verified against exact candidate checks" : module.qualification}</small>
+          <br /><small>Activation: requested {module.activation.requested ? "yes" : "no"} · authorized {module.activation.authorized ? "yes" : "no"} · effective {module.activation.effective ? "yes" : "no"}</small>
+          {module.blockers.length ? <><br /><small>Blockers: {module.blockers.join(", ")}</small></> : null}
+        </span><strong>{module.state}</strong>
+      </li>)}</ul>
+      <p>Readiness shows configuration evidence only. Technical qualification must be checked against the exact candidate; it is never inferred from a runtime flag. This screen has no activation control. Owner approval, independent security review, provider verification and production release approval remain separate gates. Secret values and resource identifiers are never displayed.</p>
       {runtime.issues.length > 0 && <ul aria-label="Runtime blockers">{runtime.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
     </section>}
     {queue && <section className="admin-panel admin-health-panel" aria-labelledby="system-alerts-title">

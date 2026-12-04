@@ -443,9 +443,12 @@
 .admin-health-grid .admin-panel > p, .admin-health-panel h2 { margin: 0; color: #64705f; font-size: .78rem; }
 .admin-health-grid .admin-panel > strong { overflow-wrap: anywhere; font-size: 1.05rem; }
 .admin-health-grid .admin-panel > small, .admin-health-panel > p { color: #64705f; font-size: .72rem; }
-.admin-health-panel { margin-block: .8rem; }
+.admin-health-panel { display: grid; min-width: 0; align-content: start; gap: .45rem; margin-block: .8rem; }
 .admin-health-panel ul { display: grid; gap: .5rem; padding: 0; margin: .7rem 0 0; list-style: none; }
 .admin-health-panel li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .45rem; border-bottom: 1px solid rgb(38 59 42 / 10%); }
+.admin-health-panel .runtime-module-list { min-width: 0; width: 100%; }
+.admin-health-panel .runtime-module-list > li { align-items: flex-start; }
+.admin-health-panel .runtime-module-list > li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .admin-health-panel li strong { font-size: .75rem; }
 .admin-health-panel li.admin-notification-target { border-inline-start: 3px solid #d8ac66; padding-inline-start: .7rem; background: rgb(216 172 102 / 8%); }
 .admin-health-panel li > span:last-child { display: flex; align-items: center; gap: .6rem; }

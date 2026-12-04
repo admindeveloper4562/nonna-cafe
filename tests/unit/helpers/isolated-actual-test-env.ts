@@ -1,5 +1,5 @@
 /** Simulates actual-provenance records inside a disposable production-equivalent test scope. */
-export function isolatedActualTestEnv(base: Record<string, unknown> = {}) {
+export function isolatedActualTestEnv(base: Record<string, unknown> = {}): Env {
   return {
     ...base,
     APP_ENV: "test",
@@ -14,5 +14,5 @@ export function isolatedActualTestEnv(base: Record<string, unknown> = {}) {
     PROTECTED_CMS_ENABLED: "true",
     PROTECTED_OWNER_EMAIL: "owner@example.test",
     PUBLIC_ORIGIN: "https://nonna.example.test",
-  } as never;
+  } as unknown as Env;
 }

@@ -25,6 +25,9 @@ export const AdminRuntimeReadinessSchema = z.object({
   }),
   modules: z.array(z.object({
     id: z.string(), title: z.string(), state: z.enum(["enabled", "disabled", "blocked", "not_configurable"]),
+    implementationAvailability: z.enum(["source_present", "partial", "not_started", "unassessed"]),
+    qualification: z.enum(["unverified"]),
+    activation: z.object({ requested: z.boolean(), authorized: z.boolean(), effective: z.boolean() }),
     dependencies: z.array(z.string()), configurationRequirements: z.array(z.string()), blockers: z.array(z.string()),
   })),
   issues: z.array(z.string()),

@@ -97,7 +97,31 @@ describe("module activation dependencies", () => {
 
   it("does not expose an activation state for modules without an approved runtime flag", () => {
     const modules = runtimeModules({ APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "false" });
-    expect(modules.find(({ id }) => id === "billing")).toMatchObject({ state: "not_configurable", blockers: ["service_day", "activation_control_not_configured"] });
+    expect(modules.find(({ id }) => id === "billing")).toMatchObject({
+      state: "not_configurable", activation: { requested: false, authorized: false, effective: false },
+      blockers: ["service_day", "activation_control_not_configured"],
+    });
     expect(modules.find(({ id }) => id === "identity")?.state).toBe("disabled");
+  });
+
+  it("separates implementation, qualification, request, authorization, and effective module state", () => {
+    const localWebsite = runtimeModules({
+      APP_ENV: "development", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "synthetic", RESOURCE_SCOPE: "local",
+      DEV_AUTH_ENABLED: "true", PUBLIC_CONTENT_ENABLED: "true",
+    }).find(({ id }) => id === "public_website");
+    expect(localWebsite).toMatchObject({
+      state: "enabled", implementationAvailability: "unassessed", qualification: "unverified",
+      activation: { requested: true, authorized: true, effective: true },
+    });
+
+    const requestedButBlocked = runtimeModules({
+      APP_ENV: "production", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PRODUCTION_PUBLIC_CONTENT_ENABLED: "true",
+    }).find(({ id }) => id === "public_website");
+    expect(requestedButBlocked).toMatchObject({
+      state: "blocked", implementationAvailability: "unassessed", qualification: "unverified",
+      activation: { requested: true, authorized: false, effective: false },
+    });
+    expect(requestedButBlocked?.blockers).toContain("activation.operation_gate");
   });
 });

@@ -30,6 +30,8 @@ export const MODULE_REGISTRY = [
 
 export type ModuleId = typeof MODULE_REGISTRY[number]["id"];
 export type ModuleState = "enabled" | "disabled" | "blocked" | "not_configurable";
+export type ModuleImplementationAvailability = "source_present" | "partial" | "not_started" | "unassessed";
+export type ModuleQualification = "unverified";
 
 export function validateModuleActivation(enabledIds: readonly string[]) {
   const enabledSet = new Set(enabledIds);
@@ -70,9 +72,12 @@ export function runtimeModules(env: RuntimeEnvironment) {
   const policy = evaluateRuntimePolicy(env);
   const activation = new Map<string, { requested: boolean; authorized: boolean; blocker: string | null }>();
   for (const module of MODULE_REGISTRY) {
-    if (!module.activationFlag) continue;
-    const requested = env[module.activationFlag as keyof RuntimeEnvironment] === "true";
-    const authorized = module.id === "public_website"
+    const requested = module.id === "public_website"
+      ? env.APP_ENV === "development" || (env.APP_ENV === "test"
+        ? env.TEST_PUBLIC_CONTENT_ENABLED === "true"
+        : env.APP_ENV === "production" && env.PRODUCTION_PUBLIC_CONTENT_ENABLED === "true")
+      : module.activationFlag !== null && env[module.activationFlag as keyof RuntimeEnvironment] === "true";
+    const authorized = module.activationFlag !== null && (module.id === "public_website"
       ? policy.publicContentAuthorized
       : module.scope === "owner"
         ? protectedAuthRuntimeEnabled(env)
@@ -80,8 +85,10 @@ export function runtimeModules(env: RuntimeEnvironment) {
           ? productionOperationAuthorized(env)
             || (env.APP_ENV !== "production" && env.APP_ENV !== "test")
             || (env.APP_ENV === "test" && isolatedTestOperationAuthorized(env))
-          : false;
-    activation.set(module.id, { requested, authorized, blocker: requested && !authorized ? `activation.${module.scope}_gate` : null });
+          : false);
+    const blocker = module.activationFlag === null ? "activation_control_not_configured"
+      : !authorized ? `activation.${module.scope}_gate` : null;
+    activation.set(module.id, { requested, authorized, blocker });
   }
   const enabledModules = new Set([...activation.entries()]
     .filter(([, state]) => state.requested && state.authorized)
@@ -90,8 +97,10 @@ export function runtimeModules(env: RuntimeEnvironment) {
   return MODULE_REGISTRY.map((module) => {
     const gate = activation.get(module.id);
     const blockers: string[] = module.dependencies.filter((dependency) => !enabledModules.has(dependency));
-    if (!module.activationFlag) blockers.push("activation_control_not_configured");
-    if (gate?.blocker) blockers.unshift(gate.blocker);
+    if (gate?.blocker) {
+      if (gate.blocker === "activation_control_not_configured") blockers.push(gate.blocker);
+      else blockers.unshift(gate.blocker);
+    }
     const state: ModuleState = !module.activationFlag
       ? "not_configurable"
       : !gate?.requested ? "disabled"
@@ -100,6 +109,13 @@ export function runtimeModules(env: RuntimeEnvironment) {
       id: module.id,
       title: module.title,
       state,
+      implementationAvailability: "unassessed" satisfies ModuleImplementationAvailability,
+      qualification: "unverified" satisfies ModuleQualification,
+      activation: {
+        requested: gate?.requested ?? false,
+        authorized: gate?.authorized ?? false,
+        effective: state === "enabled",
+      },
       dependencies: [...module.dependencies],
       configurationRequirements: [...module.configurationRequirements],
       blockers,
