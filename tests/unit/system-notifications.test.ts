@@ -60,6 +60,19 @@ function isolatedDeliveryEnv(db: D1Database, overrides: Record<string, unknown> 
     NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB: db, ...overrides }) as unknown as Env;
 }
 
+function approvedProductionDeliveryEnv(db: D1Database) {
+  return {
+    APP_ENV: "production", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",
+    DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "owner@example.test",
+    PRODUCTION_AUTH_ENABLED: "true", PRODUCTION_OWNER_ACCESS_APPROVED: "true", PRODUCTION_OPERATION_ENABLED: "true",
+    PRODUCTION_RELEASE_APPROVED: "true", PRODUCTION_SECURITY_REVIEW_APPROVED: "true",
+    PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED: "true", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true",
+    RESEND_DELIVERY_ENABLED: "true", RESEND_LIVE_DELIVERY_APPROVED: "true", RESEND_API_KEY: "isolated-test-only",
+    RESEND_REPLY_TO: "support@example.test", SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
+    NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB,
+  } as unknown as Env;
+}
+
 describe("system notification records", () => {
   it("queues deduplicated privacy receipt and lifecycle notices without requester details", () => {
     const { sqlite } = database();
@@ -175,6 +188,30 @@ describe("system notification records", () => {
     expect(fetcher).toHaveBeenCalledTimes(10);
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM system_notification_outbox WHERE state='pending'").get())
       .toEqual({ count: 3 });
+  });
+
+  it("filters the authorized scheduled provenance before applying the batch limit", async () => {
+    const { db, sqlite } = database();
+    const now = new Date().toISOString();
+    for (let index = 1; index <= 12; index += 1) {
+      const suffix = String(index).padStart(12, "0");
+      sqlite.prepare(`INSERT INTO privacy_requests VALUES (?, 'access', 'reservation', 'pending', 'open', 1, 1, ?, ?)`)
+        .run(`32345678-1234-4123-8123-${suffix}`, now, now);
+    }
+    const actualRequestId = "42345678-1234-4123-8123-123456789abc";
+    sqlite.prepare(`INSERT INTO privacy_requests VALUES (?, 'access', 'reservation', 'pending', 'open', 1, 0, ?, ?)`)
+      .run(actualRequestId, now, now);
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: "re_system_notice_actual" }), { status: 200 }));
+
+    const result = await handleSystemNotificationsScheduled({ scheduledTime: Date.now(), cron: systemNotificationCron },
+      approvedProductionDeliveryEnv(db), fetcher as typeof fetch);
+
+    expect(result).toEqual({ kind: "processed", attempted: 1, accepted: 1, retrying: 0, failed: 0 });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(sqlite.prepare("SELECT state FROM system_notification_outbox WHERE event_key = ?")
+      .get(`privacy-request:${actualRequestId}:created`)).toEqual({ state: "accepted" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM system_notification_outbox WHERE is_synthetic=1 AND state='pending'")
+      .get()).toEqual({ count: 13 });
   });
 
   it("requires centralized live-provider approval for both manual and scheduled production dispatch", async () => {

@@ -98,17 +98,15 @@ systemNotificationApi.post("/admin/system-health/incidents", async (context) => 
 export async function dispatchSystemNotification(db: D1Database, env: Runtime, id: string,
   expectedRevision?: number, fetcher: typeof fetch = fetch,
   auditContext: { actorId?: string; requestId?: string } = {}) {
-  if (!notificationDeliveryReady(env, fetcher)) return { kind: "disabled" as const };
+  const syntheticScope = notificationSyntheticScope(env, fetcher);
+  if (syntheticScope === null || !notificationDeliveryReady(env, fetcher)) return { kind: "disabled" as const };
   const row = await db.prepare(`SELECT id, event_key AS eventKey, classification, reference, cms_path AS cmsPath,
       request_type AS requestType, record_type AS recordType, request_status AS requestStatus,
       incident_type AS incidentType, recipient, occurred_at AS occurredAt, is_synthetic AS isSynthetic,
       state, attempt_count AS attempts, max_attempts AS maxAttempts, next_attempt_at AS nextAttemptAt, revision
     FROM system_notification_outbox WHERE id = ?`).bind(id).first<NotificationRow>();
   if (!row) return { kind: "not_found" as const };
-  const isolatedSyntheticAdapter = String(env.APP_ENV) === "test" && fetcher !== fetch
-    && isolatedTestOperationAuthorized(env as RuntimeEnvironment);
-  const syntheticScope = env.APP_ENV === "development" || isolatedSyntheticAdapter;
-  if ((syntheticScope && row.isSynthetic !== 1) || (!syntheticScope && row.isSynthetic !== 0)) {
+  if (row.isSynthetic !== Number(syntheticScope)) {
     return { kind: "disabled" as const };
   }
   if (row.state === "accepted" || row.state === "failed") {
@@ -179,12 +177,14 @@ export async function dispatchSystemNotification(db: D1Database, env: Runtime, i
 
 export async function handleSystemNotificationsScheduled(event: { scheduledTime: number; cron: string }, env: Runtime,
   fetcher: typeof fetch = fetch) {
-  if (event.cron !== systemNotificationCron || !env.DB || !notificationDeliveryReady(env, fetcher)) return { kind: "skipped" as const };
+  const syntheticScope = notificationSyntheticScope(env, fetcher);
+  if (event.cron !== systemNotificationCron || !env.DB || syntheticScope === null
+    || !notificationDeliveryReady(env, fetcher)) return { kind: "skipped" as const };
   const now = new Date().toISOString();
   const due = await env.DB.prepare(`SELECT id, revision FROM system_notification_outbox
-    WHERE state IN ('pending', 'retry') AND attempt_count < max_attempts
+    WHERE is_synthetic = ? AND state IN ('pending', 'retry') AND attempt_count < max_attempts
       AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
-    ORDER BY created_at, id LIMIT ?`).bind(now, maxScheduledBatch).all<{ id: string; revision: number }>();
+    ORDER BY created_at, id LIMIT ?`).bind(Number(syntheticScope), now, maxScheduledBatch).all<{ id: string; revision: number }>();
   const results = [];
   for (const row of due.results) results.push(await dispatchSystemNotification(env.DB, env, row.id, row.revision, fetcher));
   return {
@@ -252,6 +252,13 @@ function notificationDeliveryReady(env: Runtime, fetcher: typeof fetch = fetch) 
     && configuredRecipient(env) !== null
     && applicationOrigin(env.NONNA_APPLICATION_BASE_URL) !== null;
   return liveAuthorized || (isolatedAdapter && isolatedDeliveryConfigured);
+}
+
+function notificationSyntheticScope(env: Runtime, fetcher: typeof fetch): boolean | null {
+  if (String(env.APP_ENV) === "test" && fetcher !== fetch
+    && isolatedTestOperationAuthorized(env as RuntimeEnvironment)) return true;
+  if (systemNotificationLiveDeliveryAuthorized(env)) return false;
+  return null;
 }
 
 function configuredRecipient(env: Runtime) {

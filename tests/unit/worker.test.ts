@@ -196,6 +196,8 @@ describe("Worker foundation", () => {
     } as never;
     const homepage = await worker.request("https://nonna.example/en/menu", {}, maintenance);
     const admin = await worker.request("https://nonna.example/admin", {}, maintenance);
+    const adminScript = await worker.request("https://nonna.example/assets/admin.js", {}, maintenance);
+    const adminStyles = await worker.request("https://nonna.example/assets/admin.css", {}, maintenance);
     const publicSettings = await worker.request("https://nonna.example/api/v1/public/restaurant-settings?locale=th", {}, maintenance);
     const contact = await worker.request("https://nonna.example/api/v1/contact", { method: "POST" }, maintenance);
     const campaignLink = await worker.request("https://nonna.example/r/0123456789abcdef0123456789abcdef", {}, maintenance);
@@ -208,12 +210,39 @@ describe("Worker foundation", () => {
     expect(page).toContain("The website is temporarily unavailable for maintenance.");
     expect(page).not.toContain("database");
     expect(await admin.text()).toBe("owner app shell");
+    expect(await adminScript.text()).toBe("owner app shell");
+    expect(await adminStyles.text()).toBe("owner app shell");
     expect(publicSettings.status).toBe(404);
     expect(contact.status).toBe(404);
     expect(campaignLink.status).toBe(404);
     expect(publicMedia.status).toBe(404);
     expect(media.reads).toEqual([]);
-    expect(assetRequests).toEqual(["/admin"]);
+    expect(assetRequests).toEqual(["/admin", "/assets/admin.js", "/assets/admin.css"]);
+  });
+
+  it.each([
+    { module: "reservations", path: "/api/v1/reservations" },
+    { module: "staff_ordering", path: "/api/v1/staff/dining-sessions/session-1/orders" },
+    { module: "billing", path: "/api/v1/staff/billing/sessions/session-1/request" },
+    { module: "service_day", path: "/api/v1/staff/service-days/open" },
+  ] as const)("enforces a saved $module suspension in the local synthetic workspace", async ({ module, path }) => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return { bind: () => ({ first: async () => ({ revision: 4,
+          valueJson: JSON.stringify({ suspendedModules: [module], reasonCode: "safety_incident" }),
+          updatedAt: "2026-12-04T15:00:00.000Z" }) }) };
+      },
+    } as unknown as D1Database;
+    const response = await worker.request(`http://localhost${path}`, { method: "POST" }, {
+      APP_ENV: "development", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "synthetic", RESOURCE_SCOPE: "local",
+      DEV_AUTH_ENABLED: "true", DB: db,
+    } as never);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+    expect(statements[0]).toContain("COALESCE(author.is_synthetic, 1) = 1");
   });
 
   it("returns ready only after explicit production gates, isolated bindings and a live D1 check", async () => {

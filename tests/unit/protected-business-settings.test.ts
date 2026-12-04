@@ -276,6 +276,37 @@ describe("protected restaurant profile CMS", () => {
     expect(JSON.stringify(body)).not.toContain("Synthetic café");
   });
 
+  it("recognizes an active actual receptionist through the protected employee PIN identity", async () => {
+    const f = await fixture();
+    const read = () => worker.request(`${f.host}/api/v1/admin/configuration/readiness`, { headers }, f.env);
+    const initial = await read();
+    expect(initial.status).toBe(200);
+    expect(await initial.json()).toMatchObject({ configuration: { categories: { "staff-ordering-roles": { status: "missing" } } } });
+
+    const now = new Date().toISOString();
+    f.sqlite.prepare(`INSERT INTO users (id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
+      VALUES ('receptionist-1','receptionist@example.test','Actual receptionist','staff','active','development',?,?,0)`)
+      .run(now, now);
+    f.sqlite.prepare(`INSERT INTO employee_records
+      (id,user_id,employee_id,classification,full_name,email,position,employment_status,revision,created_at,updated_at,is_synthetic)
+      VALUES ('receptionist-record','receptionist-1','R001','R','Actual receptionist','receptionist@example.test',
+        'Receptionist','active',1,?,?,0)`).run(now, now);
+    f.sqlite.prepare(`INSERT INTO employee_auth_credentials
+      (employee_record_id,setup_expires_at,created_at,updated_at)
+      VALUES ('receptionist-record',?,?,?)`).run("2030-01-01T00:00:00.000Z", now, now);
+    const pending = await read();
+    expect(await pending.json()).toMatchObject({ configuration: { categories: { "staff-ordering-roles": { status: "missing" } } } });
+
+    f.sqlite.prepare(`UPDATE employee_auth_credentials SET activated_at=?,pin_salt=?,pin_hash=?,pin_iterations=200000
+      WHERE employee_record_id='receptionist-record'`).run(now, "a".repeat(32), "b".repeat(64));
+    f.sqlite.prepare(`INSERT INTO protected_auth_identities (user_id,auth_method,is_synthetic,created_at,activated_at)
+      VALUES ('receptionist-1','employee_pin',0,?,?)`).run(now, now);
+
+    const active = await read();
+    expect(active.status).toBe(200);
+    expect(await active.json()).toMatchObject({ configuration: { categories: { "staff-ordering-roles": { status: "configured" } } } });
+  });
+
   it("does not count a payment destination check as profile verification", async () => {
     const f = await fixture();
     const at = "2026-12-03T00:00:00.000Z";

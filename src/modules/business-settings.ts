@@ -875,8 +875,11 @@ export async function protectedConfigurationReadiness(context: RequestContext) {
           AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 0 AND classification = 'R' AND employment_status NOT IN ('resigned', 'suspended'))
           AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 0 AND classification = 'C' AND employment_status NOT IN ('resigned', 'suspended')) AS fulfillmentRoles,
         EXISTS (SELECT 1 FROM employee_records employee JOIN users staff ON staff.id = employee.user_id
+          JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+            AND pin.activated_at IS NOT NULL AND pin.pin_salt IS NOT NULL AND pin.pin_hash IS NOT NULL
+            AND pin.pin_iterations IS NOT NULL
           JOIN protected_auth_identities identity ON identity.user_id = staff.id AND identity.is_synthetic = 0
-            AND identity.auth_method = 'email_password' AND identity.activated_at IS NOT NULL
+            AND identity.auth_method = 'employee_pin' AND identity.activated_at IS NOT NULL
           WHERE employee.is_synthetic = 0 AND employee.classification = 'R' AND employee.employment_status = 'active'
             AND staff.is_synthetic = 0 AND staff.role = 'staff' AND staff.status = 'active'
             AND staff.auth_provider = 'development') AS staffOrderingRoles`)
@@ -1088,6 +1091,9 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
         AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 1 AND classification = 'R' AND employment_status NOT IN ('resigned', 'suspended'))
         AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 1 AND classification = 'C' AND employment_status NOT IN ('resigned', 'suspended')) AS fulfillmentRoles,
       EXISTS (SELECT 1 FROM employee_records employee JOIN users staff ON staff.id = employee.user_id
+        JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+          AND pin.activated_at IS NOT NULL AND pin.pin_salt IS NOT NULL AND pin.pin_hash IS NOT NULL
+          AND pin.pin_iterations IS NOT NULL
         WHERE employee.is_synthetic = 1 AND employee.classification = 'R' AND employee.employment_status = 'active'
           AND staff.is_synthetic = 1 AND staff.role = 'staff' AND staff.status = 'active'
           AND staff.auth_provider = 'development') AS staffOrderingRoles`)

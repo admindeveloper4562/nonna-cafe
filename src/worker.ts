@@ -5,7 +5,7 @@ import { R2MediaProvider } from "./media/provider";
 import { publicApi } from "./modules/public-api";
 import { adminApi } from "./modules/admin-api";
 import { menuAdminApi } from "./modules/menu-admin";
-import { authApi } from "./modules/auth";
+import { authApi, isLocalDevelopment } from "./modules/auth";
 import { employeeAuthApi } from "./modules/employee-auth";
 import { credentialAuthApi } from "./modules/credential-auth";
 import { reservationApi } from "./modules/reservations";
@@ -126,13 +126,15 @@ app.get("/media/assets/:id", async (context) => {
 app.use("/api/v1/*", async (context, next) => {
   const suspendedModule = emergencyIntakeModule(context.req.method, context.req.path);
   if (!suspendedModule) return next();
+  const localSyntheticOperation = isLocalDevelopment(context);
   const operationMode = productionOperationAuthorized(context.env)
     || isolatedTestOperationAuthorized(context.env)
+    || localSyntheticOperation
     || (context.env.APP_ENV === "staging" && protectedAuthRuntimeEnabled(context.env));
-  if (suspendedModule && operationMode && emergencyControlRequired(context.env, suspendedModule)) {
+  if (operationMode && (localSyntheticOperation || emergencyControlRequired(context.env, suspendedModule))) {
     if (!context.env.DB) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
     try {
-      const safety = await readOperationalEmergency(context.env.DB, false);
+      const safety = await readOperationalEmergency(context.env.DB, localSyntheticOperation);
       if (!safety?.configured) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
       if (safety.suspendedModules.includes(suspendedModule)) {
         return errorResponse(context, "SERVICE_UNAVAILABLE", "This service is temporarily unavailable.", 503);
@@ -212,7 +214,7 @@ app.notFound(async (context) => {
   if (adminShell && context.env.ASSETS?.fetch) {
     return context.env.ASSETS.fetch(context.req.raw);
   }
-  if (policy.environment === "production" && policy.lifecycle === "maintenance") {
+  if (policy.environment === "production" && policy.lifecycle === "maintenance" && !staticAsset) {
     context.header("Cache-Control", "no-store");
     return context.html(maintenancePage, 503);
   }
