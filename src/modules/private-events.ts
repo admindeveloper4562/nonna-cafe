@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import {
   AdminPrivateEventDepositPolicySchema,
   PrivateEventCreateInputSchema,
+  PrivateEventCoordinatorAssignmentInputSchema,
+  PrivateEventCoordinatorsSchema,
   PrivateEventDepositCreateInputSchema,
   PrivateEventDepositListSchema,
   PrivateEventDepositRejectInputSchema,
@@ -233,6 +235,74 @@ privateEventsApi.get("/admin/private-events", async (context) => {
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "Private event records are unavailable.", 503);
   }
+});
+
+privateEventsApi.get("/admin/private-event-coordinators", async (context) => {
+  const access = await authorize(context, "read");
+  if (access instanceof Response) return access;
+  try {
+    const rows = await context.env.DB!.prepare(`SELECT id, display_name AS displayName FROM users
+      WHERE role = 'manager' AND status = 'active' AND auth_provider = 'development' AND is_synthetic = 1
+      ORDER BY display_name COLLATE NOCASE, id LIMIT 100`).all<{ id: string; displayName: string }>();
+    context.header("Cache-Control", "no-store, private");
+    return context.json(PrivateEventCoordinatorsSchema.parse({ coordinators: rows.results, synthetic: true }));
+  } catch {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "Event coordinators are unavailable.", 503);
+  }
+});
+
+privateEventsApi.put("/admin/private-events/:id/coordinator", async (context) => {
+  const access = await authorize(context, "write");
+  if (access instanceof Response) return access;
+  const id = context.req.param("id");
+  if (!isUuid(id)) return apiFailure(context, "NOT_FOUND", "The event was not found.", 404);
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send the coordinator assignment as JSON.", 415);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind === "too-large") return apiFailure(context, "PAYLOAD_TOO_LARGE", "The assignment is too large.", 413);
+  const parsed = PrivateEventCoordinatorAssignmentInputSchema.safeParse(body.kind === "valid" ? body.value : null);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose an active manager or clear the assignment.", 422);
+
+  const db = context.env.DB!;
+  const previous = await db.prepare(`SELECT revision, coordinator_user_id AS coordinatorUserId FROM private_events
+    WHERE id = ? AND is_synthetic = 1`).bind(id).first<{ revision: number; coordinatorUserId: string | null }>();
+  if (!previous) return apiFailure(context, "NOT_FOUND", "The event was not found.", 404);
+  if (previous.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The event changed. Reload it before assigning a coordinator.", 409);
+  if (parsed.data.coordinatorUserId !== null) {
+    const eligible = await db.prepare(`SELECT 1 AS found FROM users WHERE id = ? AND role = 'manager'
+      AND status = 'active' AND auth_provider = 'development' AND is_synthetic = 1 LIMIT 1`)
+      .bind(parsed.data.coordinatorUserId).first<{ found: number }>();
+    if (!eligible) return apiFailure(context, "INVALID_REQUEST", "Choose an active synthetic manager.", 422);
+  }
+
+  const now = new Date().toISOString();
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE private_events SET coordinator_user_id = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND is_synthetic = 1 AND status IN ('scheduled', 'arrived') AND revision = ?
+          AND (? IS NULL OR EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'manager' AND status = 'active'
+            AND auth_provider = 'development' AND is_synthetic = 1))`)
+        .bind(parsed.data.coordinatorUserId, now, id, parsed.data.expectedRevision,
+          parsed.data.coordinatorUserId, parsed.data.coordinatorUserId),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'private_event', ?, ?, ?, json_object('fromCoordinatorUserId', ?, 'toCoordinatorUserId', ?, 'revision', ?)
+        WHERE EXISTS (SELECT 1 FROM private_events WHERE id = ? AND revision = ? AND coordinator_user_id IS ? AND is_synthetic = 1)`)
+        .bind(crypto.randomUUID(), access.user.id,
+          parsed.data.coordinatorUserId === null ? "private_event.coordinator.unassigned" : "private_event.coordinator.assigned",
+          id, context.get("requestId"), now, previous.coordinatorUserId, parsed.data.coordinatorUserId,
+          parsed.data.expectedRevision + 1, id, parsed.data.expectedRevision + 1, parsed.data.coordinatorUserId),
+    ]);
+    if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
+      return apiFailure(context, "CONFLICT", "The event or manager changed. Reload before trying again.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "The event or manager changed. Reload before trying again.", 409);
+  }
+  const event = await findEvent(db, id);
+  if (!event) return apiFailure(context, "SERVICE_UNAVAILABLE", "The updated event could not be loaded.", 503);
+  context.header("Cache-Control", "no-store, private");
+  return context.json(PrivateEventSchema.parse(event));
 });
 
 privateEventsApi.post("/admin/private-events", async (context) => {
@@ -733,6 +803,7 @@ function eventProjection() {
         ORDER BY CASE WHEN allocation.released_at IS NULL THEN 0 ELSE 1 END,
           allocation.allocated_at DESC, allocation.id DESC LIMIT 1) AS zoneId,
       event.dining_session_id AS diningSessionId,
+      event.coordinator_user_id AS coordinatorUserId, coordinator.display_name AS coordinatorDisplayName,
       event.preorder_status AS preorderStatus, event.preorder_revision AS preorderRevision,
       event.preorder_order_id AS preorderOrderId, order_row.total_satang AS preorderOrderTotalSatang,
       event.preorder_review_reason AS preorderReviewReason,
@@ -742,6 +813,7 @@ function eventProjection() {
     JOIN reservation_requests request ON request.id = event.reservation_id
     LEFT JOIN settings_revisions policy ON policy.setting_key = event.deposit_policy_key AND policy.revision = event.deposit_policy_revision
     LEFT JOIN orders order_row ON order_row.id = event.preorder_order_id
+    LEFT JOIN users coordinator ON coordinator.id = event.coordinator_user_id
     WHERE event.is_synthetic = 1`;
 }
 

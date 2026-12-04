@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { AdminSession, PrivateEvent, PrivateEventDeposit, PrivateEventDepositPolicyInput } from "../../../packages/contracts/src";
+import type { AdminSession, PrivateEvent, PrivateEventCoordinator, PrivateEventDeposit, PrivateEventDepositPolicyInput } from "../../../packages/contracts/src";
 import { getAdminMenu } from "../../../src/client/admin-api";
 import { applyPrivateEventDeposit } from "../../../src/client/billing-api";
 import {
@@ -8,11 +8,13 @@ import {
   convertPrivateEventPreorders,
   createPrivateEventDepositPolicyDraft,
   createPrivateEvent,
+  assignPrivateEventCoordinator,
   draftPrivateEventPreorders,
   getPrivateEventPreorders,
   getPrivateEventDeposits,
   getPrivateEventDepositPolicy,
   getPrivateEvents,
+  getPrivateEventCoordinators,
   transitionPrivateEventDepositPolicy,
   verifyPrivateEventDepositPolicy,
   verifyPrivateEventDeposit,
@@ -36,10 +38,12 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
   const [date, setDate] = useState(bangkokDate());
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [events, setEvents] = useState<PrivateEvent[]>([]);
+  const [coordinators, setCoordinators] = useState<PrivateEventCoordinator[]>([]);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [selectedReservationId, setSelectedReservationId] = useState("");
   const [eventLabel, setEventLabel] = useState("");
   const [selectedEventId, setSelectedEventId] = useState("");
+  const [coordinatorSelection, setCoordinatorSelection] = useState("");
   const [preorders, setPreorders] = useState<PreorderData | null>(null);
   const [depositPolicy, setDepositPolicy] = useState<DepositPolicyData | null>(null);
   const [deposits, setDeposits] = useState<DepositData | null>(null);
@@ -77,9 +81,10 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getPrivateEvents(), getAdminMenu(), getPrivateEventDepositPolicy()]).then(([eventResult, menuResult, policyResult]) => {
+    void Promise.all([getPrivateEvents(), getAdminMenu(), getPrivateEventDepositPolicy(), getPrivateEventCoordinators()]).then(([eventResult, menuResult, policyResult, coordinatorResult]) => {
       if (!active) return;
       setEvents(eventResult.events);
+      setCoordinators(coordinatorResult.coordinators);
       setMenu(menuResult.items);
       applyDepositPolicy(policyResult);
       setError("");
@@ -132,10 +137,28 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
       }, session);
       await reloadEvents();
       setSelectedEventId(created.id);
+      setCoordinatorSelection(created.coordinatorUserId ?? "");
       setEventLabel("");
       setNotice(created.depositPolicyRevision === null ? "สร้างงานแล้ว · ยังไม่มีนโยบายมัดจำที่อนุมัติ" : `สร้างงานพร้อมนโยบายมัดจำ revision ${created.depositPolicyRevision}`);
     } catch (reason) {
       setError(errorMessage(reason, "สร้างรายการไม่ได้ รายการสำรองที่นั่งอาจเปลี่ยนหรือถูกใช้แล้ว"));
+    } finally { setBusy(false); }
+  }
+
+  async function saveCoordinator() {
+    if (!selectedEvent || !canWrite) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const updated = await assignPrivateEventCoordinator(selectedEvent.id, {
+        expectedRevision: selectedEvent.revision,
+        coordinatorUserId: coordinatorSelection || null,
+      }, session);
+      setEvents((current) => current.map((event) => event.id === updated.id ? updated : event));
+      setPreorders((current) => current?.event.id === updated.id ? { ...current, event: updated } : current);
+      setCoordinatorSelection(updated.coordinatorUserId ?? "");
+      setNotice(updated.coordinatorDisplayName ? `มอบหมายผู้ประสานงาน ${updated.coordinatorDisplayName} แล้ว` : "ยกเลิกผู้ประสานงานแล้ว");
+    } catch (reason) {
+      setError(errorMessage(reason, "บันทึกผู้ประสานงานไม่ได้ กรุณาโหลดรายการงานล่าสุดก่อนลองอีกครั้ง"));
     } finally { setBusy(false); }
   }
 
@@ -313,8 +336,8 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
       <div className="admin-private-event-layout">
         <div className="admin-menu-list" aria-label="รายการงานเลี้ยงส่วนตัว">
           <div className="admin-menu-list__head"><span>วัน · เวลา · จำนวนคน</span><span>สถานะ</span></div>
-          {events.length ? events.map((event) => <button key={event.id} type="button" className={`admin-menu-row${selectedEventId === event.id ? " is-selected" : ""}`} aria-pressed={selectedEventId === event.id} onClick={() => setSelectedEventId(event.id)}>
-            <span className="admin-menu-row__main"><b>{event.eventLabel}</b><small>{event.businessDate} · {event.requestedTimeLocal} · {event.partySize} คน · {event.zoneId ?? "ยังไม่มีโซน"}</small></span><span className={`admin-state admin-state--${event.status}`}>{eventStatus(event.status)}</span>
+          {events.length ? events.map((event) => <button key={event.id} type="button" className={`admin-menu-row${selectedEventId === event.id ? " is-selected" : ""}`} aria-pressed={selectedEventId === event.id} onClick={() => { setSelectedEventId(event.id); setCoordinatorSelection(event.coordinatorUserId ?? ""); }}>
+            <span className="admin-menu-row__main"><b>{event.eventLabel}</b><small>{event.businessDate} · {event.requestedTimeLocal} · {event.partySize} คน · {event.zoneId ?? "ยังไม่มีโซน"} · ผู้ประสานงาน: {event.coordinatorDisplayName ?? "ยังไม่กำหนด"}</small></span><span className={`admin-state admin-state--${event.status}`}>{eventStatus(event.status)}</span>
           </button>) : <p className="admin-empty-note">ยังไม่มีรายการงานเลี้ยงสังเคราะห์</p>}
         </div>
 
@@ -322,6 +345,16 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
           {selectedEvent ? <>
             <div className="admin-editor-panel__head"><div><p className="admin-kicker">รายละเอียดแบบไม่แสดงข้อมูลติดต่อ</p><h3>{selectedEvent.eventLabel}</h3></div><span className={`admin-state admin-state--${selectedEvent.status}`}>{eventStatus(selectedEvent.status)}</span></div>
               <dl><div><dt>วันที่และเวลา</dt><dd>{selectedEvent.businessDate} · {selectedEvent.requestedTimeLocal}</dd></div><div><dt>จำนวนผู้ร่วมงาน</dt><dd>{selectedEvent.partySize} คน</dd></div><div><dt>โซนที่จัดสรร</dt><dd>{selectedEvent.zoneId ?? "ไม่ระบุ"}</dd></div><div><dt>นโยบายมัดจำที่บันทึก</dt><dd>{selectedEvent.depositPolicyRevision === null ? "ยังไม่กำหนด" : `${policyLabel(selectedEvent.depositPolicy)} · revision ${selectedEvent.depositPolicyRevision}`}</dd></div><div><dt>สถานะรายการสั่งล่วงหน้า</dt><dd>{currentPreorders ? preorderStatus(currentPreorders.event.preorderStatus) : "กำลังโหลด…"}</dd></div></dl>
+            <section className="admin-private-preorders" aria-labelledby="private-event-coordinator-title">
+              <div><p className="admin-kicker">มอบหมายภายใน · ไม่แสดงข้อมูลติดต่อ</p><h4 id="private-event-coordinator-title">ผู้ประสานงาน</h4></div>
+              <label>ผู้จัดการที่รับผิดชอบ<select aria-label="ผู้จัดการผู้ประสานงาน" value={coordinatorSelection} onChange={(event) => setCoordinatorSelection(event.target.value)} disabled={!canWrite || busy}>
+                <option value="">ยังไม่กำหนด</option>
+                {selectedEvent.coordinatorUserId && !coordinators.some((coordinator) => coordinator.id === selectedEvent.coordinatorUserId) && <option value={selectedEvent.coordinatorUserId}>{selectedEvent.coordinatorDisplayName ?? "ผู้จัดการที่ไม่พร้อมใช้งาน"} · ไม่อยู่ในรายชื่อที่ใช้งาน</option>}
+                {coordinators.map((coordinator) => <option key={coordinator.id} value={coordinator.id}>{coordinator.displayName}</option>)}
+              </select></label>
+              <button type="button" className="admin-secondary-button" disabled={!canWrite || busy || coordinatorSelection === (selectedEvent.coordinatorUserId ?? "")} onClick={() => void saveCoordinator()}>บันทึกผู้ประสานงาน</button>
+              {!coordinators.length && <p className="admin-empty-note">ไม่มีผู้จัดการสังเคราะห์ที่ใช้งานอยู่</p>}
+            </section>
             <section className="admin-private-preorders" aria-labelledby="private-event-preorders-title">
               <div><p className="admin-kicker">รายการเมนู · ตรวจราคาและสถานะอีกครั้งเมื่อผู้ร่วมงานมาถึง</p><h4 id="private-event-preorders-title">สั่งล่วงหน้า</h4></div>
               {!currentPreorders ? <p className="admin-inline-loading" role="status">กำลังโหลดรายการ…</p> : <>
