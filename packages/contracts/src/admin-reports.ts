@@ -8,14 +8,18 @@ export const AdminReportQuerySchema = z.object({
   to: BusinessDaySchema,
   type: AdminReportTypeSchema,
   basis: AdminReportBasisSchema.default("both"),
+  comparison: z.enum(["none", "previous_period"]).default("none"),
   format: z.enum(["json", "csv"]).default("json"),
-}).strict().superRefine(({ from, to, type }, context) => {
+}).strict().superRefine(({ from, to, type, comparison }, context) => {
   const first = Date.parse(`${from}T00:00:00.000Z`);
   const last = Date.parse(`${to}T00:00:00.000Z`);
   const maxDays = type === "yearly" || type === "quarterly" ? 3660
     : type === "weekly" || type === "monthly" || type === "settlement" ? 366 : 93;
   if (last < first || last - first > (maxDays - 1) * 24 * 60 * 60 * 1000) {
     context.addIssue({ code: "custom", message: `Report range must be between 1 and ${maxDays} Bangkok calendar days.` });
+  }
+  if (comparison === "previous_period" && !["weekly", "monthly", "quarterly", "yearly"].includes(type)) {
+    context.addIssue({ code: "custom", path: ["comparison"], message: "Previous-period comparison is available for calendar reports only." });
   }
 });
 
@@ -79,6 +83,7 @@ export const AdminReportSchema = z.object({
   generatedAt: z.string().datetime(),
   definitions: z.array(z.string().min(1).max(300)).max(12),
   rows: z.array(ReportRowSchema).max(200),
+  comparison: z.object({ from: BusinessDaySchema, to: BusinessDaySchema, rows: z.array(ReportRowSchema).max(200) }).optional(),
   truncated: z.boolean(),
 });
 

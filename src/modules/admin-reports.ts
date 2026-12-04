@@ -42,7 +42,7 @@ adminReportsApi.get("/admin/reports", async (context) => {
   if (!hasCapability(actor, "analytics:read")) return apiFailure(context, "FORBIDDEN", "This account cannot generate aggregate reports.", 403);
   const parsed = AdminReportQuerySchema.safeParse({
     from: context.req.query("from"), to: context.req.query("to"), type: context.req.query("type"),
-    basis: context.req.query("basis"), format: context.req.query("format"),
+    basis: context.req.query("basis"), comparison: context.req.query("comparison"), format: context.req.query("format"),
   });
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid report period (daily and detailed reports up to 93 days, weekly/monthly/settlement up to 366 days, or quarterly/yearly up to 10 years).", 400);
   const query = parsed.data;
@@ -59,13 +59,22 @@ adminReportsApi.get("/admin/reports", async (context) => {
         ? await settlementReport(context.env.DB, query, window.startUtc, window.endUtc,
           query.basis === "actual" ? "actual" : "synthetic")
         : await dailyReport(context.env.DB, query, window.startUtc, window.endUtc, canReadFinancials);
+    const comparisonRange = query.comparison === "previous_period" ? previousCalendarRange(query.from, query.to) : null;
+    const comparisonResult = comparisonRange
+      ? await dailyReport(context.env.DB, { ...query, ...comparisonRange, comparison: "none" },
+        analyticsPeriod(comparisonRange.from, comparisonRange.to).startUtc,
+        analyticsPeriod(comparisonRange.from, comparisonRange.to).endUtc, canReadFinancials)
+      : null;
     const response = AdminReportSchema.parse({
       reportVersion: "0.1.0", type: query.type,
       period: { from: query.from, to: query.to, timeZone: "Asia/Bangkok", granularity: reportGranularity(query.type) },
       basis: query.type === "settlement" && query.basis === "both" ? "synthetic" : query.basis,
-      generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type,
-        query.type === "settlement" ? query.basis === "actual" ? "actual" : "synthetic" : undefined),
-      rows: result.rows, truncated: result.truncated,
+      generatedAt: new Date().toISOString(), definitions: [
+        ...reportDefinitions(query.type, query.type === "settlement" ? query.basis === "actual" ? "actual" : "synthetic" : undefined),
+        ...(comparisonRange ? ["Previous period has the same inclusive number of Bangkok calendar days and ends the day before this period. Missing values remain unknown (null), not zero."] : []),
+      ],
+      rows: result.rows, ...(comparisonRange && comparisonResult ? { comparison: { ...comparisonRange, rows: comparisonResult.rows } } : {}),
+      truncated: result.truncated,
     });
     if (query.format === "csv") {
       const filename = `nonna-${query.type}-${query.from}-${query.to}.csv`;
@@ -556,13 +565,28 @@ function toCsv(report: AdminReport) {
     ["depositHeldSatang", "verified_event_deposit_held_unapplied_at_receipt_service_day_satang"], ["verifiedPayments", "verified_payment_count"],
     ["cancelledOrders", "customer_cancelled_orders"], ["replacedOrders", "customer_order_replacements"], ["recoveredPayments", "paper_recovery_reference_count_not_revenue"],
   ];
+  const comparisonMetadata = report.comparison ? [["Previous period ICT", `${report.comparison.from}..${report.comparison.to}`]] : [];
   const metadata = [
     ["Report", report.type], ["Range ICT", `${report.period.from}..${report.period.to}`],
     ["Source basis", report.basis], ["Report version", report.reportVersion], ["Definitions", report.definitions.join(" | ")],
+    ...comparisonMetadata,
   ].map((row) => row.map(csvCell).join(",")).join("\r\n");
-  const header = columns.map(([, title]) => csvCell(title)).join(",");
-  const rows = report.rows.map((row) => columns.map(([field]) => csvCell(row[field])).join(",")).join("\r\n");
+  const header = [csvCell("period_set"), ...columns.map(([, title]) => csvCell(title))].join(",");
+  const rows = [
+    ...report.rows.map((row) => [csvCell("current"), ...columns.map(([field]) => csvCell(row[field]))].join(",")),
+    ...(report.comparison?.rows.map((row) => [csvCell("previous_period"), ...columns.map(([field]) => csvCell(row[field]))].join(",")) ?? []),
+  ].join("\r\n");
   return `\uFEFF${metadata}\r\n${header}\r\n${rows}\r\n`;
+}
+
+function previousCalendarRange(from: string, to: string) {
+  const dayMs = 86_400_000;
+  const first = Date.parse(`${from}T00:00:00.000Z`);
+  const last = Date.parse(`${to}T00:00:00.000Z`);
+  const days = Math.floor((last - first) / dayMs) + 1;
+  const previousEnd = new Date(first - dayMs).toISOString().slice(0, 10);
+  const previousStart = new Date(first - days * dayMs).toISOString().slice(0, 10);
+  return { from: previousStart, to: previousEnd };
 }
 
 function csvCell(value: unknown) {
