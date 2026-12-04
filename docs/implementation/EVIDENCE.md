@@ -1,7 +1,17 @@
 # Verification evidence
 
-Document version: 0.2.84 candidate
-Updated: 2026-12-03
+Document version: 0.2.85 candidate
+Updated: 2026-12-04
+
+## 2026-12-04 — Production Foundation candidate
+
+- Live `develop` was refreshed at `999a04306de499eb0dcaf0dc3bf80854baae5440`, tree `f382c5b643153fcc35f19f8a643d65a5cb4cdbe6`. Preserved checkpoint `68675c2257f92c35ea9c9da490a1416fca5ad41a` is directly based on it. The dedicated candidate's first recoverable implementation commit is `b663e3a8f539bd807d22cdda4b086fc80b6b10c8`; no develop, checkpoint or existing PR branch was changed.
+- The code batch fixes the actual-provenance helper's `Env` typing and separates module implementation assessment, technical qualification, activation request, authorization, effective state, dependencies and blockers. The candidate UI does not offer an activation toggle. Scope maps to PF-16, PF-17, PF-18, PF-24 and PF-25; it does not claim the complete PF scenario.
+- Exact local checks passed: `npm run verify:specifications` (12 frozen v0.1 documents and 14 v0.2 documents); `npm run validate:release-manifest` (manifest 0.2.32, app 0.1.0); `npm run media:manifest:check` (60 assets); full `npm run lint`; `npm run typecheck`; `npm test` (420/420 across 87 files); `npm run build`; `npm run ops:recovery:verify`; and `git diff --check` for the implementation patch.
+- Four focused Chromium cases passed after a full-run-discovered System Health overflow was corrected: configuration/readiness acceptance, two System Health checks including 820×1180 and 1366×1024, and the Chromium cross-browser route check. The full local multi-browser suite is not qualified: Firefox/WebKit initially lacked pinned executables, and installed WebKit then reported missing host libraries. The Cloud image has no package helper/sudo; system package installation was denied by apt directory permissions. No assertion was weakened.
+- Recovery was isolated synthetic Miniflare D1/R2 only: 91 migrations, one R2 object, five hashed backup files, 6.753 seconds. Provider-native recovery and production RPO/RTO remain unmeasured. Build passed with a Vite warning for client chunks above 500 kB.
+- Non-mutating candidate preflight is blocked by missing/invalid production D1 `DB` and missing R2 `MEDIA`, `PRIVATE_MEDIA`, `BACKUPS`. It reports `releaseQualified=false`, `productionDeploymentAuthorized=false`, `deploymentPerformed=false`; no IDs or resources were invented. Production and staging were not modified.
+- Exact remote PR engineering/frozen-spec checks and independent review are pending. G01–G12 remain unqualified for this release; G13 remains pending explicit owner approval after G01–G12.
 
 ## 2026-12-03 — PR #57 draft guard; application qualification pending
 

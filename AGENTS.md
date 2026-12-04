@@ -1,6 +1,6 @@
 # Repository agent contract
 
-Document version: 0.1.25
+Document version: 0.1.26
 
 ## Authority and scope
 
@@ -35,6 +35,14 @@ Document version: 0.1.25
 - The owner approved the reviewed context-mode 2.2.4 Codex hooks in `.codex/hooks.json`; they run through `scripts/run-ai-hook.sh`, which strips inherited environment variables. Do not enable other third-party lifecycle hooks without reviewing them. Keep npm package lifecycle scripts disabled during toolkit installation.
 - Do not index `.env*`, `.dev.vars*`, `.local/`, private media, customer records or credentials. Context-mode command execution runs with the task user's access and is not an OS security boundary.
 - Preserve the active application implementation authority recorded below. AI-tool configuration does not change application release, staging or production gates.
+
+### Production Foundation direction (2026-12-04)
+
+- Apply owner decision `docs/implementation/decisions/DEC-010-production-foundation-direction-2026-12-04.md` and track PF-01–PF-30 in `docs/implementation/tasks.json`.
+- Work in coherent architecture-informed batches. Inspect the full affected path, contracts, migrations, tests, components and callers before editing. Run focused checks during implementation and full qualification once per coherent candidate; analyze failures together and correct root causes without weakening assertions.
+- Keep environment identity, data provenance, technical qualification, feature activation, provider activation, owner approval and release authorization distinct. A runtime flag never proves source implementation or test qualification.
+- Use isolated synthetic data for local/CI checks. Keep live providers, production resources, actual owner activation, DNS, publication, production data, and deployment gated by explicit authorization. Preserve THB 0 additional expenditure and all existing staging protections.
+- Report exact base/head/tree, candidate checks, known environment gaps, independent review, external acceptance and G01–G13 status separately. Do not mark a feature GREEN from a merged PR or aggregate test count alone; G13 remains explicit owner approval after G01–G12 pass.
 
 ## Current implementation authority — CLOUD
 

@@ -1,30 +1,31 @@
 # Current checkpoint
 
-Updated: 2026-12-03
+Updated: 2026-12-04. Historical 2026-12-03 status is preserved in [CURRENT_CHECKPOINT_2026-12-03.md](CURRENT_CHECKPOINT_2026-12-03.md). Do not treat its PR #57 draft status, 73b828c develop SHA, or migration inventory as current.
 
-## Integrated state
+## Integrated base and candidate
 
-- Repository: https://github.com/admindeveloper4562/nonna-cafe
-- Canonical branch: `develop`; SHA `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf`; tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`.
-- PR #56 is merged from exact-qualified head `0712cfdba3c8472e8be90a34b617dbca429e8db1`; its tree matches the merge. Exact engineering `47015021157` and frozen-spec `47015021148` passed.
-- PR #56 results: 244 unit + 88 browser = 332 passing. Synthetic recovery: 81 migrations, 8 R2 objects, 13 hashed files, 29.724 seconds. Production RPO/RTO unmeasured.
-- Service-day synchronization correction remains integrated through PR #50 and was covered in later full browser runs. The original trace was unavailable; the correction synchronizes on the API and persisted open-day state while preserving Bangkok-date and UTC-payment assertions.
+- Repository: `admindeveloper4562/nonna-cafe`; canonical branch: `develop`.
+- Refreshed live develop: `999a04306de499eb0dcaf0dc3bf80854baae5440`, tree `f382c5b643153fcc35f19f8a643d65a5cb4cdbe6`.
+- Preserved checkpoint: `handover/production-foundation-checkpoint-2026-12-04` at `68675c2257f92c35ea9c9da490a1416fca5ad41a`, directly based on current develop. The checkpoint branch is unchanged.
+- Dedicated candidate: `codex/production-foundation-20261204`; first recoverable implementation commit `b663e3a8f539bd807d22cdda4b086fc80b6b10c8`. Candidate changes are not integrated into develop.
+- Current migrations: 0001–0091; this candidate adds none. Application version remains 0.1.0. Frozen specs 0.1.0 and 0.2.0 are unchanged.
 
-## Staging
+See [Production Foundation handoff](PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md) for source mapping, exact test evidence, artifact/preflight, blockers and parallel-PR sequencing.
 
-- Guarded workflow `47016365454` passed exact provenance, staging binding validation, migration/deploy and health-only smoke on the integrated develop tree.
-- It applied 0079–0081. The health endpoint returned HTTP 200; `/`, `/admin/`, `/staff/`, `/api/v1/auth` and `/api/v1/admin` remained HTTP 404.
-- Preview: https://staging-nonna.admin-developer4562.workers.dev. Production was untouched. Application flags remain false; do not expose the full application.
+## Current qualification and release gates
 
-## Active implementation
+- Exact local source checks passed: frozen specifications, release manifest, media manifest, lint, typecheck, 420/420 unit tests, build, local synthetic recovery, and four focused Chromium E2E cases.
+- Full local multi-browser E2E remains unqualified because the Cloud host lacks WebKit system libraries. The browser-viewport overflow caught during the first full run was corrected and its focused viewport checks pass.
+- Non-mutating release preflight is blocked by missing production D1 `DB` and R2 `MEDIA`, `PRIVATE_MEDIA`, `BACKUPS` bindings. It reports `releaseQualified=false`, `productionDeploymentAuthorized=false`, and `deploymentPerformed=false`.
+- Independent security review and exact ready-PR engineering/frozen-spec checks remain pending. G01–G12 are not complete; G13 is pending explicit owner approval of an exact package after those gates.
+- Current status: **incomplete (BLUE candidate work exists; required qualification/review and external acceptance remain open)**. Do not call the foundation GREEN.
 
-- Draft PR #57: https://github.com/admindeveloper4562/nonna-cafe/pull/57; branch `feature/v022-protected-employee-roster`. Prior head `61a142a7104af40d1e086d0abd7108567f59e6e7`; refresh exact head after registry sync.
-- Source commit: `0fe4e94688054fb326bf58ee50a54f67c00451a2`; migration 0082 is candidate-only. The branch adds a separate staging-only, provenance-filtered employee roster path with its flag disabled by default; it does not provision accounts or enable PIN/photo/history workflows for actual records.
-- Focused local checks: API unit 6/6; UI Playwright 1/1; targeted ESLint, TypeScript, production build, and fresh SQLite replay of migrations 0001–0082 passed. Engineering run 47020751547 stopped at the draft guard and skipped application jobs; frozen-spec run 47020751571 passed on the prior head. Exact ready-head checks remain pending; no 0082 staging application occurred.
-- Registered task registry 0.2.84 candidate: 101 tasks, 92 complete, 9 in progress. Gap-register closure is row-by-row; no aggregate closure is claimed.
+## Open candidate branches
 
-## Gates and next task
+The live open PRs were refreshed on 2026-12-04 and remain separate: #79 protected fulfillment; #80 actual service-day reports; #81 BI calendar periods; #82 private-event coordinator. The candidate does not cherry-pick them. PR #79 overlaps `wrangler.jsonc`, `packages/contracts/src/index.ts`, and `src/modules/zone-layout.ts`; #80 should precede divergent #81, which shares report files; #82 proposes migration 0092 after the current 0091 inventory. See the handoff for the exact heads and integration order.
 
-Actual restaurant, employee, bank and tax values remain unset. Physical device, provider delivery, legal/privacy activation, independent security, provider-native recovery, CLOUD-001 publisher confirmation, and exact production approval remain open. Authenticator-app MFA is owner-deferred; email verification is not MFA. Keep THB 0 additional expenditure, no live messages without authorization, and no production deployment.
+## Safety boundary and next action
 
-**Next task:** refresh PR #57 from the live branch, mark it ready only after the implementation/review checkpoint is complete, run exact engineering and frozen-spec qualification, then merge only through repository protections. Keep both protected flags false and staging health-only. Then continue the next dependency-ready v0.20/v0.21 CMS or operational gap and preserve the remaining external gates.
+Production was not accessed or changed. No production/staging deployment, production migration, customer action, live provider message, publication, DNS/configuration write, or additional spend occurred. Keep production lifecycle unconfigured and protected/provider flags false; retain the existing health-only staging boundary.
+
+Next: make the dedicated candidate reviewable and obtain exact remote checks and independent review. Reconcile open-PR overlaps only through existing protections, continue feature-specific PF evidence, and preserve G13. Never deploy or activate production under this checkpoint.
