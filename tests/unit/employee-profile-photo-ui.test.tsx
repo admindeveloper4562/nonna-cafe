@@ -74,6 +74,31 @@ it("offers manual employee-photo disposition only to the protected owner for eli
   expect(window.confirm).toHaveBeenCalledTimes(1);
 });
 
+it("shows an owner retry action for a photo disposition left in progress", async () => {
+  const owner = {
+    user: { id: "owner-1", email: "owner@example.test", displayName: "Owner", role: "owner" },
+    csrfToken: "owner-csrf", capabilities: ["*"],
+  } as unknown as AdminSession;
+  api.getAdminEmployees.mockResolvedValue({ employees: [employee], synthetic: false, photoWriteEnabled: false });
+  api.getAdminEmployeeHistory.mockResolvedValue({ employeeId: "R001", photoDispositionEnabled: true, history: [], profilePhotos: [{
+    photoId: "pending-photo", contentType: "image/png", byteSize: 64, uploadedAt: "2026-10-01T00:00:00.000Z",
+    replacedAt: "2026-10-02T00:00:00.000Z", dispositionStatus: "disposing", reasonCode: "photo_replaced_30_days",
+    eligibilityAt: "2026-11-01T00:00:00.000Z", eligible: true, activeLegalHold: false, activeException: false,
+  }] });
+  api.disposeAdminEmployeePhoto.mockResolvedValue({ id: "pending-photo", dispositionType: "employee_photo", status: "disposed" });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<EmployeeManagement session={owner} />);
+
+  fireEvent.click(await screen.findByText(/R001 · Configured receptionist/));
+  fireEvent.click(screen.getByRole("button", { name: "ประวัติพนักงานและรูปภาพ" }));
+  fireEvent.click(await screen.findByRole("button", { name: "ลองดำเนินการรูปที่ค้างต่อ" }));
+
+  await waitFor(() => expect(api.disposeAdminEmployeePhoto).toHaveBeenCalledWith(
+    "pending-photo", "2026-11-01T00:00:00.000Z", "owner-csrf",
+  ));
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("ดำเนินการก่อนหน้า"));
+});
+
 it("keeps protected actual photo controls hidden while the write flag is off", async () => {
   api.getAdminEmployees.mockResolvedValue({ employees: [employee], synthetic: false, photoWriteEnabled: false });
   render(<EmployeeManagement session={manager} />);

@@ -51,14 +51,14 @@ WHEN NOT EXISTS (SELECT 1 FROM users owner WHERE owner.id = NEW.requested_by
     (NEW.disposition_type = 'employee_photo' AND NEW.status = 'disposing' AND (
       (NEW.reason_code = 'photo_replaced_30_days' AND EXISTS (
         SELECT 1 FROM employee_profile_photos photo JOIN employee_records employee ON employee.id = photo.employee_record_id
-        JOIN users user ON user.id = employee.user_id
         WHERE photo.id = NEW.photo_id AND photo.employee_record_id = NEW.employee_record_id
           AND photo.is_synthetic = NEW.is_synthetic AND employee.is_synthetic = NEW.is_synthetic
+          AND employee.classification <> 'O'
           AND photo.replaced_at IS NOT NULL
           AND strftime('%Y-%m-%dT%H:%M:%fZ', photo.replaced_at, '+30 days') <= NEW.requested_at
           AND NEW.eligibility_at = strftime('%Y-%m-%dT%H:%M:%fZ', photo.replaced_at, '+30 days')
-          AND employee.user_id IS NOT NULL AND user.auth_provider = 'development'
-          AND user.is_synthetic = NEW.is_synthetic AND user.role <> 'owner'
+          AND (employee.user_id IS NULL OR EXISTS (SELECT 1 FROM users user WHERE user.id = employee.user_id
+            AND user.auth_provider = 'development' AND user.is_synthetic = NEW.is_synthetic AND user.role <> 'owner'))
           AND NOT EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
             AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = NEW.is_synthetic)
           AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
@@ -67,9 +67,9 @@ WHEN NOT EXISTS (SELECT 1 FROM users owner WHERE owner.id = NEW.requested_by
             AND (exception.expires_at IS NULL OR exception.expires_at > NEW.requested_at))
       )) OR (NEW.reason_code = 'former_employee_photo_90_days' AND EXISTS (
         SELECT 1 FROM employee_profile_photos photo JOIN employee_records employee ON employee.id = photo.employee_record_id
-        JOIN users user ON user.id = employee.user_id
         WHERE photo.id = NEW.photo_id AND photo.employee_record_id = NEW.employee_record_id
           AND photo.is_synthetic = NEW.is_synthetic AND employee.is_synthetic = NEW.is_synthetic
+          AND employee.classification <> 'O'
           AND employee.employment_status = 'resigned'
           AND strftime('%Y-%m-%dT%H:%M:%fZ', COALESCE((
             SELECT event.occurred_at FROM audit_events event WHERE event.entity_type = 'employee_record'
@@ -83,8 +83,8 @@ WHEN NOT EXISTS (SELECT 1 FROM users owner WHERE owner.id = NEW.requested_by
               AND json_extract(event.details_json, '$.employmentStatus') = 'resigned'
             ORDER BY event.occurred_at DESC LIMIT 1
           ), employee.updated_at), '+90 days')
-          AND employee.user_id IS NOT NULL AND user.auth_provider = 'development'
-          AND user.is_synthetic = NEW.is_synthetic AND user.role <> 'owner'
+          AND (employee.user_id IS NULL OR EXISTS (SELECT 1 FROM users user WHERE user.id = employee.user_id
+            AND user.auth_provider = 'development' AND user.is_synthetic = NEW.is_synthetic AND user.role <> 'owner'))
           AND NOT EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
             AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = NEW.is_synthetic)
           AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'

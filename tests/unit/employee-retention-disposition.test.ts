@@ -47,6 +47,10 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
       employment_started_on TEXT, internal_notes TEXT, employment_status TEXT NOT NULL, revision INTEGER NOT NULL,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1
     );
+    CREATE TABLE employee_id_history (
+      id TEXT PRIMARY KEY, employee_record_id TEXT NOT NULL, display_id TEXT NOT NULL, classification TEXT NOT NULL,
+      assigned_at TEXT NOT NULL, retired_at TEXT, retired_reason TEXT
+    );
     CREATE TABLE employee_auth_credentials (
       employee_record_id TEXT PRIMARY KEY, setup_expires_at TEXT, activated_at TEXT, pin_salt TEXT, pin_hash TEXT, pin_iterations INTEGER,
       failed_attempts INTEGER NOT NULL, locked_until TEXT, credential_revision INTEGER NOT NULL,
@@ -265,9 +269,13 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
   } as unknown as D1Database;
   const deletedObjects: string[] = [];
   const photoReadAttempts: string[] = [];
+  let photoDeleteFailures = 0;
   const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db,
     PRIVATE_MEDIA: {
-      delete: async (key: string) => { deletedObjects.push(key); },
+      delete: async (key: string) => {
+        if (photoDeleteFailures > 0) { photoDeleteFailures -= 1; throw new Error("synthetic storage failure"); }
+        deletedObjects.push(key);
+      },
       get: async (key: string) => { photoReadAttempts.push(key); return null; },
     } };
   const call = (token: string, csrf: string, path: string, body: unknown, overrides: Record<string, unknown> = {}) => worker.request(
@@ -276,10 +284,11 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
         "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body),
     }, { ...env, ...overrides } as never,
   );
-  const read = (token: string, path: string) => worker.request(`http://localhost/api/v1${path}`, {
+  const read = (token: string, path: string, overrides: Record<string, unknown> = {}) => worker.request(`http://localhost/api/v1${path}`, {
     method: "GET", headers: { Cookie: `nonna_session=${token}` },
-  }, env as never);
-  return { sqlite, call, read, deletedObjects, photoReadAttempts, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash };
+  }, { ...env, ...overrides } as never);
+  const failNextPhotoDelete = () => { photoDeleteFailures += 1; };
+  return { sqlite, call, read, deletedObjects, photoReadAttempts, failNextPhotoDelete, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash };
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
@@ -325,7 +334,8 @@ it("allows owner-controlled photo disposal only after 30 days and records the ob
 
 it("allows protected actual photo disposition only for the verified owner after holds clear", async () => {
   const { sqlite, call, deletedObjects } = setup();
-  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
+  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
   const replacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='protected-photo-eligible'").get()!.at as string;
   const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();
 
@@ -367,6 +377,65 @@ it("allows protected actual photo disposition only for the verified owner after 
     { expectedEligibilityAt }, staging);
   expect(replay.status).toBe(200);
   expect(deletedObjects).toHaveLength(1);
+});
+
+it("disposes an eligible protected employee photo without requiring a login account", async () => {
+  const { sqlite, call, read, deletedObjects } = setup();
+  const now = new Date().toISOString();
+  const uploadedAt = new Date(Date.now() - 60 * duration).toISOString();
+  const replacedAt = new Date(Date.now() - 31 * duration).toISOString();
+  sqlite.prepare(`INSERT INTO employee_records
+    (id, employee_id, classification, full_name, email, position, employment_status, revision, created_at, updated_at, is_synthetic)
+    VALUES ('protected-no-login-record', 'R901', 'R', 'Protected employee', 'employee@example.test', 'Reception', 'active', 1, ?, ?, 0)`)
+    .run(now, now);
+  sqlite.prepare(`INSERT INTO employee_profile_photos
+    (id, employee_record_id, object_key, content_type, byte_size, sha256, uploaded_by, uploaded_at, replaced_by, replaced_at, is_synthetic)
+    VALUES ('protected-no-login-photo', 'protected-no-login-record', 'private/employee-media/v1/no-login/photo.png',
+      'image/png', 64, ?, 'protected-owner', ?, 'protected-owner', ?, 0)`)
+    .run("d".repeat(64), uploadedAt, replacedAt);
+  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
+  const history = await read(protectedOwnerToken, "/admin/employees/protected-no-login-record/history", staging);
+  expect(history.status, await history.clone().text()).toBe(200);
+  expect(await history.json()).toMatchObject({
+    profilePhotos: [{ photoId: "protected-no-login-photo", eligible: true, dispositionStatus: "retained" }],
+    photoDispositionEnabled: true,
+  });
+
+  const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();
+  const disposed = await call(protectedOwnerToken, protectedOwnerCsrf,
+    "/admin/privacy/employee-photos/protected-no-login-photo/dispose", { expectedEligibilityAt }, staging);
+  expect(disposed.status, await disposed.clone().text()).toBe(200);
+  expect(sqlite.prepare("SELECT status, is_synthetic FROM employee_retention_dispositions WHERE photo_id='protected-no-login-photo'").get())
+    .toMatchObject({ status: "disposed", is_synthetic: 0 });
+  expect(deletedObjects).toEqual(["private/employee-media/v1/no-login/photo.png"]);
+});
+
+it("keeps a failed owner disposition retryable in protected history", async () => {
+  const { sqlite, call, read, deletedObjects, failNextPhotoDelete } = setup();
+  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
+  const replacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='protected-photo-eligible'").get()!.at as string;
+  const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();
+  failNextPhotoDelete();
+
+  const first = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(first.status).toBe(503);
+  expect(sqlite.prepare("SELECT status FROM employee_retention_dispositions WHERE photo_id='protected-photo-eligible'").get())
+    .toMatchObject({ status: "disposing" });
+
+  const history = await read(protectedOwnerToken, "/admin/employees/protected-employee-record/history", staging);
+  expect(history.status, await history.clone().text()).toBe(200);
+  expect(await history.json()).toMatchObject({
+    profilePhotos: [{ photoId: "protected-photo-eligible", eligible: true, dispositionStatus: "disposing" }],
+    photoDispositionEnabled: true,
+  });
+
+  const retry = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(retry.status, await retry.clone().text()).toBe(200);
+  expect(deletedObjects).toEqual(["private/employee-media/v1/protected-photo/photo.png"]);
 });
 
 it("returns source-backed synthetic photo and metadata eligibility without activating policy", async () => {

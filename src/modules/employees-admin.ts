@@ -196,7 +196,7 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
       photoId: photo.photoId, contentType: photo.contentType, byteSize: photo.byteSize, uploadedAt: photo.uploadedAt, replacedAt: photo.replacedAt,
       dispositionStatus: photo.dispositionStatus, ...eligibility,
       activeLegalHold, activeException,
-      eligible: photo.dispositionStatus === "retained" && !activeLegalHold && !activeException
+      eligible: photo.dispositionStatus !== "disposed" && !activeLegalHold && !activeException
         && Boolean(eligibility.eligibilityAt && Date.parse(eligibility.eligibilityAt) <= now),
     };
   });

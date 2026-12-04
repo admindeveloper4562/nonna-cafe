@@ -97,7 +97,10 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   }
 
   async function disposePhoto(employee: AdminEmployee, photo: NonNullable<EmployeeHistory["profilePhotos"][number]>) {
-    if (!photo.eligible || !photo.eligibilityAt || !window.confirm("ยืนยันลบไฟล์รูปส่วนตัวที่เข้าเกณฑ์นี้หรือไม่? ประวัติการดำเนินการจะยังคงอยู่")) return;
+    const prompt = photo.dispositionStatus === "disposing"
+      ? "การดำเนินการก่อนหน้ายังไม่เสร็จ ยืนยันให้ลองดำเนินการส่วนที่ค้างต่อหรือไม่?"
+      : "ยืนยันลบไฟล์รูปส่วนตัวที่เข้าเกณฑ์นี้หรือไม่? ประวัติการดำเนินการจะยังคงอยู่";
+    if (!photo.eligible || !photo.eligibilityAt || !window.confirm(prompt)) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await disposeAdminEmployeePhoto(photo.photoId, photo.eligibilityAt, session.csrfToken);
@@ -195,7 +198,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
               {synthetic !== null && histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].history.map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}
               {synthetic !== null && histories[employee.id]?.profilePhotos.map((photo) => <div className="admin-employee-photo-history" key={photo.photoId}>
                 <p>{photo.contentType} · {new Date(photo.uploadedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {photo.dispositionStatus === "disposed" ? "ดำเนินการแล้ว" : photo.dispositionStatus === "disposing" ? "รอการดำเนินการด้วยตนเอง" : photo.replacedAt ? "ถูกแทนที่" : "ปัจจุบัน"}{photo.activeLegalHold && " · มี legal hold"}{photo.activeException && " · มีข้อยกเว้นการเก็บรักษา"}{photo.eligibilityAt && ` · ตรวจสอบได้ตั้งแต่ ${new Date(photo.eligibilityAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}`}{photo.eligible && " · รอการตรวจสอบและดำเนินการด้วยตนเองโดยเจ้าของ"}</p>
-                {owner && histories[employee.id]?.photoDispositionEnabled && photo.eligible && photo.dispositionStatus === "retained" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void disposePhoto(employee, photo)}>ดำเนินการลบรูปที่เข้าเกณฑ์</button>}
+                {owner && histories[employee.id]?.photoDispositionEnabled && photo.eligible && photo.dispositionStatus !== "disposed" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void disposePhoto(employee, photo)}>{photo.dispositionStatus === "disposing" ? "ลองดำเนินการรูปที่ค้างต่อ" : "ดำเนินการลบรูปที่เข้าเกณฑ์"}</button>}
               </div>)}
             </form>
           </details>;

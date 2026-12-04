@@ -870,8 +870,8 @@ async function loadPhotoDisposition(db: D1Database, photoId: string, synthetic: 
     FROM employee_profile_photos photo JOIN employee_records employee ON employee.id = photo.employee_record_id
     LEFT JOIN users user ON user.id = employee.user_id
     LEFT JOIN employee_retention_dispositions disposition ON disposition.photo_id = photo.id
-    WHERE photo.id = ? AND photo.is_synthetic = ? AND employee.is_synthetic = ? AND employee.user_id IS NOT NULL
-      AND user.auth_provider = 'development' AND user.is_synthetic = ? AND user.role <> 'owner' LIMIT 1`)
+    WHERE photo.id = ? AND photo.is_synthetic = ? AND employee.is_synthetic = ? AND employee.classification <> 'O'
+      AND (employee.user_id IS NULL OR (user.is_synthetic = ? AND user.role <> 'owner')) LIMIT 1`)
     .bind(Number(synthetic), Number(synthetic), new Date().toISOString(), photoId, Number(synthetic), Number(synthetic), Number(synthetic))
     .first<EmployeePhotoRetentionRow>();
 }
