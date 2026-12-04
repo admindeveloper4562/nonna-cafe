@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AdminEmployee, AdminSession, EmployeeClassification } from "../../../packages/contracts/src";
-import { createAdminEmployee, getAdminEmployeeHistory, getAdminEmployees, updateAdminEmployee, uploadAdminEmployeePhoto } from "../../../src/client/employees-api";
+import { createAdminEmployee, disposeAdminEmployeePhoto, getAdminEmployeeHistory, getAdminEmployees, updateAdminEmployee, uploadAdminEmployeePhoto } from "../../../src/client/employees-api";
 import { releaseExpiredEmployeeId, startEmployeePinSetup } from "../../../src/client/admin-api";
 
 type EmployeeDraft = Omit<AdminEmployee, "id" | "employeeId" | "userId" | "supervisorUserId" | "accessStatus" | "pinSetupStatus" | "pinSetupExpiresAt" | "profilePhotoUploadedAt" | "revision">;
@@ -18,17 +18,20 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   const [histories, setHistories] = useState<Record<string, EmployeeHistory>>({});
   const [photoConsent, setPhotoConsent] = useState<Record<string, boolean>>({});
   const [synthetic, setSynthetic] = useState<boolean | null>(null);
+  const [photoWriteEnabled, setPhotoWriteEnabled] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const owner = session.user.role === "owner";
+  const canWriteEmployees = session.capabilities.includes("*") || session.capabilities.includes("employees:write");
 
   async function reload() {
     const result = await getAdminEmployees();
     setEmployees(result.employees);
     setSynthetic(result.synthetic);
+    setPhotoWriteEnabled(result.photoWriteEnabled);
     setEdits(Object.fromEntries(result.employees.map((employee) => [employee.id, toDraft(employee)])));
   }
 
@@ -38,6 +41,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
       if (!active) return;
       setEmployees(result.employees);
       setSynthetic(result.synthetic);
+      setPhotoWriteEnabled(result.photoWriteEnabled);
       setEdits(Object.fromEntries(result.employees.map((employee) => [employee.id, toDraft(employee)])));
     }).catch(() => { if (active) setError("โหลดรายชื่อพนักงานไม่ได้ ตรวจสอบสิทธิ์และลองอีกครั้ง"); })
       .finally(() => { if (active) setLoading(false); });
@@ -89,7 +93,25 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
       const result = await getAdminEmployeeHistory(employee.id);
       setHistories((current) => ({ ...current, [employee.id]: result }));
     }
-    catch { setError("โหลดประวัติรหัสพนักงานไม่ได้"); }
+    catch { setError("โหลดประวัติพนักงานและรูปภาพไม่ได้"); }
+  }
+
+  async function disposePhoto(employee: AdminEmployee, photo: NonNullable<EmployeeHistory["profilePhotos"][number]>) {
+    const prompt = photo.dispositionStatus === "disposing"
+      ? "การดำเนินการก่อนหน้ายังไม่เสร็จ ยืนยันให้ลองดำเนินการส่วนที่ค้างต่อหรือไม่?"
+      : "ยืนยันลบไฟล์รูปส่วนตัวที่เข้าเกณฑ์นี้หรือไม่? ประวัติการดำเนินการจะยังคงอยู่";
+    if (!photo.eligible || !photo.eligibilityAt || !window.confirm(prompt)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await disposeAdminEmployeePhoto(photo.photoId, photo.eligibilityAt, session.csrfToken);
+      const [employeesResult, history] = await Promise.all([getAdminEmployees(), getAdminEmployeeHistory(employee.id)]);
+      setEmployees(employeesResult.employees);
+      setSynthetic(employeesResult.synthetic);
+      setPhotoWriteEnabled(employeesResult.photoWriteEnabled);
+      setHistories((current) => ({ ...current, [employee.id]: history }));
+      setNotice("ดำเนินการกับรูปตามอายุการเก็บรักษาที่อนุมัติแล้ว และบันทึกประวัติไว้");
+    } catch { setError("ดำเนินการไม่ได้ รูปอาจมี legal hold หรือมีการเปลี่ยนแปลง กรุณาโหลดประวัติล่าสุด"); }
+    finally { setBusy(false); }
   }
 
   async function openPinSetup(employee: AdminEmployee) {
@@ -144,13 +166,17 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
           return <details className="admin-employee-card" key={employee.id}>
             <summary><span><strong>{employee.employeeId} · {employee.fullName}</strong><small>{classificationNames[employee.classification]} · {statusNames[employee.employmentStatus]}{synthetic && ` · บัญชี ${accessName(employee.accessStatus)} · PIN ${pinStatusName(employee.pinSetupStatus)}`}</small></span></summary>
             <form className="admin-employee-edit" onSubmit={(event) => { event.preventDefault(); void save(employee); }}>
-              {synthetic && <div className="admin-employee-photo">
+              {synthetic !== null && <div className="admin-employee-photo">
                 {employee.profilePhotoUploadedAt
                   ? <img src={`/api/v1/admin/employees/${encodeURIComponent(employee.id)}/photo?v=${encodeURIComponent(employee.profilePhotoUploadedAt)}`} alt={`รูปโปรไฟล์ ${employee.fullName}`} />
                   : <span aria-hidden="true">ไม่มีรูปโปรไฟล์</span>}
-                <label className="admin-employee-photo-consent"><input type="checkbox" checked={photoConsent[employee.id] ?? false} disabled={busy} onChange={(event) => { const checked = event.currentTarget.checked; setPhotoConsent((current) => ({ ...current, [employee.id]: checked })); }} />ยืนยันว่าได้รับอนุญาตและความยินยอมจากพนักงานแล้ว</label>
-                <label>รูปโปรไฟล์ส่วนตัว<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !photoConsent[employee.id] || employee.employmentStatus === "resigned" || employee.employmentStatus === "suspended"} onChange={(event) => { void uploadPhoto(employee, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
-                <small>บันทึกรูปและประวัติไว้ในพื้นที่ส่วนตัว รุ่นเดิมยังไม่ถูกลบจนกว่าจะมีนโยบายเก็บรักษาที่อนุมัติ</small>
+                {photoWriteEnabled && canWriteEmployees && <>
+                  <label className="admin-employee-photo-consent"><input type="checkbox" checked={photoConsent[employee.id] ?? false} disabled={busy} onChange={(event) => { const checked = event.currentTarget.checked; setPhotoConsent((current) => ({ ...current, [employee.id]: checked })); }} />ยืนยันว่าได้รับอนุญาตและความยินยอมจากพนักงานแล้ว</label>
+                  <label>รูปโปรไฟล์ส่วนตัว<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !photoConsent[employee.id] || employee.employmentStatus === "resigned" || employee.employmentStatus === "suspended"} onChange={(event) => { void uploadPhoto(employee, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
+                </>}
+                <small>{synthetic ? "บันทึกรูปและประวัติไว้ในพื้นที่ส่วนตัว ไม่มีการลบอัตโนมัติ"
+                  : photoWriteEnabled ? "รูปจริงจัดเก็บแบบส่วนตัว ต้องยืนยันความยินยอมก่อนอัปโหลด และไม่มีการลบอัตโนมัติ"
+                    : "ประวัติรูปจริงเปิดให้อ่านตามสิทธิ์เท่านั้น การเขียนรูปถูกปิดจนกว่าจะเปิดใช้ใน protected staging"}</small>
               </div>}
               <div className="admin-form-grid">
                 <label>ประเภท<select value={edit.classification} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, classification: event.target.value as EmployeeClassification } }))}>{prefixes.filter((prefix) => owner || ["S", "R", "C"].includes(prefix)).map((prefix) => <option key={prefix} value={prefix}>{prefix} · {classificationNames[prefix]}</option>)}</select></label>
@@ -163,14 +189,17 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
                 <label>สถานะการทำงาน<select value={edit.employmentStatus} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, employmentStatus: event.target.value as AdminEmployee["employmentStatus"] } }))}>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select></label>
               </div>
               <label className="admin-employee-notes">บันทึกภายใน<textarea rows={3} maxLength={1000} value={edit.internalNotes ?? ""} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, internalNotes: event.target.value || null } }))} /></label>
-              <div className="admin-form-actions"><button className="admin-secondary-button" disabled={busy} type="submit">บันทึกการเปลี่ยนแปลง</button>{synthetic && <button className="admin-secondary-button" type="button" onClick={() => void showHistory(employee)}>ประวัติรหัสพนักงาน</button>}</div>
+              <div className="admin-form-actions"><button className="admin-secondary-button" disabled={busy} type="submit">บันทึกการเปลี่ยนแปลง</button>{synthetic !== null && <button className="admin-secondary-button" type="button" onClick={() => void showHistory(employee)}>ประวัติพนักงานและรูปภาพ</button>}</div>
               {synthetic && employee.classification !== "O" && (owner || employee.classification !== "M") && employee.employmentStatus !== "resigned" && employee.employmentStatus !== "suspended" && employee.accessStatus !== "disabled" && <div className="admin-form-actions admin-employee-pin-actions">
                 <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void openPinSetup(employee)}>{employee.pinSetupStatus === "active" ? "รีเซ็ต PIN" : employee.pinSetupStatus === "not_started" ? "เปิดการตั้งค่า PIN" : "เปิดการตั้งค่า PIN ใหม่"}</button>
                 {owner && employee.pinSetupStatus === "expired" && employee.userId === null && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void releaseExpiredId(employee)}>คืนรหัสที่หมดอายุ</button>}
                 {employee.pinSetupExpiresAt && <small>หมดเวลาตั้งค่า {new Date(employee.pinSetupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</small>}
               </div>}
-              {synthetic && histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].history.map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}
-              {synthetic && histories[employee.id]?.profilePhotos.map((photo) => <p className="admin-employee-photo-history" key={photo.uploadedAt}>{photo.contentType} · {new Date(photo.uploadedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {photo.dispositionStatus === "disposed" ? "ลบตามกำหนดแล้ว" : photo.dispositionStatus === "disposing" ? "รอลบจาก private storage" : photo.replacedAt ? "ถูกแทนที่" : "ปัจจุบัน"}</p>)}
+              {synthetic !== null && histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].history.map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}
+              {synthetic !== null && histories[employee.id]?.profilePhotos.map((photo) => <div className="admin-employee-photo-history" key={photo.photoId}>
+                <p>{photo.contentType} · {new Date(photo.uploadedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {photo.dispositionStatus === "disposed" ? "ดำเนินการแล้ว" : photo.dispositionStatus === "disposing" ? "รอการดำเนินการด้วยตนเอง" : photo.replacedAt ? "ถูกแทนที่" : "ปัจจุบัน"}{photo.activeLegalHold && " · มี legal hold"}{photo.activeException && " · มีข้อยกเว้นการเก็บรักษา"}{photo.eligibilityAt && ` · ตรวจสอบได้ตั้งแต่ ${new Date(photo.eligibilityAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}`}{photo.eligible && " · รอการตรวจสอบและดำเนินการด้วยตนเองโดยเจ้าของ"}</p>
+                {owner && histories[employee.id]?.photoDispositionEnabled && photo.eligible && photo.dispositionStatus !== "disposed" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void disposePhoto(employee, photo)}>{photo.dispositionStatus === "disposing" ? "ลองดำเนินการรูปที่ค้างต่อ" : "ดำเนินการลบรูปที่เข้าเกณฑ์"}</button>}
+              </div>)}
             </form>
           </details>;
         })}
