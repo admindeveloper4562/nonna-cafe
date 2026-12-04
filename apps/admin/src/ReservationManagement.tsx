@@ -8,6 +8,7 @@ import {
   getStaffReservationInScope,
   getReservationArrivalOptionsInScope,
   arriveProtectedReservation,
+  updateProtectedStaffReservation,
   type ReservationScope,
   transitionReservationPolicy,
   updateReservationZone,
@@ -55,7 +56,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
   const [notice, setNotice] = useState("");
   const canWrite = session.capabilities.includes("reservations:write") || session.capabilities.includes("*");
   const canConfigure = session.user.role === "owner" || session.user.role === "manager";
-  const listStatus = scope === "protected_actual" ? (view === "history" ? "arrived" : statusFilter)
+  const listStatus = scope === "protected_actual" ? (view === "pending" ? "pending" : view === "history" ? "arrived" : statusFilter)
     : view === "pending" ? "pending" : statusFilter;
   const fixedStatusFilter = view === "pending" || (scope === "protected_actual" && view === "history");
   const statusFilterValue = fixedStatusFilter ? (view === "pending" ? "pending" : "arrived") : statusFilter;
@@ -124,7 +125,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
     if (!selectedId || !scope) return;
     let active = true;
     void getStaffReservationInScope(scope, selectedId).then((record) => {
-      if (active) { setDetail(record); setZoneId(record.zoneId ?? "zone-test-a"); }
+      if (active) { setDetail(record); setZoneId(record.zoneId ?? (scope === "protected_actual" ? "" : "zone-test-a")); }
     }).catch(() => { if (active) { setDetail(null); setError("เปิดรายละเอียดรายการไม่ได้"); } });
     return () => { active = false; };
   }, [selectedId, items, scope]);
@@ -164,8 +165,16 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
     setBusy(true); setError(""); setNotice("");
     try {
       if (scope === "protected_actual") {
-        if (action !== "arrived") throw new Error("Only protected arrival is available in this slice.");
-        await arriveProtectedReservation(detail.id, { expectedRevision: detail.revision, tableIds: arrivalTableIds }, session.csrfToken);
+        if (action === "arrived") {
+          await arriveProtectedReservation(detail.id, { expectedRevision: detail.revision, tableIds: arrivalTableIds }, session.csrfToken);
+        } else {
+          await updateProtectedStaffReservation(detail.id, {
+            expectedRevision: detail.revision,
+            action,
+            reasonCode: action === "confirm" ? "staff_accepted" : "staff_declined",
+            zoneId: action === "confirm" ? zoneId : null,
+          }, session.csrfToken);
+        }
       } else {
         await updateStaffReservation(detail.id, {
           expectedRevision: detail.revision,
@@ -294,6 +303,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
   }
 
   const tabs: { id: View; label: string }[] = scope === "protected_actual" ? [
+    { id: "pending", label: "รอตรวจสอบ" },
     { id: "calendar", label: "รายการจอง" },
     { id: "history", label: "มาถึงแล้ว" },
   ] : [
@@ -331,7 +341,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
         </div>
         <div className="admin-res-filters">
           <label>สถานะ<select value={statusFilterValue} disabled={fixedStatusFilter} onChange={(event) => { setStatusFilter(event.target.value); setLoading(true); }}>
-            <option value="">ทุกสถานะ</option>{scope === "protected_actual" ? <><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option></> : <><option value="pending">รอตรวจสอบ</option><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option><option value="cancelled">ยกเลิก</option><option value="declined">ปฏิเสธ</option><option value="no_show">ไม่มาตามนัด</option><option value="expired">หมดอายุ</option></>}
+            <option value="">ทุกสถานะ</option>{scope === "protected_actual" ? <><option value="pending">รอตรวจสอบ</option><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option></> : <><option value="pending">รอตรวจสอบ</option><option value="confirmed">ยืนยันแล้ว</option><option value="arrived">มาถึงแล้ว</option><option value="cancelled">ยกเลิก</option><option value="declined">ปฏิเสธ</option><option value="no_show">ไม่มาตามนัด</option><option value="expired">หมดอายุ</option></>}
           </select></label>
           <label>โซน<select value={zoneFilter} onChange={(event) => { setZoneFilter(event.target.value); setLoading(true); }}><option value="">ทุกโซน</option>{reservationZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.nameTh}</option>)}</select></label>
           <label>ค้นหารหัส / เวลา / จำนวน<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
@@ -348,6 +358,7 @@ export function ReservationManagement({ session }: { session: AdminSession }) {
             {detail ? <>
               <div className="admin-editor-panel__head"><div><p className="admin-kicker">รายละเอียด · revision {detail.revision}</p><h2>{detail.reference}</h2></div><span className={`admin-state admin-state--${detail.status}`}>{statusLabel(detail.status)}</span></div>
               <dl><div><dt>วันและเวลา</dt><dd>{detail.businessDate} · {detail.requestedTimeLocal}</dd></div><div><dt>ผู้ติดต่อ</dt><dd>{detail.guestName}</dd></div><div><dt>ช่องทาง</dt><dd>{detail.contactType}: {detail.contactValue}</dd></div><div><dt>คำขอ</dt><dd>{detail.specialRequest || "ไม่มี"}</dd></div><div><dt>ที่นั่ง</dt><dd>{detail.zoneNameTh ?? "ยังไม่จัดโซน"}</dd></div></dl>
+              {scope === "protected_actual" && canWrite && detail.status === "pending" && <div className="admin-form-actions"><label>โซนที่นั่ง<select value={zoneId} onChange={(event) => setZoneId(event.target.value)}><option value="">เลือกโซน</option>{actualZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.nameTh}</option>)}</select></label><button type="button" disabled={busy || !zoneId} onClick={() => void changeStatus("confirm")}>ยืนยันและจัดสรรความจุ</button><button type="button" disabled={busy} onClick={() => void changeStatus("decline")}>ปฏิเสธ</button></div>}
               {scope !== "protected_actual" && canWrite && detail.status === "pending" && <div className="admin-form-actions"><label>โซนจำลอง<select value={zoneId} onChange={(event) => setZoneId(event.target.value)}>{configuration?.zones.filter((zone) => zone.active).map((zone) => <option key={zone.id} value={zone.id}>{zone.nameTh} · {zone.capacity} คน</option>)}</select></label><button type="button" disabled={busy} onClick={() => void changeStatus("confirm")}>ยืนยันและจัดที่นั่ง</button><button type="button" disabled={busy} onClick={() => void changeStatus("decline")}>ปฏิเสธ</button><button type="button" disabled={busy} onClick={() => void changeStatus("cancel")}>ยกเลิกคำขอ</button></div>}
               {canWrite && detail.status === "confirmed" && <div className="admin-form-actions">
                 <fieldset className="admin-arrival-tables"><legend>โต๊ะว่าง · {detail.zoneNameTh ?? "โซนที่จองไว้"}</legend>

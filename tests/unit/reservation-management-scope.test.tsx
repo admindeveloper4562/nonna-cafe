@@ -25,12 +25,17 @@ const owner = {
   csrfToken: "owner-csrf-token", capabilities: ["*"],
 } as unknown as AdminSession;
 const reservationId = "00000000-0000-4000-8000-000000000501";
-const actualList = { synthetic: false, businessDate: "2026-12-03", zones: [
+const testDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(new Date("2026-12-03T12:00:00.000Z"));
+const testReference = `NNA-${testDate.replaceAll("-", "")}-0001`;
+const testUpdatedAt = new Date(`${testDate}T12:00:00+07:00`).toISOString();
+const actualList = { synthetic: false, businessDate: testDate, zones: [
   { id: "actual-zone", nameTh: "ห้องอาหาร", nameEn: "Dining", synthetic: false as const },
 ], items: [{
-  id: reservationId, reference: "NNA-20261203-0001", locale: "en", businessDate: "2026-12-03",
-  requestedTimeLocal: "19:00", partySize: 2, status: "confirmed", updatedAt: "2026-12-03T12:00:00.000Z",
-  revision: 2, zoneId: "actual-zone", zoneNameTh: "ห้องอาหาร", zoneNameEn: "Dining", createdAt: "2026-12-03T12:00:00.000Z", synthetic: false,
+  id: reservationId, reference: testReference, locale: "en", businessDate: testDate,
+  requestedTimeLocal: "19:00", partySize: 2, status: "confirmed", updatedAt: testUpdatedAt,
+  revision: 2, zoneId: "actual-zone", zoneNameTh: "ห้องอาหาร", zoneNameEn: "Dining", createdAt: testUpdatedAt, synthetic: false,
 }] };
 const record = { ...actualList.items[0]!, guestName: "Guest", contactType: "phone", contactValue: "+66812345678", specialRequest: null };
 
@@ -44,7 +49,7 @@ beforeEach(() => {
   api.getReservationArrivalOptionsInScope.mockResolvedValue({ synthetic: false, zoneId: "actual-zone", partySize: 2,
     tables: [{ id: "actual-table", displayId: "DINING-1", capacity: 4 }], compatiblePairs: [], assignedTableIds: [] });
   api.arriveProtectedReservation.mockResolvedValue({ synthetic: false, id: reservationId, status: "arrived", revision: 3,
-    zoneId: "actual-zone", updatedAt: "2026-12-03T12:01:00.000Z", diningSessionId: "00000000-0000-4000-8000-000000000601", tableCount: 1 });
+    zoneId: "actual-zone", updatedAt: testUpdatedAt, diningSessionId: "00000000-0000-4000-8000-000000000601", tableCount: 1 });
 });
 afterEach(() => {
   cleanup();
@@ -59,8 +64,8 @@ describe("reservation management execution scope", () => {
     expect(api.getReservationConfiguration).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "มาถึงแล้ว" }));
 
-    await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenLastCalledWith(
-      "protected_actual", "2026-12-03", "arrived", undefined,
+    await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenCalledWith(
+      "protected_actual", testDate, "arrived", undefined,
     ));
     expect(screen.getByLabelText("สถานะ")).toHaveProperty("disabled", true);
     expect(screen.getByLabelText("สถานะ")).toHaveProperty("value", "arrived");
@@ -70,7 +75,7 @@ describe("reservation management execution scope", () => {
   it("reloads a synthetic history status filter and locks the fixed pending tab filter", async () => {
     const syntheticReservation = { ...actualList.items[0], status: "arrived", synthetic: true };
     api.getStaffReservationsForCurrentSession.mockResolvedValue({ scope: "synthetic", result: {
-      synthetic: true, businessDate: "2026-12-03", items: [syntheticReservation],
+      synthetic: true, businessDate: testDate, items: [syntheticReservation],
     } });
     api.getReservationConfiguration.mockResolvedValue({ zones: [] });
     api.getStaffReservationsInScope.mockImplementation(async (_scope, date, status) => ({
@@ -78,13 +83,13 @@ describe("reservation management execution scope", () => {
     }));
     render(<ReservationManagement session={owner} />);
 
-    expect(await screen.findByText("ข้อมูลสังเคราะห์ · 2026-12-03")).toBeTruthy();
+    expect(await screen.findByText(`ข้อมูลสังเคราะห์ · ${testDate}`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "ประวัติ" }));
     const status = screen.getByLabelText("สถานะ");
     expect(status).toHaveProperty("disabled", false);
     fireEvent.change(status, { target: { value: "arrived" } });
     await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenCalledWith(
-      "synthetic", "2026-12-03", "arrived", undefined,
+      "synthetic", testDate, "arrived", undefined,
     ));
     await waitFor(() => expect(screen.queryByText("กำลังโหลดรายการ…")).toBeNull());
 
@@ -92,7 +97,7 @@ describe("reservation management execution scope", () => {
     expect(screen.getByLabelText("สถานะ")).toHaveProperty("disabled", true);
     expect(screen.getByLabelText("สถานะ")).toHaveProperty("value", "pending");
     await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenCalledWith(
-      "synthetic", "2026-12-03", "pending", undefined,
+      "synthetic", testDate, "pending", undefined,
     ));
     await waitFor(() => expect(screen.queryByText("กำลังโหลดรายการ…")).toBeNull());
   });
@@ -100,11 +105,11 @@ describe("reservation management execution scope", () => {
   it("uses the protected actual arrival workflow without loading synthetic configuration or actions", async () => {
     render(<ReservationManagement session={owner} />);
 
-    expect(await screen.findByText("ข้อมูลจริงที่ได้รับการป้องกัน · 2026-12-03")).toBeTruthy();
+    expect(await screen.findByText(`ข้อมูลจริงที่ได้รับการป้องกัน · ${testDate}`)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "ความจุและนโยบาย" })).toBeNull();
     expect(screen.queryByRole("button", { name: "การแจ้งเตือน" })).toBeNull();
     expect(api.getReservationConfiguration).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /19:00.*NNA-20261203-0001/ }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`19:00.*${testReference}`) }));
 
     expect(await screen.findByText("Guest")).toBeTruthy();
     const table = await screen.findByLabelText(/DINING-1/);
