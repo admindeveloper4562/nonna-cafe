@@ -223,7 +223,7 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   await expect(page.getByRole("heading", { name: "ข้อมูลร้านและนโยบาย" })).toBeVisible();
   await page.getByLabel("โทรศัพท์").fill("020000000");
   await page.getByRole("button", { name: "บันทึกร่าง revision ใหม่" }).click();
-  await expect(page.getByRole("status")).toContainText("บันทึก revision");
+  await expect(page.getByText(/^บันทึก revision \d+ เป็นร่างแล้ว$/)).toBeVisible();
   const delegatedChecks = await page.evaluate(async ({ csrf }) => {
     const current = await fetch("/api/v1/admin/settings").then((response) => response.json()) as { latestRevision: number; redacted?: boolean; latest?: { settings: { privacyContact: string | null; emailNotificationsEnabled: boolean } } };
     const forbidden = await fetch("/api/v1/admin/settings", {
