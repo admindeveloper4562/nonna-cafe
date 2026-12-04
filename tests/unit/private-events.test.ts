@@ -76,9 +76,14 @@ function createDatabase() {
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0057_private_event_deposit_policy.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0066_private_event_preorder_conversion.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0092_private_event_coordinator.sql"), "utf8"));
+  let batchTail: Promise<void> = Promise.resolve();
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
     async batch(statements: D1PreparedStatement[]) {
+      const previousBatch = batchTail;
+      let release!: () => void;
+      batchTail = new Promise<void>((resolve) => { release = resolve; });
+      await previousBatch;
       sqlite.exec("BEGIN IMMEDIATE");
       try {
         const results = [];
@@ -88,6 +93,8 @@ function createDatabase() {
       } catch (error) {
         sqlite.exec("ROLLBACK");
         throw error;
+      } finally {
+        release();
       }
     },
   } as unknown as D1Database;
@@ -328,6 +335,33 @@ describe("private event reservation integration", () => {
       ]);
     expect(() => fixture.sqlite.prepare(`UPDATE private_events SET coordinator_user_id = 'staff-1', revision = revision + 1
       WHERE id = ?`).run(event.id)).toThrow();
+  });
+
+  it("records only the assignment that wins a concurrent revision", async () => {
+    const fixture = createDatabase();
+    currentApp = fixture.app;
+    currentDb = fixture.db;
+    const created = await request(managerToken, "/api/v1/admin/private-events", {
+      method: "POST", body: JSON.stringify({ reservationId, expectedReservationRevision: 2, eventLabel: "Concurrent assignment test" }),
+    });
+    expect(created.status).toBe(201);
+    const event = await created.json() as { id: string };
+
+    const assignments = await Promise.all([
+      request(ownerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+        method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: "manager-1" }),
+      }),
+      request(managerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+        method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: "manager-1" }),
+      }),
+    ]);
+
+    expect(assignments.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(fixture.sqlite.prepare("SELECT revision, coordinator_user_id AS coordinatorUserId FROM private_events WHERE id = ?")
+      .get(event.id)).toEqual({ revision: 2, coordinatorUserId: "manager-1" });
+    expect(fixture.sqlite.prepare(`SELECT COUNT(*) AS count FROM audit_events
+      WHERE entity_type = 'private_event' AND entity_id = ? AND action = 'private_event.coordinator.assigned'`)
+      .get(event.id)).toEqual({ count: 1 });
   });
 
   it("captures only an owner-published deposit policy revision and keeps it through arrival", async () => {

@@ -21,6 +21,7 @@ vi.mock("../../src/client/staff-reservation-api", () => ({ getStaffReservations:
 import { PrivateEventManagement } from "../../apps/admin/src/PrivateEventManagement";
 
 const id = "00000000-0000-4000-8000-000000000501";
+const secondId = "00000000-0000-4000-8000-000000000503";
 const timestamp = "2026-12-04T10:00:00.000Z";
 const event: PrivateEvent = {
   id, reservationId: "00000000-0000-4000-8000-000000000502", eventLabel: "Synthetic gathering",
@@ -62,5 +63,23 @@ describe("private event coordinator UI", () => {
     await waitFor(() => expect(api.assignPrivateEventCoordinator).toHaveBeenCalledWith(id,
       { expectedRevision: 1, coordinatorUserId: "manager-1" }, session));
     expect(await screen.findByText("มอบหมายผู้ประสานงาน Synthetic Manager แล้ว")).toBeTruthy();
+  });
+
+  it("prevents switching event while coordinator assignment is saving", async () => {
+    let finishAssignment!: (value: PrivateEvent) => void;
+    api.getPrivateEvents.mockResolvedValue({ events: [event, { ...event, id: secondId, eventLabel: "Another gathering" }], synthetic: true });
+    api.assignPrivateEventCoordinator.mockReturnValue(new Promise((resolve) => { finishAssignment = resolve; }));
+
+    render(<PrivateEventManagement session={session} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Synthetic gathering/ }));
+    fireEvent.change(await screen.findByLabelText("ผู้จัดการผู้ประสานงาน"), { target: { value: "manager-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "บันทึกผู้ประสานงาน" }));
+
+    const otherEvent = await screen.findByRole("button", { name: /Another gathering/ });
+    await waitFor(() => expect((otherEvent as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.click(otherEvent);
+    finishAssignment({ ...event, revision: 2, coordinatorUserId: "manager-1", coordinatorDisplayName: "Synthetic Manager" });
+
+    expect(await screen.findByRole("heading", { name: "Synthetic gathering" })).toBeTruthy();
   });
 });

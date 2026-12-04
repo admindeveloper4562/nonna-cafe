@@ -336,7 +336,7 @@ export function PrivateEventManagement({ session }: { session: AdminSession }) {
       <div className="admin-private-event-layout">
         <div className="admin-menu-list" aria-label="รายการงานเลี้ยงส่วนตัว">
           <div className="admin-menu-list__head"><span>วัน · เวลา · จำนวนคน</span><span>สถานะ</span></div>
-          {events.length ? events.map((event) => <button key={event.id} type="button" className={`admin-menu-row${selectedEventId === event.id ? " is-selected" : ""}`} aria-pressed={selectedEventId === event.id} onClick={() => { setSelectedEventId(event.id); setCoordinatorSelection(event.coordinatorUserId ?? ""); }}>
+          {events.length ? events.map((event) => <button key={event.id} type="button" className={`admin-menu-row${selectedEventId === event.id ? " is-selected" : ""}`} aria-pressed={selectedEventId === event.id} disabled={busy} onClick={() => { setSelectedEventId(event.id); setCoordinatorSelection(event.coordinatorUserId ?? ""); }}>
             <span className="admin-menu-row__main"><b>{event.eventLabel}</b><small>{event.businessDate} · {event.requestedTimeLocal} · {event.partySize} คน · {event.zoneId ?? "ยังไม่มีโซน"} · ผู้ประสานงาน: {event.coordinatorDisplayName ?? "ยังไม่กำหนด"}</small></span><span className={`admin-state admin-state--${event.status}`}>{eventStatus(event.status)}</span>
           </button>) : <p className="admin-empty-note">ยังไม่มีรายการงานเลี้ยงสังเคราะห์</p>}
         </div>

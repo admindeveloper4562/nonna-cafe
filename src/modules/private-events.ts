@@ -287,7 +287,7 @@ privateEventsApi.put("/admin/private-events/:id/coordinator", async (context) =>
           parsed.data.coordinatorUserId, parsed.data.coordinatorUserId),
       db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
         SELECT ?, ?, ?, 'private_event', ?, ?, ?, json_object('fromCoordinatorUserId', ?, 'toCoordinatorUserId', ?, 'revision', ?)
-        WHERE EXISTS (SELECT 1 FROM private_events WHERE id = ? AND revision = ? AND coordinator_user_id IS ? AND is_synthetic = 1)`)
+        WHERE changes() = 1 AND EXISTS (SELECT 1 FROM private_events WHERE id = ? AND revision = ? AND coordinator_user_id IS ? AND is_synthetic = 1)`)
         .bind(crypto.randomUUID(), access.user.id,
           parsed.data.coordinatorUserId === null ? "private_event.coordinator.unassigned" : "private_event.coordinator.assigned",
           id, context.get("requestId"), now, previous.coordinatorUserId, parsed.data.coordinatorUserId,
