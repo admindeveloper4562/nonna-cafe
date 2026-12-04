@@ -180,6 +180,14 @@ export const QrOrderingSuspensionSchema = z.object({
   revision: z.number().int().nonnegative(),
 }).strict();
 
+export const ProtectedQrOrderingSuspensionSchema = z.object({
+  configured: z.boolean(),
+  suspended: z.boolean().nullable(),
+  revision: z.number().int().nonnegative(),
+}).strict().refine((value) => value.configured === (value.suspended !== null), {
+  message: "Configured QR ordering safety must have an explicit suspension state.",
+});
+
 export const QrOrderingSuspensionValueSchema = QrOrderingSuspensionSchema.pick({ suspended: true });
 
 export const QrOrderingSuspensionInputSchema = z.object({
@@ -204,7 +212,7 @@ export const PublicRestaurantSettingsSchema = z.object({
   openingHours: RestaurantSettingsSchema.shape.openingHours, socialLinks: RestaurantSettingsSchema.shape.socialLinks,
   dateOverrides: RestaurantSettingsSchema.shape.dateOverrides.optional(), parkingInstructions: z.string().nullable().optional(),
   icePolicy: ServiceItemPolicySchema, takeawayPackagingPolicy: ServiceItemPolicySchema,
-  payment: PublicPaymentSettingsSchema.optional(), synthetic: z.literal(true),
+  payment: PublicPaymentSettingsSchema.optional(), synthetic: z.boolean(),
 });
 
 const PreparationStationNameSchema = z.string().trim().min(1).max(100).nullable();
@@ -356,4 +364,5 @@ export type WebsiteNavigationSettings = z.infer<typeof WebsiteNavigationSettings
 export type AdminWebsiteNavigation = z.infer<typeof AdminWebsiteNavigationSchema>;
 export type PublicWebsiteNavigation = z.infer<typeof PublicWebsiteNavigationSchema>;
 export type QrOrderingSuspension = z.infer<typeof QrOrderingSuspensionSchema>;
+export type ProtectedQrOrderingSuspension = z.infer<typeof ProtectedQrOrderingSuspensionSchema>;
 export type QrOrderingSuspensionInput = z.infer<typeof QrOrderingSuspensionInputSchema>;

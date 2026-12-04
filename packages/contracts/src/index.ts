@@ -134,6 +134,7 @@ export {
   StaffTableOperationsSchema,
   WalkInDiningSessionInputSchema,
   StaffDiningSessionsSchema,
+  ProtectedStaffDiningSessionsSchema,
   DiningSessionCreateResultSchema,
   DiningSessionMoveInputSchema,
   DiningSessionMoveResultSchema,
@@ -177,10 +178,11 @@ export {
   EmployeeRetentionDispositionInputSchema,
   EmployeeRetentionDispositionResultSchema,
   PrivacyAdminResponseSchema,
+  ProtectedPrivacyRetentionPreviewSchema,
   PrivacyRequestResultSchema,
   PrivacyRequestDetailSchema,
 } from "./privacy";
-export type { PrivacyAdminResponse, PrivacyRequestInput } from "./privacy";
+export type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview } from "./privacy";
 export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEventNameSchema, AnalyticsRouteIdSchema } from "./analytics";
 export type { AnalyticsEventInput } from "./analytics";
 export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrendReportSchema } from "./analytics-reports";
@@ -258,7 +260,7 @@ export {
 } from "./public";
 export type { ApiLocale, ContentBlock, MenuOptionChoice, PublicMenuOptionChoice, PublicExperiencesResponse, PublicMenuItem, PublicMenuResponse, PublicPage } from "./public";
 export {
-  GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema,
+  GUEST_ORDER_BODY_MAX_BYTES, GuestCurrentOrdersSchema, GuestOrderInputSchema, GuestOrderReceiptSchema, ProtectedStaffOrderReceiptSchema,
   GuestOrderEditInputSchema, GuestOrderCancelInputSchema, ManagerOrderCorrectionInputSchema,
   ManagerOrderCorrectionContextSchema,
   OrderChangeResultSchema,
@@ -391,6 +393,7 @@ export {
   PublicRestaurantSettingsSchema,
   PreparationStationsSettingsSchema,
   QrOrderingSuspensionSchema,
+  ProtectedQrOrderingSuspensionSchema,
   QrOrderingSuspensionValueSchema,
   QrOrderingSuspensionInputSchema,
   PreparationStationsDraftInputSchema,
@@ -408,7 +411,7 @@ export {
   AdminWebsiteNavigationSchema,
   PublicWebsiteNavigationSchema,
 } from "./settings";
-export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, QrOrderingSuspensionInput, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, ProtectedQrOrderingSuspension, QrOrderingSuspensionInput, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

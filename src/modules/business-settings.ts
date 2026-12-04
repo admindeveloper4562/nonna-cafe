@@ -7,12 +7,14 @@ import {
   AdminSettingsPatchInputSchema,
   QrOrderingSuspensionInputSchema,
   QrOrderingSuspensionSchema,
+  QrOrderingSuspensionValueSchema,
   PrivateEventDepositPolicySchema,
   AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
   PaymentPolicySchema,
   PaymentDestinationVerificationInputSchema,
   PaymentDestinationVerificationResultSchema,
+  ProtectedQrOrderingSuspensionSchema,
   PreparationStationsDraftInputSchema,
   PreparationStationsVerificationResultSchema,
   PreparationStationsSettingsSchema,
@@ -68,31 +70,46 @@ export async function effectiveBillingPaymentMethods(db: D1Database, localDevelo
 }
 
 businessSettingsApi.get("/public/restaurant-settings", async (context) => {
-  if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  const protectedActual = context.env.APP_ENV === "staging" && String(context.env.PROTECTED_CMS_ENABLED) === "true";
+  if ((!protectedActual && context.env.APP_ENV !== "development") || !context.env.DB) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  const synthetic = !protectedActual;
   const locale = context.req.query("locale") ?? "th";
   if (locale !== "th" && locale !== "en") return apiFailure(context, "INVALID_REQUEST", "Choose Thai or English.", 400);
-  const row = await context.env.DB.prepare(`SELECT id, revision, value_json AS valueJson FROM settings_revisions
-    WHERE setting_key = 'restaurant_profile' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
-    .first<{ id: string; revision: number; valueJson: string }>();
+  const row = await context.env.DB.prepare(`SELECT revision.id, revision.revision, revision.value_json AS valueJson,
+      COALESCE(author.is_synthetic, 1) AS synthetic
+    FROM settings_revisions revision LEFT JOIN users author ON author.id = revision.author_id
+    WHERE revision.setting_key = 'restaurant_profile' AND revision.state = 'published'
+      AND COALESCE(author.is_synthetic, 1) = ?
+    ORDER BY revision.revision DESC LIMIT 1`).bind(Number(synthetic))
+    .first<{ id: string; revision: number; valueJson: string; synthetic: number }>();
   if (!row) return apiFailure(context, "NOT_FOUND", "Restaurant details have not been published.", 404);
   const settings = parseSettings(row.valueJson);
   if (!settings) return apiFailure(context, "SERVICE_UNAVAILABLE", "Published restaurant details are unavailable.", 503);
   const ownerVerified = await context.env.DB.prepare(`SELECT 1 AS verified FROM audit_events event
-    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner' AND actor.is_synthetic = ?
     WHERE event.entity_type = 'setting' AND event.entity_id = ? AND event.action = 'settings.restaurant_profile.verified'
-    LIMIT 1`).bind(row.id).first<{ verified: number }>();
+    LIMIT 1`).bind(Number(synthetic), row.id).first<{ verified: number }>();
+  if (protectedActual && (!ownerVerified || !settings.enabledLanguages.includes(locale))) {
+    return apiFailure(context, "NOT_FOUND", "Restaurant details have not been published.", 404);
+  }
   const destinationCheck = await context.env.DB.prepare(`SELECT details_json AS detailsJson FROM audit_events event
-    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner'
+    JOIN users actor ON actor.id = event.actor_id AND actor.role = 'owner' AND actor.is_synthetic = ?
     WHERE event.entity_type = 'setting' AND event.entity_id = ?
       AND event.action = 'settings.restaurant_profile.payment_destination.verified'
-    ORDER BY event.occurred_at DESC LIMIT 1`).bind(row.id).first<{ detailsJson: string }>();
+    ORDER BY event.occurred_at DESC LIMIT 1`).bind(Number(synthetic), row.id).first<{ detailsJson: string }>();
   const verifiedMethods = verifiedDestinationMethods(destinationCheck?.detailsJson ?? null, row.revision);
   const qrAvailable = !settings.paymentPolicy.officialQrMediaAssetId
     || (Boolean(context.env.MEDIA) && context.env.MEDIA_PUBLISHING_ENABLED === "true"
-      && await isApprovedPaymentQrAsset(context.env.DB, settings.paymentPolicy.officialQrMediaAssetId, true));
+      && await isApprovedPaymentQrAsset(context.env.DB, settings.paymentPolicy.officialQrMediaAssetId,
+        context.env.APP_ENV === "development" && synthetic));
   const transferReady = isPaymentPolicyConfigured(settings.paymentPolicy) && qrAvailable;
   const publicMethods = settings.paymentPolicy.acceptedMethods.filter((method) =>
     method === "cash" || (transferReady && verifiedMethods.includes(method)));
+  const configuredTransfers = settings.paymentPolicy.acceptedMethods.filter((method) => method !== "cash");
+  const showSharedDestination = !protectedActual || (configuredTransfers.length > 0
+    && configuredTransfers.every((method) => publicMethods.includes(method)));
   const payment = ownerVerified && publicMethods.length > 0
     ? {
       acceptedMethods: publicMethods,
@@ -101,8 +118,10 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
         ? settings.paymentPolicy.destination.accountHolderName : null,
       bankAccountNumber: publicMethods.includes("bank_transfer") ? settings.paymentPolicy.destination.accountNumber : null,
       promptPayIdentifier: publicMethods.includes("promptpay") ? settings.paymentPolicy.destination.promptPayIdentifier : null,
-      instructions: locale === "th" ? settings.paymentPolicy.destination.instructionsTh : settings.paymentPolicy.destination.instructionsEn,
-      approvedQrUrl: transferReady && settings.paymentPolicy.officialQrMediaAssetId
+      instructions: showSharedDestination
+        ? (locale === "th" ? settings.paymentPolicy.destination.instructionsTh : settings.paymentPolicy.destination.instructionsEn)
+        : null,
+      approvedQrUrl: showSharedDestination && transferReady && settings.paymentPolicy.officialQrMediaAssetId
         ? `/media/assets/${encodeURIComponent(settings.paymentPolicy.officialQrMediaAssetId)}` : null,
       promptPayLedgerMethod: publicMethods.includes("promptpay") ? "bank_transfer" as const : null,
     } : undefined;
@@ -124,7 +143,7 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
     icePolicy: settings.icePolicy,
     takeawayPackagingPolicy: settings.takeawayPackagingPolicy,
     ...(payment ? { payment } : {}),
-    synthetic: true,
+    synthetic: row.synthetic === 1,
   }));
 });
 
@@ -179,6 +198,75 @@ businessSettingsApi.patch("/admin/qr-ordering-suspension", async (context) => {
     }
   } catch { return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409); }
   return context.json(QrOrderingSuspensionSchema.parse({ suspended: parsed.data.suspended, revision }));
+});
+
+businessSettingsApi.get("/admin/protected/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:read");
+  if (actor instanceof Response) return actor;
+  const state = await readProtectedQrOrderingSuspension(context.env.DB!);
+  if (!state) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  return context.json(ProtectedQrOrderingSuspensionSchema.parse(state));
+});
+
+businessSettingsApi.patch("/admin/protected/qr-ordering-suspension", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:write", true);
+  if (actor instanceof Response) return actor;
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the QR ordering safety update.", body.kind === "large" ? 413 : 400);
+  const parsed = QrOrderingSuspensionInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the QR ordering safety update.", 422);
+
+  const db = context.env.DB!;
+  const current = await readProtectedQrOrderingSuspension(db);
+  if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
+  if (parsed.data.expectedRevision !== current.revision) return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+  if (!current.configured && actor.user.role !== "owner") {
+    return apiFailure(context, "FORBIDDEN", "Only the owner can initialize QR ordering safety.", 403);
+  }
+  if (current.configured && actor.user.role !== "owner" && !parsed.data.suspended) {
+    return apiFailure(context, "FORBIDDEN", "Only the owner can resume QR ordering.", 403);
+  }
+
+  const globalRevision = await db.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'")
+    .first<{ revision: number | null }>();
+  const previousGlobalRevision = globalRevision?.revision ?? 0;
+  const revision = previousGlobalRevision + 1;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const action = !current.configured ? "settings.qr_ordering.initialized"
+    : parsed.data.suspended ? "settings.qr_ordering.suspended" : "settings.qr_ordering.resumed";
+  try {
+    const results = await db.batch<{ id: string; revision: number }>([
+      db.prepare(`INSERT INTO settings_revisions
+        (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+        SELECT ?, 'qr_ordering_emergency', ?, ?, 'published', ?, ?, ?
+        WHERE COALESCE((SELECT MAX(actual.revision) FROM settings_revisions actual
+          JOIN users author ON author.id = actual.author_id AND author.is_synthetic = 0
+          WHERE actual.setting_key = 'qr_ordering_emergency' AND actual.state = 'published'), 0) = ?
+          AND COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'), 0) = ?
+        RETURNING id, revision`)
+        .bind(id, revision, JSON.stringify({ suspended: parsed.data.suspended }), actor.user.id, now, now,
+          current.revision, previousGlobalRevision),
+      db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'setting', 'qr_ordering_emergency', ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM settings_revisions setting JOIN users author
+          ON author.id = setting.author_id AND author.is_synthetic = 0
+          WHERE setting.id = ? AND setting.setting_key = 'qr_ordering_emergency'
+            AND setting.revision = ? AND setting.state = 'published')
+        RETURNING id`)
+        .bind(crypto.randomUUID(), actor.user.id, action, context.get("requestId"), now,
+          JSON.stringify({ suspended: parsed.data.suspended, revision, initialized: !current.configured }), id, revision),
+    ]);
+    if (results[0]?.results?.[0]?.id !== id || results[1]?.results?.[0]?.id === undefined) {
+      return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409);
+  }
+  return context.json(ProtectedQrOrderingSuspensionSchema.parse({ configured: true, suspended: parsed.data.suspended, revision }));
 });
 
 businessSettingsApi.patch("/admin/settings", async (context) => {
@@ -1085,6 +1173,18 @@ export function maskedProviderStatus(env: unknown, deliveryFlags: readonly strin
 }
 
 type RestaurantProfileAccess = { actor: Actor; synthetic: boolean };
+
+async function readProtectedQrOrderingSuspension(db: D1Database) {
+  const row = await db.prepare(`SELECT revision.revision, revision.value_json AS valueJson FROM settings_revisions revision
+    JOIN users author ON author.id = revision.author_id AND author.is_synthetic = 0
+    WHERE revision.setting_key = 'qr_ordering_emergency' AND revision.state = 'published'
+    ORDER BY revision.revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>();
+  if (!row) return ProtectedQrOrderingSuspensionSchema.parse({ configured: false, suspended: null, revision: 0 });
+  try {
+    const value = QrOrderingSuspensionValueSchema.parse(JSON.parse(row.valueJson));
+    return ProtectedQrOrderingSuspensionSchema.parse({ configured: true, suspended: value.suspended, revision: row.revision });
+  } catch { return null; }
+}
 
 async function restaurantProfileActor(context: RequestContext, capability: "settings:read" | "settings:write", mutation = false): Promise<RestaurantProfileAccess | Response> {
   if (isLocalDevelopment(context)) {

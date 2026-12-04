@@ -48,7 +48,7 @@ function stations(name: string) {
   ] };
 }
 
-async function fixture(options: { appEnv?: "staging" | "production"; cms?: string; role?: "owner" | "manager" } = {}) {
+async function fixture(options: { appEnv?: "staging" | "production"; cms?: string; role?: "owner" | "manager"; approvedMedia?: boolean } = {}) {
   const email = "owner@example.test";
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
@@ -94,7 +94,9 @@ async function fixture(options: { appEnv?: "staging" | "production"; cms?: strin
   const env = {
     APP_ENV: appEnv, DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_CMS_ENABLED: options.cms ?? "true", DB,
-    MEDIA_PUBLISHING_ENABLED: "false", PUBLIC_ORIGIN: "", RESERVATIONS_ENABLED: "false",
+    MEDIA_PUBLISHING_ENABLED: options.approvedMedia ? "true" : "false",
+    ...(options.approvedMedia ? { MEDIA: {} } : {}),
+    PUBLIC_ORIGIN: "", RESERVATIONS_ENABLED: "false",
   } as unknown as Env;
   const host = appEnv === "production" ? "https://nonna.example.test" : "https://staging-nonna.example.test";
   return { env, host, queries, batches, sqlite };
@@ -124,6 +126,137 @@ describe("protected restaurant profile CMS", () => {
     expect(JSON.stringify(body)).not.toContain("Synthetic café");
     expect(f.queries.filter(({ sql }) => sql.includes("FROM settings_revisions") && sql.includes("setting_key = 'restaurant_profile'"))
       .every(({ sql }) => sql.includes("author.is_synthetic") && sql.includes("= 0"))).toBe(true);
+  });
+
+  it("publishes only owner-verified actual settings when the protected CMS is enabled", async () => {
+    const f = await fixture();
+    const now = new Date().toISOString();
+    const base = profile("Actual café");
+    const settings = {
+      ...base,
+      privacyContact: "private-owner@example.test",
+      privacyNoticeUrl: "https://private.example.test/privacy",
+      paymentPolicy: {
+        ...base.paymentPolicy,
+        acceptedMethods: ["bank_transfer" as const],
+        destination: { ...base.paymentPolicy.destination, bankName: "Example Bank", accountHolderName: "NONNA",
+          accountNumber: "1234567890", instructionsTh: "โอนเงินไปยังบัญชีร้าน", instructionsEn: "Transfer to restaurant account" },
+      },
+    };
+    f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'").run(JSON.stringify(settings));
+    f.sqlite.prepare(`INSERT INTO audit_events
+      VALUES ('actual-verification', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
+        'actual-settings-5', 'request-1', ?, '{}')`).run(now);
+
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { displayName: string | null; synthetic: boolean };
+    expect(body.displayName).toBe("Actual café");
+    expect(body.synthetic).toBe(false);
+    expect(JSON.stringify(body)).not.toContain("Synthetic café");
+    expect(JSON.stringify(body)).not.toContain("private-owner@example.test");
+    expect(JSON.stringify(body)).not.toContain("1234567890");
+    expect(f.queries.some(({ sql }) => sql.includes("FROM settings_revisions")
+      && sql.includes("COALESCE(author.is_synthetic, 1) = ?"))).toBe(true);
+  });
+
+  it("reveals only the approved destination after its own revision-bound owner verification", async () => {
+    const f = await fixture();
+    const now = new Date().toISOString();
+    const base = profile("Actual café");
+    f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'").run(JSON.stringify({
+      ...base,
+      paymentPolicy: { ...base.paymentPolicy, acceptedMethods: ["bank_transfer"], destination: {
+        ...base.paymentPolicy.destination, bankName: "Example Bank", accountHolderName: "NONNA",
+        accountNumber: "1234567890", instructionsTh: "โอนเงินไปยังบัญชีร้าน", instructionsEn: "Transfer to restaurant account",
+      } },
+    }));
+    f.sqlite.prepare(`INSERT INTO audit_events VALUES
+      ('actual-profile-verification', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
+        'actual-settings-5', 'request-1', ?, '{}'),
+      ('actual-destination-verification', 'owner-1', 'settings.restaurant_profile.payment_destination.verified', 'setting',
+        'actual-settings-5', 'request-2', ?, ?)`)
+      .run(now, now, JSON.stringify({ revision: 5, verification: "owner_attested_external_check", verifiedMethods: ["bank_transfer"] }));
+
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      synthetic: false,
+      payment: { acceptedMethods: ["bank_transfer"], bankName: "Example Bank", bankAccountNumber: "1234567890" },
+    });
+  });
+
+  it("does not expose unverified actual or synthetic profile data publicly", async () => {
+    const f = await fixture();
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(404);
+    expect(f.queries.some(({ sql }) => sql.includes("COALESCE(author.is_synthetic, 1) = ?"))).toBe(true);
+  });
+
+  it("keeps the public actual-settings route closed while protected CMS is disabled", async () => {
+    const f = await fixture({ cms: "false" });
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(404);
+    expect(f.queries).toHaveLength(0);
+  });
+
+  it("rejects public actual settings in production even with protected CMS enabled", async () => {
+    const f = await fixture({ appEnv: "production" });
+    f.sqlite.prepare(`INSERT INTO audit_events VALUES
+      ('verify-prod', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
+        'actual-settings-5', 'request-1', ?, '{}')`).run(new Date().toISOString());
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    expect(response.status).toBe(404);
+    expect(f.queries).toHaveLength(0);
+  });
+
+  it("withholds disabled actual languages even when their text is present", async () => {
+    const f = await fixture();
+    f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'")
+      .run(JSON.stringify({ ...profile("Actual café"), displayNameEn: "Unpublished translation" }));
+    f.sqlite.prepare(`INSERT INTO audit_events VALUES
+      ('verify-lang', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
+        'actual-settings-5', 'request-1', ?, '{}')`).run(new Date().toISOString());
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=en`, {}, f.env);
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain("Unpublished translation");
+  });
+
+  it("keeps approved QR and transfer instructions private until the destination is verified", async () => {
+    const f = await fixture({ approvedMedia: true });
+    f.sqlite.exec(`
+      CREATE TABLE media_asset_records (asset_id TEXT, archived_at TEXT, rights_state TEXT,
+        local_development_approved INTEGER, owner_publication_status TEXT);
+      CREATE TABLE media_derivatives (media_id TEXT);
+      INSERT INTO media_asset_records VALUES ('approved-qr', NULL, 'approved', 0, 'approved');
+      INSERT INTO media_derivatives VALUES ('approved-qr');
+    `);
+    const base = profile("Actual café");
+    f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'").run(JSON.stringify({
+      ...base, paymentPolicy: {
+        ...base.paymentPolicy, acceptedMethods: ["cash", "bank_transfer"], officialQrMediaAssetId: "approved-qr",
+        destination: { ...base.paymentPolicy.destination, bankName: "Example Bank", accountHolderName: "NONNA",
+          accountNumber: "1234567890", instructionsTh: "Transfer test 1234567890" },
+      },
+    }));
+    const insert = f.sqlite.prepare(`INSERT INTO audit_events VALUES
+      (?, 'owner-1', ?, 'setting', 'actual-settings-5', ?, ?, ?)`);
+    const now = new Date().toISOString();
+    insert.run("verify-cash", "settings.restaurant_profile.verified", "request-1", now, "{}");
+    const request = () => worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const cashOnly = await request();
+    expect(cashOnly.status).toBe(200);
+    expect(await cashOnly.json()).toMatchObject({ payment: {
+      acceptedMethods: ["cash"], bankAccountNumber: null, instructions: null, approvedQrUrl: null,
+    } });
+    insert.run("verify-bank", "settings.restaurant_profile.payment_destination.verified", "request-2", now,
+      JSON.stringify({ revision: 5, verification: "owner_attested_external_check", verifiedMethods: ["bank_transfer"] }));
+    const withTransfer = await request();
+    expect(withTransfer.status).toBe(200);
+    expect(await withTransfer.json()).toMatchObject({ payment: {
+      acceptedMethods: ["cash", "bank_transfer"], bankAccountNumber: "1234567890",
+      instructions: "Transfer test 1234567890", approvedQrUrl: "/media/assets/approved-qr",
+    } });
   });
 
   it("reports protected readiness from actual settings rows without counting synthetic revisions", async () => {

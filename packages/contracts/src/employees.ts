@@ -47,7 +47,7 @@ export const AdminEmployeeSchema = EmployeeFieldsSchema.extend({
   profilePhotoUploadedAt: z.string().nullable(),
   revision: z.number().int().positive(),
 });
-export const AdminEmployeesSchema = z.object({ employees: z.array(AdminEmployeeSchema), synthetic: z.boolean() });
+export const AdminEmployeesSchema = z.object({ employees: z.array(AdminEmployeeSchema), synthetic: z.boolean(), photoWriteEnabled: z.boolean() });
 export const AdminEmployeeMutationSchema = z.object({ id: z.string(), employeeId: z.string(), classification: EmployeeClassificationSchema, revision: z.number().int().positive(), setupExpiresAt: z.string().nullable().optional() });
 export const EmployeePinSetupMutationSchema = z.object({ employeeId: EmployeeIdSchema, setupExpiresAt: z.string(), pinSetupStatus: z.literal("pending"), revision: z.number().int().positive() });
 export const EmployeeIdReleaseMutationSchema = z.object({ employeeId: z.string(), released: z.literal(true) });
@@ -56,14 +56,18 @@ export const EmployeeProfilePhotoMutationSchema = z.object({
 });
 export const AdminEmployeeHistorySchema = z.object({
   employeeId: z.string(),
+  photoDispositionEnabled: z.boolean(),
   history: z.array(z.object({
     displayId: z.string(), classification: EmployeeClassificationSchema,
     assignedAt: z.string(), retiredAt: z.string().nullable(), retiredReason: z.string().nullable(),
   })),
   profilePhotos: z.array(z.object({
+    photoId: z.string(),
     contentType: z.enum(["image/jpeg", "image/png", "image/webp"]), byteSize: z.number().int().positive(),
     uploadedAt: z.string(), replacedAt: z.string().nullable(),
     dispositionStatus: z.enum(["retained", "disposing", "disposed"]),
+    reasonCode: z.enum(["photo_replaced_30_days", "former_employee_photo_90_days"]).nullable(),
+    eligibilityAt: z.string().nullable(), eligible: z.boolean(), activeLegalHold: z.boolean(), activeException: z.boolean(),
   })),
 });
 

@@ -146,12 +146,19 @@ describe("order item provenance migration", () => {
       .toEqual({ is_synthetic: provenance });
   });
 
-  it("rejects actual guest-origin orders before staff ordering is enabled", () => {
-    expect(() => database.prepare(`INSERT INTO orders
+  it("accepts actual guest-origin orders only with an actual occupied-session device", () => {
+    database.prepare(`INSERT INTO orders
       (id, session_id, guest_device_session_id, entry_source, entered_by, idempotency_key, request_hash,
        status, revision, total_satang, currency, locale, is_synthetic, created_at)
       VALUES ('actual-guest-order', ?, ?, 'guest', NULL, 'actual-guest-order-key', ?, 'building', 0, 0, 'THB', 'en', 0, ?)`)
-      .run(actualScope.sessionId, actualScope.guestSessionId, "a".repeat(64), timestamp))
+      .run(actualScope.sessionId, actualScope.guestSessionId, "a".repeat(64), timestamp);
+    expect(database.prepare("SELECT entry_source, is_synthetic FROM orders WHERE id='actual-guest-order'").get())
+      .toEqual({ entry_source: "guest", is_synthetic: 0 });
+    expect(() => database.prepare(`INSERT INTO orders
+      (id, session_id, guest_device_session_id, entry_source, entered_by, idempotency_key, request_hash,
+       status, revision, total_satang, currency, locale, is_synthetic, created_at)
+      VALUES ('actual-guest-cross-scope', ?, ?, 'guest', NULL, 'actual-guest-cross-scope-key', ?, 'building', 0, 0, 'THB', 'en', 0, ?)`)
+      .run(actualScope.sessionId, syntheticScope.guestSessionId, "b".repeat(64), timestamp))
       .toThrow(/order_session_not_available/);
   });
 

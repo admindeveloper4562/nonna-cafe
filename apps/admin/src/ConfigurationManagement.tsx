@@ -84,6 +84,15 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
     }
   }
 
+  async function refreshReadiness() {
+    setError("");
+    try {
+      setReadiness(await getConfigurationReadiness());
+    } catch {
+      setError("อัปเดตความพร้อมไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง");
+    }
+  }
+
   useEffect(() => {
     let active = true;
     void Promise.all([getPreparationStations(), getConfigurationReadiness()]).then(([stationData, readinessData]) => {
@@ -141,7 +150,7 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
     {error && <p className="admin-alert" role="alert">{error}</p>}
     {notice && <p className="admin-success" role="status">{notice}</p>}
     {loading || !readiness || !stations ? <p className="admin-inline-loading" role="status">กำลังโหลดสถานะการตั้งค่า…</p> : <>
-      {owner && <OwnerSetupResume readiness={readiness} onNavigate={onNavigate} />}
+      {owner && <OwnerSetupResume readiness={readiness} onNavigate={onNavigate} onRefresh={() => { void refreshReadiness(); }} />}
       <section className="admin-configuration-panel" aria-labelledby="configuration-readiness-heading">
         <div className="admin-configuration-panel__heading">
           <div><p className="admin-kicker">ข้อกำหนด v0.2.0</p><h2 id="configuration-readiness-heading">สถานะการตั้งค่า 15 หมวด</h2></div>
@@ -220,25 +229,46 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
   </section>;
 }
 
-function OwnerSetupResume({ readiness, onNavigate }: { readiness: AdminConfigurationReadiness; onNavigate?: (section: string) => void }) {
+function OwnerSetupResume({ readiness, onNavigate, onRefresh }: { readiness: AdminConfigurationReadiness; onNavigate?: (section: string) => void; onRefresh: () => void }) {
   const complete = new Set(["configured", "verified", "approved"]);
   const externalOnly = new Set<keyof AdminConfigurationReadiness["configuration"]["categories"]>([
     "identity-security-access", "backup-continuity-handover",
   ]);
+  const completed = setupSteps.filter(({ category }) => complete.has(readiness.configuration.categories[category].status)).length;
   const ownerSteps = setupSteps.filter(({ category }) => !externalOnly.has(category));
-  const completed = ownerSteps.filter(({ category }) => complete.has(readiness.configuration.categories[category].status)).length;
   const next = ownerSteps.find(({ category }) => !complete.has(readiness.configuration.categories[category].status));
   const nextStatus = next ? readiness.configuration.categories[next.category].status : null;
-  const unresolvedIsExternal = nextStatus === "externally_blocked" || next?.category === "identity-security-access" || next?.category === "backup-continuity-handover";
+  const unresolvedIsExternal = nextStatus === "externally_blocked";
   return <section className="admin-configuration-panel admin-owner-setup" aria-labelledby="owner-setup-heading">
-    <div className="admin-configuration-panel__heading"><div><p className="admin-kicker">เจ้าของร้าน · ตั้งค่าต่อได้ทุกครั้งที่กลับมา</p><h2 id="owner-setup-heading">ตั้งค่าร้านบน iPad</h2></div><span>{completed} / {ownerSteps.length} ขั้นในแอปมีข้อมูลพร้อมใช้</span></div>
-    <p>ความคืบหน้าอ่านจาก revision และข้อมูลที่บันทึกไว้ หน้านี้ไม่สร้างชุดตั้งค่าแยก; กลับมาที่ Settings เพื่อทำขั้นถัดไปหลังบันทึกหรือเผยแพร่</p>
-    <progress aria-label="ความคืบหน้าการตั้งค่าร้าน" max={ownerSteps.length} value={completed} />
+    <div className="admin-configuration-panel__heading"><div><p className="admin-kicker">เจ้าของร้าน · ตั้งค่าต่อได้ทุกครั้งที่กลับมา</p><h2 id="owner-setup-heading">ตั้งค่าร้านบน iPad</h2></div><span>{completed} / {setupSteps.length} หมวดพร้อมตามข้อมูลที่บันทึก</span></div>
+    <p>รายการนี้อ่านจาก revision และ readiness จริง ไม่สร้างชุดตั้งค่าแยก; บันทึกแต่ละหน้าตามปกติ แล้วกลับมาที่ Settings เพื่อทำต่อได้ทุกเมื่อ</p>
+    <progress aria-label="ความคืบหน้าการตั้งค่าร้าน" max={setupSteps.length} value={completed} />
+    <button className="admin-secondary-button" type="button" onClick={onRefresh}>อัปเดตความคืบหน้าจากข้อมูลที่บันทึก</button>
     {next ? <div className="admin-owner-setup__next">
       <div><strong>ขั้นถัดไป: {categoryLabels[next.category]}</strong><small>สถานะ: {statusLabels[nextStatus!]}. {unresolvedIsExternal ? "บางส่วนต้องรอการยืนยันจากเจ้าของหรือผู้ให้บริการภายนอก; หน้าจอนี้จะไม่เปลี่ยนสถานะให้เอง." : "บันทึกผ่านหน้าที่เชื่อมไว้ แล้วระบบจะคำนวณความคืบหน้าใหม่."}</small></div>
       {onNavigate && <button className="admin-secondary-button" type="button" onClick={() => onNavigate(next.section)}>{next.section === "Settings" ? "ทำต่อในหน้านี้" : `เปิด ${next.section}`}</button>}
-    </div> : <p role="status">ทุกขั้นที่ทำได้จากหน้าจอในแอปมีข้อมูลแล้ว; MFA, การตรวจความปลอดภัย, iPad จริง, ผู้ให้บริการและการกู้คืนยังแสดงแยกด้านล่าง</p>}
-    <small>หมวดตัวตน/MFA และ backup/recovery เป็น gate ภายนอก จึงไม่ขวางขั้นตั้งค่าที่เจ้าของทำต่อใน CMS ได้</small>
+    </div> : <p role="status">ทุกขั้นที่แก้ไขได้ใน CMS มีข้อมูลพร้อมแล้ว; การยืนยันภายนอกยังแสดงแยกตามสถานะด้านล่าง</p>}
+    <ol className="admin-owner-setup__steps" aria-label="ขั้นตอนตั้งค่าร้าน 15 หมวด">
+      {setupSteps.map(({ category, section }, index) => {
+        const status = readiness.configuration.categories[category].status;
+        const external = externalOnly.has(category) || status === "externally_blocked";
+        const providers = category === "infrastructure-integrations" ? readiness.providers : [];
+        return <li key={category} data-category={category}>
+          <span className="admin-owner-setup__step-number" aria-hidden="true">{index + 1}</span>
+          <div className="admin-owner-setup__step-content">
+            <div className="admin-owner-setup__step-heading"><strong>{categoryLabels[category]}</strong><span className={`admin-configuration-status status-${status}`}>{statusLabels[status]}</span></div>
+            {external && <small className="admin-owner-setup__external">ต้องดำเนินการหรือรอหลักฐานจากภายนอก; สถานะจะไม่เปลี่ยนจนกว่าจะมีข้อมูลยืนยัน</small>}
+            <div className="admin-owner-setup__step-actions">
+              {onNavigate && <button className="admin-secondary-button" type="button" onClick={() => onNavigate(section)}>{section === "Settings" ? "เปิด Settings" : `เปิด ${section}`}</button>}
+              {providers.map((provider) => <a key={provider.provider} href={provider.setupUrl} target="_blank" rel="noreferrer">
+                {provider.provider === "resend" ? "แดชบอร์ด Resend" : "LINE Developers Console"} · ภายนอก
+              </a>)}
+            </div>
+          </div>
+        </li>;
+      })}
+    </ol>
+    <small>ผู้ให้บริการและการกู้คืนต้องตั้งค่าหรือทดสอบในระบบภายนอก; ลิงก์แดชบอร์ดจะเปิดแยกต่างหากและไม่แสดง credential</small>
   </section>;
 }
 

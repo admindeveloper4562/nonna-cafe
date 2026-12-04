@@ -36,19 +36,22 @@ employeesAdminApi.get("/admin/employees", async (context) => {
         WHEN credential.activated_at IS NOT NULL THEN 'active'
         WHEN credential.setup_expires_at <= ? THEN 'expired' ELSE 'pending' END` : "'not_started'"} AS pinSetupStatus,
       ${synthetic ? "credential.setup_expires_at" : "NULL"} AS pinSetupExpiresAt,
-      ${synthetic ? `(SELECT photo.uploaded_at FROM employee_profile_photos photo
+      (SELECT photo.uploaded_at FROM employee_profile_photos photo
         WHERE photo.employee_record_id = e.id AND photo.replaced_at IS NULL
+          AND photo.is_synthetic = e.is_synthetic
           AND NOT EXISTS (SELECT 1 FROM employee_retention_dispositions disposition
             WHERE disposition.photo_id = photo.id AND disposition.status = 'disposed')
-        LIMIT 1)` : "NULL"} AS profilePhotoUploadedAt,
+        LIMIT 1) AS profilePhotoUploadedAt,
       e.revision
     FROM employee_records e
     ${synthetic ? "LEFT JOIN users u ON u.id = e.user_id LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id" : ""}
     WHERE e.is_synthetic = ? AND (? = 'owner' OR e.supervisor_user_id = ?)
     ORDER BY e.classification, e.employee_id`)
     .bind(...(synthetic ? [now] : []), Number(synthetic), actor.user.role, actor.user.id).all<Record<string, unknown>>();
+  const photoWriteEnabled = synthetic || (context.env.APP_ENV === "staging"
+    && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
   context.header("Cache-Control", "no-store");
-  return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic }));
+  return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic, photoWriteEnabled }));
 });
 
 employeesAdminApi.post("/admin/employees", async (context) => {
@@ -129,30 +132,92 @@ employeesAdminApi.post("/admin/employees", async (context) => {
 });
 
 employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
-  const actor = await authorize(context, "employees:read");
-  if (actor instanceof Response) return actor;
-  const access = await context.env.DB!.prepare(`SELECT employee_id AS employeeId FROM employee_records
-    WHERE id = ? AND is_synthetic = 1 AND (? = 'owner' OR supervisor_user_id = ?)
-      AND (? = 'owner' OR classification IN ('S', 'R', 'C'))`)
-    .bind(context.req.param("id"), actor.user.role, actor.user.id, actor.user.role).first<{ employeeId: string }>();
+  const roster = await authorizeRoster(context, "employees:read");
+  if (roster instanceof Response) return roster;
+  const { actor, synthetic } = roster;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "Only an owner or manager can view employee history.", 403);
+  }
+  const employeeId = context.req.param("id");
+  const access = await context.env.DB!.prepare(`SELECT employee.employee_id AS employeeId FROM employee_records employee
+    WHERE employee.id = ? AND employee.is_synthetic = ? AND (? = 'owner' OR employee.supervisor_user_id = ?)
+      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))`)
+    .bind(employeeId, Number(synthetic), actor.user.role, actor.user.id, actor.user.role).first<{ employeeId: string }>();
   if (!access) return apiFailure(context, "NOT_FOUND", "The employee record was not found.", 404);
-  const result = await context.env.DB!.prepare(`SELECT display_id AS displayId, classification, assigned_at AS assignedAt,
-      retired_at AS retiredAt, retired_reason AS retiredReason
-    FROM employee_id_history WHERE employee_record_id = ? ORDER BY assigned_at DESC`)
-    .bind(context.req.param("id")).all();
-  const profilePhotos = await context.env.DB!.prepare(`SELECT content_type AS contentType, byte_size AS byteSize,
+  const [result, profilePhotos] = await Promise.all([
+    context.env.DB!.prepare(`SELECT history.display_id AS displayId, history.classification, history.assigned_at AS assignedAt,
+        history.retired_at AS retiredAt, history.retired_reason AS retiredReason
+      FROM employee_id_history history JOIN employee_records employee ON employee.id = history.employee_record_id
+      WHERE history.employee_record_id = ? AND employee.is_synthetic = ? AND (? = 'owner' OR employee.supervisor_user_id = ?)
+        AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) ORDER BY history.assigned_at DESC`)
+      .bind(employeeId, Number(synthetic), actor.user.role, actor.user.id, actor.user.role).all(),
+    context.env.DB!.prepare(`SELECT photo.id AS photoId, photo.content_type AS contentType, photo.byte_size AS byteSize,
       uploaded_at AS uploadedAt, replaced_at AS replacedAt,
-      COALESCE((SELECT disposition.status FROM employee_retention_dispositions disposition
-        WHERE disposition.photo_id = employee_profile_photos.id), 'retained') AS dispositionStatus
-    FROM employee_profile_photos WHERE employee_record_id = ? ORDER BY uploaded_at DESC LIMIT 100`)
-    .bind(context.req.param("id")).all();
+      CASE WHEN employee.employment_status = 'resigned' THEN COALESCE((SELECT event.occurred_at FROM audit_events event
+        WHERE event.entity_type = 'employee_record' AND event.entity_id = employee.id
+          AND event.action = 'employee.employment.status.changed'
+          AND json_extract(event.details_json, '$.employmentStatus') = 'resigned'
+        ORDER BY event.occurred_at DESC LIMIT 1), employee.updated_at) ELSE NULL END AS terminatedAt,
+      COALESCE(disposition.status, 'retained') AS dispositionStatus,
+      EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
+        AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1
+        AND hold.is_synthetic = employee.is_synthetic) AS activeLegalHold,
+      EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
+        AND exception.record_id IN (employee.id, employee.user_id) AND exception.active = 1
+        AND exception.is_synthetic = employee.is_synthetic
+        AND (exception.expires_at IS NULL OR exception.expires_at > ?)) AS activeException
+    FROM employee_profile_photos photo JOIN employee_records employee ON employee.id = photo.employee_record_id
+    LEFT JOIN employee_retention_dispositions disposition
+      ON disposition.photo_id = photo.id AND disposition.is_synthetic = photo.is_synthetic
+    WHERE photo.employee_record_id = ? AND photo.is_synthetic = ? AND employee.is_synthetic = ?
+      AND (? = 'owner' OR employee.supervisor_user_id = ?)
+      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
+    ORDER BY photo.uploaded_at DESC LIMIT 100`)
+      .bind(new Date().toISOString(), employeeId, Number(synthetic), Number(synthetic), actor.user.role, actor.user.id, actor.user.role)
+      .all<{
+        photoId: string; contentType: "image/jpeg" | "image/png" | "image/webp"; byteSize: number; uploadedAt: string; replacedAt: string | null;
+        terminatedAt: string | null; dispositionStatus: "retained" | "disposing" | "disposed";
+        activeLegalHold: number | boolean; activeException: number | boolean;
+      }>(),
+  ]);
+  const now = Date.now();
+  const photos = profilePhotos.results.map((photo) => {
+    const candidates = [
+      { reasonCode: "photo_replaced_30_days" as const, from: photo.replacedAt, days: 30 },
+      { reasonCode: "former_employee_photo_90_days" as const, from: photo.terminatedAt, days: 90 },
+    ].flatMap(({ reasonCode, from, days }) => {
+      const time = from ? Date.parse(from) : Number.NaN;
+      return Number.isFinite(time) ? [{ reasonCode, eligibilityAt: new Date(time + days * 86_400_000).toISOString() }] : [];
+    }).sort((left, right) => Date.parse(left.eligibilityAt) - Date.parse(right.eligibilityAt));
+    const eligibility = candidates[0] ?? { reasonCode: null, eligibilityAt: null };
+    const activeLegalHold = Boolean(photo.activeLegalHold);
+    const activeException = Boolean(photo.activeException);
+    return {
+      photoId: photo.photoId, contentType: photo.contentType, byteSize: photo.byteSize, uploadedAt: photo.uploadedAt, replacedAt: photo.replacedAt,
+      dispositionStatus: photo.dispositionStatus, ...eligibility,
+      activeLegalHold, activeException,
+      eligible: photo.dispositionStatus !== "disposed" && !activeLegalHold && !activeException
+        && Boolean(eligibility.eligibilityAt && Date.parse(eligibility.eligibilityAt) <= now),
+    };
+  });
+  const photoDispositionEnabled = actor.user.role === "owner" && (synthetic
+    ? context.env.APP_ENV === "development"
+    : context.env.APP_ENV === "staging" && String(context.env.PROTECTED_PRIVACY_ENABLED) === "true");
   context.header("Cache-Control", "no-store");
-  return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results, profilePhotos: profilePhotos.results }));
+  return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results,
+    profilePhotos: photos, photoDispositionEnabled }));
 });
 
 employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
-  const actor = await authorize(context, "employees:write", true);
-  if (actor instanceof Response) return actor;
+  const access = await authorizeRoster(context, "employees:write", true);
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "Only an owner or manager can update employee photos.", 403);
+  }
+  const photoWriteEnabled = synthetic || (context.env.APP_ENV === "staging"
+    && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
+  if (!photoWriteEnabled) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   if (context.req.header("x-employee-photo-consent") !== "confirmed") {
     return apiFailure(context, "INVALID_REQUEST", "Confirm the employee's permission before uploading a profile photo.", 422);
   }
@@ -171,8 +236,8 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
   const employee = await context.env.DB!.prepare(`SELECT 1 AS allowed FROM employee_records employee
     WHERE employee.id = ? AND (? = 'owner' OR employee.supervisor_user_id = ?)
       AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
-      AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = 1`)
-    .bind(id, actor.user.role, actor.user.id, actor.user.role).first<{ allowed: number }>();
+      AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = ?`)
+    .bind(id, actor.user.role, actor.user.id, actor.user.role, Number(synthetic)).first<{ allowed: number }>();
   if (!employee) return apiFailure(context, "NOT_FOUND", "The employee record was not found or is not in your scope.", 404);
 
   const now = new Date().toISOString();
@@ -190,21 +255,21 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
   try {
     const result = await context.env.DB!.batch([
       context.env.DB!.prepare(`UPDATE employee_profile_photos SET replaced_by = ?, replaced_at = ?
-        WHERE employee_record_id = ? AND replaced_at IS NULL AND EXISTS (
+        WHERE employee_record_id = ? AND is_synthetic = ? AND replaced_at IS NULL AND EXISTS (
           SELECT 1 FROM employee_records employee WHERE employee.id = ?
             AND (? = 'owner' OR employee.supervisor_user_id = ?)
             AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
-            AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = 1)`)
-        .bind(actor.user.id, now, id, id, actor.user.role, actor.user.id, actor.user.role),
+            AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = ?)`)
+        .bind(actor.user.id, now, id, Number(synthetic), id, actor.user.role, actor.user.id, actor.user.role, Number(synthetic)),
       context.env.DB!.prepare(`INSERT INTO employee_profile_photos
         (id, employee_record_id, object_key, content_type, byte_size, sha256, uploaded_by, uploaded_at, is_synthetic)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
           SELECT 1 FROM employee_records employee WHERE employee.id = ?
             AND (? = 'owner' OR employee.supervisor_user_id = ?)
             AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C'))
-            AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = 1)`)
-        .bind(photoId, id, objectKey, image.mime, body.bytes.byteLength, sha256, actor.user.id, now, Number(context.env.APP_ENV !== "production"),
-          id, actor.user.role, actor.user.id, actor.user.role),
+            AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.is_synthetic = ?)`)
+        .bind(photoId, id, objectKey, image.mime, body.bytes.byteLength, sha256, actor.user.id, now, Number(synthetic),
+          id, actor.user.role, actor.user.id, actor.user.role, Number(synthetic)),
       context.env.DB!.prepare(`INSERT INTO audit_events
         (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
         SELECT ?, ?, 'employee.profile-photo.uploaded', 'employee_record', ?, ?, ?, ?
@@ -225,17 +290,21 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
 });
 
 employeesAdminApi.get("/admin/employees/:id/photo", async (context) => {
-  const actor = await authorize(context, "employees:read");
-  if (actor instanceof Response) return actor;
+  const access = await authorizeRoster(context, "employees:read");
+  if (access instanceof Response) return access;
+  const { actor, synthetic } = access;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "Only an owner or manager can view employee photos.", 403);
+  }
   const photo = await context.env.DB!.prepare(`SELECT photo.object_key AS objectKey, photo.content_type AS contentType,
       photo.byte_size AS byteSize FROM employee_profile_photos photo
     JOIN employee_records employee ON employee.id = photo.employee_record_id
-    WHERE employee.id = ? AND photo.replaced_at IS NULL
+    WHERE employee.id = ? AND photo.is_synthetic = ? AND photo.replaced_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM employee_retention_dispositions disposition
         WHERE disposition.photo_id = photo.id AND disposition.status = 'disposed')
       AND (? = 'owner' OR employee.supervisor_user_id = ?)
-      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) AND employee.is_synthetic = 1 LIMIT 1`)
-    .bind(context.req.param("id"), actor.user.role, actor.user.id, actor.user.role)
+      AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) AND employee.is_synthetic = ? LIMIT 1`)
+    .bind(context.req.param("id"), Number(synthetic), actor.user.role, actor.user.id, actor.user.role, Number(synthetic))
     .first<{ objectKey: string; contentType: string; byteSize: number }>();
   if (!photo) return apiFailure(context, "NOT_FOUND", "The employee photo was not found or is not in your scope.", 404);
   const object = await context.env.PRIVATE_MEDIA?.get(photo.objectKey);
