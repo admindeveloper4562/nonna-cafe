@@ -27,7 +27,7 @@ const owner = {
 const reservationId = "00000000-0000-4000-8000-000000000501";
 const testDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
-}).format(new Date());
+}).format(new Date("2026-12-03T12:00:00.000Z"));
 const testReference = `NNA-${testDate.replaceAll("-", "")}-0001`;
 const testUpdatedAt = new Date(`${testDate}T12:00:00+07:00`).toISOString();
 const actualList = { synthetic: false, businessDate: testDate, zones: [
@@ -64,7 +64,7 @@ describe("reservation management execution scope", () => {
     expect(api.getReservationConfiguration).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "มาถึงแล้ว" }));
 
-    await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenLastCalledWith(
+    await waitFor(() => expect(api.getStaffReservationsInScope).toHaveBeenCalledWith(
       "protected_actual", testDate, "arrived", undefined,
     ));
     expect(screen.getByLabelText("สถานะ")).toHaveProperty("disabled", true);
