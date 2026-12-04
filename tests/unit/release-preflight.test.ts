@@ -61,7 +61,11 @@ describe("release preflight", () => {
   });
 
   it("attests a clean isolated package without authorizing production deployment", () => {
-    const result = candidate({ configSha256: "c".repeat(64), applicationVersion: "0.1.0" });
+    const result = candidate({
+      configSha256: "c".repeat(64),
+      applicationVersion: "0.1.0",
+      artifactFiles: [...artifacts, { path: "candidate-manifest.json", sha256: "d".repeat(64), bytes: 500 }],
+    });
     expect(result.status).toBe("ready_for_owner_review");
     expect(result.releaseQualified).toBe(false);
     expect(result.productionDeploymentAuthorized).toBe(false);

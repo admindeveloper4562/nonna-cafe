@@ -96,7 +96,10 @@ export function evaluateReleasePreflight({ config, localConfig = config, staging
 
   const files = [...artifactFiles].map((artifact) => typeof artifact === "string"
     ? { path: artifact, sha256: null, bytes: null }
-    : artifact).sort((left, right) => left.path.localeCompare(right.path));
+    : artifact)
+    // The manifest is generated from this inventory and cannot attest itself.
+    .filter((artifact) => artifact.path !== "candidate-manifest.json")
+    .sort((left, right) => left.path.localeCompare(right.path));
   if (!files.some((file) => ["client/index.html", "index.html"].includes(file.path) && isSha256(file.sha256))) issues.push("artifact.frontend_missing_or_unhashed");
   if (!files.some((file) => /(?:^|\/)(?:_worker\.js\/index|worker\/index|_worker|worker)\.(?:js|mjs)$/.test(file.path) && isSha256(file.sha256))) {
     issues.push("artifact.worker_missing_or_unhashed");
