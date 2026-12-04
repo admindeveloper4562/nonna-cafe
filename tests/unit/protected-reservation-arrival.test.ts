@@ -96,12 +96,19 @@ describe("protected actual reservation arrival", () => {
       zones: [{ id: "actual-zone", nameTh: "ห้องอาหาร", synthetic: false }],
       items: [{ synthetic: false, id: reservationId }] });
     expect(fixture.queries.some(({ sql }) => sql.includes("request.is_synthetic = 0") && sql.includes("source_zone.is_synthetic = 0"))).toBe(true);
-    expect(fixture.queries.some(({ sql }) => sql.includes("FROM zones") && sql.includes("WHERE is_synthetic = 0 ORDER BY prefix"))).toBe(true);
+    const actualZonesQuery = fixture.queries.find(({ sql }) => sql.includes("FROM zones") && sql.includes("ORDER BY prefix"));
+    expect(actualZonesQuery).toBeDefined();
+    expect(actualZonesQuery?.sql).toContain("is_synthetic = 0");
+    expect(actualZonesQuery?.sql).toContain("active = 1");
 
     const detail = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}`, { headers: headers() }, fixture.env);
     expect(detail.status).toBe(200);
     expect(await detail.json()).toMatchObject({ synthetic: false, id: reservationId, contactValue: "+66812345678" });
-    expect(fixture.queries.some(({ sql }) => sql.includes("request.id = ? AND request.is_synthetic = 0 AND request.status IN ('confirmed', 'arrived')"))).toBe(true);
+    const detailQuery = fixture.queries.find(({ sql }) => sql.includes("request.id = ? AND request.is_synthetic = 0")
+      && sql.includes("request.status IN ('pending', 'confirmed', 'arrived')"));
+    expect(detailQuery).toBeDefined();
+    expect(detailQuery?.sql).toContain("request.is_synthetic = 0");
+    expect(detailQuery?.sql).toContain("request.status = 'pending' OR EXISTS");
 
     const options = await worker.request(`${host}/api/v1/staff/protected/reservations/${reservationId}/arrival-options`, { headers: headers() }, fixture.env);
     const optionsBody = await options.json();
