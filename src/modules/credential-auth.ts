@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { EmployeePinSchema } from "../../packages/contracts/src";
 import {
-  apiFailure, digest, getActor, isLocalDevelopment, protectedStagingAuthEnabled, randomToken,
+  apiFailure, digest, getActor, isLocalDevelopment, protectedExecutionEnabled, randomToken,
   sameOrigin, sessionCookie, sessionProfile, validCsrf, type Actor, type RequestContext, type RequestEnvironment,
 } from "./auth";
 import { constantTimeEqual, deriveSecretHash, fromHex, toHex } from "./employee-auth";
@@ -663,7 +663,7 @@ async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage,
     if (result.accepted !== true) throw new Error("mock email was not accepted");
     return { deliveryStatus: "delivered", providerRequestId: null };
   }
-  if (bindings.AUTH_EMAIL_LIVE_ENABLED === "true" && bindings.RESEND_DELIVERY_ENABLED === "true"
+  if (String(bindings.AUTH_EMAIL_LIVE_ENABLED) === "true" && String(bindings.RESEND_DELIVERY_ENABLED) === "true"
       && (context.env.APP_ENV === "staging" || bindings.AUTH_EMAIL_FETCHER)) {
     const adapter = createResendAdapter({
       deliveryEnabled: bindings.RESEND_DELIVERY_ENABLED,
@@ -804,7 +804,7 @@ async function localPost(context: RequestContext) {
 }
 
 async function protectedPost(context: RequestContext) {
-  if (!protectedStagingAuthEnabled(context) || !sameOrigin(context)) return false;
+  if (!protectedExecutionEnabled(context) || !sameOrigin(context)) return false;
   return context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false;
 }
 

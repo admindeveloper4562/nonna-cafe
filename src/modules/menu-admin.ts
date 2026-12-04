@@ -502,7 +502,7 @@ menuAdminApi.post("/protected/menu/items/:id/rollback", async (context) => {
 });
 
 async function authorize(context: RequestContext, capability: string, mutation = false): Promise<Actor | Response> {
-  return getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  return getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation, "configuration");
 }
 
 async function readInput(context: RequestContext) {

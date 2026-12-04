@@ -64,8 +64,8 @@ zoneLayoutApi.get("/protected/staff/dining-sessions", async (context) => {
     PROTECTED_STAFF_ORDERING_ENABLED?: string;
     PROTECTED_SERVICE_DAYS_ENABLED?: string;
   };
-  const featureEnabled = env.PROTECTED_STAFF_ORDERING_ENABLED === "true"
-    && env.PROTECTED_SERVICE_DAYS_ENABLED === "true";
+  const featureEnabled = String(env.PROTECTED_STAFF_ORDERING_ENABLED) === "true"
+    && String(env.PROTECTED_SERVICE_DAYS_ENABLED) === "true";
   const actor = await getProtectedActor(context, featureEnabled, "dining:write");
   if (actor instanceof Response) return actor;
   const db = context.env.DB;

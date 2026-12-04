@@ -93,7 +93,7 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: options.auth ?? "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: options.auth ?? "true",
     PROTECTED_CMS_ENABLED: options.cms ?? "true", DB,
     ASSETS: { fetch: () => new Response() }, PUBLIC_ORIGIN: "",
   } as unknown as Env;

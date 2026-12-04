@@ -1,9 +1,50 @@
 import { Hono } from "hono";
 import metadata from "../../package.json";
-import { AdminSystemHealthSchema } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, type RequestEnvironment } from "./auth";
+import { AdminRuntimeReadinessSchema, AdminSystemHealthSchema } from "../../packages/contracts/src";
+import { evaluateRuntimePolicy } from "../runtime/environment-policy";
+import { runtimeModules } from "../runtime/module-registry";
+import { apiFailure, getActor, getProtectedActor, hasCapability, type RequestEnvironment } from "./auth";
 
 export const systemHealthApi = new Hono<RequestEnvironment>();
+
+systemHealthApi.get("/admin/runtime-readiness", async (context) => {
+  context.header("Cache-Control", "no-store, private");
+  let actor;
+  if (context.env.APP_ENV === "development") {
+    try { actor = await getActor(context); }
+    catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Runtime readiness is temporarily unavailable.", 503); }
+  } else {
+    const protectedActor = await getProtectedActor(context,
+      String(context.env.PROTECTED_CMS_ENABLED) === "true", "system:health:read", false, "configuration");
+    if (protectedActor instanceof Response) return protectedActor;
+    actor = protectedActor;
+  }
+  if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to inspect runtime readiness.", 401);
+  if (actor.user.role !== "owner" || !hasCapability(actor, "system:health:read")) {
+    return apiFailure(context, "FORBIDDEN", "Only the owner can inspect runtime readiness.", 403);
+  }
+
+  const policy = evaluateRuntimePolicy(context.env);
+  return context.json(AdminRuntimeReadinessSchema.parse({
+    environment: policy.environment,
+    executionMode: "worker",
+    lifecycle: policy.lifecycle,
+    provenance: policy.provenance,
+    resourceScope: policy.resourceScope,
+    state: policy.state,
+    activation: {
+      protectedAuth: policy.protectedAuthAuthorized,
+      ownerAccess: policy.ownerAccessAuthorized,
+      productionOperation: policy.productionOperationAuthorized,
+      publicContent: policy.publicContentAuthorized,
+    },
+    bindings: Object.fromEntries(Object.entries(policy.bindings).map(([key, configured]) => [key, configured ? "bound" : "missing"])),
+    providers: policy.providers,
+    secrets: policy.secrets,
+    modules: runtimeModules(context.env),
+    issues: policy.issues,
+  }));
+});
 
 systemHealthApi.get("/admin/system-health", async (context) => {
   context.header("Cache-Control", "no-store");

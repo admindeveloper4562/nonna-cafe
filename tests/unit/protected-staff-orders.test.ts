@@ -167,7 +167,7 @@ async function createFixture(options: {
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB,
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB,
     ...(options.feature === false ? {} : { PROTECTED_STAFF_ORDERING_ENABLED: "true" }),
     ...(options.serviceDaysFeature === false ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: "true" }),
   } as unknown as Env;

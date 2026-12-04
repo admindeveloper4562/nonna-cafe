@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { RestaurantSettingsSchema } from "../../packages/contracts/src";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 
 const databases: DatabaseSync[] = [];
 
@@ -93,6 +94,7 @@ async function fixture(options: { appEnv?: "staging" | "production"; cms?: strin
   const appEnv = options.appEnv ?? "staging";
   const env = {
     APP_ENV: appEnv, DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
     PROTECTED_CMS_ENABLED: options.cms ?? "true", DB,
     MEDIA_PUBLISHING_ENABLED: options.approvedMedia ? "true" : "false",
     ...(options.approvedMedia ? { MEDIA: {} } : {}),
@@ -148,7 +150,7 @@ describe("protected restaurant profile CMS", () => {
       VALUES ('actual-verification', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
         'actual-settings-5', 'request-1', ?, '{}')`).run(now);
 
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(200);
     const body = await response.json() as { displayName: string | null; synthetic: boolean };
     expect(body.displayName).toBe("Actual café");
@@ -178,7 +180,7 @@ describe("protected restaurant profile CMS", () => {
         'actual-settings-5', 'request-2', ?, ?)`)
       .run(now, now, JSON.stringify({ revision: 5, verification: "owner_attested_external_check", verifiedMethods: ["bank_transfer"] }));
 
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       synthetic: false,
@@ -188,7 +190,7 @@ describe("protected restaurant profile CMS", () => {
 
   it("does not expose unverified actual or synthetic profile data publicly", async () => {
     const f = await fixture();
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(404);
     expect(f.queries.some(({ sql }) => sql.includes("COALESCE(author.is_synthetic, 1) = ?"))).toBe(true);
   });
@@ -200,7 +202,7 @@ describe("protected restaurant profile CMS", () => {
     expect(f.queries).toHaveLength(0);
   });
 
-  it("rejects public actual settings in production even with protected CMS enabled", async () => {
+  it("keeps public actual settings closed in production until the release gate is authorized", async () => {
     const f = await fixture({ appEnv: "production" });
     f.sqlite.prepare(`INSERT INTO audit_events VALUES
       ('verify-prod', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
@@ -217,7 +219,7 @@ describe("protected restaurant profile CMS", () => {
     f.sqlite.prepare(`INSERT INTO audit_events VALUES
       ('verify-lang', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
         'actual-settings-5', 'request-1', ?, '{}')`).run(new Date().toISOString());
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=en`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=en`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(404);
     expect(await response.text()).not.toContain("Unpublished translation");
   });
@@ -243,7 +245,7 @@ describe("protected restaurant profile CMS", () => {
       (?, 'owner-1', ?, 'setting', 'actual-settings-5', ?, ?, ?)`);
     const now = new Date().toISOString();
     insert.run("verify-cash", "settings.restaurant_profile.verified", "request-1", now, "{}");
-    const request = () => worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const request = () => worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     const cashOnly = await request();
     expect(cashOnly.status).toBe(200);
     expect(await cashOnly.json()).toMatchObject({ payment: {

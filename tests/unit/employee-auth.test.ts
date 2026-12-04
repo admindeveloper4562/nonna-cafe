@@ -21,7 +21,7 @@ class SqliteStatement {
 
 it("keeps employee PIN setup unavailable outside local synthetic development", async () => {
   const environment = {
-    APP_ENV: "staging",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
     DEV_AUTH_ENABLED: "false",
     PUBLIC_ORIGIN: "",
     MEDIA_PUBLISHING_ENABLED: "false",
@@ -104,7 +104,7 @@ async function protectedEmployeeFixture(options: { classification?: "R" | "M"; v
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB: db,
   };
   return { env, sqlite, queries, get batchCalls() { return batchCalls; } };
@@ -190,7 +190,7 @@ it("keeps employee PIN sign-in local-only unless the explicit protected staging 
   const body = JSON.stringify({ employeeId: "R001", pin: "246810" });
   const base = { DEV_AUTH_ENABLED: "false", DB: database, ASSETS: { fetch: () => new Response() } };
   for (const env of [
-    { ...base, APP_ENV: "staging", PROTECTED_AUTH_ENABLED: "false" },
+    { ...base, APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", PROTECTED_AUTH_ENABLED: "false" },
     { ...base, APP_ENV: "production", PROTECTED_AUTH_ENABLED: "true" },
   ]) {
     const response = await worker.request("https://nonna.example/api/v1/auth/protected/employee/session", {
@@ -202,13 +202,13 @@ it("keeps employee PIN sign-in local-only unless the explicit protected staging 
     method: "POST",
     headers: { Origin: "https://staging-nonna.admin-developer4562.workers.dev", "Content-Type": "application/json" },
     body,
-  }, { ...base, APP_ENV: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
+  }, { ...base, APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
   expect(localRoute.status).toBe(404);
   const crossOrigin = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/protected/employee/session", {
     method: "POST",
     headers: { Origin: "https://attacker.example", "Content-Type": "application/json" },
     body,
-  }, { ...base, APP_ENV: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
+  }, { ...base, APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
   expect(crossOrigin.status).toBe(403);
   expect(queries).toBe(0);
 });

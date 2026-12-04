@@ -53,8 +53,11 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
         && statement.values[0] !== "DINING" ? 0 : 1 } }));
     },
   } as unknown as D1Database;
+  const appEnv = options.appEnv ?? "staging";
   const env = {
-    APP_ENV: options.appEnv ?? "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: appEnv,
+    ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
+    DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_ZONE_LAYOUT_ENABLED: options.enabled === false ? "false" : "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
   } as unknown as Env;

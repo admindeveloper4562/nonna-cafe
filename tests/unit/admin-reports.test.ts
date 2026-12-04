@@ -334,7 +334,7 @@ describe("bounded administration reports", () => {
     const skippedSql: string[] = [];
     const disabledDb = { prepare(sql: string) { skippedSql.push(sql); return { bind() { return this; }, async first() { return null; },
       async all() { return { results: [] }; }, async run() { return { meta: { changes: 0 } }; } }; } } as unknown as D1Database;
-    const disabledEnv = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB: disabledDb } as unknown as Env;
+    const disabledEnv = { APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB: disabledDb } as unknown as Env;
     const disabled = await worker.request("https://staging.example/api/v1/admin/reports?from=2026-11-26&to=2026-11-26&type=settlement&basis=actual", {}, disabledEnv);
     expect(disabled.status).toBe(404);
     expect(skippedSql).toHaveLength(0);
@@ -355,7 +355,7 @@ describe("bounded administration reports", () => {
         async run() { return { meta: { changes: 1 } }; },
       };
     } } as unknown as D1Database;
-    const protectedEnv = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    const protectedEnv = { APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
       PROTECTED_ACTUAL_REPORTING_ENABLED: "true", DB: protectedDb } as unknown as Env;
     const denied = await worker.request("https://staging.example/api/v1/admin/reports?from=2026-11-26&to=2026-11-26&type=settlement&basis=actual",
       { headers: { cookie: "nonna_session=protected-token" } }, protectedEnv);

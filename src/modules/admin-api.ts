@@ -1555,7 +1555,7 @@ async function authorizeProtectedPages(
   mutation = false,
 ): Promise<(Actor & { executionScope: "protected_actual" }) | Response> {
   const featureEnabled = String(context.env.PROTECTED_CMS_ENABLED) === "true";
-  const actor = await getProtectedActor(context, featureEnabled, capability, mutation);
+  const actor = await getProtectedActor(context, featureEnabled, capability, mutation, "configuration");
   if (actor instanceof Response) return actor;
   if (actor.user.role !== "owner" && actor.user.role !== "manager") {
     return apiFailure(context, "FORBIDDEN", "This account cannot manage restaurant content.", 403);

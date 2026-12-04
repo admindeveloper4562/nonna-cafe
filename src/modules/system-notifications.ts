@@ -223,7 +223,7 @@ function notificationMessage(row: NotificationRow, baseUrl: string | undefined) 
 }
 
 function notificationDeliveryReady(env: Runtime) {
-  return env.SYSTEM_NOTIFICATION_DELIVERY_ENABLED === "true" && env.RESEND_DELIVERY_ENABLED === "true"
+  return String(env.SYSTEM_NOTIFICATION_DELIVERY_ENABLED) === "true" && String(env.RESEND_DELIVERY_ENABLED) === "true"
     && Boolean(env.RESEND_API_KEY?.trim()) && Boolean(env.RESEND_REPLY_TO?.trim())
     && configuredRecipient(env) !== null && Boolean(applicationOrigin(env.NONNA_APPLICATION_BASE_URL));
 }

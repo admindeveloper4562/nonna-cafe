@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { ApiErrorSchema, HealthResponseSchema } from "../packages/contracts/src";
+import { ApiErrorSchema, HealthResponseSchema, PublicReadinessSchema } from "../packages/contracts/src";
 import { mediaKeys } from "./media/manifest";
 import { R2MediaProvider } from "./media/provider";
 import { publicApi } from "./modules/public-api";
@@ -36,6 +36,7 @@ import { rmsNotificationApi } from "./modules/rms-notifications";
 import { handleSystemNotificationsScheduled, systemNotificationApi } from "./modules/system-notifications";
 import { contactApi } from "./modules/contact";
 import { handleWeeklySettlementScheduled } from "./modules/weekly-settlement-snapshots";
+import { evaluateRuntimePolicy, readyForRequests } from "./runtime/environment-policy";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
@@ -63,6 +64,30 @@ app.get("/healthz", (context) => {
 app.get("/api/health", (context) => {
   context.header("Cache-Control", "no-store");
   return context.json({ status: "ok", service: "nonna-cafe" });
+});
+
+app.get("/readyz", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const databaseCheckSucceeded = await context.env.DB?.prepare("SELECT 1 AS ready")
+    .first<{ ready: number }>().then((row) => Boolean(row?.ready)).catch(() => false) ?? false;
+  const ready = readyForRequests(context.env, databaseCheckSucceeded);
+  return context.json(PublicReadinessSchema.parse({ status: ready ? "ready" : "not_ready" }), ready ? 200 : 503);
+});
+
+app.use("/api/v1/public", async (context, next) => {
+  const policy = evaluateRuntimePolicy(context.env);
+  if (policy.environment !== "development" && !policy.publicContentAuthorized) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
+});
+
+app.use("/api/v1/public/*", async (context, next) => {
+  const policy = evaluateRuntimePolicy(context.env);
+  if (policy.environment !== "development" && !policy.publicContentAuthorized) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
 });
 
 app.get("/media/assets/:id", async (context) => {
@@ -137,7 +162,26 @@ app.get("/media/*", async (context) => {
   return response;
 });
 
-app.notFound((context) => errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404));
+app.notFound(async (context) => {
+  const path = context.req.path;
+  if (path.startsWith("/api/") || path.startsWith("/media/") || path.startsWith("/r/")) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  const policy = evaluateRuntimePolicy(context.env);
+  const adminShell = path === "/admin" || path.startsWith("/admin/") || path === "/staff" || path.startsWith("/staff/");
+  const staticAsset = path.startsWith("/assets/") || /\.[a-z0-9]{2,8}$/i.test(path);
+  if ((adminShell || staticAsset) && context.env.ASSETS?.fetch) {
+    return context.env.ASSETS.fetch(context.req.raw);
+  }
+  if (policy.environment === "production" && !policy.publicContentAuthorized
+    && !adminShell) {
+    context.header("Cache-Control", "no-store");
+    return context.html(unconfiguredPage, 200);
+  }
+  return context.env.ASSETS?.fetch
+    ? context.env.ASSETS.fetch(context.req.raw)
+    : errorResponse(context, "SERVICE_UNAVAILABLE", "The application is temporarily unavailable.", 503);
+});
 
 app.onError((_error, context) => {
   console.error(JSON.stringify({ level: "error", code: "INTERNAL_ERROR", requestId: context.get("requestId") }));
@@ -148,11 +192,13 @@ function errorResponse(
   context: Context<{ Bindings: Env; Variables: WorkerVariables }>,
   code: string,
   message: string,
-  status: 404 | 500,
+  status: 404 | 500 | 503,
 ) {
   const payload = ApiErrorSchema.parse({ code, message, requestId: context.get("requestId") });
   return context.json(payload, status, { "Cache-Control": "no-store" });
 }
+
+const unconfiguredPage = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NONNA Café</title></head><body><main><h1>NONNA</h1><p>เว็บไซต์กำลังจัดเตรียม</p><p lang="en">The website is being prepared.</p></main></body></html>`;
 
 async function handleScheduled(event: Pick<ScheduledEvent, "scheduledTime" | "cron">, environment: Env) {
   await Promise.all([

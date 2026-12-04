@@ -7,7 +7,7 @@ import {
   apiFailure,
   digest,
   isLocalDevelopment,
-  protectedStagingAuthEnabled,
+  protectedExecutionEnabled,
   randomToken,
   sameOrigin,
   sessionCookie,
@@ -188,7 +188,7 @@ employeeAuthApi.post("/employee/session", (context) => employeeSession(context, 
 employeeAuthApi.post("/protected/employee/session", (context) => employeeSession(context, true));
 
 async function employeeSession(context: RequestContext, protectedIdentity: boolean) {
-  if (protectedIdentity ? !protectedStagingAuthEnabled(context) : !isLocalDevelopment(context)) return notFound(context);
+  if (protectedIdentity ? !protectedExecutionEnabled(context) : !isLocalDevelopment(context)) return notFound(context);
   if (!sameOrigin(context)) return apiFailure(context, "CSRF_REJECTED", "The request origin could not be verified.", 403);
   if (!context.env.DB) return unavailable(context);
   if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {

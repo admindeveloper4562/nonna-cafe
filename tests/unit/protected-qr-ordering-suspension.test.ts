@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import worker from "../../src/worker";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 
 const migrationPath = join(process.cwd(), "migrations");
 const databases: DatabaseSync[] = [];
@@ -89,8 +90,7 @@ function seedIdentity(db: DatabaseSync, account: typeof owner, role: "owner" | "
 }
 
 function env(db: DatabaseSync, overrides: Record<string, unknown> = {}) {
-  return { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
-    PROTECTED_CMS_ENABLED: "true", PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "false", DB: asD1(db), ...overrides } as never;
+  return isolatedActualTestEnv({ PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "false", DB: asD1(db), ...overrides });
 }
 
 async function request(db: DatabaseSync, account: typeof owner, path: string, method = "GET", body?: unknown) {

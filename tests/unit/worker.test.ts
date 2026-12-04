@@ -120,4 +120,60 @@ describe("Worker foundation", () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
   });
+
+  it("keeps liveness separate from fail-closed operational readiness", async () => {
+    const production = {
+      APP_ENV: "production", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual",
+      RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "false", ASSETS: { fetch: () => new Response() },
+    } as never;
+    const health = await worker.request("https://nonna.example/healthz", {}, production);
+    const readiness = await worker.request("https://nonna.example/readyz", {}, production);
+    const readinessBody = await readiness.text();
+
+    expect(health.status).toBe(200);
+    expect(readiness.status).toBe(503);
+    expect(readiness.headers.get("Cache-Control")).toBe("no-store");
+    expect(readinessBody).not.toContain("production");
+    expect(JSON.parse(readinessBody)).toEqual({ status: "not_ready" });
+  });
+
+  it("serves a neutral unconfigured public page while retaining the owner app shell", async () => {
+    const assetRequests: string[] = [];
+    const production = {
+      APP_ENV: "production", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual",
+      RESOURCE_SCOPE: "production",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "false",
+      ASSETS: { fetch: (request: Request) => { assetRequests.push(new URL(request.url).pathname); return new Response("owner app shell"); } },
+    } as never;
+    const homepage = await worker.request("https://nonna.example/en/menu", {}, production);
+    const admin = await worker.request("https://nonna.example/admin", {}, production);
+
+    expect(homepage.status).toBe(200);
+    expect(await homepage.text()).toContain("The website is being prepared.");
+    expect(assetRequests).toEqual(["/admin"]);
+    expect(await admin.text()).toBe("owner app shell");
+
+    const script = await worker.request("https://nonna.example/assets/admin.js", {}, production);
+    expect(script.status).toBe(200);
+    expect(assetRequests).toEqual(["/admin", "/assets/admin.js"]);
+  });
+
+  it("returns ready only after explicit production gates, isolated bindings and a live D1 check", async () => {
+    const production = {
+      APP_ENV: "production", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual",
+      RESOURCE_SCOPE: "production", PUBLIC_ORIGIN: "https://nonna.example", PROTECTED_OWNER_EMAIL: "owner@example.invalid",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PRODUCTION_AUTH_ENABLED: "true",
+      PRODUCTION_OWNER_ACCESS_APPROVED: "true",
+      PRODUCTION_OPERATION_ENABLED: "true", PRODUCTION_PUBLIC_CONTENT_ENABLED: "true",
+      PUBLIC_CONTENT_ENABLED: "true",
+      PRODUCTION_SECURITY_REVIEW_APPROVED: "true", PRODUCTION_RELEASE_APPROVED: "true",
+      DB: { prepare: () => ({ first: async () => ({ ready: 1 }) }) },
+      MEDIA: {}, PRIVATE_MEDIA: {}, BACKUPS: {}, ASSETS: { fetch: () => new Response() },
+    } as never;
+    const response = await worker.request("https://nonna.example/readyz", {}, production);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ready" });
+  });
 });

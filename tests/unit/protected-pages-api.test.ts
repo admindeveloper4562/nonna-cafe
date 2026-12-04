@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import worker from "../../src/worker";
 import { digest } from "../../src/modules/auth";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 
 const sqliteDatabases: DatabaseSync[] = [];
 
@@ -114,7 +115,7 @@ async function setup(options: FixtureOptions = {}) {
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_CMS_ENABLED: options.feature === false ? "false" : "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", DB,
   } as unknown as Env;
@@ -191,7 +192,7 @@ async function protectedPageDatabase() {
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_CMS_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_CMS_ENABLED: "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", DB,
   } as unknown as Env;
   return { sqlite, env, origin: "https://staging-nonna.example.test" };
@@ -284,13 +285,14 @@ it("authors, publishes, revises, and rolls back actual content without crossing 
     }, fixture.env);
     expect(response.status, action).toBe(200);
   }
-  const publicPage = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, fixture.env);
+  const publicEnvironment = isolatedActualTestEnv(fixture.env as unknown as Record<string, unknown>);
+  const publicPage = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, publicEnvironment);
   expect(publicPage.status).toBe(200);
   expect(await publicPage.json()).toMatchObject({ slug: "about-us", title: "About us", synthetic: false });
-  const disabledStaging = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, {
-    ...fixture.env, PROTECTED_CMS_ENABLED: "false",
+  const disabledProduction = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, {
+    ...publicEnvironment, TEST_PUBLIC_CONTENT_ENABLED: "false",
   } as unknown as Env);
-  expect(disabledStaging.status).toBe(404);
+  expect(disabledProduction.status).toBe(404);
   const localSynthetic = await worker.request(`${fixture.origin}/api/v1/public/pages/about-us?locale=en`, {}, {
     ...fixture.env, APP_ENV: "development", DEV_AUTH_ENABLED: "true", PROTECTED_AUTH_ENABLED: "false", PROTECTED_CMS_ENABLED: "false",
   } as unknown as Env);
@@ -341,7 +343,7 @@ it("authors, publishes, revises, and rolls back actual content without crossing 
   expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM pages WHERE slug = 'about-us' AND is_synthetic = 1").get()).toEqual({ total: 1 });
 });
 
-it("publishes actual experiences through their protected public slugs only in gated staging", async () => {
+it("publishes actual experiences through their protected public slugs only after the production release gate", async () => {
   const fixture = await protectedPageDatabase();
   const headers = {
     Cookie: "nonna_session=protected-token", Origin: fixture.origin,
@@ -358,12 +360,12 @@ it("publishes actual experiences through their protected public slugs only in ga
       method: "POST", headers, body: JSON.stringify({ locale: "en", expectedRevision: 1 }),
     }, fixture.env)).status).toBe(200);
   }
-  const publicExperiences = await worker.request(`${fixture.origin}/api/v1/public/experiences?locale=en`, {}, fixture.env);
+  const publicEnvironment = isolatedActualTestEnv(fixture.env as unknown as Record<string, unknown>);
+  const publicExperiences = await worker.request(`${fixture.origin}/api/v1/public/experiences?locale=en`, {}, publicEnvironment);
   expect(publicExperiences.status).toBe(200);
   expect(await publicExperiences.json()).toMatchObject({ items: [{ slug: "seasonal-evening", synthetic: false }] });
   const disabled = await worker.request(`${fixture.origin}/api/v1/public/experiences?locale=en`, {}, {
-    ...fixture.env, PROTECTED_CMS_ENABLED: "false",
+    ...publicEnvironment, TEST_PUBLIC_CONTENT_ENABLED: "false",
   } as unknown as Env);
-  expect(disabled.status).toBe(200);
-  expect(await disabled.json()).toEqual({ locale: "en", items: [] });
+  expect(disabled.status).toBe(404);
 });

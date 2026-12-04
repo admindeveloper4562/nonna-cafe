@@ -2,18 +2,22 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import {
   dispatchSystemNotification,
+  getAdminRuntimeReadiness,
   getAdminSystemHealth,
   getSystemNotificationQueue,
   recordVerifiedSystemIncident,
   type AdminSystemHealth,
+  type AdminRuntimeReadiness,
   type SystemNotificationQueue,
 } from "../../../src/client/operations-api";
 
 export function SystemHealth({ session }: { session: AdminSession }) {
   const canReadHealth = session.capabilities.includes("system:health:read") || session.capabilities.includes("*");
+  const canReadRuntimeReadiness = session.user.role === "owner" && canReadHealth;
   const canManageNotifications = session.capabilities.includes("rms:notifications:manage")
     || session.capabilities.includes("system:health:read") || session.capabilities.includes("*");
   const [health, setHealth] = useState<AdminSystemHealth | null>(null);
+  const [runtime, setRuntime] = useState<AdminRuntimeReadiness | null>(null);
   const [queue, setQueue] = useState<SystemNotificationQueue | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -24,36 +28,42 @@ export function SystemHealth({ session }: { session: AdminSession }) {
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [healthResult, queueResult] = await Promise.allSettled([
+    const [healthResult, queueResult, runtimeResult] = await Promise.allSettled([
       canReadHealth ? getAdminSystemHealth() : Promise.resolve(null),
       canManageNotifications ? getSystemNotificationQueue() : Promise.resolve(null),
+      canReadRuntimeReadiness ? getAdminRuntimeReadiness() : Promise.resolve(null),
     ]);
     const errors: string[] = [];
     if (healthResult.status === "fulfilled") setHealth(healthResult.value);
     else { setHealth(null); errors.push("อ่านข้อมูลสุขภาพระบบไม่ได้"); }
     if (queueResult.status === "fulfilled") setQueue(queueResult.value);
     else { setQueue(null); errors.push("อ่านคิวแจ้งเตือนไม่ได้"); }
+    if (runtimeResult.status === "fulfilled") setRuntime(runtimeResult.value);
+    else { setRuntime(null); errors.push("อ่านความพร้อมการทำงานไม่ได้"); }
     if (errors.length) setError(`${errors.join(" และ ")} กรุณาตรวจสิทธิ์แล้วลองอีกครั้ง`);
     setLoading(false);
-  }, [canReadHealth, canManageNotifications]);
+  }, [canReadHealth, canManageNotifications, canReadRuntimeReadiness]);
 
   useEffect(() => {
     let active = true;
     void Promise.allSettled([
       canReadHealth ? getAdminSystemHealth() : Promise.resolve(null),
       canManageNotifications ? getSystemNotificationQueue() : Promise.resolve(null),
-    ]).then(([healthResult, queueResult]) => {
+      canReadRuntimeReadiness ? getAdminRuntimeReadiness() : Promise.resolve(null),
+    ]).then(([healthResult, queueResult, runtimeResult]) => {
       if (!active) return;
       const errors: string[] = [];
       if (healthResult.status === "fulfilled") setHealth(healthResult.value);
       else { setHealth(null); errors.push("อ่านข้อมูลสุขภาพระบบไม่ได้"); }
       if (queueResult.status === "fulfilled") setQueue(queueResult.value);
       else { setQueue(null); errors.push("อ่านคิวแจ้งเตือนไม่ได้"); }
+      if (runtimeResult.status === "fulfilled") setRuntime(runtimeResult.value);
+      else { setRuntime(null); errors.push("อ่านความพร้อมการทำงานไม่ได้"); }
       if (errors.length) setError(`${errors.join(" และ ")} กรุณาตรวจสิทธิ์แล้วลองอีกครั้ง`);
       setLoading(false);
     });
     return () => { active = false; };
-  }, [canReadHealth, canManageNotifications]);
+  }, [canReadHealth, canManageNotifications, canReadRuntimeReadiness]);
 
   async function dispatch(item: SystemNotificationQueue["items"][number]) {
     setBusyId(item.id);
@@ -94,6 +104,28 @@ export function SystemHealth({ session }: { session: AdminSession }) {
       <section className="admin-panel admin-health-panel" aria-labelledby="health-flags"><h2 id="health-flags">Feature flags</h2><ul>{Object.entries(health.features).map(([name, enabled]) => <li key={name}><span>{featureName[name] ?? name}</span><strong>{enabled ? "เปิด" : "ปิด"}</strong></li>)}</ul></section>
       <section className="admin-panel admin-health-panel" aria-labelledby="health-gates"><h2 id="health-gates">การตรวจสอบภายนอก</h2><ul><li><span>External monitoring</span><strong>ยังไม่ได้กำหนด</strong></li><li><span>Provider backups</span><strong>ยังไม่ได้กำหนด</strong></li></ul><p>การกู้คืน D1/R2 ในเครื่องมีหลักฐานแยกต่างหาก และยังใช้ยืนยันการกู้คืนจาก provider หรือ production ไม่ได้</p></section>
     </>}
+    {runtime && <section className="admin-panel admin-health-panel" aria-labelledby="runtime-readiness-title">
+      <h2 id="runtime-readiness-title">ความพร้อมและการเปิดใช้งานโมดูล</h2>
+      <p>{runtime.environment} · {runtime.lifecycle} · data: {runtime.provenance} · resource scope: {runtime.resourceScope} · {runtime.state}</p>
+      <ul>
+        <li><span>Protected authentication</span><strong>{runtime.activation.protectedAuth ? "authorized by runtime" : "disabled"}</strong></li>
+        <li><span>Owner configuration access</span><strong>{runtime.activation.ownerAccess ? "authorized by runtime" : "not authorized"}</strong></li>
+        <li><span>Production operation</span><strong>{runtime.activation.productionOperation ? "authorized by runtime" : "not authorized"}</strong></li>
+        <li><span>Public content</span><strong>{runtime.activation.publicContent ? "enabled by runtime" : "unpublished"}</strong></li>
+      </ul>
+      <h3>Storage bindings</h3>
+      <ul>{Object.entries(runtime.bindings).map(([name, state]) => <li key={name}><span>{name}</span><strong>{state}</strong></li>)}</ul>
+      <h3>Secret and provider configuration</h3>
+      <ul>{Object.entries(runtime.secrets).map(([name, configured]) => <li key={name}><span>{name}</span><strong>{configured ? "configured" : "missing"}</strong></li>)}</ul>
+      <ul>
+        <li><span>Resend live delivery</span><strong>{runtime.providers.resend.liveDeliveryAuthorized ? "authorized" : "disabled"}</strong></li>
+        <li><span>LINE live delivery</span><strong>{runtime.providers.line.liveDeliveryAuthorized ? "authorized" : "disabled"}</strong></li>
+      </ul>
+      <h3>Modules</h3>
+      <ul>{runtime.modules.map((module) => <li key={module.id}><span>{module.title} · needs {module.configurationRequirements.join(", ")}{module.blockers.length ? ` · blocked: ${module.blockers.join(", ")}` : ""}</span><strong>{module.state}</strong></li>)}</ul>
+      <p>Readiness shows configuration evidence only. It does not replace owner approval, independent security review, provider verification or production release approval. Secret values and resource identifiers are never displayed.</p>
+      {runtime.issues.length > 0 && <ul aria-label="Runtime blockers">{runtime.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+    </section>}
     {queue && <section className="admin-panel admin-health-panel" aria-labelledby="system-alerts-title">
       <h2 id="system-alerts-title">Internal privacy and system notifications</h2>
       <p>ผู้รับแบบ managed runtime: {queue.recipientConfigured ? "กำหนดแล้ว" : "ยังไม่กำหนด"}. การส่งจริง {queue.deliveryEnabled ? "เปิดตาม runtime settings" : "ปิดอยู่"}; domain verification เพียงอย่างเดียวไม่ส่งอีเมล</p>

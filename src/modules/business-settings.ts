@@ -31,6 +31,7 @@ import {
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readQrOrderingSuspension } from "./guest-ordering";
+import { evaluateRuntimePolicy } from "../runtime/environment-policy";
 
 export const businessSettingsApi = new Hono<RequestEnvironment>();
 
@@ -70,7 +71,8 @@ export async function effectiveBillingPaymentMethods(db: D1Database, localDevelo
 }
 
 businessSettingsApi.get("/public/restaurant-settings", async (context) => {
-  const protectedActual = context.env.APP_ENV === "staging" && String(context.env.PROTECTED_CMS_ENABLED) === "true";
+  const protectedActual = (String(context.env.APP_ENV) === "production" || String(context.env.APP_ENV) === "test")
+    && evaluateRuntimePolicy(context.env).publicContentAuthorized;
   if ((!protectedActual && context.env.APP_ENV !== "development") || !context.env.DB) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
@@ -202,7 +204,7 @@ businessSettingsApi.patch("/admin/qr-ordering-suspension", async (context) => {
 
 businessSettingsApi.get("/admin/protected/qr-ordering-suspension", async (context) => {
   context.header("Cache-Control", "no-store");
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:read");
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:read", false, "configuration");
   if (actor instanceof Response) return actor;
   const state = await readProtectedQrOrderingSuspension(context.env.DB!);
   if (!state) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
@@ -211,7 +213,7 @@ businessSettingsApi.get("/admin/protected/qr-ordering-suspension", async (contex
 
 businessSettingsApi.patch("/admin/protected/qr-ordering-suspension", async (context) => {
   context.header("Cache-Control", "no-store");
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:write", true);
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:write", true, "configuration");
   if (actor instanceof Response) return actor;
   const body = await readJson(context.req.raw);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the QR ordering safety update.", body.kind === "large" ? 413 : 400);
@@ -1191,7 +1193,7 @@ async function restaurantProfileActor(context: RequestContext, capability: "sett
     const actor = await settingsActor(context, capability, mutation);
     return actor instanceof Response ? actor : { actor, synthetic: true };
   }
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation, "configuration");
   return actor instanceof Response ? actor : { actor, synthetic: false };
 }
 
@@ -1225,7 +1227,7 @@ async function websiteNavigationActor(context: RequestContext, capability: "cont
     if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
     return { actor, synthetic: true };
   }
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation, "configuration");
   if (actor instanceof Response) return actor;
   if (ownerOnly && actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can verify and publish website navigation.", 403);
   return { actor, synthetic: false };

@@ -506,7 +506,7 @@ export function buildReservationEmail(row: Pick<ReservationEmailRow,
 }
 
 function reservationEmailDeliveryEnabled(runtime: ReservationEmailRuntime) {
-  return runtime.APP_ENV === "development" && runtime.RESERVATION_EMAIL_DELIVERY_ENABLED === "true"
+  return runtime.APP_ENV === "development" && String(runtime.RESERVATION_EMAIL_DELIVERY_ENABLED) === "true"
     && Boolean(runtime.RESEND_API_KEY?.trim()) && Boolean(runtime.RESEND_REPLY_TO?.trim());
 }
 

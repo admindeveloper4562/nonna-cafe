@@ -217,8 +217,11 @@ function request(fixture: Fixture, path: string, options: {
     headers.set("X-CSRF-Token", options.csrfToken ?? csrf[actor]);
     headers.set("Idempotency-Key", options.idempotencyKey ?? crypto.randomUUID());
   }
+  const appEnv = options.appEnv ?? "staging";
   const env = {
-    APP_ENV: options.appEnv ?? "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: appEnv,
+    ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
+    DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     ...(options.flag === undefined ? {} : { PROTECTED_ACTUAL_KITCHEN_ENABLED: options.flag }),
     DB: fixture.DB,
   };

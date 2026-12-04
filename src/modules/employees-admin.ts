@@ -12,7 +12,7 @@ import {
   EmployeeEditInputSchema,
   type EmployeeClassification,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, hasCapability, isLocalDevelopment, protectedExecutionEnabled, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { formatEmployeeId } from "./employee-id";
 import { inspectImage } from "../media/inspect-image";
 import { readBoundedBytes, readBoundedJsonBody } from "./request-body";
@@ -48,7 +48,7 @@ employeesAdminApi.get("/admin/employees", async (context) => {
     WHERE e.is_synthetic = ? AND (? = 'owner' OR e.supervisor_user_id = ?)
     ORDER BY e.classification, e.employee_id`)
     .bind(...(synthetic ? [now] : []), Number(synthetic), actor.user.role, actor.user.id).all<Record<string, unknown>>();
-  const photoWriteEnabled = synthetic || (context.env.APP_ENV === "staging"
+  const photoWriteEnabled = synthetic || (protectedExecutionEnabled(context)
     && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
   context.header("Cache-Control", "no-store");
   return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic, photoWriteEnabled }));
@@ -587,8 +587,7 @@ async function authorize(context: RequestContext, capability: string, mutation =
 
 async function authorizeRoster(context: RequestContext, capability: string, mutation = false) {
   const synthetic = isLocalDevelopment(context);
-  const rosterEnabled = context.env.APP_ENV === "staging" && context.env.DEV_AUTH_ENABLED === "false"
-    && String(context.env.PROTECTED_AUTH_ENABLED) === "true"
+  const rosterEnabled = protectedExecutionEnabled(context)
     && String((context.env as Env & { PROTECTED_EMPLOYEE_ROSTER_ENABLED?: string }).PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true";
   if ((!synthetic && !rosterEnabled) || !context.env.DB) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);

@@ -263,7 +263,7 @@ it("keeps email-password routes unavailable outside local development", async ()
 
 it("verifies a protected owner email once before granting a non-synthetic password session", async () => {
   const { sqlite, messages, request } = setup({
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
   }, false, true);
   const salt = "22".repeat(16);
   const passwordHash = await deriveSecretHash("protected-owner-password", fromHex(salt), 200_000);
@@ -298,7 +298,7 @@ it("verifies a protected owner email once before granting a non-synthetic passwo
 it("creates the single allowlisted owner only after email possession and password setup", async () => {
   const email = "first-owner@nonna.test";
   const { sqlite, messages, request } = setup({
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: email,
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: email,
   });
 
   expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
@@ -334,7 +334,7 @@ it("creates the single allowlisted owner only after email possession and passwor
 
 it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and staging-only", async () => {
   const { sqlite, messages, request } = setup({
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
   });
   expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
   expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
@@ -349,13 +349,13 @@ it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and stagin
   expect(messages).toHaveLength(1);
   expect(sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 1 });
 
-  const noAllowlist = setup({ APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true" });
+  const noAllowlist = setup({ APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true" });
   expect((await noAllowlist.request("/protected/owner/bootstrap/request", {})).status).toBe(202);
   expect(noAllowlist.messages).toHaveLength(0);
   expect(noAllowlist.sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 0 });
 
   const fixedAllowlist = setup({
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
   });
   expect((await fixedAllowlist.request("/protected/owner/bootstrap/request", { email: "attacker@nonna.test" })).status).toBe(422);
   expect(fixedAllowlist.messages).toHaveLength(0);
@@ -369,7 +369,7 @@ it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and stagin
 
 it("allows protected password recovery only through the verified email and revokes prior sessions", async () => {
   const { sqlite, messages, request } = setup({
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
   }, false, true);
   const salt = "33".repeat(16);
   const originalPassword = "protected-owner-password";
