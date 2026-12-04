@@ -132,6 +132,7 @@ export {
   TableCompatibilitySchema,
   TableStatusOperationInputSchema,
   StaffTableOperationsSchema,
+  ProtectedActualStaffTableOperationsSchema,
   WalkInDiningSessionInputSchema,
   StaffDiningSessionsSchema,
   DiningSessionCreateResultSchema,
@@ -286,7 +287,7 @@ export {
   KitchenItemAvailabilityResultSchema,
 } from "./kitchen";
 export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput, KitchenStationOperations, KitchenStationPauseInput, KitchenItemAvailabilityInput, KitchenIssueCode, KitchenIssueRecord, KitchenIssueReportInput } from "./kitchen";
-export { FulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
+export { FulfillmentQueueSchema, ProtectedActualFulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
 export type { FulfillmentQueue, FulfillmentQueueItem, FulfillmentActionInput } from "./fulfillment";
 export { MediaAssetSchema, MediaManifestSchema } from "./media";
 export type { MediaAsset, MediaDerivative, MediaManifest, ResponsiveMediaAsset } from "./media";

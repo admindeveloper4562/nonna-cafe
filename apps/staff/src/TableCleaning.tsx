@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AdminSession, GuestOrderInput, PublicMenuItem, StaffDiningSessions, StaffTableOperations, WaitlistEntry } from "../../../packages/contracts/src";
 import { fetchAllPublicMenu } from "../../../src/client/public-api";
-import { addStaffWaitlist, closeStaffDiningSession, createWalkInDiningSession, getStaffDiningSessions, getStaffTableOperations, getStaffWaitlist, moveStaffDiningSession, seatStaffWaitlistEntry, submitStaffDiningOrder, updateStaffTableStatus, updateStaffWaitlist } from "../../../src/client/zone-layout-api";
+import { addStaffWaitlist, closeStaffDiningSession, createWalkInDiningSession, getProtectedActualTableOperations, getStaffDiningSessions, getStaffTableOperations, getStaffWaitlist, moveStaffDiningSession, seatStaffWaitlistEntry, submitStaffDiningOrder, updateProtectedActualTableStatus, updateStaffTableStatus, updateStaffWaitlist } from "../../../src/client/zone-layout-api";
 import { notifyStaffWhenOffScreen, requestStaffNotificationPermission, staffNotificationPermission, type StaffNotificationPermission } from "./staff-notifications";
 
 function floorPoint(table: StaffTableOperations["tables"][number]) {
@@ -16,7 +16,7 @@ function hasFloorCollisions(tables: StaffTableOperations["tables"]) {
   }));
 }
 
-export function TableCleaning({ session }: { session: AdminSession }) {
+export function TableCleaning({ session, scope = "synthetic" }: { session: AdminSession; scope?: "synthetic" | "protected_actual" }) {
   const [tables, setTables] = useState<StaffTableOperations["tables"]>([]);
   const [sessions, setSessions] = useState<StaffDiningSessions["sessions"]>([]);
   const [orderMenu, setOrderMenu] = useState<PublicMenuItem[]>([]);
@@ -37,9 +37,24 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   const canManageDining = session.capabilities.includes("dining:write") || session.capabilities.includes("*");
   const canClean = session.capabilities.includes("tables:clean") || session.capabilities.includes("*");
   const canManage = session.capabilities.includes("tables:manage") || session.capabilities.includes("*");
+  const protectedActual = scope === "protected_actual";
 
   const load = useCallback(async () => {
     try {
+      if (protectedActual) {
+        const operations = await getProtectedActualTableOperations();
+        if (!isMounted.current) return;
+        const pending = operations.tables.filter((table) => table.status === "needs_cleaning");
+        const previous = previousNeedsCleaning.current;
+        if (previous) {
+          const arrived = pending.filter((table) => !previous.has(table.id)).map((table) => table.displayId);
+          setQueueSignal(arrived.length ? `แจ้งเตือนงานใหม่: ${arrived.join(", ")} รอทำความสะอาด` : "");
+          if (arrived.length) notifyStaffWhenOffScreen("cleaning");
+        }
+        previousNeedsCleaning.current = new Set(pending.map((table) => table.id));
+        setTables(operations.tables); setSessions([]); setWaitlist([]); setError("");
+        return;
+      }
       const [operations, dining] = await Promise.all([
         getStaffTableOperations(),
         canReadDining ? getStaffDiningSessions() : Promise.resolve({ sessions: [] as StaffDiningSessions["sessions"] }),
@@ -58,16 +73,16 @@ export function TableCleaning({ session }: { session: AdminSession }) {
     }
     catch { if (isMounted.current) setError("โหลดสถานะโต๊ะไม่ได้ กรุณาตรวจสิทธิ์และลองอีกครั้ง"); }
     finally { if (isMounted.current) setLoading(false); }
-  }, [canReadDining]);
+  }, [canReadDining, protectedActual]);
 
   useEffect(() => {
-    if (!canManageDining) return;
+    if (!canManageDining || protectedActual) return;
     let active = true;
     void fetchAllPublicMenu("th-TH").then((menu) => {
       if (active) { setOrderMenu(menu.items); setOrderMenuError(false); }
     }).catch(() => { if (active) setOrderMenuError(true); });
     return () => { active = false; };
-  }, [canManageDining, orderMenuRetry]);
+  }, [canManageDining, orderMenuRetry, protectedActual]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -99,8 +114,9 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   async function changeStatus(id: string, revision: number, nextStatus: string, reasonCode: string) {
     setBusyId(id); setError(""); setNotice("");
     try {
-      await updateStaffTableStatus(id, { expectedRevision: revision, nextStatus, reasonCode }, session.csrfToken);
-      setNotice("บันทึกสถานะโต๊ะในฐานข้อมูลตัวอย่างแล้ว");
+      const update = protectedActual ? updateProtectedActualTableStatus : updateStaffTableStatus;
+      await update(id, { expectedRevision: revision, nextStatus, reasonCode }, session.csrfToken);
+      setNotice(protectedActual ? "บันทึกสถานะโต๊ะแล้ว" : "บันทึกสถานะโต๊ะในฐานข้อมูลตัวอย่างแล้ว");
       await load();
     } catch { setError("สถานะโต๊ะเปลี่ยนแล้วหรือไม่มีสิทธิ์ กรุณาโหลดข้อมูลล่าสุด"); await load(); }
     finally { setBusyId(""); }
@@ -199,7 +215,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
   }, [tables]);
 
   return <section className="staff-table-operations" aria-labelledby="table-operations-title">
-    <header className="staff-heading"><div><p className="staff-eyebrow">TABLE TURNOVER · LOCAL SYNTHETIC</p><h1 id="table-operations-title">โต๊ะและการทำความสะอาด</h1></div><div className="staff-table-operations__controls">
+    <header className="staff-heading"><div><p className="staff-eyebrow">{protectedActual ? "TABLE TURNOVER · PROTECTED ACTUAL" : "TABLE TURNOVER · LOCAL SYNTHETIC"}</p><h1 id="table-operations-title">โต๊ะและการทำความสะอาด</h1></div><div className="staff-table-operations__controls">
       <button className="staff-button staff-button--quiet" type="button" disabled={notificationPermission !== "default"} aria-pressed={notificationPermission === "granted"} onClick={() => void enableOffScreenNotifications()}>
         {notificationPermission === "granted" ? "เปิดการแจ้งเตือนนอกจอแล้ว" : notificationPermission === "denied" ? "อนุญาตแจ้งเตือนในการตั้งค่าเบราว์เซอร์" : notificationPermission === "unsupported" ? "เบราว์เซอร์ไม่รองรับการแจ้งเตือน" : "เปิดการแจ้งเตือนเมื่อลดหน้าต่าง"}
       </button>
@@ -207,7 +223,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
     </div></header>
     {notificationNotice && <p role="status" className="staff-notice">{notificationNotice}</p>}
     <p className="staff-table-operations__notification-limit">การแจ้งเตือนนอกจอเป็นแบบ best-effort; เปิดหน้านี้ค้างไว้ และระบบปฏิบัติการอาจพักแท็บเบื้องหลัง</p>
-    <p>สถานะการรับแขกและชำระเงินจะเปลี่ยนผ่านขั้นตอนที่เกี่ยวข้องเท่านั้น</p>
+    <p>{protectedActual ? "สถานะการรับแขกและชำระเงินเปลี่ยนผ่านขั้นตอนที่เกี่ยวข้องเท่านั้น · รายการนี้จัดการเฉพาะการทำความสะอาดและการปิดโต๊ะชั่วคราว" : "สถานะการรับแขกและชำระเงินจะเปลี่ยนผ่านขั้นตอนที่เกี่ยวข้องเท่านั้น"}</p>
     <p className="staff-notice" role="status" aria-live="polite" aria-atomic="true">
       คิวทำความสะอาด: {tables.filter((table) => table.status === "needs_cleaning").length} โต๊ะรอเริ่ม · {tables.filter((table) => table.status === "cleaning").length} โต๊ะกำลังทำความสะอาด
       {queueSignal && <> · {queueSignal}</>}
@@ -227,7 +243,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         </div></div>}
       </section>)}
     </section>}
-    {canManageDining && <section className="staff-table-seating" aria-labelledby="walk-in-title">
+    {!protectedActual && canManageDining && <section className="staff-table-seating" aria-labelledby="walk-in-title">
       <h2 id="walk-in-title">จัดที่นั่งลูกค้าเดินเข้า</h2>
       <p>บันทึกเฉพาะจำนวนผู้มาใช้บริการและโต๊ะ ไม่มีข้อมูลติดต่อ</p>
       <form onSubmit={(event) => void openWalkIn(event)}>
@@ -238,7 +254,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         <button className="staff-button" type="submit" disabled={!availableTables.length || busyId === "session"}>จัดที่นั่งและเปิดเซสชัน</button>
       </form>
     </section>}
-    {canReadDining && <section className="staff-table-seating" aria-labelledby="waitlist-title">
+    {!protectedActual && canReadDining && <section className="staff-table-seating" aria-labelledby="waitlist-title">
       <h2 id="waitlist-title">คิวรอรับโต๊ะ</h2>
       <p>จัดคิวตามเวลาเข้าคิว ไม่มีการเก็บชื่อหรือเบอร์ติดต่อ โซนที่ต้องการเป็นเพียงความชอบ ไม่รับประกันว่าจะได้โต๊ะในโซนนั้น</p>
       {canManageDining && <form onSubmit={(event) => void addWaitingParty(event)}>
@@ -272,7 +288,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         })}
       </ul> : <p className="staff-empty">ไม่มีผู้รอรับโต๊ะ</p>}
     </section>}
-    {canManageDining && <section className="staff-active-sessions" aria-labelledby="active-session-title">
+    {!protectedActual && canManageDining && <section className="staff-active-sessions" aria-labelledby="active-session-title">
       <h2 id="active-session-title">เซสชันที่กำลังให้บริการ</h2>
       {sessions.length ? <div className="staff-table-grid">{sessions.map((active) => <article className="staff-table-card" key={active.id}>
         <div className="staff-table-card__heading"><div><p className="staff-eyebrow">SESSION · {active.openedAt}</p><h3>{active.partySize} คน</h3></div><span className="staff-state staff-state--occupied">กำลังใช้บริการ</span></div>
@@ -302,7 +318,7 @@ export function TableCleaning({ session }: { session: AdminSession }) {
         </div>
       </article></li>)}
       </ul>
-    </section> : <p className="staff-empty">ไม่มีโต๊ะสังเคราะห์ที่ต้องดำเนินการ</p>}
+    </section> : <p className="staff-empty">{protectedActual ? "ไม่พบโต๊ะจริงที่พร้อมแสดงหรือดำเนินการ" : "ไม่มีโต๊ะสังเคราะห์ที่ต้องดำเนินการ"}</p>}
   </section>;
 }
 

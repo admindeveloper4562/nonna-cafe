@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiErrorSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema, FulfillmentQueueSchema,
+  ProtectedActualFulfillmentQueueSchema,
   type AdminSession, type FulfillmentActionInput, type FulfillmentQueueItem,
 } from "../../../packages/contracts/src";
 
 type Action = FulfillmentActionInput["action"];
 
-export function FoodFulfillment({ session }: { session: AdminSession }) {
+export function FoodFulfillment({ session, scope = "synthetic" }: { session: AdminSession; scope?: "synthetic" | "protected_actual" }) {
   const [items, setItems] = useState<FulfillmentQueueItem[]>([]);
   const [quantity, setQuantity] = useState<Record<string, number>>({});
   const [issueCode, setIssueCode] = useState<Record<string, "incorrect_item" | "damaged_item" | "other">>({});
@@ -21,10 +22,11 @@ export function FoodFulfillment({ session }: { session: AdminSession }) {
   const reload = useCallback(async () => {
     const sequence = ++reloadSequence.current;
     try {
-      const response = await fetch("/api/v1/staff/fulfillment/orders", { credentials: "same-origin", cache: "no-store" });
+      const root = scope === "protected_actual" ? "/api/v1/staff/protected/actual/fulfillment" : "/api/v1/staff/fulfillment";
+      const response = await fetch(`${root}/orders`, { credentials: "same-origin", cache: "no-store" });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(ApiErrorSchema.safeParse(body).success ? ApiErrorSchema.parse(body).message : "Fulfillment queue unavailable.");
-      const nextItems = FulfillmentQueueSchema.parse(body).items;
+      const nextItems = (scope === "protected_actual" ? ProtectedActualFulfillmentQueueSchema : FulfillmentQueueSchema).parse(body).items;
       if (sequence !== reloadSequence.current) return;
       const previous = previousItemIds.current;
       const newlyReady = previous ? nextItems.filter((item) => !previous.has(item.id)) : [];
@@ -39,7 +41,7 @@ export function FoodFulfillment({ session }: { session: AdminSession }) {
       setError("");
     } catch { if (sequence === reloadSequence.current) setError("โหลดคิวส่งอาหารไม่ได้ · ตรวจสอบสิทธิ์และลองอีกครั้ง"); }
     finally { if (sequence === reloadSequence.current) setLoading(false); }
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     const refreshWhenVisible = () => { if (document.visibilityState === "visible") void reload(); };
@@ -57,7 +59,8 @@ export function FoodFulfillment({ session }: { session: AdminSession }) {
     });
     setBusyId(item.id); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/v1/staff/fulfillment/items/${encodeURIComponent(item.id)}/action`, {
+      const root = scope === "protected_actual" ? "/api/v1/staff/protected/actual/fulfillment" : "/api/v1/staff/fulfillment";
+      const response = await fetch(`${root}/items/${encodeURIComponent(item.id)}/action`, {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken },
         body: JSON.stringify(input),
@@ -75,8 +78,8 @@ export function FoodFulfillment({ session }: { session: AdminSession }) {
   }
 
   return <section className="staff-kitchen" aria-labelledby="fulfillment-title">
-    <div className="staff-heading"><div><p className="staff-eyebrow">FULFILLMENT · LOCAL SYNTHETIC</p><h1 id="fulfillment-title">อาหารพร้อมรับและนำส่ง</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button></div>
-    <p className="staff-kitchen__note">คิวตัวอย่างในเครื่อง · แสดงโต๊ะปลายทางและคำแนะนำการนำส่งโดยไม่เปิดเผยข้อมูลติดต่อ</p>
+    <div className="staff-heading"><div><p className="staff-eyebrow">{scope === "protected_actual" ? "FULFILLMENT · PROTECTED ACTUAL" : "FULFILLMENT · LOCAL SYNTHETIC"}</p><h1 id="fulfillment-title">อาหารพร้อมรับและนำส่ง</h1></div><button className="staff-button staff-button--quiet" type="button" onClick={() => { setLoading(true); void reload(); }}>โหลดคิวใหม่</button></div>
+    <p className="staff-kitchen__note">{scope === "protected_actual" ? "คิวจากรายการจริงที่ผ่านการยืนยันสิทธิ์และบันทึกในวันบริการที่เปิดอยู่" : "คิวตัวอย่างในเครื่อง"} · แสดงโต๊ะปลายทางและคำแนะนำการนำส่งโดยไม่เปิดเผยข้อมูลติดต่อ</p>
     {error && <p className="staff-error" role="alert">{error}</p>}{notice && <p className="staff-notice" role="status">{notice}</p>}
     {readyAnnouncement && <p className="staff-notice" role="status" aria-live="polite">{readyAnnouncement}</p>}
     {loading ? <p className="staff-empty" role="status">กำลังโหลดคิว…</p> : items.length ? <div className="staff-kitchen__grid">
