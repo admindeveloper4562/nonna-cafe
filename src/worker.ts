@@ -126,15 +126,17 @@ app.get("/media/assets/:id", async (context) => {
 app.use("/api/v1/*", async (context, next) => {
   const suspendedModule = emergencyIntakeModule(context.req.method, context.req.path);
   if (!suspendedModule) return next();
-  const localSyntheticOperation = isLocalDevelopment(context);
+  // Guest ordering already applies the QR suspension inside its handlers. Keep its existing
+  // route-specific unavailable responses; this shared gate fills in the other synthetic paths.
+  const localSyntheticSuspension = isLocalDevelopment(context) && suspendedModule !== "guest_ordering";
   const operationMode = productionOperationAuthorized(context.env)
     || isolatedTestOperationAuthorized(context.env)
-    || localSyntheticOperation
+    || localSyntheticSuspension
     || (context.env.APP_ENV === "staging" && protectedAuthRuntimeEnabled(context.env));
-  if (operationMode && (localSyntheticOperation || emergencyControlRequired(context.env, suspendedModule))) {
+  if (operationMode && (localSyntheticSuspension || emergencyControlRequired(context.env, suspendedModule))) {
     if (!context.env.DB) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
     try {
-      const safety = await readOperationalEmergency(context.env.DB, localSyntheticOperation);
+      const safety = await readOperationalEmergency(context.env.DB, localSyntheticSuspension);
       if (!safety?.configured) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
       if (safety.suspendedModules.includes(suspendedModule)) {
         return errorResponse(context, "SERVICE_UNAVAILABLE", "This service is temporarily unavailable.", 503);
