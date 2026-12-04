@@ -65,7 +65,7 @@ export const OrderChangeResultSchema = z.object({
   revision: z.number().int().positive(),
   totalSatang: z.number().int().nonnegative(),
   currency: z.literal("THB"),
-  synthetic: z.literal(true),
+  synthetic: z.boolean(),
   created: z.boolean(),
 });
 
@@ -75,7 +75,7 @@ export const GuestOrderReceiptSchema = z.object({
   lineCount: z.number().int().positive(),
   totalSatang: z.number().int().nonnegative(),
   currency: z.literal("THB"),
-  synthetic: z.literal(true),
+  synthetic: z.boolean(),
 });
 
 export const GuestCurrentOrdersSchema = z.object({
@@ -97,7 +97,7 @@ export const GuestCurrentOrdersSchema = z.object({
   })),
   totalSatang: z.number().int().nonnegative(),
   currency: z.literal("THB"),
-  synthetic: z.literal(true),
+  synthetic: z.boolean(),
 });
 
 export type GuestOrderInput = z.infer<typeof GuestOrderInputSchema>;

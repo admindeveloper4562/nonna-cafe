@@ -56,9 +56,18 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   useEffect(() => {
     if (!table) return;
     let active = true;
-    void Promise.all([fetchAllPublicMenu(apiLocale), getGuestCurrentOrders(), getGuestServiceRequests().catch(() => null), getPublicRestaurantSettings(thai ? "th" : "en").catch(() => null)]).then(([loadedMenu, currentOrders, requests, settings]) => {
+    const requestsPromise = table.synthetic ? getGuestServiceRequests().catch(() => null) : Promise.resolve(null);
+    const settingsPromise = table.synthetic ? getPublicRestaurantSettings(thai ? "th" : "en").catch(() => null) : Promise.resolve(null);
+    void Promise.all([fetchAllPublicMenu(apiLocale), getGuestCurrentOrders(), requestsPromise, settingsPromise]).then(([loadedMenu, currentOrders, requests, settings]) => {
       if (active) {
-        setMenu(loadedMenu); setOrders(currentOrders); setRestaurantSettings(settings);
+        const scopedItems = loadedMenu.items.filter((item) => item.synthetic === table.synthetic);
+        if ((!table.synthetic && (loadedMenu.syntheticContent || loadedMenu.items.some((item) => item.synthetic)))
+          || currentOrders.synthetic !== table.synthetic) {
+          throw new Error("The published menu and table ordering scopes do not match.");
+        }
+        const categoryIds = new Set(scopedItems.map((item) => item.categoryId));
+        setMenu({ ...loadedMenu, items: scopedItems, categories: loadedMenu.categories.filter((item) => categoryIds.has(item.id)) });
+        setOrders(currentOrders); setRestaurantSettings(settings);
         if (requests) setServiceRequests(requests);
         else setServiceError(thai ? "โหลดสถานะคำขอไม่ได้ แต่ยังดูเมนูและรายการโต๊ะได้" : "Request status could not be loaded. The menu and shared order are still available.");
       }
@@ -225,7 +234,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
   }
 
   return <main className="guest-order" aria-live="polite">
-    <a className="guest-order__brand" href={thai ? "/" : "/en/"}><span>น</span><span>NONNA · LOCAL DEMONSTRATION</span></a>
+    <a className="guest-order__brand" href={thai ? "/" : "/en/"}><span>น</span><span>{table?.synthetic === false ? "NONNA CAFÉ" : "NONNA · LOCAL DEMONSTRATION"}</span></a>
     {tableError ? <section className="guest-order__panel" aria-labelledby="guest-order-title">
       <p className="guest-order__eyebrow">NONNA · {thai ? "คำสั่งซื้อผ่าน QR" : "TABLE QR"}</p>
       <h1 id="guest-order-title">{tableError === "limit" ? (thai ? "ถึงจำนวนอุปกรณ์แล้ว" : "Device limit reached")
@@ -235,8 +244,8 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
         : tableError === "inactive" ? (thai ? "โปรดติดต่อพนักงานเพื่อเริ่มเซสชันโต๊ะ" : "Ask a staff member to open a table session.")
           : (thai ? "โปรดลองอีกครั้ง หรือติดต่อพนักงาน" : "Try again or ask a staff member for help.")}</p>
     </section> : !table ? <section className="guest-order__panel" aria-labelledby="guest-order-title"><p role="status">{thai ? "กำลังตรวจสอบเซสชันโต๊ะ…" : "Checking this table session…"}</p><h1 id="guest-order-title">{thai ? "ยินดีต้อนรับ" : "Welcome"}</h1></section> : <>
-      <header className="guest-order__header"><p className="guest-order__eyebrow">{thai ? "รายการตัวอย่าง · ข้อมูลสังเคราะห์" : "SYNTHETIC MENU · LOCAL ONLY"}</p><h1 id="guest-order-title">{thai ? `โต๊ะ ${table.table.displayId}` : `Table ${table.table.displayId}`}</h1><p>{table.table.zoneName}</p></header>
-      <p className="guest-order__sample" role="note">{thai ? "ชื่อ ราคา และรายการทั้งหมดเป็นข้อมูลสังเคราะห์ ไม่ใช่เมนูที่ร้านยืนยัน" : "All names, prices and items are synthetic and have not been confirmed by the restaurant."}</p>
+      <header className="guest-order__header"><p className="guest-order__eyebrow">{table.synthetic ? (thai ? "รายการตัวอย่าง · ข้อมูลสังเคราะห์" : "SYNTHETIC MENU · LOCAL ONLY") : (thai ? "เมนูที่ร้านเผยแพร่" : "PUBLISHED RESTAURANT MENU")}</p><h1 id="guest-order-title">{thai ? `โต๊ะ ${table.table.displayId}` : `Table ${table.table.displayId}`}</h1><p>{table.table.zoneName}</p></header>
+      {table.synthetic && <p className="guest-order__sample" role="note">{thai ? "ชื่อ ราคา และรายการทั้งหมดเป็นข้อมูลสังเคราะห์ ไม่ใช่เมนูที่ร้านยืนยัน" : "All names, prices and items are synthetic and have not been confirmed by the restaurant."}</p>}
       <div className="guest-order__browser">
         <nav className="guest-order__categories" aria-label={thai ? "หมวดหมู่เมนู" : "Menu categories"}>
           <button type="button" aria-pressed={!category} onClick={() => setCategory("")}>{thai ? "ทั้งหมด" : "All"}</button>
@@ -311,7 +320,7 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
           <p className="guest-order__summary-total"><span>{thai ? "ยอดรายการที่ส่งแล้ว" : "Submitted items"}</span><strong>{formatPrice(orders.totalSatang, locale)}</strong></p>
         </> : <p>{thai ? "ยังไม่มีรายการที่ส่งแล้ว" : "No submitted items yet."}</p>}
       </section>
-      <section className="guest-order__services" aria-labelledby="guest-service-title">
+      {table.synthetic && <section className="guest-order__services" aria-labelledby="guest-service-title">
         <p className="guest-order__eyebrow">{thai ? "บริการที่โต๊ะ" : "TABLE SERVICE"}</p>
         <h2 id="guest-service-title">{thai ? "ต้องการความช่วยเหลือเพิ่มเติมไหม" : "Would you like anything else?"}</h2>
         <p>{thai ? "สั่งน้ำได้เมื่อมีรายการเผยแพร่ในเมนู โดยใช้ราคาที่แสดง · จานและช้อนส้อมเพิ่มเติมไม่มีค่าใช้จ่าย" : "Order water only from a published menu item at its listed price. Additional plates and utensils are free."}</p>
@@ -332,11 +341,11 @@ export function OrderPage({ locator, locale }: { locator: string; locale: Locale
             <strong>{serviceStatus(request.status, request.pricingState, locale)}</strong>
           </li>)}
         </ul> : null}
-      </section>
+      </section>}
       {notice && <p className="guest-order__notice" role="status">{notice}</p>}{error && <p className="guest-order__error" role="alert">{error}</p>}
       <section className="guest-order__checkout" aria-label={thai ? "ยืนยันรายการใหม่" : "Submit new items"}><div><strong>{thai ? "รายการใหม่" : "New items"}</strong><span>{cartLines.reduce((count, line) => count + line.quantity, 0)} {thai ? "ชิ้น" : "items"}</span><strong>{formatPrice(totalSatang, locale)}</strong></div><button type="button" disabled={!cartLines.length || busy} onClick={() => void submit()}>{busy ? (thai ? "กำลังส่ง…" : "Sending…") : (thai ? "ส่งรายการให้พนักงาน" : "Send order")}</button></section>
     </>}
-    <p className="guest-order__notice">{thai ? "นี่คือระบบสาธิตในเครื่อง ไม่ส่งรายการไปยังร้านจริง" : "This is a local demonstration. Orders are not sent to the restaurant."}</p>
+    {table?.synthetic !== false && <p className="guest-order__notice">{thai ? "นี่คือระบบสาธิตในเครื่อง ไม่ส่งรายการไปยังร้านจริง" : "This is a local demonstration. Orders are not sent to the restaurant."}</p>}
   </main>;
 }
 
