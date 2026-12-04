@@ -392,6 +392,7 @@ export {
   PublicRestaurantSettingsSchema,
   PreparationStationsSettingsSchema,
   QrOrderingSuspensionSchema,
+  ProtectedQrOrderingSuspensionSchema,
   QrOrderingSuspensionValueSchema,
   QrOrderingSuspensionInputSchema,
   PreparationStationsDraftInputSchema,
@@ -409,7 +410,7 @@ export {
   AdminWebsiteNavigationSchema,
   PublicWebsiteNavigationSchema,
 } from "./settings";
-export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, QrOrderingSuspensionInput, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, ProtectedQrOrderingSuspension, QrOrderingSuspensionInput, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

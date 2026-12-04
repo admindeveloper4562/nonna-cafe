@@ -66,7 +66,8 @@ export async function submitGuestOrder(input: GuestOrderInput, idempotencyKey: s
 
 export async function getGuestCurrentOrders(): Promise<GuestCurrentOrders> {
   const response = await fetch("/api/v1/public/dining/current", {
-    credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", headers: { Accept: "application/json" },
+    credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer",
+    headers: { Accept: "application/json", "X-Nonna-Guest-Request": "same-origin" },
   });
   return parseOrderResponse(response, GuestCurrentOrdersSchema);
 }
