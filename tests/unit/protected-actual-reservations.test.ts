@@ -300,6 +300,25 @@ describe("protected actual public reservations", () => {
       .toBe("staff_declined");
   });
 
+  it("does not let a synthetic blackout block confirmation of an actual reservation", async () => {
+    const { env, db } = database();
+    const submitted = await submit(env);
+    expect(submitted.status).toBe(201);
+    const id = (db.prepare("SELECT id FROM reservation_requests WHERE is_synthetic = 0").get() as { id: string }).id;
+    const businessDate = (db.prepare("SELECT business_date AS businessDate FROM reservation_requests WHERE id = ?").get(id) as { businessDate: string }).businessDate;
+    db.prepare(`INSERT INTO reservation_blackouts (id, business_date, zone_id, reason_code, active, is_synthetic)
+      VALUES ('synthetic-blackout', ?, NULL, 'synthetic_maintenance', 1, 1)`).run(businessDate);
+
+    const confirmed = await staffRequest(env, `/api/v1/staff/protected/reservations/${id}/status`, {
+      method: "PATCH", body: { expectedRevision: 1, action: "confirm", reasonCode: "staff_accepted", zoneId: "actual-zone" },
+    });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({ id, status: "confirmed" });
+    expect(Number((db.prepare(`SELECT COUNT(*) AS count FROM reservation_allocations allocation
+      JOIN reservation_requests request ON request.id = allocation.reservation_id
+      WHERE request.id = ? AND request.is_synthetic = 0 AND allocation.released_at IS NULL`).get(id) as { count: number }).count)).toBe(1);
+  });
+
   it("isolates rate-limit buckets across actual and synthetic scopes", async () => {
     const { env, db } = database();
     const ip = "203.0.113.19";
