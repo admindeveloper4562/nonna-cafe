@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
-import type { AdminSession, DiningTable } from "../../../packages/contracts/src";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { GUEST_ORDER_BODY_MAX_BYTES, GuestOrderInputSchema, type AdminSession, type DiningTable, type GuestOrderInput, type PublicMenuItem } from "../../../packages/contracts/src";
 import {
   createDiningTable, createTableCompatibility, createZone, editDiningTable,
-  editTableCompatibility, editZone, getZoneLayoutForCurrentSession, getZoneLayoutInScope, type ZoneLayoutScope,
+  editTableCompatibility, editZone, getZoneLayoutForCurrentSession, getZoneLayoutInScope,
+  getProtectedStaffDiningSessions, submitProtectedStaffDiningOrder, type ZoneLayoutScope,
 } from "../../../src/client/zone-layout-api";
 import type { AdminZoneLayout } from "../../../packages/contracts/src";
+import { fetchAllPublicMenu } from "../../../src/client/public-api";
 
 export function ZoneManagement({ session }: { session: AdminSession }) {
   const [scope, setScope] = useState<ZoneLayoutScope | null>(null);
@@ -157,4 +159,145 @@ export function ZoneManagement({ session }: { session: AdminSession }) {
       </section>}
     </>}
   </section>;
+}
+
+type StaffOrderLine = GuestOrderInput["items"][number];
+
+export function ProtectedStaffOrderManagement({ session }: { session: AdminSession }) {
+  const [sessions, setSessions] = useState<Array<{
+    id: string; partySize: number; openedAt: string; revision: number;
+    tables: Array<{ displayId: string; zoneName: string }>;
+  }>>([]);
+  const [menuItems, setMenuItems] = useState<PublicMenuItem[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState("");
+  const [selectedItemId, setSelectedItemId] = useState("");
+  const [lines, setLines] = useState<StaffOrderLine[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const idempotencyKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getProtectedStaffDiningSessions(), fetchAllPublicMenu("th-TH")]).then(([actualSessions, menu]) => {
+      if (menu.syntheticContent || menu.items.some((item) => item.synthetic)) {
+        throw new Error("เมนูมีข้อมูล synthetic ปะปน จึงปิดการสั่ง actual ไว้");
+      }
+      const eligibleItems = menu.items.filter((item) => item.orderable && item.available && !item.soldOut);
+      if (active) {
+        setSessions(actualSessions.sessions);
+        setSelectedSessionId(actualSessions.sessions[0]?.id ?? "");
+        setMenuItems(eligibleItems);
+        setSelectedItemId(eligibleItems[0]?.id ?? "");
+      }
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "โหลดเซสชันและเมนู actual ไม่ได้");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  function addItem() {
+    setError("");
+    const item = menuItems.find((candidate) => candidate.id === selectedItemId);
+    if (!item) return;
+    const existing = lines.find((line) => line.itemId === item.id);
+    if (existing) {
+      if (existing.quantity >= 20) { setError("รายการหนึ่งสั่งได้ไม่เกิน 20 จาน"); return; }
+      setLines(lines.map((line) => line.itemId === item.id ? { ...line, quantity: line.quantity + 1 } : line));
+      return;
+    }
+    if (lines.length >= 30) { setError("เพิ่มรายการได้สูงสุด 30 เมนู"); return; }
+    setLines([...lines, { itemId: item.id, quantity: 1, specialInstructions: "", takeaway: false, optionChoiceIds: [] }]);
+  }
+
+  function updateLine(itemId: string, update: (line: StaffOrderLine) => StaffOrderLine) {
+    setLines((current) => current.map((line) => line.itemId === itemId ? update(line) : line));
+  }
+
+  async function submitOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(""); setNotice("");
+    if (!selectedSessionId || lines.length === 0) { setError("เลือกโต๊ะและเพิ่มรายการอาหารก่อนส่งคำสั่ง"); return; }
+    const parsedInput = GuestOrderInputSchema.safeParse({ locale: "th-TH", items: lines });
+    if (!parsedInput.success) { setError("ตรวจสอบรายการและหมายเหตุการทำอาหารก่อนส่งคำสั่งอีกครั้ง"); return; }
+    if (new TextEncoder().encode(JSON.stringify(parsedInput.data)).byteLength > GUEST_ORDER_BODY_MAX_BYTES) {
+      setError("คำสั่งนี้ยาวเกินไป กรุณาย่อหมายเหตุหรือเอารายการออกก่อนส่งอีกครั้ง");
+      return;
+    }
+    try {
+      const key = idempotencyKey.current ?? crypto.randomUUID();
+      idempotencyKey.current = key;
+      setAttempted(true); setBusy(true);
+      const receipt = await submitProtectedStaffDiningOrder(selectedSessionId, parsedInput.data, session.csrfToken, key);
+      setNotice(`ส่งคำสั่ง actual แล้ว · ${receipt.lineCount} รายการ · ${formatSatang(receipt.totalSatang)}`);
+      setLines([]); setAttempted(false); idempotencyKey.current = null;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "ส่งคำสั่ง actual ไม่สำเร็จ");
+      if (typeof reason === "object" && reason !== null && "status" in reason && (reason.status === 413 || reason.status === 422)) {
+        setAttempted(false);
+        idempotencyKey.current = null;
+      }
+    } finally { setBusy(false); }
+  }
+
+  return <section className="admin-view admin-staff-orders">
+    <header className="admin-page-heading"><p className="admin-kicker">RMS · protected actual operation</p>
+      <h1>บันทึกคำสั่งจากพนักงาน</h1>
+      <p>ใช้ได้เฉพาะเซสชันโต๊ะ actual ที่เปิดอยู่และโต๊ะยัง occupied; เซิร์ฟเวอร์ตรวจราคาและสถานะเมนูที่เผยแพร่ซ้ำทุกครั้ง</p>
+    </header>
+    {error && <p className="admin-alert" role="alert">{error}</p>}
+    {notice && <p className="admin-success" role="status">{notice}</p>}
+    {loading ? <p className="admin-inline-loading" role="status">กำลังตรวจสอบเซสชันและเมนูที่เผยแพร่…</p> : <>
+      {sessions.length === 0
+        ? <p className="admin-empty-state" role="status">ไม่มีเซสชันโต๊ะ actual ที่เปิดอยู่ใน service day นี้</p>
+        : menuItems.length === 0
+          ? <p className="admin-empty-state" role="status">ยังไม่มีรายการ actual ที่เผยแพร่และสั่งได้</p>
+          : <form onSubmit={(event) => void submitOrder(event)}>
+            <label>โต๊ะและเซสชัน
+              <select value={selectedSessionId} disabled={attempted || busy} onChange={(event) => setSelectedSessionId(event.target.value)}>
+                {sessions.map((item) => <option key={item.id} value={item.id}>
+                  {item.tables.map((table) => `${table.zoneName} ${table.displayId}`).join(", ")} · {item.partySize} คน
+                </option>)}
+              </select>
+            </label>
+            <label>เมนูที่เผยแพร่
+              <select aria-label="เมนูที่เผยแพร่" value={selectedItemId} disabled={attempted || busy} onChange={(event) => setSelectedItemId(event.target.value)}>
+                {menuItems.map((item) => <option key={item.id} value={item.id}>{item.name} · {formatSatang(item.priceSatang)}</option>)}
+              </select>
+            </label>
+            <button type="button" disabled={attempted || busy} onClick={addItem}>เพิ่มรายการ</button>
+            {lines.length > 0 && <div className="admin-staff-order-lines">
+              {lines.map((line) => {
+                const item = menuItems.find((candidate) => candidate.id === line.itemId);
+                if (!item) return null;
+                return <fieldset key={line.itemId} disabled={attempted || busy}>
+                  <legend>{item.name} · {formatSatang(item.priceSatang)}</legend>
+                  <label>จำนวน<input type="number" min={1} max={20} value={line.quantity} onChange={(event) => {
+                    const quantity = Number(event.target.value);
+                    if (Number.isInteger(quantity) && quantity >= 1 && quantity <= 20) updateLine(line.itemId, (current) => ({ ...current, quantity }));
+                  }} /></label>
+                  {item.optionChoices.map((choice) => <label key={choice.id}>
+                    <input type="checkbox" checked={line.optionChoiceIds.includes(choice.id)} onChange={(event) => updateLine(line.itemId, (current) => ({
+                      ...current,
+                      optionChoiceIds: event.target.checked
+                        ? [...current.optionChoiceIds, choice.id]
+                        : current.optionChoiceIds.filter((id) => id !== choice.id),
+                    }))} /> {choice.name} +{formatSatang(choice.addPriceSatang)}
+                  </label>)}
+                  <label>หมายเหตุการทำอาหาร<input maxLength={300} value={line.specialInstructions} onChange={(event) => updateLine(line.itemId, (current) => ({ ...current, specialInstructions: event.target.value }))} /></label>
+                  <label><input type="checkbox" checked={line.takeaway} onChange={(event) => updateLine(line.itemId, (current) => ({ ...current, takeaway: event.target.checked }))} /> ใส่ห่อกลับบ้าน</label>
+                  <button type="button" onClick={() => setLines((current) => current.filter((entry) => entry.itemId !== line.itemId))}>นำรายการออก</button>
+                </fieldset>;
+              })}
+            </div>}
+            <button type="submit" disabled={busy || lines.length === 0}>{busy ? "กำลังส่ง…" : attempted ? "ลองส่งคำสั่งเดิมอีกครั้ง" : "ส่งคำสั่งไปยังครัวและเครื่องดื่ม"}</button>
+          </form>}
+    </>}
+  </section>;
+}
+
+function formatSatang(amount: number) {
+  return new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(amount / 100);
 }
