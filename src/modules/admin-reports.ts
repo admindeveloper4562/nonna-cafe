@@ -44,7 +44,7 @@ adminReportsApi.get("/admin/reports", async (context) => {
     from: context.req.query("from"), to: context.req.query("to"), type: context.req.query("type"),
     basis: context.req.query("basis"), format: context.req.query("format"),
   });
-  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid report period (daily and other reports up to 93 days; weekly, monthly and settlement up to 366 days).", 400);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid report period (daily and detailed reports up to 93 days, weekly/monthly/settlement up to 366 days, or quarterly/yearly up to 10 years).", 400);
   const query = parsed.data;
   const canReadFinancials = hasCapability(actor, "metrics:read");
   if ((query.type === "financial" || query.type === "settlement") && !canReadFinancials) return apiFailure(context, "FORBIDDEN", "This account cannot export financial records.", 403);
@@ -212,7 +212,7 @@ async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: st
   }
 
   const filtered = [...daily.values()].filter((row) => query.basis === "both" || row.basis === query.basis);
-  const grouped = aggregate(filtered, query.type === "weekly" || query.type === "monthly" ? query.type : "daily", query.from, query.to);
+  const grouped = aggregate(filtered, isCalendarGranularity(query.type) ? query.type : "daily", query.from, query.to);
   return { rows: grouped.map((row) => projectRow(row, query.type, canReadFinancials)), truncated: false };
 }
 
@@ -425,7 +425,7 @@ function emptyDaily(period: string, basis: Basis): MutableDaily {
   };
 }
 
-function aggregate(rows: MutableDaily[], granularity: "daily" | "weekly" | "monthly", from: string, to: string) {
+function aggregate(rows: MutableDaily[], granularity: "daily" | "weekly" | "monthly" | "quarterly" | "yearly", from: string, to: string) {
   if (granularity === "daily") return rows;
   const buckets = new Map<string, MutableDaily>();
   for (const row of rows) {
@@ -493,8 +493,10 @@ function campaignReportRow(row: CampaignRow, from: string, to: string): ReportRo
   };
 }
 
-function bucket(date: string, granularity: "weekly" | "monthly", from: string, to: string) {
+function bucket(date: string, granularity: "weekly" | "monthly" | "quarterly" | "yearly", from: string, to: string) {
   if (granularity === "monthly") return { label: date.slice(0, 7) };
+  if (granularity === "quarterly") return { label: `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}` };
+  if (granularity === "yearly") return { label: date.slice(0, 4) };
   const timestamp = Date.parse(`${date}T00:00:00.000Z`);
   const weekday = new Date(timestamp).getUTCDay();
   const monday = new Date(timestamp - ((weekday + 6) % 7) * 86400000).toISOString().slice(0, 10);
@@ -508,6 +510,8 @@ function reportDefinitions(type: AdminReportQuery["type"], settlementBasis: Basi
     daily: [common, "Page views และ menu views เป็น client-unverified event counts ไม่ใช่ reach หรือ sessions."],
     weekly: [common, "สัปดาห์เริ่มวันจันทร์ ICT และถูกตัดตามช่วงที่เลือก."],
     monthly: [common, "ยอดรายสัปดาห์และรายเดือนรวมเฉพาะวันในช่วงที่เลือก."],
+    quarterly: [common, "ไตรมาสยึดปีปฏิทินและรวมเฉพาะวันที่อยู่ในช่วงที่เลือก."],
+    yearly: [common, "ปีรายงานยึดปีปฏิทินและรวมเฉพาะวันที่อยู่ในช่วงที่เลือก."],
     campaign: ["Link/QR opens เป็น server redirects ไม่ใช่คนหรือการมาเยือน; reservations ใช้ direct link ที่ตรงกันในคำขอเดียว." , "Voucher redemption เป็นจำนวน ไม่ใช่ยอดขาย; attributed revenue, incrementality และ causal contribution ยังไม่วัด."],
     reservation: ["คำขอจัดตามวันสร้าง; ยืนยัน/มาถึงนับสถานะของคำขอเดียวกันถึง exclusive end ของช่วง." , "party size เป็นขนาดกลุ่มที่ขอ/จองไว้ ไม่ใช่จำนวนแขกจริง; ไม่รวมข้อมูลติดต่อ."],
     feedback: ["เฉพาะ feedback ที่ผ่าน moderation เป็น reviewed; export นี้มีแต่จำนวนและคะแนนเฉลี่ย ไม่รวมข้อความ."],
@@ -522,7 +526,12 @@ function reportDefinitions(type: AdminReportQuery["type"], settlementBasis: Basi
 }
 
 function reportGranularity(type: AdminReportQuery["type"]): AdminReport["period"]["granularity"] {
-  return type === "campaign" ? "campaign" : type === "weekly" || type === "settlement" ? "weekly" : type === "monthly" ? "monthly" : "daily";
+  return type === "campaign" ? "campaign" : type === "weekly" || type === "settlement" ? "weekly"
+    : type === "monthly" || type === "quarterly" || type === "yearly" ? type : "daily";
+}
+
+function isCalendarGranularity(type: AdminReportQuery["type"]): type is "daily" | "weekly" | "monthly" | "quarterly" | "yearly" {
+  return type === "daily" || type === "weekly" || type === "monthly" || type === "quarterly" || type === "yearly";
 }
 
 function toCsv(report: AdminReport) {

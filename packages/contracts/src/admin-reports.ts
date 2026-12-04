@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BusinessDaySchema } from "./analytics-reports";
 
-export const AdminReportTypeSchema = z.enum(["daily", "weekly", "monthly", "campaign", "reservation", "feedback", "financial", "settlement", "completeness"]);
+export const AdminReportTypeSchema = z.enum(["daily", "weekly", "monthly", "quarterly", "yearly", "campaign", "reservation", "feedback", "financial", "settlement", "completeness"]);
 export const AdminReportBasisSchema = z.enum(["actual", "synthetic", "both"]);
 export const AdminReportQuerySchema = z.object({
   from: BusinessDaySchema,
@@ -12,7 +12,8 @@ export const AdminReportQuerySchema = z.object({
 }).strict().superRefine(({ from, to, type }, context) => {
   const first = Date.parse(`${from}T00:00:00.000Z`);
   const last = Date.parse(`${to}T00:00:00.000Z`);
-  const maxDays = type === "weekly" || type === "monthly" || type === "settlement" ? 366 : 93;
+  const maxDays = type === "yearly" || type === "quarterly" ? 3660
+    : type === "weekly" || type === "monthly" || type === "settlement" ? 366 : 93;
   if (last < first || last - first > (maxDays - 1) * 24 * 60 * 60 * 1000) {
     context.addIssue({ code: "custom", message: `Report range must be between 1 and ${maxDays} Bangkok calendar days.` });
   }
@@ -73,7 +74,7 @@ const ReportRowSchema = z.object({
 export const AdminReportSchema = z.object({
   reportVersion: z.literal("0.1.0"),
   type: AdminReportTypeSchema,
-  period: z.object({ from: z.string(), to: z.string(), timeZone: z.literal("Asia/Bangkok"), granularity: z.enum(["daily", "weekly", "monthly", "campaign"]) }),
+  period: z.object({ from: z.string(), to: z.string(), timeZone: z.literal("Asia/Bangkok"), granularity: z.enum(["daily", "weekly", "monthly", "quarterly", "yearly", "campaign"]) }),
   basis: AdminReportBasisSchema,
   generatedAt: z.string().datetime(),
   definitions: z.array(z.string().min(1).max(300)).max(12),

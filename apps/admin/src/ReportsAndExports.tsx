@@ -7,6 +7,7 @@ type ReportType = AdminReport["type"];
 type Basis = AdminReport["basis"];
 const reportLabels: Array<[ReportType, string]> = [
   ["daily", "ภาพรวมรายวัน"], ["weekly", "ภาพรวมรายสัปดาห์"], ["monthly", "ภาพรวมรายเดือน"],
+  ["quarterly", "ภาพรวมรายไตรมาส"], ["yearly", "ภาพรวมรายปี"],
   ["campaign", "หลักฐานแคมเปญ"], ["reservation", "คำขอจอง"], ["feedback", "ความเห็นที่ผ่านการตรวจ"],
   ["financial", "ข้อมูลการเงิน"], ["settlement", "ยอดชำระจริงรายสัปดาห์"], ["completeness", "ความครบถ้วนของข้อมูล"],
 ];
@@ -26,7 +27,7 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
     event.preventDefault(); setLoading(true); setError("");
     const first = Date.parse(`${reportFrom}T00:00:00.000Z`);
     const last = Date.parse(`${reportTo}T00:00:00.000Z`);
-    const maxDays = ["weekly", "monthly", "settlement"].includes(type) ? 366 : 93;
+    const maxDays = ["quarterly", "yearly"].includes(type) ? 3660 : ["weekly", "monthly", "settlement"].includes(type) ? 366 : 93;
     if (!Number.isFinite(first) || !Number.isFinite(last) || last < first || last - first > (maxDays - 1) * 86400000) {
       setReport(null); setError(`กรุณาเลือกช่วงรายงานไม่เกิน ${maxDays} วัน`); setLoading(false); return;
     }
@@ -50,7 +51,7 @@ export function ReportsAndExports({ from, to, session }: { from: string; to: str
     type: report.type, basis: report.basis, format: "csv" }) : "";
   return <section className="analytics-block analytics-reports" aria-labelledby="analytics-reports-title">
     <div className="analytics-heading"><div><p className="admin-kicker">BI-007 · BOUNDED REPORTS</p><h2 id="analytics-reports-title">รายงานและส่งออก</h2></div><span>ช่วงรายงาน ICT {reportFrom}–{reportTo}</span></div>
-    <p className="analytics-note">รายงานใช้เฉพาะข้อมูลที่จัดเก็บในช่วงวันที่ที่เลือก; รายวันและประเภทอื่นจำกัด 93 วัน ส่วนรายสัปดาห์ รายเดือน และยอดชำระจำกัด 366 วัน. CSV ไม่รวมข้อมูลติดต่อหรือข้อความ feedback.</p>
+    <p className="analytics-note">รายงานใช้เฉพาะข้อมูลที่จัดเก็บในช่วงวันที่ที่เลือก; รายละเอียดทั่วไปจำกัด 93 วัน รายสัปดาห์/รายเดือน/ยอดชำระจำกัด 366 วัน และรายไตรมาส/รายปีจำกัด 10 ปี. CSV ไม่รวมข้อมูลติดต่อหรือข้อความ feedback.</p>
     <form className="analytics-report-controls" onSubmit={(event) => void generate(event)}>
       <label>ตั้งแต่วันที่<input type="date" value={reportFrom} max={reportTo} required onChange={(event) => setReportFrom(event.target.value)} /></label>
       <label>ถึงวันที่<input type="date" value={reportTo} min={reportFrom} required onChange={(event) => setReportTo(event.target.value)} /></label>

@@ -73,6 +73,9 @@ describe("bounded administration reports", () => {
     expect(AdminReportQuerySchema.safeParse({ ...year, type: "weekly" }).success).toBe(true);
     expect(AdminReportQuerySchema.safeParse({ ...year, type: "settlement" }).success).toBe(true);
     expect(AdminReportQuerySchema.safeParse({ ...year, type: "daily" }).success).toBe(false);
+    expect(AdminReportQuerySchema.safeParse({ from: "2020-01-01", to: "2029-12-31", type: "yearly" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ from: "2020-01-01", to: "2029-12-31", type: "quarterly" }).success).toBe(true);
+    expect(AdminReportQuerySchema.safeParse({ from: "2010-01-01", to: "2021-01-01", type: "yearly" }).success).toBe(false);
     expect(AdminReportQuerySchema.safeParse({ from: "2024-01-01", to: "2025-01-01", type: "monthly" }).success).toBe(false);
   });
 
@@ -84,6 +87,31 @@ describe("bounded administration reports", () => {
     expect(report.rows[0]).toMatchObject({ period: "2024-01", expectedDays: 31, basis: "synthetic" });
     expect(report.rows[1]).toMatchObject({ period: "2024-02", expectedDays: 29, basis: "synthetic" });
     expect(report.rows.at(-1)).toMatchObject({ period: "2024-12", expectedDays: 31, basis: "synthetic" });
+  });
+
+  it("groups quarter and year reports by calendar boundaries while counting only selected days", async () => {
+    const quarter = await request("manager", "from=2024-03-31&to=2024-04-01&type=quarterly&basis=synthetic", {
+      events: [
+        { day: "2024-03-31", synthetic: 1, eventRecords: 1, pageViews: 1, menuViews: 0 },
+        { day: "2024-04-01", synthetic: 1, eventRecords: 2, pageViews: 2, menuViews: 0 },
+      ],
+    });
+    expect(quarter.response.status).toBe(200);
+    const quarterReport = AdminReportSchema.parse(await quarter.response.json());
+    expect(quarterReport.period.granularity).toBe("quarterly");
+    expect(quarterReport.rows).toHaveLength(2);
+    expect(quarterReport.rows.map(({ period, expectedDays, eventRecords }) => ({ period, expectedDays, eventRecords }))).toEqual([
+      { period: "2024-Q1", expectedDays: 1, eventRecords: 1 },
+      { period: "2024-Q2", expectedDays: 1, eventRecords: 2 },
+    ]);
+
+    const year = await request("manager", "from=2024-12-31&to=2025-01-01&type=yearly&basis=synthetic");
+    expect(year.response.status).toBe(200);
+    const yearReport = AdminReportSchema.parse(await year.response.json());
+    expect(yearReport.period.granularity).toBe("yearly");
+    expect(yearReport.rows.map(({ period, expectedDays }) => ({ period, expectedDays }))).toEqual([
+      { period: "2024", expectedDays: 1 }, { period: "2025", expectedDays: 1 },
+    ]);
   });
 
   it("aggregates daily records with completeness and approved financial provenance", async () => {
