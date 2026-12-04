@@ -10,6 +10,10 @@ const ownerToken = "synthetic-owner-session-token";
 const ownerCsrf = "synthetic-owner-csrf";
 const managerToken = "synthetic-manager-session-token";
 const managerCsrf = "synthetic-manager-csrf";
+const protectedOwnerToken = "protected-actual-owner-session-token";
+const protectedOwnerCsrf = "protected-actual-owner-csrf";
+const protectedManagerToken = "protected-actual-manager-session-token";
+const protectedManagerCsrf = "protected-actual-manager-csrf";
 const duration = 86_400_000;
 
 class SqliteStatement {
@@ -23,7 +27,7 @@ class SqliteStatement {
   }
 }
 
-function setup() {
+function setup(options: { seedLegacyDisposition?: boolean } = {}) {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys=ON;");
@@ -31,7 +35,7 @@ function setup() {
     CREATE TABLE users (
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, role TEXT NOT NULL,
       status TEXT NOT NULL, auth_provider TEXT NOT NULL, provider_subject TEXT, revision INTEGER NOT NULL,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE TABLE sessions (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, csrf_token TEXT NOT NULL,
@@ -42,6 +46,10 @@ function setup() {
       full_name TEXT NOT NULL, nickname TEXT, email TEXT NOT NULL, phone TEXT, position TEXT NOT NULL,
       employment_started_on TEXT, internal_notes TEXT, employment_status TEXT NOT NULL, revision INTEGER NOT NULL,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE employee_id_history (
+      id TEXT PRIMARY KEY, employee_record_id TEXT NOT NULL, display_id TEXT NOT NULL, classification TEXT NOT NULL,
+      assigned_at TEXT NOT NULL, retired_at TEXT, retired_reason TEXT
     );
     CREATE TABLE employee_auth_credentials (
       employee_record_id TEXT PRIMARY KEY, setup_expires_at TEXT, activated_at TEXT, pin_salt TEXT, pin_hash TEXT, pin_iterations INTEGER,
@@ -87,6 +95,9 @@ function setup() {
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0067_auth_email_recovery.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0070_employee_retention_dispositions.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0072_auth_email_provider_acceptance.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0079_protected_auth_identity_resolution.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0080_protected_auth_email_verification.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0081_protected_owner_bootstrap.sql"), "utf8"));
 
   const now = new Date().toISOString();
   sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject, revision, created_at, updated_at)
@@ -104,6 +115,48 @@ function setup() {
     );
     sqlite.prepare("INSERT INTO role_permissions VALUES (?, '*')").run(id === "owner" ? "owner" : "manager");
   }
+  const protectedOwnerEmail = "protected-owner@example.test";
+  const protectedManagerEmail = "protected-manager@example.test";
+  const protectedOwnerEmailHash = createHash("sha256").update(protectedOwnerEmail).digest("hex");
+  const protectedManagerEmailHash = createHash("sha256").update(protectedManagerEmail).digest("hex");
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject,
+    revision, created_at, updated_at, is_synthetic) VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?, 0)`)
+    .run("protected-owner", protectedOwnerEmail, "Protected owner", "owner", now, now);
+  sqlite.prepare(`INSERT INTO account_auth_credentials
+    (user_id, password_salt, password_hash, password_iterations, verified_email_hash, email_verified_at, updated_at)
+    VALUES ('protected-owner', ?, ?, 210000, ?, ?, ?)`)
+    .run("f".repeat(32), "a".repeat(64), protectedOwnerEmailHash, now, now);
+  sqlite.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
+    VALUES ('protected-owner', 'email_password', 0, ?, ?)`).run(now, now);
+  sqlite.prepare(`INSERT INTO sessions
+    (id, user_id, token_hash, csrf_token, issued_at, expires_at, last_seen_at, revoked_at, auth_method)
+    VALUES ('session-protected-owner', 'protected-owner', ?, ?, ?, ?, ?, NULL, 'email_password')`)
+    .run(createHash("sha256").update(protectedOwnerToken).digest("hex"), protectedOwnerCsrf,
+      now, new Date(Date.now() + duration).toISOString(), now);
+
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject,
+    revision, created_at, updated_at, is_synthetic) VALUES (?, ?, ?, ?, 'active', 'development', NULL, 1, ?, ?, 0)`)
+    .run("protected-manager", protectedManagerEmail, "Protected manager", "manager", now, now);
+  sqlite.prepare(`INSERT INTO account_auth_credentials
+    (user_id, password_salt, password_hash, password_iterations, verified_email_hash, email_verified_at, updated_at)
+    VALUES ('protected-manager', ?, ?, 210000, ?, ?, ?)`)
+    .run("e".repeat(32), "b".repeat(64), protectedManagerEmailHash, now, now);
+  sqlite.prepare(`INSERT INTO employee_records
+    (id, user_id, employee_id, classification, full_name, email, position, employment_status, revision, created_at, updated_at, is_synthetic)
+    VALUES ('protected-manager-record', 'protected-manager', 'M900', 'M', 'Protected manager', ?, 'Manager', 'active', 1, ?, ?, 0)`)
+    .run(protectedManagerEmail, now, now);
+  sqlite.prepare(`INSERT INTO employee_auth_credentials
+    (employee_record_id, activated_at, pin_salt, pin_hash, pin_iterations, failed_attempts, locked_until,
+     credential_revision, last_operation_id, updated_at)
+    VALUES ('protected-manager-record', ?, ?, ?, 210000, 0, NULL, 1, 'protected-test-setup', ?)`)
+    .run(now, "d".repeat(32), "c".repeat(64), now);
+  sqlite.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
+    VALUES ('protected-manager', 'employee_pin', 0, ?, ?)`).run(now, now);
+  sqlite.prepare(`INSERT INTO sessions
+    (id, user_id, token_hash, csrf_token, issued_at, expires_at, last_seen_at, revoked_at, auth_method)
+    VALUES ('session-protected-manager', 'protected-manager', ?, ?, ?, ?, ?, NULL, 'employee_pin')`)
+    .run(createHash("sha256").update(protectedManagerToken).digest("hex"), protectedManagerCsrf,
+      now, new Date(Date.now() + duration).toISOString(), now);
 
   function employee(id: string, userId: string, employmentStatus: "active" | "resigned", updatedAt: string,
     role: "staff" | "manager" = "staff", classification: "R" | "M" = role === "manager" ? "M" : "R") {
@@ -164,6 +217,32 @@ function setup() {
   photo("photo-too-young", "employee-photo", 29);
   photo("photo-held", "employee-held-photo", 31);
   photo("photo-former", "employee-former-photo", null);
+  if (options.seedLegacyDisposition) {
+    const replacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='photo-eligible'").get()!.at as string;
+    sqlite.prepare(`INSERT INTO employee_retention_dispositions
+      (id, employee_record_id, photo_id, disposition_type, reason_code, eligibility_at, status,
+       requested_by, requested_at, is_synthetic)
+      VALUES ('preserved-photo-disposition', 'employee-photo', 'photo-eligible', 'employee_photo',
+        'photo_replaced_30_days', ?, 'disposing', 'owner', ?, 1)`)
+      .run(new Date(Date.parse(replacedAt) + 30 * duration).toISOString(), now);
+  }
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0090_protected_employee_photo_dispositions.sql"), "utf8"));
+  const actualEmployeeEmail = "protected-employee@example.test";
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject,
+    revision, created_at, updated_at, is_synthetic) VALUES ('protected-employee', ?, 'Protected employee', 'staff', 'active', 'development', NULL, 1, ?, ?, 0)`)
+    .run(actualEmployeeEmail, now, now);
+  sqlite.prepare(`INSERT INTO employee_records
+    (id, user_id, employee_id, classification, full_name, email, position, employment_status, revision, created_at, updated_at, is_synthetic)
+    VALUES ('protected-employee-record', 'protected-employee', 'R900', 'R', 'Protected employee', ?, 'Reception', 'active', 1, ?, ?, 0)`)
+    .run(actualEmployeeEmail, now, now);
+  const actualUploadedAt = new Date(Date.now() - 60 * duration).toISOString();
+  const actualReplacedAt = new Date(Date.now() - 31 * duration).toISOString();
+  sqlite.prepare(`INSERT INTO employee_profile_photos
+    (id, employee_record_id, object_key, content_type, byte_size, sha256, uploaded_by, uploaded_at,
+     replaced_by, replaced_at, is_synthetic)
+    VALUES ('protected-photo-eligible', 'protected-employee-record', 'private/employee-media/v1/protected-photo/photo.png',
+      'image/png', 64, ?, 'protected-owner', ?, 'protected-owner', ?, 0)`)
+    .run("c".repeat(64), actualUploadedAt, actualReplacedAt);
   const formerAt = new Date(Date.now() - 91 * duration).toISOString();
   sqlite.prepare(`INSERT INTO audit_events VALUES (?, 'owner', 'employee.employment.status.changed', 'employee_record', ?, ?, ?, ?)`).run(
     "former-photo-termination", "employee-former-photo", "request-former-photo", formerAt, '{"employmentStatus":"resigned"}',
@@ -190,24 +269,36 @@ function setup() {
   } as unknown as D1Database;
   const deletedObjects: string[] = [];
   const photoReadAttempts: string[] = [];
+  let photoDeleteFailures = 0;
   const env = { APP_ENV: "development", DEV_AUTH_ENABLED: "true", DB: db,
     PRIVATE_MEDIA: {
-      delete: async (key: string) => { deletedObjects.push(key); },
+      delete: async (key: string) => {
+        if (photoDeleteFailures > 0) { photoDeleteFailures -= 1; throw new Error("synthetic storage failure"); }
+        deletedObjects.push(key);
+      },
       get: async (key: string) => { photoReadAttempts.push(key); return null; },
     } };
-  const call = (token: string, csrf: string, path: string, body: unknown) => worker.request(
+  const call = (token: string, csrf: string, path: string, body: unknown, overrides: Record<string, unknown> = {}) => worker.request(
     `http://localhost/api/v1${path}`, {
       method: "POST", headers: { Cookie: `nonna_session=${token}`, Origin: "http://localhost",
         "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body),
-    }, env as never,
+    }, { ...env, ...overrides } as never,
   );
-  const read = (token: string, path: string) => worker.request(`http://localhost/api/v1${path}`, {
+  const read = (token: string, path: string, overrides: Record<string, unknown> = {}) => worker.request(`http://localhost/api/v1${path}`, {
     method: "GET", headers: { Cookie: `nonna_session=${token}` },
-  }, env as never);
-  return { sqlite, call, read, deletedObjects, photoReadAttempts, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash };
+  }, { ...env, ...overrides } as never);
+  const failNextPhotoDelete = () => { photoDeleteFailures += 1; };
+  return { sqlite, call, read, deletedObjects, photoReadAttempts, failNextPhotoDelete, formerRecoveryToken, priorVerificationToken, formerManagerEmailHash };
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+
+it("preserves existing synthetic photo disposition state when actual scope is added", () => {
+  const { sqlite } = setup({ seedLegacyDisposition: true });
+  expect(sqlite.prepare(`SELECT id, status, is_synthetic FROM employee_retention_dispositions
+    WHERE id='preserved-photo-disposition'`).get())
+    .toMatchObject({ id: "preserved-photo-disposition", status: "disposing", is_synthetic: 1 });
+});
 
 it("allows owner-controlled photo disposal only after 30 days and records the object deletion", async () => {
   const { sqlite, call, deletedObjects } = setup();
@@ -239,6 +330,112 @@ it("allows owner-controlled photo disposal only after 30 days and records the ob
   const replay = await call(ownerToken, ownerCsrf, "/admin/privacy/employee-photos/photo-eligible/dispose", { expectedEligibilityAt: eligibleAt });
   expect(replay.status).toBe(200);
   expect(deletedObjects).toHaveLength(1);
+});
+
+it("allows protected actual photo disposition only for the verified owner after holds clear", async () => {
+  const { sqlite, call, deletedObjects } = setup();
+  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
+  const replacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='protected-photo-eligible'").get()!.at as string;
+  const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();
+
+  const disabled = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, { ...staging, PROTECTED_PRIVACY_ENABLED: "false" });
+  expect(disabled.status).toBe(404);
+  const manager = await call(protectedManagerToken, protectedManagerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(manager.status).toBe(403);
+  const syntheticOwner = await call(ownerToken, ownerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(syntheticOwner.status).toBe(401);
+  const syntheticRecord = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(syntheticRecord.status).toBe(404);
+  expect(deletedObjects).toEqual([]);
+
+  sqlite.prepare(`INSERT INTO privacy_legal_holds
+    VALUES ('protected-photo-hold', 'staff', 'protected-employee-record', 'legal_review', 1, 1, 'protected-owner', ?, NULL, NULL, 0)`)
+    .run(new Date().toISOString());
+  const held = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(held.status).toBe(409);
+  expect(deletedObjects).toEqual([]);
+
+  sqlite.prepare("UPDATE privacy_legal_holds SET active=0, lifted_by='protected-owner', lifted_at=? WHERE id='protected-photo-hold'")
+    .run(new Date().toISOString());
+  const disposed = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(disposed.status, await disposed.clone().text()).toBe(200);
+  expect(await disposed.json()).toMatchObject({ id: "protected-photo-eligible", dispositionType: "employee_photo", status: "disposed" });
+  expect(sqlite.prepare("SELECT status, is_synthetic FROM employee_retention_dispositions WHERE photo_id='protected-photo-eligible'").get())
+    .toMatchObject({ status: "disposed", is_synthetic: 0 });
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action LIKE 'employee.profile-photo.%' AND entity_id='protected-employee-record'").get())
+    .toMatchObject({ count: 2 });
+  expect(deletedObjects).toEqual(["private/employee-media/v1/protected-photo/photo.png"]);
+
+  const replay = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(replay.status).toBe(200);
+  expect(deletedObjects).toHaveLength(1);
+});
+
+it("disposes an eligible protected employee photo without requiring a login account", async () => {
+  const { sqlite, call, read, deletedObjects } = setup();
+  const now = new Date().toISOString();
+  const uploadedAt = new Date(Date.now() - 60 * duration).toISOString();
+  const replacedAt = new Date(Date.now() - 31 * duration).toISOString();
+  sqlite.prepare(`INSERT INTO employee_records
+    (id, employee_id, classification, full_name, email, position, employment_status, revision, created_at, updated_at, is_synthetic)
+    VALUES ('protected-no-login-record', 'R901', 'R', 'Protected employee', 'employee@example.test', 'Reception', 'active', 1, ?, ?, 0)`)
+    .run(now, now);
+  sqlite.prepare(`INSERT INTO employee_profile_photos
+    (id, employee_record_id, object_key, content_type, byte_size, sha256, uploaded_by, uploaded_at, replaced_by, replaced_at, is_synthetic)
+    VALUES ('protected-no-login-photo', 'protected-no-login-record', 'private/employee-media/v1/no-login/photo.png',
+      'image/png', 64, ?, 'protected-owner', ?, 'protected-owner', ?, 0)`)
+    .run("d".repeat(64), uploadedAt, replacedAt);
+  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
+  const history = await read(protectedOwnerToken, "/admin/employees/protected-no-login-record/history", staging);
+  expect(history.status, await history.clone().text()).toBe(200);
+  expect(await history.json()).toMatchObject({
+    profilePhotos: [{ photoId: "protected-no-login-photo", eligible: true, dispositionStatus: "retained" }],
+    photoDispositionEnabled: true,
+  });
+
+  const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();
+  const disposed = await call(protectedOwnerToken, protectedOwnerCsrf,
+    "/admin/privacy/employee-photos/protected-no-login-photo/dispose", { expectedEligibilityAt }, staging);
+  expect(disposed.status, await disposed.clone().text()).toBe(200);
+  expect(sqlite.prepare("SELECT status, is_synthetic FROM employee_retention_dispositions WHERE photo_id='protected-no-login-photo'").get())
+    .toMatchObject({ status: "disposed", is_synthetic: 0 });
+  expect(deletedObjects).toEqual(["private/employee-media/v1/no-login/photo.png"]);
+});
+
+it("keeps a failed owner disposition retryable in protected history", async () => {
+  const { sqlite, call, read, deletedObjects, failNextPhotoDelete } = setup();
+  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
+  const replacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='protected-photo-eligible'").get()!.at as string;
+  const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();
+  failNextPhotoDelete();
+
+  const first = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(first.status).toBe(503);
+  expect(sqlite.prepare("SELECT status FROM employee_retention_dispositions WHERE photo_id='protected-photo-eligible'").get())
+    .toMatchObject({ status: "disposing" });
+
+  const history = await read(protectedOwnerToken, "/admin/employees/protected-employee-record/history", staging);
+  expect(history.status, await history.clone().text()).toBe(200);
+  expect(await history.json()).toMatchObject({
+    profilePhotos: [{ photoId: "protected-photo-eligible", eligible: true, dispositionStatus: "disposing" }],
+    photoDispositionEnabled: true,
+  });
+
+  const retry = await call(protectedOwnerToken, protectedOwnerCsrf, "/admin/privacy/employee-photos/protected-photo-eligible/dispose",
+    { expectedEligibilityAt }, staging);
+  expect(retry.status, await retry.clone().text()).toBe(200);
+  expect(deletedObjects).toEqual(["private/employee-media/v1/protected-photo/photo.png"]);
 });
 
 it("returns source-backed synthetic photo and metadata eligibility without activating policy", async () => {

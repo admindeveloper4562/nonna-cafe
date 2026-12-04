@@ -1,4 +1,5 @@
-import { AdminEmployeeHistorySchema, AdminEmployeeMutationSchema, AdminEmployeesSchema, EmployeeProfilePhotoMutationSchema } from "../../packages/contracts/src";
+import { AdminEmployeeHistorySchema, AdminEmployeeMutationSchema, AdminEmployeesSchema, EmployeeProfilePhotoMutationSchema,
+  EmployeeRetentionDispositionInputSchema, EmployeeRetentionDispositionResultSchema } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getAdminEmployees() { return request("/api/v1/admin/employees", AdminEmployeesSchema); }
@@ -19,6 +20,13 @@ export async function updateAdminEmployee(id: string, input: unknown, csrf: stri
 export async function uploadAdminEmployeePhoto(id: string, file: File, csrf: string) {
   return request(`/api/v1/admin/employees/${encodeURIComponent(id)}/photo`, EmployeeProfilePhotoMutationSchema, {
     method: "PUT", headers: { "Content-Type": file.type, "X-CSRF-Token": csrf, "X-Employee-Photo-Consent": "confirmed" }, body: file,
+  });
+}
+
+export async function disposeAdminEmployeePhoto(id: string, expectedEligibilityAt: string, csrf: string) {
+  const body = EmployeeRetentionDispositionInputSchema.parse({ expectedEligibilityAt });
+  return request(`/api/v1/admin/privacy/employee-photos/${encodeURIComponent(id)}/dispose`, EmployeeRetentionDispositionResultSchema, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body),
   });
 }
 

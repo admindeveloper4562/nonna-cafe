@@ -86,7 +86,8 @@ privacyApi.post("/admin/privacy/protected/retention-preview", async (context) =>
     context.header("Cache-Control", "no-store");
     return context.json({
       scope: "actual", environment: "staging", previewOnly: true, deletionPerformed: false, asOf: now, records,
-      exclusions: { paymentEvidence: "manual_owner_disposition_360_days", financialRecords: "excluded_pending_legal_retention_policy", staff: "excluded_pending_actual_employee_retention_lifecycle" },
+      exclusions: { paymentEvidence: "manual_owner_disposition_360_days", financialRecords: "excluded_pending_legal_retention_policy",
+        employeePhotos: "listed_in_employee_history_and_manual_owner_disposition", employeeMetadata: "excluded_pending_actual_employee_metadata_lifecycle" },
     });
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected retention preview is temporarily unavailable.", 503);
@@ -151,17 +152,21 @@ privacyApi.get("/admin/privacy", async (context) => {
 });
 
 privacyApi.post("/admin/privacy/employee-photos/:id/dispose", async (context) => {
-  const actor = await owner(context, true);
+  const actor = await employeePhotoDispositionOwner(context);
   if (actor instanceof Response) return actor;
-  if (context.env.APP_ENV !== "development") return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can authorize employee photo disposition.", 403);
+  const synthetic = !("executionScope" in actor);
+  if ((synthetic && context.env.APP_ENV !== "development") || (!synthetic && context.env.APP_ENV !== "staging")) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
   const bucket = context.env.PRIVATE_MEDIA;
   if (!bucket) return apiFailure(context, "SERVICE_UNAVAILABLE", "Private employee photo storage is unavailable.", 503);
   const input = await readInput(context, EmployeeRetentionDispositionInputSchema, 1024);
   if (input instanceof Response) return input;
   const db = context.env.DB!;
   const photoId = context.req.param("id");
-  const row = await loadPhotoDisposition(db, photoId);
-  if (!row) return apiFailure(context, "NOT_FOUND", "The synthetic employee photo was not found.", 404);
+  const row = await loadPhotoDisposition(db, photoId, synthetic);
+  if (!row) return apiFailure(context, "NOT_FOUND", "The employee photo was not found.", 404);
   if (row.dispositionStatus === "disposed") {
     return context.json(EmployeeRetentionDispositionResultSchema.parse({ id: photoId, dispositionType: "employee_photo", status: "disposed" }));
   }
@@ -178,11 +183,13 @@ privacyApi.post("/admin/privacy/employee-photos/:id/dispose", async (context) =>
         db.prepare(`INSERT INTO employee_retention_dispositions
           (id, employee_record_id, photo_id, disposition_type, reason_code, eligibility_at, status,
            requested_by, requested_at, is_synthetic)
-          VALUES (?, ?, ?, 'employee_photo', ?, ?, 'disposing', ?, ?, 1)`)
-          .bind(crypto.randomUUID(), row.employeeRecordId, photoId, eligibility.reasonCode!, eligibility.eligibleAt, actor.user.id, now),
+          VALUES (?, ?, ?, 'employee_photo', ?, ?, 'disposing', ?, ?, ?)`)
+          .bind(crypto.randomUUID(), row.employeeRecordId, photoId, eligibility.reasonCode!, eligibility.eligibleAt,
+            actor.user.id, now, Number(synthetic)),
         employeeRetentionAudit(context, actor, "employee.profile-photo.disposition-started", row.employeeRecordId,
           { photoId, reasonCode: eligibility.reasonCode }, now,
-          "SELECT 1 FROM employee_retention_dispositions WHERE photo_id = ? AND status = 'disposing'", [photoId]),
+          "SELECT 1 FROM employee_retention_dispositions WHERE photo_id = ? AND status = 'disposing' AND is_synthetic = ?",
+          [photoId, Number(synthetic)]),
       ]);
       if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
         return apiFailure(context, "CONFLICT", "The photo changed or its retention eligibility was blocked.", 409);
@@ -196,20 +203,21 @@ privacyApi.post("/admin/privacy/employee-photos/:id/dispose", async (context) =>
   try {
     const result = await db.batch([
       db.prepare(`UPDATE employee_retention_dispositions SET status = 'disposed', disposed_by = ?, disposed_at = ?
-        WHERE photo_id = ? AND status = 'disposing' AND is_synthetic = 1
+        WHERE photo_id = ? AND status = 'disposing' AND is_synthetic = ?
           AND NOT EXISTS (SELECT 1 FROM privacy_legal_holds hold JOIN employee_records employee
             ON employee.id = employee_retention_dispositions.employee_record_id
             WHERE hold.record_type = 'staff' AND hold.record_id IN (employee.id, employee.user_id)
-              AND hold.active = 1 AND hold.is_synthetic = 1)
+              AND hold.active = 1 AND hold.is_synthetic = ?)
           AND NOT EXISTS (SELECT 1 FROM privacy_retention_exceptions exception JOIN employee_records employee
             ON employee.id = employee_retention_dispositions.employee_record_id
             WHERE exception.record_type = 'staff' AND exception.record_id IN (employee.id, employee.user_id)
-              AND exception.active = 1 AND exception.is_synthetic = 1
+              AND exception.active = 1 AND exception.is_synthetic = ?
               AND (exception.expires_at IS NULL OR exception.expires_at > ?))`)
-        .bind(actor.user.id, now, photoId, now),
+        .bind(actor.user.id, now, photoId, Number(synthetic), Number(synthetic), Number(synthetic), now),
       employeeRetentionAudit(context, actor, "employee.profile-photo.disposed", row.employeeRecordId,
         { photoId, reasonCode: eligibility.reasonCode }, now,
-        "SELECT 1 FROM employee_retention_dispositions WHERE photo_id = ? AND status = 'disposed'", [photoId]),
+        "SELECT 1 FROM employee_retention_dispositions WHERE photo_id = ? AND status = 'disposed' AND is_synthetic = ?",
+        [photoId, Number(synthetic)]),
     ]);
     if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
       return apiFailure(context, "CONFLICT", "A legal hold or retention exception now blocks photo disposition.", 409);
@@ -710,6 +718,16 @@ async function owner(context: RequestContext, mutation = false): Promise<Actor |
   return actor;
 }
 
+async function employeePhotoDispositionOwner(context: RequestContext) {
+  if (context.env.APP_ENV === "staging") {
+    return getProtectedActor(context, String(context.env.PROTECTED_PRIVACY_ENABLED) === "true", "privacy:write", true);
+  }
+  if (context.env.APP_ENV !== "development") {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  return owner(context, true);
+}
+
 async function readInput<T>(context: RequestContext, schema: z.ZodType<T>, maxBytes: number): Promise<T | Response> {
   const body = await readBoundedJsonBody(context.req.raw, maxBytes);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST",
@@ -834,7 +852,7 @@ function photoEligibility(row: Pick<EmployeePhotoRetentionRow, "replacedAt" | "t
   return candidates[0] ?? { reasonCode: null, eligibleAt: null };
 }
 
-async function loadPhotoDisposition(db: D1Database, photoId: string) {
+async function loadPhotoDisposition(db: D1Database, photoId: string, synthetic: boolean) {
   return db.prepare(`SELECT photo.id AS photoId, photo.employee_record_id AS employeeRecordId,
       employee.employee_id AS employeeId, employee.user_id AS userId, photo.object_key AS objectKey,
       photo.uploaded_at AS uploadedAt, photo.replaced_at AS replacedAt,
@@ -845,15 +863,17 @@ async function loadPhotoDisposition(db: D1Database, photoId: string) {
         ORDER BY event.occurred_at DESC LIMIT 1), employee.updated_at) ELSE NULL END AS terminatedAt,
       COALESCE(disposition.status, 'retained') AS dispositionStatus,
       EXISTS (SELECT 1 FROM privacy_legal_holds hold WHERE hold.record_type = 'staff'
-        AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = 1) AS activeLegalHold,
+        AND hold.record_id IN (employee.id, employee.user_id) AND hold.active = 1 AND hold.is_synthetic = ?) AS activeLegalHold,
       EXISTS (SELECT 1 FROM privacy_retention_exceptions exception WHERE exception.record_type = 'staff'
-        AND exception.record_id IN (employee.id, employee.user_id) AND exception.active = 1 AND exception.is_synthetic = 1
+        AND exception.record_id IN (employee.id, employee.user_id) AND exception.active = 1 AND exception.is_synthetic = ?
         AND (exception.expires_at IS NULL OR exception.expires_at > ?)) AS activeException
     FROM employee_profile_photos photo JOIN employee_records employee ON employee.id = photo.employee_record_id
     LEFT JOIN users user ON user.id = employee.user_id
     LEFT JOIN employee_retention_dispositions disposition ON disposition.photo_id = photo.id
-    WHERE photo.id = ? AND photo.is_synthetic = 1 AND employee.user_id IS NOT NULL
-      AND user.auth_provider = 'development' AND user.role <> 'owner' LIMIT 1`).bind(new Date().toISOString(), photoId).first<EmployeePhotoRetentionRow>();
+    WHERE photo.id = ? AND photo.is_synthetic = ? AND employee.is_synthetic = ? AND employee.classification <> 'O'
+      AND (employee.user_id IS NULL OR (user.is_synthetic = ? AND user.role <> 'owner')) LIMIT 1`)
+    .bind(Number(synthetic), Number(synthetic), new Date().toISOString(), photoId, Number(synthetic), Number(synthetic), Number(synthetic))
+    .first<EmployeePhotoRetentionRow>();
 }
 
 async function loadStaffMetadataDisposition(db: D1Database, employeeRecordId: string) {

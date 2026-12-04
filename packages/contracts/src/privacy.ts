@@ -128,7 +128,8 @@ export const ProtectedPrivacyRetentionPreviewSchema = z.object({
   exclusions: z.object({
     paymentEvidence: z.literal("manual_owner_disposition_360_days"),
     financialRecords: z.literal("excluded_pending_legal_retention_policy"),
-    staff: z.literal("excluded_pending_actual_employee_retention_lifecycle"),
+    employeePhotos: z.literal("listed_in_employee_history_and_manual_owner_disposition"),
+    employeeMetadata: z.literal("excluded_pending_actual_employee_metadata_lifecycle"),
   }),
 });
 export const PrivacyRequestResultSchema = z.object({
