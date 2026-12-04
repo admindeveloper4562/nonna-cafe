@@ -311,7 +311,8 @@ function ProtectedPrivacyPreview({ session }: { session: AdminSession }) {
           <ul>
             <li>Payment evidence: owner-manual disposition review after 360 days; this screen never deletes evidence.</li>
             <li>Financial records: excluded until the legal retention policy is approved.</li>
-            <li>Employee records: excluded pending actual employment lifecycle acceptance.</li>
+            <li>Employee photos: eligibility is listed in roster history; manual owner disposition is available only when protected privacy is enabled.</li>
+            <li>Employee metadata: excluded pending actual metadata lifecycle acceptance.</li>
           </ul>
         </section>
       </>}

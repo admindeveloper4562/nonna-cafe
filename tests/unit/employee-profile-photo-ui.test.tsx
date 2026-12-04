@@ -6,7 +6,7 @@ import { EmployeeManagement } from "../../apps/admin/src/EmployeeManagement";
 
 const api = vi.hoisted(() => ({
   getAdminEmployees: vi.fn(), uploadAdminEmployeePhoto: vi.fn(),
-  createAdminEmployee: vi.fn(), updateAdminEmployee: vi.fn(), getAdminEmployeeHistory: vi.fn(),
+  createAdminEmployee: vi.fn(), updateAdminEmployee: vi.fn(), getAdminEmployeeHistory: vi.fn(), disposeAdminEmployeePhoto: vi.fn(),
   releaseExpiredEmployeeId: vi.fn(), startEmployeePinSetup: vi.fn(),
 }));
 vi.mock("../../src/client/employees-api", () => api);
@@ -23,10 +23,10 @@ const manager = {
   csrfToken: "manager-csrf", capabilities: ["employees:read", "employees:write"],
 } as unknown as AdminSession;
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
-it("lets an authorized protected manager view and replace an actual employee photo after consent", async () => {
-  api.getAdminEmployees.mockResolvedValue({ employees: [employee], synthetic: false });
+it("lets an authorized protected manager replace an actual photo only when writes are enabled and consent is confirmed", async () => {
+  api.getAdminEmployees.mockResolvedValue({ employees: [employee], synthetic: false, photoWriteEnabled: true });
   api.uploadAdminEmployeePhoto.mockResolvedValue({ contentType: "image/png", byteSize: 8, uploadedAt: "2026-12-03T00:01:00.000Z" });
   const { container } = render(<EmployeeManagement session={manager} />);
 
@@ -45,4 +45,42 @@ it("lets an authorized protected manager view and replace an actual employee pho
   await waitFor(() => expect(api.uploadAdminEmployeePhoto).toHaveBeenCalledWith("actual-employee", file, "manager-csrf"));
   expect(api.getAdminEmployees).toHaveBeenCalledTimes(2);
   expect(container.querySelector(".admin-employee-photo-history")).toBeNull();
+});
+
+it("offers manual employee-photo disposition only to the protected owner for eligible history", async () => {
+  const owner = {
+    user: { id: "owner-1", email: "owner@example.test", displayName: "Owner", role: "owner" },
+    csrfToken: "owner-csrf", capabilities: ["*"],
+  } as unknown as AdminSession;
+  const history = {
+    employeeId: "R001", photoDispositionEnabled: true, history: [], profilePhotos: [{ photoId: "eligible-photo",
+      contentType: "image/png", byteSize: 64, uploadedAt: "2026-10-01T00:00:00.000Z", replacedAt: "2026-10-02T00:00:00.000Z",
+      dispositionStatus: "retained", reasonCode: "photo_replaced_30_days", eligibilityAt: "2026-11-01T00:00:00.000Z",
+      eligible: true, activeLegalHold: false, activeException: false }],
+  };
+  api.getAdminEmployees.mockResolvedValue({ employees: [employee], synthetic: false, photoWriteEnabled: false });
+  api.getAdminEmployeeHistory.mockResolvedValue(history);
+  api.disposeAdminEmployeePhoto.mockResolvedValue({ id: "eligible-photo", dispositionType: "employee_photo", status: "disposed" });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<EmployeeManagement session={owner} />);
+
+  fireEvent.click(await screen.findByText(/R001 · Configured receptionist/));
+  fireEvent.click(screen.getByRole("button", { name: "ประวัติพนักงานและรูปภาพ" }));
+  fireEvent.click(await screen.findByRole("button", { name: "ดำเนินการลบรูปที่เข้าเกณฑ์" }));
+
+  await waitFor(() => expect(api.disposeAdminEmployeePhoto).toHaveBeenCalledWith(
+    "eligible-photo", "2026-11-01T00:00:00.000Z", "owner-csrf",
+  ));
+  expect(window.confirm).toHaveBeenCalledTimes(1);
+});
+
+it("keeps protected actual photo controls hidden while the write flag is off", async () => {
+  api.getAdminEmployees.mockResolvedValue({ employees: [employee], synthetic: false, photoWriteEnabled: false });
+  render(<EmployeeManagement session={manager} />);
+
+  fireEvent.click(await screen.findByText(/R001 · Configured receptionist/));
+
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByLabelText("รูปโปรไฟล์ส่วนตัว")).toBeNull();
+  expect(api.uploadAdminEmployeePhoto).not.toHaveBeenCalled();
 });

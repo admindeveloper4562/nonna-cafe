@@ -19,7 +19,8 @@ const actualPreview = {
   exclusions: {
     paymentEvidence: "manual_owner_disposition_360_days",
     financialRecords: "excluded_pending_legal_retention_policy",
-    staff: "excluded_pending_actual_employee_retention_lifecycle",
+    employeePhotos: "listed_in_employee_history_and_manual_owner_disposition",
+    employeeMetadata: "excluded_pending_actual_employee_metadata_lifecycle",
   },
 };
 

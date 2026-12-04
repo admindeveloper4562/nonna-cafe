@@ -48,8 +48,10 @@ employeesAdminApi.get("/admin/employees", async (context) => {
     WHERE e.is_synthetic = ? AND (? = 'owner' OR e.supervisor_user_id = ?)
     ORDER BY e.classification, e.employee_id`)
     .bind(...(synthetic ? [now] : []), Number(synthetic), actor.user.role, actor.user.id).all<Record<string, unknown>>();
+  const photoWriteEnabled = synthetic || (context.env.APP_ENV === "staging"
+    && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
   context.header("Cache-Control", "no-store");
-  return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic }));
+  return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic, photoWriteEnabled }));
 });
 
 employeesAdminApi.post("/admin/employees", async (context) => {
@@ -149,7 +151,7 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
       WHERE history.employee_record_id = ? AND employee.is_synthetic = ? AND (? = 'owner' OR employee.supervisor_user_id = ?)
         AND (? = 'owner' OR employee.classification IN ('S', 'R', 'C')) ORDER BY history.assigned_at DESC`)
       .bind(employeeId, Number(synthetic), actor.user.role, actor.user.id, actor.user.role).all(),
-    context.env.DB!.prepare(`SELECT photo.content_type AS contentType, photo.byte_size AS byteSize,
+    context.env.DB!.prepare(`SELECT photo.id AS photoId, photo.content_type AS contentType, photo.byte_size AS byteSize,
       uploaded_at AS uploadedAt, replaced_at AS replacedAt,
       CASE WHEN employee.employment_status = 'resigned' THEN COALESCE((SELECT event.occurred_at FROM audit_events event
         WHERE event.entity_type = 'employee_record' AND event.entity_id = employee.id
@@ -173,7 +175,7 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
     ORDER BY photo.uploaded_at DESC LIMIT 100`)
       .bind(new Date().toISOString(), employeeId, Number(synthetic), Number(synthetic), actor.user.role, actor.user.id, actor.user.role)
       .all<{
-        contentType: "image/jpeg" | "image/png" | "image/webp"; byteSize: number; uploadedAt: string; replacedAt: string | null;
+        photoId: string; contentType: "image/jpeg" | "image/png" | "image/webp"; byteSize: number; uploadedAt: string; replacedAt: string | null;
         terminatedAt: string | null; dispositionStatus: "retained" | "disposing" | "disposed";
         activeLegalHold: number | boolean; activeException: number | boolean;
       }>(),
@@ -191,15 +193,19 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
     const activeLegalHold = Boolean(photo.activeLegalHold);
     const activeException = Boolean(photo.activeException);
     return {
-      contentType: photo.contentType, byteSize: photo.byteSize, uploadedAt: photo.uploadedAt, replacedAt: photo.replacedAt,
+      photoId: photo.photoId, contentType: photo.contentType, byteSize: photo.byteSize, uploadedAt: photo.uploadedAt, replacedAt: photo.replacedAt,
       dispositionStatus: photo.dispositionStatus, ...eligibility,
       activeLegalHold, activeException,
       eligible: photo.dispositionStatus === "retained" && !activeLegalHold && !activeException
         && Boolean(eligibility.eligibilityAt && Date.parse(eligibility.eligibilityAt) <= now),
     };
   });
+  const photoDispositionEnabled = actor.user.role === "owner" && (synthetic
+    ? context.env.APP_ENV === "development"
+    : context.env.APP_ENV === "staging" && String(context.env.PROTECTED_PRIVACY_ENABLED) === "true");
   context.header("Cache-Control", "no-store");
-  return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results, profilePhotos: photos }));
+  return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results,
+    profilePhotos: photos, photoDispositionEnabled }));
 });
 
 employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {

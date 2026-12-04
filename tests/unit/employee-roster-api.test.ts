@@ -164,7 +164,7 @@ describe("employee roster environment boundary", () => {
     }, fixture.env);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ synthetic: false, employees: [{ id: "actual-record" }] });
+    expect(await response.json()).toMatchObject({ synthetic: false, photoWriteEnabled: false, employees: [{ id: "actual-record" }] });
     const list = fixture.queries.find(({ sql }) => sql.includes("FROM employee_records e\n"));
     expect(list?.sql).toContain("e.is_synthetic = ?");
     expect(list?.sql).not.toContain("employee_auth_credentials");
@@ -250,6 +250,10 @@ describe("employee roster environment boundary", () => {
     }, fixture.env);
 
     expect(read.status).toBe(200);
+    const roster = await worker.request(`${fixture.host}/api/v1/admin/employees`, {
+      headers: { Cookie: "nonna_session=opaque-session" },
+    }, fixture.env);
+    expect(await roster.json()).toMatchObject({ synthetic: false, photoWriteEnabled: true });
     expect(fixture.photoReads).toEqual([fixture.photo!.objectKey]);
     expect(upload.status).toBe(201);
     expect(fixture.photoPuts[0]).toMatch(/^private\/employee-media\/v1\//);
@@ -273,8 +277,8 @@ describe("employee roster environment boundary", () => {
     const oldReplacement = new Date(Date.now() - 40 * 86_400_000).toISOString();
     const terminated = new Date(Date.now() - 100 * 86_400_000).toISOString();
     const fixture = await setup({ protectedRoster: "true", employee: employee(false), photoHistory: [
-      { contentType: "image/png", byteSize: 1, uploadedAt: oldReplacement, replacedAt: oldReplacement, terminatedAt: null, dispositionStatus: "retained", activeLegalHold: 0, activeException: 0, objectKey: "private/secret" },
-      { contentType: "image/jpeg", byteSize: 2, uploadedAt: terminated, replacedAt: null, terminatedAt: terminated, dispositionStatus: "retained", activeLegalHold: 1, activeException: 0, objectKey: "private/held" },
+      { photoId: "actual-photo-replaced", contentType: "image/png", byteSize: 1, uploadedAt: oldReplacement, replacedAt: oldReplacement, terminatedAt: null, dispositionStatus: "retained", activeLegalHold: 0, activeException: 0, objectKey: "private/secret" },
+      { photoId: "actual-photo-held", contentType: "image/jpeg", byteSize: 2, uploadedAt: terminated, replacedAt: null, terminatedAt: terminated, dispositionStatus: "retained", activeLegalHold: 1, activeException: 0, objectKey: "private/held" },
     ] });
     const response = await worker.request(`${fixture.host}/api/v1/admin/employees/actual-record/history`, {
       headers: { Cookie: "nonna_session=opaque-session" },
