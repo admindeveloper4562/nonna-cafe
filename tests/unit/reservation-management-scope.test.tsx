@@ -35,6 +35,8 @@ const actualList = { synthetic: false, businessDate: "2026-12-03", zones: [
 const record = { ...actualList.items[0]!, guestName: "Guest", contactType: "phone", contactValue: "+66812345678", specialRequest: null };
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-03T12:00:00.000Z"));
   for (const mock of Object.values(api)) mock.mockReset();
   api.getStaffReservationsForCurrentSession.mockResolvedValue({ scope: "protected_actual", result: actualList });
   api.getStaffReservationsInScope.mockResolvedValue(actualList);
@@ -44,7 +46,10 @@ beforeEach(() => {
   api.arriveProtectedReservation.mockResolvedValue({ synthetic: false, id: reservationId, status: "arrived", revision: 3,
     zoneId: "actual-zone", updatedAt: "2026-12-03T12:01:00.000Z", diningSessionId: "00000000-0000-4000-8000-000000000601", tableCount: 1 });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("reservation management execution scope", () => {
   it("loads authorized actual zones and requests arrived history from the server", async () => {
