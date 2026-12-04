@@ -104,7 +104,7 @@ test("protected roster exposes scoped history without synthetic PIN controls", a
   expect(owner.status).toBe(201);
   await page.route("**/api/v1/admin/employees", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
-    await route.fulfill({ json: { synthetic: false, employees: [{
+    await route.fulfill({ json: { synthetic: false, photoWriteEnabled: false, employees: [{
       id: "actual-employee-sample", userId: null, supervisorUserId: null, employeeId: "R999",
       classification: "R", fullName: "Roster sample", nickname: null, email: "roster.sample@example.test",
       phone: null, position: "Reception", employmentStartedOn: null, internalNotes: null,
@@ -113,7 +113,8 @@ test("protected roster exposes scoped history without synthetic PIN controls", a
     }] } });
   });
   await page.route("**/api/v1/admin/employees/actual-employee-sample/history", async (route) => {
-    await route.fulfill({ json: { employeeId: "R999", history: [], profilePhotos: [{
+    await route.fulfill({ json: { employeeId: "R999", photoDispositionEnabled: false, history: [], profilePhotos: [{
+      photoId: "protected-photo-sample",
       contentType: "image/png", byteSize: 16, uploadedAt: "2026-10-01T00:00:00.000Z", replacedAt: "2026-10-01T00:00:00.000Z",
       dispositionStatus: "retained", reasonCode: "photo_replaced_30_days", eligibilityAt: "2026-10-31T00:00:00.000Z",
       eligible: false, activeLegalHold: true, activeException: false,
