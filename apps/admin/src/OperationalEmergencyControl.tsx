@@ -61,7 +61,7 @@ export function OperationalEmergencyControl({ session }: { session: AdminSession
     if (!state || busy || !canWrite) return;
     if (!localDevelopment && !state.configured && !owner) return;
     const removesSuspension = state.suspendedModules.some((module) => !selected.includes(module));
-    if (!owner && removesSuspension) return;
+    if (!localDevelopment && !owner && removesSuspension) return;
     const action = selected.length === 0 ? "เปิดการรับงานใหม่" : "ระงับการรับงานใหม่";
     const confirmation = selected.length === 0
       ? "เปิดการรับงานประเภทที่เลือกไว้อีกครั้งหรือไม่? งานและข้อมูลเดิมจะคงอยู่"
@@ -101,7 +101,7 @@ export function OperationalEmergencyControl({ session }: { session: AdminSession
       <fieldset className="admin-emergency-options" disabled={!canWrite || busy}>
         <legend>ประเภทงานใหม่ที่หยุดรับชั่วคราว</legend>
         {modules.map(([module, label]) => <label key={module}>
-          <input type="checkbox" checked={selected.includes(module)} disabled={!owner && state.suspendedModules.includes(module)}
+          <input type="checkbox" checked={selected.includes(module)} disabled={!owner && !localDevelopment && state.suspendedModules.includes(module)}
             onChange={() => toggle(module)} />
           <span>{label}</span>
           {state.suspendedModules.includes(module) && <strong>หยุดอยู่</strong>}

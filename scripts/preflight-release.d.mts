@@ -35,4 +35,5 @@ export interface PreflightResult {
 }
 
 export function evaluateReleasePreflight(input: PreflightInput): PreflightResult;
+export function findClientSecretBindings(directory: string): string[];
 export function parseJsonc(source: string): unknown;

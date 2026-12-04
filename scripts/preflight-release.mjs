@@ -165,7 +165,7 @@ function listFiles(directory, distRoot = directory) {
   });
 }
 
-function findClientSecretBindings(directory) {
+export function findClientSecretBindings(directory) {
   if (!existsSync(directory)) return [];
   const names = ["PROTECTED_OWNER_EMAIL", "RESERVATION_TOKEN_SECRET", "RESEND_API_KEY", "RESEND_REPLY_TO",
     "LINE_CHANNEL_ACCESS_TOKEN", "SYSTEM_NOTIFICATION_RECIPIENT"];
@@ -175,7 +175,8 @@ function findClientSecretBindings(directory) {
       const child = join(path, name);
       if (statSync(child).isDirectory()) { visit(child); continue; }
       const relativePath = relative(directory, child).replaceAll("\\", "/");
-      if (!/\.(?:html|js|mjs|json|css|map)$/i.test(relativePath)
+      if (relativePath === "candidate-manifest.json"
+        || !/\.(?:html|js|mjs|json|css|map)$/i.test(relativePath)
         || /(?:^|\/)(?:_worker|worker)(?:\/|\.)/.test(relativePath)) continue;
       const source = readFileSync(child, "utf8");
       for (const binding of names) if (source.includes(binding)) exposed.add(binding);

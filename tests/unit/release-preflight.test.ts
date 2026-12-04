@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { evaluateReleasePreflight, parseJsonc } from "../../scripts/preflight-release.mjs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { evaluateReleasePreflight, findClientSecretBindings, parseJsonc } from "../../scripts/preflight-release.mjs";
 
 const disabled = Object.fromEntries([
   "DEV_AUTH_ENABLED", "PROTECTED_AUTH_ENABLED", "PROTECTED_CMS_ENABLED", "PROTECTED_PRIVACY_ENABLED",
@@ -62,6 +65,23 @@ describe("release preflight", () => {
   it("parses JSONC comments without stripping URL or comment-like string content", () => {
     expect(parseJsonc('{\n// comment\n"url":"https://example.test/a//b", /* inline */ "text":"// not a comment",\n}'))
       .toEqual({ url: "https://example.test/a//b", text: "// not a comment" });
+  });
+
+  it("does not mistake the candidate manifest or Worker output for client secrets", () => {
+    const dist = mkdtempSync(join(tmpdir(), "nonna-release-preflight-"));
+    try {
+      mkdirSync(join(dist, "client", "assets"), { recursive: true });
+      mkdirSync(join(dist, "worker"), { recursive: true });
+      writeFileSync(join(dist, "candidate-manifest.json"), '{"secretNames":["RESEND_API_KEY"]}');
+      writeFileSync(join(dist, "worker", "index.js"), 'const secretName = "RESEND_API_KEY";');
+      writeFileSync(join(dist, "client", "assets", "app.js"), "export const ready = true;");
+
+      expect(findClientSecretBindings(dist)).toEqual([]);
+      writeFileSync(join(dist, "client", "assets", "app.js"), 'const secretName = "RESEND_API_KEY";');
+      expect(findClientSecretBindings(dist)).toEqual(["RESEND_API_KEY"]);
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
   });
 
   it("attests a clean isolated package without authorizing production deployment", () => {
