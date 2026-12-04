@@ -100,7 +100,9 @@ export async function submitProtectedStaffDiningOrder(sessionId: string, input: 
   const result: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = ApiErrorSchema.safeParse(result);
-    throw new Error(error.success ? error.data.message : "The protected actual staff order could not be submitted.");
+    throw Object.assign(new Error(error.success ? error.data.message : "The protected actual staff order could not be submitted."), {
+      status: response.status,
+    });
   }
   return ProtectedStaffOrderReceiptSchema.parse(result);
 }

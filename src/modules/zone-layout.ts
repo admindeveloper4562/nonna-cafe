@@ -105,17 +105,15 @@ zoneLayoutApi.get("/protected/staff/dining-sessions", async (context) => {
     if (!sessions.results.length) {
       return context.json(ProtectedStaffDiningSessionsSchema.parse({ synthetic: false, sessions: [] }));
     }
-    const ids = sessions.results.map((session) => session.id);
     const allocations = await db.prepare(`SELECT allocation.session_id AS sessionId,
         table_row.display_id AS displayId, zone.name_th AS zoneName
       FROM table_allocations allocation
-      JOIN dining_sessions session ON session.id = allocation.session_id AND session.is_synthetic = 0
+      JOIN dining_sessions session ON session.id = allocation.session_id AND session.is_synthetic = 0 AND session.status = 'active'
       JOIN dining_tables table_row ON table_row.id = allocation.table_id AND table_row.is_synthetic = 0
       JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
-      WHERE allocation.session_id IN (${ids.map(() => "?").join(",")})
-        AND allocation.released_at IS NULL AND allocation.operation_id = session.last_operation_id
+      WHERE allocation.released_at IS NULL AND allocation.operation_id = session.last_operation_id
         AND allocation.is_synthetic = 0 AND table_row.operational_status = 'occupied'
-      ORDER BY zone.prefix, table_row.table_number`).bind(...ids).all<SessionTableRow>();
+      ORDER BY zone.prefix, table_row.table_number LIMIT 5000`).all<SessionTableRow>();
     const bySession = new Map<string, SessionTableRow[]>();
     for (const table of allocations.results) bySession.set(table.sessionId, [...(bySession.get(table.sessionId) ?? []), table]);
     return context.json(ProtectedStaffDiningSessionsSchema.parse({

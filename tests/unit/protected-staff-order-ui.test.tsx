@@ -76,4 +76,33 @@ describe("protected staff order entry", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Protected operation is disabled.");
     expect(clients.submitProtectedStaffDiningOrder).not.toHaveBeenCalled();
   });
+
+  it("unlocks corrections after a definitive 422 while keeping ambiguous retries frozen", async () => {
+    clients.submitProtectedStaffDiningOrder.mockRejectedValueOnce(Object.assign(new Error("เมนูหมดแล้ว"), { status: 422 }));
+    render(<ProtectedStaffOrderManagement session={receptionist} />);
+    fireEvent.click(await screen.findByRole("button", { name: "เพิ่มรายการ" }));
+    fireEvent.click(screen.getByRole("button", { name: "ส่งคำสั่งไปยังครัวและเครื่องดื่ม" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("เมนูหมดแล้ว");
+    expect((screen.getByRole("spinbutton", { name: "จำนวน" }) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "เพิ่มรายการ" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "ส่งคำสั่งไปยังครัวและเครื่องดื่ม" }) as HTMLButtonElement).disabled).toBe(false);
+
+    cleanup();
+    clients.submitProtectedStaffDiningOrder.mockClear();
+    clients.submitProtectedStaffDiningOrder.mockRejectedValueOnce(new Error("network timeout"));
+    render(<ProtectedStaffOrderManagement session={receptionist} />);
+    fireEvent.click(await screen.findByRole("button", { name: "เพิ่มรายการ" }));
+    fireEvent.click(screen.getByRole("button", { name: "ส่งคำสั่งไปยังครัวและเครื่องดื่ม" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("network timeout");
+    expect(screen.getByRole("spinbutton", { name: "จำนวน" }).matches(":disabled")).toBe(true);
+    expect((screen.getByRole("button", { name: "ลองส่งคำสั่งเดิมอีกครั้ง" }) as HTMLButtonElement).disabled).toBe(false);
+    clients.submitProtectedStaffDiningOrder.mockResolvedValueOnce({
+      id: "e16a06ec-38f9-4cf0-930b-974d4abce237", status: "submitted", lineCount: 1,
+      totalSatang: 12_345, currency: "THB", synthetic: false,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ลองส่งคำสั่งเดิมอีกครั้ง" }));
+    await waitFor(() => expect(clients.submitProtectedStaffDiningOrder).toHaveBeenCalledTimes(2));
+    expect(clients.submitProtectedStaffDiningOrder.mock.calls[1]).toEqual(clients.submitProtectedStaffDiningOrder.mock.calls[0]);
+  });
 });

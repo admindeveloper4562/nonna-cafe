@@ -229,6 +229,10 @@ export function ProtectedStaffOrderManagement({ session }: { session: AdminSessi
       setLines([]); setAttempted(false); idempotencyKey.current = null;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "ส่งคำสั่ง actual ไม่สำเร็จ");
+      if (typeof reason === "object" && reason !== null && "status" in reason && reason.status === 422) {
+        setAttempted(false);
+        idempotencyKey.current = null;
+      }
     } finally { setBusy(false); }
   }
 
