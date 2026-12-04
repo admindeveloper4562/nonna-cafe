@@ -69,7 +69,7 @@ function approvedProductionDeliveryEnv(db: D1Database) {
     PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED: "true", SYSTEM_NOTIFICATION_DELIVERY_ENABLED: "true",
     RESEND_DELIVERY_ENABLED: "true", RESEND_LIVE_DELIVERY_APPROVED: "true", RESEND_API_KEY: "isolated-test-only",
     RESEND_REPLY_TO: "support@example.test", SYSTEM_NOTIFICATION_RECIPIENT: "ops@example.test",
-    NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB,
+    NONNA_APPLICATION_BASE_URL: "https://admin.nonnacafe.cc.cd/", DB: db,
   } as unknown as Env;
 }
 
