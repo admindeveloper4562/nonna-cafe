@@ -68,6 +68,13 @@ export function arriveProtectedReservation(id: string, body: unknown, csrfToken:
   });
 }
 
+export function updateProtectedStaffReservation(id: string, body: unknown, csrfToken: string) {
+  const input = ReservationTransitionInputSchema.parse(body);
+  return request(`/api/v1/staff/protected/reservations/${encodeURIComponent(id)}/status`, ReservationMutationSchema, {
+    method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken }, body: JSON.stringify(input),
+  });
+}
+
 export function getReservationConfiguration() {
   return request("/api/v1/staff/reservation-config", ReservationConfigurationSchema);
 }
