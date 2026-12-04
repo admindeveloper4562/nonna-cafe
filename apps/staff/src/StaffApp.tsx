@@ -61,15 +61,20 @@ export function StaffApp() {
   }, [date, queueState, session]);
 
   useEffect(() => {
-    void getAdminSession().then(activateSession).catch(async () => {
+    let active = true;
+    void getAdminSession().then((nextSession) => {
+      if (active) activateSession(nextSession);
+    }).catch(async () => {
+      if (!active) return;
       if (!localDevelopment) return;
       try {
         const available = await getDevelopmentAccounts();
-        setAccounts(available.filter((account) => account.role === "staff" || account.role === "manager" || account.role === "owner"));
+        if (active) setAccounts(available.filter((account) => account.role === "staff" || account.role === "manager" || account.role === "owner"));
       } catch {
-        setError("พื้นที่ปฏิบัติงานเปิดได้เฉพาะในเครื่องพัฒนาที่ได้รับอนุญาต");
+        if (active) setError("พื้นที่ปฏิบัติงานเปิดได้เฉพาะในเครื่องพัฒนาที่ได้รับอนุญาต");
       }
-    }).finally(() => setLoading(false));
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [localDevelopment]);
 
   useEffect(() => {
