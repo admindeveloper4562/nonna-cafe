@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { PublicMenuOptionChoiceSchema } from "./public";
 
-export const FulfillmentQueueSchema = z.object({
-  items: z.array(z.object({
+const FulfillmentQueueItemsSchema = z.array(z.object({
     id: z.string().uuid(),
     itemName: z.string().min(1),
     quantity: z.number().int().positive().max(20),
@@ -16,8 +15,16 @@ export const FulfillmentQueueSchema = z.object({
     deliveredQuantity: z.number().int().nonnegative(),
     revision: z.number().int().nonnegative(),
     createdAt: z.string().datetime(),
-  })),
+  }));
+
+export const FulfillmentQueueSchema = z.object({
+  items: FulfillmentQueueItemsSchema,
   synthetic: z.literal(true),
+});
+
+export const ProtectedActualFulfillmentQueueSchema = z.object({
+  items: FulfillmentQueueItemsSchema,
+  synthetic: z.literal(false),
 });
 
 export const FulfillmentActionInputSchema = z.object({
