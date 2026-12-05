@@ -69,6 +69,12 @@ async function makeFixture(classification: "R" | "M" = "R") {
       entity_id TEXT NOT NULL,request_id TEXT NOT NULL,occurred_at TEXT NOT NULL,details_json TEXT NOT NULL);
     CREATE TABLE auth_email_rate_limits(user_id TEXT PRIMARY KEY,window_started_at TEXT NOT NULL,request_count INTEGER NOT NULL,
       last_requested_at TEXT NOT NULL,last_request_id TEXT NOT NULL);
+    CREATE TABLE auth_email_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,employee_record_id TEXT,purpose TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,email_hash TEXT NOT NULL,user_revision INTEGER NOT NULL,employee_revision INTEGER,
+      request_id TEXT NOT NULL,created_at TEXT NOT NULL,expires_at TEXT NOT NULL,consumed_at TEXT,revoked_at TEXT,
+      delivery_status TEXT NOT NULL DEFAULT 'pending',is_synthetic INTEGER NOT NULL DEFAULT 1,
+      delivery_attempt_count INTEGER NOT NULL DEFAULT 0,last_delivery_attempt_at TEXT,provider_accepted_at TEXT,
+      provider_request_id TEXT);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0093_protected_employee_pin_setup.sql"), "utf8"));
   const now = new Date().toISOString();
@@ -105,14 +111,19 @@ async function makeFixture(classification: "R" | "M" = "R") {
   const env = { APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
     DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED: "true",
-    ASSETS: { fetch: () => new Response() }, DB: db };
+    ASSETS: { fetch: () => new Response() }, DB: db,
+    AUTH_EMAIL_SINK: { sendEmail: async (message: { idempotencyKey: string; to: string[]; subject: string; text: string }) => {
+      sentEmails.push(message);
+      return { accepted: true as const };
+    } } };
+  const sentEmails: Array<{ idempotencyKey: string; to: string[]; subject: string; text: string }> = [];
   const request = (path: string, body: unknown, protectedActor = false,
     origin = "https://staging-nonna.test", csrf = "owner-csrf") => worker.request(`https://staging-nonna.test/api/v1/${path}`, {
     method: "POST", headers: { Origin: origin, "Content-Type": "application/json",
       ...(protectedActor ? { Cookie: "nonna_session=owner-session-token", "X-CSRF-Token": csrf } : {}) },
     body: JSON.stringify(body),
   }, env as never);
-  return { sqlite, env, request };
+  return { sqlite, env, request, sentEmails };
 }
 
 it("opens actual employee PIN setup with a hash-only one-time code and enrolls without a default PIN", async () => {
@@ -193,7 +204,7 @@ it("rejects invalid origin and CSRF before issuing or consuming a setup credenti
 });
 
 it("does not activate a manager PIN identity until recovery email verification", async () => {
-  const { sqlite, request } = await makeFixture("M");
+  const { sqlite, request, sentEmails } = await makeFixture("M");
   const issued = await request("admin/employees/staff-record/protected-pin-setup", { expectedRevision: 1 }, true);
   expect(issued.status).toBe(200);
   const { setupCode } = await issued.json() as { setupCode: string };
@@ -210,6 +221,20 @@ it("does not activate a manager PIN identity until recovery email verification",
   expect(sqlite.prepare("SELECT 1 FROM protected_auth_identities WHERE user_id=? AND auth_method='employee_pin'").get(employee.userId)).toBeUndefined();
   const login = await request("auth/protected/employee/session", { employeeId: "M001", pin: "135790" });
   expect(login.status).toBe(401);
+
+  const verificationRequest = await request("auth/protected/manager/email-verification/request", { employeeId: "M001" });
+  expect(verificationRequest.status).toBe(202);
+  expect(sentEmails).toHaveLength(1);
+  expect(sentEmails[0]?.to).toEqual(["m001@nonna.test"]);
+  const emailToken = sentEmails[0]?.text.match(/: ([a-f0-9]{64})$/)?.[1];
+  expect(emailToken).toMatch(/^[a-f0-9]{64}$/);
+  const verified = await request("auth/protected/email/verification/complete", { token: emailToken });
+  expect(verified.status).toBe(200);
+  expect(await verified.json()).toEqual({ verified: true });
+  expect(sqlite.prepare("SELECT 1 FROM protected_auth_identities WHERE user_id=? AND auth_method='employee_pin' AND is_synthetic=0")
+    .get(employee.userId)).toBeTruthy();
+  const signedIn = await request("auth/protected/employee/session", { employeeId: "M001", pin: "135790" });
+  expect(signedIn.status).toBe(201);
 });
 
 it("throttles setup-code guesses and invalidates a code after employee revision changes", async () => {
