@@ -6,11 +6,11 @@ Updated 2026-12-05 UTC. This is an implementation handoff, not qualification or 
 
 - Single candidate branch: `codex/production-foundation-20261204`, retaining the PR #83 lineage.
 - Integration base: `develop` at `999a04306de499eb0dcaf0dc3bf80854baae5440`.
-- Latest implementation checkpoint before this handoff update: `daadd1e03c7e8ed8b3afadf7d3a03af5627cf6c6`, tree `875abc8139847d95e4dee88bbb85bd4d9aa0f78b`; integration base is the PR #83 base `999a04306de499eb0dcaf0dc3bf80854baae5440`.
-- The transferable package manifest records the exact final HEAD/tree after this note, plus bundle and patch checksums.
-- Last observed published PR #83 head: `149d2b3ddc8ff86d684bc73fbc2e7f5900675a34`. No candidate commits in this checkpoint have been pushed.
-- Worktree was clean at `daadd1e` before editing this note. Later local commits since the prior checkpoint are listed in the transfer manifest.
-- No local tests, builds, lint, typecheck, migration checks, preflight, recovery, reviews, or CI were executed for the employee identity batches. The owner has now authorized pushing this candidate; a push to PR #83 will invoke the repository's configured pull-request checks. No workflow was manually dispatched.
+- Manager email-change implementation commit: `daadd1e03c7e8ed8b3afadf7d3a03af5627cf6c6`, tree `875abc8139847d95e4dee88bbb85bd4d9aa0f78b`.
+- Pushed candidate at the time of this update: `89c06b9618929ca0e918aaef8abbdbe8c28dfa88`, tree `7ec301863944599898e44c041804a910eb8d0b5a`; integration base `develop` `999a04306de499eb0dcaf0dc3bf80854baae5440`.
+- Candidate branch is published to the existing open PR #83: https://github.com/admindeveloper4562/nonna-cafe/pull/83. The latest source package manifest records the final HEAD/tree and bundle/patch checksums.
+- The worktree was clean after publishing `89c06b9`; package artifacts are generated outside the Git worktree.
+- No local tests, builds, lint, typecheck, migration checks, preflight, recovery, or automated reviews were executed for the employee identity batches. The owner explicitly authorized pushing despite configured remote pull-request checks. On `89c06b9`, frozen-specification run `47476522603` passed and engineering run `47476522595` was in progress. No workflow was manually dispatched.
 - Do not merge, deploy, activate, mutate production, call live providers, change DNS/secrets/resources, or spend money.
 
 ## New implementation in this checkpoint
