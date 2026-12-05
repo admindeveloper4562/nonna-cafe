@@ -14,7 +14,7 @@ import {
   publicContentServingAuthorized,
   readyForRequests,
 } from "../../src/runtime/environment-policy";
-import { MODULE_REGISTRY, moduleRegistryCycles, runtimeModules, validateModuleActivation } from "../../src/runtime/module-registry";
+import { MODULE_REGISTRY, moduleActivationRequestedWithDependencies, moduleRegistryCycles, runtimeModules, validateModuleActivation } from "../../src/runtime/module-registry";
 
 describe("runtime environment policy", () => {
   it("keeps development synthetic, local, and operational", () => {
@@ -35,6 +35,10 @@ describe("runtime environment policy", () => {
     };
     expect(protectedAuthRuntimeEnabled({ ...base, PRODUCTION_RELEASE_APPROVED: "false" })).toBe(true);
     expect(productionOperationAuthorized({ ...base, PRODUCTION_RELEASE_APPROVED: "false" })).toBe(false);
+    const requestedActualFulfillmentWithoutRelease = { ...base, PRODUCTION_OPERATION_ENABLED: "false",
+      PROTECTED_ACTUAL_FULFILLMENT_ENABLED: "true" };
+    expect(evaluateRuntimePolicy(requestedActualFulfillmentWithoutRelease).issues)
+      .toContain("activation.protected_operation_blocked");
     expect(protectedAuthRuntimeEnabled({ ...base, DATA_PROVENANCE: "synthetic" })).toBe(false);
     expect(protectedAuthRuntimeEnabled(base)).toBe(true);
     expect(readyForRequests(base, false)).toBe(false);
@@ -82,6 +86,22 @@ describe("runtime environment policy", () => {
       .toContain("resources.test_scope_not_disposable");
   });
 
+  it("rejects fulfillment and table-operation flags without their runtime prerequisites", () => {
+    const staging = {
+      APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
+      DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_CMS_ENABLED: "true",
+      PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_ZONE_LAYOUT_ENABLED: "true",
+      PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED: "true", PROTECTED_STAFF_ORDERING_ENABLED: "true",
+      PROTECTED_ACTUAL_KITCHEN_ENABLED: "true", PROTECTED_SERVICE_DAYS_ENABLED: "true",
+      PROTECTED_ACTUAL_FULFILLMENT_ENABLED: "true", DB: {},
+    };
+    expect(evaluateRuntimePolicy(staging).issues).not.toContain("activation.actual_fulfillment_dependency_missing");
+    expect(evaluateRuntimePolicy({ ...staging, PROTECTED_SERVICE_DAYS_ENABLED: "false" }).issues)
+      .toContain("activation.actual_fulfillment_dependency_missing");
+    expect(evaluateRuntimePolicy({ ...staging, PROTECTED_ZONE_LAYOUT_ENABLED: "false", PROTECTED_ACTUAL_FULFILLMENT_ENABLED: "false" }).issues)
+      .toContain("activation.actual_table_operations_requires_floor_layout");
+  });
+
   it("permits protected operations only inside the explicit disposable test scope", () => {
     const testRuntime = {
       APP_ENV: "test", APP_LIFECYCLE: "operational", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "disposable",
@@ -109,6 +129,7 @@ describe("runtime environment policy", () => {
     expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, DEV_AUTH_ENABLED: "true" })).toBe(false);
     expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, TEST_OPERATION_ENABLED: "true" })).toBe(false);
     expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, AUTH_EMAIL_LIVE_ENABLED: "true" })).toBe(false);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, PROTECTED_ACTUAL_FULFILLMENT_ENABLED: "true" })).toBe(false);
     expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, RESEND_API_KEY: "must-not-be-present" })).toBe(false);
     expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, DB: undefined })).toBe(false);
     expect(evaluateRuntimePolicy({ ...isolatedBootstrap, APP_ENV: "production" }).issues)
@@ -196,8 +217,23 @@ describe("runtime environment policy", () => {
 describe("module activation dependencies", () => {
   it("rejects activation without required module dependencies", () => {
     expect(validateModuleActivation(["billing"]).problems).toContain("module.dependency_missing:billing:service_day");
+    expect(validateModuleActivation(["fulfillment"]).problems).toContain("module.dependency_missing:fulfillment:service_day");
     expect(moduleRegistryCycles()).toEqual([]);
     expect(MODULE_REGISTRY).toHaveLength(19);
+  });
+
+  it("requires every transitive runtime activation before an operational module can execute", () => {
+    const env = {
+      APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
+      PROTECTED_AUTH_ENABLED: "true", PROTECTED_CMS_ENABLED: "true", PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true",
+      PROTECTED_ZONE_LAYOUT_ENABLED: "true", PROTECTED_STAFF_ORDERING_ENABLED: "true",
+      PROTECTED_ACTUAL_KITCHEN_ENABLED: "true", PROTECTED_SERVICE_DAYS_ENABLED: "false",
+      PROTECTED_ACTUAL_FULFILLMENT_ENABLED: "true",
+    };
+    expect(moduleActivationRequestedWithDependencies(env, "staff_ordering")).toBe(false);
+    expect(moduleActivationRequestedWithDependencies({ ...env, PROTECTED_SERVICE_DAYS_ENABLED: "true" }, "staff_ordering")).toBe(true);
+    expect(moduleActivationRequestedWithDependencies(env, "fulfillment")).toBe(false);
+    expect(moduleActivationRequestedWithDependencies({ ...env, PROTECTED_SERVICE_DAYS_ENABLED: "true" }, "fulfillment")).toBe(true);
   });
 
   it("does not expose an activation state for modules without an approved runtime flag", () => {
@@ -260,5 +296,7 @@ describe("module activation dependencies", () => {
       capability: "service-days:manage", roles: ["owner", "manager"], status: "blocked",
     });
     expect(byId.get("fulfillment")?.configurationReadiness).toContainEqual({ requirement: "fulfillment_roles", status: "missing" });
+    expect(byId.get("floor_operations")?.authorizationRequirements.find(({ activationFlag }) => activationFlag === "PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED"))
+      .toMatchObject({ capability: "tables:clean", status: "disabled" });
   });
 });

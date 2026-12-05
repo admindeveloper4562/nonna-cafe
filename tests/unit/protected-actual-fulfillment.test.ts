@@ -6,7 +6,8 @@ const host = "https://staging-nonna.example.test";
 const csrf = "protected-actual-operations-csrf-token-123";
 const itemId = "50b12483-33d5-4ee8-9cf9-58eb0ef23f22";
 
-async function setup(options: { fulfillment?: boolean; tables?: boolean; capabilities?: string[]; status?: string; revision?: number } = {}) {
+async function setup(options: { fulfillment?: boolean; tables?: boolean; serviceDay?: boolean; kitchen?: boolean;
+  capabilities?: string[]; status?: string; revision?: number } = {}) {
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
   const email = "owner@example.test";
@@ -58,7 +59,11 @@ async function setup(options: { fulfillment?: boolean; tables?: boolean; capabil
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
+    DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_CMS_ENABLED: "true",
+    PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_ZONE_LAYOUT_ENABLED: "true",
+    PROTECTED_STAFF_ORDERING_ENABLED: "true", PROTECTED_SERVICE_DAYS_ENABLED: options.serviceDay === false ? "false" : "true",
+    PROTECTED_ACTUAL_KITCHEN_ENABLED: options.kitchen === false ? "false" : "true",
     PROTECTED_ACTUAL_FULFILLMENT_ENABLED: options.fulfillment === false ? "false" : "true",
     PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED: options.tables === false ? "false" : "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
@@ -76,6 +81,13 @@ function headers(mutation = false, origin = host) {
 describe("protected actual food fulfillment and table cleaning", () => {
   it("fails closed when protected actual fulfillment is disabled", async () => {
     const fixture = await setup({ fulfillment: false });
+    const response = await worker.request(`${host}/api/v1/staff/protected/actual/fulfillment/orders`, { headers: headers() }, fixture.env);
+    expect(response.status).toBe(404);
+    expect(fixture.queries).toHaveLength(0);
+  });
+
+  it("fails closed when a declared service-day prerequisite is disabled", async () => {
+    const fixture = await setup({ serviceDay: false });
     const response = await worker.request(`${host}/api/v1/staff/protected/actual/fulfillment/orders`, { headers: headers() }, fixture.env);
     expect(response.status).toBe(404);
     expect(fixture.queries).toHaveLength(0);

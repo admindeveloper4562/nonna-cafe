@@ -15,7 +15,7 @@ import {
 } from "../../packages/contracts/src";
 import { z } from "zod";
 import { activeGuestSession, guestOrderingScope, guestOrderingSuspended, type GuestOrderingScope } from "./guest-ordering";
-import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedModuleActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const guestOrdersApi = new Hono<RequestEnvironment>();
@@ -92,8 +92,7 @@ guestOrdersApi.post("/staff/dining-sessions/:sessionId/orders", async (context) 
 guestOrdersApi.post("/protected/staff/dining-sessions/:sessionId/orders", async (context) => {
   context.header("Cache-Control", "no-store");
   context.header("X-Robots-Tag", "noindex, nofollow");
-  const enabled = String((context.env as Env & { PROTECTED_STAFF_ORDERING_ENABLED?: string }).PROTECTED_STAFF_ORDERING_ENABLED) === "true";
-  const actor = await getProtectedActor(context, enabled, "dining:write", true);
+  const actor = await getProtectedModuleActor(context, "staff_ordering", "dining:write", true);
   if (actor instanceof Response) return actor;
   const db = context.env.DB;
   if (!db) return apiFailure(context, "SERVICE_UNAVAILABLE", "Staff ordering is unavailable.", 503);

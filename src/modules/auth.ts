@@ -7,6 +7,7 @@ import {
 } from "../../packages/contracts/src";
 import { readBoundedJsonBody } from "./request-body";
 import { isolatedTestOperationAuthorized, productionOperationAuthorized, productionOwnerAccessAuthorized, protectedAuthRuntimeEnabled } from "../runtime/environment-policy";
+import { moduleActivationRequestedWithDependencies, type ModuleId } from "../runtime/module-registry";
 
 export type RequestEnvironment = { Bindings: Env; Variables: { requestId: string } };
 export type RequestContext = Context<RequestEnvironment>;
@@ -207,6 +208,20 @@ export async function getProtectedActor(
   if (!hasCapability(actor, capability)) return apiFailure(context, "FORBIDDEN", "This account cannot perform that action.", 403);
   if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
   return { ...actor, executionScope: "protected_actual" };
+}
+
+/** Resolve protected operational access through the registry's complete dependency chain. */
+export async function getProtectedModuleActor(
+  context: RequestContext,
+  moduleId: ModuleId,
+  capability: string,
+  mutation = false,
+  scope: "configuration" | "operation" = "operation",
+  additionalActivationEnabled = true,
+): Promise<(Actor & { executionScope: "protected_actual" }) | Response> {
+  const enabled = additionalActivationEnabled
+    && moduleActivationRequestedWithDependencies(context.env, moduleId);
+  return getProtectedActor(context, enabled, capability, mutation, scope);
 }
 
 export function protectedExecutionEnabled(context: RequestContext) {

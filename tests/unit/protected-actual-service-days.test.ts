@@ -130,10 +130,11 @@ function request(db: DatabaseSync, path: string, options: {
   }
   const env = {
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: "true", PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true",
     ...(options.featureEnabled === undefined ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: String(options.featureEnabled) }),
     ...(options.arrivalFeatureEnabled === undefined ? {} : { PROTECTED_ACTUAL_ARRIVALS_ENABLED: String(options.arrivalFeatureEnabled) }),
     ...(options.arrivalFeatureEnabled === true ? { PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true" } : {}),
-    PROTECTED_ZONE_LAYOUT_ENABLED: String(options.layoutFeatureEnabled === true),
+    PROTECTED_ZONE_LAYOUT_ENABLED: String(options.layoutFeatureEnabled ?? options.featureEnabled === true),
     DB: asD1(db, options.includeTriggerChanges, options.changeCounts, options.beforeBatch),
   };
   return worker.request(`http://localhost/api/v1${path}`, {

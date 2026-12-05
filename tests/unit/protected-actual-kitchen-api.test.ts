@@ -206,7 +206,7 @@ type Fixture = Awaited<ReturnType<typeof fixture>>;
 
 function request(fixture: Fixture, path: string, options: {
   actor?: "owner" | "cook" | "beverageStaff"; method?: string; body?: unknown; flag?: string; csrfToken?: string; origin?: string;
-  requestOrigin?: string; appEnv?: "staging" | "production"; idempotencyKey?: string;
+  requestOrigin?: string; appEnv?: "staging" | "production"; idempotencyKey?: string; staffOrderingEnabled?: boolean;
 } = {}) {
   const actor = options.actor ?? "owner";
   const method = options.method ?? "GET";
@@ -222,6 +222,9 @@ function request(fixture: Fixture, path: string, options: {
     APP_ENV: appEnv,
     ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
     DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: "true", PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_ZONE_LAYOUT_ENABLED: "true",
+    PROTECTED_SERVICE_DAYS_ENABLED: "true",
+    PROTECTED_STAFF_ORDERING_ENABLED: options.staffOrderingEnabled === false ? "false" : "true",
     ...(options.flag === undefined ? {} : { PROTECTED_ACTUAL_KITCHEN_ENABLED: options.flag }),
     DB: fixture.DB,
   };
@@ -238,6 +241,12 @@ it("keeps protected kitchen routes absent unless the staging feature flag is exa
   expect((await request(f, "/protected/staff/kitchen/orders", { flag: "false" })).status).toBe(404);
   expect((await request(f, "/protected/staff/kitchen/orders", { flag: "true" })).status).toBe(200);
   expect((await request(f, "/protected/staff/kitchen/orders", { flag: "true", appEnv: "production" })).status).toBe(404);
+});
+
+it("keeps actual kitchen routes unavailable while their staff-ordering prerequisite is inactive", async () => {
+  const f = await fixture();
+  const response = await request(f, "/protected/staff/kitchen/orders", { flag: "true", staffOrderingEnabled: false });
+  expect(response.status).toBe(404);
 });
 
 it("enforces station capabilities and same-origin CSRF before mutations", async () => {

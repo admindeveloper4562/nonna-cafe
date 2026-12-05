@@ -26,6 +26,8 @@ export const RuntimeConfigurationSchema = z.object({
   PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED: booleanFlag,
   PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: booleanFlag,
   PROTECTED_ACTUAL_KITCHEN_ENABLED: booleanFlag,
+  PROTECTED_ACTUAL_FULFILLMENT_ENABLED: booleanFlag,
+  PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED: booleanFlag,
   ANALYTICS_ENABLED: booleanFlag,
   ANALYTICS_RATE_LIMIT: z.string().regex(/^[1-9][0-9]{0,3}$/).optional(),
   ANALYTICS_RETENTION_DAYS: z.string().regex(/^[1-9][0-9]{0,3}$/).optional(),
@@ -87,6 +89,8 @@ export interface RuntimeEnvironment {
   PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED?: string;
   PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED?: string;
   PROTECTED_ACTUAL_KITCHEN_ENABLED?: string;
+  PROTECTED_ACTUAL_FULFILLMENT_ENABLED?: string;
+  PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED?: string;
   ANALYTICS_ENABLED?: string;
   ANALYTICS_RATE_LIMIT?: string;
   ANALYTICS_RETENTION_DAYS?: string;
@@ -230,6 +234,8 @@ export function isolatedOwnerBootstrapEmailSinkAuthorized(env: RuntimeEnvironmen
     config.PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED,
     config.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED,
     config.PROTECTED_ACTUAL_KITCHEN_ENABLED,
+    config.PROTECTED_ACTUAL_FULFILLMENT_ENABLED,
+    config.PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED,
   ];
   const productionFlags = [
     config.PRODUCTION_AUTH_ENABLED,
@@ -407,6 +413,20 @@ export function evaluateRuntimePolicy(
     issues.push("configuration.test_flags_outside_test");
   }
   if (config?.DEV_AUTH_ENABLED && config.PROTECTED_AUTH_ENABLED) issues.push("authentication.modes_conflict");
+  if (config?.PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED && !config.PROTECTED_ZONE_LAYOUT_ENABLED) {
+    issues.push("activation.actual_table_operations_requires_floor_layout");
+  }
+  if (config?.PROTECTED_ACTUAL_FULFILLMENT_ENABLED && [
+    config.PROTECTED_AUTH_ENABLED,
+    config.PROTECTED_CMS_ENABLED,
+    config.PROTECTED_EMPLOYEE_ROSTER_ENABLED,
+    config.PROTECTED_ZONE_LAYOUT_ENABLED,
+    config.PROTECTED_STAFF_ORDERING_ENABLED,
+    config.PROTECTED_ACTUAL_KITCHEN_ENABLED,
+    config.PROTECTED_SERVICE_DAYS_ENABLED,
+  ].some((enabled) => enabled !== true)) {
+    issues.push("activation.actual_fulfillment_dependency_missing");
+  }
   if (environment !== "development" && !bindings.database) issues.push("binding.database_missing");
 
   const ownerAccess = productionOwnerAccessAuthorized(env);
@@ -436,6 +456,8 @@ export function evaluateRuntimePolicy(
       config?.PROTECTED_ACTUAL_REPORTING_ENABLED,
       config?.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED,
       config?.PROTECTED_ACTUAL_KITCHEN_ENABLED,
+      config?.PROTECTED_ACTUAL_FULFILLMENT_ENABLED,
+      config?.PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED,
       config?.PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED,
     ].some(Boolean);
     if (protectedOperationRequested && !productionOperation) issues.push("activation.protected_operation_blocked");

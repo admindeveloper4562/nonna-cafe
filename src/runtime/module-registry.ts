@@ -20,15 +20,16 @@ export const MODULE_REGISTRY = [
       { capability: "privacy:write", roles: ["owner"], activationFlag: "PROTECTED_PRIVACY_ENABLED", accessBoundary: "Owner-only photo disposition after retention eligibility; production requires privacy approval and operational authorization." },
     ] },
   { id: "reservations", title: "Reservations", dependencies: ["cms", "public_website"], configurationRequirements: ["reservation_policy", "capacity", "operational_safety_control"], activationFlag: "PROTECTED_ACTUAL_RESERVATIONS_ENABLED", scope: "operation" },
-  { id: "floor_operations", title: "Floor operations", dependencies: ["employees", "cms"], configurationRequirements: ["zones", "tables", "table_combinations"], activationFlag: "PROTECTED_ZONE_LAYOUT_ENABLED", scope: "operation" },
-  { id: "guest_ordering", title: "Guest ordering", dependencies: ["floor_operations", "public_website"], configurationRequirements: ["occupied_table_qr", "published_menu", "device_limit", "operational_safety_control"], activationFlag: "PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED", scope: "operation" },
-  { id: "staff_ordering", title: "Staff ordering", dependencies: ["floor_operations"], configurationRequirements: ["published_menu", "staff_ordering_roles", "operational_safety_control"], activationFlag: "PROTECTED_STAFF_ORDERING_ENABLED", scope: "operation",
+  { id: "floor_operations", title: "Floor operations", dependencies: ["employees", "cms"], configurationRequirements: ["zones", "tables", "table_combinations"], activationFlag: "PROTECTED_ZONE_LAYOUT_ENABLED", scope: "operation",
+    authorizationRequirements: [{ capability: "tables:clean", roles: ["owner", "manager", "staff"], activationFlag: "PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED", accessBoundary: "Actual table cleaning transitions require a protected identity, table-clean capability, an active floor module, current revision, and audit record." }] },
+  { id: "service_day", title: "Service day", dependencies: ["floor_operations"], configurationRequirements: ["service_day_policy", "bangkok_timezone", "role_capabilities", "operational_safety_control"], activationFlag: "PROTECTED_SERVICE_DAYS_ENABLED", scope: "operation",
+    authorizationRequirements: [{ capability: "service-days:manage", roles: ["owner", "manager"], activationFlag: "PROTECTED_SERVICE_DAYS_ENABLED", accessBoundary: "Separate actual-service-day records; owner or manager capability; production operation requires the operational lifecycle and release authorization." }] },
+  { id: "guest_ordering", title: "Guest ordering", dependencies: ["floor_operations", "service_day", "public_website"], configurationRequirements: ["occupied_table_qr", "published_menu", "device_limit", "operational_safety_control"], activationFlag: "PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED", scope: "operation" },
+  { id: "staff_ordering", title: "Staff ordering", dependencies: ["floor_operations", "service_day"], configurationRequirements: ["published_menu", "staff_ordering_roles", "operational_safety_control"], activationFlag: "PROTECTED_STAFF_ORDERING_ENABLED", scope: "operation",
     authorizationRequirements: [{ capability: "dining:write", roles: ["owner", "manager", "staff"], activationFlag: "PROTECTED_STAFF_ORDERING_ENABLED", accessBoundary: "Protected identity and capability checks; staff access is classification R. Production also requires operational authorization." }] },
   { id: "kitchen", title: "Kitchen", dependencies: ["staff_ordering"], configurationRequirements: ["food_stations"], activationFlag: "PROTECTED_ACTUAL_KITCHEN_ENABLED", scope: "operation" },
   { id: "beverages", title: "Beverages", dependencies: ["staff_ordering"], configurationRequirements: ["beverage_stations"], activationFlag: "PROTECTED_ACTUAL_KITCHEN_ENABLED", scope: "operation" },
-  { id: "fulfillment", title: "Fulfillment and cleaning", dependencies: ["floor_operations", "kitchen"], configurationRequirements: ["fulfillment_roles"], activationFlag: null, scope: "operation" },
-  { id: "service_day", title: "Service day", dependencies: ["floor_operations"], configurationRequirements: ["service_day_policy", "bangkok_timezone", "role_capabilities", "operational_safety_control"], activationFlag: "PROTECTED_SERVICE_DAYS_ENABLED", scope: "operation",
-    authorizationRequirements: [{ capability: "service-days:manage", roles: ["owner", "manager"], activationFlag: "PROTECTED_SERVICE_DAYS_ENABLED", accessBoundary: "Separate actual-service-day records; owner or manager capability; production operation requires the operational lifecycle and release authorization." }] },
+  { id: "fulfillment", title: "Fulfillment and cleaning", dependencies: ["floor_operations", "kitchen", "service_day"], configurationRequirements: ["fulfillment_roles"], activationFlag: "PROTECTED_ACTUAL_FULFILLMENT_ENABLED", scope: "operation" },
   { id: "billing", title: "Billing and settlement", dependencies: ["identity", "staff_ordering", "service_day"], configurationRequirements: ["payment_policy", "receipt_identity", "settlement_ledger"], activationFlag: null, scope: "operation" },
   { id: "evidence", title: "Payment evidence", dependencies: ["billing", "identity"], configurationRequirements: ["evidence_retention_policy", "private_media"], activationFlag: null, scope: "operation" },
   { id: "marketing", title: "Marketing", dependencies: ["cms"], configurationRequirements: ["campaign_policy", "approved_media"], activationFlag: null, scope: "operation" },
@@ -147,6 +148,22 @@ export function moduleRegistryCycles(): string[] {
   return [...cycles].map((id) => `module.dependency_cycle:${id}`);
 }
 
+/** True only when a module and every recursively declared prerequisite have explicit runtime requests. */
+export function moduleActivationRequestedWithDependencies(env: RuntimeEnvironment, id: ModuleId): boolean {
+  const definitions = new Map<string, (typeof MODULE_REGISTRY)[number]>(MODULE_REGISTRY.map((module) => [module.id, module]));
+  const visiting = new Set<string>();
+  const requested = (moduleId: string): boolean => {
+    const module = definitions.get(moduleId);
+    if (!module || visiting.has(moduleId) || module.activationFlag === null
+      || env[module.activationFlag as keyof RuntimeEnvironment] !== "true") return false;
+    visiting.add(moduleId);
+    const dependenciesRequested = module.dependencies.every(requested);
+    visiting.delete(moduleId);
+    return dependenciesRequested;
+  };
+  return requested(id);
+}
+
 export function runtimeModules(env: RuntimeEnvironment, executionMode: "worker" | "isolated_test" = env.APP_ENV === "test" ? "isolated_test" : "worker",
   operationalEmergencyConfigured = env.APP_ENV === "development", suspendedModules: readonly string[] = [],
   configurationReadiness: ConfigurationReadinessCategories = {}) {
@@ -166,7 +183,8 @@ export function runtimeModules(env: RuntimeEnvironment, executionMode: "worker" 
         ? protectedAuthRuntimeEnabled(env)
         : module.scope === "operation"
           ? productionOperationAuthorized(env)
-          || env.APP_ENV === "development"
+            || env.APP_ENV === "development"
+            || (env.APP_ENV === "staging" && protectedAuthRuntimeEnabled(env))
             || (env.APP_ENV === "test" && isolatedTestOperationAuthorized(env))
           : false);
     const blocker = module.activationFlag === null ? "activation_control_not_configured"
@@ -201,6 +219,9 @@ export function runtimeModules(env: RuntimeEnvironment, executionMode: "worker" 
       blockers.push("configuration.operational_safety_control_missing");
     }
     if (suspendedModules.includes(module.id)) blockers.push("safety.emergency_suspension");
+    if (gate?.requested && implementation.availability !== "source_present") {
+      blockers.push(`implementation.${implementation.availability}`);
+    }
     if (module.id === "notifications" && gate?.requested) {
       if (env.APP_ENV === "production" && !env.SYSTEM_NOTIFICATION_RECIPIENT?.trim()) blockers.push("configuration.approved_recipient_missing");
       if (env.APP_ENV === "production" && !env.RESEND_API_KEY?.trim()) blockers.push("configuration.provider_secret_missing");
@@ -227,7 +248,8 @@ export function runtimeModules(env: RuntimeEnvironment, executionMode: "worker" 
         && policy.environment === "production" && !productionOperationAuthorized(env)) blockers.push("activation.operation_gate");
       else if (requested && module.scope === "owner" && !protectedAuthRuntimeEnabled(env)) blockers.push("activation.identity_gate");
       else if (requested && module.scope === "operation" && !(productionOperationAuthorized(env)
-        || env.APP_ENV === "development" || (env.APP_ENV === "test" && isolatedTestOperationAuthorized(env)))) {
+        || env.APP_ENV === "development" || (env.APP_ENV === "staging" && protectedAuthRuntimeEnabled(env))
+        || (env.APP_ENV === "test" && isolatedTestOperationAuthorized(env)))) {
         blockers.push("activation.operation_gate");
       }
       const needsCapabilityEvidence = requirements.some((item) =>

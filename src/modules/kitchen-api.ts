@@ -17,7 +17,7 @@ import {
   MenuOptionChoicesSchema,
   PreparationStationsSettingsSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedModuleActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 import { aggregateOrderStatus } from "./order-state";
 
@@ -588,8 +588,7 @@ type StationItemRow = { id: string; name: string; publishedSoldOut: number; sold
 
 async function authorize(context: RequestContext, capability: string, mutation = false, protectedActual = false): Promise<Access | Response> {
   if (protectedActual) {
-    const enabled = (context.env as unknown as { PROTECTED_ACTUAL_KITCHEN_ENABLED?: string }).PROTECTED_ACTUAL_KITCHEN_ENABLED === "true";
-    const actor = await getProtectedActor(context, enabled, capability, mutation);
+    const actor = await getProtectedModuleActor(context, "kitchen", capability, mutation);
     if (actor instanceof Response) return actor;
     return { db: context.env.DB!, actor };
   }

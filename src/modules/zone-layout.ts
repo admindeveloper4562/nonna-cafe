@@ -28,7 +28,7 @@ import {
   WaitlistSeatResultSchema,
   WaitlistTransitionInputSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, getProtectedModuleActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const zoneLayoutApi = new Hono<RequestEnvironment>();
@@ -61,13 +61,7 @@ zoneLayoutApi.get("/staff/dining-sessions", async (context) => {
 zoneLayoutApi.get("/protected/staff/dining-sessions", async (context) => {
   context.header("Cache-Control", "no-store");
   context.header("X-Robots-Tag", "noindex, nofollow");
-  const env = context.env as Env & {
-    PROTECTED_STAFF_ORDERING_ENABLED?: string;
-    PROTECTED_SERVICE_DAYS_ENABLED?: string;
-  };
-  const featureEnabled = String(env.PROTECTED_STAFF_ORDERING_ENABLED) === "true"
-    && String(env.PROTECTED_SERVICE_DAYS_ENABLED) === "true";
-  const actor = await getProtectedActor(context, featureEnabled, "dining:write");
+  const actor = await getProtectedModuleActor(context, "staff_ordering", "dining:write");
   if (actor instanceof Response) return actor;
   const db = context.env.DB;
   if (!db) return apiFailure(context, "SERVICE_UNAVAILABLE", "Actual dining sessions are unavailable.", 503);
@@ -973,7 +967,7 @@ type ZoneCapability = "zones:read" | "zones:write" | "tables:read" | "tables:cle
 
 async function authorizeProtectedTableCleaning(context: RequestContext, mutation = false) {
   const enabled = String((context.env as Env & { PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED?: string }).PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED) === "true";
-  const actor = await getProtectedActor(context, enabled, "tables:clean", mutation);
+  const actor = await getProtectedModuleActor(context, "floor_operations", "tables:clean", mutation, "operation", enabled);
   if (actor instanceof Response) return actor;
   return { db: context.env.DB!, actor };
 }
