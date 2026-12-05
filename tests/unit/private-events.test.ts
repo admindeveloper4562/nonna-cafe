@@ -34,7 +34,7 @@ function createDatabase() {
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys = ON;");
   sqlite.exec(`
-    CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT, display_name TEXT, role TEXT, status TEXT, auth_provider TEXT);
+    CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT, display_name TEXT, role TEXT, status TEXT, auth_provider TEXT, is_synthetic INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE sessions(id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), token_hash TEXT, csrf_token TEXT,
       issued_at TEXT, expires_at TEXT, revoked_at TEXT, last_seen_at TEXT, auth_method TEXT);
     CREATE TABLE employee_records(id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), classification TEXT, employment_status TEXT);
@@ -75,9 +75,15 @@ function createDatabase() {
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0055_private_events_and_preorders.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0057_private_event_deposit_policy.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0066_private_event_preorder_conversion.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0092_private_event_coordinator.sql"), "utf8"));
+  let batchTail: Promise<void> = Promise.resolve();
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
     async batch(statements: D1PreparedStatement[]) {
+      const previousBatch = batchTail;
+      let release!: () => void;
+      batchTail = new Promise<void>((resolve) => { release = resolve; });
+      await previousBatch;
       sqlite.exec("BEGIN IMMEDIATE");
       try {
         const results = [];
@@ -87,14 +93,16 @@ function createDatabase() {
       } catch (error) {
         sqlite.exec("ROLLBACK");
         throw error;
+      } finally {
+        release();
       }
     },
   } as unknown as D1Database;
 
   const expiry = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
-  sqlite.prepare("INSERT INTO users VALUES ('manager-1','manager@example.test','Synthetic Manager','manager','active','development')").run();
-  sqlite.prepare("INSERT INTO users VALUES ('staff-1','staff@example.test','Synthetic Staff','staff','active','development')").run();
-  sqlite.prepare("INSERT INTO users VALUES ('owner-1','owner@example.test','Synthetic Owner','owner','active','development')").run();
+  sqlite.prepare("INSERT INTO users VALUES ('manager-1','manager@example.test','Synthetic Manager','manager','active','development',1)").run();
+  sqlite.prepare("INSERT INTO users VALUES ('staff-1','staff@example.test','Synthetic Staff','staff','active','development',1)").run();
+  sqlite.prepare("INSERT INTO users VALUES ('owner-1','owner@example.test','Synthetic Owner','owner','active','development',1)").run();
   for (const [id, userId, token] of [["manager-session", "manager-1", managerToken], ["staff-session", "staff-1", staffToken], ["owner-session", "owner-1", ownerToken]]) {
     sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'development')").run(id, userId, hash(token), csrf, now, expiry, now);
   }
@@ -269,6 +277,91 @@ describe("private event reservation integration", () => {
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 1 });
     expect(fixture.sqlite.prepare(`SELECT COUNT(*) AS count FROM audit_events
       WHERE action = 'private_event.preorders.converted' AND entity_id = ?`).get(event.id)).toEqual({ count: 1 });
+  });
+
+  it("assigns only active synthetic managers with revisioned, audited, contact-free visibility", async () => {
+    const fixture = createDatabase();
+    currentApp = fixture.app;
+    currentDb = fixture.db;
+    const created = await request(managerToken, "/api/v1/admin/private-events", {
+      method: "POST", body: JSON.stringify({ reservationId, expectedReservationRevision: 2, eventLabel: "Synthetic coordinator test" }),
+    });
+    expect(created.status).toBe(201);
+    const event = await created.json() as { id: string; revision: number };
+
+    const coordinators = await request(managerToken, "/api/v1/admin/private-event-coordinators");
+    const coordinatorText = await coordinators.text();
+    expect(coordinators.status).toBe(200);
+    expect(JSON.parse(coordinatorText)).toEqual({
+      coordinators: [{ id: "manager-1", displayName: "Synthetic Manager" }], synthetic: true,
+    });
+    expect(coordinatorText).not.toContain("manager@example.test");
+
+    const staffCannotAssign = await request(staffToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+      method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: "manager-1" }),
+    });
+    expect(staffCannotAssign.status).toBe(403);
+    const staffCannotBeCoordinator = await request(ownerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+      method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: "staff-1" }),
+    });
+    expect(staffCannotBeCoordinator.status).toBe(422);
+
+    const assigned = await request(ownerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+      method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: "manager-1" }),
+    });
+    expect(assigned.status).toBe(200);
+    const assignedText = await assigned.text();
+    expect(JSON.parse(assignedText)).toMatchObject({
+      id: event.id, revision: 2, coordinatorUserId: "manager-1", coordinatorDisplayName: "Synthetic Manager",
+    });
+    expect(assignedText).not.toContain("manager@example.test");
+
+    const stale = await request(ownerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+      method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: null }),
+    });
+    expect(stale.status).toBe(409);
+
+    const unassigned = await request(managerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+      method: "PUT", body: JSON.stringify({ expectedRevision: 2, coordinatorUserId: null }),
+    });
+    expect(unassigned.status).toBe(200);
+    expect(await unassigned.json()).toMatchObject({ id: event.id, revision: 3, coordinatorUserId: null, coordinatorDisplayName: null });
+    expect(fixture.sqlite.prepare(`SELECT action, count(*) AS count FROM audit_events
+      WHERE entity_type = 'private_event' AND entity_id = ? AND action IN
+        ('private_event.coordinator.assigned','private_event.coordinator.unassigned') GROUP BY action ORDER BY action`)
+      .all(event.id)).toEqual([
+        { action: "private_event.coordinator.assigned", count: 1 },
+        { action: "private_event.coordinator.unassigned", count: 1 },
+      ]);
+    expect(() => fixture.sqlite.prepare(`UPDATE private_events SET coordinator_user_id = 'staff-1', revision = revision + 1
+      WHERE id = ?`).run(event.id)).toThrow();
+  });
+
+  it("records only the assignment that wins a concurrent revision", async () => {
+    const fixture = createDatabase();
+    currentApp = fixture.app;
+    currentDb = fixture.db;
+    const created = await request(managerToken, "/api/v1/admin/private-events", {
+      method: "POST", body: JSON.stringify({ reservationId, expectedReservationRevision: 2, eventLabel: "Concurrent assignment test" }),
+    });
+    expect(created.status).toBe(201);
+    const event = await created.json() as { id: string };
+
+    const assignments = await Promise.all([
+      request(ownerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+        method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: "manager-1" }),
+      }),
+      request(managerToken, `/api/v1/admin/private-events/${event.id}/coordinator`, {
+        method: "PUT", body: JSON.stringify({ expectedRevision: 1, coordinatorUserId: "manager-1" }),
+      }),
+    ]);
+
+    expect(assignments.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(fixture.sqlite.prepare("SELECT revision, coordinator_user_id AS coordinatorUserId FROM private_events WHERE id = ?")
+      .get(event.id)).toEqual({ revision: 2, coordinatorUserId: "manager-1" });
+    expect(fixture.sqlite.prepare(`SELECT COUNT(*) AS count FROM audit_events
+      WHERE entity_type = 'private_event' AND entity_id = ? AND action = 'private_event.coordinator.assigned'`)
+      .get(event.id)).toEqual({ count: 1 });
   });
 
   it("captures only an owner-published deposit policy revision and keeps it through arrival", async () => {
