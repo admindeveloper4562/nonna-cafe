@@ -108,7 +108,9 @@ npm run db:fixtures:local applies synthetic fixtures 0001–0010 after migration
 | 0089 | `0089_protected_actual_guest_orders.sql` | Integrated in current develop; current staging application is unverified. |
 | 0090 | `0090_protected_employee_photo_dispositions.sql` | Integrated in current develop; current staging application is unverified. |
 | 0091 | `0091_reservation_allocation_provenance.sql` | Candidate in PR #77 at `675075549dfa98345aeaf60b1bdf347257d7f025`; exact engineering/frozen-spec checks passed, current independent review pending. Not integrated or staged. |
-| 0092 | `0092_private_event_coordinator.sql` | Candidate in draft PR #82 at `b0d61ab429a1354c89de85b89bfab4330d273f5c`; local migration replay passed. Integrate only after 0091; not remotely qualified or staged. |
+| 0092 | `0092_private_event_coordinator.sql` | First proposed in draft PR #82 at `b0d61ab429a1354c89de85b89bfab4330d273f5c`, then incorporated after 0091 in the PR #83 candidate; synthetic coordinator assignment only. Not applied to staging or production. |
+| 0093 | `0093_protected_employee_pin_setup.sql` | PR #83 candidate; hash-only one-use employee PIN setup code and revision binding. Not applied to staging or production. |
+| 0094 | `0094_protected_manager_email_change.sql` | PR #83 candidate; actual manager email change requests, one-use verification binding, and database guards for atomic user/employee email updates. Not applied to staging or production. |
 
 ## Safety
 

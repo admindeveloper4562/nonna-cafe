@@ -6,11 +6,12 @@ Updated 2026-12-05 UTC. This is an implementation handoff, not qualification or 
 
 - Single candidate branch: `codex/production-foundation-20261204`, retaining the PR #83 lineage.
 - Integration base: `develop` at `999a04306de499eb0dcaf0dc3bf80854baae5440`.
-- Latest application implementation before this handoff edit: `fc7f55d4d741af222ae2f10ee10d69b4203252ad`, tree `e15a2baebc8941f178cc0ff266de275be23a08ec`.
-- The package manifest gives the final packaged HEAD/tree after this note is committed, plus bundle and patch checksums.
+- Latest implementation checkpoint before this handoff update: `daadd1e03c7e8ed8b3afadf7d3a03af5627cf6c6`, tree `875abc8139847d95e4dee88bbb85bd4d9aa0f78b`; integration base is the PR #83 base `999a04306de499eb0dcaf0dc3bf80854baae5440`.
+- The transferable package manifest records the exact final HEAD/tree after this note, plus bundle and patch checksums.
 - Last observed published PR #83 head: `149d2b3ddc8ff86d684bc73fbc2e7f5900675a34`. No candidate commits in this checkpoint have been pushed.
-- Worktree was clean at `fc7f55d` before editing this note. Local commits after the prior checkpoint: `75ab4b538b246c6dda1f50448dc1305ad71604fd`, `347737201ea74ce8770f80ca59d7f50b47746499`, and `fc7f55d4d741af222ae2f10ee10d69b4203252ad`.
-- Owner-only qualification remains in force. Do not run tests, builds, lint, typecheck, migration checks, preflight, recovery, reviews, or CI. Do not push, merge, deploy, activate, mutate production, call live providers, change DNS/secrets/resources, or spend money.
+- Worktree was clean at `daadd1e` before editing this note. Later local commits since the prior checkpoint are listed in the transfer manifest.
+- No local tests, builds, lint, typecheck, migration checks, preflight, recovery, reviews, or CI were executed for the employee identity batches. The owner has now authorized pushing this candidate; a push to PR #83 will invoke the repository's configured pull-request checks. No workflow was manually dispatched.
+- Do not merge, deploy, activate, mutate production, call live providers, change DNS/secrets/resources, or spend money.
 
 ## New implementation in this checkpoint
 
@@ -22,7 +23,8 @@ The employee identity vertical now supports protected actual-provenance PIN enro
 - The protected employee setup handler stores actual credentials only on actual employee records, blocks the default PIN, consumes the setup code once, revokes prior sessions, and audits enrollment. Staff identities activate after PIN setup. Manager identities remain blocked until their recorded email is verified.
 - Protected manager email verification uses the existing hashed, expiring email-token/outbox provider path. Completion adds the employee-PIN identity only after verification. Provider delivery remains subject to existing explicit approval gates; no provider was called.
 - Protected manager PIN recovery issues a verified-email token, replaces the PIN with revision guards, consumes the token, revokes sessions, and records an audit event. The iPad-facing employee sign-in screen exposes setup, email verification, and PIN recovery without presenting email verification as MFA.
-- `tests/unit/protected-employee-pin-setup.test.ts` now contains source cases for one-use setup, actual/synthetic separation, manager email verification, PIN recovery, replay rejection, throttling, origin/CSRF, and production approvals. These cases were authored and not executed.
+- Owners can now request a protected manager email change from the employee roster. A short-lived, one-use token is sent to the replacement address through the existing gated email path; user and employee emails update together only after confirmation, all manager sessions are revoked, and audit details store a hash rather than the address. `migrations/0094_protected_manager_email_change.sql` adds the pending request record and database guards. No provider was called during implementation.
+- `tests/unit/protected-employee-pin-setup.test.ts` includes source coverage for one-use setup, actual/synthetic separation, manager verification/recovery, verified email change, replay rejection, throttling, origin/CSRF, and production approvals. `tests/unit/credential-auth.test.ts` fixture setup was extended for the new token lookup join. These cases were authored and not executed.
 
 New integration surfaces are `src/runtime/environment-policy.ts`, `src/runtime/module-registry.ts`, `src/modules/employees-admin.ts`, `src/modules/employee-auth.ts`, `src/modules/credential-auth.ts`, `src/components/EmployeePinSignIn.tsx`, `apps/admin/src/EmployeeManagement.tsx`, and the contracts/configuration files shown by the complete patch. This is production-capable source with qualification pending; do not mark it GREEN.
 
@@ -30,14 +32,14 @@ New integration surfaces are `src/runtime/environment-policy.ts`, `src/runtime/m
 
 The candidate retains the existing Foundation and earlier integrated work: protected owner setup/CMS and readiness, deployment preflight, emergency controls, public-render policy, actual fulfillment/cleaning, actual service-day reporting, calendar reports, private-event coordinator assignment, transitive activation enforcement, and floor/service-day prerequisites for actual QR requests. PR #79–#82 implementations are preserved in local history; #82 coordinator assignment remains synthetic-only and does not implement actual event settlement.
 
-Complete changed-file inventory and full base-to-candidate binary patch are in the accompanying source package. Candidate migrations relative to develop are `0092_private_event_coordinator.sql` and `0093_protected_employee_pin_setup.sql`; no applied migration was renumbered. Shared contracts include readiness, reports, fulfillment, events, zone layout, and protected employee PIN setup/result schemas. New routes include protected employee PIN setup, manager email verification request/completion through the existing completion endpoint, and manager PIN recovery request/completion. Runtime authorization changes are described above and in `environment-policy.ts`/`module-registry.ts`.
+Complete changed-file inventory and full base-to-candidate binary patch are in the accompanying source package. Candidate migrations relative to develop include `0092_private_event_coordinator.sql`, `0093_protected_employee_pin_setup.sql`, and `0094_protected_manager_email_change.sql`; no historical migration was renumbered. Shared contracts include readiness, reports, fulfillment, events, zone layout, and protected employee PIN setup/result schemas. New routes include protected employee PIN setup, manager email verification and change, and manager PIN recovery. Runtime authorization changes are described above and in `environment-policy.ts`/`module-registry.ts`.
 
 ## Current requirement register and remaining implementation
 
 The existing `docs/implementation/tasks.json`, `FULL_GAP_AUDIT.md`, `BLOCKERS.md`, and frozen traceability records remain the broad source registers; they are not complete proof of per-requirement implementation. Current candidate status is **BLUE/incomplete**, with owner qualification pending. Buildable work remains, in dependency order:
 
 1. Actual financial ledger and persistence: actual bills, immutable items, allocations/splits, verified payments, evidence, receipts, refunds/reversals, deposits, settlement and service-day close, paper recovery, and authoritative financial reports.
-2. Employee lifecycle remainder: protected email-change/reverification and actual private-photo/retention handling; protected user/role administration beyond roster/PIN paths.
+2. Employee lifecycle remainder: protected user/role administration beyond roster, PIN enrollment/recovery, verified manager email changes, and private photo paths. Actual private-photo read/write/history and manual owner disposition exist but remain unqualified; former-employee metadata minimization remains synthetic-only.
 3. Actual operations and events: close remaining protected reservation, arrival, waitlist, floor, service-request, guest/staff order and event dependencies; actual event settlement remains absent.
 4. Owner CMS/configuration: complete the settings consumer map, all first-time iPad editors, publication/activation approvals, and readiness evidence from verified actual sources.
 5. Public/integrations/privacy/operations: complete actual content, marketing, BI, durable notification/provider workflows, privacy/legal holds, incidents, backup/restore, and rollback architecture.
@@ -47,7 +49,7 @@ External blockers remain owner-controlled: actual restaurant/employee/menu/payme
 
 ## Evidence limits, risks, and resumption
 
-- No tests, build, lint, typecheck, migration validation, preflight, recovery drill, automated review, or CI was started for the three local implementation commits above.
+- No local tests, build, lint, typecheck, migration validation, preflight, recovery drill, or automated review was started for the implementation commits in this checkpoint. A push to the open PR is owner-authorized to start the repository's existing checks.
 - Historical PR #83 CI passed at `149d2b3`, not at this candidate. A pre-reset local unit run reported 448/449 with `tests/unit/protected-business-settings.test.ts` timing out; it was not a passing full run and is not current evidence.
 - The new migrations, runtime policy, SQL guards, Worker routes, and iPad UI have not been compiler- or runtime-verified. The authored integration source and broad 18-step acceptance source remain unrun. No independent security or physical-device acceptance exists.
 - Resume from the exact packaged branch/ref in `source-review-manifest.txt`, not from the older published PR head. Keep all work on this single candidate. Continue implementation, add regression source with the next coherent batch, commit locally, and refresh the bundle/patch/manifest. The owner alone runs qualification.
