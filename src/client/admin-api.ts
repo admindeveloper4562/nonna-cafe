@@ -19,6 +19,9 @@ import {
   DevelopmentAccountSchema,
   EmployeeIdReleaseMutationSchema,
   EmployeePinSetupMutationSchema,
+  ProtectedEmployeePinSetupInputSchema,
+  ProtectedEmployeePinSetupIssueSchema,
+  ProtectedEmployeePinSetupResultSchema,
   type AdminMediaResponse,
   type AdminMenuResponse,
   type ProtectedAdminMenuResponse,
@@ -135,6 +138,27 @@ export function setupEmployeePin(body: { employeeId: string; initialPin: string;
 export function startEmployeePinSetup(id: string, expectedRevision: number, csrfToken: string) {
   return request(`/api/v1/admin/employees/${encodeURIComponent(id)}/pin-reset`, EmployeePinSetupMutationSchema,
     { method: "POST", body: { expectedRevision }, csrfToken });
+}
+
+export function startProtectedEmployeePinSetup(id: string, expectedRevision: number, csrfToken: string) {
+  return request(`/api/v1/admin/employees/${encodeURIComponent(id)}/protected-pin-setup`, ProtectedEmployeePinSetupIssueSchema,
+    { method: "POST", body: { expectedRevision }, csrfToken });
+}
+
+export function setupProtectedEmployeePin(body: { employeeId: string; setupCode: string; pin: string; pinConfirmation: string }) {
+  const input = ProtectedEmployeePinSetupInputSchema.parse(body);
+  return request("/api/v1/auth/protected/employee/setup", ProtectedEmployeePinSetupResultSchema,
+    { method: "POST", body: input });
+}
+
+export function requestProtectedManagerEmailVerification(employeeId: string) {
+  return request("/api/v1/auth/protected/manager/email-verification/request", authAcceptedSchema,
+    { method: "POST", body: { employeeId } });
+}
+
+export function completeProtectedEmailVerification(token: string) {
+  return request("/api/v1/auth/protected/email/verification/complete", emailVerifiedSchema,
+    { method: "POST", body: { token } });
 }
 
 export function releaseExpiredEmployeeId(id: string, expectedRevision: number, csrfToken: string) {

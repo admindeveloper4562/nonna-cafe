@@ -16,6 +16,7 @@ export const RuntimeConfigurationSchema = z.object({
   PROTECTED_CMS_ENABLED: booleanFlag,
   PROTECTED_PRIVACY_ENABLED: booleanFlag,
   PROTECTED_EMPLOYEE_ROSTER_ENABLED: booleanFlag,
+  PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED: booleanFlag,
   PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED: booleanFlag,
   PROTECTED_STAFF_ORDERING_ENABLED: booleanFlag,
   PROTECTED_SERVICE_DAYS_ENABLED: booleanFlag,
@@ -79,6 +80,7 @@ export interface RuntimeEnvironment {
   PROTECTED_CMS_ENABLED?: string;
   PROTECTED_PRIVACY_ENABLED?: string;
   PROTECTED_EMPLOYEE_ROSTER_ENABLED?: string;
+  PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED?: string;
   PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED?: string;
   PROTECTED_STAFF_ORDERING_ENABLED?: string;
   PROTECTED_SERVICE_DAYS_ENABLED?: string;
@@ -287,6 +289,24 @@ export function protectedEmployeePhotoWriteAuthorized(env: RuntimeEnvironment): 
     && productionOperationAuthorized(env);
 }
 
+/** Employee PIN enrollment is a protected identity configuration action, separate from restaurant operations. */
+export function protectedEmployeePinSetupAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  if (issues.length !== 0 || !config || !env.DB
+    || config.PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED !== true
+    || config.PROTECTED_EMPLOYEE_ROSTER_ENABLED !== true
+    || config.DEV_AUTH_ENABLED !== false || config.PROTECTED_AUTH_ENABLED !== true
+    || !protectedAuthRuntimeEnabled(env)) return false;
+
+  if (config.APP_ENV === "production") return productionOwnerAccessAuthorized(env);
+  if (config.APP_ENV === "staging") return config.RESOURCE_SCOPE === "staging" && config.DATA_PROVENANCE === "isolated";
+  if (config.APP_ENV === "test") {
+    return config.TEST_OPERATION_ENABLED === true && config.TEST_RESOURCE_SCOPE === "disposable"
+      && config.RESOURCE_SCOPE === "disposable" && config.DATA_PROVENANCE === "actual";
+  }
+  return false;
+}
+
 /** Owner bootstrap, verification and recovery can run before restaurant operations. */
 export function authEmailLiveDeliveryAuthorized(env: RuntimeEnvironment): boolean {
   const { config, issues } = parseConfiguration(env);
@@ -413,6 +433,18 @@ export function evaluateRuntimePolicy(
     issues.push("configuration.test_flags_outside_test");
   }
   if (config?.DEV_AUTH_ENABLED && config.PROTECTED_AUTH_ENABLED) issues.push("authentication.modes_conflict");
+  if (config?.PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED) {
+    if (!config.PROTECTED_EMPLOYEE_ROSTER_ENABLED) issues.push("activation.employee_pin_setup_requires_employee_roster");
+    if (environment === "development") issues.push("activation.employee_pin_setup_forbidden_in_development");
+    if (environment === "test" && !config.TEST_OPERATION_ENABLED) issues.push("activation.employee_pin_setup_requires_test_operation");
+    if (environment === "staging" && !protectedAuthRuntimeEnabled(env)) issues.push("activation.employee_pin_setup_requires_protected_identity");
+  }
+  if (config?.PROTECTED_EMPLOYEE_ROSTER_ENABLED && environment !== "development" && !protectedAuthRuntimeEnabled(env)) {
+    issues.push("activation.employee_roster_requires_protected_identity");
+  }
+  if (config?.PROTECTED_EMPLOYEE_ROSTER_ENABLED && environment === "development") {
+    issues.push("activation.employee_roster_forbidden_in_development");
+  }
   if (config?.PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED && !config.PROTECTED_ZONE_LAYOUT_ENABLED) {
     issues.push("activation.actual_table_operations_requires_floor_layout");
   }
@@ -441,12 +473,12 @@ export function evaluateRuntimePolicy(
     if (!bindings.privateMedia) issues.push("binding.private_media_missing");
     if (!bindings.backups) issues.push("binding.backups_missing");
     if (config?.PRODUCTION_AUTH_ENABLED && (!ownerAccess || !protectedAuth)) issues.push("activation.production_auth_blocked");
+    if (config?.PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED && !ownerAccess) issues.push("activation.employee_pin_setup_blocked");
     if (config?.PROTECTED_CMS_ENABLED && !protectedAuth) issues.push("activation.protected_cms_blocked");
     if (config?.PRODUCTION_AUTH_ENABLED && !config.PROTECTED_OWNER_EMAIL) issues.push("identity.owner_bootstrap_email_missing");
     if (config?.PRODUCTION_OPERATION_ENABLED && !productionOperation) issues.push("activation.production_approval_incomplete");
     const protectedOperationRequested = [
       config?.PROTECTED_PRIVACY_ENABLED,
-      config?.PROTECTED_EMPLOYEE_ROSTER_ENABLED,
       config?.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED,
       config?.PROTECTED_STAFF_ORDERING_ENABLED,
       config?.PROTECTED_SERVICE_DAYS_ENABLED,

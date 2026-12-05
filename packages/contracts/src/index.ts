@@ -119,6 +119,9 @@ export {
   EmployeePinResetInputSchema,
   EmployeePinSchema,
   EmployeePinSetupInputSchema,
+  ProtectedEmployeePinSetupInputSchema,
+  ProtectedEmployeePinSetupIssueSchema,
+  ProtectedEmployeePinSetupResultSchema,
   EmployeePinSetupMutationSchema,
   EmployeeProfilePhotoMutationSchema,
 } from "./employees";

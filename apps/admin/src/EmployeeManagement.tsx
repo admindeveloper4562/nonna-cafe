@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AdminEmployee, AdminSession, EmployeeClassification } from "../../../packages/contracts/src";
 import { createAdminEmployee, disposeAdminEmployeePhoto, getAdminEmployeeHistory, getAdminEmployees, updateAdminEmployee, uploadAdminEmployeePhoto } from "../../../src/client/employees-api";
-import { releaseExpiredEmployeeId, startEmployeePinSetup } from "../../../src/client/admin-api";
+import { releaseExpiredEmployeeId, startEmployeePinSetup, startProtectedEmployeePinSetup } from "../../../src/client/admin-api";
 
 type EmployeeDraft = Omit<AdminEmployee, "id" | "employeeId" | "userId" | "supervisorUserId" | "accessStatus" | "pinSetupStatus" | "pinSetupExpiresAt" | "profilePhotoUploadedAt" | "revision">;
 type EmployeeHistory = Awaited<ReturnType<typeof getAdminEmployeeHistory>>;
@@ -24,6 +24,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [setupCode, setSetupCode] = useState<{ employeeId: string; code: string; expiresAt: string } | null>(null);
   const owner = session.user.role === "owner";
   const canWriteEmployees = session.capabilities.includes("*") || session.capabilities.includes("employees:write");
 
@@ -117,9 +118,16 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   async function openPinSetup(employee: AdminEmployee) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await startEmployeePinSetup(employee.id, employee.revision, session.csrfToken);
+      const protectedResult = synthetic === false
+        ? await startProtectedEmployeePinSetup(employee.id, employee.revision, session.csrfToken)
+        : null;
+      const result = protectedResult ?? await startEmployeePinSetup(employee.id, employee.revision, session.csrfToken);
       await reload();
-      setNotice(`เปิดการตั้งค่า PIN สำหรับ ${result.employeeId} ถึง ${new Date(result.setupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · session เดิมถูกยกเลิก`);
+      setSetupCode(protectedResult ? { employeeId: protectedResult.employeeId, code: protectedResult.setupCode,
+        expiresAt: protectedResult.setupExpiresAt } : null);
+      setNotice(protectedResult
+        ? "สร้างรหัสตั้งค่า PIN แล้ว แสดงครั้งเดียว ส่งต่อให้พนักงานด้วยวิธีส่วนตัว ห้ามส่งทางอีเมลหรือบันทึกลงระบบอื่น"
+        : `เปิดการตั้งค่า PIN สำหรับ ${result.employeeId} ถึง ${new Date(result.setupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · session เดิมถูกยกเลิก`);
     } catch { setError("เปิดหรือรีเซ็ตการตั้งค่า PIN ไม่ได้ ตรวจสอบสถานะพนักงานและสิทธิ์ของบัญชี"); }
     finally { setBusy(false); }
   }
@@ -135,12 +143,18 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
   }
 
   return <section className="admin-view admin-employee-management">
-    <header className="admin-page-heading"><p className="admin-kicker">บุคลากร · {synthetic === null ? "กำลังตรวจสอบพื้นที่" : synthetic ? "local synthetic roster" : "protected staging roster"}</p><h1>พนักงาน</h1><p>{synthetic === false
-      ? "จัดการทะเบียนพนักงานใน staging ที่ป้องกันด้วยบัญชีที่ยืนยันแล้ว ข้อมูลยังไม่เปิดสิทธิ์เข้าใช้งานร้านจริง"
+    <header className="admin-page-heading"><p className="admin-kicker">บุคลากร · {synthetic === null ? "กำลังตรวจสอบพื้นที่" : synthetic ? "local synthetic roster" : "protected actual roster"}</p><h1>พนักงาน</h1><p>{synthetic === false
+      ? "จัดการทะเบียนพนักงานจริงผ่านบัญชีที่ได้รับการป้องกัน การตั้ง PIN ต้องใช้รหัสครั้งเดียวและตรวจสอบสิทธิ์ซ้ำที่เซิร์ฟเวอร์"
       : "จัดการทะเบียนข้อมูลสังเคราะห์ในเครื่องพัฒนา"}</p></header>
     {synthetic !== null && <p className="admin-form-warning">{synthetic
       ? "พนักงานใหม่มีเวลาหนึ่งวันเพื่อตั้ง PIN ด้วยรหัสเริ่มต้น 000000 และยืนยัน PIN ส่วนตัวสองครั้ง การยกเลิกหรือเปลี่ยนสิทธิ์จะเพิกถอน session ทันที ไม่มีการส่งอีเมลจริง"
-      : "ข้อมูลในทะเบียน staging แยกจากข้อมูลสังเคราะห์ ไม่มีการตั้ง PIN หรือส่งอีเมล และยังไม่สามารถใช้บัญชีพนักงานเข้าใช้งานได้"}</p>}
+      : "ข้อมูลจริงแยกจากชุดสังเคราะห์ รหัสตั้งค่า PIN จะสร้างเมื่อผู้มีสิทธิ์ร้องขอ แสดงครั้งเดียว และไม่ส่งทางอีเมล; ผู้จัดการต้องยืนยันอีเมลที่ลงทะเบียนก่อนลงชื่อเข้าใช้"}</p>}
+    {setupCode && <aside className="admin-form-warning" role="status" aria-live="polite">
+      <strong>รหัสตั้งค่า PIN แบบใช้ครั้งเดียวสำหรับ {setupCode.employeeId}</strong>
+      <code className="employee-pin-setup-code">{setupCode.code}</code>
+      <p>หมดอายุ {new Date(setupCode.expiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}. ส่งต่อให้พนักงานโดยตรง อย่าบันทึกหรือส่งผ่านช่องทางสาธารณะ</p>
+      <button className="admin-secondary-button" type="button" onClick={() => setSetupCode(null)}>ซ่อนรหัส</button>
+    </aside>}
     {error && <p className="admin-alert" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
     {synthetic !== null && <form className="admin-panel admin-employee-form" onSubmit={(event) => void create(event)}>
       <h2>เพิ่มพนักงาน</h2>
@@ -164,7 +178,7 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
         {filtered.map((employee) => {
           const edit = edits[employee.id] ?? toDraft(employee);
           return <details className="admin-employee-card" key={employee.id}>
-            <summary><span><strong>{employee.employeeId} · {employee.fullName}</strong><small>{classificationNames[employee.classification]} · {statusNames[employee.employmentStatus]}{synthetic && ` · บัญชี ${accessName(employee.accessStatus)} · PIN ${pinStatusName(employee.pinSetupStatus)}`}</small></span></summary>
+            <summary><span><strong>{employee.employeeId} · {employee.fullName}</strong><small>{classificationNames[employee.classification]} · {statusNames[employee.employmentStatus]}{synthetic !== null && ` · บัญชี ${accessName(employee.accessStatus)} · PIN ${pinStatusName(employee.pinSetupStatus)}`}</small></span></summary>
             <form className="admin-employee-edit" onSubmit={(event) => { event.preventDefault(); void save(employee); }}>
               {synthetic !== null && <div className="admin-employee-photo">
                 {employee.profilePhotoUploadedAt
@@ -190,9 +204,9 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
               </div>
               <label className="admin-employee-notes">บันทึกภายใน<textarea rows={3} maxLength={1000} value={edit.internalNotes ?? ""} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, internalNotes: event.target.value || null } }))} /></label>
               <div className="admin-form-actions"><button className="admin-secondary-button" disabled={busy} type="submit">บันทึกการเปลี่ยนแปลง</button>{synthetic !== null && <button className="admin-secondary-button" type="button" onClick={() => void showHistory(employee)}>ประวัติพนักงานและรูปภาพ</button>}</div>
-              {synthetic && employee.classification !== "O" && (owner || employee.classification !== "M") && employee.employmentStatus !== "resigned" && employee.employmentStatus !== "suspended" && employee.accessStatus !== "disabled" && <div className="admin-form-actions admin-employee-pin-actions">
+              {synthetic !== null && canWriteEmployees && employee.classification !== "O" && (owner || employee.classification !== "M") && employee.employmentStatus !== "resigned" && employee.employmentStatus !== "suspended" && employee.accessStatus !== "disabled" && <div className="admin-form-actions admin-employee-pin-actions">
                 <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void openPinSetup(employee)}>{employee.pinSetupStatus === "active" ? "รีเซ็ต PIN" : employee.pinSetupStatus === "not_started" ? "เปิดการตั้งค่า PIN" : "เปิดการตั้งค่า PIN ใหม่"}</button>
-                {owner && employee.pinSetupStatus === "expired" && employee.userId === null && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void releaseExpiredId(employee)}>คืนรหัสที่หมดอายุ</button>}
+                {synthetic && owner && employee.pinSetupStatus === "expired" && employee.userId === null && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void releaseExpiredId(employee)}>คืนรหัสที่หมดอายุ</button>}
                 {employee.pinSetupExpiresAt && <small>หมดเวลาตั้งค่า {new Date(employee.pinSetupExpiresAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</small>}
               </div>}
               {synthetic !== null && histories[employee.id] && <ol className="admin-employee-history">{histories[employee.id].history.map((entry) => <li key={entry.displayId}><strong>{entry.displayId}</strong> · {classificationNames[entry.classification]} · {entry.retiredAt ? "สิ้นสุดแล้ว" : "ปัจจุบัน"}</li>)}</ol>}

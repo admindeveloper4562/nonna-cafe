@@ -5,6 +5,7 @@ import {
   evaluateRuntimePolicy,
   systemNotificationLiveDeliveryAuthorized,
   protectedEmployeePhotoWriteAuthorized,
+  protectedEmployeePinSetupAuthorized,
   type RuntimeEnvironment,
 } from "./environment-policy";
 
@@ -12,10 +13,11 @@ export const MODULE_REGISTRY = [
   { id: "public_website", title: "Public website", dependencies: [], configurationRequirements: ["business_profile", "published_pages", "approved_media"], activationFlag: "PRODUCTION_PUBLIC_CONTENT_ENABLED", scope: "operation" },
   { id: "identity", title: "Protected identity", dependencies: [], configurationRequirements: ["verified_owner_identity", "security_review"], activationFlag: "PROTECTED_AUTH_ENABLED", scope: "owner" },
   { id: "cms", title: "Owner CMS", dependencies: ["identity"], configurationRequirements: ["revisioned_settings", "owner_capabilities"], activationFlag: "PROTECTED_CMS_ENABLED", scope: "owner" },
-  { id: "employees", title: "Employees", dependencies: ["identity"], configurationRequirements: ["employee_roster", "role_capabilities", "private_employee_photo_storage", "employee_photo_policy"], activationFlag: "PROTECTED_EMPLOYEE_ROSTER_ENABLED", scope: "operation",
+  { id: "employees", title: "Employees", dependencies: ["identity"], configurationRequirements: ["employee_roster", "role_capabilities", "private_employee_photo_storage", "employee_photo_policy"], activationFlag: "PROTECTED_EMPLOYEE_ROSTER_ENABLED", scope: "owner",
     authorizationRequirements: [
-      { capability: "employees:read", roles: ["owner", "manager"], activationFlag: "PROTECTED_EMPLOYEE_ROSTER_ENABLED", accessBoundary: "Protected identity, role capability, and manager supervisor scope." },
-      { capability: "employees:write", roles: ["owner", "manager"], activationFlag: "PROTECTED_EMPLOYEE_ROSTER_ENABLED", accessBoundary: "Protected identity, role capability, and manager supervisor scope; manager cannot assign owner or manager classification." },
+      { capability: "employees:read", roles: ["owner", "manager"], activationFlag: "PROTECTED_EMPLOYEE_ROSTER_ENABLED", scope: "owner", accessBoundary: "Protected identity, role capability, and manager supervisor scope." },
+      { capability: "employees:write", roles: ["owner", "manager"], activationFlag: "PROTECTED_EMPLOYEE_ROSTER_ENABLED", scope: "owner", accessBoundary: "Protected identity, role capability, and manager supervisor scope; manager cannot assign owner or manager classification." },
+      { capability: "employees:write", roles: ["owner", "manager"], activationFlag: "PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED", scope: "owner", accessBoundary: "One-use PIN enrollment is an owner-approved configuration action on actual employee records; manager scope, one-time code, revision guard, audit, and manager email verification remain enforced." },
       { capability: "employees:write", roles: ["owner", "manager"], activationFlag: "PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED", accessBoundary: "Private media only; active employee scope and per-upload consent required. Production also requires approved privacy policy and operational authorization." },
       { capability: "privacy:write", roles: ["owner"], activationFlag: "PROTECTED_PRIVACY_ENABLED", accessBoundary: "Owner-only photo disposition after retention eligibility; production requires privacy approval and operational authorization." },
     ] },
@@ -240,14 +242,16 @@ export function runtimeModules(env: RuntimeEnvironment, executionMode: "worker" 
     const authorizationRequirements = ("authorizationRequirements" in module ? module.authorizationRequirements : []).map((requirement) => {
       const requested = env[requirement.activationFlag as keyof RuntimeEnvironment] === "true";
       const blockers: string[] = [];
+      if (requested && requirement.activationFlag === "PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED"
+        && !protectedEmployeePinSetupAuthorized(env)) blockers.push("activation.employee_pin_setup_blocked");
       if (requested && requirement.activationFlag === "PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED"
         && !protectedEmployeePhotoWriteAuthorized(env)) blockers.push("activation.employee_photo_write_blocked");
       if (requested && requirement.capability === "privacy:write" && policy.environment === "production"
         && env.PRIVACY_POLICY_APPROVED !== "true") blockers.push("activation.privacy_policy_not_approved");
       else if (requested && requirement.activationFlag === "PROTECTED_PRIVACY_ENABLED"
         && policy.environment === "production" && !productionOperationAuthorized(env)) blockers.push("activation.operation_gate");
-      else if (requested && module.scope === "owner" && !protectedAuthRuntimeEnabled(env)) blockers.push("activation.identity_gate");
-      else if (requested && module.scope === "operation" && !(productionOperationAuthorized(env)
+      else if (requested && ("scope" in requirement ? requirement.scope : module.scope) === "owner" && !protectedAuthRuntimeEnabled(env)) blockers.push("activation.identity_gate");
+      else if (requested && ("scope" in requirement ? requirement.scope : module.scope) === "operation" && !(productionOperationAuthorized(env)
         || env.APP_ENV === "development" || (env.APP_ENV === "staging" && protectedAuthRuntimeEnabled(env))
         || (env.APP_ENV === "test" && isolatedTestOperationAuthorized(env)))) {
         blockers.push("activation.operation_gate");
