@@ -5,10 +5,10 @@ Updated: 2026-12-05 (UTC)
 ## Candidate and handoff rules
 
 - Integration base: `999a04306de499eb0dcaf0dc3bf80854baae5440` (`develop`).
-- Implementation checkpoint: `ebb6b8df38002ca73a938313c595f98e24cd308a`.
-- Tree at that checkpoint: `fef21a3eb7acfaf6a112fb415aead077a295a778`.
+- Implementation checkpoint: `d1c449f327c451c03b355800c0c1555e31d2f14b`.
+- Tree at that checkpoint: `c01fb4bbd01bb43f0395d28033f2fce6e7f721c2`.
 - Branch: `codex/production-foundation-20261204`.
-- The continuation-note commit follows the implementation checkpoint. The accompanying package manifest identifies the exact packaged HEAD and tree.
+- The continuation-note update commit follows the implementation checkpoint. The accompanying package manifest identifies the exact packaged HEAD and tree.
 - Keep the single-candidate/PR #83 lineage. The last observed published PR #83 head is `149d2b3ddc8ff86d684bc73fbc2e7f5900675a34`; this workspace has not pushed its local commits or changed the PR.
 - Do not push or dispatch checks, merge, deploy, activate production, change resources/DNS/secrets, call live providers, or spend money.
 - The owner is the only person who may run qualification, review, and acceptance. Do not run tests, builds, lint, typecheck, migration checks, preflight, recovery, automated review, or CI.
@@ -23,6 +23,7 @@ The candidate retains PR #83 history and adds:
 - `945115f` — merge PR #81 bounded quarterly/yearly reports.
 - `cd18cc4` — merge PR #82 private-event coordinator workflow.
 - `ebb6b8d` — enforce transitive operational activation in protected handlers.
+- `d1c449f` — allow protected owner CMS floor-plan setup while operational floor activation stays off.
 
 PRs #79–#82 remain historical source branches and were not merged to `develop`. PR #82's coordinator workflow is synthetic-only; it does not complete actual private-event settlement.
 
@@ -30,7 +31,7 @@ PRs #79–#82 remain historical source branches and were not merged to `develop`
 
 The Production Foundation work already on the candidate provides typed runtime policy, production fail-closed gates, module/readiness projection, protected owner setup/CMS, emergency controls, safe public rendering, and a non-mutating preflight. The isolated owner-setup browser flow and acceptance source are present, but neither is newly qualified at the current exact head.
 
-The local PR integrations add protected actual-provenance fulfillment/cleaning, actual service-day report views with unavailable financial totals left null, bounded calendar reports, and event coordinator assignment. The latest implementation commit adds `getProtectedModuleActor`, which applies recursive activation requirements before the existing protected identity, CSRF, capability, and environment checks. It is wired to staff ordering, kitchen, service-day, fulfillment, and actual table-cleaning paths. Staff ordering now declares service day as a prerequisite; staging flags remain off by default, and production preflight rejects enabling the newly added fulfillment/table-operation flags. Regression cases were authored but not executed.
+The local PR integrations add protected actual-provenance fulfillment/cleaning, actual service-day report views with unavailable financial totals left null, bounded calendar reports, and event coordinator assignment. Commit `ebb6b8d` adds `getProtectedModuleActor`, which applies recursive activation requirements before the existing protected identity, CSRF, capability, and environment checks. It is wired to staff ordering, kitchen, service-day, fulfillment, and actual table-cleaning paths. Staff ordering now declares service day as a prerequisite; staging flags remain off by default, and production preflight rejects enabling the newly added fulfillment/table-operation flags. Commit `d1c449f` separates protected floor-plan configuration from operational floor activation, allowing authorized CMS setup before operation approval. Regression cases were authored but not executed.
 
 Changed migration relative to the integration base: `migrations/0092_private_event_coordinator.sql`. No historic migration was rewritten. Changed shared API contract files are listed in the source diff/package; they cover readiness, settings, reports, fulfillment, events, system health, and zone layout.
 
