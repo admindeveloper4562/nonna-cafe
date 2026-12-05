@@ -65,7 +65,7 @@ systemHealthApi.get("/admin/runtime-readiness", async (context) => {
     }
   } catch { emergencyControl = { configured: false, suspendedModules: [] }; }
   let configuration: ReturnType<typeof AdminConfigurationReadinessSchema.parse> | undefined;
-  if (policy.environment === "production" || policy.environment === "staging") {
+  if (policy.environment === "production" || policy.environment === "staging" || policy.environment === "test") {
     const response = await protectedConfigurationReadiness(context);
     if (!response.ok) return apiFailure(context, "SERVICE_UNAVAILABLE", "Runtime readiness is temporarily unavailable.", 503);
     try { configuration = AdminConfigurationReadinessSchema.parse(await response.json()); }

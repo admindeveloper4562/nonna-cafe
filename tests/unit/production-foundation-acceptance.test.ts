@@ -105,6 +105,9 @@ async function createIsolatedDatabase() {
   database.exec("PRAGMA foreign_keys = ON");
   const migrations = readdirSync(migrationDirectory).filter((file) => /^\d{4}_.+\.sql$/.test(file)).sort();
   for (const migration of migrations) database.exec(readFileSync(join(migrationDirectory, migration), "utf8"));
+  database.exec("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, applied_at INTEGER NOT NULL)");
+  const appliedMigration = database.prepare("INSERT INTO d1_migrations (name, applied_at) VALUES (?, ?)");
+  migrations.forEach((migration, index) => appliedMigration.run(migration, index + 1));
   return { database, migrations };
 }
 
@@ -258,13 +261,38 @@ describe("isolated production-equivalent foundation acceptance", () => {
     const readiness = await request("/api/v1/admin/configuration/readiness", env, { cookie });
     expect(readiness.status).toBe(200);
     expect(readiness.headers.get("cache-control")).toContain("no-store");
-    const readinessBody = await readiness.json() as { configuration: { categories: Record<string, { status: string; revision: number | null }> } };
+    const readinessBody = await readiness.json() as { configuration: { environment: string; categories: Record<string, { status: string; revision: number | null }> } };
     expect(readinessBody.configuration.categories["dashboards-ipad-cms"]).toMatchObject({ status: "pending_verification", revision: null });
+    expect(readinessBody.configuration.environment).toBe("test");
 
     const moduleReadiness = await request("/api/v1/admin/runtime-readiness", env, { cookie });
     expect(moduleReadiness.status).toBe(200);
-    const moduleBody = await moduleReadiness.json() as { modules: Array<{ id: string; activation: { requested: boolean; effective: boolean } }> };
+    const moduleBody = await moduleReadiness.json() as {
+      configuration: { environment: string; categories: Record<string, { status: string }> };
+      modules: Array<{ id: string; state: string; activation: { requested: boolean; effective: boolean }; blockers: string[] }>;
+    };
+    expect(moduleBody.configuration.environment).toBe("test");
     expect(moduleBody.modules.find(({ id }) => id === "billing")?.activation).toEqual({ requested: false, authorized: false, effective: false });
+
+    const testActivationReadiness = await request("/api/v1/admin/runtime-readiness", {
+      ...env, TEST_OPERATION_ENABLED: "true", TEST_PUBLIC_CONTENT_ENABLED: "true", MEDIA: {},
+    } as unknown as Env, { cookie });
+    expect(testActivationReadiness.status).toBe(200);
+    const activatedReadinessBody = await testActivationReadiness.json() as typeof moduleBody;
+    const websiteReadiness = activatedReadinessBody.modules.find(({ id }) => id === "public_website");
+    expect(websiteReadiness).toMatchObject({ state: "blocked", activation: { requested: true, authorized: true, effective: false } });
+    expect(websiteReadiness?.blockers).toEqual(expect.arrayContaining([
+      "configuration.business_profile:pending_verification",
+      "configuration.published_pages:missing",
+      "configuration.approved_media:missing",
+    ]));
+
+    const systemHealth = await request("/api/v1/admin/system-health", env, { cookie });
+    expect(systemHealth.status).toBe(200);
+    expect(await systemHealth.json()).toMatchObject({
+      environment: "test",
+      database: { appliedMigrations: migrations.length, latestMigration: migrations.at(-1) },
+    });
 
     const productionDefaults = {
       APP_ENV: "production", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "production",

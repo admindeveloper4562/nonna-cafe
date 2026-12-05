@@ -310,7 +310,7 @@ const ConfigurationReadinessCategorySchema = z.object({
 
 export const EffectiveConfigurationReadinessSchema = z.object({
   schemaVersion: z.literal("0.2.0"),
-  environment: z.enum(["synthetic", "staging", "production"]),
+  environment: z.enum(["synthetic", "test", "staging", "production"]),
   categories: z.object({
     governance: ConfigurationReadinessCategorySchema,
     "business-identity": ConfigurationReadinessCategorySchema,

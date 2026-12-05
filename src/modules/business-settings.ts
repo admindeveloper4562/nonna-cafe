@@ -1044,7 +1044,7 @@ export async function protectedConfigurationReadiness(context: RequestContext) {
     }
     context.header("Cache-Control", "no-store");
     return context.json(AdminConfigurationReadinessSchema.parse({
-      configuration: { schemaVersion: "0.2.0", environment: runtimeEnv.APP_ENV === "production" ? "production" : "staging", categories },
+      configuration: { schemaVersion: "0.2.0", environment: runtimeEnv.APP_ENV, categories },
       providers: [
         { provider: "resend", adapterStatus: "installed",
           status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "AUTH_EMAIL_LIVE_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT", "NONNA_APPLICATION_BASE_URL"]),
