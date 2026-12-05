@@ -7,6 +7,7 @@ import {
 } from "./auth";
 import {
   authEmailLiveDeliveryAuthorized,
+  isolatedOwnerBootstrapEmailSinkAuthorized,
   productionOwnerAccessAuthorized,
   productionOwnerBootstrapAuthorized,
   productionOwnerBootstrapEmailAuthorized,
@@ -41,6 +42,7 @@ type AuthEmailBindings = Env & {
   AUTH_EMAIL_SINK?: AuthEmailSink;
   AUTH_EMAIL_FETCHER?: typeof fetch;
   AUTH_EMAIL_LIVE_ENABLED?: string;
+  TEST_AUTH_EMAIL_SINK_ENABLED?: string;
   PROTECTED_OWNER_EMAIL?: string;
   RESEND_DELIVERY_ENABLED?: string;
   RESEND_API_KEY?: string;
@@ -669,6 +671,20 @@ async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage,
     await recordDeliveryAttempt(context, tokenId);
     const result = await sink.sendEmail(message);
     if (result.accepted !== true) throw new Error("mock email was not accepted");
+    return { deliveryStatus: "delivered", providerRequestId: null };
+  }
+  if (emailScope === "owner_bootstrap" && isolatedOwnerBootstrapEmailSinkAuthorized(bindings)) {
+    const ownerEmail = bindings.PROTECTED_OWNER_EMAIL?.trim().toLowerCase();
+    if (!ownerEmail || message.to.length !== 1 || message.to[0]?.trim().toLowerCase() !== ownerEmail) {
+      throw new Error("isolated owner verification must target the configured owner");
+    }
+    const messageJson = JSON.stringify(message);
+    if (messageJson.length > 4096) throw new Error("isolated owner verification message exceeds its size limit");
+    await recordDeliveryAttempt(context, tokenId);
+    const stored = await context.env.DB!.prepare(`INSERT INTO e2e_auth_email_sink (token_id, message_json, created_at)
+      VALUES (?, ?, ?) RETURNING token_id`)
+      .bind(tokenId, messageJson, new Date().toISOString()).first<{ token_id: string }>();
+    if (stored?.token_id !== tokenId) throw new Error("isolated owner verification message was not stored");
     return { deliveryStatus: "delivered", providerRequestId: null };
   }
   const isolatedAdapterAuthorized = context.env.APP_ENV === "development" && isLocalDevelopment(context)

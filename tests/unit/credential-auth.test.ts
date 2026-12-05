@@ -96,6 +96,7 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false, 
   }
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0080_protected_auth_email_verification.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0081_protected_owner_bootstrap.sql"), "utf8"));
+  sqlite.exec(`CREATE TABLE e2e_auth_email_sink (token_id TEXT PRIMARY KEY, message_json TEXT NOT NULL CHECK (json_valid(message_json)), created_at TEXT NOT NULL)`);
   sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
     pin_iterations,created_at,updated_at) VALUES('employee-manager',?,'${now}','${"a".repeat(32)}','${"b".repeat(64)}',200000,?,?)`)
     .run(new Date(Date.now() + 86_400_000).toISOString(), now, now);
@@ -333,6 +334,44 @@ it("creates the single allowlisted owner only after email possession and passwor
     token, password: "first-owner-password", passwordConfirmation: "first-owner-password",
   })).status).toBe(410);
   expect((await request("/protected/password/session", { email, password: "first-owner-password" })).status).toBe(201);
+});
+
+it("stores isolated owner bootstrap mail in a non-network sink while keeping the durable token hash-only", async () => {
+  let fetchCount = 0;
+  const fetcher: typeof fetch = async () => {
+    fetchCount += 1;
+    return new Response(JSON.stringify({ id: "unexpected-live-provider-request" }), { status: 200 });
+  };
+  const email = "isolated-owner@nonna.test";
+  const { sqlite, messages, request } = setup({
+    APP_ENV: "test", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "disposable",
+    TEST_RESOURCE_SCOPE: "disposable", TEST_AUTH_EMAIL_SINK_ENABLED: "true", TEST_OPERATION_ENABLED: "false",
+    TEST_PUBLIC_CONTENT_ENABLED: "false", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: "true", PROTECTED_OWNER_EMAIL: email,
+    AUTH_EMAIL_SINK: undefined, AUTH_EMAIL_FETCHER: fetcher,
+  });
+
+  expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect(fetchCount).toBe(0);
+  expect(messages).toHaveLength(0);
+  const queued = sqlite.prepare("SELECT token_id AS tokenId,message_json AS messageJson FROM e2e_auth_email_sink").get() as {
+    tokenId: string; messageJson: string;
+  };
+  const message = JSON.parse(queued.messageJson) as MailMessage;
+  expect(message.to).toEqual([email]);
+  const token = rawToken(message);
+  expect(sqlite.prepare(`SELECT token_hash AS tokenHash,delivery_status AS delivery,provider_request_id AS providerRequestId
+    FROM auth_email_tokens WHERE id=?`).get(queued.tokenId)).toMatchObject({
+      tokenHash: createHash("sha256").update(token).digest("hex"), delivery: "delivered", providerRequestId: null,
+    });
+  expect((sqlite.prepare("SELECT token_hash AS tokenHash FROM auth_email_tokens WHERE id=?").get(queued.tokenId) as { tokenHash: string }).tokenHash)
+    .not.toBe(token);
+  expect(sqlite.prepare("DELETE FROM e2e_auth_email_sink WHERE token_id=?").run(queued.tokenId).changes).toBe(1);
+  expect(sqlite.prepare("SELECT count(*) AS count FROM e2e_auth_email_sink").get()).toEqual({ count: 0 });
+  expect((await request("/protected/owner/bootstrap/complete", {
+    token, password: "isolated-owner-password", passwordConfirmation: "isolated-owner-password",
+  })).status).toBe(200);
+  expect((await request("/protected/password/session", { email, password: "isolated-owner-password" })).status).toBe(201);
 });
 
 it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and staging-only", async () => {

@@ -10,6 +10,7 @@ export const RuntimeConfigurationSchema = z.object({
   TEST_RESOURCE_SCOPE: z.enum(["disposable"]).optional(),
   TEST_OPERATION_ENABLED: booleanFlag,
   TEST_PUBLIC_CONTENT_ENABLED: booleanFlag,
+  TEST_AUTH_EMAIL_SINK_ENABLED: booleanFlag,
   DEV_AUTH_ENABLED: booleanFlag,
   PROTECTED_AUTH_ENABLED: booleanFlag,
   PROTECTED_CMS_ENABLED: booleanFlag,
@@ -70,6 +71,7 @@ export interface RuntimeEnvironment {
   TEST_RESOURCE_SCOPE?: string;
   TEST_OPERATION_ENABLED?: string;
   TEST_PUBLIC_CONTENT_ENABLED?: string;
+  TEST_AUTH_EMAIL_SINK_ENABLED?: string;
   DEV_AUTH_ENABLED?: string;
   PROTECTED_AUTH_ENABLED?: string;
   PROTECTED_CMS_ENABLED?: string;
@@ -210,6 +212,58 @@ export function protectedAuthRuntimeEnabled(env: RuntimeEnvironment): boolean {
   return productionOwnerAccessAuthorized(env);
 }
 
+/** The non-network owner-verification sink exists only for a fresh, isolated bootstrap acceptance run. */
+export function isolatedOwnerBootstrapEmailSinkAuthorized(env: RuntimeEnvironment): boolean {
+  const { config, issues } = parseConfiguration(env);
+  if (issues.length !== 0 || !config || !env.DB) return false;
+  const policy = evaluateRuntimePolicy(env, { executionMode: "isolated_test" });
+  const protectedOperationFlags = [
+    config.PROTECTED_PRIVACY_ENABLED,
+    config.PROTECTED_EMPLOYEE_ROSTER_ENABLED,
+    config.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED,
+    config.PROTECTED_STAFF_ORDERING_ENABLED,
+    config.PROTECTED_SERVICE_DAYS_ENABLED,
+    config.PROTECTED_ACTUAL_RESERVATIONS_ENABLED,
+    config.PROTECTED_ACTUAL_ARRIVALS_ENABLED,
+    config.PROTECTED_ZONE_LAYOUT_ENABLED,
+    config.PROTECTED_ACTUAL_REPORTING_ENABLED,
+    config.PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED,
+    config.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED,
+    config.PROTECTED_ACTUAL_KITCHEN_ENABLED,
+  ];
+  const productionFlags = [
+    config.PRODUCTION_AUTH_ENABLED,
+    config.PRODUCTION_OWNER_ACCESS_APPROVED,
+    config.PRODUCTION_OPERATION_ENABLED,
+    config.PRODUCTION_PUBLIC_CONTENT_ENABLED,
+    config.PRODUCTION_PUBLIC_CONTENT_APPROVED,
+    config.PRODUCTION_SECURITY_REVIEW_APPROVED,
+    config.PRODUCTION_RELEASE_APPROVED,
+    config.PRIVACY_POLICY_APPROVED,
+  ];
+  const providerFlags = [
+    config.AUTH_EMAIL_LIVE_ENABLED,
+    config.RESEND_DELIVERY_ENABLED,
+    config.RESEND_LIVE_DELIVERY_APPROVED,
+    config.LINE_DELIVERY_ENABLED,
+    config.LINE_LIVE_DELIVERY_APPROVED,
+    config.SYSTEM_NOTIFICATION_DELIVERY_ENABLED,
+    config.RESERVATION_EMAIL_DELIVERY_ENABLED,
+    config.RESERVATIONS_ENABLED,
+    config.MEDIA_PUBLISHING_ENABLED,
+    config.PUBLIC_CONTENT_ENABLED,
+  ];
+  return policy.issues.length === 0
+    && config.APP_ENV === "test" && config.APP_LIFECYCLE === "unconfigured"
+    && config.DATA_PROVENANCE === "actual" && config.RESOURCE_SCOPE === "disposable"
+    && config.TEST_RESOURCE_SCOPE === "disposable" && config.TEST_AUTH_EMAIL_SINK_ENABLED === true
+    && config.TEST_OPERATION_ENABLED !== true && config.TEST_PUBLIC_CONTENT_ENABLED !== true
+    && config.DEV_AUTH_ENABLED === false && config.PROTECTED_AUTH_ENABLED === true
+    && config.PROTECTED_CMS_ENABLED === true && Boolean(config.PROTECTED_OWNER_EMAIL)
+    && !protectedOperationFlags.some(Boolean) && !productionFlags.some(Boolean) && !providerFlags.some(Boolean)
+    && !config.RESEND_API_KEY?.trim() && !config.LINE_CHANNEL_ACCESS_TOKEN?.trim();
+}
+
 export function productionOperationAuthorized(env: RuntimeEnvironment): boolean {
   const { config, issues } = parseConfiguration(env);
   return issues.length === 0 && config?.APP_ENV === "production"
@@ -348,7 +402,8 @@ export function evaluateRuntimePolicy(
   if (config && environment !== "production" && config.PRIVACY_POLICY_APPROVED) {
     issues.push("configuration.production_privacy_approval_outside_production");
   }
-  if (config && environment !== "test" && (config.TEST_OPERATION_ENABLED || config.TEST_PUBLIC_CONTENT_ENABLED)) {
+  if (config && environment !== "test" && (config.TEST_OPERATION_ENABLED || config.TEST_PUBLIC_CONTENT_ENABLED
+    || config.TEST_AUTH_EMAIL_SINK_ENABLED)) {
     issues.push("configuration.test_flags_outside_test");
   }
   if (config?.DEV_AUTH_ENABLED && config.PROTECTED_AUTH_ENABLED) issues.push("authentication.modes_conflict");

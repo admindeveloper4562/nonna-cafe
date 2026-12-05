@@ -8,6 +8,7 @@ import {
   productionOwnerBootstrapEmailAuthorized,
   isolatedTestOperationAuthorized,
   isolatedSyntheticOperationAuthorized,
+  isolatedOwnerBootstrapEmailSinkAuthorized,
   protectedAuthRuntimeEnabled,
   protectedEmployeePhotoWriteAuthorized,
   publicContentServingAuthorized,
@@ -93,6 +94,25 @@ describe("runtime environment policy", () => {
     expect(isolatedTestOperationAuthorized({ ...testRuntime, RESOURCE_SCOPE: "production" })).toBe(false);
     expect(isolatedTestOperationAuthorized({ ...testRuntime, DEV_AUTH_ENABLED: "true" })).toBe(false);
     expect(evaluateRuntimePolicy(testRuntime, { executionMode: "isolated_test" }).productionOperationAuthorized).toBe(false);
+  });
+
+  it("keeps the owner verification sink inside a fresh isolated bootstrap-only runtime", () => {
+    const isolatedBootstrap = {
+      APP_ENV: "test", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "disposable",
+      TEST_RESOURCE_SCOPE: "disposable", TEST_AUTH_EMAIL_SINK_ENABLED: "true", TEST_OPERATION_ENABLED: "false",
+      TEST_PUBLIC_CONTENT_ENABLED: "false", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+      PROTECTED_CMS_ENABLED: "true", PROTECTED_OWNER_EMAIL: "owner@example.test", DB: {},
+    };
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized(isolatedBootstrap)).toBe(true);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, APP_LIFECYCLE: "operational" })).toBe(false);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, RESOURCE_SCOPE: "production" })).toBe(false);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, DEV_AUTH_ENABLED: "true" })).toBe(false);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, TEST_OPERATION_ENABLED: "true" })).toBe(false);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, AUTH_EMAIL_LIVE_ENABLED: "true" })).toBe(false);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, RESEND_API_KEY: "must-not-be-present" })).toBe(false);
+    expect(isolatedOwnerBootstrapEmailSinkAuthorized({ ...isolatedBootstrap, DB: undefined })).toBe(false);
+    expect(evaluateRuntimePolicy({ ...isolatedBootstrap, APP_ENV: "production" }).issues)
+      .toContain("configuration.test_flags_outside_test");
   });
 
   it("permits synthetic scheduled work only in disposable test scope with both auth modes closed", () => {

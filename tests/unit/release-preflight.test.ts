@@ -12,7 +12,7 @@ const disabled = Object.fromEntries([
   "PROTECTED_ACTUAL_REPORTING_ENABLED", "PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED",
   "PRODUCTION_AUTH_ENABLED", "PRODUCTION_OWNER_ACCESS_APPROVED", "PRODUCTION_OPERATION_ENABLED",
   "PRODUCTION_PUBLIC_CONTENT_ENABLED", "PRODUCTION_PUBLIC_CONTENT_APPROVED", "PRODUCTION_SECURITY_REVIEW_APPROVED", "PRODUCTION_RELEASE_APPROVED",
-  "TEST_OPERATION_ENABLED", "TEST_PUBLIC_CONTENT_ENABLED",
+  "TEST_OPERATION_ENABLED", "TEST_PUBLIC_CONTENT_ENABLED", "TEST_AUTH_EMAIL_SINK_ENABLED",
   "PUBLIC_CONTENT_ENABLED", "MEDIA_PUBLISHING_ENABLED", "RESERVATIONS_ENABLED", "RESEND_DELIVERY_ENABLED",
   "RESEND_LIVE_DELIVERY_APPROVED", "AUTH_EMAIL_LIVE_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED",
   "SYSTEM_NOTIFICATION_DELIVERY_ENABLED", "LINE_DELIVERY_ENABLED", "LINE_LIVE_DELIVERY_APPROVED", "PRIVACY_POLICY_APPROVED",
@@ -102,6 +102,7 @@ describe("release preflight", () => {
     const config = configuration();
     config.env.production.r2_buckets[0].bucket_name = "nonna-media-staging";
     (config.env.production.vars as Record<string, string>).PROTECTED_AUTH_ENABLED = "true";
+    (config.env.production.vars as Record<string, string>).TEST_AUTH_EMAIL_SINK_ENABLED = "true";
     const result = candidate({
       config,
       migrationNames: ["0001_schema.sql", "0003_gap.sql"],
@@ -111,6 +112,7 @@ describe("release preflight", () => {
     expect(result.status).toBe("blocked");
     expect(result.issues).toContain("production.binding_not_isolated:MEDIA");
     expect(result.issues).toContain("production.activation_default_unsafe:PROTECTED_AUTH_ENABLED");
+    expect(result.issues).toContain("production.activation_default_unsafe:TEST_AUTH_EMAIL_SINK_ENABLED");
     expect(result.issues).toContain("migrations.sequence_not_contiguous");
     expect(result.issues).toContain("artifact.frontend_missing_or_unhashed");
     expect(result.issues).toContain("artifact.worker_missing_or_unhashed");
