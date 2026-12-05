@@ -156,6 +156,11 @@ export function requestProtectedManagerEmailVerification(employeeId: string) {
     { method: "POST", body: { employeeId } });
 }
 
+export function requestProtectedManagerEmailChange(id: string, email: string, csrfToken: string) {
+  return request(`/api/v1/auth/protected/employees/${encodeURIComponent(id)}/email-change/request`, authAcceptedSchema,
+    { method: "POST", body: { email }, csrfToken });
+}
+
 export function requestProtectedManagerPinRecovery(employeeId: string) {
   return request("/api/v1/auth/protected/manager/pin-recovery/request", authAcceptedSchema,
     { method: "POST", body: { employeeId } });

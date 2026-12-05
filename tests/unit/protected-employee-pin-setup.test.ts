@@ -77,6 +77,7 @@ async function makeFixture(classification: "R" | "M" = "R") {
       provider_request_id TEXT);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0093_protected_employee_pin_setup.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0094_protected_manager_email_change.sql"), "utf8"));
   const now = new Date().toISOString();
   const ownerEmail = "owner@nonna.test";
   const tokenHash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -252,6 +253,45 @@ it("does not activate a manager PIN identity until recovery email verification",
   })).status).toBe(410);
   expect((await request("auth/protected/employee/session", { employeeId: "M001", pin: "135790" })).status).toBe(401);
   expect((await request("auth/protected/employee/session", { employeeId: "M001", pin: "864209" })).status).toBe(201);
+});
+
+it("changes an actual manager email only after a one-use verification code to the replacement address", async () => {
+  const { sqlite, request, sentEmails } = await makeFixture("M");
+  const issued = await request("admin/employees/staff-record/protected-pin-setup", { expectedRevision: 1 }, true);
+  const { setupCode } = await issued.json() as { setupCode: string };
+  await request("auth/protected/employee/setup", {
+    employeeId: "M001", setupCode, pin: "135790", pinConfirmation: "135790",
+  });
+  await request("auth/protected/manager/email-verification/request", { employeeId: "M001" });
+  const initialEmailToken = sentEmails[0]?.text.match(/: ([a-f0-9]{64})$/)?.[1];
+  expect((await request("auth/protected/email/verification/complete", { token: initialEmailToken })).status).toBe(200);
+  const manager = sqlite.prepare("SELECT user_id AS userId FROM employee_records WHERE id='staff-record'").get() as { userId: string };
+  sqlite.prepare("UPDATE auth_email_rate_limits SET last_requested_at=? WHERE user_id=?")
+    .run(new Date(Date.now() - 61_000).toISOString(), manager.userId);
+
+  expect((await request("auth/protected/employees/staff-record/email-change/request", {
+    email: "new-manager@nonna.test",
+  })).status).toBe(401);
+  const requested = await request("auth/protected/employees/staff-record/email-change/request", {
+    email: "new-manager@nonna.test",
+  }, true);
+  expect(requested.status).toBe(202);
+  expect(sentEmails[1]?.to).toEqual(["new-manager@nonna.test"]);
+  expect(sqlite.prepare("SELECT email FROM users WHERE id=?").get(manager.userId)).toMatchObject({ email: "m001@nonna.test" });
+  const changeToken = sentEmails[1]?.text.match(/: ([a-f0-9]{64})$/)?.[1];
+  expect(changeToken).toMatch(/^[a-f0-9]{64}$/);
+
+  const completed = await request("auth/protected/email/verification/complete", { token: changeToken });
+  expect(completed.status).toBe(200);
+  expect((await request("auth/protected/email/verification/complete", { token: changeToken })).status).toBe(410);
+  expect(sqlite.prepare("SELECT email FROM users WHERE id=?").get(manager.userId)).toMatchObject({ email: "new-manager@nonna.test" });
+  expect(sqlite.prepare("SELECT email FROM employee_records WHERE id='staff-record'").get())
+    .toMatchObject({ email: "new-manager@nonna.test" });
+  expect(sqlite.prepare(`SELECT id FROM sessions WHERE user_id=? AND revoked_at IS NULL`).get(manager.userId)).toBeUndefined();
+  expect(sqlite.prepare(`SELECT completed_at AS completedAt, pending_email AS pendingEmail
+    FROM employee_email_change_requests WHERE user_id=?`).get(manager.userId))
+    .toMatchObject({ completedAt: expect.any(String), pendingEmail: null });
+  expect(sqlite.prepare("SELECT action FROM audit_events WHERE action='employee.email.changed'").get()).toBeTruthy();
 });
 
 it("throttles setup-code guesses and invalidates a code after employee revision changes", async () => {

@@ -96,6 +96,11 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false, 
   }
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0080_protected_auth_email_verification.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0081_protected_owner_bootstrap.sql"), "utf8"));
+  sqlite.exec(`CREATE TABLE employee_email_change_requests (
+    id TEXT PRIMARY KEY, employee_record_id TEXT NOT NULL, user_id TEXT NOT NULL, pending_email TEXT,
+    pending_email_hash TEXT NOT NULL, employee_revision INTEGER NOT NULL, user_revision INTEGER NOT NULL,
+    requested_by TEXT NOT NULL, requested_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+    completed_at TEXT, revoked_at TEXT, is_synthetic INTEGER NOT NULL DEFAULT 0)`);
   sqlite.exec(`CREATE TABLE e2e_auth_email_sink (token_id TEXT PRIMARY KEY, message_json TEXT NOT NULL CHECK (json_valid(message_json)), created_at TEXT NOT NULL)`);
   sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
     pin_iterations,created_at,updated_at) VALUES('employee-manager',?,'${now}','${"a".repeat(32)}','${"b".repeat(64)}',200000,?,?)`)

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { EmployeeIdSchema, EmployeePinSchema } from "../../packages/contracts/src";
 import {
-  apiFailure, digest, getActor, isLocalDevelopment, protectedExecutionEnabled, randomToken,
+  apiFailure, digest, getActor, getProtectedActor, isLocalDevelopment, protectedExecutionEnabled, randomToken,
   sameOrigin, sessionCookie, sessionProfile, validCsrf, type Actor, type RequestContext, type RequestEnvironment,
 } from "./auth";
 import {
@@ -28,6 +28,7 @@ const passwordSchema = z.string().min(12).max(128);
 const passwordSetupSchema = z.object({ password: passwordSchema, passwordConfirmation: passwordSchema }).strict();
 const emailRequestSchema = z.object({ email: emailSchema }).strict();
 const managerEmailVerificationRequestSchema = z.object({ employeeId: EmployeeIdSchema }).strict();
+const managerEmailChangeRequestSchema = z.object({ email: emailSchema }).strict();
 const ownerBootstrapRequestSchema = z.object({}).strict();
 const ownerBootstrapCompletionSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/), password: passwordSchema, passwordConfirmation: passwordSchema,
@@ -64,6 +65,7 @@ type AuthTokenRow = {
   isSynthetic: number; userIsSynthetic: number;
   verifiedEmailHash: string | null; verifiedAt: string | null; credentialRevision: number | null; employeeStatus: string | null;
   employeeClassification: string | null; currentEmployeeRevision: number | null;
+  emailChangeRequestId: string | null; pendingEmailHash: string | null; emailChangeExpiresAt: string | null;
 };
 
 const localMailbox: Array<AuthEmailMessage & { createdAt: number }> = [];
@@ -239,6 +241,91 @@ credentialAuthApi.post("/protected/manager/email-verification/request", async (c
   return accepted(context);
 });
 
+credentialAuthApi.post("/protected/employees/:id/email-change/request", async (context) => {
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true",
+    "employees:write", true, "configuration");
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can request a manager email change.", 403);
+  const input = await readInput(context, managerEmailChangeRequestSchema);
+  if (input instanceof Response) return input;
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
+
+  const current = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic, employee.id AS employeeId, employee.employee_id AS employeeCode,
+      employee.revision AS employeeRevision, credential.verified_email_hash AS verifiedEmailHash,
+      credential.email_verified_at AS emailVerifiedAt
+    FROM employee_records employee JOIN users user ON user.id = employee.user_id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id
+    JOIN protected_auth_identities identity ON identity.user_id = user.id
+      AND identity.auth_method = 'employee_pin' AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL
+    WHERE employee.id = ? AND employee.classification = 'M' AND employee.is_synthetic = 0
+      AND employee.employment_status NOT IN ('resigned', 'suspended')
+      AND user.role = 'manager' AND user.status = 'active' AND user.auth_provider = 'development' AND user.is_synthetic = 0
+      AND employee.email = user.email AND credential.email_verified_at IS NOT NULL LIMIT 1`)
+    .bind(context.req.param("id")).first<AuthUser & { employeeId: string; employeeCode: string; employeeRevision: number }>();
+  if (!current || !current.emailVerifiedAt || !current.verifiedEmailHash
+    || !constantTimeEqual(current.verifiedEmailHash, await digest(current.email.trim().toLowerCase()))) {
+    return apiFailure(context, "NOT_FOUND", "The verified manager account was not found.", 404);
+  }
+  if (input.email === current.email.trim().toLowerCase()) {
+    return apiFailure(context, "INVALID_REQUEST", "Choose a different manager email address.", 422);
+  }
+  const collision = await context.env.DB.prepare(`SELECT 1 AS present FROM users WHERE lower(email) = ? AND id <> ?
+      UNION ALL SELECT 1 FROM employee_records WHERE lower(email) = ? AND id <> ?
+      UNION ALL SELECT 1 FROM employee_email_change_requests WHERE lower(pending_email) = ?
+        AND completed_at IS NULL AND revoked_at IS NULL AND employee_record_id <> ? LIMIT 1`)
+    .bind(input.email, current.id, input.email, current.employeeId, input.email, current.employeeId)
+    .first<{ present: number }>();
+  if (collision) return apiFailure(context, "CONFLICT", "That email address is already assigned to another account.", 409);
+
+  const now = new Date();
+  const requestedAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + tokenLifetimeMs).toISOString();
+  const pendingEmailHash = await digest(input.email);
+  const changeId = crypto.randomUUID();
+  try {
+    const writes = await context.env.DB.batch([
+      context.env.DB.prepare(`UPDATE employee_email_change_requests SET pending_email = NULL, revoked_at = ?
+        WHERE employee_record_id = ? AND completed_at IS NULL AND revoked_at IS NULL`)
+        .bind(requestedAt, current.employeeId),
+      context.env.DB.prepare(`INSERT INTO employee_email_change_requests
+        (id, employee_record_id, user_id, pending_email, pending_email_hash, employee_revision, user_revision,
+         requested_by, requested_at, expires_at, is_synthetic)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0 WHERE EXISTS (
+          SELECT 1 FROM employee_records employee JOIN users user ON user.id = employee.user_id
+          WHERE employee.id = ? AND employee.revision = ? AND employee.user_id = ? AND employee.email = ?
+            AND employee.classification = 'M' AND employee.is_synthetic = 0
+            AND user.revision = ? AND user.email = ? AND user.is_synthetic = 0 AND user.role = 'manager'
+            AND user.status = 'active' AND user.auth_provider = 'development')
+          AND NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = ? AND id <> ?)
+          AND NOT EXISTS (SELECT 1 FROM employee_records WHERE lower(email) = ? AND id <> ?)`)
+        .bind(changeId, current.employeeId, current.id, input.email, pendingEmailHash, current.employeeRevision,
+          current.revision, actor.user.id, requestedAt, expiresAt, current.employeeId, current.employeeRevision,
+          current.id, current.email, current.revision, current.email, input.email, current.id, input.email, current.employeeId),
+      auditStatement(context, actor.user.id, "employee.email.change.requested", current.employeeId,
+        { employeeId: current.employeeCode, pendingEmailHash }, requestedAt,
+        "SELECT 1 FROM employee_email_change_requests WHERE id = ? AND user_id = ? AND pending_email_hash = ?",
+        [changeId, current.id, pendingEmailHash], "employee_record"),
+    ]);
+    if (writes[1]?.meta.changes !== 1 || writes[2]?.meta.changes !== 1) {
+      return apiFailure(context, "CONFLICT", "The manager account changed. Reload the employee record and try again.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "The manager email change could not be reserved safely.", 409);
+  }
+
+  const delivered = await issueToken(context, current, "manager_email_verification",
+    { id: current.employeeId, revision: current.employeeRevision }, "authenticated", input.email);
+  if (!delivered) {
+    const failedAt = new Date().toISOString();
+    await context.env.DB.prepare(`UPDATE employee_email_change_requests SET pending_email = NULL, revoked_at = ?
+      WHERE id = ? AND completed_at IS NULL AND revoked_at IS NULL`).bind(failedAt, changeId).run().catch(() => undefined);
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The approved email delivery path is unavailable. No account email was changed.", 503);
+  }
+  context.header("Cache-Control", "no-store");
+  return accepted(context);
+});
+
 async function completeEmailVerification(context: RequestContext, syntheticOnly: boolean) {
   if (syntheticOnly ? !await localPost(context) : !await protectedPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
@@ -265,6 +352,49 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
       AND EXISTS (SELECT 1 FROM account_auth_credentials WHERE user_id = ? AND verified_email_hash = ? AND email_verified_at = ?)`)
       .bind(now, token.id, now, token.userId, token.emailHash, now),
   ];
+  let emailChangeIndexes: { user: number; employee: number; request: number } | null = null;
+  if (token.purpose === "manager_email_verification" && token.emailChangeRequestId && token.pendingEmailHash) {
+    const start = statements.length;
+    statements.push(context.env.DB.prepare(`UPDATE users SET email = (
+        SELECT pending_email FROM employee_email_change_requests WHERE id = ? AND pending_email_hash = ?
+          AND expires_at > ? AND completed_at IS NULL AND revoked_at IS NULL), revision = revision + 1, updated_at = ?
+      WHERE id = ? AND revision = ? AND email = ? AND EXISTS (
+        SELECT 1 FROM employee_email_change_requests change WHERE change.id = ? AND change.user_id = users.id
+          AND change.pending_email_hash = ? AND change.user_revision = ? AND change.expires_at > ?
+          AND change.completed_at IS NULL AND change.revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM auth_email_tokens emailToken WHERE emailToken.id = ?
+            AND emailToken.consumed_at = ? AND emailToken.email_hash = change.pending_email_hash))`)
+      .bind(token.emailChangeRequestId, token.pendingEmailHash, now, now, token.userId, token.userRevision,
+        token.email, token.emailChangeRequestId, token.pendingEmailHash, token.userRevision, now, token.id, now));
+    statements.push(context.env.DB.prepare(`UPDATE employee_records SET email = (
+        SELECT pending_email FROM employee_email_change_requests WHERE id = ? AND pending_email_hash = ?
+          AND expires_at > ? AND completed_at IS NULL AND revoked_at IS NULL), revision = revision + 1, updated_at = ?
+      WHERE id = ? AND user_id = ? AND revision = ? AND email = ? AND EXISTS (
+        SELECT 1 FROM employee_email_change_requests change WHERE change.id = ? AND change.employee_record_id = employee_records.id
+          AND change.pending_email_hash = ? AND change.employee_revision = ? AND change.expires_at > ?
+          AND change.completed_at IS NULL AND change.revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM auth_email_tokens emailToken WHERE emailToken.id = ?
+            AND emailToken.consumed_at = ? AND emailToken.email_hash = change.pending_email_hash))`)
+      .bind(token.emailChangeRequestId, token.pendingEmailHash, now, now, token.employeeRecordId, token.userId,
+        token.employeeRevision, token.email, token.emailChangeRequestId, token.pendingEmailHash, token.employeeRevision,
+        now, token.id, now));
+    statements.push(context.env.DB.prepare(`UPDATE employee_email_change_requests SET pending_email = NULL, completed_at = ?
+      WHERE id = ? AND user_id = ? AND employee_record_id = ? AND pending_email_hash = ?
+        AND user_revision = ? AND employee_revision = ? AND expires_at > ? AND completed_at IS NULL AND revoked_at IS NULL
+        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND lower(email) = (
+          SELECT lower(email) FROM employee_records WHERE id = employee_email_change_requests.employee_record_id))
+        AND EXISTS (SELECT 1 FROM employee_records WHERE id = employee_email_change_requests.employee_record_id
+          AND lower(email) = (SELECT lower(email) FROM users WHERE id = employee_email_change_requests.user_id))`)
+      .bind(now, token.emailChangeRequestId, token.userId, token.employeeRecordId, token.pendingEmailHash,
+        token.userRevision, token.employeeRevision, now, token.userId));
+    statements.push(context.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`)
+      .bind(now, token.userId));
+    statements.push(auditStatement(context, token.userId, "employee.email.changed", token.employeeRecordId,
+      { emailHash: token.pendingEmailHash }, now,
+      "SELECT 1 FROM employee_email_change_requests WHERE id = ? AND completed_at = ?",
+      [token.emailChangeRequestId, now], "employee_record"));
+    emailChangeIndexes = { user: start, employee: start + 1, request: start + 2 };
+  }
   if (!syntheticOnly && token.purpose === "account_email_verification") statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
       (user_id, auth_method, is_synthetic, created_at, activated_at)
     SELECT ?, 'email_password', 0, ?, ? WHERE EXISTS (
@@ -285,12 +415,17 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
         AND employee.id = ? AND employee.revision = ? AND employee.classification = 'M'
         AND employee.is_synthetic = 0 AND employee.employment_status NOT IN ('resigned', 'suspended')
         AND pin.activated_at IS NOT NULL AND pin.pin_hash IS NOT NULL)`)
-    .bind(token.userId, now, now, token.userId, now, token.emailHash, token.employeeRecordId, token.employeeRevision));
+    .bind(token.userId, now, now, token.userId, now, token.emailHash, token.employeeRecordId,
+      token.employeeRevision + (emailChangeIndexes ? 1 : 0)));
   statements.push(auditStatement(context, token.userId, "auth.email.verified", token.userId, { role: token.role }, now,
     "SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?", [token.id, now]));
   const result = await context.env.DB.batch(statements).catch(() => null);
   if (!result) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
   if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) return expired(context);
+  if (emailChangeIndexes && (result[emailChangeIndexes.user]?.meta.changes !== 1
+    || result[emailChangeIndexes.employee]?.meta.changes !== 1 || result[emailChangeIndexes.request]?.meta.changes !== 1)) {
+    return expired(context);
+  }
   if (!syntheticOnly) {
     const authMethod = token.purpose === "manager_email_verification" ? "employee_pin" : "email_password";
     const identity = await context.env.DB.prepare(`SELECT 1 AS present FROM protected_auth_identities
@@ -676,14 +811,15 @@ async function completeManagerPinRecovery(context: RequestContext, syntheticOnly
 });
 
 async function issueToken(context: RequestContext, user: AuthUser, purpose: AuthPurpose, employee?: AuthEmployee,
-  emailScope: "authenticated" | "owner_bootstrap" = "authenticated") {
+  emailScope: "authenticated" | "owner_bootstrap" = "authenticated", targetEmail?: string) {
   const db = context.env.DB!;
   const now = new Date();
   const createdAt = now.toISOString();
   const tokenId = crypto.randomUUID();
   const rawToken = randomToken();
   const tokenHash = await digest(rawToken);
-  const emailHash = await digest(user.email.trim().toLowerCase());
+  const deliveryEmail = targetEmail?.trim().toLowerCase() ?? user.email.trim().toLowerCase();
+  const emailHash = await digest(deliveryEmail);
   const isSynthetic = user.isSynthetic ?? 1;
   const expiresAt = new Date(now.getTime() + tokenLifetimeMs).toISOString();
   const allowed = await db.prepare(`INSERT INTO auth_email_rate_limits
@@ -721,10 +857,10 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
   } catch { return false; }
   const subject = purpose === "manager_pin_recovery" ? "Reset your NONNA staff PIN"
     : purpose === "account_password_recovery" ? "Recover your NONNA account"
-      : "Verify your NONNA email";
+      : targetEmail ? "Verify your replacement NONNA manager email" : "Verify your NONNA email";
   const message: AuthEmailMessage = {
     idempotencyKey: `auth-${purpose}:${tokenId}`,
-    to: [user.email],
+    to: [deliveryEmail],
     subject,
     text: `Use this one-time code before ${expiresAt}: ${rawToken}`,
   };
@@ -859,10 +995,15 @@ async function loadToken(context: RequestContext, rawToken: string, purpose: Aut
       credential.verified_email_hash AS verifiedEmailHash, credential.email_verified_at AS verifiedAt,
       credential.revision AS credentialRevision,
       employee.employment_status AS employeeStatus, employee.classification AS employeeClassification,
-      employee.revision AS currentEmployeeRevision
+      employee.revision AS currentEmployeeRevision,
+      emailChange.id AS emailChangeRequestId, emailChange.pending_email_hash AS pendingEmailHash,
+      emailChange.expires_at AS emailChangeExpiresAt
     FROM auth_email_tokens token JOIN users user ON user.id = token.user_id
     LEFT JOIN account_auth_credentials credential ON credential.user_id = user.id
     LEFT JOIN employee_records employee ON employee.id = token.employee_record_id
+    LEFT JOIN employee_email_change_requests emailChange ON emailChange.user_id = user.id
+      AND emailChange.employee_record_id = employee.id AND emailChange.completed_at IS NULL
+      AND emailChange.revoked_at IS NULL AND emailChange.pending_email IS NOT NULL
     WHERE token.token_hash = ? AND token.purpose = ? AND token.is_synthetic = ? LIMIT 1`)
     .bind(tokenHash, purpose, isSynthetic).first<AuthTokenRow>();
 }
@@ -872,8 +1013,13 @@ async function tokenIsCurrent(token: AuthTokenRow, requireVerified = false) {
   if (token.consumedAt || token.revokedAt || !["delivered", "provider_accepted"].includes(token.deliveryStatus) || token.expiresAt <= now
     || token.userStatus !== "active" || token.authProvider !== "development" || token.currentUserRevision !== token.userRevision
     || token.isSynthetic !== token.userIsSynthetic) return false;
-  const currentEmailHash = await digest(token.email.trim().toLowerCase());
-  if (!constantTimeEqual(currentEmailHash, token.emailHash)) return false;
+  if (token.purpose === "manager_email_verification" && token.emailChangeRequestId && token.pendingEmailHash) {
+    if (!token.emailChangeExpiresAt || token.emailChangeExpiresAt <= now
+      || !constantTimeEqual(token.pendingEmailHash, token.emailHash)) return false;
+  } else {
+    const currentEmailHash = await digest(token.email.trim().toLowerCase());
+    if (!constantTimeEqual(currentEmailHash, token.emailHash)) return false;
+  }
   if (token.employeeRecordId && (token.employeeClassification !== "M" || !token.currentEmployeeRevision
     || token.currentEmployeeRevision !== token.employeeRevision || token.employeeStatus === "resigned" || token.employeeStatus === "suspended")) return false;
   if (requireVerified && (!token.verifiedEmailHash || !token.verifiedAt || !constantTimeEqual(token.verifiedEmailHash, token.emailHash))) return false;

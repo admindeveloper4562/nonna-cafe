@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AdminEmployee, AdminSession, EmployeeClassification } from "../../../packages/contracts/src";
 import { createAdminEmployee, disposeAdminEmployeePhoto, getAdminEmployeeHistory, getAdminEmployees, updateAdminEmployee, uploadAdminEmployeePhoto } from "../../../src/client/employees-api";
-import { releaseExpiredEmployeeId, startEmployeePinSetup, startProtectedEmployeePinSetup } from "../../../src/client/admin-api";
+import { releaseExpiredEmployeeId, requestProtectedManagerEmailChange, startEmployeePinSetup, startProtectedEmployeePinSetup } from "../../../src/client/admin-api";
 
 type EmployeeDraft = Omit<AdminEmployee, "id" | "employeeId" | "userId" | "supervisorUserId" | "accessStatus" | "pinSetupStatus" | "pinSetupExpiresAt" | "profilePhotoUploadedAt" | "revision">;
 type EmployeeHistory = Awaited<ReturnType<typeof getAdminEmployeeHistory>>;
@@ -142,6 +142,17 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
     finally { setBusy(false); }
   }
 
+  async function requestManagerEmailChange(employee: AdminEmployee) {
+    const email = edits[employee.id]?.email.trim().toLowerCase();
+    if (!email || email === employee.email.trim().toLowerCase()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await requestProtectedManagerEmailChange(employee.id, email, session.csrfToken);
+      setNotice("ส่งรหัสยืนยันไปยังอีเมลใหม่แล้ว ระบบจะเปลี่ยนอีเมลบัญชีเมื่อยืนยันรหัสสำเร็จเท่านั้น");
+    } catch { setError("ขอเปลี่ยนอีเมลไม่ได้ ตรวจสอบอีเมลเดิม สถานะบัญชี และการตั้งค่าการส่งอีเมลที่ได้รับอนุมัติ"); }
+    finally { setBusy(false); }
+  }
+
   return <section className="admin-view admin-employee-management">
     <header className="admin-page-heading"><p className="admin-kicker">บุคลากร · {synthetic === null ? "กำลังตรวจสอบพื้นที่" : synthetic ? "local synthetic roster" : "protected actual roster"}</p><h1>พนักงาน</h1><p>{synthetic === false
       ? "จัดการทะเบียนพนักงานจริงผ่านบัญชีที่ได้รับการป้องกัน การตั้ง PIN ต้องใช้รหัสครั้งเดียวและตรวจสอบสิทธิ์ซ้ำที่เซิร์ฟเวอร์"
@@ -204,6 +215,13 @@ export function EmployeeManagement({ session }: { session: AdminSession }) {
               </div>
               <label className="admin-employee-notes">บันทึกภายใน<textarea rows={3} maxLength={1000} value={edit.internalNotes ?? ""} onChange={(event) => setEdits((all) => ({ ...all, [employee.id]: { ...edit, internalNotes: event.target.value || null } }))} /></label>
               <div className="admin-form-actions"><button className="admin-secondary-button" disabled={busy} type="submit">บันทึกการเปลี่ยนแปลง</button>{synthetic !== null && <button className="admin-secondary-button" type="button" onClick={() => void showHistory(employee)}>ประวัติพนักงานและรูปภาพ</button>}</div>
+              {synthetic === false && owner && employee.classification === "M" && employee.userId
+                && !["resigned", "suspended"].includes(employee.employmentStatus)
+                && edit.email.trim().toLowerCase() !== employee.email.trim().toLowerCase() && <div className="admin-form-actions">
+                  <button className="admin-secondary-button" type="button" disabled={busy}
+                    onClick={() => void requestManagerEmailChange(employee)}>ส่งรหัสยืนยันอีเมลใหม่</button>
+                  <small>อีเมลที่ลงทะเบียนจะเปลี่ยนหลังจากยืนยันรหัสแบบใช้ครั้งเดียวเท่านั้น</small>
+                </div>}
               {synthetic !== null && canWriteEmployees && employee.classification !== "O" && (owner || employee.classification !== "M") && employee.employmentStatus !== "resigned" && employee.employmentStatus !== "suspended" && employee.accessStatus !== "disabled" && <div className="admin-form-actions admin-employee-pin-actions">
                 <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void openPinSetup(employee)}>{employee.pinSetupStatus === "active" ? "รีเซ็ต PIN" : employee.pinSetupStatus === "not_started" ? "เปิดการตั้งค่า PIN" : "เปิดการตั้งค่า PIN ใหม่"}</button>
                 {synthetic && owner && employee.pinSetupStatus === "expired" && employee.userId === null && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void releaseExpiredId(employee)}>คืนรหัสที่หมดอายุ</button>}
