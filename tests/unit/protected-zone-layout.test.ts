@@ -6,7 +6,7 @@ const host = "https://staging-nonna.example.test";
 const csrf = "protected-layout-csrf-token-123456";
 const zoneBody = { prefix: "DINING", nameTh: "ห้องอาหาร", nameEn: "Dining", capacity: 40 };
 
-async function setup(options: { enabled?: boolean; appEnv?: "staging" | "production"; role?: "owner" | "manager"; capabilities?: string[] } = {}) {
+async function setup(options: { enabled?: boolean; cmsEnabled?: boolean; appEnv?: "staging" | "production"; role?: "owner" | "manager"; capabilities?: string[] } = {}) {
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
   const email = "owner@example.test";
@@ -58,6 +58,7 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
     APP_ENV: appEnv,
     ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
     DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: options.cmsEnabled === false ? "false" : "true",
     PROTECTED_ZONE_LAYOUT_ENABLED: options.enabled === false ? "false" : "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
   } as unknown as Env;
@@ -72,8 +73,15 @@ function requestHeaders(mutation = false) {
 }
 
 describe("protected actual restaurant layout", () => {
-  it("fails closed unless the protected feature flag is enabled", async () => {
+  it("requires the owner CMS for configuration without enabling floor operations", async () => {
     const fixture = await setup({ enabled: false });
+    const response = await worker.request(`${host}/api/v1/admin/protected/zones`, { headers: requestHeaders() }, fixture.env);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ synthetic: false });
+  });
+
+  it("fails closed when the protected owner CMS is disabled", async () => {
+    const fixture = await setup({ cmsEnabled: false });
     const response = await worker.request(`${host}/api/v1/admin/protected/zones`, { headers: requestHeaders() }, fixture.env);
     expect(response.status).toBe(404);
     expect(fixture.queries).toHaveLength(0);
@@ -115,7 +123,7 @@ describe("protected actual restaurant layout", () => {
     expect(deniedResponse.status).toBe(403);
     expect(denied.batches).toHaveLength(0);
 
-    const fixture = await setup({ role: "manager", capabilities: ["zones:write"] });
+    const fixture = await setup({ enabled: false, role: "manager", capabilities: ["zones:write"] });
     const badCsrf = await worker.request(`${host}/api/v1/admin/protected/zones`, {
       method: "POST", headers: { ...requestHeaders(true), Origin: "https://attacker.example.test" }, body: JSON.stringify(zoneBody),
     }, fixture.env);

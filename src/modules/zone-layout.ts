@@ -973,8 +973,8 @@ async function authorizeProtectedTableCleaning(context: RequestContext, mutation
 }
 
 async function authorizeProtectedLayout(context: RequestContext, capability: "zones:read" | "zones:write", mutation = false) {
-  const featureEnabled = String((context.env as unknown as { PROTECTED_ZONE_LAYOUT_ENABLED?: string }).PROTECTED_ZONE_LAYOUT_ENABLED) === "true";
-  const actor = await getProtectedActor(context, featureEnabled, capability, mutation);
+  const cmsEnabled = String((context.env as unknown as { PROTECTED_CMS_ENABLED?: string }).PROTECTED_CMS_ENABLED) === "true";
+  const actor = await getProtectedActor(context, cmsEnabled, capability, mutation, "configuration");
   if (actor instanceof Response) return actor;
   return { db: context.env.DB!, actor };
 }
