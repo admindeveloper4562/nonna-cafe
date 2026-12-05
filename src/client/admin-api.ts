@@ -53,6 +53,7 @@ export function createDevelopmentSession(userId: string): Promise<AdminSession> 
 }
 
 export function isLocalDevelopmentBrowser() {
+  if (import.meta.env.VITE_NONNA_E2E_PROTECTED_AUTH_UI === "true") return false;
   const hostname = window.location.hostname.toLowerCase();
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
 }

@@ -6,6 +6,9 @@ import { defineConfig } from "vite";
 const isolatedOwnerSetup = process.env.NONNA_E2E === "true" && process.env.NONNA_E2E_OWNER_SETUP === "true";
 
 export default defineConfig({
+  define: {
+    "import.meta.env.VITE_NONNA_E2E_PROTECTED_AUTH_UI": JSON.stringify(isolatedOwnerSetup ? "true" : "false"),
+  },
   plugins: [react(), tailwindcss(), cloudflare({
     viteEnvironment: { name: "worker" },
     persistState: process.env.NONNA_E2E === "true" ? { path: ".local/e2e-state" } : true,
@@ -57,5 +60,4 @@ export default defineConfig({
       },
     }) } : {}),
   })],
-  ...(isolatedOwnerSetup ? { server: { allowedHosts: ["127.0.0.2"] } } : {}),
 });

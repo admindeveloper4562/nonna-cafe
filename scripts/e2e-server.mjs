@@ -25,7 +25,7 @@ if (ownerSetup) {
   run(["r2", "object", "put", "nonna-media-local/__synthetic__/recovery-probe.txt", "--local", "--persist-to", persistPath, "--file", r2RecoveryFixture]);
 }
 
-const server = spawn(process.execPath, [vite, "--host", ownerSetup ? "0.0.0.0" : "127.0.0.1", "--port", "5174", "--strictPort", "--bypass-lock"], {
+const server = spawn(process.execPath, [vite, "--host", "127.0.0.1", "--port", "5174", "--strictPort", "--bypass-lock"], {
   env: { ...process.env, NONNA_E2E: "true", NONNA_REQUIRE_LOCAL_MEDIA: "false" },
   stdio: "inherit",
 });
