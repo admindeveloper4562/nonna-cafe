@@ -17,11 +17,11 @@ function database(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   databases.push(db);
   db.exec(`
-    CREATE TABLE orders (id TEXT PRIMARY KEY, status TEXT NOT NULL, revision INTEGER NOT NULL);
-    CREATE TABLE order_items (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, status TEXT NOT NULL);
-    INSERT INTO orders VALUES ('order-1', 'preparing', 1);
-    INSERT INTO order_items VALUES ('item-ready', 'order-1', 'ready');
-    INSERT INTO order_items VALUES ('item-preparing', 'order-1', 'preparing');
+    CREATE TABLE orders (id TEXT PRIMARY KEY, status TEXT NOT NULL, revision INTEGER NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE order_items (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, status TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1);
+    INSERT INTO orders (id, status, revision) VALUES ('order-1', 'preparing', 1);
+    INSERT INTO order_items (id, order_id, status) VALUES ('item-ready', 'order-1', 'ready');
+    INSERT INTO order_items (id, order_id, status) VALUES ('item-preparing', 'order-1', 'preparing');
   `);
   return db;
 }
@@ -49,4 +49,23 @@ it("persists partial readiness while another food item is still preparing", asyn
     status: "ready",
     revision: 3,
   });
+});
+
+it("aggregates order state within the requested synthetic or actual provenance", async () => {
+  const sqlite = database();
+  sqlite.exec(`
+    INSERT INTO orders VALUES ('actual-order', 'submitted', 1, 0), ('synthetic-order', 'submitted', 1, 1);
+    INSERT INTO order_items VALUES
+      ('actual-item-preparing', 'actual-order', 'preparing', 0),
+      ('synthetic-item-ready', 'actual-order', 'ready', 1),
+      ('synthetic-item-ready-only', 'synthetic-order', 'ready', 1),
+      ('actual-item-preparing-only', 'synthetic-order', 'preparing', 0);
+  `);
+  const db = { prepare: (sql: string) => new SqliteStatement(sqlite, sql) } as unknown as D1Database;
+
+  await aggregateOrderStatus(db, "actual-order", false).run();
+  await aggregateOrderStatus(db, "synthetic-order", true).run();
+
+  expect(sqlite.prepare("SELECT id, status FROM orders WHERE id IN ('actual-order', 'synthetic-order') ORDER BY id").all())
+    .toEqual([{ id: "actual-order", status: "preparing" }, { id: "synthetic-order", status: "ready" }]);
 });
