@@ -5,21 +5,22 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const migrationDirectory = resolve(process.cwd(), "migrations");
+const migrationToTest = "0091_reservation_allocation_provenance.sql";
 const databases: DatabaseSync[] = [];
 
-function createDatabaseBeforeLatestMigration() {
+function createDatabaseBeforeMigration() {
   const database = new DatabaseSync(":memory:");
   databases.push(database);
   database.exec("PRAGMA foreign_keys = ON");
   const migrations = readdirSync(migrationDirectory)
     .filter((file) => /^\d{4}_.+\.sql$/.test(file))
     .sort();
-  const latest = migrations.at(-1);
-  expect(latest).toBe("0091_reservation_allocation_provenance.sql");
-  for (const migration of migrations.slice(0, -1)) {
+  const targetIndex = migrations.indexOf(migrationToTest);
+  expect(targetIndex).toBeGreaterThan(0);
+  for (const migration of migrations.slice(0, targetIndex)) {
     database.exec(readFileSync(join(migrationDirectory, migration), "utf8"));
   }
-  return { database, latestMigration: latest! };
+  return { database };
 }
 
 function insertConfirmedRequest(database: DatabaseSync, id: string, zoneId: string, now: string) {
@@ -49,7 +50,7 @@ afterEach(() => {
 
 describe("reservation allocation migration upgrade", () => {
   it("preserves existing allocations and enforces provenance on upgraded writes", () => {
-    const { database, latestMigration } = createDatabaseBeforeLatestMigration();
+    const { database } = createDatabaseBeforeMigration();
     const now = "2099-04-01T00:00:00.000Z";
     database.prepare(`INSERT INTO users
       (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
@@ -81,7 +82,7 @@ describe("reservation allocation migration upgrade", () => {
         allocated_by AS allocatedBy, allocated_at AS allocatedAt
       FROM reservation_allocations WHERE id = 'upgrade-existing-allocation'`).get();
 
-    database.exec(readFileSync(join(migrationDirectory, latestMigration), "utf8"));
+    database.exec(readFileSync(join(migrationDirectory, migrationToTest), "utf8"));
 
     expect(database.prepare(`SELECT id, reservation_id AS reservationId, zone_id AS zoneId,
         guest_count AS guestCount, starts_at_utc AS startsAt, ends_at_utc AS endsAt,
