@@ -1,10 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { EmployeePinSchema } from "../../packages/contracts/src";
+import { EmployeeIdSchema, EmployeePinSchema } from "../../packages/contracts/src";
 import {
-  apiFailure, digest, getActor, isLocalDevelopment, protectedStagingAuthEnabled, randomToken,
+  apiFailure, digest, getActor, getProtectedActor, isLocalDevelopment, protectedExecutionEnabled, randomToken,
   sameOrigin, sessionCookie, sessionProfile, validCsrf, type Actor, type RequestContext, type RequestEnvironment,
 } from "./auth";
+import {
+  authEmailLiveDeliveryAuthorized,
+  isolatedOwnerBootstrapEmailSinkAuthorized,
+  productionOwnerAccessAuthorized,
+  productionOwnerBootstrapAuthorized,
+  productionOwnerBootstrapEmailAuthorized,
+} from "../runtime/environment-policy";
 import { constantTimeEqual, deriveSecretHash, fromHex, toHex } from "./employee-auth";
 import { readBoundedJsonBody } from "./request-body";
 import { createResendAdapter, ProviderAdapterError } from "../providers/notification-adapters";
@@ -20,6 +27,8 @@ const emailSchema = z.string().trim().email().max(254).transform((email) => emai
 const passwordSchema = z.string().min(12).max(128);
 const passwordSetupSchema = z.object({ password: passwordSchema, passwordConfirmation: passwordSchema }).strict();
 const emailRequestSchema = z.object({ email: emailSchema }).strict();
+const managerEmailVerificationRequestSchema = z.object({ employeeId: EmployeeIdSchema }).strict();
+const managerEmailChangeRequestSchema = z.object({ email: emailSchema }).strict();
 const ownerBootstrapRequestSchema = z.object({}).strict();
 const ownerBootstrapCompletionSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/), password: passwordSchema, passwordConfirmation: passwordSchema,
@@ -35,6 +44,7 @@ type AuthEmailBindings = Env & {
   AUTH_EMAIL_SINK?: AuthEmailSink;
   AUTH_EMAIL_FETCHER?: typeof fetch;
   AUTH_EMAIL_LIVE_ENABLED?: string;
+  TEST_AUTH_EMAIL_SINK_ENABLED?: string;
   PROTECTED_OWNER_EMAIL?: string;
   RESEND_DELIVERY_ENABLED?: string;
   RESEND_API_KEY?: string;
@@ -55,6 +65,7 @@ type AuthTokenRow = {
   isSynthetic: number; userIsSynthetic: number;
   verifiedEmailHash: string | null; verifiedAt: string | null; credentialRevision: number | null; employeeStatus: string | null;
   employeeClassification: string | null; currentEmployeeRevision: number | null;
+  emailChangeRequestId: string | null; pendingEmailHash: string | null; emailChangeExpiresAt: string | null;
 };
 
 const localMailbox: Array<AuthEmailMessage & { createdAt: number }> = [];
@@ -133,7 +144,7 @@ credentialAuthApi.post("/protected/email/verification/request", async (context) 
 });
 
 credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => {
-  if (!await protectedPost(context)) return notFound(context);
+  if (!await ownerBootstrapRequestPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
   const input = await readInput(context, ownerBootstrapRequestSchema);
   if (input instanceof Response) return input;
@@ -197,13 +208,123 @@ credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => 
     }
   }
 
-  if (user) await issueToken(context, user, "account_email_verification");
+  if (user) await issueToken(context, user, "account_email_verification", undefined, "owner_bootstrap");
   return accepted(context);
 });
 
 credentialAuthApi.post("/dev/email/verification/complete", (context) => completeEmailVerification(context, true));
 credentialAuthApi.post("/protected/email/verification/complete", (context) => completeEmailVerification(context, false));
 credentialAuthApi.post("/protected/owner/bootstrap/complete", completeOwnerBootstrap);
+
+credentialAuthApi.post("/protected/manager/email-verification/request", async (context) => {
+  if (!await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
+  const input = await readInput(context, managerEmailVerificationRequestSchema);
+  if (input instanceof Response) return input;
+  const subject = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic, employee.id AS employeeId, employee.revision AS employeeRevision
+    FROM employee_records employee JOIN users user ON user.id = employee.user_id
+    JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id
+    WHERE employee.employee_id = ? AND employee.classification = 'M' AND employee.is_synthetic = 0
+      AND employee.employment_status NOT IN ('resigned', 'suspended')
+      AND user.role = 'manager' AND user.status = 'active' AND user.auth_provider = 'development'
+      AND user.is_synthetic = 0 AND user.email = employee.email
+      AND pin.activated_at IS NOT NULL AND pin.pin_hash IS NOT NULL
+      AND credential.password_hash IS NULL LIMIT 1`)
+    .bind(input.employeeId).first<AuthUser & { employeeId: string; employeeRevision: number }>();
+  if (subject && !await emailMatches(context, subject.id, subject.email)) {
+    await issueToken(context, subject, "manager_email_verification", {
+      id: subject.employeeId, revision: subject.employeeRevision,
+    });
+  }
+  return accepted(context);
+});
+
+credentialAuthApi.post("/protected/employees/:id/email-change/request", async (context) => {
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true",
+    "employees:write", true, "configuration");
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can request a manager email change.", 403);
+  const input = await readInput(context, managerEmailChangeRequestSchema);
+  if (input instanceof Response) return input;
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
+
+  const current = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic, employee.id AS employeeId, employee.employee_id AS employeeCode,
+      employee.revision AS employeeRevision, credential.verified_email_hash AS verifiedEmailHash,
+      credential.email_verified_at AS emailVerifiedAt
+    FROM employee_records employee JOIN users user ON user.id = employee.user_id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id
+    JOIN protected_auth_identities identity ON identity.user_id = user.id
+      AND identity.auth_method = 'employee_pin' AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL
+    WHERE employee.id = ? AND employee.classification = 'M' AND employee.is_synthetic = 0
+      AND employee.employment_status NOT IN ('resigned', 'suspended')
+      AND user.role = 'manager' AND user.status = 'active' AND user.auth_provider = 'development' AND user.is_synthetic = 0
+      AND employee.email = user.email AND credential.email_verified_at IS NOT NULL LIMIT 1`)
+    .bind(context.req.param("id")).first<AuthUser & { employeeId: string; employeeCode: string; employeeRevision: number }>();
+  if (!current || !current.emailVerifiedAt || !current.verifiedEmailHash
+    || !constantTimeEqual(current.verifiedEmailHash, await digest(current.email.trim().toLowerCase()))) {
+    return apiFailure(context, "NOT_FOUND", "The verified manager account was not found.", 404);
+  }
+  if (input.email === current.email.trim().toLowerCase()) {
+    return apiFailure(context, "INVALID_REQUEST", "Choose a different manager email address.", 422);
+  }
+  const collision = await context.env.DB.prepare(`SELECT 1 AS present FROM users WHERE lower(email) = ? AND id <> ?
+      UNION ALL SELECT 1 FROM employee_records WHERE lower(email) = ? AND id <> ?
+      UNION ALL SELECT 1 FROM employee_email_change_requests WHERE lower(pending_email) = ?
+        AND completed_at IS NULL AND revoked_at IS NULL AND employee_record_id <> ? LIMIT 1`)
+    .bind(input.email, current.id, input.email, current.employeeId, input.email, current.employeeId)
+    .first<{ present: number }>();
+  if (collision) return apiFailure(context, "CONFLICT", "That email address is already assigned to another account.", 409);
+
+  const now = new Date();
+  const requestedAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + tokenLifetimeMs).toISOString();
+  const pendingEmailHash = await digest(input.email);
+  const changeId = crypto.randomUUID();
+  try {
+    const writes = await context.env.DB.batch([
+      context.env.DB.prepare(`UPDATE employee_email_change_requests SET pending_email = NULL, revoked_at = ?
+        WHERE employee_record_id = ? AND completed_at IS NULL AND revoked_at IS NULL`)
+        .bind(requestedAt, current.employeeId),
+      context.env.DB.prepare(`INSERT INTO employee_email_change_requests
+        (id, employee_record_id, user_id, pending_email, pending_email_hash, employee_revision, user_revision,
+         requested_by, requested_at, expires_at, is_synthetic)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0 WHERE EXISTS (
+          SELECT 1 FROM employee_records employee JOIN users user ON user.id = employee.user_id
+          WHERE employee.id = ? AND employee.revision = ? AND employee.user_id = ? AND employee.email = ?
+            AND employee.classification = 'M' AND employee.is_synthetic = 0
+            AND user.revision = ? AND user.email = ? AND user.is_synthetic = 0 AND user.role = 'manager'
+            AND user.status = 'active' AND user.auth_provider = 'development')
+          AND NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = ? AND id <> ?)
+          AND NOT EXISTS (SELECT 1 FROM employee_records WHERE lower(email) = ? AND id <> ?)`)
+        .bind(changeId, current.employeeId, current.id, input.email, pendingEmailHash, current.employeeRevision,
+          current.revision, actor.user.id, requestedAt, expiresAt, current.employeeId, current.employeeRevision,
+          current.id, current.email, current.revision, current.email, input.email, current.id, input.email, current.employeeId),
+      auditStatement(context, actor.user.id, "employee.email.change.requested", current.employeeId,
+        { employeeId: current.employeeCode, pendingEmailHash }, requestedAt,
+        "SELECT 1 FROM employee_email_change_requests WHERE id = ? AND user_id = ? AND pending_email_hash = ?",
+        [changeId, current.id, pendingEmailHash], "employee_record"),
+    ]);
+    if (writes[1]?.meta.changes !== 1 || writes[2]?.meta.changes !== 1) {
+      return apiFailure(context, "CONFLICT", "The manager account changed. Reload the employee record and try again.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "The manager email change could not be reserved safely.", 409);
+  }
+
+  const delivered = await issueToken(context, current, "manager_email_verification",
+    { id: current.employeeId, revision: current.employeeRevision }, "authenticated", input.email);
+  if (!delivered) {
+    const failedAt = new Date().toISOString();
+    await context.env.DB.prepare(`UPDATE employee_email_change_requests SET pending_email = NULL, revoked_at = ?
+      WHERE id = ? AND completed_at IS NULL AND revoked_at IS NULL`).bind(failedAt, changeId).run().catch(() => undefined);
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The approved email delivery path is unavailable. No account email was changed.", 503);
+  }
+  context.header("Cache-Control", "no-store");
+  return accepted(context);
+});
 
 async function completeEmailVerification(context: RequestContext, syntheticOnly: boolean) {
   if (syntheticOnly ? !await localPost(context) : !await protectedPost(context)) return notFound(context);
@@ -212,8 +333,10 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
   if (input instanceof Response) return input;
   const isSynthetic = syntheticOnly ? 1 : 0;
   const token = await loadToken(context, input.token, "account_email_verification", isSynthetic)
-    ?? (syntheticOnly ? await loadToken(context, input.token, "manager_email_verification", 1) : null);
+    ?? await loadToken(context, input.token, "manager_email_verification", isSynthetic);
   if (!token || !await tokenIsCurrent(token, false)) return expired(context);
+  if (token.purpose === "manager_email_verification" && (token.role !== "manager" || !token.employeeRecordId
+    || token.employeeRevision === null || token.employeeClassification !== "M")) return expired(context);
   if (!syntheticOnly && await context.env.DB.prepare(`SELECT 1 AS pending FROM protected_owner_bootstrap
       WHERE user_id = ? AND email_hash = ? AND completed_at IS NULL`)
     .bind(token.userId, token.emailHash).first<{ pending: number }>()) return expired(context);
@@ -229,23 +352,85 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
       AND EXISTS (SELECT 1 FROM account_auth_credentials WHERE user_id = ? AND verified_email_hash = ? AND email_verified_at = ?)`)
       .bind(now, token.id, now, token.userId, token.emailHash, now),
   ];
-  if (!syntheticOnly) statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
-      (user_id, auth_method, created_at, activated_at)
-    SELECT ?, 'email_password', ?, ? WHERE EXISTS (
+  let emailChangeIndexes: { user: number; employee: number; request: number } | null = null;
+  if (token.purpose === "manager_email_verification" && token.emailChangeRequestId && token.pendingEmailHash) {
+    const start = statements.length;
+    statements.push(context.env.DB.prepare(`UPDATE users SET email = (
+        SELECT pending_email FROM employee_email_change_requests WHERE id = ? AND pending_email_hash = ?
+          AND expires_at > ? AND completed_at IS NULL AND revoked_at IS NULL), revision = revision + 1, updated_at = ?
+      WHERE id = ? AND revision = ? AND email = ? AND EXISTS (
+        SELECT 1 FROM employee_email_change_requests change WHERE change.id = ? AND change.user_id = users.id
+          AND change.pending_email_hash = ? AND change.user_revision = ? AND change.expires_at > ?
+          AND change.completed_at IS NULL AND change.revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM auth_email_tokens emailToken WHERE emailToken.id = ?
+            AND emailToken.consumed_at = ? AND emailToken.email_hash = change.pending_email_hash))`)
+      .bind(token.emailChangeRequestId, token.pendingEmailHash, now, now, token.userId, token.userRevision,
+        token.email, token.emailChangeRequestId, token.pendingEmailHash, token.userRevision, now, token.id, now));
+    statements.push(context.env.DB.prepare(`UPDATE employee_records SET email = (
+        SELECT pending_email FROM employee_email_change_requests WHERE id = ? AND pending_email_hash = ?
+          AND expires_at > ? AND completed_at IS NULL AND revoked_at IS NULL), revision = revision + 1, updated_at = ?
+      WHERE id = ? AND user_id = ? AND revision = ? AND email = ? AND EXISTS (
+        SELECT 1 FROM employee_email_change_requests change WHERE change.id = ? AND change.employee_record_id = employee_records.id
+          AND change.pending_email_hash = ? AND change.employee_revision = ? AND change.expires_at > ?
+          AND change.completed_at IS NULL AND change.revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM auth_email_tokens emailToken WHERE emailToken.id = ?
+            AND emailToken.consumed_at = ? AND emailToken.email_hash = change.pending_email_hash))`)
+      .bind(token.emailChangeRequestId, token.pendingEmailHash, now, now, token.employeeRecordId, token.userId,
+        token.employeeRevision, token.email, token.emailChangeRequestId, token.pendingEmailHash, token.employeeRevision,
+        now, token.id, now));
+    statements.push(context.env.DB.prepare(`UPDATE employee_email_change_requests SET pending_email = NULL, completed_at = ?
+      WHERE id = ? AND user_id = ? AND employee_record_id = ? AND pending_email_hash = ?
+        AND user_revision = ? AND employee_revision = ? AND expires_at > ? AND completed_at IS NULL AND revoked_at IS NULL
+        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND lower(email) = (
+          SELECT lower(email) FROM employee_records WHERE id = employee_email_change_requests.employee_record_id))
+        AND EXISTS (SELECT 1 FROM employee_records WHERE id = employee_email_change_requests.employee_record_id
+          AND lower(email) = (SELECT lower(email) FROM users WHERE id = employee_email_change_requests.user_id))`)
+      .bind(now, token.emailChangeRequestId, token.userId, token.employeeRecordId, token.pendingEmailHash,
+        token.userRevision, token.employeeRevision, now, token.userId));
+    statements.push(context.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`)
+      .bind(now, token.userId));
+    statements.push(auditStatement(context, token.userId, "employee.email.changed", token.employeeRecordId,
+      { emailHash: token.pendingEmailHash }, now,
+      "SELECT 1 FROM employee_email_change_requests WHERE id = ? AND completed_at = ?",
+      [token.emailChangeRequestId, now], "employee_record"));
+    emailChangeIndexes = { user: start, employee: start + 1, request: start + 2 };
+  }
+  if (!syntheticOnly && token.purpose === "account_email_verification") statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
+      (user_id, auth_method, is_synthetic, created_at, activated_at)
+    SELECT ?, 'email_password', 0, ?, ? WHERE EXISTS (
       SELECT 1 FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
       WHERE user.id = ? AND user.status = 'active' AND user.is_synthetic = 0
         AND user.role IN ('owner', 'marketing') AND credential.password_hash IS NOT NULL
         AND credential.email_verified_at = ? AND credential.verified_email_hash = ?)`)
     .bind(token.userId, now, now, token.userId, now, token.emailHash));
+  else if (!syntheticOnly && token.purpose === "manager_email_verification") statements.push(context.env.DB.prepare(`INSERT OR IGNORE INTO protected_auth_identities
+      (user_id, auth_method, is_synthetic, created_at, activated_at)
+    SELECT ?, 'employee_pin', 0, ?, ? WHERE EXISTS (
+      SELECT 1 FROM users user JOIN account_auth_credentials recovery ON recovery.user_id = user.id
+      JOIN employee_records employee ON employee.user_id = user.id
+      JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+      WHERE user.id = ? AND user.role = 'manager' AND user.status = 'active' AND user.is_synthetic = 0
+        AND user.auth_provider = 'development' AND user.email = employee.email
+        AND recovery.email_verified_at = ? AND recovery.verified_email_hash = ?
+        AND employee.id = ? AND employee.revision = ? AND employee.classification = 'M'
+        AND employee.is_synthetic = 0 AND employee.employment_status NOT IN ('resigned', 'suspended')
+        AND pin.activated_at IS NOT NULL AND pin.pin_hash IS NOT NULL)`)
+    .bind(token.userId, now, now, token.userId, now, token.emailHash, token.employeeRecordId,
+      token.employeeRevision + (emailChangeIndexes ? 1 : 0)));
   statements.push(auditStatement(context, token.userId, "auth.email.verified", token.userId, { role: token.role }, now,
     "SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?", [token.id, now]));
   const result = await context.env.DB.batch(statements).catch(() => null);
   if (!result) return apiFailure(context, "SERVICE_UNAVAILABLE", "Email verification is temporarily unavailable.", 503);
   if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) return expired(context);
+  if (emailChangeIndexes && (result[emailChangeIndexes.user]?.meta.changes !== 1
+    || result[emailChangeIndexes.employee]?.meta.changes !== 1 || result[emailChangeIndexes.request]?.meta.changes !== 1)) {
+    return expired(context);
+  }
   if (!syntheticOnly) {
+    const authMethod = token.purpose === "manager_email_verification" ? "employee_pin" : "email_password";
     const identity = await context.env.DB.prepare(`SELECT 1 AS present FROM protected_auth_identities
-      WHERE user_id = ? AND auth_method = 'email_password' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
-      .bind(token.userId).first<{ present: number }>();
+      WHERE user_id = ? AND auth_method = ? AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      .bind(token.userId, authMethod).first<{ present: number }>();
     if (!identity) return expired(context);
   }
   context.header("Cache-Control", "no-store");
@@ -253,7 +438,7 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
 }
 
 async function completeOwnerBootstrap(context: RequestContext) {
-  if (!await protectedPost(context)) return notFound(context);
+  if (!await ownerBootstrapPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
   const input = await readInput(context, ownerBootstrapCompletionSchema);
   if (input instanceof Response) return input;
@@ -517,23 +702,63 @@ credentialAuthApi.post("/dev/manager/pin-recovery/request", async (context) => {
   return accepted(context);
 });
 
-credentialAuthApi.post("/dev/manager/pin-recovery/complete", async (context) => {
-  if (!await localPost(context)) return notFound(context);
+credentialAuthApi.post("/protected/manager/pin-recovery/request", async (context) => {
+  if (!await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "PIN recovery is temporarily unavailable.", 503);
+  const input = await readInput(context, managerEmailVerificationRequestSchema);
+  if (input instanceof Response) return input;
+  const subject = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic, employee.id AS employeeId, employee.revision AS employeeRevision
+    FROM employee_records employee JOIN users user ON user.id = employee.user_id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id
+    JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+    JOIN protected_auth_identities identity ON identity.user_id = user.id
+      AND identity.auth_method = 'employee_pin' AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL
+    WHERE employee.employee_id = ? AND employee.classification = 'M' AND employee.is_synthetic = 0
+      AND employee.employment_status NOT IN ('resigned', 'suspended')
+      AND user.role = 'manager' AND user.status = 'active' AND user.auth_provider = 'development'
+      AND user.is_synthetic = 0 AND user.email = employee.email
+      AND pin.activated_at IS NOT NULL AND pin.pin_hash IS NOT NULL
+      AND credential.email_verified_at IS NOT NULL AND credential.verified_email_hash IS NOT NULL
+      AND credential.password_hash IS NULL LIMIT 1`)
+    .bind(input.employeeId).first<AuthUser & { employeeId: string; employeeRevision: number }>();
+  if (subject && await emailMatches(context, subject.id, subject.email)) {
+    await issueToken(context, subject, "manager_pin_recovery", {
+      id: subject.employeeId, revision: subject.employeeRevision,
+    });
+  }
+  return accepted(context);
+});
+
+credentialAuthApi.post("/dev/manager/pin-recovery/complete", (context) => completeManagerPinRecovery(context, true));
+credentialAuthApi.post("/protected/manager/pin-recovery/complete", (context) => completeManagerPinRecovery(context, false));
+
+async function completeManagerPinRecovery(context: RequestContext, syntheticOnly: boolean) {
+  if (syntheticOnly ? !await localPost(context) : !await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "PIN recovery is temporarily unavailable.", 503);
   const input = await readInput(context, managerPinRecoverySchema);
   if (input instanceof Response) return input;
   if (input.pin !== input.pinConfirmation || input.pin === "000000") {
     return apiFailure(context, "INVALID_REQUEST", "Choose a new six-digit PIN and confirm it.", 422);
   }
-  const token = await loadToken(context, input.token, "manager_pin_recovery");
-  if (!token || !token.employeeRecordId || token.employeeRevision === null || !await tokenIsCurrent(token, true)) return expired(context);
+  const isSynthetic = syntheticOnly ? 1 : 0;
+  const token = await loadToken(context, input.token, "manager_pin_recovery", isSynthetic);
+  if (!token || token.role !== "manager" || !token.employeeRecordId || token.employeeRevision === null
+    || !await tokenIsCurrent(token, true)) return expired(context);
   const employee = await context.env.DB!.prepare(`SELECT employee_id AS employeeId, revision FROM employee_records
-    WHERE id = ? AND user_id = ? AND classification = 'M' AND revision = ?
+    WHERE id = ? AND user_id = ? AND classification = 'M' AND revision = ? AND is_synthetic = ?
       AND employment_status NOT IN ('resigned', 'suspended')`)
-    .bind(token.employeeRecordId, token.userId, token.employeeRevision).first<{ employeeId: string; revision: number }>();
+    .bind(token.employeeRecordId, token.userId, token.employeeRevision, isSynthetic).first<{ employeeId: string; revision: number }>();
   const currentPin = await context.env.DB!.prepare(`SELECT credential_revision AS credentialRevision
     FROM employee_auth_credentials WHERE employee_record_id = ? AND activated_at IS NOT NULL AND pin_hash IS NOT NULL`)
     .bind(token.employeeRecordId).first<{ credentialRevision: number }>();
   if (!employee || !currentPin) return expired(context);
+  if (!syntheticOnly) {
+    const identity = await context.env.DB!.prepare(`SELECT 1 AS present FROM protected_auth_identities
+      WHERE user_id = ? AND auth_method = 'employee_pin' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      .bind(token.userId).first<{ present: number }>();
+    if (!identity) return expired(context);
+  }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const saltHex = toHex(salt);
   const hash = await deriveSecretHash(input.pin, salt, passwordIterations);
@@ -546,19 +771,27 @@ credentialAuthApi.post("/dev/manager/pin-recovery/complete", async (context) => 
       last_operation_id = ?, reset_by = ?, updated_at = ? WHERE employee_record_id = ?
       AND credential_revision = ? AND activated_at IS NOT NULL AND EXISTS (
         SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at IS NULL AND revoked_at IS NULL
-          AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ? AND user_revision = ? AND employee_revision = ?)`)
+          AND purpose = 'manager_pin_recovery' AND is_synthetic = ?
+          AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ? AND user_revision = ? AND employee_revision = ?)
+      AND EXISTS (SELECT 1 FROM employee_records employee WHERE employee.id = employee_auth_credentials.employee_record_id
+        AND employee.user_id = ? AND employee.classification = 'M' AND employee.revision = ?
+        AND employee.is_synthetic = ? AND employee.employment_status NOT IN ('resigned', 'suspended'))
+      AND (? = 1 OR EXISTS (SELECT 1 FROM protected_auth_identities identity WHERE identity.user_id = ?
+        AND identity.auth_method = 'employee_pin' AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL))`)
       .bind(saltHex, hash, passwordIterations, operationId, token.userId, now, token.employeeRecordId,
-        currentPin.credentialRevision, token.id, now, token.userRevision, token.employeeRevision),
+        currentPin.credentialRevision, token.id, isSynthetic, now, token.userRevision, token.employeeRevision,
+        token.userId, token.employeeRevision, isSynthetic, isSynthetic, token.userId),
     db.prepare(`UPDATE employee_records SET revision = revision + 1, updated_at = ? WHERE id = ?
-      AND user_id = ? AND classification = 'M' AND revision = ?
+      AND user_id = ? AND classification = 'M' AND revision = ? AND is_synthetic = ?
       AND employment_status NOT IN ('resigned', 'suspended')
       AND EXISTS (SELECT 1 FROM employee_auth_credentials WHERE employee_record_id = ? AND last_operation_id = ?)`)
-      .bind(now, token.employeeRecordId, token.userId, token.employeeRevision, token.employeeRecordId, operationId),
+      .bind(now, token.employeeRecordId, token.userId, token.employeeRevision, isSynthetic, token.employeeRecordId, operationId),
     db.prepare(`UPDATE auth_email_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL
-      AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
+      AND revoked_at IS NULL AND is_synthetic = ? AND purpose = 'manager_pin_recovery'
+      AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
       AND EXISTS (SELECT 1 FROM employee_auth_credentials WHERE employee_record_id = ? AND last_operation_id = ?)
       AND EXISTS (SELECT 1 FROM employee_records WHERE id = ? AND revision = ?)`)
-      .bind(now, token.id, now, token.employeeRecordId, operationId, token.employeeRecordId, token.employeeRevision + 1),
+      .bind(now, token.id, isSynthetic, now, token.employeeRecordId, operationId, token.employeeRecordId, token.employeeRevision + 1),
     db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
       AND EXISTS (SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?)`)
       .bind(now, token.userId, token.id, now),
@@ -577,14 +810,16 @@ credentialAuthApi.post("/dev/manager/pin-recovery/complete", async (context) => 
   return context.json({ recovered: true, employeeId: employee.employeeId });
 });
 
-async function issueToken(context: RequestContext, user: AuthUser, purpose: AuthPurpose, employee?: AuthEmployee) {
+async function issueToken(context: RequestContext, user: AuthUser, purpose: AuthPurpose, employee?: AuthEmployee,
+  emailScope: "authenticated" | "owner_bootstrap" = "authenticated", targetEmail?: string) {
   const db = context.env.DB!;
   const now = new Date();
   const createdAt = now.toISOString();
   const tokenId = crypto.randomUUID();
   const rawToken = randomToken();
   const tokenHash = await digest(rawToken);
-  const emailHash = await digest(user.email.trim().toLowerCase());
+  const deliveryEmail = targetEmail?.trim().toLowerCase() ?? user.email.trim().toLowerCase();
+  const emailHash = await digest(deliveryEmail);
   const isSynthetic = user.isSynthetic ?? 1;
   const expiresAt = new Date(now.getTime() + tokenLifetimeMs).toISOString();
   const allowed = await db.prepare(`INSERT INTO auth_email_rate_limits
@@ -622,15 +857,15 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
   } catch { return false; }
   const subject = purpose === "manager_pin_recovery" ? "Reset your NONNA staff PIN"
     : purpose === "account_password_recovery" ? "Recover your NONNA account"
-      : "Verify your NONNA email";
+      : targetEmail ? "Verify your replacement NONNA manager email" : "Verify your NONNA email";
   const message: AuthEmailMessage = {
     idempotencyKey: `auth-${purpose}:${tokenId}`,
-    to: [user.email],
+    to: [deliveryEmail],
     subject,
     text: `Use this one-time code before ${expiresAt}: ${rawToken}`,
   };
   try {
-    const delivery = await sendAuthEmail(context, message, tokenId);
+    const delivery = await sendAuthEmail(context, message, tokenId, emailScope);
     const acceptedAt = new Date().toISOString();
     await db.batch([
       db.prepare(`UPDATE auth_email_tokens SET delivery_status = ?, provider_accepted_at = ?, provider_request_id = ?
@@ -654,22 +889,45 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
   }
 }
 
-async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage, tokenId: string): Promise<AuthEmailDelivery> {
+async function sendAuthEmail(context: RequestContext, message: AuthEmailMessage, tokenId: string,
+  emailScope: "authenticated" | "owner_bootstrap" = "authenticated"): Promise<AuthEmailDelivery> {
   const bindings = context.env as AuthEmailBindings;
   const sink = bindings.AUTH_EMAIL_SINK;
-  if (sink) {
+  if (sink && context.env.APP_ENV !== "production") {
     await recordDeliveryAttempt(context, tokenId);
     const result = await sink.sendEmail(message);
     if (result.accepted !== true) throw new Error("mock email was not accepted");
     return { deliveryStatus: "delivered", providerRequestId: null };
   }
-  if (bindings.AUTH_EMAIL_LIVE_ENABLED === "true" && bindings.RESEND_DELIVERY_ENABLED === "true"
-      && (context.env.APP_ENV === "staging" || bindings.AUTH_EMAIL_FETCHER)) {
+  if (emailScope === "owner_bootstrap" && isolatedOwnerBootstrapEmailSinkAuthorized(bindings)) {
+    const ownerEmail = bindings.PROTECTED_OWNER_EMAIL?.trim().toLowerCase();
+    if (!ownerEmail || message.to.length !== 1 || message.to[0]?.trim().toLowerCase() !== ownerEmail) {
+      throw new Error("isolated owner verification must target the configured owner");
+    }
+    const messageJson = JSON.stringify(message);
+    if (messageJson.length > 4096) throw new Error("isolated owner verification message exceeds its size limit");
+    await recordDeliveryAttempt(context, tokenId);
+    const stored = await context.env.DB!.prepare(`INSERT INTO e2e_auth_email_sink (token_id, message_json, created_at)
+      VALUES (?, ?, ?) RETURNING token_id`)
+      .bind(tokenId, messageJson, new Date().toISOString()).first<{ token_id: string }>();
+    if (stored?.token_id !== tokenId) throw new Error("isolated owner verification message was not stored");
+    return { deliveryStatus: "delivered", providerRequestId: null };
+  }
+  const isolatedAdapterAuthorized = context.env.APP_ENV === "development" && isLocalDevelopment(context)
+    && typeof bindings.AUTH_EMAIL_FETCHER === "function"
+    && String(bindings.AUTH_EMAIL_LIVE_ENABLED) === "true" && String(bindings.RESEND_DELIVERY_ENABLED) === "true"
+    && Boolean(bindings.RESEND_API_KEY?.trim()) && Boolean(bindings.RESEND_REPLY_TO?.trim());
+  const productionAuthorized = context.env.APP_ENV !== "production"
+    ? authEmailLiveDeliveryAuthorized(bindings)
+    : emailScope === "owner_bootstrap"
+      ? productionOwnerBootstrapEmailAuthorized(bindings) && await pendingOwnerBootstrapDelivery(context, tokenId)
+      : productionOwnerAccessAuthorized(bindings) && authEmailLiveDeliveryAuthorized(bindings);
+  if (productionAuthorized || isolatedAdapterAuthorized) {
     const adapter = createResendAdapter({
       deliveryEnabled: bindings.RESEND_DELIVERY_ENABLED,
       apiKey: bindings.RESEND_API_KEY,
       replyTo: bindings.RESEND_REPLY_TO,
-      fetcher: bindings.AUTH_EMAIL_FETCHER,
+      fetcher: context.env.APP_ENV === "production" ? undefined : bindings.AUTH_EMAIL_FETCHER,
     });
     // Retry once in this request with the same idempotency key; an exhausted token is revoked.
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -737,10 +995,15 @@ async function loadToken(context: RequestContext, rawToken: string, purpose: Aut
       credential.verified_email_hash AS verifiedEmailHash, credential.email_verified_at AS verifiedAt,
       credential.revision AS credentialRevision,
       employee.employment_status AS employeeStatus, employee.classification AS employeeClassification,
-      employee.revision AS currentEmployeeRevision
+      employee.revision AS currentEmployeeRevision,
+      emailChange.id AS emailChangeRequestId, emailChange.pending_email_hash AS pendingEmailHash,
+      emailChange.expires_at AS emailChangeExpiresAt
     FROM auth_email_tokens token JOIN users user ON user.id = token.user_id
     LEFT JOIN account_auth_credentials credential ON credential.user_id = user.id
     LEFT JOIN employee_records employee ON employee.id = token.employee_record_id
+    LEFT JOIN employee_email_change_requests emailChange ON emailChange.user_id = user.id
+      AND emailChange.employee_record_id = employee.id AND emailChange.completed_at IS NULL
+      AND emailChange.revoked_at IS NULL AND emailChange.pending_email IS NOT NULL
     WHERE token.token_hash = ? AND token.purpose = ? AND token.is_synthetic = ? LIMIT 1`)
     .bind(tokenHash, purpose, isSynthetic).first<AuthTokenRow>();
 }
@@ -750,8 +1013,13 @@ async function tokenIsCurrent(token: AuthTokenRow, requireVerified = false) {
   if (token.consumedAt || token.revokedAt || !["delivered", "provider_accepted"].includes(token.deliveryStatus) || token.expiresAt <= now
     || token.userStatus !== "active" || token.authProvider !== "development" || token.currentUserRevision !== token.userRevision
     || token.isSynthetic !== token.userIsSynthetic) return false;
-  const currentEmailHash = await digest(token.email.trim().toLowerCase());
-  if (!constantTimeEqual(currentEmailHash, token.emailHash)) return false;
+  if (token.purpose === "manager_email_verification" && token.emailChangeRequestId && token.pendingEmailHash) {
+    if (!token.emailChangeExpiresAt || token.emailChangeExpiresAt <= now
+      || !constantTimeEqual(token.pendingEmailHash, token.emailHash)) return false;
+  } else {
+    const currentEmailHash = await digest(token.email.trim().toLowerCase());
+    if (!constantTimeEqual(currentEmailHash, token.emailHash)) return false;
+  }
   if (token.employeeRecordId && (token.employeeClassification !== "M" || !token.currentEmployeeRevision
     || token.currentEmployeeRevision !== token.employeeRevision || token.employeeStatus === "resigned" || token.employeeStatus === "suspended")) return false;
   if (requireVerified && (!token.verifiedEmailHash || !token.verifiedAt || !constantTimeEqual(token.verifiedEmailHash, token.emailHash))) return false;
@@ -804,8 +1072,44 @@ async function localPost(context: RequestContext) {
 }
 
 async function protectedPost(context: RequestContext) {
-  if (!protectedStagingAuthEnabled(context) || !sameOrigin(context)) return false;
+  if (!protectedExecutionEnabled(context) || !sameOrigin(context)) return false;
   return context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false;
+}
+
+async function ownerBootstrapRequestPost(context: RequestContext) {
+  if (context.env.APP_ENV === "production") {
+    return productionOwnerBootstrapEmailAuthorized(context.env)
+      && sameOrigin(context)
+      && (context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false);
+  }
+  return protectedPost(context);
+}
+
+async function ownerBootstrapPost(context: RequestContext) {
+  if (context.env.APP_ENV === "production") {
+    return productionOwnerBootstrapAuthorized(context.env)
+      && sameOrigin(context)
+      && (context.req.header("content-type")?.toLowerCase().startsWith("application/json") ?? false);
+  }
+  return protectedPost(context);
+}
+
+async function pendingOwnerBootstrapDelivery(context: RequestContext, tokenId: string) {
+  const ownerEmail = (context.env as AuthEmailBindings).PROTECTED_OWNER_EMAIL?.trim().toLowerCase();
+  if (!ownerEmail || !context.env.DB) return false;
+  const emailHash = await digest(ownerEmail);
+  return Boolean(await context.env.DB.prepare(`SELECT 1 AS pending
+    FROM auth_email_tokens token
+    JOIN protected_owner_bootstrap bootstrap ON bootstrap.singleton_id = 1
+      AND bootstrap.user_id = token.user_id AND bootstrap.email_hash = token.email_hash
+    JOIN users owner ON owner.id = token.user_id AND owner.email = ? AND owner.role = 'owner'
+      AND owner.status = 'active' AND owner.is_synthetic = 0
+    JOIN account_auth_credentials credential ON credential.user_id = owner.id
+      AND credential.password_hash IS NULL AND credential.email_verified_at IS NULL
+    WHERE token.id = ? AND token.purpose = 'account_email_verification' AND token.is_synthetic = 0
+      AND token.email_hash = ? AND token.delivery_status = 'pending' AND token.revoked_at IS NULL
+      AND token.consumed_at IS NULL AND token.expires_at > ? AND bootstrap.completed_at IS NULL LIMIT 1`)
+    .bind(ownerEmail, tokenId, emailHash, new Date().toISOString()).first());
 }
 
 async function localActor(context: RequestContext, mutation: boolean): Promise<Actor | Response> {

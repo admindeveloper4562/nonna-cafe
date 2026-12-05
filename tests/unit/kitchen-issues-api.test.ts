@@ -32,7 +32,7 @@ function database() {
     CREATE TABLE role_permissions(role TEXT,capability TEXT,PRIMARY KEY(role,capability));
     CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT,entity_type TEXT,entity_id TEXT,
       request_id TEXT,occurred_at TEXT,details_json TEXT);
-    CREATE TABLE orders(id TEXT PRIMARY KEY,session_id TEXT,status TEXT,revision INTEGER);
+    CREATE TABLE orders(id TEXT PRIMARY KEY,session_id TEXT,status TEXT,revision INTEGER,is_synthetic INTEGER NOT NULL);
     CREATE TABLE bills(id TEXT PRIMARY KEY,session_id TEXT,is_synthetic INTEGER);
     CREATE TABLE order_items(id TEXT PRIMARY KEY,order_id TEXT,item_name_snapshot TEXT,status TEXT,revision INTEGER,
       preparation_station TEXT,is_synthetic INTEGER);
@@ -60,7 +60,8 @@ function database() {
   }
   sqlite.prepare("INSERT INTO order_items VALUES ('item-1','order-1','Synthetic soup','preparing',2,'food',1)").run();
   sqlite.prepare("INSERT INTO order_items VALUES (?,?,?,'submitted',1,'food',1)").run(submittedItemId, "order-2", "Synthetic tea");
-  sqlite.prepare("INSERT INTO orders VALUES ('order-1','session-1','preparing',1),('order-2','session-2','submitted',1)").run();
+  sqlite.prepare(`INSERT INTO orders (id,session_id,status,revision,is_synthetic)
+    VALUES ('order-1','session-1','preparing',1,1),('order-2','session-2','submitted',1,1)`).run();
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
     batch: async (statements: SqliteStatement[]) => {
@@ -156,7 +157,7 @@ describe("kitchen issue report and manager acknowledgement", () => {
     expect((sqlite.prepare("SELECT COUNT(*) AS count FROM order_item_events WHERE order_item_id=?").get(submittedItemId) as { count: number }).count).toBe(1);
 
     sqlite.prepare("INSERT INTO order_items VALUES (?,?,?,'submitted',1,'food',1)").run(billedItemId, "order-3", "Synthetic rice");
-    sqlite.prepare("INSERT INTO orders VALUES ('order-3','session-3','submitted',1)").run();
+    sqlite.prepare("INSERT INTO orders (id,session_id,status,revision,is_synthetic) VALUES ('order-3','session-3','submitted',1,1)").run();
     sqlite.prepare("INSERT INTO bills VALUES ('bill-3','session-3',1)").run();
     expect((await transition(billedItemId, 1, { action: "reject", reason: "Synthetic issue" })).status).toBe(409);
     expect((sqlite.prepare("SELECT status FROM order_items WHERE id=?").get(billedItemId) as { status: string }).status).toBe("submitted");

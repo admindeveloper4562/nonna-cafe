@@ -31,6 +31,7 @@ import {
   type ReservationStatus,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, getProtectedActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { isolatedTestOperationAuthorized, productionOperationAuthorized } from "../runtime/environment-policy";
 
 export const reservationApi = new Hono<RequestEnvironment>();
 
@@ -1521,9 +1522,15 @@ function reservationEnvironment(context: RequestContext) {
 
 function publicReservationEnvironment(context: RequestContext, scope: "synthetic" | "actual") {
   if (scope === "synthetic") return reservationEnvironment(context);
-  const environment = context.env as Env & { PROTECTED_ACTUAL_RESERVATIONS_ENABLED?: string };
-  if (environment.APP_ENV !== "staging" || environment.DEV_AUTH_ENABLED !== "false"
-    || String(environment.PROTECTED_AUTH_ENABLED) !== "true" || environment.PROTECTED_ACTUAL_RESERVATIONS_ENABLED !== "true") {
+  const environment = context.env as Env & {
+    PROTECTED_ACTUAL_RESERVATIONS_ENABLED?: string;
+  };
+  const appEnvironment = String(environment.APP_ENV ?? "");
+  const isolatedTest = appEnvironment === "test" && isolatedTestOperationAuthorized(environment);
+  if ((appEnvironment !== "staging" && appEnvironment !== "production" && !isolatedTest)
+    || environment.DEV_AUTH_ENABLED !== "false" || String(environment.PROTECTED_AUTH_ENABLED) !== "true"
+    || String(environment.PROTECTED_ACTUAL_RESERVATIONS_ENABLED) !== "true"
+    || (appEnvironment === "production" && !productionOperationAuthorized(environment))) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   const secret = environment.RESERVATION_TOKEN_SECRET;
@@ -1535,8 +1542,13 @@ function publicReservationEnvironment(context: RequestContext, scope: "synthetic
 }
 
 function protectedReservationActor(context: RequestContext, capability: string, mutation = false) {
-  const enabled = (context.env as Env & { PROTECTED_ACTUAL_ARRIVALS_ENABLED?: string })
-    .PROTECTED_ACTUAL_ARRIVALS_ENABLED === "true";
+  const env = context.env as Env & {
+    PROTECTED_ACTUAL_RESERVATIONS_ENABLED?: string;
+    PROTECTED_ACTUAL_ARRIVALS_ENABLED?: string;
+  };
+  const arrivalMutation = /\/(?:arrival-options|arrive)$/.test(context.req.path);
+  const enabled = String(env.PROTECTED_ACTUAL_RESERVATIONS_ENABLED) === "true"
+    && (!arrivalMutation || String(env.PROTECTED_ACTUAL_ARRIVALS_ENABLED) === "true");
   return getProtectedActor(context, enabled, capability, mutation);
 }
 

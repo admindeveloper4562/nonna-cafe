@@ -334,7 +334,7 @@ it("allows owner-controlled photo disposal only after 30 days and records the ob
 
 it("allows protected actual photo disposition only for the verified owner after holds clear", async () => {
   const { sqlite, call, deletedObjects } = setup();
-  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+  const staging = { APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
   const replacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='protected-photo-eligible'").get()!.at as string;
   const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();
@@ -393,7 +393,7 @@ it("disposes an eligible protected employee photo without requiring a login acco
     VALUES ('protected-no-login-photo', 'protected-no-login-record', 'private/employee-media/v1/no-login/photo.png',
       'image/png', 64, ?, 'protected-owner', ?, 'protected-owner', ?, 0)`)
     .run("d".repeat(64), uploadedAt, replacedAt);
-  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+  const staging = { APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
   const history = await read(protectedOwnerToken, "/admin/employees/protected-no-login-record/history", staging);
   expect(history.status, await history.clone().text()).toBe(200);
@@ -413,7 +413,7 @@ it("disposes an eligible protected employee photo without requiring a login acco
 
 it("keeps a failed owner disposition retryable in protected history", async () => {
   const { sqlite, call, read, deletedObjects, failNextPhotoDelete } = setup();
-  const staging = { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+  const staging = { APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true" };
   const replacedAt = sqlite.prepare("SELECT replaced_at AS at FROM employee_profile_photos WHERE id='protected-photo-eligible'").get()!.at as string;
   const expectedEligibilityAt = new Date(Date.parse(replacedAt) + 30 * duration).toISOString();

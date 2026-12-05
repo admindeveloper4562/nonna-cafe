@@ -1,4 +1,4 @@
-import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, AdminWebsiteNavigationSchema, PaymentDestinationVerificationInputSchema, PaymentDestinationVerificationResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, PublicRestaurantSettingsSchema, PublicWebsiteNavigationSchema, ProtectedQrOrderingSuspensionSchema, QrOrderingSuspensionInputSchema, QrOrderingSuspensionSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, WebsiteNavigationDraftInputSchema, WebsiteNavigationSettingsSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type AdminWebsiteNavigation, type PreparationStationsSettings, type PublicRestaurantSettings, type PublicWebsiteNavigation, type ProtectedQrOrderingSuspension, type QrOrderingSuspension, type RestaurantSettings, type WebsiteNavigationSettings } from "../../packages/contracts/src";
+import { AdminConfigurationReadinessSchema, AdminPreparationStationsSchema, AdminRestaurantSettingsSchema, AdminSettingsPatchInputSchema, AdminSettingsPatchResultSchema, AdminWebsiteNavigationSchema, OperationalEmergencyInputSchema, OperationalEmergencyStateSchema, PaymentDestinationVerificationInputSchema, PaymentDestinationVerificationResultSchema, PreparationStationsDraftInputSchema, PreparationStationsSettingsSchema, PreparationStationsVerificationResultSchema, PublicRestaurantSettingsSchema, PublicWebsiteNavigationSchema, ProtectedQrOrderingSuspensionSchema, QrOrderingSuspensionInputSchema, QrOrderingSuspensionSchema, RestaurantSettingsDraftInputSchema, RestaurantSettingsVerificationResultSchema, RestaurantSettingsWorkflowInputSchema, WebsiteNavigationDraftInputSchema, WebsiteNavigationSettingsSchema, type AdminConfigurationReadiness, type AdminPreparationStations, type AdminRestaurantSettings, type AdminWebsiteNavigation, type OperationalEmergencyInput, type OperationalEmergencyState, type PreparationStationsSettings, type PublicRestaurantSettings, type PublicWebsiteNavigation, type ProtectedQrOrderingSuspension, type QrOrderingSuspension, type RestaurantSettings, type WebsiteNavigationSettings } from "../../packages/contracts/src";
 import { ApiErrorSchema } from "../../packages/contracts/src";
 
 export async function getPublicRestaurantSettings(locale: PublicRestaurantSettings["locale"]): Promise<PublicRestaurantSettings> {
@@ -60,6 +60,23 @@ export async function getProtectedQrOrderingSuspension(): Promise<ProtectedQrOrd
 export async function setProtectedQrOrderingSuspension(suspended: boolean, expectedRevision: number, csrf: string): Promise<ProtectedQrOrderingSuspension> {
   const payload = QrOrderingSuspensionInputSchema.parse({ suspended, expectedRevision });
   return request("/api/v1/admin/protected/qr-ordering-suspension", ProtectedQrOrderingSuspensionSchema, {
+    method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
+  });
+}
+
+export async function getOperationalEmergency(localDevelopment: boolean): Promise<OperationalEmergencyState> {
+  const path = localDevelopment ? "/api/v1/admin/operational-emergency" : "/api/v1/admin/protected/operational-emergency";
+  return request(path, OperationalEmergencyStateSchema);
+}
+
+export async function setOperationalEmergency(
+  localDevelopment: boolean,
+  input: OperationalEmergencyInput,
+  csrf: string,
+): Promise<OperationalEmergencyState> {
+  const payload = OperationalEmergencyInputSchema.parse(input);
+  const path = localDevelopment ? "/api/v1/admin/operational-emergency" : "/api/v1/admin/protected/operational-emergency";
+  return request(path, OperationalEmergencyStateSchema, {
     method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(payload),
   });
 }

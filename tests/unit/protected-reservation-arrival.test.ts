@@ -26,6 +26,9 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
     bind(...values: unknown[]) { this.values = values; return this; }
     async first<T>() {
       queries.push({ sql: this.sql, values: this.values });
+      if (this.values.includes("operational_emergency_suspension")) return {
+        revision: 1, valueJson: JSON.stringify({ suspendedModules: [], reasonCode: null }), updatedAt: now,
+      } as T;
       if (this.sql.includes("SELECT s.id AS sessionId")) return session as T;
       if (this.sql.includes("SELECT request.party_size AS partySize")) return { partySize: 3, zoneId: "actual-zone" } as T;
       if (this.sql.includes("SELECT request.status, request.revision")) return { status: "confirmed", revision: 2, businessDate: "2026-12-03", partySize: 3, zoneId: "actual-zone" } as T;
@@ -58,9 +61,13 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
       }));
     },
   } as unknown as D1Database;
+  const appEnv = options.appEnv ?? "staging";
   const env = {
-    APP_ENV: options.appEnv ?? "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: appEnv,
+    ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
+    DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_ACTUAL_ARRIVALS_ENABLED: options.enabled === false ? "false" : "true",
+    PROTECTED_ACTUAL_RESERVATIONS_ENABLED: options.enabled === false ? "false" : "true",
     DB, PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() },
   } as unknown as Env;
   return { env, queries, batches };

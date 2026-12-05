@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import worker from "../../src/worker";
 import { RestaurantSettingsSchema } from "../../packages/contracts/src";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 
 const migrationPath = join(process.cwd(), "migrations");
 const databases: DatabaseSync[] = [];
@@ -76,7 +77,7 @@ function profile(deviceLimit = 20) {
   });
 }
 
-function seedOwner(db: DatabaseSync, withQrSafety = true) {
+function seedOwner(db: DatabaseSync, withQrSafety = true, withOperationalSafety = true) {
   db.prepare(`INSERT INTO users (id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
     VALUES (?, 'owner@example.test', 'Test owner', 'owner', 'active', 'development', ?, ?, 0)`).run(ownerId, now, now);
   db.prepare(`INSERT INTO account_auth_credentials
@@ -90,6 +91,11 @@ function seedOwner(db: DatabaseSync, withQrSafety = true) {
   if (withQrSafety) {
     db.prepare(`INSERT INTO settings_revisions (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
       VALUES ('actual-qr-setting','qr_ordering_emergency',1,'{"suspended":false}','published',?,?,?)`).run(ownerId, now, now);
+  }
+  if (withOperationalSafety) {
+    db.prepare(`INSERT INTO settings_revisions (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
+      VALUES ('actual-operational-emergency','operational_emergency_suspension',1,
+        '{"suspendedModules":[],"reasonCode":null}','published',?,?,?)`).run(ownerId, now, now);
   }
   db.prepare(`INSERT INTO settings_revisions (id,setting_key,revision,value_json,state,author_id,created_at,published_at)
     VALUES ('actual-profile','restaurant_profile',1,?,'published',?,?,?)`).run(JSON.stringify(profile()), ownerId, now, now);
@@ -127,8 +133,8 @@ function seedActualMenu(db: DatabaseSync) {
 }
 
 function env(db: DatabaseSync, overrides: Record<string, unknown> = {}) {
-  return { APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
-    PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "true", DB: asD1(db), ...overrides } as never;
+  return isolatedActualTestEnv({ PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_ZONE_LAYOUT_ENABLED: "true",
+    PROTECTED_SERVICE_DAYS_ENABLED: "true", PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "true", DB: asD1(db), ...overrides });
 }
 
 async function resolve(db: DatabaseSync, options: { env?: Record<string, unknown>; origin?: string; cookie?: string } = {}) {
@@ -165,6 +171,12 @@ it("fails closed without protected staging flags and requires an occupied actual
   expect((await resolve(db)).status).toBe(404);
 });
 
+it("fails closed when actual floor or service-day activation prerequisites are missing", async () => {
+  const db = database(); seedOwner(db); seedActualTable(db, true);
+  expect((await resolve(db, { env: { PROTECTED_ZONE_LAYOUT_ENABLED: "false" } })).status).toBe(404);
+  expect((await resolve(db, { env: { PROTECTED_SERVICE_DAYS_ENABLED: "false" } })).status).toBe(404);
+});
+
 it("requires an open actual service day and enforces the actual profile device limit", async () => {
   const db = database(); seedOwner(db);
   db.prepare("UPDATE actual_service_days SET status='closing',revision=revision+1,closing_started_by=?,closing_started_at=?,last_operation_id='close-op',updated_at=? WHERE id='actual-day'")
@@ -193,9 +205,31 @@ it("requires an open actual service day and enforces the actual profile device l
     .toEqual({ count: 0 });
 });
 
+it("suspends new guest orders while keeping an existing guest session readable", async () => {
+  const db = database(); seedOwner(db); seedActualTable(db);
+  db.prepare("UPDATE settings_revisions SET value_json=? WHERE id='actual-operational-emergency'")
+    .run(JSON.stringify({ suspendedModules: ["guest_ordering"], reasonCode: "safety_incident" }));
+  db.prepare(`INSERT INTO guest_device_sessions
+    (id,session_id,table_id,token_hash,device_limit,created_at,last_seen_at,is_synthetic)
+    VALUES ('actual-guest-session','actual-session','actual-table',?,20,?,?,0)`)
+    .run(hash(actualGuestToken), now, now);
+
+  const current = await worker.request(`${origin}/api/v1/public/dining/current`, {
+    headers: { Origin: origin, Cookie: `nonna_guest=${actualGuestToken}` },
+  }, env(db));
+  expect(current.status, await current.clone().text()).toBe(200);
+  expect(await current.json()).toMatchObject({ synthetic: false, orders: [] });
+
+  const newOrder = await worker.request(`${origin}/api/v1/public/orders`, {
+    method: "POST", headers: { Origin: origin, Cookie: `nonna_guest=${actualGuestToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ locale: "en", items: [] }),
+  }, env(db));
+  expect(newOrder.status).toBe(503);
+});
+
 it("initializes protected actual QR safety through the owner API before QR resolution", async () => {
   const db = database();
-  seedOwner(db, false);
+  seedOwner(db, false, false);
   seedActualTable(db);
   db.prepare(`INSERT INTO users (id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
     VALUES ('synthetic-qr-owner','synthetic@example.test','Synthetic owner','owner','active','development',?,?,1)`).run(now, now);
@@ -225,11 +259,11 @@ it("initializes protected actual QR safety through the owner API before QR resol
     body: JSON.stringify({ suspended: false, expectedRevision: 0 }),
   }, protectedEnv);
   expect(initialized.status).toBe(200);
-  expect(await initialized.json()).toEqual({ configured: true, suspended: false, revision: 2 });
+  expect(await initialized.json()).toEqual({ configured: true, suspended: false, revision: 1 });
 
   const actualSetting = db.prepare(`SELECT author_id AS authorId, value_json AS valueJson FROM settings_revisions
-    WHERE setting_key='qr_ordering_emergency' AND revision=2`).get() as { authorId: string; valueJson: string };
-  expect(actualSetting).toEqual({ authorId: ownerId, valueJson: "{\"suspended\":false}" });
+    WHERE setting_key='operational_emergency_suspension' AND revision=1`).get() as { authorId: string; valueJson: string };
+  expect(actualSetting).toEqual({ authorId: ownerId, valueJson: "{\"suspendedModules\":[],\"reasonCode\":null}" });
   expect(db.prepare("SELECT value_json AS valueJson FROM settings_revisions WHERE id='synthetic-qr-safety'").get())
     .toEqual({ valueJson: "{\"suspended\":true}" });
 

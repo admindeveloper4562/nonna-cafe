@@ -1,6 +1,7 @@
 import {
   AdminFeedbackListSchema,
   AdminFeedbackSummarySchema,
+  AdminRuntimeReadinessSchema,
   AdminSystemHealthSchema,
   NotificationProcessResultSchema,
   NotificationQueueSchema,
@@ -22,10 +23,15 @@ export type AdminFeedbackSummary = ReturnType<typeof AdminFeedbackSummarySchema.
 export type NotificationQueue = ReturnType<typeof NotificationQueueSchema.parse>;
 export type RmsNotificationQueue = ReturnType<typeof RmsNotificationQueueSchema.parse>;
 export type AdminSystemHealth = ReturnType<typeof AdminSystemHealthSchema.parse>;
+export type AdminRuntimeReadiness = ReturnType<typeof AdminRuntimeReadinessSchema.parse>;
 export type SystemNotificationQueue = ReturnType<typeof SystemNotificationQueueSchema.parse>;
 
 export async function getAdminSystemHealth() {
   return request("/api/v1/admin/system-health", AdminSystemHealthSchema);
+}
+
+export async function getAdminRuntimeReadiness() {
+  return request("/api/v1/admin/runtime-readiness", AdminRuntimeReadinessSchema);
 }
 
 export async function getSystemNotificationQueue() {

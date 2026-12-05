@@ -51,6 +51,11 @@ function database(withActualPolicy = true) {
     .run("a".repeat(32), "b".repeat(64), emailHash, now, now);
   db.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
     VALUES ('actual-author', 'email_password', 0, ?, ?)`).run(now, now);
+  db.prepare(`INSERT INTO settings_revisions
+    (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+    VALUES ('actual-operational-emergency', 'operational_emergency_suspension', 1,
+      '{"suspendedModules":[],"reasonCode":null}', 'published', 'actual-author', ?, ?)`)
+    .run(now, now);
   db.prepare(`INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at, auth_method)
     VALUES ('actual-reservation-session', 'actual-author', ?, ?, ?, ?, 'email_password')`)
     .run(tokenHash, staffCsrf, now, new Date(Date.now() + 60 * 60_000).toISOString());
@@ -96,7 +101,7 @@ function database(withActualPolicy = true) {
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true", PROTECTED_ACTUAL_ARRIVALS_ENABLED: "true",
     RESERVATION_TOKEN_SECRET: secret, DB,
     PUBLIC_ORIGIN: host, MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() },
@@ -175,6 +180,45 @@ describe("protected actual public reservations", () => {
     expect(config.status).toBe(503);
     expect(response.status).toBe(503);
     expect(actualCount(db)).toBe(0);
+  });
+
+  it("allows actual reservation journeys only in an authorized disposable test operation", async () => {
+    const { env, db } = database();
+    const isolated = {
+      ...env,
+      APP_ENV: "test",
+      APP_LIFECYCLE: "unconfigured",
+      DATA_PROVENANCE: "actual",
+      RESOURCE_SCOPE: "disposable",
+      TEST_RESOURCE_SCOPE: "disposable",
+      TEST_OPERATION_ENABLED: "true",
+      DEV_AUTH_ENABLED: "false",
+      PROTECTED_AUTH_ENABLED: "true",
+      PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true",
+    } as unknown as Env;
+
+    const configuration = await worker.request(`${host}/api/v1/reservation-config/public/actual`, {}, isolated);
+    expect(configuration.status).toBe(200);
+    expect(await configuration.json()).toMatchObject({ policy: { noticeVersion: "actual-notice-v7" } });
+
+    const created = await submit(isolated);
+    expect(created.status).toBe(201);
+    const receipt = await created.json() as { reference: string; statusToken: string; synthetic: boolean };
+    expect(receipt.synthetic).toBe(false);
+
+    const statusUrl = `${host}/api/v1/reservations/actual/${receipt.statusToken}`;
+    expect((await worker.request(statusUrl, {}, isolated)).status).toBe(200);
+    const cancelled = await worker.request(`${statusUrl}/cancel`, {
+      method: "POST", headers: { Origin: host },
+    }, isolated);
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toMatchObject({ reference: receipt.reference, status: "cancelled", synthetic: false });
+    expect(actualCount(db)).toBe(1);
+
+    const disabled = { ...isolated, TEST_OPERATION_ENABLED: "false" } as Env;
+    expect((await worker.request(`${host}/api/v1/reservation-config/public/actual`, {}, disabled)).status).toBe(404);
+    expect((await submit(disabled, undefined, body("actual-notice-v7", { guestName: "Blocked guest" }))).status).toBe(404);
+    expect(actualCount(db)).toBe(1);
   });
 
   it("uses only the actual privacy notice revision, validates the actual schedule, and returns a private receipt", async () => {

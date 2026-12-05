@@ -10,6 +10,10 @@ const categoryLabels: Record<keyof AdminConfigurationReadiness["configuration"][
   "brand-media-website": "แบรนด์ สื่อ และเว็บไซต์",
   "identity-security-access": "ตัวตน ความปลอดภัย และการเข้าถึง",
   "employees-permissions": "พนักงานและสิทธิ์",
+  "employee-roster": "ทะเบียนพนักงานที่ใช้งานอยู่",
+  "role-capabilities": "เมทริกซ์ความสามารถและสิทธิ์",
+  "staff-ordering-roles": "ผู้รับออร์เดอร์ที่ยืนยันตัวตนแล้ว",
+  "fulfillment-roles": "บทบาทบริการและครัว",
   "reservations-events": "การจองและกิจกรรม",
   "zones-tables-dining": "โซน โต๊ะ และการรับประทาน",
   "qr-orders-service": "QR การสั่งอาหาร และบริการ",
@@ -170,11 +174,11 @@ export function ConfigurationManagement({ session, onNavigate }: { session: Admi
               {key === "preparation-delivery-cleaning" && <small>ต้องมีชื่อสถานีอาหารและเครื่องดื่ม พร้อมนโยบายน้ำแข็งและบรรจุภัณฑ์ที่ระบุแล้ว</small>}
               {key === "qr-orders-service" && <small>{localDevelopment ? "อ้างอิงเมนูสังเคราะห์ที่สั่งได้ทั้งอาหารและเครื่องดื่มครบภาษาไทย/อังกฤษ พร้อม QR โต๊ะ; ยังไม่ใช่การอนุมัติเปิดใช้จริง" : "สถานะอ้างอิงเฉพาะเมนูจริงที่เผยแพร่และการตั้งค่า QR; protected ordering ยังไม่เปิดใช้จริง"}</small>}
               {key === "reservations-events" && <small>สถานะอ้างอิงนโยบายการจองและนโยบายมัดจำงานเลี้ยงที่บันทึกไว้; ทั้งสองส่วนต้องพร้อมก่อนจึงจะแสดงความพร้อม</small>}
-              {key === "governance" && <small>{localDevelopment ? "อ่านจาก revision สังเคราะห์ที่เผยแพร่พร้อม audit โดย owner; ไม่ใช่การอนุมัตินโยบายจริงหรือกฎหมาย" : "อ่านจาก revision จริงและ audit ใน protected staging; ไม่แทนการอนุมัติทางกฎหมายหรือ production"}</small>}
+              {key === "governance" && <small>{localDevelopment ? "อ่านจาก revision สังเคราะห์ที่เผยแพร่พร้อม audit โดย owner; ไม่ใช่การอนุมัตินโยบายจริงหรือกฎหมาย" : "อ่านจาก revision จริงและ audit ใน protected runtime; ไม่แทนการอนุมัติทางกฎหมายหรือ production"}</small>}
               {key === "identity-security-access" && <small>ยืนยันอีเมลไม่ใช่ MFA; การเปิดใช้ตัวตนและการตรวจความปลอดภัยเป็น gate ภายนอก โดย authenticator-app MFA ถูกเลื่อนตามการตัดสินใจของเจ้าของ</small>}
               {key === "dashboards-ipad-cms" && <small>อ่านจาก revision CMS ที่บันทึกไว้; การยอมรับอุปกรณ์ iPad จริงยังรอการตรวจที่ร้าน</small>}
               {key === "marketing-bi" && <small>{localDevelopment ? "ต้องมีแคมเปญสังเคราะห์ที่กำลังทำงาน, analytics สังเคราะห์ และ daily metric ที่ owner อนุมัติ; ไม่ยืนยันผลธุรกิจจริง" : "แสดงสถานะจากข้อมูล actual ที่เชื่อมแล้วเท่านั้น; synthetic analytics ไม่ถูกรวมเป็นข้อมูลธุรกิจจริง"}</small>}
-              {key === "infrastructure-integrations" && <small>{localDevelopment ? "ตรวจพบ D1 และ R2 local bindings เท่านั้น; ไม่ทดสอบการเชื่อมต่อภายนอก และ Resend/LINE ยังปิดการส่งจริง" : "ตรวจสถานะเฉพาะ bindings ใน protected staging; ไม่ยืนยันการเชื่อมต่อผู้ให้บริการ และ Resend/LINE ยังปิดการส่งจริง"}</small>}
+              {key === "infrastructure-integrations" && <small>{localDevelopment ? "ตรวจพบ D1 และ R2 local bindings เท่านั้น; ไม่ทดสอบการเชื่อมต่อภายนอก และ Resend/LINE ยังปิดการส่งจริง" : "ตรวจสถานะ bindings ใน protected runtime; ไม่ยืนยันการเชื่อมต่อผู้ให้บริการ และ Resend/LINE ยังปิดการส่งจริง"}</small>}
               {key === "backup-continuity-handover" && <small>การกู้คืนในเครื่องไม่ยืนยัน encrypted backup/restore ของผู้ให้บริการ; ต้องทดสอบและอนุมัติจากภายนอกก่อนเปิดใช้จริง</small>}
               {key === "backup-continuity-handover" && <small>ยังไม่มีหลักฐานสำรอง/กู้คืนจากผู้ให้บริการที่บันทึกในระบบ; การทดสอบ local ไม่ยืนยัน RPO/RTO</small>}
               <small>{value.revision === null

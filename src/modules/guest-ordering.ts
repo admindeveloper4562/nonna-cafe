@@ -1,13 +1,20 @@
-import { GuestTableResolutionSchema, QrOrderingSuspensionValueSchema, RestaurantSettingsSchema, type QrOrderingSuspension } from "../../packages/contracts/src";
+import { GuestTableResolutionSchema, RestaurantSettingsSchema, type QrOrderingSuspension } from "../../packages/contracts/src";
 import { apiFailure, isLocalDevelopment, type RequestContext } from "./auth";
+import { isolatedTestOperationAuthorized, productionOperationAuthorized, protectedAuthRuntimeEnabled } from "../runtime/environment-policy";
+import { moduleActivationRequestedWithDependencies } from "../runtime/module-registry";
+import { readOperationalEmergency } from "../runtime/operational-emergency";
 
 export type GuestOrderingScope = "synthetic" | "actual";
 
 export function guestOrderingScope(context: RequestContext): GuestOrderingScope | null {
-  if (context.env.APP_ENV === "staging"
-    && context.env.DEV_AUTH_ENABLED === "false"
-    && String(context.env.PROTECTED_AUTH_ENABLED) === "true"
-    && String((context.env as Env & { PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED?: string }).PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED) === "true") {
+  const env = context.env as Env & { PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED?: string };
+  const appEnvironment = String(env.APP_ENV);
+  const actualEnabled = appEnvironment === "production"
+    ? productionOperationAuthorized(env)
+    : appEnvironment === "test" ? isolatedTestOperationAuthorized(env)
+      : appEnvironment === "staging" && protectedAuthRuntimeEnabled(env);
+  const actualDependenciesEnabled = moduleActivationRequestedWithDependencies(env, "service_day");
+  if (actualEnabled && actualDependenciesEnabled && String(env.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED) === "true") {
     return "actual";
   }
   if (isLocalDevelopment(context)) return "synthetic";
@@ -23,9 +30,7 @@ export async function resolveGuestTable(context: RequestContext) {
     return apiFailure(context, "CSRF_REJECTED", "The table request could not be verified.", 403);
   }
   const synthetic = scope === "synthetic";
-  const suspension = await readQrOrderingSuspension(context.env.DB, synthetic);
-  if (!suspension) return apiFailure(context, "SERVICE_UNAVAILABLE", "Table ordering configuration is unavailable.", 503);
-  if (suspension.suspended) return unavailable(context);
+  if (await guestOrderingSuspended(context.env.DB, synthetic)) return unavailable(context);
 
   const locator = context.req.param("locator");
   if (typeof locator !== "string" || !/^[a-f0-9]{48}$/.test(locator)) return unavailable(context);
@@ -69,8 +74,6 @@ export async function activeGuestSession(context: RequestContext, requestedScope
   const token = readGuestCookie(context.req.header("cookie"));
   if (!token) return null;
   const synthetic = requestedScope === "synthetic";
-  const suspension = await readQrOrderingSuspension(context.env.DB, synthetic);
-  if (!suspension || suspension.suspended) return null;
   const actualDayGuard = synthetic ? "" : "AND EXISTS (SELECT 1 FROM actual_service_days WHERE status = 'open')";
   return context.env.DB.prepare(`SELECT guest.id AS guestDeviceSessionId, guest.session_id AS sessionId,
       guest.is_synthetic AS synthetic
@@ -91,20 +94,15 @@ export async function activeGuestSession(context: RequestContext, requestedScope
     .first<{ guestDeviceSessionId: string; sessionId: string; synthetic: number }>();
 }
 
+export async function guestOrderingSuspended(db: D1Database, synthetic: boolean) {
+  const state = await readOperationalEmergency(db, synthetic);
+  return !state?.configured || state.suspendedModules.includes("guest_ordering");
+}
+
 export async function readQrOrderingSuspension(db: D1Database, synthetic = true): Promise<QrOrderingSuspension | null> {
-  const row = synthetic
-    ? await db.prepare(`SELECT revision, value_json AS valueJson FROM settings_revisions
-        WHERE setting_key = 'qr_ordering_emergency' AND state = 'published' ORDER BY revision DESC LIMIT 1`)
-      .first<{ revision: number; valueJson: string }>()
-    : await db.prepare(`SELECT revision.revision, revision.value_json AS valueJson FROM settings_revisions revision
-        JOIN users author ON author.id = revision.author_id AND author.is_synthetic = 0
-        WHERE revision.setting_key = 'qr_ordering_emergency' AND revision.state = 'published'
-        ORDER BY revision.revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>();
-  if (!row) return synthetic ? { suspended: false, revision: 0 } : null;
-  try {
-    const value = QrOrderingSuspensionValueSchema.parse(JSON.parse(row.valueJson));
-    return { suspended: value.suspended, revision: row.revision };
-  } catch { return null; }
+  const state = await readOperationalEmergency(db, synthetic);
+  if (!state?.configured) return null;
+  return { suspended: state.suspendedModules.includes("guest_ordering"), revision: state.revision };
 }
 
 async function resolveCurrentTable(db: D1Database, locator: string, synthetic = true) {

@@ -166,7 +166,7 @@ Baseline classifications reproduce the audit's original finding types, not final
 | --- | --- | --- | --- | --- | --- |
 | EVT-G-01 | Missing | Public inquiry | Events page and approved event request flow. | EVT-001, WEB-005 | Unreconciled |
 | EVT-G-02 | Partial | Custom event menus | Event-specific approved pricing/items rather than only ordinary menu preorders. | EVT-001, MENU-002 | Unreconciled |
-| EVT-G-03 | Verify | Assigned coordinator | Authorized manager assignment and visibility. | EVT-001, RMS-01 | Unreconciled |
+| EVT-G-03 | Verify | Assigned coordinator | Authorized manager assignment and visibility. | EVT-001, RMS-01 | Implemented but unqualified (blue): PR #82 source commit `b0d61ab429a1354c89de85b89bfab4330d273f5c` adds revisioned owner/manager assignment, active synthetic-manager validation, name-only visibility, and audit evidence. API/UI tests passed 7/7, TypeScript, targeted ESLint, diff check, and fresh local migration replay passed. Exact remote engineering/frozen-spec qualification and independent review are pending. Synthetic/local only; integrate after PR #77 migration 0091. |
 | EVT-G-04 | Partial | Separate event-table bills | Support per-table settlement without duplicate financial recognition; event/ordinary partition alone insufficient. | EVT-001, BILL-001 | Unreconciled |
 | EVT-G-05 | Partial | Deposit cancellation | Explicit owner-review state and policy-driven resolution. | EVT-001, PAY-001 | Unreconciled |
 | EVT-G-06 | Verify | Deposit refund | Audited disposition linked to original verified deposit. | EVT-001, PAY-001 | Unreconciled |
@@ -358,10 +358,19 @@ Baseline classifications reproduce the audit's original finding types, not final
 
 ## Next engineering actions
 
-1. Continue AUTH-G-02 on draft PR #56: implement allowlisted initial-owner email verification before password creation, then the remote iPad sign-in UI for existing protected endpoints; preserve loopback-only routes and keep PROTECTED_AUTH_ENABLED false.
-2. Keep staging on the guarded health-only worker. Its latest verified smoke is run 46973219445; migration 0078 was applied in guarded run 46957003852. Candidate migrations 0079–0080 are neither integrated nor applied.
-3. Extend the existing row-level gap review with implementation, exact test, integration and external evidence; do not bulk-close entries from PR merge or aggregate CI state.
-4. Reuse the existing configuration-consumer matrix and task mappings when advancing ordinary CMS and operations requirements.
-5. Close mandatory gaps only with exact implementation and test evidence; use the Notion G01–G13 definitions for release qualification and stop at G13 for explicit owner approval.
+1. Preserve and review live PRs #79–#82 without duplicating their implementation. Integrate #79 only through existing protections, then reconcile the candidate's `wrangler.jsonc`, `packages/contracts/src/index.ts` and `src/modules/zone-layout.ts` overlaps.
+2. Sequence overlapping report work: qualify/integrate #80 before reconciling divergent #81, then run exact-head checks again.
+3. Centrally sequence PR #82's proposed migration 0092 after the current integrated migration inventory 0001–0091; do not apply it to production.
+4. Submit the dedicated Production Foundation candidate based on live develop for exact remote engineering/frozen-spec checks and independent review. Continue WP-19 PF-01–PF-30 while keeping all operational and provider gates closed.
+5. Extend the existing row-level gap review with source, exact-test, integration and external evidence; do not bulk-close entries from a PR merge or aggregate test count.
+6. Close release gates only with exact package evidence and stop at G13 for explicit owner approval. Keep the staging boundary health-only and production untouched.
 
 Limitations: this document is a complete ID-level import with provisional existing-task routing, not a fresh line-by-line 251-item audit or an independent release qualification. Per-row source/test links and canonical status updates are still required as work is accepted. All confidential owner values remain in protected configuration.
+
+## 2026-12-04 Production Foundation directive supplement
+
+Owner decision DEC-010 added PF-01 through PF-30 as a distinct implementation work package in `docs/implementation/tasks.json` (`WP-19`, registry 0.2.85). All 30 tasks remain in progress; this supplement does not close or reclassify any of the 251 NONNA-DELTA-001 entries, RMS requirements, QA-RMS requirements or prior decisions.
+
+The candidate slices for PF-06, PF-07, PF-08, PF-16, PF-17, PF-18, PF-20, PF-21, PF-24 and PF-25 are **BLUE**: preflight excludes its generated manifest from client-secret scanning; production operations and public routes fail closed during maintenance/unconfigured state while owner access is retained; empty schema replay is tested; and module readiness/dependencies use separated request/authorization/effective state. Emergency suspension now reaches supported local synthetic workflows, scheduled notifications are filtered by provenance before limiting, and manager resumption is preserved in the authorized local synthetic workspace. Implementation commit `1b5e870f5b0d2c3ab8e07d8717f89db5417d2141` passed local lint/typecheck/build and 442/442 unit tests; current exact-head hosted checks and review status are linked from PR #83. Predecessor `0e871d2` passed exact PR engineering and frozen-spec CI. These changes do not complete their PF tasks; provider/native recovery, upgrade-path and full 18-step acceptance, external configuration and fresh independent review remain open. `runtimeModules` reports implementation status as unassessed and qualification as unverified; it does not infer either from a flag.
+
+PF-01–PF-05, PF-09–PF-15, PF-19, PF-22–PF-23 and PF-26–PF-30 remain **WHITE for this supplement**: related source may exist, but this handoff did not complete feature-by-feature acceptance mapping and verification for those items. PF-09 has fresh replay evidence only; upgrade-path validation remains open. All 30 tasks remain individually open in WP-19. See [the exact 2026-12-04 Production Foundation handoff](../handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md) for the candidate, test evidence, preflight blockers and integration order. No production action occurred; G13 remains a separate pending owner gate.

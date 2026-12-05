@@ -8,14 +8,16 @@ import {
   EmployeeIdReleaseMutationSchema,
   EmployeePinResetInputSchema,
   EmployeePinSetupMutationSchema,
+  ProtectedEmployeePinSetupIssueSchema,
   EmployeeCreateInputSchema,
   EmployeeEditInputSchema,
   type EmployeeClassification,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, digest, getActor, getProtectedActor, hasCapability, isLocalDevelopment, randomToken, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { formatEmployeeId } from "./employee-id";
 import { inspectImage } from "../media/inspect-image";
 import { readBoundedBytes, readBoundedJsonBody } from "./request-body";
+import { protectedEmployeePhotoWriteAuthorized, protectedEmployeePinSetupAuthorized } from "../runtime/environment-policy";
 
 const maxEmployeePhotoBytes = 5 * 1024 * 1024;
 
@@ -31,11 +33,15 @@ employeesAdminApi.get("/admin/employees", async (context) => {
       e.employee_id AS employeeId, e.classification, e.full_name AS fullName, e.nickname, e.email, e.phone,
       e.position, e.employment_started_on AS employmentStartedOn, e.internal_notes AS internalNotes,
       e.employment_status AS employmentStatus,
-      ${synthetic ? "CASE WHEN e.user_id IS NULL THEN 'not_provisioned' ELSE COALESCE(u.status, 'disabled') END" : "'not_provisioned'"} AS accessStatus,
-      ${synthetic ? `CASE WHEN credential.employee_record_id IS NULL THEN 'not_started'
+      ${synthetic ? "CASE WHEN e.user_id IS NULL THEN 'not_provisioned' ELSE COALESCE(u.status, 'disabled') END"
+        : `CASE WHEN e.user_id IS NULL THEN 'not_provisioned' WHEN u.status <> 'active' THEN 'disabled'
+          WHEN EXISTS (SELECT 1 FROM protected_auth_identities identity WHERE identity.user_id = e.user_id
+            AND identity.auth_method = 'employee_pin' AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL)
+          THEN 'active' ELSE 'invited' END`} AS accessStatus,
+      CASE WHEN credential.employee_record_id IS NULL THEN 'not_started'
         WHEN credential.activated_at IS NOT NULL THEN 'active'
-        WHEN credential.setup_expires_at <= ? THEN 'expired' ELSE 'pending' END` : "'not_started'"} AS pinSetupStatus,
-      ${synthetic ? "credential.setup_expires_at" : "NULL"} AS pinSetupExpiresAt,
+        WHEN credential.setup_expires_at <= ? THEN 'expired' ELSE 'pending' END AS pinSetupStatus,
+      credential.setup_expires_at AS pinSetupExpiresAt,
       (SELECT photo.uploaded_at FROM employee_profile_photos photo
         WHERE photo.employee_record_id = e.id AND photo.replaced_at IS NULL
           AND photo.is_synthetic = e.is_synthetic
@@ -44,12 +50,12 @@ employeesAdminApi.get("/admin/employees", async (context) => {
         LIMIT 1) AS profilePhotoUploadedAt,
       e.revision
     FROM employee_records e
-    ${synthetic ? "LEFT JOIN users u ON u.id = e.user_id LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id" : ""}
+    LEFT JOIN users u ON u.id = e.user_id
+    LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id
     WHERE e.is_synthetic = ? AND (? = 'owner' OR e.supervisor_user_id = ?)
     ORDER BY e.classification, e.employee_id`)
-    .bind(...(synthetic ? [now] : []), Number(synthetic), actor.user.role, actor.user.id).all<Record<string, unknown>>();
-  const photoWriteEnabled = synthetic || (context.env.APP_ENV === "staging"
-    && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
+    .bind(now, Number(synthetic), actor.user.role, actor.user.id).all<Record<string, unknown>>();
+  const photoWriteEnabled = synthetic || protectedEmployeePhotoWriteAuthorized(context.env);
   context.header("Cache-Control", "no-store");
   return context.json(AdminEmployeesSchema.parse({ employees: rows.results, synthetic, photoWriteEnabled }));
 });
@@ -202,7 +208,8 @@ employeesAdminApi.get("/admin/employees/:id/history", async (context) => {
   });
   const photoDispositionEnabled = actor.user.role === "owner" && (synthetic
     ? context.env.APP_ENV === "development"
-    : context.env.APP_ENV === "staging" && String(context.env.PROTECTED_PRIVACY_ENABLED) === "true");
+    : String(context.env.PROTECTED_PRIVACY_ENABLED) === "true"
+      && (context.env.APP_ENV === "staging" || context.env.APP_ENV === "production" && String(context.env.PRIVACY_POLICY_APPROVED) === "true"));
   context.header("Cache-Control", "no-store");
   return context.json(AdminEmployeeHistorySchema.parse({ employeeId: access.employeeId, history: result.results,
     profilePhotos: photos, photoDispositionEnabled }));
@@ -215,8 +222,7 @@ employeesAdminApi.put("/admin/employees/:id/photo", async (context) => {
   if (actor.user.role !== "owner" && actor.user.role !== "manager") {
     return apiFailure(context, "FORBIDDEN", "Only an owner or manager can update employee photos.", 403);
   }
-  const photoWriteEnabled = synthetic || (context.env.APP_ENV === "staging"
-    && String(context.env.PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED) === "true");
+  const photoWriteEnabled = synthetic || protectedEmployeePhotoWriteAuthorized(context.env);
   if (!photoWriteEnabled) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   if (context.req.header("x-employee-photo-consent") !== "confirmed") {
     return apiFailure(context, "INVALID_REQUEST", "Confirm the employee's permission before uploading a profile photo.", 422);
@@ -392,6 +398,116 @@ employeesAdminApi.post("/admin/employees/:id/pin-reset", async (context) => {
   context.header("Cache-Control", "no-store");
   return context.json(EmployeePinSetupMutationSchema.parse({ employeeId: employee.employeeId,
     setupExpiresAt, pinSetupStatus: "pending", revision: employee.revision + 1 }));
+});
+
+employeesAdminApi.post("/admin/employees/:id/protected-pin-setup", async (context) => {
+  const flags = context.env as Env & { PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED?: string };
+  const actor = await getProtectedActor(context, protectedEmployeePinSetupAuthorized(context.env)
+    && String(flags.PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED) === "true", "employees:write", true, "configuration");
+  if (actor instanceof Response) return actor;
+  if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
+    return apiFailure(context, "INVALID_REQUEST", "Employee access revision is required.", 400);
+  }
+  const body = await readBoundedJsonBody(context.req.raw, 2048);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST",
+    "Check the employee access request.", body.kind === "too-large" ? 413 : 400);
+  const parsed = EmployeePinResetInputSchema.safeParse(body.value);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Reload the employee record before opening PIN setup.", 422);
+
+  const id = context.req.param("id");
+  const employee = await context.env.DB!.prepare(`SELECT employee.id, employee.employee_id AS employeeId,
+      employee.classification, employee.user_id AS userId, employee.employment_status AS employmentStatus,
+      employee.revision, employee.email, user.status AS userStatus, user.auth_provider AS authProvider,
+      user.is_synthetic AS userIsSynthetic, user.role AS userRole,
+      credential.credential_revision AS credentialRevision, credential.setup_requested_at AS setupRequestedAt,
+      credential.activated_at AS activatedAt
+    FROM employee_records employee
+    LEFT JOIN users user ON user.id = employee.user_id
+    LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = employee.id
+    WHERE employee.id = ? AND employee.is_synthetic = 0
+      AND (? = 'owner' OR (employee.supervisor_user_id = ? AND employee.classification IN ('S', 'R', 'C')))
+    LIMIT 1`).bind(id, actor.user.role, actor.user.id).first<{
+      id: string; employeeId: string; classification: EmployeeClassification; userId: string | null;
+      employmentStatus: string; revision: number; email: string; userStatus: string | null;
+      authProvider: string | null; userIsSynthetic: number | null; userRole: string | null;
+      credentialRevision: number | null; setupRequestedAt: string | null; activatedAt: string | null;
+    }>();
+  if (!employee) return apiFailure(context, "NOT_FOUND", "The employee record was not found or is not in your scope.", 404);
+  if (employee.classification === "O" || !mayManageClassification(actor.user.role, employee.classification)) {
+    return apiFailure(context, "FORBIDDEN", "Only an owner can open manager PIN setup; owner identities do not use employee PINs.", 403);
+  }
+  if (employee.revision !== parsed.data.expectedRevision) return apiFailure(context, "CONFLICT", "The employee record changed. Reload before opening PIN setup.", 409);
+  if (["resigned", "suspended"].includes(employee.employmentStatus)) {
+    return apiFailure(context, "CONFLICT", "Reinstate the employee before opening PIN setup.", 409);
+  }
+  if (employee.userId && (employee.userIsSynthetic !== 0 || employee.authProvider !== "development"
+    || employee.userRole !== (employee.classification === "M" ? "manager" : "staff") || employee.userStatus !== "active")) {
+    return apiFailure(context, "CONFLICT", "The employee account is not in an active protected state.", 409);
+  }
+
+  const now = new Date().toISOString();
+  if (employee.setupRequestedAt && Date.parse(employee.setupRequestedAt) > Date.now() - 60_000) return rateLimited(context);
+  const requestId = crypto.randomUUID();
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+  const rateLimit = await context.env.DB!.prepare(`INSERT INTO auth_email_rate_limits
+      (user_id, window_started_at, request_count, last_requested_at, last_request_id)
+    VALUES (?, ?, 1, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      window_started_at = CASE WHEN auth_email_rate_limits.window_started_at <= ? THEN excluded.window_started_at ELSE auth_email_rate_limits.window_started_at END,
+      request_count = CASE WHEN auth_email_rate_limits.window_started_at <= ? THEN 1 ELSE auth_email_rate_limits.request_count + 1 END,
+      last_requested_at = excluded.last_requested_at, last_request_id = excluded.last_request_id
+    WHERE auth_email_rate_limits.window_started_at <= ? OR (auth_email_rate_limits.request_count < 5
+      AND auth_email_rate_limits.last_requested_at <= ?)`)
+    .bind(actor.user.id, now, now, requestId, hourAgo, hourAgo, hourAgo, minuteAgo).run();
+  if (rateLimit.meta.changes !== 1) return rateLimited(context);
+
+  const setupCode = randomToken();
+  const setupTokenHash = await digest(setupCode);
+  const setupExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const revision = employee.revision + 1;
+  const operationId = crypto.randomUUID();
+  const db = context.env.DB!;
+  const credentialMutation = employee.credentialRevision === null
+    ? db.prepare(`INSERT INTO employee_auth_credentials
+        (employee_record_id, setup_expires_at, setup_token_hash, setup_requested_at, setup_employee_revision,
+         reset_by, created_at, updated_at, last_operation_id)
+      SELECT id, ?, ?, ?, ?, ?, ?, ?, ? FROM employee_records WHERE id = ? AND is_synthetic = 0 AND revision = ?
+        AND employment_status NOT IN ('resigned', 'suspended')`)
+      .bind(setupExpiresAt, setupTokenHash, now, revision, actor.user.id, now, now, operationId, id, employee.revision)
+    : db.prepare(`UPDATE employee_auth_credentials SET setup_expires_at = ?, setup_token_hash = ?,
+        setup_requested_at = ?, setup_employee_revision = ?, activated_at = NULL, pin_salt = NULL, pin_hash = NULL,
+        pin_iterations = NULL, failed_attempts = 0, locked_until = NULL, reset_by = ?, updated_at = ?,
+        credential_revision = credential_revision + 1, last_operation_id = ?
+      WHERE employee_record_id = ? AND credential_revision = ? AND EXISTS (SELECT 1 FROM employee_records
+        WHERE id = ? AND is_synthetic = 0 AND revision = ? AND employment_status NOT IN ('resigned', 'suspended'))`)
+      .bind(setupExpiresAt, setupTokenHash, now, revision, actor.user.id, now, operationId,
+        id, employee.credentialRevision, id, employee.revision);
+  const statements = [credentialMutation,
+    db.prepare(`UPDATE employee_records SET revision = ?, updated_at = ?
+      WHERE id = ? AND is_synthetic = 0 AND revision = ? AND EXISTS (SELECT 1 FROM employee_auth_credentials
+        WHERE employee_record_id = ? AND last_operation_id = ? AND setup_token_hash = ?)`)
+      .bind(revision, now, id, employee.revision, id, operationId, setupTokenHash),
+    db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id IS NOT NULL AND user_id IS ? AND revoked_at IS NULL
+      AND EXISTS (SELECT 1 FROM employee_records WHERE id = ? AND is_synthetic = 0 AND revision = ?)`)
+      .bind(now, employee.userId, id, revision),
+    db.prepare(`INSERT INTO audit_events
+      (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+      SELECT ?, ?, 'employee.auth.pin.setup.opened', 'employee_record', ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM employee_records WHERE id = ? AND is_synthetic = 0 AND revision = ?)
+        AND EXISTS (SELECT 1 FROM employee_auth_credentials WHERE employee_record_id = ? AND last_operation_id = ? AND setup_token_hash = ?)`)
+      .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
+        JSON.stringify({ employeeId: employee.employeeId, setupExpiresAt, previousPinActive: Boolean(employee.activatedAt) }),
+        id, revision, id, operationId, setupTokenHash)];
+  let result;
+  try { result = await db.batch(statements); }
+  catch { return apiFailure(context, "CONFLICT", "The employee access state changed. Reload and try again.", 409); }
+  if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1) {
+    return apiFailure(context, "CONFLICT", "The employee access state changed. Reload and try again.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json(ProtectedEmployeePinSetupIssueSchema.parse({ employeeId: employee.employeeId,
+    setupExpiresAt, pinSetupStatus: "pending", revision, setupCode }));
 });
 
 employeesAdminApi.post("/admin/employees/:id/release-expired-id", async (context) => {
@@ -587,11 +703,13 @@ async function authorize(context: RequestContext, capability: string, mutation =
 
 async function authorizeRoster(context: RequestContext, capability: string, mutation = false) {
   const synthetic = isLocalDevelopment(context);
-  const rosterEnabled = context.env.APP_ENV === "staging" && context.env.DEV_AUTH_ENABLED === "false"
-    && String(context.env.PROTECTED_AUTH_ENABLED) === "true"
-    && String((context.env as Env & { PROTECTED_EMPLOYEE_ROSTER_ENABLED?: string }).PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true";
-  if ((!synthetic && !rosterEnabled) || !context.env.DB) {
+  const rosterEnabled = String((context.env as Env & { PROTECTED_EMPLOYEE_ROSTER_ENABLED?: string }).PROTECTED_EMPLOYEE_ROSTER_ENABLED) === "true";
+  if (!context.env.DB) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  if (!synthetic) {
+    const actor = await getProtectedActor(context, rosterEnabled, capability, mutation, "configuration");
+    return actor instanceof Response ? actor : { actor, synthetic: false };
   }
   const actor = await getActor(context, { allowProtected: true });
   if (!actor) return apiFailure(context, "UNAUTHORIZED", "Sign in to manage employee records.", 401);

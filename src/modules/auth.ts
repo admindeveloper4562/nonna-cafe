@@ -6,6 +6,8 @@ import {
   DevelopmentAccountSchema,
 } from "../../packages/contracts/src";
 import { readBoundedJsonBody } from "./request-body";
+import { isolatedTestOperationAuthorized, productionOperationAuthorized, productionOwnerAccessAuthorized, protectedAuthRuntimeEnabled } from "../runtime/environment-policy";
+import { moduleActivationRequestedWithDependencies, type ModuleId } from "../runtime/module-registry";
 
 export type RequestEnvironment = { Bindings: Env; Variables: { requestId: string } };
 export type RequestContext = Context<RequestEnvironment>;
@@ -113,7 +115,7 @@ authApi.post("/logout", async (context) => {
 
 export async function getActor(context: RequestContext, options: { allowProtected?: boolean } = {}): Promise<Actor | null> {
   const localDevelopment = isLocalDevelopment(context);
-  const protectedSessionAllowed = options.allowProtected === true && protectedStagingAuthEnabled(context);
+  const protectedSessionAllowed = options.allowProtected === true && protectedAuthRuntimeEnabled(context.env);
   if ((!localDevelopment && !protectedSessionAllowed) || !context.env.DB) return null;
   const token = readCookie(context.req.header("cookie"), cookieName);
   if (!token) return null;
@@ -187,10 +189,17 @@ export async function getProtectedActor(
   featureEnabled: boolean,
   capability: string,
   mutation = false,
+  scope: "configuration" | "operation" = "operation",
 ): Promise<(Actor & { executionScope: "protected_actual" }) | Response> {
   const env = context.env;
-  if (env.APP_ENV !== "staging" || env.DEV_AUTH_ENABLED !== "false"
-    || String(env.PROTECTED_AUTH_ENABLED) !== "true" || featureEnabled !== true || !env.DB) {
+  if (!protectedAuthRuntimeEnabled(env) || featureEnabled !== true || !env.DB) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  if (env.APP_ENV === "production"
+    && !(scope === "configuration" ? productionOwnerAccessAuthorized(env) : productionOperationAuthorized(env))) {
+    return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  if (String(env.APP_ENV) === "test" && scope === "operation" && !isolatedTestOperationAuthorized(env)) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
 
@@ -201,10 +210,22 @@ export async function getProtectedActor(
   return { ...actor, executionScope: "protected_actual" };
 }
 
-export function protectedStagingAuthEnabled(context: RequestContext) {
-  const env = context.env;
-  return env.APP_ENV === "staging" && env.DEV_AUTH_ENABLED === "false"
-    && String(env.PROTECTED_AUTH_ENABLED) === "true";
+/** Resolve protected operational access through the registry's complete dependency chain. */
+export async function getProtectedModuleActor(
+  context: RequestContext,
+  moduleId: ModuleId,
+  capability: string,
+  mutation = false,
+  scope: "configuration" | "operation" = "operation",
+  additionalActivationEnabled = true,
+): Promise<(Actor & { executionScope: "protected_actual" }) | Response> {
+  const enabled = additionalActivationEnabled
+    && moduleActivationRequestedWithDependencies(context.env, moduleId);
+  return getProtectedActor(context, enabled, capability, mutation, scope);
+}
+
+export function protectedExecutionEnabled(context: RequestContext) {
+  return protectedAuthRuntimeEnabled(context.env);
 }
 
 export function hasCapability(actor: Actor, capability: string) {

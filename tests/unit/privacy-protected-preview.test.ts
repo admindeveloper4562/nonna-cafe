@@ -50,7 +50,7 @@ function database() {
 
 function env(overrides: Record<string, unknown> = {}) {
   return {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true",
     PUBLIC_ORIGIN: "https://staging.nonna.example", DB: database(),
     ASSETS: { fetch: async () => new Response() }, ...overrides,
   } as never;

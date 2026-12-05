@@ -120,6 +120,7 @@ async function setup(options: FixtureOptions = {}) {
   } as unknown as R2Bucket;
   const env = {
     APP_ENV: appEnv,
+    ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
     DEV_AUTH_ENABLED: appEnv === "development" ? "true" : "false",
     PROTECTED_AUTH_ENABLED: options.protectedAuth ?? (appEnv === "staging" ? "true" : "false"),
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: options.protectedRoster ?? "false",

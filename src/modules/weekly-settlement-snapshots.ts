@@ -1,12 +1,13 @@
 import { PreparedWeeklySettlementReportSchema, type PreparedWeeklySettlementReport } from "../../packages/contracts/src";
 import { buildWeeklySettlementReport } from "./admin-reports";
+import { isolatedSyntheticOperationAuthorized, type RuntimeEnvironment } from "../runtime/environment-policy";
 
 export const weeklySettlementCron = "15 17 * * 0";
 const bangkokOffsetMs = 7 * 60 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
 
 type ScheduledReportEvent = { scheduledTime: number; cron: string };
-type ScheduledReportEnvironment = { DB?: D1Database };
+type ScheduledReportEnvironment = RuntimeEnvironment & { DB?: D1Database };
 type SnapshotRow = {
   weekStartDate: string;
   weekEndDate: string;
@@ -69,6 +70,8 @@ export async function handleWeeklySettlementScheduled(
   environment: ScheduledReportEnvironment,
 ) {
   if (event.cron !== weeklySettlementCron) return;
+  // This job prepares a synthetic snapshot only. It runs only in disposable synthetic test scope.
+  if (!isolatedSyntheticOperationAuthorized(environment)) return;
   if (!environment.DB) throw new Error("weekly_settlement_database_unavailable");
   try {
     await prepareWeeklySettlementSnapshot(environment.DB, event);

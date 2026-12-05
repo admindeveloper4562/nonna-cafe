@@ -26,7 +26,8 @@ function createDatabase(seedLegacyRequest = false) {
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys = ON;");
   sqlite.exec(`
-    CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT, display_name TEXT, role TEXT, status TEXT, auth_provider TEXT);
+    CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT, display_name TEXT, role TEXT, status TEXT, auth_provider TEXT,
+      is_synthetic INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE sessions(id TEXT PRIMARY KEY, user_id TEXT, token_hash TEXT, csrf_token TEXT, issued_at TEXT, expires_at TEXT,
       last_seen_at TEXT, revoked_at TEXT, auth_method TEXT);
     CREATE TABLE employee_records(id TEXT PRIMARY KEY, user_id TEXT, classification TEXT, employment_status TEXT);
@@ -45,7 +46,8 @@ function createDatabase(seedLegacyRequest = false) {
     CREATE TABLE guest_device_sessions(id TEXT PRIMARY KEY, session_id TEXT, table_id TEXT, token_hash TEXT, revoked_at TEXT, is_synthetic INTEGER);
     CREATE TABLE orders(id TEXT PRIMARY KEY, session_id TEXT, status TEXT, is_synthetic INTEGER);
     CREATE TABLE bills(id TEXT PRIMARY KEY, session_id TEXT, bill_reference TEXT, status TEXT, is_synthetic INTEGER);
-    CREATE TABLE settings_revisions(id TEXT PRIMARY KEY, setting_key TEXT, revision INTEGER, value_json TEXT, state TEXT);
+    CREATE TABLE settings_revisions(id TEXT PRIMARY KEY, setting_key TEXT, revision INTEGER, value_json TEXT, state TEXT,
+      author_id TEXT, created_at TEXT);
   `);
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0045_service_requests.sql"), "utf8"));
   const db = {
@@ -71,7 +73,8 @@ function createDatabase(seedLegacyRequest = false) {
   for (const [id, role, token] of [
     ["manager-1", "manager", managerToken], ["receptionist-1", "staff", staffToken], ["cook-1", "staff", cookToken],
   ] as const) {
-    sqlite.prepare("INSERT INTO users VALUES (?, ?, ?, ?, 'active', 'development')").run(id, `${id}@example.test`, id, role);
+    sqlite.prepare("INSERT INTO users (id, email, display_name, role, status, auth_provider) VALUES (?, ?, ?, ?, 'active', 'development')")
+      .run(id, `${id}@example.test`, id, role);
     sqlite.prepare(`INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'development')`).run(
       `session-${id}`, id, hash(token), `csrf-${id}`, now, expiry, now,
     );
@@ -114,8 +117,9 @@ function publishProfile(sqlite: DatabaseSync, settings: Partial<ReturnType<typeo
     icePolicy: { mode: "unconfigured" }, takeawayPackagingPolicy: { mode: "unconfigured" }, ...settings,
   });
   const revision = (sqlite.prepare("SELECT COALESCE(MAX(revision), 0) AS revision FROM settings_revisions WHERE setting_key='restaurant_profile'").get() as { revision: number }).revision + 1;
-  sqlite.prepare("INSERT INTO settings_revisions VALUES (?, 'restaurant_profile', ?, ?, 'published')")
-    .run(`profile-${revision}`, revision, JSON.stringify(profile));
+  sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
+    VALUES (?, 'restaurant_profile', ?, ?, 'published', NULL, ?)`)
+    .run(`profile-${revision}`, revision, JSON.stringify(profile), new Date().toISOString());
 }
 
 function testApp() {

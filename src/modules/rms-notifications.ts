@@ -296,7 +296,7 @@ async function hashDeliveryRequest(id: string, expectedRevision: number) {
 
 async function lineDeliveryConfiguration(env: Env, db: D1Database) {
   const runtime = env as Env & { LINE_DELIVERY_ENABLED?: string; LINE_CHANNEL_ACCESS_TOKEN?: string; LINE_RECIPIENT_ID?: string; NONNA_APPLICATION_BASE_URL?: string };
-  if (runtime.APP_ENV !== "development" || runtime.LINE_DELIVERY_ENABLED !== "true"
+  if (runtime.APP_ENV !== "development" || String(runtime.LINE_DELIVERY_ENABLED) !== "true"
     || !runtime.LINE_CHANNEL_ACCESS_TOKEN?.trim() || !runtime.LINE_RECIPIENT_ID?.trim()) return null;
   try {
     const row = await db.prepare(`SELECT value_json AS valueJson FROM settings_revisions

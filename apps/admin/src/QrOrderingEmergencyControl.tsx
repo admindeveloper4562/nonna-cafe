@@ -55,7 +55,7 @@ export function QrOrderingEmergencyControl({ session, localDevelopment }: {
     } finally { setBusy(false); }
   }
 
-  const heading = localDevelopment ? "ข้อมูลสังเคราะห์ · local only" : "การตั้งค่าจริง · protected staging";
+  const heading = localDevelopment ? "ข้อมูลสังเคราะห์ · local only" : "การตั้งค่าจริง · protected runtime";
   return <section className="admin-configuration-panel" aria-labelledby="qr-ordering-suspension-heading">
     <div className="admin-configuration-panel__heading"><div><p className="admin-kicker">ควบคุมฉุกเฉิน · {heading}</p><h2 id="qr-ordering-suspension-heading">การสั่งผ่าน QR สำหรับแขก</h2></div>
       {state?.configured && state.suspended !== null && <span className={`admin-synthetic-tag${state.suspended ? " is-suspended" : ""}`}>{state.suspended ? "หยุดอยู่" : "เปิดอยู่"} · revision {state.revision}</span>}

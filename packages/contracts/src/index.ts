@@ -1,5 +1,7 @@
 export { ApiErrorSchema, HealthResponseSchema } from "./api";
 export type { ApiError } from "./api";
+export { AdminRuntimeReadinessSchema, PublicReadinessSchema } from "./runtime-readiness";
+export type { AdminRuntimeReadiness } from "./runtime-readiness";
 export {
   ContactTopicSchema,
   ContactSubmissionSchema,
@@ -117,6 +119,9 @@ export {
   EmployeePinResetInputSchema,
   EmployeePinSchema,
   EmployeePinSetupInputSchema,
+  ProtectedEmployeePinSetupInputSchema,
+  ProtectedEmployeePinSetupIssueSchema,
+  ProtectedEmployeePinSetupResultSchema,
   EmployeePinSetupMutationSchema,
   EmployeeProfilePhotoMutationSchema,
 } from "./employees";
@@ -132,6 +137,7 @@ export {
   TableCompatibilitySchema,
   TableStatusOperationInputSchema,
   StaffTableOperationsSchema,
+  ProtectedActualStaffTableOperationsSchema,
   WalkInDiningSessionInputSchema,
   StaffDiningSessionsSchema,
   ProtectedStaffDiningSessionsSchema,
@@ -212,6 +218,7 @@ export {
   AdminMenuCategoryRevisionsSchema,
   AdminMenuMediaResponseSchema,
   AdminMenuResponseSchema,
+  ProtectedPublishedMenuItemSchema,
   ProtectedAdminMenuResponseSchema,
   AdminMenuRevisionsSchema,
   AdminMediaAssetSchema,
@@ -244,7 +251,7 @@ export {
   MenuRollbackInputSchema,
   MenuWorkflowInputSchema,
 } from "./admin";
-export type { AdminMediaResponse, AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMenuRevisions, AdminOverview, AdminPageDraftInput, AdminPageEditInput, AdminPageRecord, AdminPageRevisions, AdminPagesResponse, AdminRole, AdminSession, DevelopmentAccount, MenuItemDraftInput } from "./admin";
+export type { AdminMediaResponse, AdminMenuCategory, AdminMenuItem, AdminMenuResponse, ProtectedAdminMenuResponse, AdminMenuRevisions, AdminOverview, AdminPageDraftInput, AdminPageEditInput, AdminPageRecord, AdminPageRevisions, AdminPagesResponse, AdminRole, AdminSession, DevelopmentAccount, MenuItemDraftInput } from "./admin";
 export {
   ApiLocaleSchema,
   MenuOptionChoiceSchema,
@@ -287,7 +294,7 @@ export {
   KitchenItemAvailabilityResultSchema,
 } from "./kitchen";
 export type { KitchenQueue, KitchenQueueItem, KitchenTransitionInput, KitchenStationOperations, KitchenStationPauseInput, KitchenItemAvailabilityInput, KitchenIssueCode, KitchenIssueRecord, KitchenIssueReportInput } from "./kitchen";
-export { FulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
+export { FulfillmentQueueSchema, ProtectedActualFulfillmentQueueSchema, FulfillmentActionInputSchema, FulfillmentActionResultSchema } from "./fulfillment";
 export type { FulfillmentQueue, FulfillmentQueueItem, FulfillmentActionInput } from "./fulfillment";
 export { MediaAssetSchema, MediaManifestSchema } from "./media";
 export type { MediaAsset, MediaDerivative, MediaManifest, ResponsiveMediaAsset } from "./media";
@@ -342,6 +349,8 @@ export {
   PrivateEventDepositPolicyTransitionResultSchema,
   PrivateEventDepositPolicyVerificationResultSchema,
   PrivateEventDepositPolicyWorkflowInputSchema,
+  PrivateEventCoordinatorAssignmentInputSchema,
+  PrivateEventCoordinatorsSchema,
   PrivateEventListSchema,
   PrivateEventPreorderApprovalInputSchema,
   PrivateEventPreorderConversionInputSchema,
@@ -353,7 +362,7 @@ export {
   PrivateEventStatusSchema,
   PrivateEventSchema,
 } from "./private-events";
-export type { PrivateEvent, PrivateEventDeposit, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
+export type { PrivateEvent, PrivateEventCoordinator, PrivateEventDeposit, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
   FeedbackReceiptSchema,
@@ -396,6 +405,10 @@ export {
   ProtectedQrOrderingSuspensionSchema,
   QrOrderingSuspensionValueSchema,
   QrOrderingSuspensionInputSchema,
+  EmergencySuspendedModuleSchema,
+  OperationalEmergencyReasonSchema,
+  OperationalEmergencyStateSchema,
+  OperationalEmergencyInputSchema,
   PreparationStationsDraftInputSchema,
   AdminPreparationStationsSchema,
   PreparationStationsVerificationResultSchema,
@@ -411,7 +424,7 @@ export {
   AdminWebsiteNavigationSchema,
   PublicWebsiteNavigationSchema,
 } from "./settings";
-export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, ProtectedQrOrderingSuspension, QrOrderingSuspensionInput, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
+export type { RestaurantSettings, ServiceItemPolicy, PaymentPolicy, AdminRestaurantSettings, AdminSettingsPatchInput, PublicRestaurantSettings, PreparationStationsSettings, AdminPreparationStations, AdminConfigurationReadiness, QrOrderingSuspension, ProtectedQrOrderingSuspension, QrOrderingSuspensionInput, OperationalEmergencyState, OperationalEmergencyInput, EmergencySuspendedModule, WebsiteNavigationSettings, AdminWebsiteNavigation, PublicWebsiteNavigation } from "./settings";
 export { AdminUserSchema, AdminUsersSchema, AdminUserEditInputSchema, AdminUserMutationSchema } from "./users";
 export type { AdminUser } from "./users";
 export {

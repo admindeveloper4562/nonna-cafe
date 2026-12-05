@@ -33,6 +33,7 @@ async function createFixture(options: {
   classification?: "M" | "R" | "C";
   feature?: boolean;
   serviceDaysFeature?: boolean;
+  floorOperationsFeature?: boolean;
   occupied?: boolean;
   d1ParameterLimit?: number;
 } = {}) {
@@ -89,6 +90,16 @@ async function createFixture(options: {
       VALUES (?, 'email_password', 0, ?, ?)`)
       .run(dayOpenedBy, now, now);
   }
+  if (role === "manager") {
+    db.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
+      VALUES ('protected-emergency-owner', 'emergency-owner@example.test', 'Emergency owner', 'owner', 'active', 'development', ?, ?, 0)`)
+      .run(now, now);
+  }
+  db.prepare(`INSERT INTO settings_revisions
+    (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+    VALUES ('actual-operational-emergency', 'operational_emergency_suspension', 1,
+      '{"suspendedModules":[],"reasonCode":null}', 'published', ?, ?, ?)`)
+    .run(role === "staff" ? dayOpenedBy : "protected-emergency-owner", now, now);
   const businessDate = bangkokServiceDate(now);
   db.prepare(`INSERT INTO actual_service_days
     (id, business_date, status, revision, opened_by, opened_at, last_operation_id, created_at, updated_at)
@@ -167,7 +178,9 @@ async function createFixture(options: {
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB,
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", DB,
+    PROTECTED_CMS_ENABLED: "true", PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true",
+    PROTECTED_ZONE_LAYOUT_ENABLED: options.floorOperationsFeature === false ? "false" : "true",
     ...(options.feature === false ? {} : { PROTECTED_STAFF_ORDERING_ENABLED: "true" }),
     ...(options.serviceDaysFeature === false ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: "true" }),
   } as unknown as Env;
@@ -210,6 +223,9 @@ it("fails closed when either protected staff ordering or actual service days is 
   expect((await sessionsRequest(orderingOff)).status).toBe(404);
   const serviceDaysOff = await createFixture({ serviceDaysFeature: false });
   expect((await sessionsRequest(serviceDaysOff)).status).toBe(404);
+  const floorOperationsOff = await createFixture({ floorOperationsFeature: false });
+  expect((await sessionsRequest(floorOperationsOff)).status).toBe(404);
+  expect((await orderRequest(floorOperationsOff)).status).toBe(404);
 });
 
 it("returns only open, occupied actual sessions and identifies the response as actual", async () => {

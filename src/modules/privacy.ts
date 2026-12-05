@@ -156,7 +156,9 @@ privacyApi.post("/admin/privacy/employee-photos/:id/dispose", async (context) =>
   if (actor instanceof Response) return actor;
   if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can authorize employee photo disposition.", 403);
   const synthetic = !("executionScope" in actor);
-  if ((synthetic && context.env.APP_ENV !== "development") || (!synthetic && context.env.APP_ENV !== "staging")) {
+  if ((synthetic && context.env.APP_ENV !== "development")
+    || (!synthetic && context.env.APP_ENV !== "staging" && context.env.APP_ENV !== "production")
+    || (!synthetic && context.env.APP_ENV === "production" && !privacyPolicyApproved(context))) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   const bucket = context.env.PRIVATE_MEDIA;
@@ -719,7 +721,7 @@ async function owner(context: RequestContext, mutation = false): Promise<Actor |
 }
 
 async function employeePhotoDispositionOwner(context: RequestContext) {
-  if (context.env.APP_ENV === "staging") {
+  if (context.env.APP_ENV === "staging" || context.env.APP_ENV === "production") {
     return getProtectedActor(context, String(context.env.PROTECTED_PRIVACY_ENABLED) === "true", "privacy:write", true);
   }
   if (context.env.APP_ENV !== "development") {

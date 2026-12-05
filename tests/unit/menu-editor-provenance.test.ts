@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createAdminMenuItem, getMenuEditorData } from "../../src/client/admin-api";
+import { createAdminMenuItem, getMenuEditorData, getProtectedAdminMenu } from "../../src/client/admin-api";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -51,11 +51,24 @@ it("uses explicit actual provenance when the protected endpoint succeeds", async
   const paths: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     paths.push(String(input));
-    return json({ source: "protected_actual", categories: [], items: [], mediaAssets: [] });
+    return json({ source: "protected_actual", categories: [], items: [], mediaAssets: [], publishedItems: [] });
   }));
 
   const result = await getMenuEditorData();
   expect(result.source).toBe("protected_actual");
+  expect(paths).toEqual(["/api/v1/admin/protected/menu"]);
+});
+
+it("loads published actual menu choices through the authenticated protected menu API", async () => {
+  const paths: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    paths.push(String(input));
+    return json({ source: "protected_actual", categories: [], items: [], mediaAssets: [],
+      publishedItems: [{ id: "actual-item", name: "ก๋วยเตี๋ยว", priceSatang: 12500, orderable: true }] });
+  }));
+
+  const result = await getProtectedAdminMenu();
+  expect(result.publishedItems).toEqual([{ id: "actual-item", name: "ก๋วยเตี๋ยว", priceSatang: 12500, orderable: true }]);
   expect(paths).toEqual(["/api/v1/admin/protected/menu"]);
 });
 

@@ -103,6 +103,11 @@ async function seedProtectedOwner(db: DatabaseSync) {
   db.prepare(`INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at, auth_method)
     VALUES ('protected-actual-service-day-session', ?, ?, ?, ?, ?, 'email_password')`)
     .run(ownerId, hash(token), csrf, now, new Date(Date.now() + 60 * 60_000).toISOString());
+  db.prepare(`INSERT INTO settings_revisions
+    (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+    VALUES ('actual-operational-emergency', 'operational_emergency_suspension', 1,
+      '{"suspendedModules":[],"reasonCode":null}', 'published', ?, ?, ?)`)
+    .run(ownerId, now, now);
   return now;
 }
 
@@ -124,10 +129,12 @@ function request(db: DatabaseSync, path: string, options: {
     headers.set("X-CSRF-Token", options.csrfToken ?? csrf);
   }
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: "true", PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true",
     ...(options.featureEnabled === undefined ? {} : { PROTECTED_SERVICE_DAYS_ENABLED: String(options.featureEnabled) }),
     ...(options.arrivalFeatureEnabled === undefined ? {} : { PROTECTED_ACTUAL_ARRIVALS_ENABLED: String(options.arrivalFeatureEnabled) }),
-    PROTECTED_ZONE_LAYOUT_ENABLED: String(options.layoutFeatureEnabled === true),
+    ...(options.arrivalFeatureEnabled === true ? { PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true" } : {}),
+    PROTECTED_ZONE_LAYOUT_ENABLED: String(options.layoutFeatureEnabled ?? options.featureEnabled === true),
     DB: asD1(db, options.includeTriggerChanges, options.changeCounts, options.beforeBatch),
   };
   return worker.request(`http://localhost/api/v1${path}`, {

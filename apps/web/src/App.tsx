@@ -173,7 +173,7 @@ function SiteExperience() {
         reservation={page === "reservations"}
       /></Suspense>}
       <a className="skip-link" href="#main-content">{locale === "th" ? "ข้ามไปยังเนื้อหาหลัก" : "Skip to content"}</a>
-      <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>
+      {import.meta.env.DEV && <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>}
       <SiteHeader locale={locale} page={page} path={location.pathname} navigation={siteNavigation} />
       <main id="main-content" className="page-transition" key={`${locale}-${page}-${routePath}`}>
           {page === "home" && (import.meta.env.DEV
@@ -244,7 +244,7 @@ function SiteHeader({ locale, page, path, navigation }: { locale: Locale; page: 
     <header className={`site-header${page === "home" ? "" : " site-header--light"}`}>
       <Link className="wordmark" to={localizedPath(locale, "/")}>
         <span className="wordmark__thai">นอนนา</span>
-        <span className="wordmark__latin">NONNA · ISAN COUNTRYSIDE</span>
+        <span className="wordmark__latin">{import.meta.env.DEV ? "NONNA · ISAN COUNTRYSIDE" : "NONNA"}</span>
       </Link>
       <nav className="desktop-nav" aria-label={text.mainNavigation}>
         {headerLinks.map((item) => (
@@ -263,7 +263,7 @@ function SiteHeader({ locale, page, path, navigation }: { locale: Locale; page: 
       <dialog className="mobile-navigation" ref={dialog} aria-label={text.mainNavigation} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         <div className="mobile-navigation__top">
           <Link className="wordmark wordmark--mobile" to={localizedPath(locale, "/")} onClick={close}>
-            <span className="wordmark__thai">นอนนา</span><span className="wordmark__latin">NONNA · ISAN COUNTRYSIDE</span>
+            <span className="wordmark__thai">นอนนา</span><span className="wordmark__latin">{import.meta.env.DEV ? "NONNA · ISAN COUNTRYSIDE" : "NONNA"}</span>
           </Link>
           <button type="button" onClick={close}>{text.close}<span aria-hidden="true">×</span></button>
         </div>
@@ -275,7 +275,7 @@ function SiteHeader({ locale, page, path, navigation }: { locale: Locale; page: 
           ))}
         </nav>
         <LocaleSelector locale={locale} path={path} onSelect={close} />
-        <p>{text.pending}</p>
+        {import.meta.env.DEV && <p>{text.pending}</p>}
       </dialog>
     </header>
   );
@@ -547,7 +547,7 @@ function SiteFooter({ locale, navigation }: { locale: Locale; navigation: Public
     <footer className="site-footer">
       <div className="site-footer__main page-width">
         <Link className="wordmark wordmark--footer" to={localizedPath(locale, "/")}>
-          <span className="wordmark__thai">นอนนา</span><span className="wordmark__latin">NONNA · ISAN COUNTRYSIDE</span>
+          <span className="wordmark__thai">นอนนา</span><span className="wordmark__latin">{import.meta.env.DEV ? "NONNA · ISAN COUNTRYSIDE" : "NONNA"}</span>
         </Link>
         <div className="site-footer__contact">
           {settings?.displayName && <p>{settings.displayName}</p>}
@@ -565,7 +565,7 @@ function SiteFooter({ locale, navigation }: { locale: Locale; navigation: Public
         <a className="back-to-top" href="#main-content">{locale === "th" ? "กลับขึ้นด้านบน" : "Back to top"}<span aria-hidden="true">↑</span></a>
       </div>
       <div className="site-footer__bottom page-width">
-        <p>{text.footerNote}</p>
+        {import.meta.env.DEV && <p>{text.footerNote}</p>}
         <nav aria-label={locale === "th" ? "เมนูท้ายหน้า" : "Footer navigation"}>
           {footerLinks.map((link) => <Link key={link.path} to={localizedPath(locale, link.path)}>{link.label}</Link>)}
         </nav>
@@ -638,8 +638,8 @@ function metadataFor(page: Page, locale: Locale) {
     "not-found": copy[locale].notFoundTitle,
   };
   return {
-    title: `${labels[page]} · NONNA`,
-    description: copy[locale].metaDescription,
+    title: !import.meta.env.DEV && page === "home" ? "NONNA" : `${labels[page]} · NONNA`,
+    description: import.meta.env.DEV ? copy[locale].metaDescription : "",
   };
 }
 

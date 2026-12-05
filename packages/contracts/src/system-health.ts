@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const AdminSystemHealthSchema = z.object({
   applicationVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
-  environment: z.enum(["development", "staging", "production"]),
+  environment: z.enum(["development", "test", "staging", "production"]),
   checkedAt: z.string().datetime(),
   database: z.object({ appliedMigrations: z.number().int().nonnegative(), latestMigration: z.string().nullable() }),
   mediaBinding: z.enum(["bound", "not_configured"]),

@@ -19,8 +19,12 @@ import {
   DevelopmentAccountSchema,
   EmployeeIdReleaseMutationSchema,
   EmployeePinSetupMutationSchema,
+  ProtectedEmployeePinSetupInputSchema,
+  ProtectedEmployeePinSetupIssueSchema,
+  ProtectedEmployeePinSetupResultSchema,
   type AdminMediaResponse,
   type AdminMenuResponse,
+  type ProtectedAdminMenuResponse,
   type AdminMenuRevisions,
   type AdminOverview,
   type AdminPageRevisions,
@@ -53,6 +57,7 @@ export function createDevelopmentSession(userId: string): Promise<AdminSession> 
 }
 
 export function isLocalDevelopmentBrowser() {
+  if (import.meta.env.VITE_NONNA_E2E_PROTECTED_AUTH_UI === "true") return false;
   const hostname = window.location.hostname.toLowerCase();
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
 }
@@ -135,6 +140,42 @@ export function startEmployeePinSetup(id: string, expectedRevision: number, csrf
     { method: "POST", body: { expectedRevision }, csrfToken });
 }
 
+export function startProtectedEmployeePinSetup(id: string, expectedRevision: number, csrfToken: string) {
+  return request(`/api/v1/admin/employees/${encodeURIComponent(id)}/protected-pin-setup`, ProtectedEmployeePinSetupIssueSchema,
+    { method: "POST", body: { expectedRevision }, csrfToken });
+}
+
+export function setupProtectedEmployeePin(body: { employeeId: string; setupCode: string; pin: string; pinConfirmation: string }) {
+  const input = ProtectedEmployeePinSetupInputSchema.parse(body);
+  return request("/api/v1/auth/protected/employee/setup", ProtectedEmployeePinSetupResultSchema,
+    { method: "POST", body: input });
+}
+
+export function requestProtectedManagerEmailVerification(employeeId: string) {
+  return request("/api/v1/auth/protected/manager/email-verification/request", authAcceptedSchema,
+    { method: "POST", body: { employeeId } });
+}
+
+export function requestProtectedManagerEmailChange(id: string, email: string, csrfToken: string) {
+  return request(`/api/v1/auth/protected/employees/${encodeURIComponent(id)}/email-change/request`, authAcceptedSchema,
+    { method: "POST", body: { email }, csrfToken });
+}
+
+export function requestProtectedManagerPinRecovery(employeeId: string) {
+  return request("/api/v1/auth/protected/manager/pin-recovery/request", authAcceptedSchema,
+    { method: "POST", body: { employeeId } });
+}
+
+export function completeProtectedEmailVerification(token: string) {
+  return request("/api/v1/auth/protected/email/verification/complete", emailVerifiedSchema,
+    { method: "POST", body: { token } });
+}
+
+export function completeProtectedManagerPinRecovery(input: { token: string; pin: string; pinConfirmation: string }) {
+  return request("/api/v1/auth/protected/manager/pin-recovery/complete", credentialRecoveredSchema,
+    { method: "POST", body: input });
+}
+
 export function releaseExpiredEmployeeId(id: string, expectedRevision: number, csrfToken: string) {
   return request(`/api/v1/admin/employees/${encodeURIComponent(id)}/release-expired-id`, EmployeeIdReleaseMutationSchema,
     { method: "POST", body: { expectedRevision }, csrfToken });
@@ -161,6 +202,10 @@ export function getAdminMenu(): Promise<AdminMenuResponse> {
   return request("/api/v1/admin/menu", AdminMenuResponseSchema);
 }
 
+export function getProtectedAdminMenu(): Promise<ProtectedAdminMenuResponse> {
+  return request("/api/v1/admin/protected/menu", ProtectedAdminMenuResponseSchema);
+}
+
 export type MenuEditorSource = "local_synthetic" | "protected_actual";
 export type MenuEditorData = AdminMenuResponse & {
   source: MenuEditorSource;
@@ -170,7 +215,7 @@ export type MenuEditorData = AdminMenuResponse & {
 export async function getMenuEditorData(): Promise<MenuEditorData> {
   let actual: ReturnType<typeof ProtectedAdminMenuResponseSchema.parse>;
   try {
-    actual = await request("/api/v1/admin/protected/menu", ProtectedAdminMenuResponseSchema);
+    actual = await getProtectedAdminMenu();
   } catch (error) {
     if (!(error instanceof PublicApiError) || error.status !== 404) throw error;
     return getLocalMenuEditorData();
