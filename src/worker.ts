@@ -214,7 +214,16 @@ app.notFound(async (context) => {
   const htmlDocument = path === "/" || /^\/index\.html?$/i.test(path) || /\.html?$/i.test(path);
   const staticAsset = !htmlDocument && (path.startsWith("/assets/") || /\.[a-z0-9]{2,8}$/i.test(path));
   if (adminShell && context.env.ASSETS?.fetch) {
-    return context.env.ASSETS.fetch(context.req.raw);
+    const shell = await context.env.ASSETS.fetch(context.req.raw);
+    if (shell.status !== 404) return shell;
+
+    // Some local asset adapters do not apply SPA fallback for deep links. Keep the
+    // browser URL intact while explicitly loading the built application entry.
+    const entry = await context.env.ASSETS.fetch(new Request(new URL("/index.html", context.req.url), {
+      method: "GET",
+      headers: context.req.raw.headers,
+    }));
+    return entry.status === 404 ? shell : entry;
   }
   if (policy.environment === "production" && policy.lifecycle === "maintenance" && !staticAsset) {
     context.header("Cache-Control", "no-store");

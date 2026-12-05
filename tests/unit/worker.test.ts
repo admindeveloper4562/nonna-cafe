@@ -159,6 +159,25 @@ describe("Worker foundation", () => {
     expect(assetRequests).toEqual(["/admin", "/assets/admin.js"]);
   });
 
+  it("falls back to the built SPA entry when an owner deep link is missing from the asset adapter", async () => {
+    const assetRequests: string[] = [];
+    const environment = {
+      APP_ENV: "test", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "disposable",
+      DEV_AUTH_ENABLED: "false",
+      ASSETS: { fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        assetRequests.push(path);
+        return path === "/index.html" ? new Response("built SPA entry") : new Response("not found", { status: 404 });
+      } },
+    } as never;
+
+    const response = await worker.request("https://nonna.example/admin/", {}, environment);
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("built SPA entry");
+    expect(assetRequests).toEqual(["/admin/", "/index.html"]);
+  });
+
   it("keeps every HTML entrypoint fail-closed when production configuration is invalid", async () => {
     const assetRequests: string[] = [];
     const invalid = {

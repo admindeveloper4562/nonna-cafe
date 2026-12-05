@@ -30,8 +30,12 @@ test("owner bootstraps, configures and resumes protected setup through the hoste
   await expect(page.getByText("เว็บไซต์กำลังจัดเตรียม")).toBeVisible();
   await expect(page.getByText("Synthetic restaurant")).toHaveCount(0);
 
-  await page.goto("/admin/");
-  await expect(page.getByRole("heading", { name: "พื้นที่จัดการร้าน" })).toBeVisible();
+  const adminResponse = await page.goto("/admin/");
+  const signInHeading = page.getByRole("heading", { name: "พื้นที่จัดการร้าน" });
+  if (!await signInHeading.isVisible().catch(() => false)) {
+    const body = await page.locator("body").innerText().catch(() => "<body unavailable>");
+    throw new Error(`Protected owner app did not render (HTTP ${adminResponse?.status() ?? "no response"}, ${page.url()}): ${body.slice(0, 1000)}`);
+  }
   await expect(page.getByText("PROTECTED SESSION")).toHaveCount(0);
   await expect(page.getByText("DEVELOPMENT WORKSPACE")).toHaveCount(0);
   expect(rows("SELECT COUNT(*) AS count FROM users")[0]?.count).toBe(0);
