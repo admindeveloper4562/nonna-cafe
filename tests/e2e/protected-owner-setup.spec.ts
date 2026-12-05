@@ -95,7 +95,7 @@ test("owner bootstraps, configures and resumes protected setup through the hoste
 
   await page.getByLabel("อีเมล", { exact: true }).fill("owner@example.test");
   await page.getByLabel("รหัสผ่าน", { exact: true }).fill("Nonna-isolated-owner-password");
-  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
+  await page.locator("form").getByRole("button", { name: "เข้าสู่ระบบ" }).click();
   await expect(page.getByText("PROTECTED SESSION")).toBeVisible();
   await expect(page.getByText("Owner", { exact: true })).toBeVisible();
 
