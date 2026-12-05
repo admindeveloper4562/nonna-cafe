@@ -21,6 +21,7 @@ import {
   EmployeePinSetupMutationSchema,
   type AdminMediaResponse,
   type AdminMenuResponse,
+  type ProtectedAdminMenuResponse,
   type AdminMenuRevisions,
   type AdminOverview,
   type AdminPageRevisions,
@@ -162,6 +163,10 @@ export function getAdminMenu(): Promise<AdminMenuResponse> {
   return request("/api/v1/admin/menu", AdminMenuResponseSchema);
 }
 
+export function getProtectedAdminMenu(): Promise<ProtectedAdminMenuResponse> {
+  return request("/api/v1/admin/protected/menu", ProtectedAdminMenuResponseSchema);
+}
+
 export type MenuEditorSource = "local_synthetic" | "protected_actual";
 export type MenuEditorData = AdminMenuResponse & {
   source: MenuEditorSource;
@@ -171,7 +176,7 @@ export type MenuEditorData = AdminMenuResponse & {
 export async function getMenuEditorData(): Promise<MenuEditorData> {
   let actual: ReturnType<typeof ProtectedAdminMenuResponseSchema.parse>;
   try {
-    actual = await request("/api/v1/admin/protected/menu", ProtectedAdminMenuResponseSchema);
+    actual = await getProtectedAdminMenu();
   } catch (error) {
     if (!(error instanceof PublicApiError) || error.status !== 404) throw error;
     return getLocalMenuEditorData();

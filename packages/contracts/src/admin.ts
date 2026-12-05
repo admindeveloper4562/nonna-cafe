@@ -113,9 +113,16 @@ export const AdminMenuResponseSchema = z.object({
 export const AdminMenuMediaResponseSchema = z.object({
   assets: z.array(z.object({ id: z.string().min(1).max(100), alt: z.string().nullable() })),
 });
+export const ProtectedPublishedMenuItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  priceSatang: z.number().int().nonnegative(),
+  orderable: z.boolean(),
+});
 export const ProtectedAdminMenuResponseSchema = AdminMenuResponseSchema.extend({
   source: z.literal("protected_actual"),
   mediaAssets: AdminMenuMediaResponseSchema.shape.assets,
+  publishedItems: z.array(ProtectedPublishedMenuItemSchema),
 });
 
 export const AdminMenuRevisionsSchema = z.object({
@@ -253,6 +260,7 @@ export type MenuItemDraftInput = z.infer<typeof MenuItemDraftInputSchema>;
 export type AdminMenuCategory = z.infer<typeof AdminMenuCategorySchema>;
 export type AdminMenuItem = z.infer<typeof AdminMenuItemSchema>;
 export type AdminMenuResponse = z.infer<typeof AdminMenuResponseSchema>;
+export type ProtectedAdminMenuResponse = z.infer<typeof ProtectedAdminMenuResponseSchema>;
 export type AdminMenuRevisions = z.infer<typeof AdminMenuRevisionsSchema>;
 export type AdminOverview = z.infer<typeof AdminOverviewSchema>;
 export type AdminMediaResponse = z.infer<typeof AdminMediaResponseSchema>;

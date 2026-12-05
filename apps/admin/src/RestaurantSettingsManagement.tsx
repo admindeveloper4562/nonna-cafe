@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PaymentPolicySchema } from "../../../packages/contracts/src";
 import type { AdminConfigurationReadiness, AdminMediaResponse, AdminRestaurantSettings, AdminSession, PublicMenuItem, RestaurantSettings, ServiceItemPolicy } from "../../../packages/contracts/src";
-import { getAdminMedia, isLocalDevelopmentBrowser } from "../../../src/client/admin-api";
+import { getAdminMedia, getProtectedAdminMenu, isLocalDevelopmentBrowser } from "../../../src/client/admin-api";
 import { getAdminSettings, getConfigurationReadiness, patchAdminSettings, transitionRestaurantSettings, verifyPaymentDestination, verifyRestaurantSettings } from "../../../src/client/business-settings-api";
 import { fetchPublicMenu } from "../../../src/client/public-api";
 
 const weekdays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+type SettingsMenuItem = Pick<PublicMenuItem, "id" | "name" | "priceSatang" | "orderable">;
 
 export function RestaurantSettingsManagement({ session }: { session: AdminSession }) {
   const owner = session.user.role === "owner";
@@ -16,7 +17,7 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   const [paymentQrAssets, setPaymentQrAssets] = useState<AdminMediaResponse["assets"]>([]);
   const [paymentQrMediaLoading, setPaymentQrMediaLoading] = useState(owner);
   const [paymentQrMediaError, setPaymentQrMediaError] = useState(false);
-  const [publishedMenuItems, setPublishedMenuItems] = useState<PublicMenuItem[]>([]);
+  const [publishedMenuItems, setPublishedMenuItems] = useState<SettingsMenuItem[]>([]);
   const [menuLoading, setMenuLoading] = useState(owner);
   const [menuError, setMenuError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,12 +54,12 @@ export function RestaurantSettingsManagement({ session }: { session: AdminSessio
   useEffect(() => {
     if (!owner) return;
     let active = true;
-    void loadPublishedMenuItems().then((items) => {
+    void loadPublishedMenuItems(localDevelopment).then((items) => {
       if (active) setPublishedMenuItems(items);
     }).catch(() => { if (active) setMenuError(true); })
       .finally(() => { if (active) setMenuLoading(false); });
     return () => { active = false; };
-  }, [owner]);
+  }, [owner, localDevelopment]);
 
   function setField<K extends keyof RestaurantSettings>(key: K, value: RestaurantSettings[K]) {
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -260,7 +261,7 @@ function TextField({ label, value, onChange, type = "text" }: { label: string; v
 }
 
 function PolicyEditor({ label, policy, items, loading, onChange }: {
-  label: string; policy: ServiceItemPolicy; items: PublicMenuItem[]; loading: boolean; onChange: (policy: ServiceItemPolicy) => void;
+  label: string; policy: ServiceItemPolicy; items: SettingsMenuItem[]; loading: boolean; onChange: (policy: ServiceItemPolicy) => void;
 }) {
   const selectedItemId = policy.mode === "menu_item" ? policy.menuItemId : "";
   const selectedItemAvailable = items.some((item) => item.id === selectedItemId);
@@ -284,7 +285,11 @@ function PolicyEditor({ label, policy, items, loading, onChange }: {
   </div>;
 }
 
-async function loadPublishedMenuItems(): Promise<PublicMenuItem[]> {
+async function loadPublishedMenuItems(localDevelopment: boolean): Promise<SettingsMenuItem[]> {
+  if (!localDevelopment) {
+    const menu = await getProtectedAdminMenu();
+    return menu.publishedItems.filter((item) => item.orderable);
+  }
   const items: PublicMenuItem[] = [];
   for (let offset = 0; offset <= 1000; offset += 50) {
     const page = await fetchPublicMenu("th-TH", { limit: 50, offset });

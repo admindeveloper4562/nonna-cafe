@@ -1,9 +1,9 @@
 {
-  "registryVersion": "0.2.85",
+  "registryVersion": "0.2.87",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.19.0",
+  "targetMilestone": "1.0.0-rc",
   "specificationBaseline": "0.1.0",
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "workPackages": [
     {
       "id": "WP-01",
@@ -3542,13 +3542,14 @@
       "affectedModules": "Production Foundation",
       "targetMilestone": "Production Foundation",
       "evidence": [
-        "Owner-authorized requirement PF-09 recorded by DEC-010; this record does not mark the requirement complete.",
-        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+        "Owner-authorized requirement PF-09 recorded by DEC-010; the task remains open pending complete requirement-specific evidence.",
+        "tests/unit/reservation-allocation-migration-upgrade.test.ts replays migrations through the state before 0091_reservation_allocation_provenance.sql, applies 0091 forward, verifies an existing actual allocation is preserved, rejects a cross-provenance allocation, accepts a valid allocation, and checks foreign keys plus integrity.",
+        "The full empty-schema replay continues to be covered by tests/unit/empty-database-initialization.test.ts; no historical migration was rewritten and no production migration was applied."
       ],
       "verification": {
         "implementation": "in_progress; not closed",
-        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
-        "ci": "pending exact ready-PR head qualification",
+        "local": "The migration-upgrade regression passed in the 447/447 local unit suite across 91 files on source batch 2eca3282a66368c377b415459673404088677931; the selector-only follow-up at current head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394 does not change migration code.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed.",
         "staging": "not-run for candidate",
         "production": "not-qualified"
       },
@@ -3578,12 +3579,13 @@
       "targetMilestone": "Production Foundation",
       "evidence": [
         "Owner-authorized requirement PF-10 recorded by DEC-010; this record does not mark the requirement complete.",
-        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+        "The joined owner browser path is implemented at tests/e2e/protected-owner-setup.spec.ts with a fresh migrated database and a test-only non-network verification sink; hosted exact-head execution is pending. See docs/handover/ISOLATED_FOUNDATION_ACCEPTANCE.md.",
+        "The 447/447 local unit pass, lint and typecheck passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; the local browser startup failure was not retried. Full requirement-specific acceptance remains open."
       ],
       "verification": {
         "implementation": "in_progress; not closed",
-        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
-        "ci": "pending exact ready-PR head qualification",
+        "local": "Unit and static checks passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; the joined browser scenario is not locally executed.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
         "staging": "not-run for candidate",
         "production": "not-qualified"
       },
@@ -3613,12 +3615,13 @@
       "targetMilestone": "Production Foundation",
       "evidence": [
         "Owner-authorized requirement PF-11 recorded by DEC-010; this record does not mark the requirement complete.",
-        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+        "The new UI scenario exercises allowlisted one-use bootstrap, isolated non-network verification, password establishment, session sign-in and persisted owner identity in disposable D1. The message is removed by the harness; the current hosted exact-head rerun is pending. See docs/handover/ISOLATED_FOUNDATION_ACCEPTANCE.md.",
+        "Production email delivery, actual owner provisioning and activation remain gated; no real address or provider was used."
       ],
       "verification": {
         "implementation": "in_progress; not closed",
-        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
-        "ci": "pending exact ready-PR head qualification",
+        "local": "447/447 unit tests and the focused credential-auth/environment-policy coverage passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; hosted exact-head rerun pending.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
         "staging": "not-run for candidate",
         "production": "not-qualified"
       },
@@ -3648,12 +3651,13 @@
       "targetMilestone": "Production Foundation",
       "evidence": [
         "Owner-authorized requirement PF-12 recorded by DEC-010; this record does not mark the requirement complete.",
-        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+        "The protected sign-in UI now participates in the joined isolated owner journey without development auth; the test-only verification adapter requires disposable test policy and no provider/production approvals.",
+        "Local unit/static checks passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; the current hosted exact-head rerun remains pending. Production identity is still separately gated."
       ],
       "verification": {
         "implementation": "in_progress; not closed",
-        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
-        "ci": "pending exact ready-PR head qualification",
+        "local": "447/447 unit tests, lint and typecheck passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; joined browser flow pending hosted execution.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
         "staging": "not-run for candidate",
         "production": "not-qualified"
       },
@@ -4025,12 +4029,13 @@
       "targetMilestone": "Production Foundation",
       "evidence": [
         "Owner-authorized requirement PF-23 recorded by DEC-010; this record does not mark the requirement complete.",
-        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+        "The new browser acceptance test asserts saving a Thai restaurant name and seven-day schedule as a revisioned draft and resuming it after browser reload. It does not require owner-side terminal or SQL use; hosted execution remains pending.",
+        "Configuration values in the test are synthetic acceptance inputs, not approved current-restaurant facts. Physical iPad acceptance remains open."
       ],
       "verification": {
         "implementation": "in_progress; not closed",
-        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
-        "ci": "pending exact ready-PR head qualification",
+        "local": "Source and regression tests are committed; the browser acceptance flow has not been run locally.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
         "staging": "not-run for candidate",
         "production": "not-qualified"
       },
@@ -4063,13 +4068,13 @@
       "targetMilestone": "Production Foundation",
       "evidence": [
         "Owner-authorized requirement PF-24 recorded by DEC-010; this record does not mark the requirement complete.",
-        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open.",
-        "Initial candidate implementation maps to this batch; focused exact-source tests passed, while full multi-browser, remote CI and independent review remain open."
+        "The joined browser test asserts reload of saved revisioned settings, readiness refresh, and a pending-verification state. The source also adds a fail-closed test-only email-sink flag and production preflight rejection.",
+        "447/447 local unit tests, lint and typecheck passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; hosted E2E, exact-head CI and independent review remain open."
       ],
       "verification": {
         "implementation": "in_progress; not closed",
-        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
-        "ci": "pending exact ready-PR head qualification",
+        "local": "Unit/static acceptance passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; hosted UI resume check pending.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
         "staging": "not-run for candidate",
         "production": "not-qualified"
       },
@@ -4295,7 +4300,7 @@
       ]
     }
   ],
-  "candidateStatus": "Live develop refreshed at 999a04306de499eb0dcaf0dc3bf80854baae5440 (tree f382c5b643153fcc35f19f8a643d65a5cb4cdbe6). Preserved checkpoint 68675c2257f92c35ea9c9da490a1416fca5ad41a is directly based on that tree. Dedicated local branch codex/production-foundation-20261204 begins with implementation commit b663e3a8f539bd807d22cdda4b086fc80b6b10c8; 420 unit tests, core local checks, build, synthetic recovery and focused Chromium acceptance passed. Full local multi-browser E2E lacks WebKit host dependencies; production D1/R2 are absent; exact remote checks and independent review pending. No staging or production action.",
+  "candidateStatus": "Live develop remains 999a04306de499eb0dcaf0dc3bf80854baae5440 (tree f382c5b643153fcc35f19f8a643d65a5cb4cdbe6); preserved checkpoint 68675c2257f92c35ea9c9da490a1416fca5ad41a remains unchanged. Existing PR #83 branch codex/production-foundation-20261204 contains current source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394 (tree 172b7edbfcfbbf4f9f8903356ceb415021829626), including the hosted isolated owner setup/resume journey and built-asset Wrangler harness. Local lint, typecheck, diff check and 447/447 unit tests passed; exact hosted owner UI correction qualification is pending. Independent security review, physical iPad acceptance and production D1/R2 remain external; no staging or production action.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -5105,7 +5110,8 @@
     "0.17.0",
     "0.18.0",
     "0.19.0",
-    "1.0.0"
+    "1.0.0",
+    "1.0.0-rc"
   ],
   "phase5ScopeNotes": [
     {
@@ -5263,7 +5269,7 @@
     "PF-24",
     "PF-25"
   ],
-  "nextDevelopmentTask": "Open the dedicated candidate for exact remote engineering and frozen-spec checks and independent review. Reconcile open-PR file/migration overlaps through existing protections, complete remaining PF acceptance evidence, keep G13 as explicit owner approval, and do not deploy or activate production.",
+  "nextDevelopmentTask": "Complete exact-head engineering qualification of the joined owner-setup browser scenario on PR #83; then continue only dependency-ready software-only v1.0.0-rc work within frozen scope. Keep independent security review, physical-device and owner/provider/resource approval, and G13 separate; do not merge, deploy or activate production.",
   "operatingAuthority": {
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
     "activeImplementationAuthority": "Owner-authorized Production Foundation handoff released on 2026-12-04",
@@ -5281,25 +5287,25 @@
     "canonicalBranch": "develop",
     "canonicalSha": "999a04306de499eb0dcaf0dc3bf80854baae5440",
     "activeBranch": "codex/production-foundation-20261204",
-    "activePullRequest": null,
-    "activePullRequestState": "Dedicated local candidate; first implementation commit b663e3a8f539bd807d22cdda4b086fc80b6b10c8. Exact remote checks and independent review pending.",
+    "activePullRequest": 83,
+    "activePullRequestState": "Open to develop. Source commit 5656af32749321fb0cb82b95ff239ca6559d2f7c adds the joined hosted isolated owner setup/resume flow; exact-head hosted workflows and this new browser case are pending. No merge, staging deployment or production action.",
     "sourcePullRequestMerge": null,
-    "exactHeadEngineeringRun": null,
-    "exactHeadEngineeringResult": "Local candidate: full unit tests, static checks, build, recovery and four focused Chromium E2E cases passed. Full local multi-browser suite blocked by missing WebKit host libraries; remote PR checks pending.",
-    "exactHeadFrozenSpecRun": null,
-    "exactHeadFrozenSpecResult": "Frozen verification passed locally; exact ready-PR head verification pending.",
+    "exactHeadEngineeringRun": 47456652231,
+    "exactHeadEngineeringResult": "In progress on source head 5656af32749321fb0cb82b95ff239ca6559d2f7c; candidate/static-unit passed and hosted E2E jobs were running. The new joined owner E2E was not run locally.",
+    "exactHeadFrozenSpecRun": 47456652241,
+    "exactHeadFrozenSpecResult": "Passed on exact source head 5656af32749321fb0cb82b95ff239ca6559d2f7c. A later evidence commit changes the PR head and requires fresh exact-head checks.",
     "integratedQualificationRun": 47015021157,
     "postMergeStagingRun": 47016365454,
-    "taskRegistryVersion": "0.2.85",
+    "taskRegistryVersion": "0.2.86",
     "taskCounts": {
       "total": 131,
       "complete": 92,
       "inProgress": 39,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Open the dedicated candidate for exact remote engineering and frozen-spec checks and independent review. Reconcile open-PR file/migration overlaps through existing protections, complete remaining PF acceptance evidence, keep G13 as explicit owner approval, and do not deploy or activate production.",
-    "sourceApplicationCommit": "b663e3a8f539bd807d22cdda4b086fc80b6b10c8",
-    "branchHeadNote": "Preserved checkpoint and first recoverable candidate commit are separate. Refresh live PR heads before integration; no production action."
+    "nextDevelopmentTask": "Inspect PR #83's exact hosted CI and owner-setup E2E result, address any findings on the same branch, and continue only dependency-ready v1.0.0-rc software acceptance. Keep G13, independent security review, owner/device acceptance and production resources separate.",
+    "sourceApplicationCommit": "5656af32749321fb0cb82b95ff239ca6559d2f7c",
+    "branchHeadNote": "Source commit is recoverable and published on existing PR #83. Documentation identifies this code commit; refresh the live PR head for exact current commit and checks. No production action."
   },
   "currentIntegrationEvidence": {
     "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
@@ -5328,14 +5334,17 @@
     "initialTree": "2566ef6a220f4f15a7bb296e2045a7de3770a553",
     "baseSha": "999a04306de499eb0dcaf0dc3bf80854baae5440",
     "preservedCheckpoint": "68675c2257f92c35ea9c9da490a1416fca5ad41a",
-    "status": "Dedicated local candidate; exact remote checks and independent review pending. No production/staging action.",
-    "scope": "Env helper fix and module readiness batch for PF-16, PF-17, PF-18, PF-24 and PF-25.",
-    "focusedLocal": "420/420 unit tests; specifications, release manifest, media manifest, lint, typecheck, build and synthetic recovery passed; four focused Chromium cases passed. Full local multi-browser suite blocked by missing WebKit host libraries.",
-    "preflight": "Blocked as expected: production D1 DB and R2 MEDIA, PRIVATE_MEDIA, BACKUPS missing; releaseQualified=false; productionDeploymentAuthorized=false; deploymentPerformed=false.",
-    "migration": "No migration added; inventory 0001–0091.",
+    "currentHead": "69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394",
+    "currentTree": "172b7edbfcfbbf4f9f8903356ceb415021829626",
+    "status": "Open PR #83 to develop; latest exact-head hosted engineering qualification pending. No merge, staging or production action.",
+    "scope": "Production Foundation software plus joined isolated owner setup/resume browser acceptance and migration 0091 upgrade coverage.",
+    "focusedLocal": "447/447 unit tests across 91 files, lint, typecheck and diff check passed; production application build passed. The joined browser journey is qualified through hosted CI only; local Playwright startup failure was not retried.",
+    "hosted": "Frozen-spec run 47462246689 passed. Engineering run 47462246639 is pending on the latest exact head. Preceding run reached owner sign-in but failed on a duplicate button locator; the selector is fixed in current source.",
+    "preflight": "Candidate manifest must be regenerated for the final clean source tree; previous preflight was blocked on production D1 DB and R2 MEDIA, PRIVATE_MEDIA, BACKUPS, with releaseQualified=false, productionDeploymentAuthorized=false, deploymentPerformed=false.",
+    "migration": "No new migration; migration 0001–0091 inventory preserved. Migration 0091 forward-upgrade regression now verifies preservation, provenance rejection, valid writes, foreign keys and integrity.",
     "staging": "Not run; health-only boundary preserved.",
     "production": "untouched",
-    "review": "Independent security review pending; G13 pending explicit owner approval after G01–G12."
+    "review": "Separate independent security review pending; G13 pending explicit owner approval after G01–G12."
   },
   "parallelCandidateEvidence": {
     "checkedAt": "2026-12-04",

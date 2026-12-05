@@ -182,6 +182,45 @@ describe("protected actual public reservations", () => {
     expect(actualCount(db)).toBe(0);
   });
 
+  it("allows actual reservation journeys only in an authorized disposable test operation", async () => {
+    const { env, db } = database();
+    const isolated = {
+      ...env,
+      APP_ENV: "test",
+      APP_LIFECYCLE: "unconfigured",
+      DATA_PROVENANCE: "actual",
+      RESOURCE_SCOPE: "disposable",
+      TEST_RESOURCE_SCOPE: "disposable",
+      TEST_OPERATION_ENABLED: "true",
+      DEV_AUTH_ENABLED: "false",
+      PROTECTED_AUTH_ENABLED: "true",
+      PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true",
+    } as unknown as Env;
+
+    const configuration = await worker.request(`${host}/api/v1/reservation-config/public/actual`, {}, isolated);
+    expect(configuration.status).toBe(200);
+    expect(await configuration.json()).toMatchObject({ policy: { noticeVersion: "actual-notice-v7" } });
+
+    const created = await submit(isolated);
+    expect(created.status).toBe(201);
+    const receipt = await created.json() as { reference: string; statusToken: string; synthetic: boolean };
+    expect(receipt.synthetic).toBe(false);
+
+    const statusUrl = `${host}/api/v1/reservations/actual/${receipt.statusToken}`;
+    expect((await worker.request(statusUrl, {}, isolated)).status).toBe(200);
+    const cancelled = await worker.request(`${statusUrl}/cancel`, {
+      method: "POST", headers: { Origin: host },
+    }, isolated);
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toMatchObject({ reference: receipt.reference, status: "cancelled", synthetic: false });
+    expect(actualCount(db)).toBe(1);
+
+    const disabled = { ...isolated, TEST_OPERATION_ENABLED: "false" } as Env;
+    expect((await worker.request(`${host}/api/v1/reservation-config/public/actual`, {}, disabled)).status).toBe(404);
+    expect((await submit(disabled, undefined, body("actual-notice-v7", { guestName: "Blocked guest" }))).status).toBe(404);
+    expect(actualCount(db)).toBe(1);
+  });
+
   it("uses only the actual privacy notice revision, validates the actual schedule, and returns a private receipt", async () => {
     const { env, db } = database();
     const stale = await submit(env, undefined, body("synthetic-notice-v1"));

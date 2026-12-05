@@ -214,6 +214,7 @@ export {
   AdminMenuCategoryRevisionsSchema,
   AdminMenuMediaResponseSchema,
   AdminMenuResponseSchema,
+  ProtectedPublishedMenuItemSchema,
   ProtectedAdminMenuResponseSchema,
   AdminMenuRevisionsSchema,
   AdminMediaAssetSchema,
@@ -246,7 +247,7 @@ export {
   MenuRollbackInputSchema,
   MenuWorkflowInputSchema,
 } from "./admin";
-export type { AdminMediaResponse, AdminMenuCategory, AdminMenuItem, AdminMenuResponse, AdminMenuRevisions, AdminOverview, AdminPageDraftInput, AdminPageEditInput, AdminPageRecord, AdminPageRevisions, AdminPagesResponse, AdminRole, AdminSession, DevelopmentAccount, MenuItemDraftInput } from "./admin";
+export type { AdminMediaResponse, AdminMenuCategory, AdminMenuItem, AdminMenuResponse, ProtectedAdminMenuResponse, AdminMenuRevisions, AdminOverview, AdminPageDraftInput, AdminPageEditInput, AdminPageRecord, AdminPageRevisions, AdminPagesResponse, AdminRole, AdminSession, DevelopmentAccount, MenuItemDraftInput } from "./admin";
 export {
   ApiLocaleSchema,
   MenuOptionChoiceSchema,

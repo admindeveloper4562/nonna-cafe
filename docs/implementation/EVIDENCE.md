@@ -1,7 +1,15 @@
 # Verification evidence
 
-Document version: 0.2.85 candidate
-Updated: 2026-12-04
+Document version: 0.2.88 candidate
+Updated: 2026-12-05
+
+## 2026-12-05 — Hosted isolated owner setup and resume flow
+
+- The joined application-UI acceptance batch is on existing PR #83. It adds `tests/e2e/protected-owner-setup.spec.ts` to the non-deploying hosted E2E job. The flow starts at normal public and `/admin/` routes, uses a fresh migrated D1 with no restaurant fixtures, completes protected owner verification/password setup and sign-in, saves a revisioned settings draft, refreshes readiness, then reloads and resumes the saved configuration. Hosted scenario passed on exact `69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394` in engineering run `47462246639` (all engineering jobs and frozen-spec run `47462246689` passed). Current PR head is `149d2b3ddc8ff86d684bc73fbc2e7f5900675a34`, tree `4c8857148f920da7cef98c34abe033dbc9d14d27`; it adds test-mode readiness/system-health contract corrections.
+- The verification adapter is test-only and non-network: runtime policy requires `APP_ENV=test`, `RESOURCE_SCOPE=disposable`, `TEST_RESOURCE_SCOPE=disposable`, actual-provenance isolated records, an unconfigured lifecycle, protected auth/CMS, development auth disabled, all operational/provider/production approval flags disabled, and a bound disposable DB. Its email sink is created only by the E2E harness; the test reads and deletes its one-time message. The added flag defaults false in Wrangler environments and release preflight rejects it in production configuration. No migration or live provider was added.
+- Local batch evidence on current source `149d2b3`: `npm test` passed 447/447 across 91 files; `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check` passed. The build completed with a sandbox Wrangler log-path warning and existing large client-chunk warnings. The new Playwright flow was not run locally because the known Cloud/Miniflare startup reset is not being retried.
+- Exact `69a980b` hosted engineering [47462246639](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/47462246639) passed candidate/static-unit and all three hosted E2E groups, including the joined owner flow; frozen-spec [47462246689](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/47462246689) passed. Latest head `149d2b3` frozen-spec [47463697017](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/47463697017) passed; engineering [47463696948](https://github.com/admindeveloper4562/nonna-cafe/actions/runs/47463696948) is running. This batch fixes review findings on shared response contracts and actual configuration readiness in disposable test mode; exact-head E2E/full engineering qualification remains pending. Any later evidence commit changes the exact PR head and requires fresh exact-head checks. See [the 18-step acceptance map](../handover/ISOLATED_FOUNDATION_ACCEPTANCE.md).
+- PF-10, PF-11, PF-12, PF-23 and PF-24 remain in progress. The implementation is not a verified v1.0.0-rc: independent security review, physical iPad acceptance, real owner-supplied configuration/approval, external production bindings, G01–G12 and owner G13 remain separate blockers. Application package version remains 0.1.0. No production/staging configuration, resource, deployment, activation, live provider, customer action, merge or additional spending occurred.
 
 ## 2026-12-04 — Production Foundation candidate
 
