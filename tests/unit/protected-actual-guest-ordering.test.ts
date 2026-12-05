@@ -133,7 +133,8 @@ function seedActualMenu(db: DatabaseSync) {
 }
 
 function env(db: DatabaseSync, overrides: Record<string, unknown> = {}) {
-  return isolatedActualTestEnv({ PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "true", DB: asD1(db), ...overrides });
+  return isolatedActualTestEnv({ PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_ZONE_LAYOUT_ENABLED: "true",
+    PROTECTED_SERVICE_DAYS_ENABLED: "true", PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "true", DB: asD1(db), ...overrides });
 }
 
 async function resolve(db: DatabaseSync, options: { env?: Record<string, unknown>; origin?: string; cookie?: string } = {}) {
@@ -168,6 +169,12 @@ it("fails closed without protected staging flags and requires an occupied actual
   expect((await resolve(db, { env: { PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED: "false" } })).status).toBe(404);
   expect((await resolve(db, { origin: "https://attacker.example.test" })).status).toBe(403);
   expect((await resolve(db)).status).toBe(404);
+});
+
+it("fails closed when actual floor or service-day activation prerequisites are missing", async () => {
+  const db = database(); seedOwner(db); seedActualTable(db, true);
+  expect((await resolve(db, { env: { PROTECTED_ZONE_LAYOUT_ENABLED: "false" } })).status).toBe(404);
+  expect((await resolve(db, { env: { PROTECTED_SERVICE_DAYS_ENABLED: "false" } })).status).toBe(404);
 });
 
 it("requires an open actual service day and enforces the actual profile device limit", async () => {

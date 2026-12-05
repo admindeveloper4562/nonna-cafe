@@ -1,6 +1,7 @@
 import { GuestTableResolutionSchema, RestaurantSettingsSchema, type QrOrderingSuspension } from "../../packages/contracts/src";
 import { apiFailure, isLocalDevelopment, type RequestContext } from "./auth";
 import { isolatedTestOperationAuthorized, productionOperationAuthorized, protectedAuthRuntimeEnabled } from "../runtime/environment-policy";
+import { moduleActivationRequestedWithDependencies } from "../runtime/module-registry";
 import { readOperationalEmergency } from "../runtime/operational-emergency";
 
 export type GuestOrderingScope = "synthetic" | "actual";
@@ -12,7 +13,8 @@ export function guestOrderingScope(context: RequestContext): GuestOrderingScope 
     ? productionOperationAuthorized(env)
     : appEnvironment === "test" ? isolatedTestOperationAuthorized(env)
       : appEnvironment === "staging" && protectedAuthRuntimeEnabled(env);
-  if (actualEnabled && String(env.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED) === "true") {
+  const actualDependenciesEnabled = moduleActivationRequestedWithDependencies(env, "service_day");
+  if (actualEnabled && actualDependenciesEnabled && String(env.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED) === "true") {
     return "actual";
   }
   if (isLocalDevelopment(context)) return "synthetic";
