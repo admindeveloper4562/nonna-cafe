@@ -156,9 +156,19 @@ export function requestProtectedManagerEmailVerification(employeeId: string) {
     { method: "POST", body: { employeeId } });
 }
 
+export function requestProtectedManagerPinRecovery(employeeId: string) {
+  return request("/api/v1/auth/protected/manager/pin-recovery/request", authAcceptedSchema,
+    { method: "POST", body: { employeeId } });
+}
+
 export function completeProtectedEmailVerification(token: string) {
   return request("/api/v1/auth/protected/email/verification/complete", emailVerifiedSchema,
     { method: "POST", body: { token } });
+}
+
+export function completeProtectedManagerPinRecovery(input: { token: string; pin: string; pinConfirmation: string }) {
+  return request("/api/v1/auth/protected/manager/pin-recovery/complete", credentialRecoveredSchema,
+    { method: "POST", body: input });
 }
 
 export function releaseExpiredEmployeeId(id: string, expectedRevision: number, csrfToken: string) {

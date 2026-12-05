@@ -235,6 +235,23 @@ it("does not activate a manager PIN identity until recovery email verification",
     .get(employee.userId)).toBeTruthy();
   const signedIn = await request("auth/protected/employee/session", { employeeId: "M001", pin: "135790" });
   expect(signedIn.status).toBe(201);
+  sqlite.prepare("UPDATE auth_email_rate_limits SET last_requested_at=? WHERE user_id=?")
+    .run(new Date(Date.now() - 61_000).toISOString(), employee.userId);
+  const recoveryRequest = await request("auth/protected/manager/pin-recovery/request", { employeeId: "M001" });
+  expect(recoveryRequest.status).toBe(202);
+  expect(sentEmails).toHaveLength(2);
+  const recoveryToken = sentEmails[1]?.text.match(/: ([a-f0-9]{64})$/)?.[1];
+  expect(recoveryToken).toMatch(/^[a-f0-9]{64}$/);
+  const recovered = await request("auth/protected/manager/pin-recovery/complete", {
+    token: recoveryToken, pin: "864209", pinConfirmation: "864209",
+  });
+  expect(recovered.status).toBe(200);
+  expect(await recovered.json()).toEqual({ recovered: true, employeeId: "M001" });
+  expect((await request("auth/protected/manager/pin-recovery/complete", {
+    token: recoveryToken, pin: "975310", pinConfirmation: "975310",
+  })).status).toBe(410);
+  expect((await request("auth/protected/employee/session", { employeeId: "M001", pin: "135790" })).status).toBe(401);
+  expect((await request("auth/protected/employee/session", { employeeId: "M001", pin: "864209" })).status).toBe(201);
 });
 
 it("throttles setup-code guesses and invalidates a code after employee revision changes", async () => {

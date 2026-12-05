@@ -567,23 +567,63 @@ credentialAuthApi.post("/dev/manager/pin-recovery/request", async (context) => {
   return accepted(context);
 });
 
-credentialAuthApi.post("/dev/manager/pin-recovery/complete", async (context) => {
-  if (!await localPost(context)) return notFound(context);
+credentialAuthApi.post("/protected/manager/pin-recovery/request", async (context) => {
+  if (!await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "PIN recovery is temporarily unavailable.", 503);
+  const input = await readInput(context, managerEmailVerificationRequestSchema);
+  if (input instanceof Response) return input;
+  const subject = await context.env.DB.prepare(`SELECT user.id, user.email, user.role, user.revision,
+      user.is_synthetic AS isSynthetic, employee.id AS employeeId, employee.revision AS employeeRevision
+    FROM employee_records employee JOIN users user ON user.id = employee.user_id
+    JOIN account_auth_credentials credential ON credential.user_id = user.id
+    JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+    JOIN protected_auth_identities identity ON identity.user_id = user.id
+      AND identity.auth_method = 'employee_pin' AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL
+    WHERE employee.employee_id = ? AND employee.classification = 'M' AND employee.is_synthetic = 0
+      AND employee.employment_status NOT IN ('resigned', 'suspended')
+      AND user.role = 'manager' AND user.status = 'active' AND user.auth_provider = 'development'
+      AND user.is_synthetic = 0 AND user.email = employee.email
+      AND pin.activated_at IS NOT NULL AND pin.pin_hash IS NOT NULL
+      AND credential.email_verified_at IS NOT NULL AND credential.verified_email_hash IS NOT NULL
+      AND credential.password_hash IS NULL LIMIT 1`)
+    .bind(input.employeeId).first<AuthUser & { employeeId: string; employeeRevision: number }>();
+  if (subject && await emailMatches(context, subject.id, subject.email)) {
+    await issueToken(context, subject, "manager_pin_recovery", {
+      id: subject.employeeId, revision: subject.employeeRevision,
+    });
+  }
+  return accepted(context);
+});
+
+credentialAuthApi.post("/dev/manager/pin-recovery/complete", (context) => completeManagerPinRecovery(context, true));
+credentialAuthApi.post("/protected/manager/pin-recovery/complete", (context) => completeManagerPinRecovery(context, false));
+
+async function completeManagerPinRecovery(context: RequestContext, syntheticOnly: boolean) {
+  if (syntheticOnly ? !await localPost(context) : !await protectedPost(context)) return notFound(context);
+  if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "PIN recovery is temporarily unavailable.", 503);
   const input = await readInput(context, managerPinRecoverySchema);
   if (input instanceof Response) return input;
   if (input.pin !== input.pinConfirmation || input.pin === "000000") {
     return apiFailure(context, "INVALID_REQUEST", "Choose a new six-digit PIN and confirm it.", 422);
   }
-  const token = await loadToken(context, input.token, "manager_pin_recovery");
-  if (!token || !token.employeeRecordId || token.employeeRevision === null || !await tokenIsCurrent(token, true)) return expired(context);
+  const isSynthetic = syntheticOnly ? 1 : 0;
+  const token = await loadToken(context, input.token, "manager_pin_recovery", isSynthetic);
+  if (!token || token.role !== "manager" || !token.employeeRecordId || token.employeeRevision === null
+    || !await tokenIsCurrent(token, true)) return expired(context);
   const employee = await context.env.DB!.prepare(`SELECT employee_id AS employeeId, revision FROM employee_records
-    WHERE id = ? AND user_id = ? AND classification = 'M' AND revision = ?
+    WHERE id = ? AND user_id = ? AND classification = 'M' AND revision = ? AND is_synthetic = ?
       AND employment_status NOT IN ('resigned', 'suspended')`)
-    .bind(token.employeeRecordId, token.userId, token.employeeRevision).first<{ employeeId: string; revision: number }>();
+    .bind(token.employeeRecordId, token.userId, token.employeeRevision, isSynthetic).first<{ employeeId: string; revision: number }>();
   const currentPin = await context.env.DB!.prepare(`SELECT credential_revision AS credentialRevision
     FROM employee_auth_credentials WHERE employee_record_id = ? AND activated_at IS NOT NULL AND pin_hash IS NOT NULL`)
     .bind(token.employeeRecordId).first<{ credentialRevision: number }>();
   if (!employee || !currentPin) return expired(context);
+  if (!syntheticOnly) {
+    const identity = await context.env.DB!.prepare(`SELECT 1 AS present FROM protected_auth_identities
+      WHERE user_id = ? AND auth_method = 'employee_pin' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
+      .bind(token.userId).first<{ present: number }>();
+    if (!identity) return expired(context);
+  }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const saltHex = toHex(salt);
   const hash = await deriveSecretHash(input.pin, salt, passwordIterations);
@@ -596,19 +636,27 @@ credentialAuthApi.post("/dev/manager/pin-recovery/complete", async (context) => 
       last_operation_id = ?, reset_by = ?, updated_at = ? WHERE employee_record_id = ?
       AND credential_revision = ? AND activated_at IS NOT NULL AND EXISTS (
         SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at IS NULL AND revoked_at IS NULL
-          AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ? AND user_revision = ? AND employee_revision = ?)`)
+          AND purpose = 'manager_pin_recovery' AND is_synthetic = ?
+          AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ? AND user_revision = ? AND employee_revision = ?)
+      AND EXISTS (SELECT 1 FROM employee_records employee WHERE employee.id = employee_auth_credentials.employee_record_id
+        AND employee.user_id = ? AND employee.classification = 'M' AND employee.revision = ?
+        AND employee.is_synthetic = ? AND employee.employment_status NOT IN ('resigned', 'suspended'))
+      AND (? = 1 OR EXISTS (SELECT 1 FROM protected_auth_identities identity WHERE identity.user_id = ?
+        AND identity.auth_method = 'employee_pin' AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL))`)
       .bind(saltHex, hash, passwordIterations, operationId, token.userId, now, token.employeeRecordId,
-        currentPin.credentialRevision, token.id, now, token.userRevision, token.employeeRevision),
+        currentPin.credentialRevision, token.id, isSynthetic, now, token.userRevision, token.employeeRevision,
+        token.userId, token.employeeRevision, isSynthetic, isSynthetic, token.userId),
     db.prepare(`UPDATE employee_records SET revision = revision + 1, updated_at = ? WHERE id = ?
-      AND user_id = ? AND classification = 'M' AND revision = ?
+      AND user_id = ? AND classification = 'M' AND revision = ? AND is_synthetic = ?
       AND employment_status NOT IN ('resigned', 'suspended')
       AND EXISTS (SELECT 1 FROM employee_auth_credentials WHERE employee_record_id = ? AND last_operation_id = ?)`)
-      .bind(now, token.employeeRecordId, token.userId, token.employeeRevision, token.employeeRecordId, operationId),
+      .bind(now, token.employeeRecordId, token.userId, token.employeeRevision, isSynthetic, token.employeeRecordId, operationId),
     db.prepare(`UPDATE auth_email_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL
-      AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
+      AND revoked_at IS NULL AND is_synthetic = ? AND purpose = 'manager_pin_recovery'
+      AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
       AND EXISTS (SELECT 1 FROM employee_auth_credentials WHERE employee_record_id = ? AND last_operation_id = ?)
       AND EXISTS (SELECT 1 FROM employee_records WHERE id = ? AND revision = ?)`)
-      .bind(now, token.id, now, token.employeeRecordId, operationId, token.employeeRecordId, token.employeeRevision + 1),
+      .bind(now, token.id, isSynthetic, now, token.employeeRecordId, operationId, token.employeeRecordId, token.employeeRevision + 1),
     db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
       AND EXISTS (SELECT 1 FROM auth_email_tokens WHERE id = ? AND consumed_at = ?)`)
       .bind(now, token.userId, token.id, now),
