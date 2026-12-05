@@ -24,6 +24,18 @@ async function settingsPage(page: Page) {
 }
 
 test("owner bootstraps, configures and resumes protected setup through the hosted iPad UI", async ({ page }) => {
+  const browserErrors: string[] = [];
+  const failedStaticRequests: string[] = [];
+  page.on("pageerror", (error) => browserErrors.push(error.message.slice(0, 300)));
+  page.on("console", (message) => {
+    if (message.type() === "error") browserErrors.push(message.text().slice(0, 300));
+  });
+  page.on("requestfailed", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/\.(?:js|tsx?|css)$/.test(path) || path.startsWith("/@vite/")) {
+      failedStaticRequests.push(`${request.method()} ${path}: ${request.failure()?.errorText ?? "failed"}`);
+    }
+  });
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "NONNA" })).toBeVisible();
@@ -32,9 +44,15 @@ test("owner bootstraps, configures and resumes protected setup through the hoste
 
   const adminResponse = await page.goto("/admin/");
   const signInHeading = page.getByRole("heading", { name: "พื้นที่จัดการร้าน" });
-  if (!await signInHeading.isVisible().catch(() => false)) {
-    const body = await page.locator("body").innerText().catch(() => "<body unavailable>");
-    throw new Error(`Protected owner app did not render (HTTP ${adminResponse?.status() ?? "no response"}, ${page.url()}): ${body.slice(0, 1000)}`);
+  try {
+    await expect(signInHeading).toBeVisible({ timeout: 10_000 });
+  } catch {
+    const diagnostics = await page.evaluate(() => ({
+      readyState: document.readyState,
+      bodyHtml: document.body.innerHTML.slice(0, 2000),
+      scripts: [...document.scripts].map((script) => new URL(script.src, location.href).pathname),
+    })).catch(() => ({ readyState: "unavailable", bodyHtml: "", scripts: [] as string[] }));
+    throw new Error(`Protected owner app did not render (HTTP ${adminResponse?.status() ?? "no response"}, ${page.url()}): ${JSON.stringify({ ...diagnostics, browserErrors, failedStaticRequests })}`);
   }
   await expect(page.getByText("PROTECTED SESSION")).toHaveCount(0);
   await expect(page.getByText("DEVELOPMENT WORKSPACE")).toHaveCount(0);
