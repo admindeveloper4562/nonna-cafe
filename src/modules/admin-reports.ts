@@ -30,10 +30,11 @@ adminReportsApi.get("/admin/reports", async (context) => {
   context.header("Cache-Control", "no-store");
   const actualSettlement = context.req.query("type") === "settlement" && context.req.query("basis") === "actual";
   const protectedActual = actualSettlement && context.env.APP_ENV !== "development";
-  // This optional staging flag is intentionally absent from Wrangler until the actual-ledger integration is approved.
+  const actualServiceDaysEnabled = String((context.env as Env & { PROTECTED_SERVICE_DAYS_ENABLED?: string }).PROTECTED_SERVICE_DAYS_ENABLED) === "true";
   const actorResult = protectedActual
     ? await getProtectedActor(context,
-      String((context.env as unknown as { PROTECTED_ACTUAL_REPORTING_ENABLED?: string }).PROTECTED_ACTUAL_REPORTING_ENABLED) === "true",
+      String((context.env as Env & { PROTECTED_ACTUAL_REPORTING_ENABLED?: string }).PROTECTED_ACTUAL_REPORTING_ENABLED) === "true"
+        && actualServiceDaysEnabled,
       "analytics:read")
     : await getActor(context);
   if (actorResult instanceof Response) return actorResult;
@@ -56,8 +57,9 @@ adminReportsApi.get("/admin/reports", async (context) => {
     const result = query.type === "campaign"
       ? await campaignReport(context.env.DB, query, window.endUtc)
       : query.type === "settlement"
-        ? await settlementReport(context.env.DB, query, window.startUtc, window.endUtc,
-          query.basis === "actual" ? "actual" : "synthetic")
+        ? query.basis === "actual"
+          ? await actualServiceDaySettlementReport(context.env.DB, query)
+          : await settlementReport(context.env.DB, query, window.startUtc, window.endUtc, "synthetic")
         : await dailyReport(context.env.DB, query, window.startUtc, window.endUtc, canReadFinancials);
     const response = AdminReportSchema.parse({
       reportVersion: "0.1.0", type: query.type,
@@ -360,6 +362,46 @@ function emptySettlementTotals(serviceDays: number): SettlementTotals {
     verifiedPayments: 0, cancelledOrders: 0, replacedOrders: 0, recoveredPayments: 0 };
 }
 
+async function actualServiceDaySettlementReport(db: D1Database, query: AdminReportQuery) {
+  const days = await db.prepare(`SELECT business_date AS day FROM actual_service_days
+    WHERE business_date >= ? AND business_date <= ? ORDER BY business_date`)
+    .bind(query.from, query.to).all<{ day: string }>();
+  const expectedDays = new Map<string, number>();
+  for (const day of businessDates(query.from, query.to)) {
+    const period = bucket(day, "weekly", query.from, query.to).label;
+    expectedDays.set(period, (expectedDays.get(period) ?? 0) + 1);
+  }
+  const serviceDays = new Map<string, number>();
+  for (const row of days.results) {
+    const period = bucket(row.day, "weekly", query.from, query.to).label;
+    serviceDays.set(period, (serviceDays.get(period) ?? 0) + 1);
+  }
+  return {
+    rows: [...serviceDays].map(([period, recordDays]) => ({
+      ...projectRow(emptyDaily(period, "actual"), "settlement", true),
+      expectedDays: expectedDays.get(period) ?? 0,
+      recordDays,
+      financialStatus: "unavailable" as const,
+      settledRevenueSatang: null,
+      cashReceivedSatang: null,
+      cashChangeSatang: null,
+      cashSettledSatang: null,
+      bankTransferSettledSatang: null,
+      tipSatang: null,
+      refundSatang: null,
+      refundedTipSatang: null,
+      discountSatang: null,
+      depositSettledSatang: null,
+      depositHeldSatang: null,
+      verifiedPayments: null,
+      cancelledOrders: null,
+      replacedOrders: null,
+      recoveredPayments: null,
+    })),
+    truncated: false,
+  };
+}
+
 function settlementDay(days: Map<string, SettlementTotals>, day: string) {
   let row = days.get(day);
   if (!row) { row = emptySettlementTotals(0); days.set(day, row); }
@@ -512,7 +554,12 @@ function reportDefinitions(type: AdminReportQuery["type"], settlementBasis: Basi
     reservation: ["คำขอจัดตามวันสร้าง; ยืนยัน/มาถึงนับสถานะของคำขอเดียวกันถึง exclusive end ของช่วง." , "party size เป็นขนาดกลุ่มที่ขอ/จองไว้ ไม่ใช่จำนวนแขกจริง; ไม่รวมข้อมูลติดต่อ."],
     feedback: ["เฉพาะ feedback ที่ผ่าน moderation เป็น reviewed; export นี้มีแต่จำนวนและคะแนนเฉลี่ย ไม่รวมข้อความ."],
     financial: ["เฉพาะ daily-metric revision ที่อนุมัติ; actual ต้อง verified และ synthetic แยกจาก actual." , "ยอดเป็น satang; null คือไม่ทราบ/ไม่มี revision. รายได้ไม่ถูกจัดสรรให้ campaign และไม่ใช่กำไร."],
-    settlement: [`ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูล${settlementBasis === "synthetic" ? "สังเคราะห์" : "จริง"}เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.`,
+    settlement: settlementBasis === "actual" ? [
+      "Actual service-day counts come only from actual_service_days. No actual bill/payment ledger is available, so revenue, tenders, refunds, tips, deposits and payment counts are unavailable.",
+      "No synthetic ledger or daily estimate is used to fill actual settlement values. A service day is not evidence of payment or revenue.",
+      "สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok; วันที่ไม่มี actual service day จะไม่มีแถว.",
+    ] : [
+      "ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูลสังเคราะห์เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.",
       "Tips, refunds, discounts, cancelled/replaced orders และ paper-recovery references แสดงแยก. Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ.",
       "Applied event deposits are included in settled revenue and shown as a subset. Held or owner-review deposits are not revenue until applied and are grouped by receipt service day.",
       "Held amounts reflect status when generated; immutable weekly snapshots preserve their as-of value. สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok และตัดตามช่วงที่เลือก. วันที่ไม่มี service-day/record จะไม่มีแถว; ค่า 0 ในวันที่มี service-day หมายถึงไม่พบระเบียนชนิดนั้น."],
@@ -533,7 +580,7 @@ function toCsv(report: AdminReport) {
     ["arrivedReservations", "arrived_reservations_same_request"], ["requestedPartySize", "requested_party_size"],
     ["arrivedPartySizeBooked", "arrived_party_size_booked"], ["redemptions", "voucher_redemptions"],
     ["reviewedFeedback", "reviewed_feedback_count"], ["averageFeedbackRating", "reviewed_feedback_average_rating"],
-    ["expectedDays", "expected_days"], ["recordDays", "approved_metric_days"], ["revenueDays", "revenue_days"],
+    ["expectedDays", "expected_days"], ["recordDays", report.type === "settlement" ? "service_days_with_records" : "approved_metric_days"], ["revenueDays", "revenue_days"],
     ["transactionDays", "transaction_days"], ["guestDays", "guest_days"], ["marketingCostDays", "marketing_cost_days"],
     ["revenueSatang", "revenue_satang"], ["transactions", "transactions"], ["guests", "guests"],
     ["marketingCostSatang", "marketing_cost_satang"], ["financialStatus", "financial_status"],
