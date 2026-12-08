@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { AdminSession } from "../../../packages/contracts/src";
 import { exportFeedback, getFeedback, getFeedbackSummary, moderateFeedback, type AdminFeedbackList, type AdminFeedbackSummary } from "../../../src/client/operations-api";
 
-export function FeedbackManagement({ session }: { session: AdminSession }) {
+export function FeedbackManagement({ session, localDevelopment }: { session: AdminSession; localDevelopment: boolean }) {
   const [summary, setSummary] = useState<AdminFeedbackSummary | null>(null);
   const [list, setList] = useState<AdminFeedbackList | null>(null);
   const [state, setState] = useState("pending");
@@ -12,6 +12,7 @@ export function FeedbackManagement({ session }: { session: AdminSession }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const canAggregate = has(session, "feedback:aggregate");
   const canRead = has(session, "feedback:read");
   const canModerate = has(session, "feedback:moderate");
   const canExport = has(session, "feedback:export");
@@ -21,19 +22,19 @@ export function FeedbackManagement({ session }: { session: AdminSession }) {
     setError("");
     try {
       const range = { from: from || undefined, to: to || undefined };
-      setSummary(await getFeedbackSummary(range));
+      setSummary(canAggregate ? await getFeedbackSummary(range) : null);
       setList(canRead ? await getFeedback({ ...range, state }) : null);
     } catch { setError("โหลดความคิดเห็นไม่ได้ กรุณาตรวจสิทธิ์ วันที่ และลองอีกครั้ง"); }
     finally { setLoading(false); }
   }
 
   useEffect(() => { let active = true; void Promise.all([
-    getFeedbackSummary({ from: from || undefined, to: to || undefined }),
+    canAggregate ? getFeedbackSummary({ from: from || undefined, to: to || undefined }) : Promise.resolve(null),
     canRead ? getFeedback({ from: from || undefined, to: to || undefined, state }) : Promise.resolve(null),
   ]).then(([result, entries]) => { if (active) { setSummary(result); setList(entries); setError(""); setLoading(false); } })
     .catch(() => { if (active) { setError("โหลดความคิดเห็นไม่ได้ กรุณาตรวจสิทธิ์ วันที่ และลองอีกครั้ง"); setLoading(false); } });
     return () => { active = false; };
-  }, [canRead, from, state, to]);
+  }, [canAggregate, canRead, from, state, to]);
 
   async function setModeration(id: string, revision: number, nextState: "reviewed" | "spam" | "archived") {
     setBusyId(id); setError(""); setNotice("");
@@ -56,7 +57,7 @@ export function FeedbackManagement({ session }: { session: AdminSession }) {
   }
 
   return <section className="admin-view admin-feedback">
-    <header className="admin-page-heading"><p className="admin-kicker">ข้อมูลในเครื่อง · สังเคราะห์</p><h1>ความคิดเห็นจากผู้มาเยือน</h1><p>ความคิดเห็นส่วนตัวสำหรับทีมงานเท่านั้น ไม่มีการแสดงรีวิวที่ยังไม่ตรวจทานบนเว็บไซต์</p></header>
+    <header className="admin-page-heading"><p className="admin-kicker">{localDevelopment ? "ข้อมูลในเครื่อง · สังเคราะห์" : "ข้อมูลแยกตามขอบเขตจริง · จำกัดสิทธิ์"}</p><h1>ความคิดเห็นจากผู้มาเยือน</h1><p>ความคิดเห็นส่วนตัวสำหรับทีมงานเท่านั้น ไม่มีการเผยแพร่ข้อความความคิดเห็นบนเว็บไซต์</p></header>
     <div className="admin-feedback-filters">
       <label>ตั้งแต่<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
       <label>ถึง<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
@@ -68,13 +69,14 @@ export function FeedbackManagement({ session }: { session: AdminSession }) {
     {loading && <p className="admin-inline-loading" role="status">กำลังอ่านข้อมูลจากฐานข้อมูล…</p>}
     {summary && <>
       <div className="admin-feedback-summary">
-        <article><span>จำนวนความคิดเห็น</span><strong>{summary.total}</strong><small>{summary.synthetic} รายการเป็นข้อมูลสังเคราะห์</small></article>
+        <article><span>{localDevelopment ? "จำนวนความคิดเห็น" : "ความคิดเห็นที่ตรวจทานแล้ว"}</span><strong>{summary.total}</strong><small>{summary.synthetic} รายการเป็นข้อมูลสังเคราะห์</small></article>
         <article><span>ประสบการณ์โดยรวม</span><strong>{summary.averageOverall ?? "—"}<small>/ 5</small></strong><RatingDistribution distribution={summary.byRating} /></article>
         <article><span>อาหารและเครื่องดื่ม</span><strong>{summary.averageFood ?? "—"}<small>/ 5</small></strong></article>
         <article><span>บริการ · บรรยากาศ</span><strong>{summary.averageService ?? "—"} · {summary.averageAtmosphere ?? "—"}<small> / 5</small></strong></article>
       </div>
-      {!canRead && <p className="admin-form-warning">บัญชีนี้เห็นเฉพาะสรุปรวม ไม่มีข้อความหรือข้อมูลรายบุคคล</p>}
-      {canRead && <div className="admin-feedback-list">
+    </>}
+    {!canRead && <p className="admin-form-warning">บัญชีนี้เห็นเฉพาะสรุปรวม ไม่มีข้อความหรือข้อมูลรายบุคคล</p>}
+    {canRead && <div className="admin-feedback-list">
         <div className="admin-menu-list__head"><span>อ้างอิง · คะแนน</span><span>การตรวจทาน</span></div>
         {list?.entries.map((entry) => <article className="admin-feedback-entry" key={entry.id}>
           <div className="admin-feedback-entry__head"><div><strong>{entry.reference}</strong><small>{new Date(entry.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · {entry.locale}</small></div><span className={`admin-state admin-state--${entry.moderationState}`}>{moderationLabel(entry.moderationState)}</span></div>
@@ -90,7 +92,6 @@ export function FeedbackManagement({ session }: { session: AdminSession }) {
         {!list?.entries.length && <p className="admin-empty-note">ไม่มีความคิดเห็นตามตัวกรองนี้</p>}
         {list && list.total > list.entries.length && <p className="admin-empty-note">แสดง {list.entries.length} จาก {list.total} รายการล่าสุด</p>}
       </div>}
-    </>}
   </section>;
 }
 

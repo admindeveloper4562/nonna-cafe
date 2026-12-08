@@ -126,7 +126,7 @@ export function EmployeePinSignIn({ onAuthenticated, protectedIdentity = false }
       {(mode === "sign_in" || mode === "setup" || mode === "protected_setup" || mode === "complete_manager_pin_recovery") && <label>{mode === "setup" || mode === "protected_setup" || mode === "complete_manager_pin_recovery" ? "เลือก PIN ส่วนตัว 6 หลัก" : "PIN 6 หลัก"}
         <input type="password" inputMode="numeric" autoComplete={mode === "setup" || mode === "protected_setup" || mode === "complete_manager_pin_recovery" ? "new-password" : "current-password"}
           pattern="[0-9]{6}" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value)} required />
-      </label>
+      </label>}
       {(mode === "setup" || mode === "protected_setup" || mode === "complete_manager_pin_recovery") && <label>ยืนยัน PIN อีกครั้ง
         <input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6}
           value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />

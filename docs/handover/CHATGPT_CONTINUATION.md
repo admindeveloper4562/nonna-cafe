@@ -1,58 +1,73 @@
-# NONNA continuation checkpoint
+# NONNA continuation checkpoint — 2026-12-08
 
-Updated 2026-12-05 UTC. This is an implementation handoff, not qualification or release approval.
+This is a continuation record for the existing candidate, not a new specification or implementation plan. The active target is a safely protected v0.1.0 Preview. v0.2.0 / v1.0.0-rc financial and actual-operations work stays outside this Preview unless a frozen v0.1.0 dependency is demonstrated.
 
-## Candidate identity and controls
+## Candidate and preservation
 
-- Single candidate branch: `codex/production-foundation-20261204`, retaining the PR #83 lineage.
-- Integration base: `develop` at `999a04306de499eb0dcaf0dc3bf80854baae5440`.
-- Manager email-change implementation commit: `daadd1e03c7e8ed8b3afadf7d3a03af5627cf6c6`, tree `875abc8139847d95e4dee88bbb85bd4d9aa0f78b`.
-- Pushed candidate at the time of this update: `89c06b9618929ca0e918aaef8abbdbe8c28dfa88`, tree `7ec301863944599898e44c041804a910eb8d0b5a`; integration base `develop` `999a04306de499eb0dcaf0dc3bf80854baae5440`.
-- Candidate branch is published to the existing open PR #83: https://github.com/admindeveloper4562/nonna-cafe/pull/83. The latest source package manifest records the final HEAD/tree and bundle/patch checksums.
-- The worktree was clean after publishing `89c06b9`; package artifacts are generated outside the Git worktree.
-- No local tests, builds, lint, typecheck, migration checks, preflight, recovery, or automated reviews were executed for the employee identity batches. The owner explicitly authorized pushing despite configured remote pull-request checks. On `89c06b9`, frozen-specification run `47476522603` passed and engineering run `47476522595` was in progress. No workflow was manually dispatched.
-- Do not merge, deploy, activate, mutate production, call live providers, change DNS/secrets/resources, or spend money.
+- Repository: `admindeveloper4562/nonna-cafe`
+- Candidate branch: `codex/production-foundation-20261204`
+- Integration base (`develop`): `999a04306de499eb0dcaf0dc3bf80854baae5440`
+- Remote PR #83 head at checkpoint: `f74aa257dc3f761d15edff73417b54e3ef49fa73` (open, unmerged)
+- Latest implementation commit: `747e17a123066e093f2c785855f9273cfd17bcef`, parent `f74aa257dc3f761d15edff73417b54e3ef49fa73`, tree `86707aef0fd15880a0728677e515e32b09823043`
+- The implementation commit is local only. No push, CI dispatch, merge, deployment, activation, provider call, production mutation, or spending occurred. The continuation-record commit may follow it; use `git rev-parse HEAD` for the branch tip after this file is committed.
+- PRs #79–#82 are already ancestors of #83 through their recorded merge commits; do not merge those branches again.
+- Eight unrelated actual-ledger WIP files remain parked in local stash `park actual-ledger WIP Dec 8 outside v0.1 Preview batch`; the original recovery patch is saved in Library as `nonna-actual-ledger-recovery-2026-12-08.patch` (SHA-256 `e896d0d621aef56b9d4561139e02e4c0de29b7c74067f037588d83709abfd1f0`). The stash includes `migrations/0095_actual_billing_ledger.sql`. This candidate now uses migration prefix 0095 for the v0.1 manager-guard correction. If the ledger WIP is resumed, renumber it to 0096 and update its inventory before applying it; do not drop or silently overwrite the stash.
 
-## New implementation in this checkpoint
+## Implementation in the latest source commit
 
-The employee identity vertical now supports protected actual-provenance PIN enrollment and manager recovery through the existing Worker/API entry points:
+| Finding | Source change | Regression source |
+|---|---|---|
+| PIN sign-in JSX branch was unclosed | `src/components/EmployeePinSignIn.tsx` closes the conditional label expression | Existing employee-auth component/browser coverage; not executed here |
+| Manager PIN-recovery helper closed as a call instead of a function | `src/modules/credential-auth.ts` closes `completeManagerPinRecovery` correctly | Existing protected manager PIN-recovery flow in `tests/unit/protected-employee-pin-setup.test.ts`; not executed here |
+| Setup remained locked after five failures even after cooldown expiry | `src/modules/employee-auth.ts` allows success only when the expired lock is present, still requires the lock to be expired, and clears counters on success in both local synthetic and protected setup paths | Added expired-cooldown cases in `tests/unit/employee-auth.test.ts` and `tests/unit/protected-employee-pin-setup.test.ts`; not executed here |
+| Migration 0094 required a manager-verification token for unrelated user/employee email changes | New forward migration `migrations/0095_scope_manager_email_change_guards.sql` applies the verification guard only to linked, non-synthetic manager identities. Non-manager email changes are unaffected. Anonymization is exempt only for the scoped, approved offboarding tombstone, disabled identity and expected redaction address. Historical 0094 is unchanged. | Added manager, non-manager and approved-offboarding trigger cases in `tests/unit/protected-employee-pin-setup.test.ts`; not executed here |
 
-- Runtime policy adds `PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED`, defaults it to false in Wrangler/Vite/preflight configuration, requires the employee-roster gate, protected identity, and owner-access approval in production, and keeps it separate from operational approval.
-- `migrations/0093_protected_employee_pin_setup.sql` adds a unique hash-only one-time setup token, issuance timestamp, and employee-revision binding. Historical migrations were not rewritten; the prior migration head was 0092.
-- Protected owner/manager roster authorization issues a random, expiring setup code, stores only its digest, applies rate limits and optimistic revision checks, clears prior credentials on reset, revokes sessions, and audits without logging the code. Owner/manager scope restrictions remain enforced.
-- The protected employee setup handler stores actual credentials only on actual employee records, blocks the default PIN, consumes the setup code once, revokes prior sessions, and audits enrollment. Staff identities activate after PIN setup. Manager identities remain blocked until their recorded email is verified.
-- Protected manager email verification uses the existing hashed, expiring email-token/outbox provider path. Completion adds the employee-PIN identity only after verification. Provider delivery remains subject to existing explicit approval gates; no provider was called.
-- Protected manager PIN recovery issues a verified-email token, replaces the PIN with revision guards, consumes the token, revokes sessions, and records an audit event. The iPad-facing employee sign-in screen exposes setup, email verification, and PIN recovery without presenting email verification as MFA.
-- Owners can now request a protected manager email change from the employee roster. A short-lived, one-use token is sent to the replacement address through the existing gated email path; user and employee emails update together only after confirmation, all manager sessions are revoked, and audit details store a hash rather than the address. `migrations/0094_protected_manager_email_change.sql` adds the pending request record and database guards. No provider was called during implementation.
-- `tests/unit/protected-employee-pin-setup.test.ts` includes source coverage for one-use setup, actual/synthetic separation, manager verification/recovery, verified email change, replay rejection, throttling, origin/CSRF, and production approvals. `tests/unit/credential-auth.test.ts` fixture setup was extended for the new token lookup join. These cases were authored and not executed.
+No shared TypeScript API contract or route shape changed. The route access policy was not broadened; migration 0095 narrows database-level email-change enforcement to the protected identity it was designed for. `docs/implementation/MIGRATIONS.md` records the new migration. The tests also load migration 0095 into their SQLite fixture.
 
-New integration surfaces are `src/runtime/environment-policy.ts`, `src/runtime/module-registry.ts`, `src/modules/employees-admin.ts`, `src/modules/employee-auth.ts`, `src/modules/credential-auth.ts`, `src/components/EmployeePinSignIn.tsx`, `apps/admin/src/EmployeeManagement.tsx`, and the contracts/configuration files shown by the complete patch. This is production-capable source with qualification pending; do not mark it GREEN.
+## Frozen v0.1.0 P0 implementation register
 
-## Candidate contents and existing integrations
+The following is a source inventory, not qualification or release acceptance. The repository registry last marked WP-01–WP-05 complete and WP-06 in progress before this checkpoint; current code has not been retested. No row is Green based on source presence.
 
-The candidate retains the existing Foundation and earlier integrated work: protected owner setup/CMS and readiness, deployment preflight, emergency controls, public-render policy, actual fulfillment/cleaning, actual service-day reporting, calendar reports, private-event coordinator assignment, transitive activation enforcement, and floor/service-day prerequisites for actual QR requests. PR #79–#82 implementations are preserved in local history; #82 coordinator assignment remains synthetic-only and does not implement actual event settlement.
+| Requirement | Existing implementation evidence | Current disposition and remaining gate |
+|---|---|---|
+| PRD-01 Public site | `apps/web/src/App.tsx`, `PublicEditorialViews.tsx`, `src/modules/public-api.ts`; `tests/e2e/site.spec.ts`, `site-navigation.spec.ts` | Source exists. Actual facts, approved publication, reviewed English and physical Safari/iPad acceptance remain unverified. |
+| PRD-02 Menu | `apps/web/src/MenuPage.tsx`, `src/modules/menu-admin.ts`, `src/modules/admin-api.ts`; menu option and admin coverage | Source exists. Actual products, prices, dietary facts and publication approval are owner-supplied; no invented menu is permitted. |
+| PRD-03 Editorial pages | `PublicEditorialViews.tsx`, revisioned page routes in `src/modules/admin-api.ts`, admin workspaces | Source exists. Actual copy, venue details, legal text, events and promotions need owner review. |
+| PRD-04 Reservations | `apps/web/src/ReservationPage.tsx`, `src/modules/reservations.ts`, `apps/admin/src/ReservationManagement.tsx` | Request/review code exists. Actual service windows, booking policy, notice approval and live intake remain gated; no request may be presented as confirmed. |
+| PRD-05 CMS workflow | Revisioned draft/preview/publication/rollback handlers in `src/modules/admin-api.ts`; admin application and auth modules | Source exists. Real identity and role acceptance, owner setup, and publication authorization remain open. |
+| PRD-06 Media | Media upload, private preview/review and publication paths in `src/modules/admin-api.ts`; `apps/admin` media editor and `tests/e2e/media-upload.spec.ts` | Source exists. Per-asset publication approval and external R2 readiness remain separate. |
+| PRD-07 Campaigns | `src/modules/marketing-campaigns.ts`, `marketing-calendar.ts`, `campaign-links.ts`; `apps/admin/src/ContentCalendar.tsx`, `CampaignLinks.tsx` | Source exists, with QR/link and approval workflows. External social posting remains manual and disabled; actual campaign/content approval is external. |
+| PRD-08 Analytics/manual reporting | `src/modules/analytics.ts`, `analytics-reports.ts`, `daily-metrics.ts`; admin reporting surfaces | Source exists. Owner-provided historical sales, customer counts, costs and campaign redemption remain unset; estimates and verified figures must remain distinct. |
+| PRD-09 Feedback | `apps/web/src/FeedbackPage.tsx`, `src/modules/feedback-notifications.ts`, admin feedback workspace | Source exists. Preserve neutral prompts and no positivity-conditioned incentives; final privacy notice/retention activation and owner UAT remain open. |
+| PRD-10 Operations/handover | `src/modules/auth.ts`, `users-admin.ts`, `system-health.ts`, existing recovery/deployment scripts and `docs/handover/IPAD_OWNER_SETUP.md` | Implementation exists in part. Functional staging Preview is blocked on a verified approved access restriction; physical iPad, browser-only maintenance, restore/rollback measurements and owner acceptance remain unverified. |
 
-Complete changed-file inventory and full base-to-candidate binary patch are in the accompanying source package. Candidate migrations relative to develop include `0092_private_event_coordinator.sql`, `0093_protected_employee_pin_setup.sql`, and `0094_protected_manager_email_change.sql`; no historical migration was renumbered. Shared contracts include readiness, reports, fulfillment, events, zone layout, and protected employee PIN setup/result schemas. New routes include protected employee PIN setup, manager email verification and change, and manager PIN recovery. Runtime authorization changes are described above and in `environment-policy.ts`/`module-registry.ts`.
+QR ordering is conditional P1 under the baseline and must not be made a P0 launch dependency. Payment/POS replacement is outside the initial baseline. German and Chinese remain unpublished. The approved 60-photo commercial-use decision does not itself approve every public placement.
 
-## Current requirement register and remaining implementation
+## Preview boundary and blockers
 
-The existing `docs/implementation/tasks.json`, `FULL_GAP_AUDIT.md`, `BLOCKERS.md`, and frozen traceability records remain the broad source registers; they are not complete proof of per-requirement implementation. Current candidate status is **BLUE/incomplete**, with owner qualification pending. Buildable work remains, in dependency order:
+The existing `wrangler.staging-preview.json` names Worker `nonna` and uses `src/staging-smoke-worker.ts`. `.github/workflows/staging-preview.yml` applies migrations to the staging D1 binding, deploys that smoke artifact and asserts `/healthz` succeeds while application routes return 404. Preserve that boundary and workflow.
 
-1. Actual financial ledger and persistence: actual bills, immutable items, allocations/splits, verified payments, evidence, receipts, refunds/reversals, deposits, settlement and service-day close, paper recovery, and authoritative financial reports.
-2. Employee lifecycle remainder: protected user/role administration beyond roster, PIN enrollment/recovery, verified manager email changes, and private photo paths. Actual private-photo read/write/history and manual owner disposition exist but remain unqualified; former-employee metadata minimization remains synthetic-only.
-3. Actual operations and events: close remaining protected reservation, arrival, waitlist, floor, service-request, guest/staff order and event dependencies; actual event settlement remains absent.
-4. Owner CMS/configuration: complete the settings consumer map, all first-time iPad editors, publication/activation approvals, and readiness evidence from verified actual sources.
-5. Public/integrations/privacy/operations: complete actual content, marketing, BI, durable notification/provider workflows, privacy/legal holds, incidents, backup/restore, and rollback architecture.
-6. Trace every individual PF-01–PF-30, 19 modules, 15 RMS, 18 QA-RMS, 251 gap entries and applicable forensic finding against code and authored acceptance source. Existing aggregate status documents are not a substitute for individual dispositions.
+The owner’s Cloudflare read-only confirmation identifies named Preview `staging` on Worker `nonna`, with D1 `nonna-db-staging`, R2 `nonna-media-staging`, `nonna-private-staging` and `nonna-backup-staging`, and alias `staging-nonna.admin-developer4562.workers.dev`. The parent Worker has no active routes, and workers.dev is Previews Only. No approved functional-Preview access restriction was verified. The owner has separately declined adding Cloudflare Access/Zero Trust/Turnstile. Do not replace the smoke Worker, expose the app, or deploy until an already-approved app-level restriction is demonstrated. The safe status remains health-only.
 
-External blockers remain owner-controlled: actual restaurant/employee/menu/payment/legal values; production D1 and three isolated R2 bindings; canonical domain/DNS/TLS; managed credentials and provider approval; independent exact-candidate security review and G13; physical iPad, QR, printer and network acceptance; measured restore/RPO/RTO; restaurant rehearsal; owner qualification and release authorization.
+Other external gates: owner approval of business facts and actual menu/prices; media and legal content approval; an approved real owner identity; staging access-control decision; physical iPad/Safari review; external provider/domain acceptance; recovery/rollback measurement; independent security review; owner qualification; and explicit release authorization. Production bindings/credentials, live providers, DNS, spending, merge and deployment remain unauthorized.
 
-## Evidence limits, risks, and resumption
+## Owner qualification and risks
 
-- No local tests, build, lint, typecheck, migration validation, preflight, recovery drill, or automated review was started for the implementation commits in this checkpoint. A push to the open PR is owner-authorized to start the repository's existing checks.
-- Historical PR #83 CI passed at `149d2b3`, not at this candidate. A pre-reset local unit run reported 448/449 with `tests/unit/protected-business-settings.test.ts` timing out; it was not a passing full run and is not current evidence.
-- The new migrations, runtime policy, SQL guards, Worker routes, and iPad UI have not been compiler- or runtime-verified. The authored integration source and broad 18-step acceptance source remain unrun. No independent security or physical-device acceptance exists.
-- Resume from the exact packaged branch/ref in `source-review-manifest.txt`, not from the older published PR head. Keep all work on this single candidate. Continue implementation, add regression source with the next coherent batch, commit locally, and refresh the bundle/patch/manifest. The owner alone runs qualification.
-- Before qualification, the owner should use the repository-pinned Node/npm versions and review current `package.json` commands. Historical command examples: `npm ci`, specification/release/media checks, lint, typecheck, `npm test`, `npm run test:e2e`, `npm run ops:recovery:verify`, `npm run build`, and `npm run preflight:release`. These are instructions only and must not be run by the implementation agent.
+- **No tests, builds, lint, typecheck, migration replay, browser checks, preflight, automated review, or qualification were executed in this turn.** New regression tests are source only. The remote PR #83 validation in its description belongs to its older head `f74aa257...`, not implementation commit `747e17a...`.
+- Migration 0095 has not been replayed. Owner qualification must cover fresh install and the 0094→0095 upgrade, including normal verified manager email change, non-manager email update, denial of unverified manager update, and approved offboarding scope.
+- The migration’s offboarding exemption intentionally requires a persisted non-synthetic staff/offboard tombstone joined to an approved request targeting the identity, a disabled user, and the exact redaction-address form. Verify the application’s transaction order during owner acceptance.
+- Preserve the candidate's existing migration history and contiguous-number preflight constraints. The parked actual-ledger WIP uses prefix 0095 and must be renumbered before it returns to the candidate.
 
-The bundle is the complete committed source; the patch is the full base-to-candidate source diff. Keep both with the package manifest/checksums so another agent can continue without this session. No package, tag, or status here declares a release.
+## Transfer and next concrete actions
+
+The committed Git bundle and full `develop`-to-candidate patch are distributed alongside this checkpoint in the handover Library package. Import the bundle without rewriting history; the source commit’s parent is the existing #83 remote head. Confirm `git rev-parse HEAD`, `git rev-parse HEAD^{tree}`, `git status --short`, and `git merge-base HEAD origin/develop` after import. Keep work on this same candidate.
+
+Next: preserve the existing smoke-only deployment path; continue only dependency-ready v0.1 P0 source work. Before offering any functional Preview, prove an already-approved access boundary. If the owner later authorizes push/qualification, push a coherent candidate once so configured checks may run; do not merge or deploy without the explicit applicable approvals. The owner is the exclusive test, review and acceptance authority under the current workflow.
+
+## Implementation checkpoint — 2026-12-08
+
+Source commit `7c8a9c5ca0b99fe7f2e50f18dd7dd49fe46cb3a8` (parent `77e9400108a02981ab5c13d664122b844aecd2b8`) closes a v0.1.0 PRD-07 gap: campaign QR codes previously had PNG download but no browser print path. The campaign link workspace now prints only the selected QR and its full URL, hides admin controls and other records in print media, and retains PNG download. The owner E2E source now covers print invocation and print-media visibility; it was not executed. Registry task MKT-008 records this implementation and the pending owner printer/browser acceptance. No API contract, migration, provider, activation, or authorization path changed.
+
+The functional staging Preview remains blocked. Read-only source evidence: `wrangler.staging-preview.json` selects `src/staging-smoke-worker.ts`; that Worker returns only `GET /healthz` and 404 for application routes. `.github/workflows/staging-preview.yml` is merge/qualification-gated and deploys the health-only artifact. The confirmed staging D1/R2 bindings are isolated, but the current configuration does not provide an approved whole-Preview access restriction or a verified owner credential. The app’s protected auth protects authorized admin/API actions, but is not sufficient evidence for exposing the functional Preview. Do not change the smoke Worker, add an unapproved access provider, or deploy.
+
+Current implementation status for the v0.1.0 P0 scope is mixed: the existing public, menu, reservation, CMS/media, campaign, reporting, and feedback source paths remain present as catalogued above; this checkpoint adds the missing printable QR behavior. This turn did not re-audit every path end to end, and no requirement is Green from this source inspection. Actual business facts, prices, approved content/media, privacy/legal policy, owner identity, physical device/printer behavior, and owner qualification remain external gates. Do not resume the parked ledger patch as Preview work.

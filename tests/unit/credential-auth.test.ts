@@ -96,6 +96,7 @@ function setup(bindings: Record<string, unknown> = {}, seedLegacyToken = false, 
   }
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0080_protected_auth_email_verification.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0081_protected_owner_bootstrap.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0082_employee_roster_provenance.sql"), "utf8"));
   sqlite.exec(`CREATE TABLE employee_email_change_requests (
     id TEXT PRIMARY KEY, employee_record_id TEXT NOT NULL, user_id TEXT NOT NULL, pending_email TEXT,
     pending_email_hash TEXT NOT NULL, employee_revision INTEGER NOT NULL, user_revision INTEGER NOT NULL,

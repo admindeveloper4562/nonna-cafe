@@ -16,6 +16,13 @@ export const FeedbackSubmissionSchema = z.object({
   privacyNoticeAccepted: z.literal(true),
 }).strict();
 
+export const FeedbackAvailabilitySchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("disabled") }),
+  z.object({ state: z.literal("unconfigured") }),
+  z.object({ state: z.literal("ready"), noticeVersion: z.string().regex(/^[1-9]\d*$/), synthetic: z.boolean() }),
+]);
+export type FeedbackAvailability = z.infer<typeof FeedbackAvailabilitySchema>;
+
 export const FeedbackReceiptSchema = z.object({
   reference: z.string().regex(/^FB-[A-Z0-9]{8}$/),
   createdAt: z.string().datetime(),

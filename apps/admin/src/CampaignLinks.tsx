@@ -110,7 +110,14 @@ export function CampaignLinks({ session }: { session: AdminSession }) {
         <p className="campaign-links__notice">รหัสเนื้อหา UTM สร้างอัตโนมัติโดยไม่ใช้ข้อมูลบุคคล · ลิงก์บันทึกแหล่งที่มาเท่านั้น ยังไม่มีตัวเลขคลิกหรือผู้มาเยือน</p>
         <button className="marketing-primary" type="submit" disabled={busy || !eligibleCampaigns.length || !session.capabilities.includes("campaigns:write")}>{busy ? "กำลังบันทึก…" : "สร้างลิงก์"}</button>
       </form>
-      {qr && <aside className="campaign-links__qr" aria-label="QR สำหรับลิงก์ที่เลือก"><img src={qr.dataUrl} alt="QR code สำหรับเปิดลิงก์แคมเปญ" /><p>{new URL(`/r/${qr.code}`, window.location.origin).href}</p><a className="campaign-links__download" href={qr.dataUrl} download={`nonna-campaign-${qr.code.slice(0, 8)}.png`}>ดาวน์โหลด PNG</a></aside>}
+      {qr && <aside className="campaign-links__qr" aria-label="QR สำหรับลิงก์ที่เลือก">
+        <img src={qr.dataUrl} alt="QR code สำหรับเปิดลิงก์แคมเปญ" />
+        <p>{new URL(`/r/${qr.code}`, window.location.origin).href}</p>
+        <div className="campaign-links__qr-actions">
+          <a className="campaign-links__download" href={qr.dataUrl} download={`nonna-campaign-${qr.code.slice(0, 8)}.png`}>ดาวน์โหลด PNG</a>
+          <button className="campaign-links__print" type="button" onClick={() => window.print()}>พิมพ์ QR</button>
+        </div>
+      </aside>}
     </div>
     <div className="campaign-links__list"><h3>ลิงก์ที่บันทึกไว้ <span>{links.length}</span></h3>
       {links.length === 0 ? <p>ยังไม่มีลิงก์สำหรับแคมเปญ</p> : links.map((link) => <article key={link.id} className="campaign-links__item">

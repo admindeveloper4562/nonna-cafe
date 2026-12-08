@@ -126,12 +126,13 @@ employeeAuthApi.post("/employee/setup", async (context) => {
   const statements = [db.prepare(`UPDATE employee_auth_credentials SET activated_at = ?, pin_salt = ?, pin_hash = ?,
       pin_iterations = ?, failed_attempts = 0, locked_until = NULL, updated_at = ?
     WHERE employee_record_id = ? AND setup_expires_at = ? AND activated_at IS NULL AND pin_hash IS NULL
-      AND failed_attempts < 5 AND (locked_until IS NULL OR locked_until <= ?)
+      AND (failed_attempts < 5 OR (locked_until IS NOT NULL AND locked_until <= ?))
+      AND (locked_until IS NULL OR locked_until <= ?)
       AND EXISTS (SELECT 1 FROM employee_records employee WHERE employee.id = ? AND employee.employee_id = ?
         AND employee.classification = ? AND employee.revision = ? AND employee.user_id IS ?
         AND employee.employment_status NOT IN ('resigned', 'suspended'))`)
     .bind(issuedAt, pinSalt, pinHash, pinIterations, issuedAt, employee.employeeRecordId, employee.setupExpiresAt,
-      issuedAt, employee.employeeRecordId, employee.employeeId, employee.classification, employee.revision, employee.userId)];
+      issuedAt, issuedAt, employee.employeeRecordId, employee.employeeId, employee.classification, employee.revision, employee.userId)];
 
   if (!account) {
     statements.push(db.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, created_at, updated_at)
@@ -222,13 +223,14 @@ async function protectedEmployeeSetup(context: RequestContext) {
     }>();
   if (!employee || employee.employmentStatus === "resigned" || employee.employmentStatus === "suspended") return unauthorized(context);
   if (employee.lockedUntil && employee.lockedUntil > now) return rateLimited(context);
-  if (!employee.setupTokenHash || !employee.setupEmployeeRevision
-    || employee.setupEmployeeRevision !== employee.revision || employee.setupExpiresAt <= now
+  const { setupTokenHash, setupEmployeeRevision } = employee;
+  if (!setupTokenHash || setupEmployeeRevision === null || !Number.isSafeInteger(setupEmployeeRevision)
+    || setupEmployeeRevision <= 0 || setupEmployeeRevision !== employee.revision || employee.setupExpiresAt <= now
     || employee.activatedAt || employee.pinHash) {
     return apiFailure(context, "EXPIRED", "The one-time setup code is invalid or expired. Ask an authorized manager to open a new setup.", 410);
   }
-  if (!constantTimeEqual(providedHash, employee.setupTokenHash)) {
-    const locked = await recordProtectedSetupFailure(context, employee, now);
+  if (!constantTimeEqual(providedHash, setupTokenHash)) {
+    const locked = await recordProtectedSetupFailure(context, { ...employee, setupTokenHash, setupEmployeeRevision }, now);
     return locked ? rateLimited(context) : unauthorized(context);
   }
 
@@ -256,12 +258,13 @@ async function protectedEmployeeSetup(context: RequestContext) {
       credential_revision = credential_revision + 1, last_operation_id = ?, updated_at = ?
     WHERE employee_record_id = ? AND credential_revision = ? AND activated_at IS NULL AND pin_hash IS NULL
       AND setup_token_hash = ? AND setup_expires_at = ? AND setup_expires_at > ? AND setup_employee_revision = ?
-      AND failed_attempts < 5 AND (locked_until IS NULL OR locked_until <= ?)
+      AND (failed_attempts < 5 OR (locked_until IS NOT NULL AND locked_until <= ?))
+      AND (locked_until IS NULL OR locked_until <= ?)
       AND EXISTS (SELECT 1 FROM employee_records employee WHERE employee.id = ? AND employee.employee_id = ?
         AND employee.classification = ? AND employee.is_synthetic = 0 AND employee.revision = ?
         AND employee.employment_status NOT IN ('resigned', 'suspended') AND employee.user_id IS ?)`)
     .bind(now, pinSalt, pinHash, pinIterations, operationId, now, employee.employeeRecordId, employee.credentialRevision,
-      employee.setupTokenHash, employee.setupExpiresAt, now, employee.revision, now, employee.employeeRecordId,
+      setupTokenHash, employee.setupExpiresAt, now, setupEmployeeRevision, now, now, employee.employeeRecordId,
       employee.employeeId, employee.classification, employee.revision, employee.userId)];
   let userInsertIndex: number | null = null;
   if (!account) {

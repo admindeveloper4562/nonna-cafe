@@ -45,7 +45,7 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
       id TEXT PRIMARY KEY, user_id TEXT, supervisor_user_id TEXT, employee_id TEXT NOT NULL, classification TEXT NOT NULL,
       full_name TEXT NOT NULL, nickname TEXT, email TEXT NOT NULL, phone TEXT, position TEXT NOT NULL,
       employment_started_on TEXT, internal_notes TEXT, employment_status TEXT NOT NULL, revision INTEGER NOT NULL,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 1
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE TABLE employee_id_history (
       id TEXT PRIMARY KEY, employee_record_id TEXT NOT NULL, display_id TEXT NOT NULL, classification TEXT NOT NULL,
@@ -70,9 +70,44 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
       state TEXT NOT NULL, revision INTEGER NOT NULL, approved_at TEXT, is_synthetic INTEGER NOT NULL
     );
     CREATE TABLE privacy_requests (
-      id TEXT PRIMARY KEY, request_type TEXT NOT NULL, record_type TEXT NOT NULL, target_id TEXT,
-      identity_status TEXT NOT NULL, status TEXT NOT NULL, decision_code TEXT, assigned_to TEXT,
-      revision INTEGER NOT NULL, created_at TEXT NOT NULL, resolved_at TEXT, is_synthetic INTEGER NOT NULL
+      id TEXT PRIMARY KEY,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      request_type TEXT NOT NULL CHECK (request_type IN ('access', 'correction', 'delete', 'anonymize', 'offboard', 'revoke_token')),
+      record_type TEXT NOT NULL CHECK (record_type IN ('reservation', 'feedback', 'staff', 'payment_evidence')),
+      target_id TEXT,
+      target_hash TEXT NOT NULL CHECK (length(target_hash) = 64),
+      target_revision INTEGER NOT NULL CHECK (target_revision > 0),
+      correction_json TEXT CHECK (correction_json IS NULL OR json_valid(correction_json)),
+      identity_status TEXT NOT NULL DEFAULT 'pending' CHECK (identity_status IN ('pending', 'verified', 'rejected')),
+      verification_method TEXT CHECK (verification_method IS NULL OR verification_method IN ('in_person', 'existing_channel', 'authorized_representative')),
+      verified_by TEXT REFERENCES users(id),
+      verified_at TEXT,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'approved', 'completed', 'denied')),
+      decision_code TEXT CHECK (decision_code IS NULL OR decision_code IN ('approved', 'declined', 'legal_hold', 'policy_unavailable', 'already_processed')),
+      assigned_to TEXT REFERENCES users(id),
+      approved_by TEXT REFERENCES users(id),
+      approved_at TEXT,
+      revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+      is_synthetic INTEGER NOT NULL DEFAULT 0 CHECK (is_synthetic IN (0, 1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      resolved_at TEXT,
+      CHECK ((request_type = 'offboard' AND record_type = 'staff') OR
+        (record_type = 'staff' AND request_type NOT IN ('delete', 'anonymize')) OR
+        (request_type <> 'offboard' AND record_type <> 'staff')),
+      CHECK ((request_type = 'revoke_token' AND record_type = 'reservation') OR request_type <> 'revoke_token'),
+      CHECK ((request_type = 'correction' AND (correction_json IS NOT NULL OR status IN ('completed', 'denied'))) OR request_type <> 'correction'),
+      CHECK (record_type <> 'payment_evidence' OR request_type = 'access')
+    );
+    CREATE TABLE privacy_tombstones (
+      id TEXT PRIMARY KEY,
+      record_type TEXT NOT NULL CHECK (record_type IN ('reservation', 'feedback', 'staff')),
+      target_hash TEXT NOT NULL CHECK (length(target_hash) = 64),
+      operation TEXT NOT NULL CHECK (operation IN ('delete', 'anonymize', 'offboard')),
+      request_id TEXT NOT NULL UNIQUE REFERENCES privacy_requests(id),
+      completed_at TEXT NOT NULL,
+      is_synthetic INTEGER NOT NULL DEFAULT 0 CHECK (is_synthetic IN (0, 1)),
+      UNIQUE (record_type, target_hash)
     );
     CREATE TABLE privacy_legal_holds (
       id TEXT PRIMARY KEY, record_type TEXT NOT NULL, record_id TEXT NOT NULL, reason_code TEXT NOT NULL,
@@ -98,6 +133,7 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0079_protected_auth_identity_resolution.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0080_protected_auth_email_verification.sql"), "utf8"));
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0081_protected_owner_bootstrap.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0082_employee_roster_provenance.sql"), "utf8"));
 
   const now = new Date().toISOString();
   sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject, revision, created_at, updated_at)
@@ -227,6 +263,9 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
       .run(new Date(Date.parse(replacedAt) + 30 * duration).toISOString(), now);
   }
   sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0090_protected_employee_photo_dispositions.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0093_protected_employee_pin_setup.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0094_protected_manager_email_change.sql"), "utf8"));
+  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0095_scope_manager_email_change_guards.sql"), "utf8"));
   const actualEmployeeEmail = "protected-employee@example.test";
   sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, provider_subject,
     revision, created_at, updated_at, is_synthetic) VALUES ('protected-employee', ?, 'Protected employee', 'staff', 'active', 'development', NULL, 1, ?, ?, 0)`)
@@ -590,6 +629,11 @@ it("requires owner approval before 365-day synthetic staff metadata minimization
   const oldRecovery = await call(ownerToken, ownerCsrf, "/auth/dev/manager/pin-recovery/complete",
     { token: formerRecoveryToken, pin: "123456", pinConfirmation: "123456" });
   expect(oldRecovery.status).toBe(410);
+  expect(sqlite.prepare("SELECT activated_at, pin_hash, pin_salt, pin_iterations FROM employee_auth_credentials WHERE employee_record_id='employee-former-metadata'").get())
+    .toMatchObject({ activated_at: null, pin_hash: null, pin_salt: null, pin_iterations: null });
+  expect(sqlite.prepare("SELECT status FROM users WHERE id='former-metadata-staff'").get()).toMatchObject({ status: "disabled" });
+  expect(sqlite.prepare("SELECT COUNT(*) AS count FROM auth_email_tokens WHERE user_id='former-metadata-staff' AND revoked_at IS NULL").get())
+    .toMatchObject({ count: 0 });
   expect(sqlite.prepare("SELECT revoked_at FROM sessions WHERE id='session-former-metadata'").get())
     .toMatchObject({ revoked_at: expect.any(String) });
   expect(sqlite.prepare("SELECT action FROM audit_events WHERE action='employee.staff-metadata.minimized'").get()).toBeTruthy();

@@ -1,4 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import type { RequestEnvironment } from "../../src/modules/auth";
@@ -20,23 +22,23 @@ class SqliteStatement {
 function fixture(noticeRevision?: number, storageLocale: "en" | "th" = "en") {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
-  sqlite.exec(`
-    CREATE TABLE pages(id TEXT PRIMARY KEY,slug TEXT NOT NULL,kind TEXT NOT NULL,archived_at TEXT);
-    CREATE TABLE page_publications(page_id TEXT NOT NULL,locale TEXT NOT NULL,revision_id TEXT NOT NULL);
-    CREATE TABLE content_page_revisions(id TEXT PRIMARY KEY,page_id TEXT NOT NULL,locale TEXT NOT NULL,state TEXT NOT NULL,is_synthetic INTEGER NOT NULL,revision INTEGER NOT NULL);
-    CREATE TABLE feedback_idempotency(idempotency_key_hash TEXT PRIMARY KEY,payload_hash TEXT NOT NULL,feedback_id TEXT NOT NULL,created_at TEXT NOT NULL,expires_at TEXT NOT NULL);
-    CREATE TABLE customer_feedback(id TEXT PRIMARY KEY,public_reference TEXT NOT NULL,locale TEXT NOT NULL,overall_rating INTEGER NOT NULL,
-      food_rating INTEGER,service_rating INTEGER,atmosphere_rating INTEGER,comment TEXT,notice_version TEXT NOT NULL,
-      moderation_state TEXT NOT NULL,revision INTEGER NOT NULL,is_synthetic INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
-    CREATE TABLE feedback_rate_limits(identifier_hash TEXT PRIMARY KEY,window_started_at TEXT NOT NULL,attempts INTEGER NOT NULL);
-    CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT NOT NULL,entity_type TEXT NOT NULL,entity_id TEXT NOT NULL,
-      request_id TEXT NOT NULL,occurred_at TEXT NOT NULL,details_json TEXT NOT NULL);
-  `);
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  const migrations = join(process.cwd(), "migrations");
+  for (const file of readdirSync(migrations).filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort()) {
+    sqlite.exec(readFileSync(join(migrations, file), "utf8"));
+  }
   if (noticeRevision) {
+    const now = new Date().toISOString();
     const revisionId = `privacy-revision-${noticeRevision}`;
-    sqlite.prepare("INSERT INTO pages VALUES ('privacy-page','privacy','page',NULL)").run();
-    sqlite.prepare("INSERT INTO page_publications VALUES ('privacy-page',?,?)").run(storageLocale, revisionId);
-    sqlite.prepare("INSERT INTO content_page_revisions VALUES (?, 'privacy-page',?,'published',1,?)").run(revisionId, storageLocale, noticeRevision);
+    sqlite.prepare(`INSERT INTO pages (id, slug, kind, is_synthetic, created_at, updated_at)
+      VALUES ('privacy-page', 'privacy', 'page', 1, ?, ?)`).run(now, now);
+    sqlite.prepare(`INSERT INTO content_page_revisions
+      (id, slug, page_id, locale, revision, state, title, content_json, approval_state, is_synthetic, created_at, published_at)
+      VALUES (?, 'privacy', 'privacy-page', ?, ?, 'published', 'Synthetic privacy notice', ?, 'approved', 1, ?, ?)`)
+      .run(revisionId, storageLocale, noticeRevision,
+        JSON.stringify([{ type: "paragraph", text: "Fictional privacy notice for the isolated feedback test only." }]), now, now);
+    sqlite.prepare(`INSERT INTO page_publications (page_id, locale, revision_id, published_at)
+      VALUES ('privacy-page', ?, ?, ?)`).run(storageLocale, revisionId, now);
   }
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),

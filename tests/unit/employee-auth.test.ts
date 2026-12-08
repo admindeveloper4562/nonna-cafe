@@ -50,12 +50,13 @@ async function protectedEmployeeFixture(options: { classification?: "R" | "M"; v
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
     CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL,display_name TEXT NOT NULL,role TEXT NOT NULL,
-      status TEXT NOT NULL,auth_provider TEXT NOT NULL,revision INTEGER NOT NULL,is_synthetic INTEGER NOT NULL);
+      status TEXT NOT NULL,auth_provider TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,is_synthetic INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE protected_auth_identities(user_id TEXT PRIMARY KEY REFERENCES users(id),auth_method TEXT NOT NULL,
       is_synthetic INTEGER NOT NULL,created_at TEXT NOT NULL,activated_at TEXT NOT NULL);
     CREATE TABLE employee_records(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),employee_id TEXT NOT NULL,
       classification TEXT NOT NULL,employment_status TEXT NOT NULL,email TEXT NOT NULL,full_name TEXT NOT NULL,
-      revision INTEGER NOT NULL,updated_at TEXT NOT NULL);
+      revision INTEGER NOT NULL,updated_at TEXT NOT NULL,is_synthetic INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE employee_auth_credentials(employee_record_id TEXT PRIMARY KEY REFERENCES employee_records(id),
       setup_expires_at TEXT NOT NULL,activated_at TEXT,pin_salt TEXT,pin_hash TEXT,pin_iterations INTEGER,
       failed_attempts INTEGER NOT NULL,locked_until TEXT,updated_at TEXT NOT NULL);
@@ -109,6 +110,27 @@ async function protectedEmployeeFixture(options: { classification?: "R" | "M"; v
   };
   return { env, sqlite, queries, get batchCalls() { return batchCalls; } };
 }
+
+it("allows a local synthetic employee setup to resume after its expired five-attempt cooldown", async () => {
+  const fixture = await protectedEmployeeFixture();
+  const now = new Date().toISOString();
+  fixture.sqlite.prepare(`INSERT INTO employee_records(id,user_id,employee_id,classification,employment_status,email,full_name,revision,updated_at,is_synthetic)
+    VALUES('synthetic-setup-record',NULL,'R900','R','active','r900@example.invalid','Synthetic setup',1,?,1)`).run(now);
+  fixture.sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
+    pin_iterations,failed_attempts,locked_until,updated_at) VALUES('synthetic-setup-record','2030-01-01T00:00:00.000Z',NULL,NULL,NULL,NULL,5,?,?)`)
+    .run(new Date(Date.now() - 1_000).toISOString(), now);
+  const response = await worker.request("http://localhost/api/v1/auth/employee/setup", {
+    method: "POST", headers: { Origin: "http://localhost", "Content-Type": "application/json" },
+    body: JSON.stringify({ employeeId: "R900", initialPin: "000000", pin: "135790", pinConfirmation: "135790" }),
+  }, { ...fixture.env, APP_ENV: "development", DEV_AUTH_ENABLED: "true" } as never);
+
+  expect(response.status).toBe(201);
+  expect(fixture.sqlite.prepare(`SELECT failed_attempts AS attempts,locked_until AS locked,activated_at AS activated
+    FROM employee_auth_credentials WHERE employee_record_id='synthetic-setup-record'`).get())
+    .toMatchObject({ attempts: 0, locked: null, activated: expect.any(String) });
+  expect(fixture.sqlite.prepare("SELECT is_synthetic AS isSynthetic,role FROM users WHERE email='r900@example.invalid'").get())
+    .toMatchObject({ isSynthetic: 1, role: "staff" });
+});
 
 it("issues a staging employee PIN session only through an active non-synthetic protected identity", async () => {
   const fixture = await protectedEmployeeFixture();

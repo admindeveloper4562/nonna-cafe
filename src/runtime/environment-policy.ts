@@ -33,6 +33,9 @@ export const RuntimeConfigurationSchema = z.object({
   ANALYTICS_RATE_LIMIT: z.string().regex(/^[1-9][0-9]{0,3}$/).optional(),
   ANALYTICS_RETENTION_DAYS: z.string().regex(/^[1-9][0-9]{0,3}$/).optional(),
   RESERVATIONS_ENABLED: booleanFlag,
+  PUBLIC_FEEDBACK_ENABLED: booleanFlag,
+  FEEDBACK_SURVEY_APPROVED: booleanFlag,
+  PROTECTED_ACTUAL_FEEDBACK_ENABLED: booleanFlag,
   MEDIA_PUBLISHING_ENABLED: booleanFlag,
   RESERVATION_EMAIL_DELIVERY_ENABLED: booleanFlag,
   AUTH_EMAIL_LIVE_ENABLED: booleanFlag,
@@ -97,6 +100,9 @@ export interface RuntimeEnvironment {
   ANALYTICS_RATE_LIMIT?: string;
   ANALYTICS_RETENTION_DAYS?: string;
   RESERVATIONS_ENABLED?: string;
+  PUBLIC_FEEDBACK_ENABLED?: string;
+  FEEDBACK_SURVEY_APPROVED?: string;
+  PROTECTED_ACTUAL_FEEDBACK_ENABLED?: string;
   MEDIA_PUBLISHING_ENABLED?: string;
   RESERVATION_EMAIL_DELIVERY_ENABLED?: string;
   AUTH_EMAIL_LIVE_ENABLED?: string;
@@ -233,6 +239,7 @@ export function isolatedOwnerBootstrapEmailSinkAuthorized(env: RuntimeEnvironmen
     config.PROTECTED_ACTUAL_ARRIVALS_ENABLED,
     config.PROTECTED_ZONE_LAYOUT_ENABLED,
     config.PROTECTED_ACTUAL_REPORTING_ENABLED,
+    config.PROTECTED_ACTUAL_FEEDBACK_ENABLED,
     config.PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED,
     config.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED,
     config.PROTECTED_ACTUAL_KITCHEN_ENABLED,
@@ -258,6 +265,8 @@ export function isolatedOwnerBootstrapEmailSinkAuthorized(env: RuntimeEnvironmen
     config.SYSTEM_NOTIFICATION_DELIVERY_ENABLED,
     config.RESERVATION_EMAIL_DELIVERY_ENABLED,
     config.RESERVATIONS_ENABLED,
+    config.PUBLIC_FEEDBACK_ENABLED,
+    config.FEEDBACK_SURVEY_APPROVED,
     config.MEDIA_PUBLISHING_ENABLED,
     config.PUBLIC_CONTENT_ENABLED,
   ];
@@ -354,6 +363,23 @@ export function productionPublicContentAuthorized(env: RuntimeEnvironment): bool
 export function publicContentServingAuthorized(env: RuntimeEnvironment): boolean {
   const policy = evaluateRuntimePolicy(env, { executionMode: env.APP_ENV === "test" ? "isolated_test" : "worker" });
   return policy.issues.length === 0 && policy.publicContentAuthorized;
+}
+
+/** Feedback administration remains available when intake is paused, for existing private records. */
+export function protectedFeedbackAuthorized(env: RuntimeEnvironment): boolean {
+  const policy = evaluateRuntimePolicy(env, { executionMode: env.APP_ENV === "test" ? "isolated_test" : "worker" });
+  return policy.issues.length === 0 && policy.state === "ready" && policy.lifecycle === "operational"
+    && env.PROTECTED_ACTUAL_FEEDBACK_ENABLED === "true" && env.PROTECTED_PRIVACY_ENABLED === "true"
+    && (productionOperationAuthorized(env) || isolatedTestOperationAuthorized(env));
+}
+
+/** The disposable actual-shape test runtime exercises the identical public persistence path. */
+export function actualFeedbackIntakeAuthorized(env: RuntimeEnvironment): boolean {
+  return protectedFeedbackAuthorized(env) && publicContentServingAuthorized(env)
+    && env.PUBLIC_FEEDBACK_ENABLED === "true" && env.FEEDBACK_SURVEY_APPROVED === "true"
+    && Boolean(env.RESERVATION_TOKEN_SECRET?.trim())
+    && env.RESERVATION_TOKEN_SECRET !== "nonna-local-synthetic-reservation-token-key-v1"
+    && (env.APP_ENV === "production" ? env.PRIVACY_POLICY_APPROVED === "true" : env.APP_ENV === "test");
 }
 
 export function isolatedTestOperationAuthorized(env: RuntimeEnvironment): boolean {
@@ -486,6 +512,7 @@ export function evaluateRuntimePolicy(
       config?.PROTECTED_ACTUAL_ARRIVALS_ENABLED,
       config?.PROTECTED_ZONE_LAYOUT_ENABLED,
       config?.PROTECTED_ACTUAL_REPORTING_ENABLED,
+      config?.PROTECTED_ACTUAL_FEEDBACK_ENABLED,
       config?.PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED,
       config?.PROTECTED_ACTUAL_KITCHEN_ENABLED,
       config?.PROTECTED_ACTUAL_FULFILLMENT_ENABLED,

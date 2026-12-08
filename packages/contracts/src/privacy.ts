@@ -63,6 +63,23 @@ export const PrivacyPolicyDraftInputSchema = z.object({
   purpose: z.string().trim().min(1).max(240),
   retentionDays: z.number().int().min(1).max(36500).nullable(),
 }).strict();
+// Actual feedback policy management is deliberately narrower than general privacy administration.
+export const FeedbackRetentionDraftSchema = PrivacyPolicyDraftInputSchema.omit({ recordType: true }).strict();
+const feedbackPolicyReference = z.object({ id: z.string().min(1).max(80), revision: z.number().int().positive() }).strict();
+export const FeedbackRetentionActivateSchema = z.object({
+  expectedRevision: z.number().int().positive(), expectedActive: feedbackPolicyReference.nullable(), confirmed: z.literal(true),
+}).strict();
+export const FeedbackRetentionRetireSchema = z.object({ expectedRevision: z.number().int().positive(), confirmed: z.literal(true) }).strict();
+export const FeedbackRetentionResultSchema = z.object({ id: z.string(), state: z.enum(["draft", "active", "retired"]), revision: z.number().int().positive() });
+export const FeedbackRetentionManagementSchema = z.object({
+  activationAllowed: z.boolean(),
+  policies: z.array(FeedbackRetentionResultSchema.extend({
+    purpose: z.string(), retentionDays: z.number().int().min(1).max(36500).nullable(),
+    approvedAt: z.string().nullable(),
+  })),
+  eligibleCount: z.number().int().nonnegative().nullable(),
+});
+export type FeedbackRetentionManagement = z.infer<typeof FeedbackRetentionManagementSchema>;
 export const PrivacyHoldInputSchema = z.object({
   recordType: PrivacyRecordTypeSchema,
   recordId: z.string().min(1).max(80),
@@ -117,7 +134,7 @@ export const PrivacyAdminResponseSchema = z.object({
   }),
 });
 export const ProtectedPrivacyRetentionPreviewSchema = z.object({
-  scope: z.literal("actual"), environment: z.literal("staging"), previewOnly: z.literal(true), deletionPerformed: z.literal(false),
+  scope: z.literal("actual"), environment: z.enum(["staging", "production", "test"]), previewOnly: z.literal(true), deletionPerformed: z.literal(false),
   asOf: z.string().datetime(),
   records: z.array(z.object({
     recordType: z.enum(["reservation", "feedback"]),

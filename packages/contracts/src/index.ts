@@ -177,6 +177,11 @@ export {
   PrivacyVerifyInputSchema,
   PrivacyResolveInputSchema,
   PrivacyPolicyDraftInputSchema,
+  FeedbackRetentionDraftSchema,
+  FeedbackRetentionActivateSchema,
+  FeedbackRetentionRetireSchema,
+  FeedbackRetentionResultSchema,
+  FeedbackRetentionManagementSchema,
   PrivacyHoldInputSchema,
   PrivacyExceptionInputSchema,
   EmployeeRetentionPhotoSchema,
@@ -188,7 +193,7 @@ export {
   PrivacyRequestResultSchema,
   PrivacyRequestDetailSchema,
 } from "./privacy";
-export type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview } from "./privacy";
+export type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview, FeedbackRetentionManagement } from "./privacy";
 export { AnalyticsClientEventNameSchema, AnalyticsEventInputSchema, AnalyticsEventNameSchema, AnalyticsRouteIdSchema } from "./analytics";
 export type { AnalyticsEventInput } from "./analytics";
 export { AnalyticsFunnelQuerySchema, AnalyticsFunnelReportSchema, AnalyticsTrendReportSchema } from "./analytics-reports";
@@ -365,6 +370,7 @@ export {
 export type { PrivateEvent, PrivateEventCoordinator, PrivateEventDeposit, PrivateEventDepositPolicy, PrivateEventDepositPolicyInput, PrivateEventPreorderLine } from "./private-events";
 export {
   FeedbackSubmissionSchema,
+  FeedbackAvailabilitySchema,
   FeedbackReceiptSchema,
   AdminFeedbackEntrySchema,
   AdminFeedbackListSchema,
@@ -376,7 +382,7 @@ export {
   NotificationQueueSchema,
   ReservationEmailSubmissionResultSchema,
 } from "./feedback";
-export type { FeedbackSubmission, FeedbackReceipt, AdminFeedbackEntry, AdminFeedbackSummary } from "./feedback";
+export type { FeedbackSubmission, FeedbackAvailability, FeedbackReceipt, AdminFeedbackEntry, AdminFeedbackSummary } from "./feedback";
 export {
   RmsNotificationEventTypeSchema,
   RmsNotificationStateSchema,

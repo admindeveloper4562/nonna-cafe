@@ -408,7 +408,7 @@ describe("bounded administration reports", () => {
     const disabled = await worker.request("https://staging.example/api/v1/admin/reports?from=2026-11-26&to=2026-11-26&type=settlement&basis=actual", {}, disabledEnv);
     expect(disabled.status).toBe(404);
     expect(skippedSql).toHaveLength(0);
-    const serviceDaysDisabledEnv = { ...disabledEnv, PROTECTED_ACTUAL_REPORTING_ENABLED: "true" } as Env;
+    const serviceDaysDisabledEnv = { ...disabledEnv, PROTECTED_ACTUAL_REPORTING_ENABLED: "true" } as unknown as Env;
     const serviceDaysDisabled = await worker.request("https://staging.example/api/v1/admin/reports?from=2026-11-26&to=2026-11-26&type=settlement&basis=actual", {}, serviceDaysDisabledEnv);
     expect(serviceDaysDisabled.status).toBe(404);
     expect(skippedSql).toHaveLength(0);

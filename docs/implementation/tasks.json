@@ -1,9 +1,9 @@
 {
-  "registryVersion": "0.2.87",
+  "registryVersion": "0.2.88",
   "applicationVersion": "0.1.0",
   "targetMilestone": "1.0.0-rc",
   "specificationBaseline": "0.1.0",
-  "updated": "2026-12-05",
+  "updated": "2026-12-08",
   "workPackages": [
     {
       "id": "WP-01",
@@ -105,6 +105,7 @@
         "MKT-005",
         "MKT-006",
         "MKT-007",
+        "MKT-008",
         "BI-001",
         "BI-002",
         "BI-003",
@@ -1621,6 +1622,28 @@
         "Staff redemption required server authorization and rejected duplicate/replay and campaign-limit violations using synthetic local records."
       ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-008",
+      "workPackage": "WP-05",
+      "title": "Printable campaign QR output",
+      "status": "in_progress",
+      "dependsOn": [
+        "MKT-006"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 PRD-07"
+      ],
+      "acceptance": [
+        "An authorized admin can print the selected campaign QR and its full URL from the browser.",
+        "The print stylesheet isolates the QR sheet from campaign controls and other admin data while retaining PNG download."
+      ],
+      "evidence": [
+        "apps/admin/src/CampaignLinks.tsx and apps/admin/src/campaign-links.css implement print action and isolated print layout.",
+        "tests/e2e/campaign-links.spec.ts authors print invocation and print-media visibility assertions; not executed by Codex.",
+        "Owner browser and physical printer acceptance remain pending."
+      ],
+      "scopeAuthority": "Frozen v0.1.0 PRD-07 requires printable campaign QR codes; not covered by prior MKT-006 downloadable-PNG evidence."
     },
     {
       "id": "BI-001",

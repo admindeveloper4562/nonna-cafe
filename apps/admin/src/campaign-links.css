@@ -12,7 +12,8 @@
 .campaign-links__qr { display: grid; justify-items: center; gap: .65rem; text-align: center; }
 .campaign-links__qr img { display: block; width: min(100%, 14rem); height: auto; image-rendering: pixelated; }
 .campaign-links__qr p { overflow-wrap: anywhere; margin: 0; color: #4a463d; font-size: .72rem; }
-.campaign-links__download, .campaign-links__actions button { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; padding: .55rem .8rem; border: 1px solid #82934e; border-radius: .3rem; background: #263b2a; color: #fff; font: inherit; font-size: .8rem; font-weight: 650; text-decoration: none; cursor: pointer; }
+.campaign-links__qr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.campaign-links__download, .campaign-links__print, .campaign-links__actions button { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; padding: .55rem .8rem; border: 1px solid #82934e; border-radius: .3rem; background: #263b2a; color: #fff; font: inherit; font-size: .8rem; font-weight: 650; text-decoration: none; cursor: pointer; }
 .campaign-links__list { margin-top: 1rem; }
 .campaign-links__list h3 { display: flex; justify-content: space-between; margin-bottom: .65rem; }
 .campaign-links__list h3 span { color: #6d695e; font-family: "IBM Plex Sans Thai", sans-serif; font-size: .8rem; }
@@ -24,6 +25,30 @@
 .campaign-links__actions button { background: #fff; color: #263b2a; }
 .campaign-links__actions button:disabled { opacity: .5; cursor: not-allowed; }
 .campaign-links button:focus-visible, .campaign-links a:focus-visible, .campaign-links input:focus-visible, .campaign-links select:focus-visible { outline: 3px solid #9b5b38; outline-offset: 3px; }
+@media print {
+  @page { margin: 12mm; }
+  body * { visibility: hidden !important; }
+  .campaign-links__qr, .campaign-links__qr * { visibility: visible !important; }
+  .campaign-links__qr {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2147483647;
+    display: grid !important;
+    align-content: center;
+    justify-items: center;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .campaign-links__qr img { width: min(72vw, 16cm); max-height: 68vh; object-fit: contain; }
+  .campaign-links__qr p { max-width: 90vw; color: #111; font-size: 12pt; }
+  .campaign-links__qr-actions { display: none !important; }
+}
 @media (max-width: 760px) {
   .campaign-links__layout { grid-template-columns: minmax(0, 1fr); }
   .campaign-links__qr { grid-row: 2; }

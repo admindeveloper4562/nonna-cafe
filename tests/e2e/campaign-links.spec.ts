@@ -42,6 +42,14 @@ test("campaign links reject unsafe input, generate a decodable QR and preserve a
     page.getByRole("link", { name: "ดาวน์โหลด PNG" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^nonna-campaign-[a-f0-9]{8}\.png$/);
+  await page.evaluate(() => { window.print = () => { document.documentElement.dataset.printRequested = "true"; }; });
+  await page.getByRole("button", { name: "พิมพ์ QR" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-print-requested", "true");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".campaign-links__qr")).toBeVisible();
+  await expect(page.locator(".campaign-links__qr-actions")).toBeHidden();
+  await expect(page.locator(".campaign-links__list")).toBeHidden();
+  await page.emulateMedia({ media: null });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: ".local/evidence/phase5/campaign-links-ipad-landscape.png" });
   await page.setViewportSize({ width: 820, height: 1180 });

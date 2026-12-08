@@ -446,7 +446,7 @@ employeesAdminApi.post("/admin/employees/:id/protected-pin-setup", async (contex
   }
 
   const now = new Date().toISOString();
-  if (employee.setupRequestedAt && Date.parse(employee.setupRequestedAt) > Date.now() - 60_000) return rateLimited(context);
+  if (employee.setupRequestedAt && Date.parse(employee.setupRequestedAt) > Date.now() - 60_000) return apiFailure(context, "RATE_LIMITED", "Too many PIN setup requests. Try again later.", 429);
   const requestId = crypto.randomUUID();
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const minuteAgo = new Date(Date.now() - 60_000).toISOString();
@@ -460,7 +460,7 @@ employeesAdminApi.post("/admin/employees/:id/protected-pin-setup", async (contex
     WHERE auth_email_rate_limits.window_started_at <= ? OR (auth_email_rate_limits.request_count < 5
       AND auth_email_rate_limits.last_requested_at <= ?)`)
     .bind(actor.user.id, now, now, requestId, hourAgo, hourAgo, hourAgo, minuteAgo).run();
-  if (rateLimit.meta.changes !== 1) return rateLimited(context);
+  if (rateLimit.meta.changes !== 1) return apiFailure(context, "RATE_LIMITED", "Too many PIN setup requests. Try again later.", 429);
 
   const setupCode = randomToken();
   const setupTokenHash = await digest(setupCode);

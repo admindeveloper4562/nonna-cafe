@@ -3,6 +3,7 @@ import { ApiErrorSchema, HealthResponseSchema, PublicReadinessSchema } from "../
 import { mediaKeys } from "./media/manifest";
 import { R2MediaProvider } from "./media/provider";
 import { publicApi } from "./modules/public-api";
+import { publicFallbackRoute, renderPublicFallback } from "./modules/public-fallback";
 import { adminApi } from "./modules/admin-api";
 import { menuAdminApi } from "./modules/menu-admin";
 import { authApi, isLocalDevelopment } from "./modules/auth";
@@ -234,9 +235,37 @@ app.notFound(async (context) => {
     return context.html(unconfiguredPage, 200);
   }
   if (staticAsset && context.env.ASSETS?.fetch) return context.env.ASSETS.fetch(context.req.raw);
-  return context.env.ASSETS?.fetch
-    ? context.env.ASSETS.fetch(context.req.raw)
-    : errorResponse(context, "SERVICE_UNAVAILABLE", "The application is temporarily unavailable.", 503);
+  const fallback = context.req.method === "GET" ? publicFallbackRoute(path) : null;
+  const renderFallback = (route: NonNullable<typeof fallback>) => renderPublicFallback(route, new URL(context.req.url),
+    async (projection) => app.fetch(new Request(new URL(`/api/v1/public${projection}`, context.req.url), {
+      headers: { Accept: "application/json" },
+    }), context.env), {
+      synthetic: context.env.APP_ENV === "development",
+      mediaEnabled: context.env.MEDIA_PUBLISHING_ENABLED === "true" && Boolean(context.env.MEDIA),
+    });
+  if (fallback?.standalone) {
+    context.header("Cache-Control", "no-store");
+    context.header("X-Robots-Tag", "noindex, nofollow");
+    return context.html((await renderFallback(fallback)).document);
+  }
+  if (!context.env.ASSETS?.fetch) return errorResponse(context, "SERVICE_UNAVAILABLE", "The application is temporarily unavailable.", 503);
+  const shell = await context.env.ASSETS.fetch(context.req.raw);
+  if (!fallback || shell.status !== 200 || !shell.headers.get("Content-Type")?.includes("text/html")) return shell;
+  // Preserve the SPA entry and its scripts. Only replace the marked noscript
+  // body; use a string callback so published text cannot expand replacement tokens.
+  try {
+    const original = await shell.clone().text();
+    const marker = /(<noscript\s+id=["']nonna-public-fallback["']\s*>)[\s\S]*?(<\/noscript>)/i;
+    if (!marker.test(original)) return shell;
+    const { main } = await renderFallback(fallback);
+    const headers = new Headers(shell.headers);
+    for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified", "Content-Range", "Accept-Ranges"]) headers.delete(name);
+    headers.set("Cache-Control", "no-store");
+    return new Response(original.replace(marker, (_match, start: string, end: string) => `${start}${main}${end}`), { status: shell.status, headers });
+  } catch {
+    // A fallback rendering failure must not prevent the existing SPA loading.
+    return shell;
+  }
 });
 
 app.onError((_error, context) => {

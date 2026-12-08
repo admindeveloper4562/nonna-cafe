@@ -72,6 +72,19 @@ function database(withActualPolicy = true) {
     db.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
       VALUES ('actual-reservation-policy', 'reservation_policy', 1, ?, 'published', 'actual-author', ?, ?)`)
       .run(policy("actual-notice-v7"), now, now);
+    // Actual-shaped data in the disposable database: use the protected CMS route
+    // and a locale-specific publication, not a synthetic notice or an internal public slug.
+    db.prepare(`INSERT INTO pages (id, slug, kind, is_synthetic, created_at, updated_at)
+      VALUES ('actual-privacy-page', 'protected-test-privacy', 'page', 0, ?, ?)`).run(now, now);
+    db.prepare(`INSERT INTO protected_page_routes (page_id, public_slug, created_by, created_at)
+      VALUES ('actual-privacy-page', 'privacy', 'actual-author', ?)`).run(now);
+    db.prepare(`INSERT INTO content_page_revisions
+      (id, slug, page_id, locale, revision, state, title, content_json, author_id, approval_state, is_synthetic, created_at, published_at)
+      VALUES ('actual-privacy-revision', 'protected-test-privacy', 'actual-privacy-page', 'en', 7,
+        'published', 'Test privacy notice', ?, 'actual-author', 'approved', 0, ?, ?)`)
+      .run(JSON.stringify([{ type: "paragraph", text: "Fictional notice for isolated reservation qualification only." }]), now, now);
+    db.prepare(`INSERT INTO page_publications (page_id, locale, revision_id, published_at)
+      VALUES ('actual-privacy-page', 'en', 'actual-privacy-revision', ?)`).run(now);
   }
   for (let weekday = 0; weekday < 7; weekday++) {
     db.prepare(`INSERT INTO reservation_service_windows
@@ -180,6 +193,18 @@ describe("protected actual public reservations", () => {
     expect(config.status).toBe(503);
     expect(response.status).toBe(503);
     expect(actualCount(db)).toBe(0);
+  });
+
+  it("pauses actual intake without the published notice in the requested language", async () => {
+    const { env, db } = database();
+    const missingTranslation = await submit(env, undefined, body("actual-notice-v7", { locale: "th-TH" }));
+    expect(missingTranslation.status).toBe(503);
+    db.prepare("DELETE FROM page_publications WHERE page_id = 'actual-privacy-page' AND locale = 'en'").run();
+    const unpublished = await submit(env);
+    expect(unpublished.status).toBe(503);
+    expect(actualCount(db)).toBe(0);
+    expect(db.prepare("SELECT COUNT(*) AS count FROM reservation_rate_limits WHERE scope = 'create'").get())
+      .toEqual({ count: 0 });
   });
 
   it("allows actual reservation journeys only in an authorized disposable test operation", async () => {

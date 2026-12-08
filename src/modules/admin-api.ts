@@ -1074,6 +1074,9 @@ adminApi.post("/media/:id/review", async (context) => {
   const { decision, expectedRevision } = parsed.data;
   const revision = expectedRevision + 1;
   const approved = decision === "approve-local";
+  if (approved && context.env.APP_ENV !== "development") {
+    return apiFailure(context, "FORBIDDEN", "Local media approval is unavailable in this environment. The existing publication remains unchanged.", 403);
+  }
   const localDevelopmentApproved = approved && context.env.APP_ENV === "development";
   const now = new Date().toISOString();
   try {
@@ -1271,9 +1274,10 @@ for (const [action, archived] of [["archive", true], ["restore", false]] as cons
     if (archived) {
       const references = await db.prepare(`SELECT
           (SELECT COUNT(*) FROM placements WHERE media_id = ? AND page_revision_id IS NOT NULL) +
-          (SELECT COUNT(*) FROM menu_items WHERE image_id = ? AND archived_at IS NULL) AS count`)
-        .bind(id, id).first<{ count: number }>();
-      if ((references?.count ?? 0) > 0) return apiFailure(context, "CONFLICT", "This image is still used by published content. Replace or remove each placement before archiving it.", 409);
+          (SELECT COUNT(*) FROM menu_items WHERE image_id = ? AND archived_at IS NULL) +
+          (SELECT COUNT(*) FROM media_replacement_projection WHERE new_media_id = ?) AS count`)
+        .bind(id, id, id).first<{ count: number }>();
+      if ((references?.count ?? 0) > 0) return apiFailure(context, "CONFLICT", "This image is still used by content or a replacement mapping. Replace or remove the relevant placements before archiving it.", 409);
     } else {
       const replacement = await db.prepare("SELECT 1 AS found FROM media_replacements WHERE old_media_id = ? LIMIT 1")
         .bind(context.req.param("id")).first();
@@ -1281,14 +1285,18 @@ for (const [action, archived] of [["archive", true], ["restore", false]] as cons
     }
     const revision = parsed.data.expectedRevision + 1;
     const now = new Date().toISOString();
-    const stateGuard = archived ? "archived_at IS NULL" : "archived_at IS NOT NULL";
+    const stateGuard = archived ? `archived_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM placements WHERE media_id = media_asset_records.asset_id AND page_revision_id IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM menu_items WHERE image_id = media_asset_records.asset_id AND archived_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM media_replacement_projection WHERE new_media_id = media_asset_records.asset_id)`
+      : `archived_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM media_replacements WHERE old_media_id = media_asset_records.asset_id)`;
     try {
       const result = await db.batch([
         db.prepare(`UPDATE media_asset_records SET archived_at = ?, metadata_revision = ?
           WHERE asset_id = ? AND metadata_revision = ? AND ${stateGuard}`)
           .bind(archived ? now : null, revision, id, parsed.data.expectedRevision),
         db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-          SELECT ?, ?, ?, 'media_asset', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = ? AND metadata_revision = ? AND archived_at ${archived ? "IS NOT NULL" : "IS NULL"})`)
+          SELECT ?, ?, ?, 'media_asset', ?, ?, ?, ? WHERE changes() = 1 AND EXISTS (SELECT 1 FROM media_asset_records WHERE asset_id = ? AND metadata_revision = ? AND archived_at ${archived ? "IS NOT NULL" : "IS NULL"})`)
           .bind(crypto.randomUUID(), access.user.id, `media.${action}`, id, context.get("requestId"), now, JSON.stringify({ revision }), id, revision),
       ]);
       if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The media asset changed or is already in that state.", 409);

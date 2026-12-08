@@ -321,7 +321,11 @@ test("no-JavaScript fallback retains essential content", async ({ browser }) => 
   const page = await context.newPage();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "NONNA" })).toBeVisible();
-  await expect(page.locator("main.static-fallback")).toContainText("กำลังจัดเตรียมข้อมูลที่ได้รับอนุมัติ");
-  await expect(page.locator("main.static-fallback")).toContainText("Approved information is being prepared.");
+  const thaiContent = page.getByRole("main");
+  await expect(thaiContent).toContainText("หน้านี้แสดงข้อมูลแบบอ่านอย่างเดียว");
+  await expect(thaiContent.getByRole("link", { name: "เมนู", exact: true })).toHaveAttribute("href", "/browse/menu");
+  await thaiContent.getByRole("link", { name: "English", exact: true }).click();
+  await expect(page).toHaveURL(/\/browse\/en$/);
+  await expect(page.getByRole("main")).toContainText("This read-only view does not submit requests or bookings.");
   await context.close();
 });

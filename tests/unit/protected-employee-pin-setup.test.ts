@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
@@ -26,58 +26,10 @@ async function makeFixture(classification: "R" | "M" = "R") {
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
   sqlite.exec("PRAGMA foreign_keys = ON");
-  sqlite.exec(`
-    CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,display_name TEXT NOT NULL,role TEXT NOT NULL,
-      status TEXT NOT NULL,auth_provider TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
-      revision INTEGER NOT NULL DEFAULT 1,is_synthetic INTEGER NOT NULL CHECK(is_synthetic IN (0,1)));
-    CREATE TABLE employee_records(id TEXT PRIMARY KEY,user_id TEXT UNIQUE REFERENCES users(id),supervisor_user_id TEXT,
-      employee_id TEXT NOT NULL,classification TEXT NOT NULL,full_name TEXT NOT NULL,email TEXT NOT NULL,
-      employment_status TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,updated_at TEXT NOT NULL,
-      is_synthetic INTEGER NOT NULL CHECK(is_synthetic IN (0,1)));
-    CREATE TABLE employee_auth_credentials(employee_record_id TEXT PRIMARY KEY REFERENCES employee_records(id),
-      setup_expires_at TEXT NOT NULL,activated_at TEXT,pin_salt TEXT,pin_hash TEXT,pin_iterations INTEGER,
-      failed_attempts INTEGER NOT NULL DEFAULT 0,locked_until TEXT,credential_revision INTEGER NOT NULL DEFAULT 1,
-      last_operation_id TEXT NOT NULL DEFAULT 'initial',reset_by TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
-      CHECK((activated_at IS NULL AND pin_salt IS NULL AND pin_hash IS NULL AND pin_iterations IS NULL)
-        OR (activated_at IS NOT NULL AND pin_salt IS NOT NULL AND pin_hash IS NOT NULL AND pin_iterations IS NOT NULL)));
-    CREATE TABLE account_auth_credentials(user_id TEXT PRIMARY KEY REFERENCES users(id),password_salt TEXT,password_hash TEXT,
-      password_iterations INTEGER,verified_email_hash TEXT,email_verified_at TEXT,failed_attempts INTEGER NOT NULL DEFAULT 0,
-      locked_until TEXT,revision INTEGER NOT NULL DEFAULT 1,updated_at TEXT NOT NULL);
-    CREATE TABLE protected_auth_identities(user_id TEXT PRIMARY KEY REFERENCES users(id),auth_method TEXT NOT NULL,
-      is_synthetic INTEGER NOT NULL,created_at TEXT NOT NULL,activated_at TEXT NOT NULL);
-    CREATE TRIGGER protected_identity_guard BEFORE INSERT ON protected_auth_identities
-    WHEN NOT EXISTS (SELECT 1 FROM users user WHERE user.id=NEW.user_id AND user.status='active'
-      AND user.auth_provider='development' AND user.is_synthetic=0 AND (
-        (NEW.auth_method='email_password' AND user.role IN ('owner','marketing') AND EXISTS (
-          SELECT 1 FROM account_auth_credentials auth WHERE auth.user_id=user.id AND auth.password_hash IS NOT NULL
-            AND auth.email_verified_at IS NOT NULL AND auth.verified_email_hash IS NOT NULL)) OR
-        (NEW.auth_method='employee_pin' AND user.role IN ('manager','staff') AND EXISTS (
-          SELECT 1 FROM employee_records employee JOIN employee_auth_credentials pin ON pin.employee_record_id=employee.id
-          WHERE employee.user_id=user.id AND employee.is_synthetic=0 AND employee.employment_status NOT IN ('resigned','suspended')
-            AND pin.activated_at IS NOT NULL AND pin.pin_hash IS NOT NULL
-            AND ((user.role='manager' AND employee.classification='M') OR (user.role='staff' AND employee.classification IN ('R','C','S')))))
-        AND (user.role<>'manager' OR EXISTS (SELECT 1 FROM account_auth_credentials recovery WHERE recovery.user_id=user.id
-          AND recovery.email_verified_at IS NOT NULL AND recovery.verified_email_hash IS NOT NULL))))
-    BEGIN SELECT RAISE(ABORT,'protected_auth_identity_requires_verified_active_account'); END;
-    CREATE TRIGGER protected_identity_immutable BEFORE UPDATE ON protected_auth_identities
-    BEGIN SELECT RAISE(ABORT,'protected_auth_identity_immutable'); END;
-    CREATE TABLE sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),token_hash TEXT NOT NULL UNIQUE,
-      csrf_token TEXT NOT NULL,issued_at TEXT NOT NULL,expires_at TEXT NOT NULL,revoked_at TEXT,last_seen_at TEXT,
-      auth_method TEXT NOT NULL DEFAULT 'development' CHECK(auth_method IN ('development','employee_pin','email_password')));
-    CREATE TABLE role_permissions(role TEXT NOT NULL,capability TEXT NOT NULL,PRIMARY KEY(role,capability));
-    CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_id TEXT,action TEXT NOT NULL,entity_type TEXT NOT NULL,
-      entity_id TEXT NOT NULL,request_id TEXT NOT NULL,occurred_at TEXT NOT NULL,details_json TEXT NOT NULL);
-    CREATE TABLE auth_email_rate_limits(user_id TEXT PRIMARY KEY,window_started_at TEXT NOT NULL,request_count INTEGER NOT NULL,
-      last_requested_at TEXT NOT NULL,last_request_id TEXT NOT NULL);
-    CREATE TABLE auth_email_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,employee_record_id TEXT,purpose TEXT NOT NULL,
-      token_hash TEXT NOT NULL UNIQUE,email_hash TEXT NOT NULL,user_revision INTEGER NOT NULL,employee_revision INTEGER,
-      request_id TEXT NOT NULL,created_at TEXT NOT NULL,expires_at TEXT NOT NULL,consumed_at TEXT,revoked_at TEXT,
-      delivery_status TEXT NOT NULL DEFAULT 'pending',is_synthetic INTEGER NOT NULL DEFAULT 1,
-      delivery_attempt_count INTEGER NOT NULL DEFAULT 0,last_delivery_attempt_at TEXT,provider_accepted_at TEXT,
-      provider_request_id TEXT);
-  `);
-  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0093_protected_employee_pin_setup.sql"), "utf8"));
-  sqlite.exec(readFileSync(resolve(process.cwd(), "migrations/0094_protected_manager_email_change.sql"), "utf8"));
+  const migrations = resolve(process.cwd(), "migrations");
+  for (const file of readdirSync(migrations).filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort()) {
+    sqlite.exec(readFileSync(resolve(migrations, file), "utf8"));
+  }
   const now = new Date().toISOString();
   const ownerEmail = "owner@nonna.test";
   const tokenHash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -88,14 +40,14 @@ async function makeFixture(classification: "R" | "M" = "R") {
     .run("11".repeat(16), "22".repeat(32), await digest(ownerEmail), now, now);
   sqlite.prepare(`INSERT INTO protected_auth_identities(user_id,auth_method,is_synthetic,created_at,activated_at)
     VALUES('owner','email_password',0,?,?)`).run(now, now);
-  sqlite.prepare("INSERT INTO role_permissions(role,capability) VALUES('owner','*')").run();
   sqlite.prepare(`INSERT INTO sessions(id,user_id,token_hash,csrf_token,issued_at,expires_at,auth_method)
     VALUES('owner-session','owner',?,'owner-csrf',?,?,'email_password')`)
     .run(tokenHash("owner-session-token"), now, new Date(Date.now() + 60 * 60_000).toISOString());
-  sqlite.prepare(`INSERT INTO employee_records(id,employee_id,classification,full_name,email,employment_status,updated_at,is_synthetic)
-    VALUES('staff-record',?,?,?,?,'active',?,0),('synthetic-record','R900','R','Synthetic','synthetic@nonna.test','active',?,1)`)
+  sqlite.prepare(`INSERT INTO employee_records(id,employee_id,classification,full_name,email,position,employment_status,created_at,updated_at,is_synthetic)
+    VALUES('staff-record',?,?,?,?,?,'active',?,?,0),('synthetic-record','R900','R','Synthetic','synthetic@nonna.test','Receptionist','active',?,?,1)`)
     .run(classification === "M" ? "M001" : "R001", classification,
-      classification === "M" ? "Manager" : "Receptionist", classification === "M" ? "m001@nonna.test" : "r001@nonna.test", now, now);
+      classification === "M" ? "Manager" : "Receptionist", classification === "M" ? "m001@nonna.test" : "r001@nonna.test",
+      classification === "M" ? "Manager" : "Receptionist", now, now, now, now);
 
   const db = {
     prepare: (sql: string) => new SqliteStatement(sqlite, sql),
@@ -320,6 +272,52 @@ it("throttles setup-code guesses and invalidates a code after employee revision 
   expect(stale.status).toBe(410);
   expect(next.sqlite.prepare("SELECT activated_at AS active FROM employee_auth_credentials WHERE employee_record_id='staff-record'").get())
     .toMatchObject({ active: null });
+});
+
+it("allows one-use actual employee setup to resume after its expired five-attempt cooldown", async () => {
+  const { sqlite, request } = await makeFixture();
+  const issued = await request("admin/employees/staff-record/protected-pin-setup", { expectedRevision: 1 }, true);
+  const { setupCode } = await issued.json() as { setupCode: string };
+  sqlite.prepare(`UPDATE employee_auth_credentials SET failed_attempts=5,locked_until=?
+    WHERE employee_record_id='staff-record'`).run(new Date(Date.now() - 1_000).toISOString());
+
+  const enrolled = await request("auth/protected/employee/setup", {
+    employeeId: "R001", setupCode, pin: "246810", pinConfirmation: "246810",
+  });
+  expect(enrolled.status).toBe(200);
+  expect(sqlite.prepare(`SELECT failed_attempts AS attempts,locked_until AS locked,setup_token_hash AS tokenHash
+    FROM employee_auth_credentials WHERE employee_record_id='staff-record'`).get())
+    .toMatchObject({ attempts: 0, locked: null, tokenHash: null });
+});
+
+it("scopes verified-email guards to actual managers and permits non-manager changes and approved offboarding only", async () => {
+  const { sqlite } = await makeFixture("M");
+  const now = new Date().toISOString();
+  sqlite.prepare(`INSERT INTO users(id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
+    VALUES('actual-manager','m001@nonna.test','Manager','manager','active','development',?,?,0)`).run(now, now);
+  sqlite.prepare("UPDATE employee_records SET user_id='actual-manager',revision=revision+1 WHERE id='staff-record'").run();
+  expect(() => sqlite.prepare("UPDATE users SET email='unverified@nonna.test',revision=revision+1 WHERE id='actual-manager'").run()).toThrow("protected_manager_email_change_requires_verified_token");
+  expect(() => sqlite.prepare("UPDATE employee_records SET email='unverified@nonna.test',revision=revision+1 WHERE id='staff-record'").run()).toThrow("protected_manager_email_change_requires_verified_token");
+
+  sqlite.prepare(`INSERT INTO users(id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
+    VALUES('actual-staff','r001@nonna.test','Staff','staff','active','development',?,?,0)`).run(now, now);
+  sqlite.prepare(`INSERT INTO employee_records(id,user_id,employee_id,classification,full_name,email,position,employment_status,created_at,updated_at,is_synthetic)
+    VALUES('actual-staff-record','actual-staff','R002','R','Staff','r001@nonna.test','Receptionist','active',?,?,0)`).run(now, now);
+  sqlite.prepare("UPDATE users SET email='staff-next@nonna.test',revision=revision+1 WHERE id='actual-staff'").run();
+  sqlite.prepare("UPDATE employee_records SET email='staff-next@nonna.test',revision=revision+1 WHERE id='actual-staff-record'").run();
+  expect(sqlite.prepare("SELECT email FROM users WHERE id='actual-staff'").get()).toMatchObject({ email: "staff-next@nonna.test" });
+  expect(sqlite.prepare("SELECT email FROM employee_records WHERE id='actual-staff-record'").get()).toMatchObject({ email: "staff-next@nonna.test" });
+
+  expect(() => sqlite.prepare("UPDATE users SET email='former+actual-manager@invalid.nonna.local',status='disabled',revision=revision+1 WHERE id='actual-manager'").run()).toThrow("protected_manager_email_change_requires_verified_token");
+  const offboardHash = "a".repeat(64);
+  sqlite.prepare(`INSERT INTO privacy_requests(id,idempotency_key,record_type,request_type,target_id,target_hash,target_revision,identity_status,verified_by,verified_at,status,approved_by,approved_at,created_at,updated_at)
+    VALUES('approved-offboard','offboard-fixture-key','staff','offboard','actual-manager',?,1,'verified','owner',?,'approved','owner',?,?,?)`).run(offboardHash, now, now, now, now);
+  sqlite.prepare(`INSERT INTO privacy_tombstones(id,record_type,target_hash,operation,request_id,is_synthetic,completed_at)
+    VALUES('approved-offboard-tombstone','staff',?,'offboard','approved-offboard',0,?)`).run(offboardHash, now);
+  sqlite.prepare("UPDATE users SET email='former+actual-manager@invalid.nonna.local',status='disabled',revision=revision+1 WHERE id='actual-manager'").run();
+  sqlite.prepare("UPDATE employee_records SET email='former+staff-record@invalid.nonna.local',revision=revision+1 WHERE id='staff-record'").run();
+  expect(sqlite.prepare("SELECT status,email FROM users WHERE id='actual-manager'").get())
+    .toMatchObject({ status: "disabled", email: "former+actual-manager@invalid.nonna.local" });
 });
 
 it("requires explicit production owner and security authorization while keeping operation authorization separate", () => {

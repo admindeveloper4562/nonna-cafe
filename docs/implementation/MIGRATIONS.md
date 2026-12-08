@@ -111,6 +111,7 @@ npm run db:fixtures:local applies synthetic fixtures 0001–0010 after migration
 | 0092 | `0092_private_event_coordinator.sql` | First proposed in draft PR #82 at `b0d61ab429a1354c89de85b89bfab4330d273f5c`, then incorporated after 0091 in the PR #83 candidate; synthetic coordinator assignment only. Not applied to staging or production. |
 | 0093 | `0093_protected_employee_pin_setup.sql` | PR #83 candidate; hash-only one-use employee PIN setup code and revision binding. Not applied to staging or production. |
 | 0094 | `0094_protected_manager_email_change.sql` | PR #83 candidate; actual manager email change requests, one-use verification binding, and database guards for atomic user/employee email updates. Not applied to staging or production. |
+| 0095 | `0095_scope_manager_email_change_guards.sql` | PR #83 candidate; narrows the 0094 guards to linked, non-synthetic manager identities and permits email anonymization only through an approved, scoped offboarding tombstone. Not applied to staging or production. |
 
 ## Safety
 

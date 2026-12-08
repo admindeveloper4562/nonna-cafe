@@ -73,6 +73,7 @@ adminReportsApi.get("/admin/reports", async (context) => {
       basis: query.type === "settlement" && query.basis === "both" ? "synthetic" : query.basis,
       generatedAt: new Date().toISOString(), definitions: [
         ...reportDefinitions(query.type, query.type === "settlement" ? query.basis === "actual" ? "actual" : "synthetic" : undefined),
+        ...(isCalendarGranularity(query.type) || query.type === "financial" ? ["Financial totals include only recorded values; partial coverage is not a full-period total. Actual values require approved verified revisions; estimates are excluded from actual totals. No causal effect can be inferred from the comparison."] : []),
         ...(comparisonRange ? ["Previous period has the same inclusive number of Bangkok calendar days and ends the day before this period. Missing values remain unknown (null), not zero."] : []),
       ],
       rows: result.rows, ...(comparisonRange && comparisonResult ? { comparison: { ...comparisonRange, rows: comparisonResult.rows } } : {}),

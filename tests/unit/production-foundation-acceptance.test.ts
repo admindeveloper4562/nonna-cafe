@@ -104,10 +104,12 @@ async function createIsolatedDatabase() {
   databases.push(database);
   database.exec("PRAGMA foreign_keys = ON");
   const migrations = readdirSync(migrationDirectory).filter((file) => /^\d{4}_.+\.sql$/.test(file)).sort();
-  for (const migration of migrations) database.exec(readFileSync(join(migrationDirectory, migration), "utf8"));
   database.exec("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, applied_at INTEGER NOT NULL)");
   const appliedMigration = database.prepare("INSERT INTO d1_migrations (name, applied_at) VALUES (?, ?)");
-  migrations.forEach((migration, index) => appliedMigration.run(migration, index + 1));
+  for (const [index, migration] of migrations.entries()) {
+    database.exec(readFileSync(join(migrationDirectory, migration), "utf8"));
+    appliedMigration.run(migration, index + 1);
+  }
   return { database, migrations };
 }
 
@@ -140,7 +142,110 @@ afterEach(() => {
 describe("isolated production-equivalent foundation acceptance", () => {
   it("boots a clean database, establishes an owner session, and resumes persisted CMS setup behind fail-closed gates", async () => {
     const { database, migrations } = await createIsolatedDatabase();
-    expect(migrations).toHaveLength(91);
+    // Pin the ordered migration inventory for this foundation checkpoint.
+    const expectedMigrations = [
+      "0001_content_media.sql",
+      "0002_persistent_platform.sql",
+      "0003_media_catalog_metadata.sql",
+      "0004_media_studio_workflow.sql",
+      "0005_menu_categories.sql",
+      "0006_media_browser_uploads.sql",
+      "0007_media_replacements.sql",
+      "0008_media_replacement_projection.sql",
+      "0009_reservations.sql",
+      "0010_feedback_notifications.sql",
+      "0011_user_revisions.sql",
+      "0012_reservation_schedule_revisions.sql",
+      "0013_campaigns.sql",
+      "0014_content_calendar.sql",
+      "0015_content_studio_fields.sql",
+      "0016_campaign_offers_vouchers.sql",
+      "0017_campaign_tracking_links.sql",
+      "0018_analytics_events.sql",
+      "0019_daily_metrics.sql",
+      "0020_daily_metric_bounds.sql",
+      "0021_campaign_attribution.sql",
+      "0022_reservation_source_notice.sql",
+      "0023_privacy_controls.sql",
+      "0024_employee_roster.sql",
+      "0025_settings_capability.sql",
+      "0026_dining_tables.sql",
+      "0027_table_operations.sql",
+      "0028_dining_sessions.sql",
+      "0029_dining_session_moves.sql",
+      "0030_guest_device_sessions.sql",
+      "0031_dining_session_close.sql",
+      "0032_shared_orders.sql",
+      "0033_order_preparation_events.sql",
+      "0034_food_fulfillment.sql",
+      "0035_employee_pin_auth.sql",
+      "0036_shared_billing.sql",
+      "0037_preparation_station_controls.sql",
+      "0038_paid_table_departure.sql",
+      "0039_billing_snapshot_guards.sql",
+      "0040_payment_evidence.sql",
+      "0041_service_days.sql",
+      "0042_audited_bill_discounts.sql",
+      "0043_service_day_reconciliation.sql",
+      "0044_audited_bill_refunds.sql",
+      "0045_service_requests.sql",
+      "0046_service_day_refund_reconciliation.sql",
+      "0047_guarded_order_changes.sql",
+      "0048_rms_line_outbox.sql",
+      "0049_single_payment_allocation.sql",
+      "0050_pre_settlement_bill_reopen.sql",
+      "0051_included_service_request_policies.sql",
+      "0052_reservation_dining_sessions.sql",
+      "0053_payment_evidence_legal_holds.sql",
+      "0054_service_day_recovery_provenance.sql",
+      "0055_private_events_and_preorders.sql",
+      "0056_paper_bill_recovery.sql",
+      "0057_private_event_deposit_policy.sql",
+      "0058_employee_profile_photos.sql",
+      "0059_privacy_rms_inventory.sql",
+      "0060_menu_item_options.sql",
+      "0061_reservation_table_assignments.sql",
+      "0062_billing_receipt_snapshots.sql",
+      "0063_receipt_line_completeness.sql",
+      "0064_waitlist.sql",
+      "0065_staff_manual_orders.sql",
+      "0066_private_event_preorder_conversion.sql",
+      "0067_auth_email_recovery.sql",
+      "0068_weekly_settlement_report_snapshots.sql",
+      "0069_private_event_deposit_holds.sql",
+      "0070_employee_retention_dispositions.sql",
+      "0071_line_provider_acceptance.sql",
+      "0072_auth_email_provider_acceptance.sql",
+      "0073_reservation_email_provider_acceptance.sql",
+      "0074_privacy_payment_evidence_requests.sql",
+      "0075_guest_reservation_cancellation.sql",
+      "0076_system_notifications.sql",
+      "0077_contact_workflow.sql",
+      "0078_bill_payment_verification_reversals.sql",
+      "0079_protected_auth_identity_resolution.sql",
+      "0080_protected_auth_email_verification.sql",
+      "0081_protected_owner_bootstrap.sql",
+      "0082_employee_roster_provenance.sql",
+      "0083_manager_privacy_read_capability.sql",
+      "0084_protected_page_provenance.sql",
+      "0085_order_item_provenance_guard.sql",
+      "0086_protected_staff_orders.sql",
+      "0087_financial_scope_link_guards.sql",
+      "0088_protected_actual_service_days.sql",
+      "0089_protected_actual_guest_orders.sql",
+      "0090_protected_employee_photo_dispositions.sql",
+      "0091_reservation_allocation_provenance.sql",
+      "0092_private_event_coordinator.sql",
+      "0093_protected_employee_pin_setup.sql",
+      "0094_protected_manager_email_change.sql",
+      "0095_scope_manager_email_change_guards.sql",
+    ];
+    expect(migrations).toEqual(expectedMigrations);
+    expect(database.prepare("SELECT id, name, applied_at FROM d1_migrations ORDER BY id").all())
+      .toEqual(expectedMigrations.map((name, index) => ({ id: index + 1, name, applied_at: index + 1 })));
+    for (const name of ["protected_manager_user_email_change_guard", "protected_manager_employee_email_change_guard"]) {
+      expect(database.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(name)).toEqual({ name });
+    }
     for (const table of ["users", "settings_revisions", "pages", "orders", "bills", "service_days", "reservation_requests"]) {
       expect(database.prepare(`SELECT count(*) AS count FROM "${table}"`).get(), table).toEqual({ count: 0 });
     }

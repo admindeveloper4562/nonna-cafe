@@ -25,6 +25,9 @@ export function ReservationPage({ locale }: { locale: Locale }) {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(() => bangkokDate(0));
   const [selectedZone, setSelectedZone] = useState("");
+  const submitting = useRef(false);
+  const statusOperation = useRef(0);
+  const contactHref = locale === "en" ? "/en/contact" : "/contact";
   const retryKey = useRef<{ signature: string; key: string } | null>(null);
 
   useEffect(() => {
@@ -42,20 +45,20 @@ export function ReservationPage({ locale }: { locale: Locale }) {
   const timeOptions = useMemo(() => configuration
     ? availableReservationTimes(configuration, selectedDate, selectedZone, new Date()) : [],
   [configuration, selectedDate, selectedZone]);
-  const privacyAvailable = Boolean(privacyNotice && !privacyNotice.synthetic && privacyNotice.blocks.length);
+  const privacyAvailable = Boolean(privacyNotice && privacyNotice.locale === (locale === "th" ? "th-TH" : "en") && !privacyNotice.synthetic && privacyNotice.blocks.length);
   const maximumDate = configuration ? bangkokDate(configuration.policy.maxAdvanceDays) : bangkokDate(365);
   const canCancel = Boolean(status && ["pending", "confirmed"].includes(status.status)
     && authorizedToken === token.trim() && configuration && isBeforeCancellationDeadline(status, configuration, new Date()));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
     setFormError(false);
     if (!configuration?.policy.enabled || !configuration.zones.length || !configuration.serviceWindows.length || !privacyAvailable) return;
-    setBusy(true);
-    const values = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const values = new FormData(form);
     if (values.get("privacyNoticeAccepted") !== "on") {
       setFormError(true);
-      setBusy(false);
       return;
     }
     const reportedSourceValue = String(values.get("selfReportedSource") || "");
@@ -77,44 +80,56 @@ export function ReservationPage({ locale }: { locale: Locale }) {
     };
     const signature = JSON.stringify(input);
     if (!retryKey.current || retryKey.current.signature !== signature) retryKey.current = { signature, key: crypto.randomUUID() };
+    submitting.current = true;
+    setBusy(true);
     try {
       const result = await submitReservation(input, retryKey.current.key);
       setReceipt(result);
+      statusOperation.current += 1;
+      setChecking(false);
+      setCancelling(false);
       setToken(result.statusToken);
       setStatus(null);
       setAuthorizedToken("");
     } catch (error) {
       setFormError(true);
-      if (error instanceof ReservationApiError && error.status === 422) event.currentTarget.reportValidity();
+      if (error instanceof ReservationApiError && error.status === 422) form.reportValidity();
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
 
   async function checkStatus(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const operation = ++statusOperation.current;
+    const requestedToken = token.trim();
     setChecking(true);
     setStatusError(false);
     setStatus(null);
     setAuthorizedToken("");
     try {
-      const result = await fetchReservationStatus(token.trim());
+      const result = await fetchReservationStatus(requestedToken);
+      if (operation !== statusOperation.current) return;
       setStatus(result);
-      setAuthorizedToken(token.trim());
+      setAuthorizedToken(requestedToken);
     } catch {
-      setStatusError(true);
+      if (operation === statusOperation.current) setStatusError(true);
     } finally {
-      setChecking(false);
+      if (operation === statusOperation.current) setChecking(false);
     }
   }
 
   async function cancelCurrentReservation() {
     if (!canCancel || !window.confirm(text.reservationCancelConfirm)) return;
+    const operation = ++statusOperation.current;
     setCancelling(true);
     setCancellationError(false);
-    try { setStatus(await cancelReservation(authorizedToken)); }
-    catch { setCancellationError(true); }
-    finally { setCancelling(false); }
+    try {
+      const result = await cancelReservation(authorizedToken);
+      if (operation === statusOperation.current) setStatus(result);
+    } catch { if (operation === statusOperation.current) setCancellationError(true); }
+    finally { if (operation === statusOperation.current) setCancelling(false); }
   }
 
   const stateLabel = status ? reservationStateLabel(status.status, text) : "";
@@ -144,7 +159,7 @@ export function ReservationPage({ locale }: { locale: Locale }) {
                 }}>{copied ? text.reservationCopied : text.reservationCopyToken}</button>
                 <button className="reservation-button" type="button" onClick={() => document.getElementById("reservation-status-token")?.focus()}>{text.reservationLookup}</button>
               </div>
-              <p className="reservation-page__development">{text.reservationDevStatus}</p>
+              {receipt.synthetic && <p className="reservation-page__development">{text.reservationDevStatus}</p>}
               <button className="reservation-text-button" type="button" onClick={() => {
                 setReceipt(null); setStatus(null); setFormError(false); setCopied(false); retryKey.current = null;
               }}>{text.reservationAnother}</button>
@@ -183,13 +198,14 @@ export function ReservationPage({ locale }: { locale: Locale }) {
               <label>{text.reservationSpecialRequest}<textarea name="specialRequest" rows={3} maxLength={500} /></label>
               <p className="reservation-form__notice"><a href={locale === "en" ? "/en/policies/privacy" : "/policies/privacy"}>{privacyNotice?.title}</a></p>
               <label className="reservation-form__consent"><input name="privacyNoticeAccepted" type="checkbox" required /><span>{text.reservationConsent}</span></label>
-              {formError && <p className="reservation-error" role="alert">{text.reservationSubmitError}</p>}
+              {formError && <p className="reservation-error" role="alert">{text.reservationSubmitError} <a href={contactHref}>{copy[locale].contactPage}</a></p>}
               <button className="reservation-button" type="submit" disabled={busy || !timeOptions.length}>{busy ? text.reservationSubmitting : text.reservationSubmit}</button>
             </form>
           ) : (
             <div className="reservation-unavailable" role="status">
               <p>{settingsLoading ? text.reservationLoading : privacyAvailable ? text.reservationSettingsUnavailable : text.reservationPrivacyUnavailable}</p>
               <a href={locale === "en" ? "/en/policies/privacy" : "/policies/privacy"}>{text.reservationPrivacyLink}</a>
+              {" · "}<a href={contactHref}>{copy[locale].contactPage}</a>
             </div>
           )}
         </section>
@@ -199,15 +215,15 @@ export function ReservationPage({ locale }: { locale: Locale }) {
           <h2 id="reservation-status-title">{text.reservationLookupTitle}</h2>
           <form className="reservation-form" onSubmit={checkStatus}>
             <label htmlFor="reservation-status-token">{text.reservationLookupLabel}</label>
-            <input id="reservation-status-token" value={token} onChange={(event) => { setToken(event.target.value); setStatus(null); setAuthorizedToken(""); setCancellationError(false); }} minLength={64} maxLength={64} pattern="[a-fA-F0-9]{64}" autoComplete="off" required />
-            <button className="reservation-button reservation-button--quiet" type="submit" disabled={checking || token.length !== 64}>{checking ? text.reservationChecking : text.reservationLookup}</button>
+            <input id="reservation-status-token" value={token} onChange={(event) => { statusOperation.current += 1; setChecking(false); setCancelling(false); setStatusError(false); setToken(event.target.value); setStatus(null); setAuthorizedToken(""); setCancellationError(false); }} disabled={cancelling} minLength={64} maxLength={64} pattern="[a-fA-F0-9]{64}" autoComplete="off" required />
+            <button className="reservation-button reservation-button--quiet" type="submit" disabled={checking || cancelling || token.length !== 64}>{checking ? text.reservationChecking : text.reservationLookup}</button>
           </form>
-          {statusError && <p className="reservation-error" role="alert">{text.reservationStatusError}</p>}
+          {statusError && <p className="reservation-error" role="alert">{text.reservationStatusError} <a href={contactHref}>{copy[locale].contactPage}</a></p>}
           {status && <div className="reservation-status-result" role="status" aria-live="polite">
             <p className="reservation-status-result__state">{stateLabel}</p>
             <p>{formatDate(status.businessDate, locale)} · {status.requestedTimeLocal} · {status.partySize}</p>
             <p>{text.reservationReference}: <strong>{status.reference}</strong></p>
-            <p className="reservation-page__development">{text.reservationDevStatus}</p>
+            {status.synthetic && <p className="reservation-page__development">{text.reservationDevStatus}</p>}
             {canCancel && <button className="reservation-button reservation-button--quiet" type="button" onClick={() => void cancelCurrentReservation()} disabled={cancelling}>
               {cancelling ? text.reservationSubmitting : text.reservationCancel}
             </button>}
