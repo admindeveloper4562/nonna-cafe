@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { ownerEmailRolloutBindings, ownerEmailRolloutKeys, ownerEmailTables } from "./staging-owner-email-rollout.mjs";
 
 const secret = process.env.STAGING_PREVIEW_ACCESS_SECRET;
 delete process.env.STAGING_PREVIEW_ACCESS_SECRET;
@@ -12,8 +13,9 @@ const ownerMfaRollout = process.env.OWNER_MFA_ROLLOUT || "false";
 const ownerKey = process.env.STAGING_OWNER_MFA_KEY;
 const ownerAddress = process.env.STAGING_OWNER_EMAIL;
 const ownerApproval = process.env.STAGING_OWNER_ENROLLMENT_APPROVAL;
+const emailInputs = Object.fromEntries(ownerEmailRolloutKeys.map((key) => [key, process.env[key]]));
 for (const name of ["OWNER_MFA_ROLLOUT", "STAGING_OWNER_MFA_KEY", "STAGING_OWNER_EMAIL",
-  "STAGING_OWNER_ENROLLMENT_APPROVAL"]) delete process.env[name];
+  "STAGING_OWNER_ENROLLMENT_APPROVAL", ...ownerEmailRolloutKeys]) delete process.env[name];
 
 const aliasHost = "staging-nonna.admin-developer4562.workers.dev";
 const appConfig = ".local/staging-preview-app.generated.json";
@@ -206,6 +208,12 @@ try {
     }
   }
 
+  const emailBindings = ownerEmailRolloutBindings(emailInputs, {
+    profile, ownerMfaRollout, website: process.env.PREVIEW_WEBSITE_ENABLED, ownerAddress,
+    wallKey: secret, ownerKey, origin: `https://${aliasHost}`, legacyApproval: ownerApproval,
+  });
+  Object.assign(ownerBindings, emailBindings);
+
   temporary = await mkdtemp(join(process.env.RUNNER_TEMP, "nonna-private-preview-"));
   // Wrangler diagnostics are private scratch data, never copied to Actions logs.
   childEnv = { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false",
@@ -254,6 +262,15 @@ try {
     requireCondition(Array.isArray(schema) && schema.length === 1 && schema[0]?.success === true
       && isDeepStrictEqual(schema[0].results?.map((row) => row.name),
         ["staging_owner_mfa", "staging_owner_mfa_recovery", "staging_owner_mfa_sessions"]));
+  }
+  if (emailBindings.STAGING_OWNER_EMAIL_ENABLED === "true") {
+    phase = "staging owner email schema preflight";
+    const names = ownerEmailTables.map((name) => `'${name}'`).join(",");
+    const schema = JSON.parse(command(wrangler, ["d1", "execute", "nonna-db-staging", "--remote",
+      "--config", migrationConfig, "--json", "--command",
+      `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${names}) ORDER BY name`]));
+    requireCondition(Array.isArray(schema) && schema.length === 1 && schema[0]?.success === true
+      && isDeepStrictEqual(schema[0].results?.map((row) => row.name), ownerEmailTables));
   }
   phase = "private Preview deployment";
   previewAttempted = true;

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { StagingOwnerEmailSignIn } from "./StagingOwnerEmailSignIn";
 import type { AdminSession } from "../../../packages/contracts/src";
 import {
   completeProtectedOwnerBootstrap,
@@ -17,6 +18,7 @@ export function ProtectedSignIn({ onAuthenticated, error }: {
   error: string;
 }) {
   const staging = window.location.origin === "https://staging-nonna.admin-developer4562.workers.dev";
+  const [emailMethod, setEmailMethod] = useState(false);
   const [mode, setMode] = useState<Mode>("sign_in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -92,11 +94,13 @@ export function ProtectedSignIn({ onAuthenticated, error }: {
     }
   }
 
+  if (staging && emailMethod) return <StagingOwnerEmailSignIn onAuthenticated={onAuthenticated} onBack={() => setEmailMethod(false)} />;
   return <main className="admin-signin">
     <section className="admin-signin__card protected-signin" aria-labelledby="protected-signin-title">
       <p className="admin-kicker">NONNA · การเข้าถึงที่ได้รับการป้องกัน</p>
       <h1 id="protected-signin-title">พื้นที่จัดการร้าน</h1>
       <p className="admin-signin__intro">ใช้บัญชีที่ได้รับอนุญาตและยืนยันอีเมลแล้ว การยืนยันอีเมลไม่ใช่การยืนยันตัวตนหลายปัจจัย</p>
+      {staging && recoveryCodes.length === 0 && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => { clearProof(); setMode("sign_in"); setMessage(""); setFormError(""); setEmailMethod(true); }}>ใช้รหัสยืนยันจากอีเมล (staging)</button>}
       {recoveryCodes.length > 0 ? <section aria-label="รหัสกู้คืน MFA">
         <h2>รหัสกู้คืน MFA (ใช้ครั้งเดียว)</h2>
         <p>บันทึกไว้ในที่ปลอดภัยแบบออฟไลน์ ไม่ส่งผ่านแชตหรือเก็บในภาพหน้าจอ ระบบจะไม่แสดงอีก</p>
