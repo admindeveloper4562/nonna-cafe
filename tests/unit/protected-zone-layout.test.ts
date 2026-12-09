@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
 
@@ -62,7 +63,7 @@ async function setup(options: { enabled?: boolean; cmsEnabled?: boolean; appEnv?
     PROTECTED_ZONE_LAYOUT_ENABLED: options.enabled === false ? "false" : "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
   } as unknown as Env;
-  return { env, queries, batches };
+  return { env: appEnv === "staging" && options.cmsEnabled !== false ? isolatedActualTestEnv({ ...env }) : env, queries, batches };
 }
 
 function requestHeaders(mutation = false) {

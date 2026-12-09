@@ -6,6 +6,7 @@ import {
   DevelopmentAccountSchema,
 } from "../../packages/contracts/src";
 import { readBoundedJsonBody } from "./request-body";
+import { stagingOwnerSessionValid } from "../runtime/staging-owner-mfa";
 import { isolatedTestOperationAuthorized, productionOperationAuthorized, productionOwnerAccessAuthorized, protectedAuthRuntimeEnabled } from "../runtime/environment-policy";
 import { moduleActivationRequestedWithDependencies, type ModuleId } from "../runtime/module-registry";
 
@@ -173,6 +174,8 @@ export async function getActor(context: RequestContext, options: { allowProtecte
     .first<Actor & { id: string; email: string; displayName: string; role: Actor["user"]["role"];
       authMethod: string; verifiedEmailHash: string | null }>();
   if (!row) return null;
+  if (!localDevelopment && String(context.env.APP_ENV) === "staging" && row.role === "owner"
+    && !await stagingOwnerSessionValid(context.env, row.id, row.email, row.sessionId)) return null;
   if (!localDevelopment && (row.authMethod === "email_password" || (row.authMethod === "employee_pin" && row.role === "manager"))) {
     const currentEmailHash = await digest(row.email.trim().toLowerCase());
     if (row.verifiedEmailHash !== currentEmailHash) return null;

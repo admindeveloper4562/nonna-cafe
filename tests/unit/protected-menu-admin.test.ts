@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
 import { expect, it } from "vitest";
@@ -95,6 +96,7 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
       return statements.map((_, index) => ({ meta: { changes: index === 0 ? options.firstChange ?? 1 : 1 } }));
     },
   } as unknown as D1Database;
+  if (session.role === "owner") assumeAttestedProductOwner(DB, session);
   const env = {
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: options.auth ?? "true",
     PROTECTED_CMS_ENABLED: options.cms ?? "true", DB,

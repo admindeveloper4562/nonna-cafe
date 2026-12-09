@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -139,7 +140,8 @@ function request(db: DatabaseSync, path: string, options: {
   };
   return worker.request(`http://localhost/api/v1${path}`, {
     method, headers, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-  }, env as never);
+  }, options.featureEnabled === true || options.arrivalFeatureEnabled === true || options.layoutFeatureEnabled === true
+    ? isolatedActualTestEnv(env) : env as never);
 }
 
 async function openActualDay(db: DatabaseSync) {

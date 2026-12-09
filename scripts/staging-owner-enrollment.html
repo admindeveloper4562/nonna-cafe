@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>NONNA — offline staging owner proof</title>
+</head>
+<body>
+<h1>Offline staging owner enrollment</h1>
+<p>For a human staging operator only. Open this reviewed local file offline, not on a website or through automation. Never enter the Preview password here.</p>
+<p>Target: https://staging-nonna.admin-developer4562.workers.dev</p>
+<label for="owner">Approved staging owner email</label>
+<input id="owner" type="email" required autocomplete="off">
+<p>Generate only after independent mailbox verification and explicit approval of manual delivery. Send the code to the named mailbox through the approved channel without placing it in a URL, chat, log, or automated tool. Do not enable a NONNA provider.</p>
+<button id="generate" type="button">Generate one-time code (15 minutes)</button>
+<label for="code">Private code (human delivery only)</label><br>
+<input id="code" type="password" readonly autocomplete="off" size="68"><br>
+<button id="show" type="button">Show/hide code</button>
+<p id="expiry" role="status"></p>
+<label><input id="confirmed" type="checkbox"> I separately obtained delivery approval and completed delivery to the exact named mailbox.</label><br>
+<button id="attest" type="button">Prepare digest-only approval</button>
+<p><label for="approval">Approval for the staging-only runtime binding (no raw code)</label></p>
+<textarea id="approval" rows="10" cols="76" readonly autocomplete="off"></textarea><br>
+<button id="clear" type="button">Clear local proof</button>
+<script>
+  'use strict';
+  const byId = (id) => document.getElementById(id);
+  let proof = null;
+  let generation = 0;
+  const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  function clear() {
+    generation += 1;
+    proof = null;
+    byId('code').value = '';
+    byId('code').type = 'password';
+    byId('approval').value = '';
+    byId('confirmed').checked = false;
+    byId('expiry').textContent = '';
+  }
+  byId('generate').addEventListener('click', async () => {
+    clear();
+    if (!globalThis.isSecureContext || !crypto.subtle) { byId('expiry').textContent = 'Secure local browser context required.'; return; }
+    const email = byId('owner').value.trim().toLowerCase();
+    if (!email || !byId('owner').checkValidity()) { byId('expiry').textContent = 'Enter the approved staging owner email.'; return; }
+    const currentGeneration = generation;
+    const issued = new Date();
+    const raw = hex(crypto.getRandomValues(new Uint8Array(32)));
+    const tokenHash = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))));
+    if (currentGeneration !== generation) return;
+    proof = { email, origin: 'https://staging-nonna.admin-developer4562.workers.dev',
+      issuedAt: issued.toISOString(), expiresAt: new Date(issued.getTime() + 15 * 60 * 1000).toISOString(), tokenHash };
+    byId('code').value = raw;
+    byId('expiry').textContent = `Expires at ${proof.expiresAt}.`;
+    setTimeout(() => { if (currentGeneration === generation) clear(); }, 15 * 60 * 1000);
+  });
+  byId('show').addEventListener('click', () => { byId('code').type = byId('code').type === 'password' ? 'text' : 'password'; });
+  byId('attest').addEventListener('click', () => {
+    byId('approval').value = '';
+    if (!proof || !byId('confirmed').checked || Date.parse(proof.expiresAt) <= Date.now()) return;
+    byId('approval').value = JSON.stringify({ ...proof, deliveryApproved: true, deliveryConfirmed: true });
+    byId('code').value = '';
+    byId('code').type = 'password';
+  });
+  byId('clear').addEventListener('click', clear);
+  window.addEventListener('pagehide', clear);
+</script>
+</body>
+</html>
