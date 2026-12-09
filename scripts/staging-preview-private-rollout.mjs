@@ -294,6 +294,20 @@ try {
       finally { await response.body?.cancel(); }
     });
     console.log("Staging owner email route reached validation without sending a code.");
+    const { webkit } = await import("playwright");
+    const browser = await webkit.launch();
+    try {
+      const page = await browser.newPage({ httpCredentials: { username: "preview", password: secret, origin: urls.alias } });
+      const shell = await page.goto(`${urls.alias}/admin/`, { timeout: 15_000 });
+      requireCondition(shell?.status() === 200 && new URL(page.url()).origin === urls.alias);
+      const status = await page.evaluate(async () => (await fetch("/api/v1/auth/protected/owner/email-code/enrollment/request", {
+        method: "POST", mode: "same-origin", redirect: "error", credentials: "same-origin", cache: "no-store",
+        referrerPolicy: "origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ validationProbe: true }), signal: AbortSignal.timeout(10_000),
+      })).status);
+      requireCondition(status === 422);
+    } finally { await browser.close(); }
+    console.log("WebKit verified the real private staging email-code route without sending a code.");
   }
   phase = "private Preview evidence";
   await appendFile(process.env.GITHUB_STEP_SUMMARY, [
