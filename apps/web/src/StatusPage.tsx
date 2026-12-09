@@ -6,6 +6,9 @@ import { copy, type Locale } from "../../../packages/i18n/src";
 import { analyticsEnabled } from "../../../src/client/analytics-enabled";
 import type { Page } from "./App";
 import { trackPublicEvent } from "../../../src/client/analytics";
+import { curatedWebsiteDocument, loadPreviewRestaurantDetails } from "../../../src/client/staging-curated-content";
+import type { CuratedDetails } from "../../../src/shared/staging-curated-content";
+import { CuratedPreviewDetails } from "./CuratedPreviewContent";
 
 export default function StatusPage({ locale, page, homePath }: { locale: Locale; page: Page; homePath: string }) {
   const text = copy[locale];
@@ -35,9 +38,20 @@ export default function StatusPage({ locale, page, homePath }: { locale: Locale;
 
 export function VisitPage({ locale, homePath, headingLevel = 1 }: { locale: Locale; homePath: string; headingLevel?: 1 | 2 }) {
   const [settings, setSettings] = useState<PublicRestaurantSettings | null>(null);
+  const [curated, setCurated] = useState<CuratedDetails | null>(null);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let active = true;
+    if (curatedWebsiteDocument()) {
+      const controller = new AbortController();
+      void loadPreviewRestaurantDetails(locale, controller.signal).then((result) => {
+        if (!active) return;
+        setSettings(result?.kind === "published" ? result.value : null);
+        setCurated(result?.kind === "curated" ? result.value : null);
+        setLoaded(true);
+      }).catch(() => { if (active) { setSettings(null); setCurated(null); setLoaded(true); } });
+      return () => { active = false; controller.abort(); };
+    }
     void fetch(`/api/v1/public/restaurant-settings?locale=${locale}`, { mode: "same-origin", credentials: stagingWebsiteReadCredentials(), referrerPolicy: "no-referrer" })
       .then(async (response) => response.ok ? PublicRestaurantSettingsSchema.parse(await response.json()) : null)
       .then((value) => { if (active) { setSettings(value); setLoaded(true); } })
@@ -50,8 +64,9 @@ export function VisitPage({ locale, homePath, headingLevel = 1 }: { locale: Loca
   return <section className="status-page visit-page page-width">
     <p className="eyebrow eyebrow--dark">{text.visitKicker}</p>
     <Heading>{text.visitPage}</Heading>
-    {(!settings || settings.synthetic) && <p className="status-page__lead">{text.visitBody}</p>}
+    {!curated && (!settings || settings.synthetic) && <p className="status-page__lead">{text.visitBody}</p>}
     {!loaded && <p role="status">{text.loading}</p>}
+    {curated && <CuratedPreviewDetails details={curated} />}
     {settings && <>
       {settings.synthetic && <p className="feedback-synthetic">{text.settingsSampleNotice}</p>}
       <dl className="visit-settings">
@@ -80,7 +95,7 @@ export function VisitPage({ locale, homePath, headingLevel = 1 }: { locale: Loca
         {settings.payment.promptPayLedgerMethod && <small>{locale === "th" ? "PromptPay ที่เคลียร์แล้วบันทึกในรายงานการเงินเป็นโอนธนาคาร" : "Settled PromptPay transfers are recorded as bank transfers in financial reports."}</small>}
       </section>}
     </>}
-    {loaded && !settings && <p>{text.unavailable}</p>}
+    {loaded && !settings && !curated && <p>{text.unavailable}</p>}
     <Link className="text-link" to={homePath}>{text.backHome}<span aria-hidden="true">↗</span></Link>
   </section>;
 }

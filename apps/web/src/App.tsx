@@ -6,6 +6,9 @@ import { ActionLink, ResponsivePhoto } from "../../../packages/ui/src";
 import { analyticsEnabled } from "../../../src/client/analytics-enabled";
 import { getPublicRestaurantSettings, getPublicWebsiteNavigation } from "../../../src/client/business-settings-api";
 import { publicMediaAssets } from "../../../src/media/publicManifest";
+import { curatedWebsiteDocument, fetchCuratedPage, loadPreviewRestaurantDetails } from "../../../src/client/staging-curated-content";
+import { CuratedPageSlugSchema, type CuratedDetails, type CuratedPage } from "../../../src/shared/staging-curated-content";
+import { CuratedPreviewPage, CuratedPreviewDetails } from "./CuratedPreviewContent";
 
 export type Page =
   | "home"
@@ -187,13 +190,17 @@ function SiteExperience() {
               </Suspense>)}
           {page === "story" && import.meta.env.DEV && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
-          {websitePreview && ["reservations", "feedback", "promotions", "contact"].includes(page) && <PreviewUnavailable locale={locale} />}
+          {websitePreview && ["reservations", "feedback", "promotions"].includes(page) && <PreviewUnavailable locale={locale} />}
           {!websitePreview && page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
           {!websitePreview && page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
           {!websitePreview && page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
           {page === "gallery" && import.meta.env.DEV && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
           {cmsSlug && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
             {(!import.meta.env.DEV || !["story", "gallery"].includes(page)) && <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />}
+          </Suspense>}
+          {websitePreview && page === "contact" && <Suspense fallback={<p role="status">{text.loading}</p>}>
+            <PublishedVisitPage locale={locale} homePath={localizedPath(locale, "/")} headingLevel={2} />
+            <p className="page-width" role="note">{locale === "th" ? "ไม่เปิดรับการส่งข้อความในตัวอย่างนี้" : "Message submission is disabled in this Preview."}</p>
           </Suspense>}
           {!websitePreview && page === "contact" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ContactPageView locale={locale} /></Suspense>}
           {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && !cmsSlug && (
@@ -417,6 +424,7 @@ function PublishedPageRoute({ locale, slug, unpublishedPage, homePath, onPhotoOp
   locale: Locale; slug: string; unpublishedPage?: Exclude<Page, "not-found">; homePath: string; onPhotoOpen: (id: string) => void;
 }) {
   const [page, setPage] = useState<PublicPage | null>(null);
+  const [curated, setCurated] = useState<CuratedPage | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -424,20 +432,33 @@ function PublishedPageRoute({ locale, slug, unpublishedPage, homePath, onPhotoOp
     const controller = new AbortController();
     void import("../../../src/client/public-api").then(({ fetchPublicPage, PublicApiError }) =>
       fetchPublicPage(slug, locale === "th" ? "th-TH" : "en", controller.signal).then((result) => {
+        if (controller.signal.aborted) return;
         setPage(result);
         document.title = `${result.title} · NONNA`;
         if (result.description) setMeta("description", result.description);
-      }).catch((reason: unknown) => {
+      }).catch(async (reason: unknown) => {
         if (controller.signal.aborted) return;
-        if (reason instanceof PublicApiError && reason.status === 404) setNotFound(true);
-        else setError(true);
+        if (reason instanceof PublicApiError && reason.status === 404) {
+          const candidate = CuratedPageSlugSchema.safeParse(slug);
+          if (candidate.success && curatedWebsiteDocument() && reason.code === "NOT_FOUND"
+            && reason.message === "The published page was not found.") {
+            try {
+              const fallback = await fetchCuratedPage(candidate.data, locale, controller.signal);
+              if (controller.signal.aborted) return;
+              if (fallback) { setCurated(fallback); document.title = `${fallback.title} · NONNA`; return; }
+            } catch { if (!controller.signal.aborted) setError(true); return; }
+          }
+          setNotFound(true);
+        } else setError(true);
       }),
     ).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [attempt, locale, slug]);
   const eyebrow = unpublishedPage ? copy[locale][cmsRouteLabels[unpublishedPage] ?? "journalPage"] : copy[locale].journalPage;
+  if (curated) return <><CuratedPreviewPage page={curated} />{slug === "visit" &&
+    <Suspense fallback={<p role="status">{copy[locale].loading}</p>}><PublishedVisitPage locale={locale} homePath={homePath} headingLevel={2} /></Suspense>}</>;
   if (notFound) return <StatusPage locale={locale} page={unpublishedPage ?? "not-found"} homePath={homePath} />;
-  if (error) return <section className="status-page page-width"><p role="alert">{locale === "th" ? "โหลดเนื้อหาไม่ได้" : "This page could not be loaded."}</p><button type="button" onClick={() => { setPage(null); setNotFound(false); setError(false); setAttempt((value) => value + 1); }}>{locale === "th" ? "ลองอีกครั้ง" : "Try again"}</button></section>;
+  if (error) return <section className="status-page page-width"><p role="alert">{locale === "th" ? "โหลดเนื้อหาไม่ได้" : "This page could not be loaded."}</p><button type="button" onClick={() => { setPage(null); setCurated(null); setNotFound(false); setError(false); setAttempt((value) => value + 1); }}>{locale === "th" ? "ลองอีกครั้ง" : "Try again"}</button></section>;
   if (!page) return <section className="status-page page-width"><p role="status">{copy[locale].loading}</p></section>;
   return <article className="editorial-page cms-public-page"><div className="page-width">
     {page.synthetic && <p className="content-development-note" role="note">{copy[locale].menuSampleNotice}</p>}
@@ -541,15 +562,24 @@ function SiteFooter({ locale, navigation }: { locale: Locale; navigation: Public
     { path: pagePaths.terms, label: text.termsPage },
   ];
   const settingsLocale: PublicRestaurantSettings["locale"] = locale === "th" ? "th" : "en";
-  const [settingsState, setSettingsState] = useState<{ locale: PublicRestaurantSettings["locale"]; value: PublicRestaurantSettings | null } | null>(null);
+  const [settingsState, setSettingsState] = useState<{ locale: PublicRestaurantSettings["locale"]; value: PublicRestaurantSettings | null; curated?: CuratedDetails } | null>(null);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    if (curatedWebsiteDocument()) {
+      void loadPreviewRestaurantDetails(settingsLocale, controller.signal).then((result) => {
+        if (active) setSettingsState({ locale: settingsLocale, value: result?.kind === "published" ? result.value : null,
+          ...(result?.kind === "curated" ? { curated: result.value } : {}) });
+      }).catch(() => { if (active) setSettingsState({ locale: settingsLocale, value: null }); });
+      return () => { active = false; controller.abort(); };
+    }
     void getPublicRestaurantSettings(settingsLocale)
       .then((result) => { if (active) setSettingsState({ locale: settingsLocale, value: result }); })
       .catch(() => { if (active) setSettingsState({ locale: settingsLocale, value: null }); });
     return () => { active = false; };
   }, [settingsLocale]);
   const settings = settingsState?.locale === settingsLocale ? settingsState.value : null;
+  const curatedDetails = settingsState?.locale === settingsLocale ? settingsState.curated : undefined;
   const socials = settings ? Object.entries(settings.socialLinks).filter((entry): entry is [string, string] => Boolean(entry[1])) : [];
   const hasDetails = Boolean(settings && (settings.displayName || settings.phone || settings.email || settings.address || socials.length));
   return (
@@ -559,6 +589,7 @@ function SiteFooter({ locale, navigation }: { locale: Locale; navigation: Public
           <span className="wordmark__thai">นอนนา</span><span className="wordmark__latin">{import.meta.env.DEV ? "NONNA · ISAN COUNTRYSIDE" : "NONNA"}</span>
         </Link>
         <div className="site-footer__contact">
+          {curatedDetails ? <CuratedPreviewDetails details={curatedDetails} compact /> : <>
           {settings?.displayName && <p>{settings.displayName}</p>}
           {settings?.address ? <address>{settings.address}</address> : <p>{text.locationPending}</p>}
           {(settings?.phone || settings?.email) && <p>
@@ -570,6 +601,7 @@ function SiteFooter({ locale, navigation }: { locale: Locale; navigation: Public
             {socials.map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer">{name === "line" ? "LINE" : name[0]!.toUpperCase() + name.slice(1)}</a>)}
           </nav>}
           {settings?.synthetic && hasDetails && <small role="note">{copy[locale].settingsSampleNotice}</small>}
+          </>}
         </div>
         <a className="back-to-top" href="#main-content">{locale === "th" ? "กลับขึ้นด้านบน" : "Back to top"}<span aria-hidden="true">↑</span></a>
       </div>
