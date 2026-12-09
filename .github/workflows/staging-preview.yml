@@ -156,7 +156,52 @@ jobs:
       - run: npm ci
       - name: Validate staging bindings
         run: node scripts/staging-preview-config.mjs ".nonna-staging-d1.generated.json"
+      - id: preview-mode
+        name: Select explicitly authorized staging Preview mode
+        env:
+          PRIVATE_PREVIEW_ENABLED: ${{ vars.NONNA_STAGING_PRIVATE_PREVIEW_ENABLED }}
+          OWNER_WORKSPACE_ENABLED: ${{ vars.NONNA_STAGING_PRIVATE_PREVIEW_OWNER_WORKSPACE_ENABLED }}
+        run: |
+          set -euo pipefail
+          case "$PRIVATE_PREVIEW_ENABLED" in
+            ""|false) echo "mode=smoke" >> "$GITHUB_OUTPUT" ;;
+            true)
+              echo "mode=private" >> "$GITHUB_OUTPUT"
+              case "$OWNER_WORKSPACE_ENABLED" in
+                ""|false) echo "profile=gate-only" >> "$GITHUB_OUTPUT" ;;
+                true) echo "profile=owner-workspace" >> "$GITHUB_OUTPUT" ;;
+                *) echo "Invalid staging owner-workspace opt-in." >&2; exit 1 ;;
+              esac ;;
+            *) echo "Invalid private Preview opt-in." >&2; exit 1 ;;
+          esac
+      - name: Build and validate isolated private Preview package
+        if: steps.preview-mode.outputs.mode == 'private'
+        env:
+          PREVIEW_PROFILE: ${{ steps.preview-mode.outputs.profile }}
+          NONNA_E2E: "false"
+          NONNA_E2E_OWNER_SETUP: "false"
+        run: |
+          set -euo pipefail
+          unset CLOUDFLARE_ENV
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm run build
+          # Do not let Vite's generated deployment redirect select the base app.
+          rm -f .wrangler/deploy/config.json
+          args=()
+          if [[ "$PREVIEW_PROFILE" == owner-workspace ]]; then args+=(--owner-workspace); fi
+          node scripts/staging-preview-app-config.mjs "${args[@]}"
+          node scripts/staging-preview-app-config.mjs "${args[@]}" --check
+      - name: Deploy and verify private staging Preview
+        if: steps.preview-mode.outputs.mode == 'private'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_PREVIEW_ACCESS_SECRET: ${{ secrets.STAGING_PREVIEW_ACCESS_SECRET }}
+          PRIVATE_PREVIEW_ENABLED: ${{ vars.NONNA_STAGING_PRIVATE_PREVIEW_ENABLED }}
+          PREVIEW_PROFILE: ${{ steps.preview-mode.outputs.profile }}
+        run: node scripts/staging-preview-private-rollout.mjs
       - name: Apply staging migrations and deploy the smoke Preview
+        if: steps.preview-mode.outputs.mode == 'smoke'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -184,6 +229,7 @@ jobs:
             --ignore-base-config --config wrangler.staging-preview.json --json \
             > "${RUNNER_TEMP}/nonna-staging-preview.json"
       - name: Smoke-test the immutable deployment URL and record evidence
+        if: steps.preview-mode.outputs.mode == 'smoke'
         run: |
           result="${RUNNER_TEMP}/nonna-staging-preview.json"
           url="$(jq -er '.deployment.urls[0] | select(type == "string" and test("^https://[a-z0-9.-]+[.]workers[.]dev/?$"))' "$result")"

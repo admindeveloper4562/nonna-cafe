@@ -1,0 +1,111 @@
+import app from "./worker";
+import smokeWorker from "./staging-smoke-worker";
+import { evaluateRuntimePolicy, type RuntimeEnvironment } from "./runtime/environment-policy";
+
+// This entry point is selected only by the standalone named Preview config.
+// Never export the application's scheduled handler from this wrapper.
+type PreviewBindings = Env & { BACKUPS: R2Bucket; STAGING_PREVIEW_ACCESS_SECRET?: string };
+type Dispatch = (request: Request, env: Env, context?: ExecutionContext) => Response | Promise<Response>;
+
+const forbiddenFlags = [
+  "AUTH_EMAIL_LIVE_ENABLED", "RESEND_DELIVERY_ENABLED", "RESEND_LIVE_DELIVERY_APPROVED",
+  "LINE_DELIVERY_ENABLED", "LINE_LIVE_DELIVERY_APPROVED", "RESERVATION_EMAIL_DELIVERY_ENABLED",
+  "SYSTEM_NOTIFICATION_DELIVERY_ENABLED", "PROTECTED_SYSTEM_NOTIFICATIONS_ENABLED",
+  "PUBLIC_CONTENT_ENABLED", "MEDIA_PUBLISHING_ENABLED", "RESERVATIONS_ENABLED",
+  "PUBLIC_FEEDBACK_ENABLED", "FEEDBACK_SURVEY_APPROVED", "PROTECTED_ACTUAL_FEEDBACK_ENABLED",
+] as const satisfies readonly (keyof RuntimeEnvironment)[];
+
+function configured(env: PreviewBindings): env is PreviewBindings & Parameters<typeof smokeWorker.fetch>[1] {
+  const runtime: RuntimeEnvironment = env;
+  return runtime.APP_ENV === "staging" && runtime.APP_LIFECYCLE === "maintenance"
+    && runtime.DATA_PROVENANCE === "isolated" && runtime.RESOURCE_SCOPE === "staging"
+    && runtime.DEV_AUTH_ENABLED === "false"
+    && Boolean(env.DB && env.MEDIA && env.PRIVATE_MEDIA && env.BACKUPS && env.ASSETS?.fetch)
+    && evaluateRuntimePolicy(runtime).issues.length === 0
+    && forbiddenFlags.every((flag) => runtime[flag] === undefined || runtime[flag] === "false")
+    && !runtime.RESEND_API_KEY && !runtime.LINE_CHANNEL_ACCESS_TOKEN
+    && !("AUTH_EMAIL_SINK" in env) && !("AUTH_EMAIL_FETCHER" in env);
+}
+
+async function authorized(request: Request, secret: string): Promise<boolean> {
+  // A fixed username and an out-of-band uniformly random 256-bit hex password.
+  // Compare equal-size digests rather than short-circuiting on password bytes.
+  const expected = btoa(`preview:${secret}`);
+  const match = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(request.headers.get("Authorization") ?? "");
+  if (!match || match[1].length !== expected.length) return false;
+  const encoder = new TextEncoder();
+  const [suppliedHash, expectedHash] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(match[1])),
+    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
+  ]);
+  const supplied = new Uint8Array(suppliedHash);
+  const wanted = new Uint8Array(expectedHash);
+  let difference = 0;
+  for (let i = 0; i < wanted.length; i++) difference |= supplied[i] ^ wanted[i];
+  return difference === 0;
+}
+
+function privateResponse(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "private, no-store, max-age=0");
+  headers.set("CDN-Cache-Control", "no-store");
+  headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+  headers.set("Pragma", "no-cache");
+  headers.set("Expires", "0");
+  headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  headers.set("Referrer-Policy", "no-referrer");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Strict-Transport-Security", "max-age=31536000");
+  const vary = headers.get("Vary");
+  if (vary !== "*" && !vary?.split(",").some((value) => value.trim().toLowerCase() === "authorization")) {
+    headers.set("Vary", vary ? `${vary}, Authorization` : "Authorization");
+  }
+  headers.delete("ETag");
+  headers.delete("Last-Modified");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+function unavailable(): Response {
+  return privateResponse(Response.json({ status: "unavailable" }, { status: 503 }));
+}
+
+export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, context) => app.fetch(request, env, context)) {
+  return {
+    async fetch(request: Request, env: PreviewBindings, context?: ExecutionContext): Promise<Response> {
+      try {
+        const url = new URL(request.url);
+        const secret = env.STAGING_PREVIEW_ACCESS_SECRET;
+        if (url.protocol !== "https:" || typeof secret !== "string" || !/^[a-f0-9]{64}$/.test(secret) || !configured(env)) return unavailable();
+        const applicationEnv = { ...env };
+        delete applicationEnv.STAGING_PREVIEW_ACCESS_SECRET;
+        const headers = new Headers(request.headers);
+        headers.delete("Authorization");
+        headers.delete("Proxy-Authorization");
+        if (request.method === "GET" || request.method === "HEAD") {
+          headers.delete("If-None-Match");
+          headers.delete("If-Modified-Since");
+        }
+        // The only anonymous response is the existing reserved, non-sensitive health probe.
+        // No application route, even /api/health or a static file, is exempted.
+        if (request.method === "GET" && url.pathname === "/healthz") {
+          return privateResponse(await smokeWorker.fetch(new Request(request, { headers }), applicationEnv));
+        }
+        if (!await authorized(request, secret)) {
+          return privateResponse(new Response(null, {
+            status: 401,
+            headers: { "WWW-Authenticate": 'Basic realm="NONNA staging Preview", charset="UTF-8"' },
+          }));
+        }
+        // Keep ordinary application cookies, Origin, CSRF headers and bodies intact.
+        // Neither the outer credential nor its binding enters the real application.
+        const response = await dispatch(new Request(request, { headers }), applicationEnv, context);
+        return privateResponse(response);
+      } catch {
+        // Never log request headers, credentials, bindings, or exception details.
+        return unavailable();
+      }
+    },
+  };
+}
+
+export default createStagingPreviewWorker();

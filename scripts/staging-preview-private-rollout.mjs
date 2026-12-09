@@ -1,0 +1,210 @@
+// Invoked only after the existing staging merge/provenance qualification.
+// Keep credentials out of subprocess arguments, output, build inputs and summaries.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+
+const secret = process.env.STAGING_PREVIEW_ACCESS_SECRET;
+delete process.env.STAGING_PREVIEW_ACCESS_SECRET;
+const aliasHost = "staging-nonna.admin-developer4562.workers.dev";
+const appConfig = ".local/staging-preview-app.generated.json";
+const smokeConfig = "wrangler.staging-preview.json";
+const migrationConfig = ".nonna-staging-d1.generated.json";
+const wrangler = "./node_modules/.bin/wrangler";
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const gitSha = /^[a-f0-9]{40}$/;
+let temporary;
+let phase = "local preflight";
+let previewAttempted = false;
+let childEnv;
+
+function requireCondition(condition) {
+  // Do not include potentially secret-bearing configuration or response values.
+  if (!condition) throw new Error("Preview verification failed");
+}
+
+function command(executable, args, env = childEnv) {
+  const result = spawnSync(executable, args, {
+    env, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8",
+    timeout: 600_000, maxBuffer: 8 * 1024 * 1024,
+  });
+  requireCondition(result.status === 0 && !result.error);
+  return result.stdout;
+}
+
+const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
+
+function previewUrls(result) {
+  const id = result?.deployment?.id;
+  requireCondition(typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(id) && id !== "staging");
+  const alias = new URL(result.preview.urls[0]);
+  const immutable = new URL(result.deployment.urls[0]);
+  for (const url of [alias, immutable]) {
+    requireCondition(url.protocol === "https:" && !url.username && !url.password && !url.port
+      && url.pathname === "/" && !url.search && !url.hash);
+  }
+  requireCondition(alias.hostname === aliasHost);
+  // The immutable host must identify this exact deployment of the same Worker.
+  requireCondition(immutable.hostname === `${id}-nonna.admin-developer4562.workers.dev`);
+  return { id, alias: alias.origin, immutable: immutable.origin };
+}
+
+function checkPrivate(response) {
+  const cache = (response.headers.get("cache-control") ?? "").toLowerCase().split(",").map((value) => value.trim());
+  requireCondition(cache.includes("private") && cache.includes("no-store"));
+  requireCondition(!["HIT", "STALE", "UPDATING", "REVALIDATED"].includes((response.headers.get("cf-cache-status") ?? "").toUpperCase()));
+}
+
+async function request(origin, path, authorization) {
+  // Never follow a redirect with credentials, never print responses or headers.
+  return fetch(`${origin}${path}`, {
+    method: "GET", redirect: "error", signal: AbortSignal.timeout(20_000),
+    headers: authorization ? { Authorization: authorization } : {},
+  });
+}
+
+async function checkHealth(origin, privateMode) {
+  const response = await request(origin, "/healthz");
+  requireCondition(response.status === 200 && isDeepStrictEqual(await response.json(), { status: "ok" }));
+  if (privateMode) checkPrivate(response);
+}
+
+async function checkAnonymous(origin, paths) {
+  for (const path of paths) {
+    const response = await request(origin, path);
+    requireCondition(response.status === 401 && /^Basic\s+realm="NONNA staging Preview"/i.test(response.headers.get("www-authenticate") ?? ""));
+    checkPrivate(response);
+    await response.body?.cancel();
+  }
+}
+
+async function checkPrivatePreview(urls, indexHash, assetPath, assetHash, markerPath, markerHash) {
+  const authorization = `Basic ${Buffer.from(`preview:${secret}`, "utf8").toString("base64")}`;
+  const paths = ["/", "/admin/", "/staff/", assetPath, markerPath, "/api/v1/auth/session"];
+  for (const origin of [urls.immutable, urls.alias]) {
+    await checkHealth(origin, true);
+    await checkAnonymous(origin, paths);
+    const root = await request(origin, "/", authorization);
+    requireCondition(root.status === 200 && (await root.text()).includes("The website is being prepared."));
+    checkPrivate(root);
+    for (const [path, expected] of [["/admin/", indexHash], [assetPath, assetHash], [markerPath, markerHash]]) {
+      const response = await request(origin, path, authorization);
+      requireCondition(response.status === 200);
+      checkPrivate(response);
+      requireCondition(sha256(Buffer.from(await response.arrayBuffer())) === expected);
+    }
+    // Passing the outer wall does not sign the visitor into the application.
+    const session = await request(origin, "/api/v1/auth/session", authorization);
+    requireCondition(session.status === 401 && !session.headers.has("www-authenticate"));
+    checkPrivate(session);
+    await session.body?.cancel();
+    // Repeat ordinary anonymous requests after authenticated responses to detect
+    // accidental caching of a protected document, asset or API response.
+    await checkAnonymous(origin, paths);
+  }
+}
+
+async function retryVerification(operation) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { await operation(); return; }
+    catch {
+      if (attempt === 2) throw new Error("Preview verification failed");
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+  }
+}
+
+async function restoreSmoke() {
+  const result = JSON.parse(command(wrangler, ["preview", "--name", "staging", "--worker-name", "nonna",
+    "--ignore-base-config", "--config", smokeConfig, "--json"]));
+  const urls = previewUrls(result);
+  await retryVerification(async () => {
+    for (const origin of [urls.immutable, urls.alias]) {
+      await checkHealth(origin, false);
+      for (const path of ["/", "/admin/", "/staff/", "/api/v1/auth", "/api/v1/admin"]) {
+        const response = await request(origin, path);
+        requireCondition(response.status === 404);
+        await response.body?.cancel();
+      }
+    }
+  });
+  console.log("Health-only staging alias restored and verified; prior immutable deployments require separate review.");
+}
+
+try {
+  requireCondition(process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_REF === "refs/heads/develop"
+    && process.env.PRIVATE_PREVIEW_ENABLED === "true"
+    && typeof secret === "string" && secret.length === 64 && /^[a-f0-9]{64}$/.test(secret)
+    && Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim()) && Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim())
+    && Boolean(process.env.RUNNER_TEMP) && Boolean(process.env.GITHUB_STEP_SUMMARY));
+  const profile = process.env.PREVIEW_PROFILE;
+  requireCondition(profile === "gate-only" || profile === "owner-workspace");
+  temporary = await mkdtemp(join(process.env.RUNNER_TEMP, "nonna-private-preview-"));
+  // Wrangler diagnostics are private scratch data, never copied to Actions logs.
+  childEnv = { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false",
+    XDG_CONFIG_HOME: temporary, WRANGLER_LOG_PATH: join(temporary, "wrangler.log") };
+  for (const key of ["NODE_DEBUG", "DEBUG", "WRANGLER_LOG", "WRANGLER_OUTPUT_FILE_PATH", "WRANGLER_OUTPUT_FILE_DIRECTORY", "CLOUDFLARE_ENV"]) delete childEnv[key];
+  const localEnv = { ...childEnv };
+  delete localEnv.CLOUDFLARE_API_TOKEN;
+  delete localEnv.CLOUDFLARE_ACCOUNT_ID;
+  const commit = command("git", ["rev-parse", "HEAD"], localEnv).trim();
+  const tree = command("git", ["rev-parse", "HEAD^{tree}"], localEnv).trim();
+  requireCondition(gitSha.test(commit) && gitSha.test(tree) && commit === process.env.GITHUB_SHA);
+  command("git", ["diff", "--quiet", "HEAD", "--"], localEnv);
+  requireCondition((await readJson("node_modules/wrangler/package.json")).version === "4.168.0");
+  const help = command(wrangler, ["preview", "--help"], localEnv);
+  for (const flag of ["--secrets-file", "--ignore-base-config", "--name", "--worker-name", "--message", "--json"]) requireCondition(help.includes(flag));
+  command(process.execPath, ["scripts/staging-preview-config.mjs"], localEnv);
+  command(process.execPath, ["scripts/staging-preview-app-config.mjs", "--check",
+    ...(profile === "owner-workspace" ? ["--owner-workspace"] : [])], localEnv);
+  const smoke = await readJson(smokeConfig);
+  requireCondition(isDeepStrictEqual(await readJson(migrationConfig), {
+    compatibility_date: smoke.compatibility_date, d1_databases: smoke.previews.d1_databases,
+  }));
+  const index = await readFile("dist/client/index.html");
+  const assetPath = index.toString("utf8").match(/<script\b[^>]*\bsrc="(\/assets\/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8,}\.js)"/i)?.[1];
+  requireCondition(Boolean(assetPath));
+  const indexHash = sha256(index);
+  const assetHash = sha256(await readFile(`dist/client${assetPath}`));
+  // Candidate-specific evidence is a gated static artifact, not application data.
+  const markerPath = `/assets/nonna-preview-candidate-${commit}.json`;
+  const marker = JSON.stringify({ commit, tree, indexHash, assetPath, assetHash });
+  await writeFile(`dist/client${markerPath}`, marker, { flag: "wx", mode: 0o644 });
+  const secretsPath = join(temporary, "secrets.json");
+  await writeFile(secretsPath, JSON.stringify({ STAGING_PREVIEW_ACCESS_SECRET: secret }), { flag: "wx", mode: 0o600 });
+  console.log("Private staging preflight passed; exact source and isolated configuration verified.");
+
+  phase = "staging migrations";
+  command(wrangler, ["d1", "migrations", "apply", "nonna-db-staging", "--remote", "--force", "--config", migrationConfig]);
+  phase = "private Preview deployment";
+  previewAttempted = true;
+  const result = JSON.parse(command(wrangler, ["preview", "--name", "staging", "--worker-name", "nonna",
+    "--ignore-base-config", "--config", appConfig, "--secrets-file", secretsPath,
+    "--message", `NONNA private staging ${commit} tree ${tree}`, "--json"]));
+  await rm(secretsPath, { force: true });
+  const urls = previewUrls(result);
+  phase = "private Preview verification";
+  await retryVerification(() => checkPrivatePreview(urls, indexHash, assetPath, assetHash, markerPath, sha256(marker)));
+  phase = "private Preview evidence";
+  await appendFile(process.env.GITHUB_STEP_SUMMARY, [
+    "### NONNA private staging Preview verified", `Commit: \`${commit}\``, `Tree: \`${tree}\``,
+    `Profile: ${profile}`, `Preview: ${urls.alias}`, `Immutable: ${urls.immutable}`, `Deployment: \`${urls.id}\``,
+    `Client index SHA-256: \`${indexHash}\``, `Built asset: \`${assetPath}\` (SHA-256 \`${assetHash}\`)`,
+    "Both hosts passed anonymous and authorized read-only probes. Owner identity and business activation are not established by this check.", "",
+  ].join("\n\n"));
+  console.log("Private staging Preview verified on immutable and named hosts.");
+} catch {
+  console.error(`Private staging failed during ${phase}; no private rollout success is asserted.`);
+  if (previewAttempted) {
+    try { await restoreSmoke(); }
+    catch { console.error("Smoke restoration could not be verified. Operator containment is required."); }
+  }
+  process.exitCode = 1;
+} finally {
+  if (temporary) {
+    try { await rm(temporary, { recursive: true, force: true }); }
+    catch { console.error("Private runner scratch cleanup failed."); process.exitCode = 1; }
+  }
+}
