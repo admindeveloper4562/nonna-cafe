@@ -31,7 +31,17 @@
 .menu-card__name { font-family: "Noto Serif Thai", Georgia, serif; font-size: 1.2rem; font-weight: 600; line-height: 1.35; }
 .menu-card__description { min-height: 3.2em; color: var(--text-dim); font-size: .85rem; line-height: 1.6; }
 .menu-card__bottom { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding-top: .55rem; }
-.menu-card__price, .menu-detail__price { color: var(--color-timber); font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.menu-card__price, .menu-detail__price, .menu-variant__price {
+  color: var(--color-forest);
+  font-family: system-ui, -apple-system, "Noto Sans Thai", sans-serif;
+  font-weight: 650;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+.menu-card__price, .menu-detail__price { font-size: clamp(1.04rem, 1.8vw, 1.26rem); }
+.menu-variant__price { font-size: .95em; white-space: nowrap; }
+.menu-card__price--pending { color: var(--text-dim); font-size: .86rem; font-weight: 500; line-height: 1.55; }
 .menu-status { display: inline-flex; width: fit-content; align-items: center; padding: .18rem .6rem; border-radius: 99px; color: #603323; background: rgb(155 91 56 / 13%); font-size: .72rem; }
 .menu-card--unavailable .menu-card__open { opacity: .75; }
 .menu-state { display: grid; min-height: 12rem; place-content: center; gap: .8rem; color: var(--text-dim); text-align: center; }
