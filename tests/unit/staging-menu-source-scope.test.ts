@@ -19,7 +19,7 @@ it("serves the reconciled catalog only through the opted-in, authenticated stagi
     MEDIA: bucket, PRIVATE_MEDIA: bucket, BACKUPS: bucket,
   } as unknown as Parameters<ReturnType<typeof createStagingPreviewWorker>["fetch"]>[1];
   const dispatch = vi.fn(async () => new Response(null, { status: 404 }));
-  const menuReader = vi.fn(async (_bucket: Pick<R2Bucket, "get">) => Response.json({ resolved: true }));
+  const menuReader = vi.fn<(_: Pick<R2Bucket, "get">) => Promise<Response>>(async () => Response.json({ resolved: true }));
   const wrapper = createStagingPreviewWorker(dispatch, menuReader);
   const authenticated = (url = origin + path, method = "GET") => new Request(url, { method, headers: { Authorization: authorization } });
   expect((await wrapper.fetch(new Request(origin + path), env)).status).toBe(401);
