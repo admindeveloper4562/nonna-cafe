@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { stagingWebsiteReadAuthorized, stagingWebsiteProjection, stagingWebsiteMediaScope } from "./runtime/staging-website-preview";
 import { ApiErrorSchema, HealthResponseSchema, PublicReadinessSchema } from "../packages/contracts/src";
 import { mediaKeys } from "./media/manifest";
 import { R2MediaProvider } from "./media/provider";
@@ -81,14 +82,16 @@ app.get("/readyz", async (context) => {
 });
 
 app.use("/api/v1/public", async (context, next) => {
-  if (!publicContentAvailable(context.env)) {
+  if (!publicContentAvailable(context.env) && !(stagingWebsiteReadAuthorized(context.env)
+    && stagingWebsiteProjection(context.req.path, context.req.method))) {
     return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   await next();
 });
 
 app.use("/api/v1/public/*", async (context, next) => {
-  if (!publicContentAvailable(context.env)) {
+  if (!publicContentAvailable(context.env) && !(stagingWebsiteReadAuthorized(context.env)
+    && stagingWebsiteProjection(context.req.path, context.req.method))) {
     return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   await next();
@@ -109,7 +112,8 @@ app.use("/r/*", async (context, next) => {
 });
 
 app.get("/media/assets/:id", async (context) => {
-  if (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+  const preview = stagingWebsiteReadAuthorized(context.env);
+  if ((!preview && (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true")) || !context.env.MEDIA || !context.env.DB) {
     return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   }
   const approved = await context.env.DB.prepare(`SELECT derivative.object_key AS objectKey FROM media_derivatives derivative
@@ -117,6 +121,7 @@ app.get("/media/assets/:id", async (context) => {
     WHERE asset.asset_id = COALESCE((SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = ?), ?)
       AND asset.archived_at IS NULL AND asset.rights_state = 'approved'
       AND ((? = 1 AND asset.local_development_approved = 1) OR asset.owner_publication_status = 'approved')
+    ${preview ? stagingWebsiteMediaScope() : ''}
     ORDER BY CASE derivative.variant WHEN 'desktop' THEN 0 WHEN 'thumbnail' THEN 1 ELSE 2 END, derivative.width DESC LIMIT 1`)
     .bind(context.req.param("id"), context.req.param("id"), Number(context.env.APP_ENV === "development")).first<{ objectKey: string }>();
   if (!approved) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
@@ -185,7 +190,8 @@ app.route("/api/v1", systemNotificationApi);
 app.route("/api/v1", contactApi);
 
 app.get("/media/*", async (context) => {
-  if (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+  const preview = stagingWebsiteReadAuthorized(context.env);
+  if ((!preview && (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true")) || !context.env.MEDIA || !context.env.DB) {
     return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   }
 
@@ -197,6 +203,7 @@ app.get("/media/*", async (context) => {
     JOIN media_asset_records asset ON asset.asset_id = derivative.media_id
     WHERE derivative.object_key = ? AND asset.archived_at IS NULL AND asset.rights_state = 'approved'
       AND ((? = 1 AND asset.local_development_approved = 1) OR asset.owner_publication_status = 'approved')
+      ${preview ? stagingWebsiteMediaScope() : ''}
     LIMIT 1
   `).bind(key, Number(context.env.APP_ENV === "development")).first<{ objectKey: string }>();
   if (!approved) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
@@ -230,7 +237,8 @@ app.notFound(async (context) => {
     context.header("Cache-Control", "no-store");
     return context.html(maintenancePage, 503);
   }
-  if (!publicContentAvailable(context.env) && !staticAsset) {
+  const websitePreview = stagingWebsiteReadAuthorized(context.env) && context.req.method === "GET";
+  if (!publicContentAvailable(context.env) && !websitePreview && !staticAsset) {
     context.header("Cache-Control", "no-store");
     return context.html(unconfiguredPage, 200);
   }
@@ -241,7 +249,8 @@ app.notFound(async (context) => {
       headers: { Accept: "application/json" },
     }), context.env), {
       synthetic: context.env.APP_ENV === "development",
-      mediaEnabled: context.env.MEDIA_PUBLISHING_ENABLED === "true" && Boolean(context.env.MEDIA),
+      mediaEnabled: (websitePreview || context.env.MEDIA_PUBLISHING_ENABLED === "true") && Boolean(context.env.MEDIA),
+      websitePreview,
     });
   if (fallback?.standalone) {
     context.header("Cache-Control", "no-store");

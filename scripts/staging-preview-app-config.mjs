@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(root, ".local/staging-preview-app.generated.json");
 const args = process.argv.slice(2);
-assert(args.every((arg) => arg === "--check" || arg === "--owner-workspace")
+assert(args.every((arg) => arg === "--check" || arg === "--owner-workspace" || arg === "--website")
   && new Set(args).size === args.length, "Unsupported Preview configuration option");
 
 // Pin the exact existing smoke target and approved resource inventory. Never
@@ -58,6 +58,7 @@ const disabled = Object.fromEntries([
 // The default is the wall alone. An explicitly authorized owner-workspace
 // rollout may enable existing protected sign-in and CMS, not bootstrap delivery.
 const ownerWorkspace = args.includes("--owner-workspace");
+const website = args.includes("--website");
 const config = {
   name: smoke.name,
   main: "../src/staging-preview-worker.ts",
@@ -70,6 +71,7 @@ const config = {
     r2_buckets: smoke.previews.r2_buckets,
     vars: {
       ...disabled,
+      STAGING_PREVIEW_WEBSITE_ENABLED: website ? "true" : "false",
       APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
       ANALYTICS_RATE_LIMIT: "60", ANALYTICS_RETENTION_DAYS: "90", PUBLIC_ORIGIN: "",
       ...(ownerWorkspace ? { PROTECTED_AUTH_ENABLED: "true", PROTECTED_CMS_ENABLED: "true" } : {}),

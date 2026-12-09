@@ -1,10 +1,11 @@
 import app from "./worker";
+import { grantStagingWebsiteRead, namedStagingPreviewUrl } from "./runtime/staging-website-preview";
 import smokeWorker from "./staging-smoke-worker";
 import { evaluateRuntimePolicy, type RuntimeEnvironment } from "./runtime/environment-policy";
 
 // This entry point is selected only by the standalone named Preview config.
 // Never export the application's scheduled handler from this wrapper.
-type PreviewBindings = Env & { BACKUPS: R2Bucket; STAGING_PREVIEW_ACCESS_SECRET?: string };
+type PreviewBindings = Env & { BACKUPS: R2Bucket; STAGING_PREVIEW_ACCESS_SECRET?: string; STAGING_PREVIEW_WEBSITE_ENABLED?: string };
 type Dispatch = (request: Request, env: Env, context?: ExecutionContext) => Response | Promise<Response>;
 
 const forbiddenFlags = [
@@ -69,6 +70,27 @@ function unavailable(): Response {
   return privateResponse(Response.json({ status: "unavailable" }, { status: 503 }));
 }
 
+// Keep the website profile read-only; only the separate existing protected
+// identity/CMS configuration flags can coexist with it.
+function websiteOperationsDisabled(env: RuntimeEnvironment): boolean {
+  const flags = ["ANALYTICS_ENABLED", "PROTECTED_PRIVACY_ENABLED", "PROTECTED_EMPLOYEE_ROSTER_ENABLED",
+    "PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED", "PROTECTED_EMPLOYEE_PHOTO_WRITE_ENABLED", "PROTECTED_STAFF_ORDERING_ENABLED",
+    "PROTECTED_SERVICE_DAYS_ENABLED", "PROTECTED_ACTUAL_RESERVATIONS_ENABLED", "PROTECTED_ACTUAL_ARRIVALS_ENABLED",
+    "PROTECTED_ZONE_LAYOUT_ENABLED", "PROTECTED_ACTUAL_REPORTING_ENABLED", "PROTECTED_ACTUAL_GUEST_ORDERING_ENABLED",
+    "PROTECTED_ACTUAL_KITCHEN_ENABLED", "PROTECTED_ACTUAL_FULFILLMENT_ENABLED", "PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED"] as const;
+  return flags.every((flag) => env[flag] === undefined || env[flag] === "false");
+}
+
+async function markWebsiteDocument(request: Request, response: Response): Promise<Response> {
+  const path = new URL(request.url).pathname;
+  if (request.method !== "GET" || response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html")
+    || /^\/(?:admin|staff|api|media|assets)(?:\/|$)/.test(path)) return response;
+  const original = await response.text();
+  const headers = new Headers(response.headers);
+  for (const name of ["Content-Length", "Content-Encoding", "Content-Range", "Accept-Ranges"]) headers.delete(name);
+  return new Response(original.replace(/<\/head>/i, '<meta name="nonna-staging-website" content="read-only"></head>'), { status: response.status, headers });
+}
+
 export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, context) => app.fetch(request, env, context)) {
   return {
     async fetch(request: Request, env: PreviewBindings, context?: ExecutionContext): Promise<Response> {
@@ -76,8 +98,12 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
         const url = new URL(request.url);
         const secret = env.STAGING_PREVIEW_ACCESS_SECRET;
         if (url.protocol !== "https:" || typeof secret !== "string" || !/^[a-f0-9]{64}$/.test(secret) || !configured(env)) return unavailable();
+        const website = env.STAGING_PREVIEW_WEBSITE_ENABLED;
+        if (website !== undefined && website !== "false" && website !== "true") return unavailable();
+        if (website === "true" && (!namedStagingPreviewUrl(url) || !websiteOperationsDisabled(env))) return unavailable();
         const applicationEnv = { ...env };
         delete applicationEnv.STAGING_PREVIEW_ACCESS_SECRET;
+        delete applicationEnv.STAGING_PREVIEW_WEBSITE_ENABLED;
         const headers = new Headers(request.headers);
         headers.delete("Authorization");
         headers.delete("Proxy-Authorization");
@@ -98,8 +124,9 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
         }
         // Keep ordinary application cookies, Origin, CSRF headers and bodies intact.
         // Neither the outer credential nor its binding enters the real application.
+        if (website === "true") grantStagingWebsiteRead(applicationEnv, url);
         const response = await dispatch(new Request(request, { headers }), applicationEnv, context);
-        return privateResponse(response);
+        return privateResponse(website === "true" ? await markWebsiteDocument(request, response) : response);
       } catch {
         // Never log request headers, credentials, bindings, or exception details.
         return unavailable();

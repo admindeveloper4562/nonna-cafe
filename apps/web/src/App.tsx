@@ -94,6 +94,8 @@ export function App() {
 
 function SiteExperience() {
   const location = useLocation();
+  // Presentation only. The server grants read access independently after the wall.
+  const websitePreview = document.querySelector('meta[name="nonna-staging-website"][content="read-only"]') !== null;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [siteNavigation, setSiteNavigation] = useState<PublicWebsiteNavigation | null>(null);
@@ -161,11 +163,12 @@ function SiteExperience() {
     return <Suspense fallback={<main className="admin-loading" role="status">กำลังเปิดพื้นที่จัดการ…</main>}><AdminApp /></Suspense>;
   }
   if (isStaffRoute) return <Suspense fallback={<main className="staff-loading" role="status">กำลังเปิดพื้นที่ทีมงาน…</main>}><StaffApp /></Suspense>;
+  if (guestOrderLocator && websitePreview) return <PreviewUnavailable locale={locale} />;
   if (guestOrderLocator) return <Suspense fallback={<main className="guest-order" role="status">{locale === "th" ? "กำลังตรวจสอบเซสชันโต๊ะ…" : "Checking this table session…"}<h1>{locale === "th" ? "ยินดีต้อนรับ" : "Welcome"}</h1></main>}><OrderPage locator={guestOrderLocator} locale={locale} /></Suspense>;
 
   return (
     <div className={`site site--${locale}`}>
-      {AnalyticsPageView && page !== "not-found" && <Suspense fallback={null}><AnalyticsPageView
+      {!websitePreview && AnalyticsPageView && page !== "not-found" && <Suspense fallback={null}><AnalyticsPageView
         locale={locale === "th" ? "th-TH" : "en"}
         routeId={pagePaths[page]}
         locationKey={location.key}
@@ -174,7 +177,8 @@ function SiteExperience() {
       /></Suspense>}
       <a className="skip-link" href="#main-content">{locale === "th" ? "ข้ามไปยังเนื้อหาหลัก" : "Skip to content"}</a>
       {import.meta.env.DEV && <p className="prototype-note"><span aria-hidden="true" />{text.concept}</p>}
-      <SiteHeader locale={locale} page={page} path={location.pathname} navigation={siteNavigation} />
+      {websitePreview && <p className="prototype-note" role="note">{locale === "th" ? "ตัวอย่างเว็บไซต์ส่วนตัว · อ่านอย่างเดียว ไม่เปิดให้บริการจริง" : "Private staging website · Read only; not open for business."}</p>}
+      <SiteHeader locale={locale} page={page} path={location.pathname} navigation={siteNavigation} websitePreview={websitePreview} />
       <main id="main-content" className="page-transition" key={`${locale}-${page}-${routePath}`}>
           {page === "home" && (import.meta.env.DEV
             ? <HomePage locale={locale} onPhotoOpen={openPhoto} />
@@ -183,14 +187,15 @@ function SiteExperience() {
               </Suspense>)}
           {page === "story" && import.meta.env.DEV && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
-          {page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
-          {page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
-          {page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
+          {websitePreview && ["reservations", "feedback", "promotions", "contact"].includes(page) && <PreviewUnavailable locale={locale} />}
+          {!websitePreview && page === "reservations" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ReservationPage locale={locale} /></Suspense>}
+          {!websitePreview && page === "feedback" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><FeedbackPage locale={locale} /></Suspense>}
+          {!websitePreview && page === "promotions" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><PromotionsPage locale={locale} /></Suspense>}
           {page === "gallery" && import.meta.env.DEV && <GalleryPage locale={locale} onPhotoOpen={openPhoto} />}
           {cmsSlug && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
             {(!import.meta.env.DEV || !["story", "gallery"].includes(page)) && <PublishedPageRoute key={`${locale}:${cmsSlug}`} locale={locale} slug={cmsSlug} unpublishedPage={page === "not-found" ? undefined : page} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />}
           </Suspense>}
-          {page === "contact" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ContactPageView locale={locale} /></Suspense>}
+          {!websitePreview && page === "contact" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><ContactPageView locale={locale} /></Suspense>}
           {page !== "home" && page !== "story" && page !== "menu" && page !== "reservations" && page !== "feedback" && page !== "promotions" && page !== "experiences" && page !== "gallery" && !cmsSlug && (
             <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
               <StatusPage locale={locale} page={page} homePath={localizedPath(locale, "/")} />
@@ -231,7 +236,11 @@ function SiteExperience() {
   );
 }
 
-function SiteHeader({ locale, page, path, navigation }: { locale: Locale; page: Page; path: string; navigation: PublicWebsiteNavigation | null }) {
+function PreviewUnavailable({ locale }: { locale: Locale }) {
+  return <section className="status-page page-width"><h1>{locale === "th" ? "ยังไม่เปิดให้บริการ" : "Not available in Preview"}</h1><p>{locale === "th" ? "เว็บไซต์นี้สำหรับตรวจสอบเท่านั้น ไม่รับจอง สั่งซื้อ ชำระเงิน ส่งข้อความ หรือความคิดเห็น" : "This website is for private review only. Bookings, ordering, payments, messages and feedback are disabled."}</p><Link to={localizedPath(locale, "/menu")}>{copy[locale].menuPage}</Link></section>;
+}
+
+function SiteHeader({ locale, page, path, navigation, websitePreview = false }: { locale: Locale; page: Page; path: string; navigation: PublicWebsiteNavigation | null; websitePreview?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const text = copy[locale];
   const close = () => dialog.current?.close();
@@ -255,7 +264,7 @@ function SiteHeader({ locale, page, path, navigation }: { locale: Locale; page: 
       </nav>
       <div className="header-actions">
         <LocaleSelector locale={locale} path={path} />
-        <Link className="header-reserve" to={localizedPath(locale, pagePaths.reservations)}>{text.reserve}<span aria-hidden="true">↗</span></Link>
+        {!websitePreview && <Link className="header-reserve" to={localizedPath(locale, pagePaths.reservations)}>{text.reserve}<span aria-hidden="true">↗</span></Link>}
       </div>
       <button className="menu-toggle" type="button" aria-haspopup="dialog" aria-label={text.menuLabel} onClick={() => dialog.current?.showModal()}>
         <span /><span />

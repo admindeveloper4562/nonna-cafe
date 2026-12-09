@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { stagingWebsiteReadAuthorized } from "../runtime/staging-website-preview";
 import {
   AdminConfigurationReadinessSchema,
   AdminPreparationStationsSchema,
@@ -73,8 +74,9 @@ export async function effectiveBillingPaymentMethods(db: D1Database, localDevelo
 }
 
 businessSettingsApi.get("/public/restaurant-settings", async (context) => {
-  const protectedActual = (String(context.env.APP_ENV) === "production" || String(context.env.APP_ENV) === "test")
-    && evaluateRuntimePolicy(context.env).publicContentAuthorized;
+  const preview = stagingWebsiteReadAuthorized(context.env);
+  const protectedActual = preview || ((String(context.env.APP_ENV) === "production" || String(context.env.APP_ENV) === "test")
+    && evaluateRuntimePolicy(context.env).publicContentAuthorized);
   if ((!protectedActual && context.env.APP_ENV !== "development") || !context.env.DB) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
@@ -114,7 +116,7 @@ businessSettingsApi.get("/public/restaurant-settings", async (context) => {
   const configuredTransfers = settings.paymentPolicy.acceptedMethods.filter((method) => method !== "cash");
   const showSharedDestination = !protectedActual || (configuredTransfers.length > 0
     && configuredTransfers.every((method) => publicMethods.includes(method)));
-  const payment = ownerVerified && publicMethods.length > 0
+  const payment = !preview && ownerVerified && publicMethods.length > 0
     ? {
       acceptedMethods: publicMethods,
       bankName: publicMethods.includes("bank_transfer") ? settings.paymentPolicy.destination.bankName : null,
