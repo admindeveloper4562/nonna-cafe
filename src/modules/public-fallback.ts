@@ -84,7 +84,7 @@ function menuContent(menu: PublicMenuResponse, locale: Locale, offset: number) {
     <nav aria-label="${th ? "หน้าเมนู" : "Menu pages"}">${offset > 0 ? link(`${menuUrl}?offset=${Math.max(0, offset - 50)}`, th ? "หน้าก่อน" : "Previous") : ""}${menu.pagination.hasMore && next > offset && next <= 1000 ? link(`${menuUrl}?offset=${next}`, th ? "หน้าถัดไป" : "Next") : ""}</nav></section>`;
 }
 
-export async function renderPublicFallback(route: BrowseRoute, url: URL, read: ReadPublic, options: { synthetic: boolean; mediaEnabled: boolean }) {
+export async function renderPublicFallback(route: BrowseRoute, url: URL, read: ReadPublic, options: { synthetic: boolean; mediaEnabled: boolean; websitePreview?: boolean }) {
   const { locale, path } = route;
   const th = locale === "th";
   const apiLocale = th ? "th-TH" : "en";
@@ -113,7 +113,7 @@ export async function renderPublicFallback(route: BrowseRoute, url: URL, read: R
   const pending = th ? "ยังไม่มีข้อมูลที่พร้อมเผยแพร่ หรือไม่สามารถโหลดข้อมูลได้ในขณะนี้" : "Published information is not available or could not be loaded.";
   const details = profile && (path === "/" || path === "/visit" || path === "/contact") ? restaurantContent(profile, locale) : "";
   const content = page ? pageContent(page, options.mediaEnabled) : menu ? menuContent(menu, locale, offset) : `<h1>NONNA</h1>${details ? "" : `<p>${pending}</p>`}`;
-  const main = `<main class="public-no-js" id="nonna-public-content" lang="${apiLocale}"><header><p class="public-no-js-brand">NONNA</p><nav aria-label="${th ? "เมนูหลัก" : "Main navigation"}"><ul>${nav}</ul></nav><p>${link(href(th ? "en" : "th", path), th ? "English" : "ภาษาไทย")}</p></header>${options.synthetic ? `<p role="note">${th ? "ข้อมูลตัวอย่างสำหรับการพัฒนา ไม่ใช่ข้อมูลจริงของร้าน" : "Synthetic development information, not actual restaurant details."}</p>` : ""}${content}${details}<p>${th ? "หน้านี้แสดงข้อมูลแบบอ่านอย่างเดียว ไม่รองรับการส่งคำขอหรือการจอง" : "This read-only view does not submit requests or bookings."}</p></main>`;
+  const main = `<main class="public-no-js" id="nonna-public-content" lang="${apiLocale}"><header><p class="public-no-js-brand">NONNA</p><nav aria-label="${th ? "เมนูหลัก" : "Main navigation"}"><ul>${nav}</ul></nav><p>${link(href(th ? "en" : "th", path), th ? "English" : "ภาษาไทย")}</p></header>${options.websitePreview ? `<p role="note">${th ? "ตัวอย่างเว็บไซต์ส่วนตัว · อ่านอย่างเดียว ไม่เปิดให้บริการจริง" : "Private staging website · Read only; not open for business."}</p>` : ""}${options.synthetic ? `<p role="note">${th ? "ข้อมูลตัวอย่างสำหรับการพัฒนา ไม่ใช่ข้อมูลจริงของร้าน" : "Synthetic development information, not actual restaurant details."}</p>` : ""}${content}${details}<p>${th ? "หน้านี้แสดงข้อมูลแบบอ่านอย่างเดียว ไม่รองรับการส่งคำขอหรือการจอง" : "This read-only view does not submit requests or bookings."}</p></main>`;
   const title = page?.title ?? (path === "/menu" ? (th ? "เมนู" : "Menu") : "NONNA");
   return { main, document: `<!doctype html><html lang="${apiLocale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escapeHtml(title)} · NONNA</title><link rel="stylesheet" href="/nonna-no-js.css"></head><body>${main}</body></html>` };
 }

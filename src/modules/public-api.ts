@@ -13,6 +13,7 @@ import {
 } from "../../packages/contracts/src";
 import { resolveGuestTable } from "./guest-ordering";
 import { publicContentServingAuthorized } from "../runtime/environment-policy";
+import { stagingWebsiteReadAuthorized, stagingWebsiteMediaScope } from "../runtime/staging-website-preview";
 
 type PublicApiEnv = { Bindings: Env; Variables: { requestId: string } };
 type MenuRow = {
@@ -90,6 +91,7 @@ publicApi.get("/pages/:slug", async (context) => {
       JOIN content_page_revisions r ON r.id = publication.revision_id AND r.page_id = p.id AND r.is_synthetic = 0
       WHERE route.public_slug = ? AND p.kind = 'page' AND p.archived_at IS NULL
         AND r.locale = publication.locale AND r.state = 'published'
+        ${stagingWebsiteReadAuthorized(context.env) ? "AND r.approval_state = 'approved'" : ''}
       LIMIT 1
     `).bind(locale, slug).first<PageRow>()
       : await context.env.DB.prepare(`
@@ -107,7 +109,7 @@ publicApi.get("/pages/:slug", async (context) => {
     if (!row) return failure(context, "NOT_FOUND", "The published page was not found.", 404);
     const page = parsePage(row, localeResult.data);
     if (!page) return unavailable(context);
-    const blocks = await filterPublicBlocks(context.env.DB, [page.blocks], context.env.APP_ENV === "development");
+    const blocks = await filterPublicBlocks(context.env.DB, [page.blocks], context.env.APP_ENV === "development", stagingWebsiteReadAuthorized(context.env));
     const response = PublicPageSchema.parse({ ...page, blocks: blocks[0] });
     context.header("Cache-Control", response.synthetic ? "no-store" : publicCache);
     return context.json(response);
@@ -133,6 +135,7 @@ publicApi.get("/experiences", async (context) => {
       JOIN content_page_revisions r ON r.id = publication.revision_id AND r.page_id = p.id AND r.is_synthetic = 0
       WHERE p.kind = 'experience' AND p.archived_at IS NULL
         AND r.locale = publication.locale AND r.state = 'published'
+        ${stagingWebsiteReadAuthorized(context.env) ? "AND r.approval_state = 'approved'" : ''}
       ORDER BY route.public_slug LIMIT 20
     `).bind(locale).all<PageRow>()
       : await context.env.DB.prepare(`
@@ -149,7 +152,7 @@ publicApi.get("/experiences", async (context) => {
     const pages = result.results.map((row) => parsePage(row, localeResult.data));
     if (pages.some((page) => page === null)) return unavailable(context);
     const concretePages = pages as PublicPage[];
-    const blocks = await filterPublicBlocks(context.env.DB, concretePages.map((page) => page.blocks), context.env.APP_ENV === "development");
+    const blocks = await filterPublicBlocks(context.env.DB, concretePages.map((page) => page.blocks), context.env.APP_ENV === "development", stagingWebsiteReadAuthorized(context.env));
     const response = PublicExperiencesResponseSchema.parse({
       locale: localeResult.data,
       items: concretePages.map((page, index) => ({ ...page, blocks: blocks[index] })),
@@ -171,6 +174,7 @@ publicApi.get("/menu", async (context) => {
 
   const { locale, q, category, limit, offset } = parsed.data;
   const includeSynthetic = context.env.APP_ENV === "development";
+  const preview = stagingWebsiteReadAuthorized(context.env);
   const storage = locale;
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
@@ -196,6 +200,7 @@ publicApi.get("/menu", async (context) => {
       c.active = 1 AND c.state = 'published' AND c.archived_at IS NULL AND c.published_revision IS NOT NULL
       AND translation.state = 'published'
       AND (item.is_synthetic = 0 OR ? = 1)
+      ${preview ? 'AND c.is_synthetic = 0' : ''}
       AND (? IS NULL OR category_revision.slug = ?)
       AND (? = '' OR translation.name LIKE ? ESCAPE '\\' OR translation.description LIKE ? ESCAPE '\\')
       AND revision.state = 'published'
@@ -236,10 +241,11 @@ publicApi.get("/menu", async (context) => {
         (SELECT new_media_id FROM media_replacement_projection WHERE old_media_id = revision.image_id), revision.image_id)
         AND media.rights_state = 'approved' AND media.archived_at IS NULL
         AND ((media.local_development_approved = 1 AND ? = 1) OR media.owner_publication_status = 'approved')
+        ${preview ? stagingWebsiteMediaScope("media") : ''}
       WHERE item.archived_at IS NULL AND ${filter}
       ORDER BY category_revision.sort_order, item.sort_order, item.id
       LIMIT ? OFFSET ?
-    `).bind(Number(context.env.MEDIA_PUBLISHING_ENABLED === "true"), storage, Number(includeSynthetic), ...bindFilter, limit, offset).all<MenuRow>();
+    `).bind(Number(preview || context.env.MEDIA_PUBLISHING_ENABLED === "true"), storage, Number(includeSynthetic), ...bindFilter, limit, offset).all<MenuRow>();
 
     const response = PublicMenuResponseSchema.parse({
       locale,
@@ -251,7 +257,7 @@ publicApi.get("/menu", async (context) => {
         })),
         available: Boolean(item.available),
         soldOut: Boolean(item.soldOut),
-        orderable: Boolean(item.orderable),
+        orderable: !preview && Boolean(item.orderable),
         synthetic: Boolean(item.synthetic),
       })),
       pagination: {
@@ -296,6 +302,7 @@ async function filterPublicBlocks(
   db: D1Database,
   groups: PublicPage["blocks"][],
   includeSynthetic: boolean,
+  preview = false,
 ): Promise<PublicPage["blocks"][]> {
   const assetIds = [...new Set(groups.flatMap((blocks) => blocks.flatMap((block) =>
     block.type === "image" ? [block.assetId] : block.type === "gallery" ? block.assetIds : [],
@@ -315,10 +322,11 @@ async function filterPublicBlocks(
   if (resolvedAssetIds.length) {
     const placeholders = resolvedAssetIds.map(() => "?").join(",");
     const rows = await db.prepare(`
-      SELECT asset_id FROM media_asset_records
+      SELECT asset_id FROM media_asset_records asset
       WHERE asset_id IN (${placeholders}) AND rights_state = 'approved'
         AND archived_at IS NULL
         AND ((local_development_approved = 1 AND ? = 1) OR owner_publication_status = 'approved')
+        ${preview ? stagingWebsiteMediaScope() : ''}
     `).bind(...resolvedAssetIds, Number(includeSynthetic)).all<{ asset_id: string }>();
     rows.results.forEach((row) => mediaIds.add(row.asset_id));
   }
@@ -369,6 +377,6 @@ function unavailable(context: Context<PublicApiEnv>) {
 }
 
 function protectedCmsEnabled(context: Context<PublicApiEnv>) {
-  return (String(context.env.APP_ENV) === "production" || String(context.env.APP_ENV) === "test")
-    && publicContentServingAuthorized(context.env);
+  return stagingWebsiteReadAuthorized(context.env) || ((String(context.env.APP_ENV) === "production" || String(context.env.APP_ENV) === "test")
+    && publicContentServingAuthorized(context.env));
 }

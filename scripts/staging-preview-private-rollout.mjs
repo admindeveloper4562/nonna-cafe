@@ -19,6 +19,7 @@ let temporary;
 let phase = "local preflight";
 let previewAttempted = false;
 let childEnv;
+let verificationProbe = "not-started";
 
 function requireCondition(condition) {
   // Do not include potentially secret-bearing configuration or response values.
@@ -95,36 +96,55 @@ async function checkAnonymous(origin, paths) {
 
 async function checkPrivatePreview(urls, indexHash, assetPath, assetHash, markerPath, markerHash) {
   const authorization = `Basic ${Buffer.from(`preview:${secret}`, "utf8").toString("base64")}`;
-  const paths = ["/", "/admin/", "/staff/", assetPath, markerPath, "/api/v1/auth/session"];
-  for (const origin of [urls.immutable, urls.alias]) {
+  const website = process.env.PREVIEW_WEBSITE_ENABLED === "true";
+  const paths = ["/", "/admin/", "/staff/", assetPath, markerPath, "/api/v1/auth/session", "/api/v1/public/menu?locale=th-TH"];
+  for (const [hostKind, origin] of [["immutable", urls.immutable], ["alias", urls.alias]]) {
+    verificationProbe = `${hostKind}:health`;
     await checkHealth(origin, true);
+    verificationProbe = `${hostKind}:anonymous`;
     await checkAnonymous(origin, paths);
+    verificationProbe = `${hostKind}:website`;
     const root = await request(origin, "/", authorization);
-    requireCondition(root.status === 200 && (await root.text()).includes("The website is being prepared."));
+    const rootHtml = await root.text();
+    requireCondition(root.status === 200 && (website
+      ? rootHtml.includes('<meta name="nonna-staging-website" content="read-only">') && rootHtml.includes(assetPath)
+      : rootHtml.includes("The website is being prepared.")));
     checkPrivate(root);
-    for (const [path, expected] of [["/admin/", indexHash], [assetPath, assetHash], [markerPath, markerHash]]) {
+    if (website) {
+      verificationProbe = `${hostKind}:menu-projection`;
+      const menu = await request(origin, "/api/v1/public/menu?locale=th-TH", authorization);
+      requireCondition(menu.status === 200);
+      checkPrivate(menu);
+      const projection = await menu.json();
+      requireCondition(projection.locale === "th-TH" && projection.syntheticContent === false
+        && Array.isArray(projection.items) && projection.items.every((item) => item.synthetic === false && item.orderable === false));
+    }
+    for (const [kind, path, expected] of [["admin-shell", "/admin/", indexHash], ["client-asset", assetPath, assetHash], ["candidate-marker", markerPath, markerHash]]) {
+      verificationProbe = `${hostKind}:${kind}`;
       const response = await request(origin, path, authorization);
       requireCondition(response.status === 200);
       checkPrivate(response);
       requireCondition(sha256(Buffer.from(await response.arrayBuffer())) === expected);
     }
     // Passing the outer wall does not sign the visitor into the application.
+    verificationProbe = `${hostKind}:anonymous-app-session`;
     const session = await request(origin, "/api/v1/auth/session", authorization);
     requireCondition(session.status === 401 && !session.headers.has("www-authenticate"));
     checkPrivate(session);
     await session.body?.cancel();
     // Repeat ordinary anonymous requests after authenticated responses to detect
     // accidental caching of a protected document, asset or API response.
+    verificationProbe = `${hostKind}:anonymous-after-auth`;
     await checkAnonymous(origin, paths);
   }
 }
 
 async function retryVerification(operation) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     try { await operation(); return; }
     catch {
-      if (attempt === 2) throw new Error("Preview verification failed");
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      if (attempt === 4) throw new Error("Preview verification failed");
+      await new Promise((resolve) => setTimeout(resolve, 5000));
     }
   }
 }
@@ -169,7 +189,8 @@ try {
   for (const flag of ["--secrets-file", "--ignore-base-config", "--name", "--worker-name", "--message", "--json"]) requireCondition(help.includes(flag));
   command(process.execPath, ["scripts/staging-preview-config.mjs"], localEnv);
   command(process.execPath, ["scripts/staging-preview-app-config.mjs", "--check",
-    ...(profile === "owner-workspace" ? ["--owner-workspace"] : [])], localEnv);
+    ...(profile === "owner-workspace" ? ["--owner-workspace"] : []),
+    ...(process.env.PREVIEW_WEBSITE_ENABLED === "true" ? ["--website"] : [])], localEnv);
   const smoke = await readJson(smokeConfig);
   requireCondition(isDeepStrictEqual(await readJson(migrationConfig), {
     compatibility_date: smoke.compatibility_date, d1_databases: smoke.previews.d1_databases,
@@ -199,13 +220,14 @@ try {
   phase = "private Preview evidence";
   await appendFile(process.env.GITHUB_STEP_SUMMARY, [
     "### NONNA private staging Preview verified", `Commit: \`${commit}\``, `Tree: \`${tree}\``,
-    `Profile: ${profile}`, `Preview: ${urls.alias}`, `Immutable: ${urls.immutable}`, `Deployment: \`${urls.id}\``,
+    `Profile: ${profile}`, `Read-only website: ${process.env.PREVIEW_WEBSITE_ENABLED === "true"}`, `Preview: ${urls.alias}`, `Immutable: ${urls.immutable}`, `Deployment: \`${urls.id}\``,
     `Client index SHA-256: \`${indexHash}\``, `Built asset: \`${assetPath}\` (SHA-256 \`${assetHash}\`)`,
     "Both hosts passed anonymous and authorized read-only probes. Owner identity and business activation are not established by this check.", "",
   ].join("\n\n"));
   console.log("Private staging Preview verified on immutable and named hosts.");
 } catch {
   console.error(`Private staging failed during ${phase}; no private rollout success is asserted.`);
+  if (phase === "private Preview verification") console.error(`Staging verification checkpoint: ${verificationProbe}`);
   if (previewAttempted) {
     try { await restoreSmoke(); }
     catch { console.error("Smoke restoration could not be verified. Operator containment is required."); }

@@ -163,12 +163,18 @@ jobs:
         env:
           PRIVATE_PREVIEW_ENABLED: ${{ vars.NONNA_STAGING_PRIVATE_PREVIEW_ENABLED }}
           OWNER_WORKSPACE_ENABLED: ${{ vars.NONNA_STAGING_PRIVATE_PREVIEW_OWNER_WORKSPACE_ENABLED }}
+          WEBSITE_ENABLED: ${{ vars.NONNA_STAGING_PRIVATE_PREVIEW_WEBSITE_ENABLED }}
         run: |
           set -euo pipefail
           case "$PRIVATE_PREVIEW_ENABLED" in
             ""|false) echo "mode=smoke" >> "$GITHUB_OUTPUT" ;;
             true)
               echo "mode=private" >> "$GITHUB_OUTPUT"
+              case "$WEBSITE_ENABLED" in
+                ""|false) echo "website=false" >> "$GITHUB_OUTPUT" ;;
+                true) echo "website=true" >> "$GITHUB_OUTPUT" ;;
+                *) echo "Invalid staging website opt-in." >&2; exit 1 ;;
+              esac
               case "$OWNER_WORKSPACE_ENABLED" in
                 ""|false) echo "profile=gate-only" >> "$GITHUB_OUTPUT" ;;
                 true) echo "profile=owner-workspace" >> "$GITHUB_OUTPUT" ;;
@@ -180,6 +186,7 @@ jobs:
         if: steps.preview-mode.outputs.mode == 'private'
         env:
           PREVIEW_PROFILE: ${{ steps.preview-mode.outputs.profile }}
+          PREVIEW_WEBSITE_ENABLED: ${{ steps.preview-mode.outputs.website }}
           NONNA_E2E: "false"
           NONNA_E2E_OWNER_SETUP: "false"
         run: |
@@ -191,6 +198,7 @@ jobs:
           rm -f .wrangler/deploy/config.json
           args=()
           if [[ "$PREVIEW_PROFILE" == owner-workspace ]]; then args+=(--owner-workspace); fi
+          if [[ "$PREVIEW_WEBSITE_ENABLED" == true ]]; then args+=(--website); fi
           node scripts/staging-preview-app-config.mjs "${args[@]}"
           node scripts/staging-preview-app-config.mjs "${args[@]}" --check
       - name: Deploy and verify private staging Preview
@@ -201,6 +209,7 @@ jobs:
           STAGING_PREVIEW_ACCESS_SECRET: ${{ secrets.STAGING_PREVIEW_ACCESS_SECRET }}
           PRIVATE_PREVIEW_ENABLED: ${{ vars.NONNA_STAGING_PRIVATE_PREVIEW_ENABLED }}
           PREVIEW_PROFILE: ${{ steps.preview-mode.outputs.profile }}
+          PREVIEW_WEBSITE_ENABLED: ${{ steps.preview-mode.outputs.website }}
         run: node scripts/staging-preview-private-rollout.mjs
       - name: Apply staging migrations and deploy the smoke Preview
         if: steps.preview-mode.outputs.mode == 'smoke'
