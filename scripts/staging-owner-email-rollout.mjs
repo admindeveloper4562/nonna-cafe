@@ -42,8 +42,10 @@ export function ownerEmailRolloutBindings(input, context) {
     const issued = Date.parse(proof.issuedAt), expires = Date.parse(proof.expiresAt), now = context.now ?? Date.now();
     requireEmailConfig(Number.isFinite(issued) && Number.isFinite(expires)
       && new Date(issued).toISOString() === proof.issuedAt && new Date(expires).toISOString() === proof.expiresAt
-      && issued <= now && now < expires && issued < expires && expires - issued <= 900_000);
-    output.STAGING_OWNER_EMAIL_ENROLLMENT_APPROVAL = rawApproval;
+      && issued <= now && issued < expires && expires - issued <= 900_000);
+    // An expired invite is absent, not renewed: never forward it or block
+    // redeployment of the protected website and already-enrolled sign-in.
+    if (now < expires) output.STAGING_OWNER_EMAIL_ENROLLMENT_APPROVAL = rawApproval;
   }
   return output;
 }
