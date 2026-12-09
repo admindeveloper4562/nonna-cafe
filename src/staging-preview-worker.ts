@@ -1,5 +1,6 @@
 import app from "./worker";
 import { stagingMenuSourceResponse } from "./staging-menu-source";
+import { stagingCuratedContentResponse } from "./staging-curated-content";
 import { grantStagingWebsiteRead, namedStagingPreviewUrl } from "./runtime/staging-website-preview";
 import smokeWorker from "./staging-smoke-worker";
 import { digest } from "./modules/auth";
@@ -154,6 +155,14 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
             return privateResponse(Response.json({ status: "not_found" }, { status: 404 }));
           }
           return privateResponse(await menuReader(env.PRIVATE_MEDIA!));
+        }
+        // Curated customer content is read only from the existing isolated private
+        // bucket. This branch follows the same host, opt-in and Basic gate as the menu.
+        if (url.pathname.startsWith("/api/v1/staging-preview/curated/")) {
+          if (website !== "true" || request.method !== "GET" || url.search || !env.DB || !env.PRIVATE_MEDIA) {
+            return privateResponse(Response.json({ status: "not_found" }, { status: 404 }));
+          }
+          return privateResponse(await stagingCuratedContentResponse(url, env.DB, env.PRIVATE_MEDIA));
         }
         // The long-lived MFA key is separate from the wall secret and never forwarded.
         // Missing key does not open a password-only path; existing owner sessions are denied.

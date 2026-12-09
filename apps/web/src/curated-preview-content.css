@@ -1,0 +1,9 @@
+.curated-preview-note { font-size: .9rem; line-height: 1.5; margin-block: .75rem 1rem; }
+.curated-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: clamp(1rem, 3vw, 2rem); margin-block: 2rem; }
+.curated-preview-photo { margin: 0; min-width: 0; }
+.curated-preview-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; }
+.curated-preview-photo figcaption { padding-block: .5rem; font-size: .9rem; line-height: 1.5; }
+.curated-preview-photo__unavailable { display: grid; place-items: center; min-height: 8rem; margin: 0; border: 1px solid currentColor; padding: 1rem; }
+.curated-preview-details address, .curated-preview-contact address { font-style: normal; overflow-wrap: anywhere; }
+.curated-preview-social { display: flex; flex-wrap: wrap; gap: .75rem; }
+.curated-preview-social a { display: inline-flex; align-items: center; min-height: 44px; }
