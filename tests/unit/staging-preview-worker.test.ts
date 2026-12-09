@@ -84,6 +84,28 @@ describe("named staging Preview sign-in wall", () => {
     expect(protectedApi.status).toBe(404); // Existing protected feature is disabled.
   });
 
+  it("separates internal asset-cache telemetry from the protected HTTP response", async () => {
+    const { env, assets, auth } = fixture();
+    assets.mockImplementation(async () => new Response("cached static bytes", {
+      headers: { "Content-Type": "application/javascript", "CF-Cache-Status": "HIT", "Age": "60" },
+    }));
+    const url = origin + "/assets/app.js";
+    const response = await preview.fetch(new Request(url, { headers: { Authorization: auth } }), env);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("cached static bytes");
+    expectPrivate(response);
+    expect(response.headers.has("CF-Cache-Status")).toBe(false);
+    expect(response.headers.has("Age")).toBe(false);
+    expect((await preview.fetch(new Request(url), env)).status).toBe(401);
+    expect(assets).toHaveBeenCalledOnce();
+
+    const other = createStagingPreviewWorker(() => new Response("unexpected cache status", {
+      headers: { "CF-Cache-Status": "HIT" },
+    }));
+    expect((await other.fetch(new Request(url, { headers: { Authorization: auth } }), env)).headers
+      .get("CF-Cache-Status")).toBe("HIT");
+  });
+
   it("preserves the ordinary application's request and response boundary", async () => {
     const { env, auth } = fixture();
     const dispatch = vi.fn(async (request: Request, bindings: Env) => {
