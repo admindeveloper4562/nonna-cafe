@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   PrivacyAdminResponseSchema,
+  FeedbackRetentionDraftSchema, FeedbackRetentionActivateSchema, FeedbackRetentionRetireSchema,
+  FeedbackRetentionManagementSchema, FeedbackRetentionResultSchema,
   ProtectedPrivacyRetentionPreviewSchema,
   PrivacyRequestDetailSchema,
   PrivacyRequestResultSchema,
@@ -14,6 +16,20 @@ import {
 } from "../../packages/contracts/src";
 
 const mutationResult = z.object({ id: z.string(), state: z.string().optional(), status: z.string().optional(), active: z.boolean().optional(), revision: z.number().int().optional() });
+
+const feedbackRetentionPath = "/api/v1/admin/privacy/protected/feedback-policies";
+export function getFeedbackRetentionPolicies() {
+  return request(feedbackRetentionPath, FeedbackRetentionManagementSchema, { cache: "no-store" });
+}
+export function draftFeedbackRetentionPolicy(input: z.infer<typeof FeedbackRetentionDraftSchema>, csrf: string) {
+  return mutate(feedbackRetentionPath, FeedbackRetentionDraftSchema.parse(input), csrf, FeedbackRetentionResultSchema);
+}
+export function activateFeedbackRetentionPolicy(id: string, input: z.infer<typeof FeedbackRetentionActivateSchema>, csrf: string) {
+  return mutate(`${feedbackRetentionPath}/${encodeURIComponent(id)}/activate`, FeedbackRetentionActivateSchema.parse(input), csrf, FeedbackRetentionResultSchema);
+}
+export function retireFeedbackRetentionPolicy(id: string, input: z.infer<typeof FeedbackRetentionRetireSchema>, csrf: string) {
+  return mutate(`${feedbackRetentionPath}/${encodeURIComponent(id)}/retire`, FeedbackRetentionRetireSchema.parse(input), csrf, FeedbackRetentionResultSchema);
+}
 
 export function getPrivacyManagement() { return request("/api/v1/admin/privacy", PrivacyAdminResponseSchema); }
 export function getProtectedPrivacyRetentionPreview(csrf: string): Promise<ProtectedPrivacyRetentionPreview> {

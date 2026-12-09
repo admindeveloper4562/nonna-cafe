@@ -15,7 +15,7 @@ it("reports only masked provider configuration states", () => {
 
 it("keeps the new configuration and station-label APIs unavailable outside synthetic development", async () => {
   const environment = {
-    APP_ENV: "staging",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
     DEV_AUTH_ENABLED: "false",
     PROTECTED_AUTH_ENABLED: "false",
     PROTECTED_CMS_ENABLED: "false",

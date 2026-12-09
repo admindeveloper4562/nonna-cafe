@@ -97,7 +97,7 @@ test("manager manages scoped roster while owner controls privileged classificati
   expect(outsideScope).toBe(404);
 });
 
-test("protected roster exposes scoped history without synthetic PIN controls", async ({ page }) => {
+test("protected roster exposes scoped history and only uses the protected PIN setup flow", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/admin/");
   const owner = await login(page, "dev-owner");
@@ -124,16 +124,34 @@ test("protected roster exposes scoped history without synthetic PIN controls", a
   await page.getByRole("button", { name: "เปิดเมนูจัดการ" }).click();
   await page.getByRole("button", { name: "Employees" }).click();
 
-  await expect(page.getByText("protected staging roster")).toBeVisible();
-  await expect(page.getByText("ข้อมูลในทะเบียน staging แยกจากข้อมูลสังเคราะห์ ไม่มีการตั้ง PIN หรือส่งอีเมล และยังไม่สามารถใช้บัญชีพนักงานเข้าใช้งานได้"))
-    .toBeVisible();
+  await expect(page.getByText("บุคลากร · protected actual roster")).toBeVisible();
+  await expect(page.getByText(/ข้อมูลจริงแยกจากชุดสังเคราะห์.*แสดงครั้งเดียว และไม่ส่งทางอีเมล/)).toBeVisible();
+  await expect(page.getByText(/รหัสเริ่มต้น 000000/)).toHaveCount(0);
   await expect(page.getByText("Roster sample")).toBeVisible();
   const employeeCard = page.locator("details.admin-employee-card").filter({ hasText: "Roster sample" });
   await employeeCard.locator("summary").click();
-  await expect(page.getByRole("button", { name: /ตั้งค่า PIN|รีเซ็ต PIN/ })).toHaveCount(0);
   const historyButton = employeeCard.getByRole("button", { name: "ประวัติพนักงานและรูปภาพ" });
   await expect(historyButton).toBeVisible();
   await historyButton.click();
   await expect(page.getByText(/มี legal hold/)).toBeVisible();
   await expect(employeeCard.getByLabel("รูปโปรไฟล์ส่วนตัว")).toHaveCount(0);
+
+  const protectedSetupRequests: unknown[] = [];
+  const syntheticSetupRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/pin-reset")) syntheticSetupRequests.push(request.url());
+  });
+  const fixtureSetupCode = "a".repeat(64);
+  await page.route("**/api/v1/admin/employees/actual-employee-sample/protected-pin-setup", async (route) => {
+    protectedSetupRequests.push({ method: route.request().method(), body: route.request().postDataJSON() });
+    await route.fulfill({ json: { employeeId: "R999", setupExpiresAt: "2027-01-01T00:00:00.000Z",
+      pinSetupStatus: "pending", revision: 2, setupCode: fixtureSetupCode } });
+  });
+  await employeeCard.getByRole("button", { name: "เปิดการตั้งค่า PIN", exact: true }).click();
+  await expect(page.getByText("รหัสตั้งค่า PIN แบบใช้ครั้งเดียวสำหรับ R999")).toBeVisible();
+  await expect(page.locator(".employee-pin-setup-code")).toHaveText(fixtureSetupCode);
+  expect(protectedSetupRequests).toEqual([{ method: "POST", body: { expectedRevision: 1 } }]);
+  expect(syntheticSetupRequests).toEqual([]);
+  await page.getByRole("button", { name: "ซ่อนรหัส" }).click();
+  await expect(page.locator(".employee-pin-setup-code")).toHaveCount(0);
 });

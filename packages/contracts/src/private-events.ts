@@ -49,6 +49,8 @@ export const PrivateEventSchema = z.object({
   requestedTimeLocal: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   partySize: z.number().int().positive(),
   zoneId: z.string().nullable(),
+  coordinatorUserId: z.string().min(1).max(80).nullable(),
+  coordinatorDisplayName: z.string().max(120).nullable(),
   diningSessionId: z.string().uuid().nullable(),
   preorderStatus: PrivateEventPreorderStatusSchema,
   preorderRevision: z.number().int().nonnegative(),
@@ -64,6 +66,16 @@ export const PrivateEventSchema = z.object({
 });
 
 export const PrivateEventListSchema = z.object({ events: z.array(PrivateEventSchema).max(100), synthetic: z.literal(true) });
+
+export const PrivateEventCoordinatorsSchema = z.object({
+  coordinators: z.array(z.object({ id: z.string().min(1).max(80), displayName: z.string().min(1).max(120) }).strict()).max(100),
+  synthetic: z.literal(true),
+}).strict();
+
+export const PrivateEventCoordinatorAssignmentInputSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  coordinatorUserId: z.string().trim().min(1).max(80).nullable(),
+}).strict();
 
 export const PrivateEventCreateInputSchema = z.object({
   expectedReservationRevision: z.number().int().positive(),
@@ -138,6 +150,7 @@ export const PrivateEventPreordersSchema = z.object({
 });
 
 export type PrivateEvent = z.infer<typeof PrivateEventSchema>;
+export type PrivateEventCoordinator = z.infer<typeof PrivateEventCoordinatorsSchema>["coordinators"][number];
 export type PrivateEventDeposit = z.infer<typeof PrivateEventDepositSchema>;
 export type PrivateEventPreorderLine = z.infer<typeof PrivateEventPreorderLineSchema>;
 export type PrivateEventDepositPolicy = z.infer<typeof PrivateEventDepositPolicySchema>;

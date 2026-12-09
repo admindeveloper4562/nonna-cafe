@@ -30,10 +30,11 @@ adminReportsApi.get("/admin/reports", async (context) => {
   context.header("Cache-Control", "no-store");
   const actualSettlement = context.req.query("type") === "settlement" && context.req.query("basis") === "actual";
   const protectedActual = actualSettlement && context.env.APP_ENV !== "development";
-  // This optional staging flag is intentionally absent from Wrangler until the actual-ledger integration is approved.
+  const actualServiceDaysEnabled = String((context.env as Env & { PROTECTED_SERVICE_DAYS_ENABLED?: string }).PROTECTED_SERVICE_DAYS_ENABLED) === "true";
   const actorResult = protectedActual
     ? await getProtectedActor(context,
-      (context.env as Env & { PROTECTED_ACTUAL_REPORTING_ENABLED?: string }).PROTECTED_ACTUAL_REPORTING_ENABLED === "true",
+      String((context.env as Env & { PROTECTED_ACTUAL_REPORTING_ENABLED?: string }).PROTECTED_ACTUAL_REPORTING_ENABLED) === "true"
+        && actualServiceDaysEnabled,
       "analytics:read")
     : await getActor(context);
   if (actorResult instanceof Response) return actorResult;
@@ -42,9 +43,9 @@ adminReportsApi.get("/admin/reports", async (context) => {
   if (!hasCapability(actor, "analytics:read")) return apiFailure(context, "FORBIDDEN", "This account cannot generate aggregate reports.", 403);
   const parsed = AdminReportQuerySchema.safeParse({
     from: context.req.query("from"), to: context.req.query("to"), type: context.req.query("type"),
-    basis: context.req.query("basis"), format: context.req.query("format"),
+    basis: context.req.query("basis"), comparison: context.req.query("comparison"), format: context.req.query("format"),
   });
-  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid report period (daily and other reports up to 93 days; weekly, monthly and settlement up to 366 days).", 400);
+  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Choose a valid report period (daily and detailed reports up to 93 days, weekly/monthly/settlement up to 366 days, or quarterly/yearly up to 10 years).", 400);
   const query = parsed.data;
   const canReadFinancials = hasCapability(actor, "metrics:read");
   if ((query.type === "financial" || query.type === "settlement") && !canReadFinancials) return apiFailure(context, "FORBIDDEN", "This account cannot export financial records.", 403);
@@ -56,16 +57,27 @@ adminReportsApi.get("/admin/reports", async (context) => {
     const result = query.type === "campaign"
       ? await campaignReport(context.env.DB, query, window.endUtc)
       : query.type === "settlement"
-        ? await settlementReport(context.env.DB, query, window.startUtc, window.endUtc,
-          query.basis === "actual" ? "actual" : "synthetic")
+        ? query.basis === "actual"
+          ? await actualServiceDaySettlementReport(context.env.DB, query)
+          : await settlementReport(context.env.DB, query, window.startUtc, window.endUtc, "synthetic")
         : await dailyReport(context.env.DB, query, window.startUtc, window.endUtc, canReadFinancials);
+    const comparisonRange = query.comparison === "previous_period" ? previousCalendarRange(query.from, query.to) : null;
+    const comparisonResult = comparisonRange
+      ? await dailyReport(context.env.DB, { ...query, ...comparisonRange, comparison: "none" },
+        analyticsPeriod(comparisonRange.from, comparisonRange.to).startUtc,
+        analyticsPeriod(comparisonRange.from, comparisonRange.to).endUtc, canReadFinancials)
+      : null;
     const response = AdminReportSchema.parse({
       reportVersion: "0.1.0", type: query.type,
       period: { from: query.from, to: query.to, timeZone: "Asia/Bangkok", granularity: reportGranularity(query.type) },
       basis: query.type === "settlement" && query.basis === "both" ? "synthetic" : query.basis,
-      generatedAt: new Date().toISOString(), definitions: reportDefinitions(query.type,
-        query.type === "settlement" ? query.basis === "actual" ? "actual" : "synthetic" : undefined),
-      rows: result.rows, truncated: result.truncated,
+      generatedAt: new Date().toISOString(), definitions: [
+        ...reportDefinitions(query.type, query.type === "settlement" ? query.basis === "actual" ? "actual" : "synthetic" : undefined),
+        ...(isCalendarGranularity(query.type) || query.type === "financial" ? ["Financial totals include only recorded values; partial coverage is not a full-period total. Actual values require approved verified revisions; estimates are excluded from actual totals. No causal effect can be inferred from the comparison."] : []),
+        ...(comparisonRange ? ["Previous period has the same inclusive number of Bangkok calendar days and ends the day before this period. Missing values remain unknown (null), not zero."] : []),
+      ],
+      rows: result.rows, ...(comparisonRange && comparisonResult ? { comparison: { ...comparisonRange, rows: comparisonResult.rows } } : {}),
+      truncated: result.truncated,
     });
     if (query.format === "csv") {
       const filename = `nonna-${query.type}-${query.from}-${query.to}.csv`;
@@ -212,7 +224,7 @@ async function dailyReport(db: D1Database, query: AdminReportQuery, startUtc: st
   }
 
   const filtered = [...daily.values()].filter((row) => query.basis === "both" || row.basis === query.basis);
-  const grouped = aggregate(filtered, query.type === "weekly" || query.type === "monthly" ? query.type : "daily", query.from, query.to);
+  const grouped = aggregate(filtered, isCalendarGranularity(query.type) ? query.type : "daily", query.from, query.to);
   return { rows: grouped.map((row) => projectRow(row, query.type, canReadFinancials)), truncated: false };
 }
 
@@ -360,6 +372,46 @@ function emptySettlementTotals(serviceDays: number): SettlementTotals {
     verifiedPayments: 0, cancelledOrders: 0, replacedOrders: 0, recoveredPayments: 0 };
 }
 
+async function actualServiceDaySettlementReport(db: D1Database, query: AdminReportQuery) {
+  const days = await db.prepare(`SELECT business_date AS day FROM actual_service_days
+    WHERE business_date >= ? AND business_date <= ? ORDER BY business_date`)
+    .bind(query.from, query.to).all<{ day: string }>();
+  const expectedDays = new Map<string, number>();
+  for (const day of businessDates(query.from, query.to)) {
+    const period = bucket(day, "weekly", query.from, query.to).label;
+    expectedDays.set(period, (expectedDays.get(period) ?? 0) + 1);
+  }
+  const serviceDays = new Map<string, number>();
+  for (const row of days.results) {
+    const period = bucket(row.day, "weekly", query.from, query.to).label;
+    serviceDays.set(period, (serviceDays.get(period) ?? 0) + 1);
+  }
+  return {
+    rows: [...serviceDays].map(([period, recordDays]) => ({
+      ...projectRow(emptyDaily(period, "actual"), "settlement", true),
+      expectedDays: expectedDays.get(period) ?? 0,
+      recordDays,
+      financialStatus: "unavailable" as const,
+      settledRevenueSatang: null,
+      cashReceivedSatang: null,
+      cashChangeSatang: null,
+      cashSettledSatang: null,
+      bankTransferSettledSatang: null,
+      tipSatang: null,
+      refundSatang: null,
+      refundedTipSatang: null,
+      discountSatang: null,
+      depositSettledSatang: null,
+      depositHeldSatang: null,
+      verifiedPayments: null,
+      cancelledOrders: null,
+      replacedOrders: null,
+      recoveredPayments: null,
+    })),
+    truncated: false,
+  };
+}
+
 function settlementDay(days: Map<string, SettlementTotals>, day: string) {
   let row = days.get(day);
   if (!row) { row = emptySettlementTotals(0); days.set(day, row); }
@@ -425,7 +477,7 @@ function emptyDaily(period: string, basis: Basis): MutableDaily {
   };
 }
 
-function aggregate(rows: MutableDaily[], granularity: "daily" | "weekly" | "monthly", from: string, to: string) {
+function aggregate(rows: MutableDaily[], granularity: "daily" | "weekly" | "monthly" | "quarterly" | "yearly", from: string, to: string) {
   if (granularity === "daily") return rows;
   const buckets = new Map<string, MutableDaily>();
   for (const row of rows) {
@@ -493,8 +545,10 @@ function campaignReportRow(row: CampaignRow, from: string, to: string): ReportRo
   };
 }
 
-function bucket(date: string, granularity: "weekly" | "monthly", from: string, to: string) {
+function bucket(date: string, granularity: "weekly" | "monthly" | "quarterly" | "yearly", from: string, to: string) {
   if (granularity === "monthly") return { label: date.slice(0, 7) };
+  if (granularity === "quarterly") return { label: `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}` };
+  if (granularity === "yearly") return { label: date.slice(0, 4) };
   const timestamp = Date.parse(`${date}T00:00:00.000Z`);
   const weekday = new Date(timestamp).getUTCDay();
   const monday = new Date(timestamp - ((weekday + 6) % 7) * 86400000).toISOString().slice(0, 10);
@@ -508,11 +562,18 @@ function reportDefinitions(type: AdminReportQuery["type"], settlementBasis: Basi
     daily: [common, "Page views และ menu views เป็น client-unverified event counts ไม่ใช่ reach หรือ sessions."],
     weekly: [common, "สัปดาห์เริ่มวันจันทร์ ICT และถูกตัดตามช่วงที่เลือก."],
     monthly: [common, "ยอดรายสัปดาห์และรายเดือนรวมเฉพาะวันในช่วงที่เลือก."],
+    quarterly: [common, "ไตรมาสยึดปีปฏิทินและรวมเฉพาะวันที่อยู่ในช่วงที่เลือก."],
+    yearly: [common, "ปีรายงานยึดปีปฏิทินและรวมเฉพาะวันที่อยู่ในช่วงที่เลือก."],
     campaign: ["Link/QR opens เป็น server redirects ไม่ใช่คนหรือการมาเยือน; reservations ใช้ direct link ที่ตรงกันในคำขอเดียว." , "Voucher redemption เป็นจำนวน ไม่ใช่ยอดขาย; attributed revenue, incrementality และ causal contribution ยังไม่วัด."],
     reservation: ["คำขอจัดตามวันสร้าง; ยืนยัน/มาถึงนับสถานะของคำขอเดียวกันถึง exclusive end ของช่วง." , "party size เป็นขนาดกลุ่มที่ขอ/จองไว้ ไม่ใช่จำนวนแขกจริง; ไม่รวมข้อมูลติดต่อ."],
     feedback: ["เฉพาะ feedback ที่ผ่าน moderation เป็น reviewed; export นี้มีแต่จำนวนและคะแนนเฉลี่ย ไม่รวมข้อความ."],
     financial: ["เฉพาะ daily-metric revision ที่อนุมัติ; actual ต้อง verified และ synthetic แยกจาก actual." , "ยอดเป็น satang; null คือไม่ทราบ/ไม่มี revision. รายได้ไม่ถูกจัดสรรให้ campaign และไม่ใช่กำไร."],
-    settlement: [`ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูล${settlementBasis === "synthetic" ? "สังเคราะห์" : "จริง"}เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.`,
+    settlement: settlementBasis === "actual" ? [
+      "Actual service-day counts come only from actual_service_days. No actual bill/payment ledger is available, so revenue, tenders, refunds, tips, deposits and payment counts are unavailable.",
+      "No synthetic ledger or daily estimate is used to fill actual settlement values. A service day is not evidence of payment or revenue.",
+      "สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok; วันที่ไม่มี actual service day จะไม่มีแถว.",
+    ] : [
+      "ยอดมาจาก allocation ของ bill payment ที่ verified และมี service-day attribution; แสดงข้อมูลสังเคราะห์เท่านั้น. Cash tender/change แสดงแยกจากยอดที่จัดสรรเข้าบิล; ไม่รวม payment ที่ pending/rejected.",
       "Tips, refunds, discounts, cancelled/replaced orders และ paper-recovery references แสดงแยก. Recovery เป็นจำนวนอ้างอิง ไม่ถูกนับเป็นรายได้ซ้ำ.",
       "Applied event deposits are included in settled revenue and shown as a subset. Held or owner-review deposits are not revenue until applied and are grouped by receipt service day.",
       "Held amounts reflect status when generated; immutable weekly snapshots preserve their as-of value. สัปดาห์เริ่มวันจันทร์ตาม Asia/Bangkok และตัดตามช่วงที่เลือก. วันที่ไม่มี service-day/record จะไม่มีแถว; ค่า 0 ในวันที่มี service-day หมายถึงไม่พบระเบียนชนิดนั้น."],
@@ -522,7 +583,12 @@ function reportDefinitions(type: AdminReportQuery["type"], settlementBasis: Basi
 }
 
 function reportGranularity(type: AdminReportQuery["type"]): AdminReport["period"]["granularity"] {
-  return type === "campaign" ? "campaign" : type === "weekly" || type === "settlement" ? "weekly" : type === "monthly" ? "monthly" : "daily";
+  return type === "campaign" ? "campaign" : type === "weekly" || type === "settlement" ? "weekly"
+    : type === "monthly" || type === "quarterly" || type === "yearly" ? type : "daily";
+}
+
+function isCalendarGranularity(type: AdminReportQuery["type"]): type is "daily" | "weekly" | "monthly" | "quarterly" | "yearly" {
+  return type === "daily" || type === "weekly" || type === "monthly" || type === "quarterly" || type === "yearly";
 }
 
 function toCsv(report: AdminReport) {
@@ -533,7 +599,7 @@ function toCsv(report: AdminReport) {
     ["arrivedReservations", "arrived_reservations_same_request"], ["requestedPartySize", "requested_party_size"],
     ["arrivedPartySizeBooked", "arrived_party_size_booked"], ["redemptions", "voucher_redemptions"],
     ["reviewedFeedback", "reviewed_feedback_count"], ["averageFeedbackRating", "reviewed_feedback_average_rating"],
-    ["expectedDays", "expected_days"], ["recordDays", "approved_metric_days"], ["revenueDays", "revenue_days"],
+    ["expectedDays", "expected_days"], ["recordDays", report.type === "settlement" ? "service_days_with_records" : "approved_metric_days"], ["revenueDays", "revenue_days"],
     ["transactionDays", "transaction_days"], ["guestDays", "guest_days"], ["marketingCostDays", "marketing_cost_days"],
     ["revenueSatang", "revenue_satang"], ["transactions", "transactions"], ["guests", "guests"],
     ["marketingCostSatang", "marketing_cost_satang"], ["financialStatus", "financial_status"],
@@ -547,13 +613,28 @@ function toCsv(report: AdminReport) {
     ["depositHeldSatang", "verified_event_deposit_held_unapplied_at_receipt_service_day_satang"], ["verifiedPayments", "verified_payment_count"],
     ["cancelledOrders", "customer_cancelled_orders"], ["replacedOrders", "customer_order_replacements"], ["recoveredPayments", "paper_recovery_reference_count_not_revenue"],
   ];
+  const comparisonMetadata = report.comparison ? [["Previous period ICT", `${report.comparison.from}..${report.comparison.to}`]] : [];
   const metadata = [
     ["Report", report.type], ["Range ICT", `${report.period.from}..${report.period.to}`],
     ["Source basis", report.basis], ["Report version", report.reportVersion], ["Definitions", report.definitions.join(" | ")],
+    ...comparisonMetadata,
   ].map((row) => row.map(csvCell).join(",")).join("\r\n");
-  const header = columns.map(([, title]) => csvCell(title)).join(",");
-  const rows = report.rows.map((row) => columns.map(([field]) => csvCell(row[field])).join(",")).join("\r\n");
+  const header = [csvCell("period_set"), ...columns.map(([, title]) => csvCell(title))].join(",");
+  const rows = [
+    ...report.rows.map((row) => [csvCell("current"), ...columns.map(([field]) => csvCell(row[field]))].join(",")),
+    ...(report.comparison?.rows.map((row) => [csvCell("previous_period"), ...columns.map(([field]) => csvCell(row[field]))].join(",")) ?? []),
+  ].join("\r\n");
   return `\uFEFF${metadata}\r\n${header}\r\n${rows}\r\n`;
+}
+
+function previousCalendarRange(from: string, to: string) {
+  const dayMs = 86_400_000;
+  const first = Date.parse(`${from}T00:00:00.000Z`);
+  const last = Date.parse(`${to}T00:00:00.000Z`);
+  const days = Math.floor((last - first) / dayMs) + 1;
+  const previousEnd = new Date(first - dayMs).toISOString().slice(0, 10);
+  const previousStart = new Date(first - days * dayMs).toISOString().slice(0, 10);
+  return { from: previousStart, to: previousEnd };
 }
 
 function csvCell(value: unknown) {

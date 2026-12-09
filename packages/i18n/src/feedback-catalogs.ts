@@ -1,6 +1,9 @@
 export const feedbackCopy = {
   th: {
     feedbackTitle: "ประสบการณ์ของคุณเป็นอย่างไร",
+    feedbackIntakeUnavailable: "ยังไม่เปิดรับความคิดเห็นผ่านแบบฟอร์มนี้",
+    feedbackPrerequisitesUnavailable: "ยังไม่สามารถส่งความคิดเห็นได้ เนื่องจากการตั้งค่าแบบสำรวจหรือนโยบายที่จำเป็นยังไม่พร้อม",
+    feedbackRetryAvailability: "ตรวจสอบอีกครั้ง",
     feedbackIntro: "ความคิดเห็นนี้จะถูกเก็บไว้ให้ทีมงานทบทวนเท่านั้น ไม่เผยแพร่สู่สาธารณะ",
     feedbackDevelopmentNotice: "แบบฟอร์มพัฒนานี้บันทึกข้อมูลสังเคราะห์ในเครื่องและไม่ส่งถึงร้านจริง",
     feedbackOverall: "ประสบการณ์โดยรวม · 1 ถึง 5",
@@ -13,7 +16,7 @@ export const feedbackCopy = {
     feedbackPrivacyLink: "อ่านนโยบายความเป็นส่วนตัว",
     feedbackPrivacyLoading: "กำลังตรวจสอบนโยบายความเป็นส่วนตัวที่เผยแพร่…",
     feedbackPrivacyUnavailable: "ยังส่งความคิดเห็นไม่ได้ เพราะยังไม่มีนโยบายความเป็นส่วนตัวที่เผยแพร่ในภาษานี้",
-    feedbackConsent: "ฉันรับทราบนโยบายความเป็นส่วนตัว revision {revision} สำหรับแบบฟอร์มพัฒนานี้",
+    feedbackConsent: "ฉันรับทราบนโยบายความเป็นส่วนตัว revision {revision} สำหรับแบบฟอร์มนี้",
     feedbackSubmit: "ส่งความคิดเห็น",
     feedbackSubmitting: "กำลังบันทึก…",
     feedbackReceived: "บันทึกความคิดเห็นแล้ว",
@@ -23,6 +26,9 @@ export const feedbackCopy = {
   },
   en: {
     feedbackTitle: "How was your experience?",
+    feedbackIntakeUnavailable: "This feedback form is not open for submissions yet.",
+    feedbackPrerequisitesUnavailable: "Feedback is unavailable because the survey or required policy is not ready.",
+    feedbackRetryAvailability: "Check again",
     feedbackIntro: "Your feedback stays private for the team to review and is not published publicly.",
     feedbackDevelopmentNotice: "This development form stores synthetic data locally and does not contact the restaurant.",
     feedbackOverall: "Overall experience · 1 to 5",
@@ -35,7 +41,7 @@ export const feedbackCopy = {
     feedbackPrivacyLink: "Read the privacy policy",
     feedbackPrivacyLoading: "Checking the published privacy notice…",
     feedbackPrivacyUnavailable: "Feedback submission is unavailable because no privacy notice is published in this language.",
-    feedbackConsent: "I acknowledge privacy notice revision {revision} for this development form",
+    feedbackConsent: "I acknowledge privacy notice revision {revision} for this form",
     feedbackSubmit: "Send feedback",
     feedbackSubmitting: "Saving…",
     feedbackReceived: "Feedback saved",

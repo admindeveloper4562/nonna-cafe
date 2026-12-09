@@ -1,7 +1,7 @@
 # Project task register
 
-Document version: 0.2.84 candidate
-Updated: 2026-12-03
+Document version: 0.2.85 candidate
+Updated: 2026-12-04
 
 Application version: 0.1.0 (unreleased)
 Frozen specifications: 0.1.0 and 0.2.0 (immutable)
@@ -10,19 +10,27 @@ The machine-readable registry is [docs/implementation/tasks.json](docs/implement
 
 ## Current inventory
 
-101 registered tasks: **92 complete, 9 in progress, 0 not started**. This counts engineering tasks only. It does not close the 251 entries in NONNA-DELTA-001 or establish release readiness.
+131 registered tasks: **92 complete, 39 in progress, 0 not started**. The 30 PF-01–PF-30 tasks are open implementation work; this count does not close the 251 entries in NONNA-DELTA-001 or establish release readiness.
 
-In progress: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-003, RMSQA-001, AUTH-EMAIL-001, RESEND-001.
+In progress: CLOUD-001, QA-005, CFG-001, CFG-002, CFG-003, EMP-003, RMSQA-001, AUTH-EMAIL-001, RESEND-001, and PF-01 through PF-30.
 
-Canonical `develop` is `73b828c108fc9275fe5fb4972a730f3a8c2bcfcf` (tree `ead84f433e08112ff9d00906dc8d40e1111a2fa0`). PR #56 exact head `0712cfdba3c8472e8be90a34b617dbca429e8db1` has the same tree and passed engineering run `47015021157` and frozen-spec run `47015021148`. It is integrated. PRs #46–#48 are closed/merged in GitHub through source ancestry in PR #49; do not treat them as separately qualified integration boundaries.
+Canonical `develop` was refreshed on 2026-12-04 at `999a04306de499eb0dcaf0dc3bf80854baae5440` (tree `f382c5b643153fcc35f19f8a643d65a5cb4cdbe6`). The preserved production-foundation checkpoint `68675c2257f92c35ea9c9da490a1416fca5ad41a` is directly based on that tree. The previous PR #56 evidence remains historical and is not current-candidate qualification.
 
 ## Current candidate
 
-Draft PR #57 on `feature/v022-protected-employee-roster` adds a separate disabled-by-default staging roster path with employee provenance isolation. Source implementation commit: `0fe4e94688054fb326bf58ee50a54f67c00451a2`; migration 0082 is candidate-only. Run 47020751547 hit the intentional draft guard; static/unit and browser jobs were skipped, so exact application qualification remains open. Frozen-spec run 47020751571 passed on the earlier draft head. After registry sync, fetch the exact head and run full ready-PR checks. Protected application activation, actual employee provisioning and independent security review remain separate gates.
+The dedicated candidate is `codex/production-foundation-20261204`, with first recoverable implementation commit `b663e3a8f539bd807d22cdda4b086fc80b6b10c8` and latest implementation commit `1b5e870f5b0d2c3ab8e07d8717f89db5417d2141`. Reviewable PR #83 is open; the candidate is not integrated into develop. It fixes the isolated test helper's `Env` typing, extends module readiness (PF-16/17/18/24/25), tests empty database replay (PF-08/09), enforces maintenance and publication policy (PF-07/20/21), scopes synthetic emergency suspensions and scheduled notifications, and fixes the release preflight's generated-manifest false positive. These slices do not close their full PF tasks.
+
+Local evidence on the implementation batch: frozen specifications, release manifest, media manifest, lint, typecheck, 442/442 unit tests across 89 files, production build, empty-schema replay and synthetic recovery passed. Exact engineering/frozen-spec runs 47368075573/47368075652 passed on predecessor `0e871d2`, including hosted E2E; current PR-head qualification and review are linked from PR #83. Local Playwright startup remains blocked by the Cloud/Miniflare `Request.cf` proxy reset. Preflight remains externally blocked by missing production D1/R2 bindings. G13 remains pending. No staging or production action occurred.
+
+Live develop has open PRs #79–#82. Preserve their branches and reconcile overlaps through existing protections. PR #79 overlaps Worker/configuration and zone-layout files; PR #80 precedes the divergent overlapping PR #81; PR #82 proposes migration 0092, to be centrally sequenced after current migration 0091. Do not duplicate or cherry-pick these changes into this candidate.
+
+### Previous candidate snapshot
+
+The prior PR #57 employee-roster entry is retained as historical evidence in the task registry and `docs/handover/CURRENT_CHECKPOINT_2026-12-03.md`; refresh GitHub before using any of its SHA or status details.
 
 Focused local evidence: API unit tests 6/6; protected roster UI browser test 1/1; targeted ESLint, TypeScript, build and SQLite migration replay through 0082 passed. No remote staging migration or application exposure was performed for this branch.
 
-## Current qualified and staging evidence
+## Previously qualified and staging evidence
 
 PR #56 qualification passed 244 unit tests and 88 browser tests (54 core, 7 privacy/settings, 27 restaurant-day/website), 332 total. Synthetic recovery restored 81 migrations, 8 R2 objects and 13 hashed files in 29.724 seconds. Production recovery objectives were not measured.
 

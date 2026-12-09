@@ -1,7 +1,16 @@
-import { ApiErrorSchema, FeedbackReceiptSchema, FeedbackSubmissionSchema, type FeedbackSubmission } from "../../packages/contracts/src";
+import { ApiErrorSchema, FeedbackAvailabilitySchema, FeedbackReceiptSchema, FeedbackSubmissionSchema, type FeedbackSubmission } from "../../packages/contracts/src";
 
 export class FeedbackApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); this.name = "FeedbackApiError"; }
+}
+
+export async function fetchFeedbackAvailability(locale: FeedbackSubmission["locale"], signal?: AbortSignal) {
+  const response = await fetch(`/api/v1/feedback/availability?locale=${encodeURIComponent(locale)}`, {
+    credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal,
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new FeedbackApiError(response.status, "Feedback is unavailable.");
+  return FeedbackAvailabilitySchema.parse(await response.json());
 }
 
 export async function submitFeedback(input: FeedbackSubmission, idempotencyKey: string) {

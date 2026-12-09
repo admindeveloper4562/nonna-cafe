@@ -12,6 +12,7 @@ import {
   DiningSessionCloseResultSchema,
   StaffDiningSessionsSchema,
   StaffTableOperationsSchema,
+  ProtectedActualStaffTableOperationsSchema,
   TableCompatibilityCreateInputSchema,
   TableCompatibilityEditInputSchema,
   TableStatusOperationInputSchema,
@@ -27,7 +28,7 @@ import {
   WaitlistSeatResultSchema,
   WaitlistTransitionInputSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedActor, getProtectedModuleActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const zoneLayoutApi = new Hono<RequestEnvironment>();
@@ -60,13 +61,7 @@ zoneLayoutApi.get("/staff/dining-sessions", async (context) => {
 zoneLayoutApi.get("/protected/staff/dining-sessions", async (context) => {
   context.header("Cache-Control", "no-store");
   context.header("X-Robots-Tag", "noindex, nofollow");
-  const env = context.env as Env & {
-    PROTECTED_STAFF_ORDERING_ENABLED?: string;
-    PROTECTED_SERVICE_DAYS_ENABLED?: string;
-  };
-  const featureEnabled = env.PROTECTED_STAFF_ORDERING_ENABLED === "true"
-    && env.PROTECTED_SERVICE_DAYS_ENABLED === "true";
-  const actor = await getProtectedActor(context, featureEnabled, "dining:write");
+  const actor = await getProtectedModuleActor(context, "staff_ordering", "dining:write");
   if (actor instanceof Response) return actor;
   const db = context.env.DB;
   if (!db) return apiFailure(context, "SERVICE_UNAVAILABLE", "Actual dining sessions are unavailable.", 503);
@@ -566,6 +561,61 @@ zoneLayoutApi.post("/staff/tables/:id/status", async (context) => {
   return context.json({ id, status: input.nextStatus, revision: input.expectedRevision + 1 });
 });
 
+zoneLayoutApi.get("/staff/protected/actual/tables/cleaning", async (context) => {
+  const access = await authorizeProtectedTableCleaning(context);
+  if (access instanceof Response) return access;
+  const includeUnavailable = hasCapability(access.actor, "tables:manage");
+  const result = await access.db.prepare(`SELECT table_row.id, table_row.zone_id AS zoneId, zone.name_th AS zoneName,
+      table_row.display_id AS displayId, table_row.capacity, table_row.layout_x AS layoutX,
+      table_row.layout_y AS layoutY, table_row.operational_status AS status, table_row.revision
+    FROM dining_tables table_row JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+    WHERE table_row.is_synthetic = 0 AND (table_row.operational_status <> 'unavailable' OR ? = 1)
+    ORDER BY zone.prefix, table_row.table_number LIMIT 500`).bind(Number(includeUnavailable)).all();
+  const parsed = ProtectedActualStaffTableOperationsSchema.safeParse({ tables: result.results, synthetic: false });
+  if (!parsed.success) return apiFailure(context, "SERVICE_UNAVAILABLE", "Actual table cleaning operations are unavailable.", 503);
+  context.header("Cache-Control", "no-store");
+  return context.json(parsed.data);
+});
+
+zoneLayoutApi.post("/staff/protected/actual/tables/:id/status", async (context) => {
+  const access = await authorizeProtectedTableCleaning(context, true);
+  if (access instanceof Response) return access;
+  const input = await parseBody(context, TableStatusOperationInputSchema);
+  if (input instanceof Response) return input;
+  const id = context.req.param("id");
+  const table = await access.db.prepare(`SELECT table_row.operational_status AS status, table_row.revision
+    FROM dining_tables table_row JOIN zones zone ON zone.id = table_row.zone_id AND zone.is_synthetic = 0
+    WHERE table_row.id = ? AND table_row.is_synthetic = 0`).bind(id).first<{ status: string; revision: number }>();
+  if (!table) return apiFailure(context, "NOT_FOUND", "The actual table was not found.", 404);
+  const canManage = hasCapability(access.actor, "tables:manage");
+  const managerOnly = input.reasonCode === "temporary_closure" || input.reasonCode === "reopened";
+  if (managerOnly && !canManage) return apiFailure(context, "FORBIDDEN", "Only a manager can change table availability.", 403);
+  if (table.revision !== input.expectedRevision) return apiFailure(context, "CONFLICT", "The table changed. Reload and try again.", 409);
+  const allowed = (table.status === "available" && input.nextStatus === "needs_cleaning" && input.reasonCode === "table_marked_dirty")
+    || (table.status === "needs_cleaning" && input.nextStatus === "cleaning" && input.reasonCode === "cleaning_started")
+    || (table.status === "cleaning" && input.nextStatus === "available" && input.reasonCode === "cleaning_completed")
+    || (canManage && table.status === "available" && input.nextStatus === "unavailable" && input.reasonCode === "temporary_closure")
+    || (canManage && table.status === "unavailable" && input.nextStatus === "available" && input.reasonCode === "reopened");
+  if (!allowed) return apiFailure(context, "CONFLICT", "That table state change is not allowed.", 409);
+  const now = new Date().toISOString();
+  try {
+    const results = await access.db.batch([
+      access.db.prepare(`UPDATE dining_tables SET operational_status = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND is_synthetic = 0 AND operational_status = ? AND revision = ?
+          AND EXISTS (SELECT 1 FROM zones WHERE id = dining_tables.zone_id AND is_synthetic = 0)`)
+        .bind(input.nextStatus, now, id, table.status, input.expectedRevision),
+      protectedLayoutAudit(access.db, access.actor.user.id, context.get("requestId"), "table.status.changed", "dining_table", id, now,
+        { from: table.status, to: input.nextStatus, reasonCode: input.reasonCode, revision: input.expectedRevision + 1 },
+        "dining_tables", input.expectedRevision + 1),
+    ]);
+    if (results[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "The table changed. Reload and try again.", 409);
+  } catch {
+    return apiFailure(context, "CONFLICT", "The table status could not be saved.", 409);
+  }
+  context.header("Cache-Control", "no-store");
+  return context.json({ id, status: input.nextStatus, revision: input.expectedRevision + 1 });
+});
+
 // Protected actual configuration is deliberately exposed on a separate, staging-only route
 // family. The legacy `/admin/zones` routes below remain local synthetic tools.
 zoneLayoutApi.get("/admin/protected/zones", async (context) => {
@@ -915,9 +965,16 @@ zoneLayoutApi.patch("/admin/table-compatibility/:id", async (context) => {
 
 type ZoneCapability = "zones:read" | "zones:write" | "tables:read" | "tables:clean" | "tables:manage" | "dining:read" | "dining:write";
 
+async function authorizeProtectedTableCleaning(context: RequestContext, mutation = false) {
+  const enabled = String((context.env as Env & { PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED?: string }).PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED) === "true";
+  const actor = await getProtectedModuleActor(context, "floor_operations", "tables:clean", mutation, "operation", enabled);
+  if (actor instanceof Response) return actor;
+  return { db: context.env.DB!, actor };
+}
+
 async function authorizeProtectedLayout(context: RequestContext, capability: "zones:read" | "zones:write", mutation = false) {
-  const featureEnabled = (context.env as Env & { PROTECTED_ZONE_LAYOUT_ENABLED?: string }).PROTECTED_ZONE_LAYOUT_ENABLED === "true";
-  const actor = await getProtectedActor(context, featureEnabled, capability, mutation);
+  const cmsEnabled = String((context.env as unknown as { PROTECTED_CMS_ENABLED?: string }).PROTECTED_CMS_ENABLED) === "true";
+  const actor = await getProtectedActor(context, cmsEnabled, capability, mutation, "configuration");
   if (actor instanceof Response) return actor;
   return { db: context.env.DB!, actor };
 }

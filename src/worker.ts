@@ -1,11 +1,12 @@
 import { Hono, type Context } from "hono";
-import { ApiErrorSchema, HealthResponseSchema } from "../packages/contracts/src";
+import { ApiErrorSchema, HealthResponseSchema, PublicReadinessSchema } from "../packages/contracts/src";
 import { mediaKeys } from "./media/manifest";
 import { R2MediaProvider } from "./media/provider";
 import { publicApi } from "./modules/public-api";
+import { publicFallbackRoute, renderPublicFallback } from "./modules/public-fallback";
 import { adminApi } from "./modules/admin-api";
 import { menuAdminApi } from "./modules/menu-admin";
-import { authApi } from "./modules/auth";
+import { authApi, isLocalDevelopment } from "./modules/auth";
 import { employeeAuthApi } from "./modules/employee-auth";
 import { credentialAuthApi } from "./modules/credential-auth";
 import { reservationApi } from "./modules/reservations";
@@ -36,10 +37,16 @@ import { rmsNotificationApi } from "./modules/rms-notifications";
 import { handleSystemNotificationsScheduled, systemNotificationApi } from "./modules/system-notifications";
 import { contactApi } from "./modules/contact";
 import { handleWeeklySettlementScheduled } from "./modules/weekly-settlement-snapshots";
+import { evaluateRuntimePolicy, isolatedTestOperationAuthorized, productionOperationAuthorized, protectedAuthRuntimeEnabled, publicContentServingAuthorized, readyForRequests, type RuntimeEnvironment } from "./runtime/environment-policy";
+import { emergencyControlRequired, emergencyIntakeModule, readOperationalEmergency } from "./runtime/operational-emergency";
 
 type WorkerVariables = { requestId: string };
 const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
 const requestIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
+
+function publicContentAvailable(env: RuntimeEnvironment) {
+  return publicContentServingAuthorized(env);
+}
 
 app.use("*", async (context, next) => {
   const supplied = context.req.header("x-request-id")?.trim();
@@ -65,8 +72,44 @@ app.get("/api/health", (context) => {
   return context.json({ status: "ok", service: "nonna-cafe" });
 });
 
+app.get("/readyz", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const databaseCheckSucceeded = await context.env.DB?.prepare("SELECT 1 AS ready")
+    .first<{ ready: number }>().then((row) => Boolean(row?.ready)).catch(() => false) ?? false;
+  const ready = readyForRequests(context.env, databaseCheckSucceeded);
+  return context.json(PublicReadinessSchema.parse({ status: ready ? "ready" : "not_ready" }), ready ? 200 : 503);
+});
+
+app.use("/api/v1/public", async (context, next) => {
+  if (!publicContentAvailable(context.env)) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
+});
+
+app.use("/api/v1/public/*", async (context, next) => {
+  if (!publicContentAvailable(context.env)) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
+});
+
+app.use("/api/v1/contact", async (context, next) => {
+  if (!publicContentAvailable(context.env)) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
+});
+
+app.use("/r/*", async (context, next) => {
+  if (!publicContentAvailable(context.env)) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  await next();
+});
+
 app.get("/media/assets/:id", async (context) => {
-  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+  if (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
     return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   }
   const approved = await context.env.DB.prepare(`SELECT derivative.object_key AS objectKey FROM media_derivatives derivative
@@ -79,6 +122,31 @@ app.get("/media/assets/:id", async (context) => {
   if (!approved) return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   const response = await new R2MediaProvider(context.env.MEDIA, new Set([approved.objectKey])).get(approved.objectKey);
   return response ?? errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
+});
+
+app.use("/api/v1/*", async (context, next) => {
+  const suspendedModule = emergencyIntakeModule(context.req.method, context.req.path);
+  if (!suspendedModule) return next();
+  // Guest ordering already applies the QR suspension inside its handlers. Keep its existing
+  // route-specific unavailable responses; this shared gate fills in the other synthetic paths.
+  const localSyntheticSuspension = isLocalDevelopment(context) && suspendedModule !== "guest_ordering";
+  const operationMode = productionOperationAuthorized(context.env)
+    || isolatedTestOperationAuthorized(context.env)
+    || localSyntheticSuspension
+    || (context.env.APP_ENV === "staging" && protectedAuthRuntimeEnabled(context.env));
+  if (operationMode && (localSyntheticSuspension || emergencyControlRequired(context.env, suspendedModule))) {
+    if (!context.env.DB) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
+    try {
+      const safety = await readOperationalEmergency(context.env.DB, localSyntheticSuspension);
+      if (!safety?.configured) return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
+      if (safety.suspendedModules.includes(suspendedModule)) {
+        return errorResponse(context, "SERVICE_UNAVAILABLE", "This service is temporarily unavailable.", 503);
+      }
+    } catch {
+      return errorResponse(context, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable.", 503);
+    }
+  }
+  await next();
 });
 
 app.route("/api/v1/public", publicApi);
@@ -117,7 +185,7 @@ app.route("/api/v1", systemNotificationApi);
 app.route("/api/v1", contactApi);
 
 app.get("/media/*", async (context) => {
-  if (context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
+  if (!publicContentAvailable(context.env) || context.env.MEDIA_PUBLISHING_ENABLED !== "true" || !context.env.MEDIA || !context.env.DB) {
     return errorResponse(context, "NOT_FOUND", "The requested media was not found.", 404);
   }
 
@@ -137,7 +205,68 @@ app.get("/media/*", async (context) => {
   return response;
 });
 
-app.notFound((context) => errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404));
+app.notFound(async (context) => {
+  const path = context.req.path;
+  if (path.startsWith("/api/") || path.startsWith("/media/") || path.startsWith("/r/")) {
+    return errorResponse(context, "NOT_FOUND", "The requested resource was not found.", 404);
+  }
+  const policy = evaluateRuntimePolicy(context.env);
+  const adminShell = path === "/admin" || path.startsWith("/admin/") || path === "/staff" || path.startsWith("/staff/");
+  const htmlDocument = path === "/" || /^\/index\.html?$/i.test(path) || /\.html?$/i.test(path);
+  const staticAsset = !htmlDocument && (path.startsWith("/assets/") || /\.[a-z0-9]{2,8}$/i.test(path));
+  if (adminShell && context.env.ASSETS?.fetch) {
+    const shell = await context.env.ASSETS.fetch(context.req.raw);
+    if (shell.status !== 404) return shell;
+
+    // Some local asset adapters do not apply SPA fallback for deep links. Keep the
+    // browser URL intact while explicitly loading the built application entry.
+    const entry = await context.env.ASSETS.fetch(new Request(new URL("/index.html", context.req.url), {
+      method: "GET",
+      headers: context.req.raw.headers,
+    }));
+    return entry.status === 404 ? shell : entry;
+  }
+  if (policy.environment === "production" && policy.lifecycle === "maintenance" && !staticAsset) {
+    context.header("Cache-Control", "no-store");
+    return context.html(maintenancePage, 503);
+  }
+  if (!publicContentAvailable(context.env) && !staticAsset) {
+    context.header("Cache-Control", "no-store");
+    return context.html(unconfiguredPage, 200);
+  }
+  if (staticAsset && context.env.ASSETS?.fetch) return context.env.ASSETS.fetch(context.req.raw);
+  const fallback = context.req.method === "GET" ? publicFallbackRoute(path) : null;
+  const renderFallback = (route: NonNullable<typeof fallback>) => renderPublicFallback(route, new URL(context.req.url),
+    async (projection) => app.fetch(new Request(new URL(`/api/v1/public${projection}`, context.req.url), {
+      headers: { Accept: "application/json" },
+    }), context.env), {
+      synthetic: context.env.APP_ENV === "development",
+      mediaEnabled: context.env.MEDIA_PUBLISHING_ENABLED === "true" && Boolean(context.env.MEDIA),
+    });
+  if (fallback?.standalone) {
+    context.header("Cache-Control", "no-store");
+    context.header("X-Robots-Tag", "noindex, nofollow");
+    return context.html((await renderFallback(fallback)).document);
+  }
+  if (!context.env.ASSETS?.fetch) return errorResponse(context, "SERVICE_UNAVAILABLE", "The application is temporarily unavailable.", 503);
+  const shell = await context.env.ASSETS.fetch(context.req.raw);
+  if (!fallback || shell.status !== 200 || !shell.headers.get("Content-Type")?.includes("text/html")) return shell;
+  // Preserve the SPA entry and its scripts. Only replace the marked noscript
+  // body; use a string callback so published text cannot expand replacement tokens.
+  try {
+    const original = await shell.clone().text();
+    const marker = /(<noscript\s+id=["']nonna-public-fallback["']\s*>)[\s\S]*?(<\/noscript>)/i;
+    if (!marker.test(original)) return shell;
+    const { main } = await renderFallback(fallback);
+    const headers = new Headers(shell.headers);
+    for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified", "Content-Range", "Accept-Ranges"]) headers.delete(name);
+    headers.set("Cache-Control", "no-store");
+    return new Response(original.replace(marker, (_match, start: string, end: string) => `${start}${main}${end}`), { status: shell.status, headers });
+  } catch {
+    // A fallback rendering failure must not prevent the existing SPA loading.
+    return shell;
+  }
+});
 
 app.onError((_error, context) => {
   console.error(JSON.stringify({ level: "error", code: "INTERNAL_ERROR", requestId: context.get("requestId") }));
@@ -148,11 +277,14 @@ function errorResponse(
   context: Context<{ Bindings: Env; Variables: WorkerVariables }>,
   code: string,
   message: string,
-  status: 404 | 500,
+  status: 404 | 500 | 503,
 ) {
   const payload = ApiErrorSchema.parse({ code, message, requestId: context.get("requestId") });
   return context.json(payload, status, { "Cache-Control": "no-store" });
 }
+
+const unconfiguredPage = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NONNA Café</title></head><body><main><h1>NONNA</h1><p>เว็บไซต์กำลังจัดเตรียม</p><p lang="en">The website is being prepared.</p></main></body></html>`;
+const maintenancePage = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NONNA Café</title></head><body><main><h1>NONNA</h1><p>ขณะนี้เว็บไซต์กำลังปิดปรับปรุง โปรดกลับมาอีกครั้ง</p><p lang="en">The website is temporarily unavailable for maintenance. Please check back later.</p></main></body></html>`;
 
 async function handleScheduled(event: Pick<ScheduledEvent, "scheduledTime" | "cron">, environment: Env) {
   await Promise.all([

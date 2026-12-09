@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PrivacyRequestInputSchema, type AdminSession } from "../../../packages/contracts/src";
+import { PrivacyRequestInputSchema, type AdminSession, type FeedbackRetentionManagement } from "../../../packages/contracts/src";
 import type { PrivacyAdminResponse, PrivacyRequestInput, ProtectedPrivacyRetentionPreview } from "../../../src/client/privacy-api";
 import {
   activateRetentionPolicy, createRetentionException, createPrivacyHold, createPrivacyRequest, draftRetentionPolicy,
   executePrivacyRequest, getPrivacyManagement, getPrivacyRequest, liftPrivacyHold, reconcileRestoredPrivacyData,
   resolvePrivacyRequest, revokeRetentionException, verifyPrivacyRequest, disposeEmployeePhoto, minimizeFormerEmployeeMetadata,
   getProtectedPrivacyRetentionPreview,
+  getFeedbackRetentionPolicies, draftFeedbackRetentionPolicy, activateFeedbackRetentionPolicy, retireFeedbackRetentionPolicy,
 } from "../../../src/client/privacy-api";
 import "./privacy.css";
 
@@ -275,9 +276,9 @@ function ProtectedPrivacyPreview({ session }: { session: AdminSession }) {
 
   return <section className="admin-view privacy-view">
     <header className="admin-page-heading">
-      <p className="admin-kicker">Protected · read-only · preview only</p>
+      <p className="admin-kicker">Protected · retention review</p>
       <h1>Privacy &amp; Data</h1>
-      <p>ดูผลประมาณการข้อมูลจริงใน staging เท่านั้น หน้านี้ไม่แก้ไขหรือลบข้อมูล และไม่สลับไปใช้ข้อมูลสังเคราะห์เมื่ออ่านไม่สำเร็จ</p>
+      <p>ตรวจจำนวนระเบียนที่เข้าเกณฑ์โดยไม่ลบข้อมูล และจัดการนโยบาย feedback เฉพาะเมื่อได้รับสิทธิ์ ไม่มีการสลับไปใช้ข้อมูลสังเคราะห์เมื่ออ่านไม่สำเร็จ</p>
     </header>
     <section className="admin-panel privacy-panel" aria-labelledby="protected-retention-title">
       <div className="privacy-detail-heading">
@@ -291,7 +292,7 @@ function ProtectedPrivacyPreview({ session }: { session: AdminSession }) {
       {loading && <p role="status">กำลังอ่าน protected preview…</p>}
       {!loading && !data && !error && <p>ไม่มีข้อมูล preview ที่โหลดได้</p>}
       {data && <>
-        <p className="admin-success" role="status">Staging preview · ตรวจเมื่อ {new Date(data.asOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · ไม่มีการลบข้อมูล</p>
+        <p className="admin-success" role="status">Retention preview · ตรวจเมื่อ {new Date(data.asOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })} · ไม่มีการลบข้อมูล</p>
         <div className="privacy-summary">
           <article className="admin-panel"><span>ขอบเขต</span><strong>Actual · {data.environment}</strong></article>
           <article className="admin-panel"><span>การดำเนินการ</span><strong>Preview only</strong></article>
@@ -317,7 +318,89 @@ function ProtectedPrivacyPreview({ session }: { session: AdminSession }) {
         </section>
       </>}
     </section>
+    {session.user.role === "owner" && <FeedbackRetentionPolicies key={session.csrfToken} session={session} onChanged={load} />}
     <p className="admin-alert" role="note">การอนุมัติด้านกฎหมาย การเปิดใช้นโยบายจริง และ production retention ยังคงรอการยืนยันจาก owner แยกต่างหาก</p>
+  </section>;
+}
+
+function FeedbackRetentionPolicies({ session, onChanged }: { session: AdminSession; onChanged: () => Promise<void> }) {
+  const [data, setData] = useState<FeedbackRetentionManagement | null>(null);
+  const [purpose, setPurpose] = useState("");
+  const [days, setDays] = useState("");
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const locked = useRef(true);
+  const mounted = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    mounted.current = true;
+    void getFeedbackRetentionPolicies().then((next) => { if (!cancelled) setData(next); })
+      .catch(() => { if (!cancelled) setError("นโยบาย feedback ไม่พร้อมใช้งาน โปรดตรวจสอบสิทธิ์และการเปิดใช้ / Feedback policy access unavailable."); })
+      .finally(() => { if (!cancelled) { locked.current = false; setBusy(false); } });
+    return () => { cancelled = true; mounted.current = false; };
+  }, []);
+  async function run(action?: () => Promise<unknown>, success?: string) {
+    if (locked.current) return;
+    locked.current = true; setBusy(true); setError(""); setNotice("");
+    try {
+      if (action) { await action(); if (mounted.current) setNotice(success ?? "Saved."); }
+    } catch {
+      if (mounted.current) setError("ไม่สามารถยืนยันผลการบันทึกได้ โปรดตรวจสอบสถานะล่าสุดก่อนลองใหม่ / Action not confirmed; review the latest state.");
+    }
+    try {
+      const next = await getFeedbackRetentionPolicies();
+      if (mounted.current) { setData(next); if (action) void onChanged(); }
+    } catch {
+      if (mounted.current) { setData(null); setError("ไม่สามารถอ่านสถานะล่าสุดได้ / Latest policy state unavailable."); }
+    } finally {
+      locked.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+  const active = data?.policies.find((policy) => policy.state === "active");
+  return <section className="admin-panel privacy-panel" aria-labelledby="feedback-retention-policy-title">
+    <div className="privacy-detail-heading"><div>
+      <h2 id="feedback-retention-policy-title">นโยบายเก็บรักษา feedback / Feedback retention</h2>
+      <p>เฉพาะข้อมูลจริงและเจ้าของร้านที่ได้รับสิทธิ์ ไม่ใช้ค่าเริ่มต้นสังเคราะห์หรืออนุมัติการลบข้อมูล / Actual-scope owner policy only; no deletion.</p>
+    </div><button className="admin-secondary-button" type="button" disabled={busy} onClick={() => void run()}>Refresh policies</button></div>
+    {error && <p className="admin-alert" role="alert">{error}</p>}
+    {notice && <p className="admin-success" role="status">{notice}</p>}
+    {busy && <p role="status">กำลังดำเนินการ / Loading…</p>}
+    {data && <>
+      <p>{data.activationAllowed ? "เปิดให้เจ้าของยืนยันนโยบาย / Approval gate enabled." : "ยังไม่อนุมัตินโยบายด้านความเป็นส่วนตัว / Owner/legal approval required before activation."}</p>
+      <p>Active policy: {active ? `${active.retentionDays ?? "not configured"} days · rev ${active.revision}` : "not configured"} · Eligible records (estimate): {data.eligibleCount ?? "not configured"}</p>
+      <form className="admin-form-grid" onSubmit={(event) => {
+        event.preventDefault();
+        void run(async () => {
+          await draftFeedbackRetentionPolicy({ purpose, retentionDays: days === "" ? null : Number(days) }, session.csrfToken);
+          if (mounted.current) { setPurpose(""); setDays(""); }
+        }, "บันทึกร่างแล้ว / Draft saved; not active.");
+      }}>
+        <label className="privacy-wide">วัตถุประสงค์ / Purpose<textarea value={purpose} onChange={(event) => setPurpose(event.target.value)} required maxLength={240} disabled={busy} /></label>
+        <label>ระยะเวลา (วัน) / Days<input type="number" min="1" max="36500" step="1" value={days} onChange={(event) => setDays(event.target.value)} disabled={busy} /></label>
+        <div className="admin-form-actions privacy-wide"><button className="admin-secondary-button" disabled={busy || !purpose.trim()}>Save draft</button></div>
+      </form>
+      <div className="privacy-policy-list" aria-live="polite">
+        {data.policies.length === 0 && <p>ยังไม่มีนโยบาย feedback / No feedback policies.</p>}
+        {data.policies.map((policy) => <article key={policy.id}>
+          <strong>{policy.state} · rev {policy.revision}</strong><span>{policy.purpose}</span>
+          <span>{policy.retentionDays === null ? "not configured" : `${policy.retentionDays} days`}</span>
+          {policy.approvedAt && <span>Approved: {new Date(policy.approvedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</span>}
+          {policy.state === "draft" && <button className="admin-primary-button" type="button" disabled={busy || !data.activationAllowed || policy.retentionDays === null} onClick={() => {
+            if (window.confirm(`Activate this ${policy.retentionDays}-day feedback policy${active ? ` and retire the current ${active.retentionDays}-day policy` : ""}? Confirm only after owner/legal review. No records will be deleted.`)) {
+              void run(() => activateFeedbackRetentionPolicy(policy.id, { expectedRevision: policy.revision, expectedActive: active ? { id: active.id, revision: active.revision } : null, confirmed: true }, session.csrfToken), "Activated approved feedback policy. No records deleted.");
+            }
+          }}>Activate approved policy</button>}
+          {policy.state !== "retired" && <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => {
+            if (window.confirm(policy.state === "active" ? "Retire this active feedback policy? New feedback intake will become unconfigured. Existing records will not be deleted." : "Retire this draft?")) {
+              void run(() => retireFeedbackRetentionPolicy(policy.id, { expectedRevision: policy.revision, confirmed: true }, session.csrfToken), "Policy retired. No records deleted.");
+            }
+          }}>Retire policy</button>}
+        </article>)}
+      </div>
+      <p>แสดงสูงสุด 100 นโยบาย (active ก่อน) / Up to 100 policies, active first. Legal holds and retention exceptions remain in force. Customer rights requests and disposition are not enabled by this workspace.</p>
+    </>}
   </section>;
 }
 

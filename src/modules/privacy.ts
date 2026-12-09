@@ -5,6 +5,8 @@ import {
   PrivacyExceptionInputSchema,
   PrivacyHoldInputSchema,
   PrivacyPolicyDraftInputSchema,
+  FeedbackRetentionDraftSchema, FeedbackRetentionActivateSchema, FeedbackRetentionRetireSchema,
+  FeedbackRetentionManagementSchema, FeedbackRetentionResultSchema,
   PrivacyRequestDetailSchema,
   PrivacyRequestInputSchema,
   PrivacyRequestResultSchema,
@@ -15,6 +17,7 @@ import {
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, getProtectedActor, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
+import { protectedFeedbackAuthorized } from "../runtime/environment-policy";
 
 const ledgerPrefix = "private/privacy-tombstones/v1/";
 const evidenceDispositionPrefix = "private/privacy-dispositions/v1/payment-evidence/";
@@ -63,7 +66,7 @@ privacyApi.post("/admin/privacy/protected/retention-preview", async (context) =>
     const policies = await context.env.DB!.prepare(`SELECT record_type AS recordType, retention_days AS retentionDays,
         state, revision, approved_by AS approvedBy, approved_at AS approvedAt
       FROM retention_policies WHERE is_synthetic = 0 AND record_type IN ('reservation', 'feedback')
-      ORDER BY record_type, revision DESC`).all<{
+      ORDER BY record_type, CASE WHEN record_type = 'feedback' AND state = 'active' THEN 0 ELSE 1 END, revision DESC`).all<{
         recordType: "reservation" | "feedback"; retentionDays: number | null;
         state: "draft" | "active" | "retired"; revision: number; approvedBy: string | null; approvedAt: string | null;
       }>();
@@ -85,13 +88,132 @@ privacyApi.post("/admin/privacy/protected/retention-preview", async (context) =>
       { scope: "actual", previewOnly: true, at: now, records }, now).run();
     context.header("Cache-Control", "no-store");
     return context.json({
-      scope: "actual", environment: "staging", previewOnly: true, deletionPerformed: false, asOf: now, records,
+      scope: "actual", environment: context.env.APP_ENV, previewOnly: true, deletionPerformed: false, asOf: now, records,
       exclusions: { paymentEvidence: "manual_owner_disposition_360_days", financialRecords: "excluded_pending_legal_retention_policy",
         employeePhotos: "listed_in_employee_history_and_manual_owner_disposition", employeeMetadata: "excluded_pending_actual_employee_metadata_lifecycle" },
     });
   } catch {
     return apiFailure(context, "SERVICE_UNAVAILABLE", "The protected retention preview is temporarily unavailable.", 503);
   }
+});
+
+// Only the actual feedback scope authorized by the existing feedback runtime is eligible.
+// This must not be used as a general replacement for the development-only owner helper.
+async function feedbackPolicyOwner(context: RequestContext, mutation = false) {
+  const actor = await getProtectedActor(context, protectedFeedbackAuthorized(context.env),
+    mutation ? "privacy:write" : "privacy:read", mutation);
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can manage feedback retention policies.", 403);
+  return actor;
+}
+
+const feedbackPolicyPath = "/admin/privacy/protected/feedback-policies";
+const feedbackPolicyScope = "record_type = 'feedback' AND is_synthetic = 0";
+
+privacyApi.get(feedbackPolicyPath, async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await feedbackPolicyOwner(context);
+  if (actor instanceof Response) return actor;
+  try {
+    const rows = await context.env.DB!.prepare(`SELECT id, purpose, retention_days AS retentionDays, state, revision,
+        approved_at AS approvedAt FROM retention_policies WHERE ${feedbackPolicyScope}
+        ORDER BY CASE state WHEN 'active' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END, created_at DESC, id DESC LIMIT 100`)
+      .all<PrivacyPolicyRow>();
+    const active = rows.results.find((row) => row.state === "active");
+    const eligibleCount = active?.approvedAt && active.retentionDays !== null
+      ? await countRetentionEligible(context, "feedback", active.retentionDays, false) : null;
+    return context.json(FeedbackRetentionManagementSchema.parse({
+      activationAllowed: privacyPolicyApproved(context), policies: rows.results, eligibleCount,
+    }));
+  } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Feedback retention policies are temporarily unavailable.", 503); }
+});
+
+privacyApi.post(feedbackPolicyPath, async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await feedbackPolicyOwner(context, true);
+  if (actor instanceof Response) return actor;
+  const input = await readInput(context, FeedbackRetentionDraftSchema, 4096);
+  if (input instanceof Response) return input;
+  const db = context.env.DB!;
+  const id = crypto.randomUUID(), now = new Date().toISOString();
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO retention_policies (id, record_type, purpose, retention_days, state, is_synthetic, created_at, updated_at)
+        VALUES (?, 'feedback', ?, ?, 'draft', 0, ?, ?)`)
+        .bind(id, input.purpose, input.retentionDays, now, now),
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        VALUES (?, ?, 'privacy.policy.drafted', 'retention_policy', ?, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ recordType: "feedback", isSynthetic: false, revision: 1 })),
+    ]);
+    return context.json(FeedbackRetentionResultSchema.parse({ id, state: "draft", revision: 1 }), 201);
+  } catch { return apiFailure(context, "CONFLICT", "The feedback retention draft could not be saved.", 409); }
+});
+
+// The first statement records a uniquely identified authorization event only if the current
+// draft AND the current active policy match the owner's reviewed snapshot. All subsequent
+// updates are conditioned on that event in the same atomic D1 batch. No event on conflict.
+privacyApi.post(`${feedbackPolicyPath}/:id/activate`, async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await feedbackPolicyOwner(context, true);
+  if (actor instanceof Response) return actor;
+  if (!privacyPolicyApproved(context)) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner/legal privacy policy approval is required before activation.", 503);
+  const input = await readInput(context, FeedbackRetentionActivateSchema, 2048);
+  if (input instanceof Response) return input;
+  const db = context.env.DB!;
+  const id = context.req.param("id"), now = new Date().toISOString(), eventId = crypto.randomUUID();
+  const active = input.expectedActive;
+  const activeGuard = active
+    ? `EXISTS (SELECT 1 FROM retention_policies WHERE ${feedbackPolicyScope} AND state = 'active' AND id = ? AND revision = ?)`
+    : `NOT EXISTS (SELECT 1 FROM retention_policies WHERE ${feedbackPolicyScope} AND state = 'active')`;
+  const eventGuard = "EXISTS (SELECT 1 FROM audit_events WHERE id = ?)";
+  try {
+    const results = await db.batch([
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'privacy.policy.activated', 'retention_policy', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM retention_policies WHERE ${feedbackPolicyScope} AND id = ? AND state = 'draft'
+          AND revision = ? AND retention_days IS NOT NULL) AND ${activeGuard} RETURNING id`)
+        .bind(eventId, actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ recordType: "feedback", isSynthetic: false, revision: input.expectedRevision + 1, replaced: active }),
+          id, input.expectedRevision, ...(active ? [active.id, active.revision] : [])),
+      db.prepare(`UPDATE retention_policies SET state = 'retired', revision = revision + 1, updated_at = ?
+        WHERE ${feedbackPolicyScope} AND state = 'active' AND ${eventGuard} RETURNING id`).bind(now, eventId),
+      db.prepare(`UPDATE retention_policies SET state = 'active', approved_by = ?, approved_at = ?, revision = revision + 1, updated_at = ?
+        WHERE ${feedbackPolicyScope} AND id = ? AND state = 'draft' AND revision = ? AND retention_days IS NOT NULL
+          AND ${eventGuard} RETURNING id`).bind(actor.user.id, now, now, id, input.expectedRevision, eventId),
+    ]);
+    if (results[0]?.results?.length !== 1 || results[1]?.results?.length !== (active ? 1 : 0) || results[2]?.results?.length !== 1) {
+      return apiFailure(context, "CONFLICT", "The reviewed policy changed. Reload before activating.", 409);
+    }
+    return context.json(FeedbackRetentionResultSchema.parse({ id, state: "active", revision: input.expectedRevision + 1 }));
+  } catch { return apiFailure(context, "CONFLICT", "The feedback retention policy could not be activated.", 409); }
+});
+
+// Retiring a policy never deletes feedback. With no approved active policy, new actual intake
+// is unconfigured through the existing feedback prerequisite query. Holds/exceptions remain intact.
+privacyApi.post(`${feedbackPolicyPath}/:id/retire`, async (context) => {
+  context.header("Cache-Control", "no-store");
+  const actor = await feedbackPolicyOwner(context, true);
+  if (actor instanceof Response) return actor;
+  const input = await readInput(context, FeedbackRetentionRetireSchema, 1024);
+  if (input instanceof Response) return input;
+  const db = context.env.DB!;
+  const id = context.req.param("id"), now = new Date().toISOString(), eventId = crypto.randomUUID();
+  try {
+    const results = await db.batch([
+      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, 'privacy.policy.retired', 'retention_policy', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM retention_policies WHERE ${feedbackPolicyScope} AND id = ?
+          AND state IN ('draft', 'active') AND revision = ?) RETURNING id`)
+        .bind(eventId, actor.user.id, id, context.get("requestId"), now,
+          JSON.stringify({ recordType: "feedback", isSynthetic: false, revision: input.expectedRevision + 1 }), id, input.expectedRevision),
+      db.prepare(`UPDATE retention_policies SET state = 'retired', revision = revision + 1, updated_at = ?
+        WHERE ${feedbackPolicyScope} AND id = ? AND state IN ('draft', 'active') AND revision = ?
+          AND EXISTS (SELECT 1 FROM audit_events WHERE id = ?) RETURNING id`).bind(now, id, input.expectedRevision, eventId),
+    ]);
+    if (results[0]?.results?.length !== 1 || results[1]?.results?.length !== 1) return apiFailure(context, "CONFLICT", "The policy changed. Reload before retiring.", 409);
+    return context.json(FeedbackRetentionResultSchema.parse({ id, state: "retired", revision: input.expectedRevision + 1 }));
+  } catch { return apiFailure(context, "CONFLICT", "The feedback retention policy could not be retired.", 409); }
 });
 
 privacyApi.get("/admin/privacy", async (context) => {
@@ -156,7 +278,9 @@ privacyApi.post("/admin/privacy/employee-photos/:id/dispose", async (context) =>
   if (actor instanceof Response) return actor;
   if (actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can authorize employee photo disposition.", 403);
   const synthetic = !("executionScope" in actor);
-  if ((synthetic && context.env.APP_ENV !== "development") || (!synthetic && context.env.APP_ENV !== "staging")) {
+  if ((synthetic && context.env.APP_ENV !== "development")
+    || (!synthetic && context.env.APP_ENV !== "staging" && context.env.APP_ENV !== "production")
+    || (!synthetic && context.env.APP_ENV === "production" && !privacyPolicyApproved(context))) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   const bucket = context.env.PRIVATE_MEDIA;
@@ -719,7 +843,7 @@ async function owner(context: RequestContext, mutation = false): Promise<Actor |
 }
 
 async function employeePhotoDispositionOwner(context: RequestContext) {
-  if (context.env.APP_ENV === "staging") {
+  if (context.env.APP_ENV === "staging" || context.env.APP_ENV === "production") {
     return getProtectedActor(context, String(context.env.PROTECTED_PRIVACY_ENABLED) === "true", "privacy:write", true);
   }
   if (context.env.APP_ENV !== "development") {

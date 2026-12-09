@@ -1,13 +1,16 @@
 import { defineConfig } from "@playwright/test";
 
+const isolatedOwnerSetup = process.env.NONNA_E2E_OWNER_SETUP === "true";
+const testOrigin = "http://127.0.0.1:5174";
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
-  retries: process.env.CI ? 1 : 0,
+  retries: isolatedOwnerSetup ? 0 : process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: "http://127.0.0.1:5174",
+    baseURL: testOrigin,
     browserName: "chromium",
     headless: true,
     trace: "retain-on-failure",
@@ -19,7 +22,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "node scripts/e2e-server.mjs",
-    url: "http://127.0.0.1:5174",
+    url: testOrigin,
     reuseExistingServer: false,
     timeout: 120_000,
   },

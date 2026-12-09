@@ -1,7 +1,8 @@
 import {
   AdminZoneLayoutSchema, DiningTableSchema, DiningZoneSchema, TableCompatibilitySchema,
   ProtectedAdminZoneLayoutSchema,
-  StaffTableOperationsSchema, StaffDiningSessionsSchema, ProtectedStaffDiningSessionsSchema,
+  ProtectedActualStaffTableOperationsSchema, ProtectedStaffDiningSessionsSchema,
+  StaffTableOperationsSchema, StaffDiningSessionsSchema,
   DiningSessionCreateResultSchema, DiningSessionMoveResultSchema, DiningSessionCloseResultSchema,
   WaitlistEntrySchema, WaitlistListSchema, WaitlistMutationResultSchema, WaitlistSeatResultSchema,
   GuestOrderInputSchema, GuestOrderReceiptSchema, ProtectedStaffOrderReceiptSchema,
@@ -44,6 +45,13 @@ export function editTableCompatibility(id: string, body: unknown, csrf: string, 
 export function getStaffTableOperations() { return request("/api/v1/staff/tables/cleaning", StaffTableOperationsSchema); }
 export function updateStaffTableStatus(id: string, body: unknown, csrf: string) {
   return request(`/api/v1/staff/tables/${encodeURIComponent(id)}/status`, undefined, { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
+}
+export function getProtectedActualTableOperations() {
+  return request("/api/v1/staff/protected/actual/tables/cleaning", ProtectedActualStaffTableOperationsSchema);
+}
+export function updateProtectedActualTableStatus(id: string, body: unknown, csrf: string) {
+  return request(`/api/v1/staff/protected/actual/tables/${encodeURIComponent(id)}/status`, undefined,
+    { method: "POST", headers: headers(csrf), body: JSON.stringify(body) });
 }
 export function getStaffDiningSessions() { return request("/api/v1/staff/dining-sessions", StaffDiningSessionsSchema); }
 export async function getProtectedStaffDiningSessions() {

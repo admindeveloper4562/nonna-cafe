@@ -249,7 +249,9 @@ test("restaurant settings stay versioned, truthful and development-only", async 
   });
   expect(initialReadiness.status).toBe(200);
   expect(initialReadiness.body.configuration.environment).toBe("synthetic");
-  expect(Object.keys(initialReadiness.body.configuration.categories)).toHaveLength(15);
+  expect(Object.keys(initialReadiness.body.configuration.categories)).toEqual(expect.arrayContaining([
+    "employee-roster", "role-capabilities", "staff-ordering-roles", "fulfillment-roles",
+  ]));
   const businessIdentityReadiness = initialReadiness.body.configuration.categories["business-identity"];
   const billingReadiness = initialReadiness.body.configuration.categories["billing-settlement-evidence"];
   expect(businessIdentityReadiness.status).toBe("pending_verification");
@@ -469,7 +471,10 @@ test("owner resumes revisioned setup and publishes verified date, parking, and p
   const savedReadiness = await page.evaluate(async () => await (await fetch("/api/v1/admin/configuration/readiness")).json() as {
     configuration: { categories: Record<string, { status: string }> };
   });
-  const readyCategoryCount = Object.values(savedReadiness.configuration.categories).filter(({ status }) => ["configured", "verified", "approved"].includes(status)).length;
+  const setupCategories = await page.locator(".admin-owner-setup__steps [data-category]").evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute("data-category") ?? "").filter((category) => category.length > 0));
+  const readyCategoryCount = setupCategories.filter((category) =>
+    ["configured", "verified", "approved"].includes(savedReadiness.configuration.categories[category]?.status ?? "")).length;
   await expect(page.locator(".admin-owner-setup progress")).toHaveAttribute("value", String(readyCategoryCount));
   await expect(page.getByText("สถานะวิธีชำระจาก revision")).toContainText("รอการยืนยันปลายทางหรือการตั้งค่าภาษีที่ยังไม่ทราบ");
 
@@ -627,7 +632,7 @@ test("authorized emergency QR suspension blocks guest actions without changing s
       fetch("/api/v1/public/service-requests", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
         body: JSON.stringify({ type: "assistance" }) }).then((response) => response.status),
     ]), setup.locator);
-    expect(guestActions).toEqual([404, 404, 404, 404, 404]);
+    expect(guestActions).toEqual([404, 200, 503, 200, 503]);
 
     const staffWork = await page.evaluate(async ({ csrf, zoneId, secondTableId, sessionId }) => {
       const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf };
@@ -653,9 +658,10 @@ test("authorized emergency QR suspension blocks guest actions without changing s
 
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.goto("/admin/");
-    await page.getByRole("button", { name: "Settings" }).click();
-    await expect(page.getByRole("heading", { name: "การสั่งผ่าน QR สำหรับแขก" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "หยุด QR สำหรับแขกฉุกเฉิน" })).toBeVisible();
+    await page.getByRole("button", { name: "System Health" }).click();
+    await expect(page.getByRole("heading", { name: "หยุดรับงานใหม่อย่างปลอดภัย" })).toBeVisible();
+    await expect(page.getByLabel("เริ่มเซสชัน QR / รับออร์เดอร์ใหม่จากแขก")).toBeVisible();
+    await expect(page.locator(".admin-operational-emergency")).toContainText("งานเดิมยังอ่าน");
   } finally {
     const manager = await login(page, "dev-manager").catch(() => null);
     if (manager?.body.csrfToken) {

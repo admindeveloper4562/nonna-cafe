@@ -31,6 +31,7 @@ import {
   type ReservationStatus,
 } from "../../packages/contracts/src";
 import { apiFailure, getActor, getProtectedActor, hasCapability, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { isolatedTestOperationAuthorized, productionOperationAuthorized } from "../runtime/environment-policy";
 
 export const reservationApi = new Hono<RequestEnvironment>();
 
@@ -451,6 +452,41 @@ async function createPublicReservation(context: RequestContext, scope: "syntheti
   const input = parsed.data;
   const policy = await publicReservationPolicy(db, scope);
   if (!policy || !policy.enabled) return apiFailure(context, "SERVICE_UNAVAILABLE", "Reservation requests are currently unavailable.", 503);
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const keyHash = await sha256(scopedIdempotencyKey(idempotencyKey, scope));
+  const payloadHash = await sha256(JSON.stringify(input));
+  const prior = await db.prepare(`
+    SELECT idem.payload_hash AS payloadHash, idem.expires_at AS expiresAt,
+           request.public_reference AS reference, request.status AS status, request.created_at AS createdAt,
+           request.status_token_expires_at AS statusTokenExpiresAt,
+           request.status_token_revoked_at AS revokedAt, request.status_token_hash AS tokenHash
+    FROM reservation_idempotency idem
+    JOIN reservation_requests request ON request.id = idem.reservation_id
+    WHERE idem.idempotency_key_hash = ? AND request.is_synthetic = ? LIMIT 1
+  `).bind(keyHash, provenance).first<{ payloadHash: string; expiresAt: string; reference: string; status: string; createdAt: string; statusTokenExpiresAt: string; revokedAt: string | null; tokenHash: string }>();
+  if (prior) {
+    if (prior.payloadHash !== payloadHash) return apiFailure(context, "CONFLICT", "This request key was already used for different reservation details.", 409);
+    if (prior.expiresAt <= createdAt) return apiFailure(context, "CONFLICT", "This retry key has expired. Start a new request.", 409);
+    const replayToken = await tokenFor(secret, scopedIdempotencyKey(idempotencyKey, scope));
+    if (prior.revokedAt || prior.statusTokenExpiresAt <= createdAt || prior.tokenHash !== await sha256(replayToken)) {
+      return apiFailure(context, "CONFLICT", "The status credential is no longer available. Use the approved contact channel.", 409);
+    }
+    context.header("Cache-Control", "no-store");
+    context.header("Referrer-Policy", "no-referrer");
+    return context.json(ReservationReceiptSchema.parse({
+      reference: prior.reference,
+      status: "pending",
+      statusToken: replayToken,
+      statusTokenExpiresAt: prior.statusTokenExpiresAt,
+      createdAt: prior.createdAt,
+      synthetic,
+    }));
+  }
+
+  if (!synthetic && !await actualReservationPrivacyPublished(db, input.locale)) {
+    return apiFailure(context, "SERVICE_UNAVAILABLE", "The published privacy notice is unavailable. Reservation requests are paused.", 503);
+  }
   if (input.consentNoticeVersion !== policy.noticeVersion) {
     return apiFailure(context, "INVALID_REQUEST", "The privacy notice has changed. Review it before continuing.", 422, { consentNoticeVersion: ["Review the current notice."] });
   }
@@ -492,36 +528,9 @@ async function createPublicReservation(context: RequestContext, scope: "syntheti
     return apiFailure(context, "INVALID_REQUEST", "The requested time is outside the configured synthetic service window.", 422, { requestedTimeLocal: ["Choose a time within the displayed development window."] });
   }
 
-  const now = new Date();
-  const createdAt = now.toISOString();
   const startAt = new Date(`${input.businessDate}T${input.requestedTimeLocal}:00+07:00`);
   const expiresAt = new Date(now.getTime() + policy.statusTokenTtlHours * 60 * 60 * 1000).toISOString();
   const idemExpiresAt = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString();
-  const keyHash = await sha256(scopedIdempotencyKey(idempotencyKey, scope));
-  const payloadHash = await sha256(JSON.stringify(input));
-  const prior = await db.prepare(`
-    SELECT idem.payload_hash AS payloadHash, idem.expires_at AS expiresAt,
-           request.public_reference AS reference, request.status AS status, request.created_at AS createdAt,
-           request.status_token_expires_at AS statusTokenExpiresAt
-    FROM reservation_idempotency idem
-    JOIN reservation_requests request ON request.id = idem.reservation_id
-    WHERE idem.idempotency_key_hash = ? AND request.is_synthetic = ? LIMIT 1
-  `).bind(keyHash, provenance).first<{ payloadHash: string; expiresAt: string; reference: string; status: string; createdAt: string; statusTokenExpiresAt: string }>();
-  if (prior) {
-    if (prior.payloadHash !== payloadHash) return apiFailure(context, "CONFLICT", "This request key was already used for different reservation details.", 409);
-    if (prior.expiresAt <= createdAt) return apiFailure(context, "CONFLICT", "This retry key has expired. Start a new request.", 409);
-    context.header("Cache-Control", "no-store");
-    context.header("Referrer-Policy", "no-referrer");
-    return context.json(ReservationReceiptSchema.parse({
-      reference: prior.reference,
-      status: "pending",
-      statusToken: await tokenFor(secret, scopedIdempotencyKey(idempotencyKey, scope)),
-      statusTokenExpiresAt: prior.statusTokenExpiresAt,
-      createdAt: prior.createdAt,
-      synthetic,
-    }));
-  }
-
   const limited = await consumeRateLimit(db, "create", context.req.header("cf-connecting-ip") ?? "local-development", createdAt, 8, 10, scope);
   if (!limited) return apiFailure(context, "RATE_LIMITED", "Too many reservation attempts. Wait a little before trying again.", 429);
   const id = crypto.randomUUID();
@@ -564,12 +573,16 @@ async function createPublicReservation(context: RequestContext, scope: "syntheti
     const replay = await db.prepare(`
       SELECT idem.payload_hash AS payloadHash, idem.expires_at AS expiresAt,
              request.public_reference AS reference, request.status AS status, request.created_at AS createdAt,
-             request.status_token_expires_at AS statusTokenExpiresAt
+             request.status_token_expires_at AS statusTokenExpiresAt,
+             request.status_token_revoked_at AS revokedAt, request.status_token_hash AS tokenHash
       FROM reservation_idempotency idem JOIN reservation_requests request ON request.id = idem.reservation_id
       WHERE idem.idempotency_key_hash = ? AND request.is_synthetic = ? LIMIT 1
-    `).bind(keyHash, provenance).first<{ payloadHash: string; expiresAt: string; reference: string; status: string; createdAt: string; statusTokenExpiresAt: string }>();
+    `).bind(keyHash, provenance).first<{ payloadHash: string; expiresAt: string; reference: string; status: string; createdAt: string; statusTokenExpiresAt: string; revokedAt: string | null; tokenHash: string }>();
     if (!replay || replay.payloadHash !== payloadHash || replay.expiresAt <= createdAt) {
       return apiFailure(context, "SERVICE_UNAVAILABLE", "The reservation could not be saved. Your details were not confirmed.", 503);
+    }
+    if (replay.revokedAt || replay.statusTokenExpiresAt <= createdAt || replay.tokenHash !== statusTokenHash) {
+      return apiFailure(context, "CONFLICT", "The status credential is no longer available. Use the approved contact channel.", 409);
     }
     context.header("Cache-Control", "no-store");
     context.header("Referrer-Policy", "no-referrer");
@@ -1521,9 +1534,15 @@ function reservationEnvironment(context: RequestContext) {
 
 function publicReservationEnvironment(context: RequestContext, scope: "synthetic" | "actual") {
   if (scope === "synthetic") return reservationEnvironment(context);
-  const environment = context.env as Env & { PROTECTED_ACTUAL_RESERVATIONS_ENABLED?: string };
-  if (environment.APP_ENV !== "staging" || environment.DEV_AUTH_ENABLED !== "false"
-    || String(environment.PROTECTED_AUTH_ENABLED) !== "true" || environment.PROTECTED_ACTUAL_RESERVATIONS_ENABLED !== "true") {
+  const environment = context.env as Env & {
+    PROTECTED_ACTUAL_RESERVATIONS_ENABLED?: string;
+  };
+  const appEnvironment = String(environment.APP_ENV ?? "");
+  const isolatedTest = appEnvironment === "test" && isolatedTestOperationAuthorized(environment);
+  if ((appEnvironment !== "staging" && appEnvironment !== "production" && !isolatedTest)
+    || environment.DEV_AUTH_ENABLED !== "false" || String(environment.PROTECTED_AUTH_ENABLED) !== "true"
+    || String(environment.PROTECTED_ACTUAL_RESERVATIONS_ENABLED) !== "true"
+    || (appEnvironment === "production" && !productionOperationAuthorized(environment))) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
   const secret = environment.RESERVATION_TOKEN_SECRET;
@@ -1535,8 +1554,13 @@ function publicReservationEnvironment(context: RequestContext, scope: "synthetic
 }
 
 function protectedReservationActor(context: RequestContext, capability: string, mutation = false) {
-  const enabled = (context.env as Env & { PROTECTED_ACTUAL_ARRIVALS_ENABLED?: string })
-    .PROTECTED_ACTUAL_ARRIVALS_ENABLED === "true";
+  const env = context.env as Env & {
+    PROTECTED_ACTUAL_RESERVATIONS_ENABLED?: string;
+    PROTECTED_ACTUAL_ARRIVALS_ENABLED?: string;
+  };
+  const arrivalMutation = /\/(?:arrival-options|arrive)$/.test(context.req.path);
+  const enabled = String(env.PROTECTED_ACTUAL_RESERVATIONS_ENABLED) === "true"
+    && (!arrivalMutation || String(env.PROTECTED_ACTUAL_ARRIVALS_ENABLED) === "true");
   return getProtectedActor(context, enabled, capability, mutation);
 }
 
@@ -1607,6 +1631,20 @@ async function actualAuthorPolicy(db: D1Database) {
   } catch {
     return null;
   }
+}
+
+// Match the actual public page projection, not the internal protected page slug.
+// A synthetic page, unpublished revision, or missing translation cannot authorize intake.
+async function actualReservationPrivacyPublished(db: D1Database, locale: "th-TH" | "en") {
+  const row = await db.prepare(`SELECT revision.id FROM protected_page_routes route
+    JOIN pages page ON page.id = route.page_id AND page.is_synthetic = 0
+    JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = ?
+    JOIN content_page_revisions revision ON revision.id = publication.revision_id
+      AND revision.page_id = page.id AND revision.is_synthetic = 0
+    WHERE route.public_slug = 'privacy' AND page.kind = 'page' AND page.archived_at IS NULL
+      AND revision.locale = publication.locale AND revision.state = 'published'
+    LIMIT 1`).bind(locale === "th-TH" ? "th" : "en").first<{ id: string }>();
+  return Boolean(row);
 }
 
 function publicReservationPolicy(db: D1Database, scope: "synthetic" | "actual") {

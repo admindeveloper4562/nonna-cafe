@@ -155,7 +155,7 @@ it("rejects a session beyond the 12-hour absolute age even if its stored expiry 
 });
 
 async function protectedAuthEnvironment(options: {
-  enabled: boolean; production?: boolean; identity?: boolean; role?: Actor["user"]["role"]; verifiedEmailHash?: string;
+  enabled: boolean; production?: boolean; productionAuthorized?: boolean; identity?: boolean; role?: Actor["user"]["role"]; verifiedEmailHash?: string;
 }) {
   const queries: string[] = [];
   const email = "owner@example.invalid";
@@ -186,8 +186,17 @@ async function protectedAuthEnvironment(options: {
     queries,
     env: {
       APP_ENV: options.production ? "production" : "staging",
+      APP_LIFECYCLE: options.production ? "unconfigured" : "maintenance",
+      DATA_PROVENANCE: options.production ? "actual" : "isolated",
+      RESOURCE_SCOPE: options.production ? "production" : "staging",
       DEV_AUTH_ENABLED: "false",
       PROTECTED_AUTH_ENABLED: options.enabled ? "true" : "false",
+      ...(options.productionAuthorized ? {
+        PROTECTED_OWNER_EMAIL: "owner@example.invalid",
+        PRODUCTION_AUTH_ENABLED: "true", PRODUCTION_OWNER_ACCESS_APPROVED: "true",
+        PRODUCTION_SECURITY_REVIEW_APPROVED: "true", PRODUCTION_OPERATION_ENABLED: "false",
+        PRODUCTION_RELEASE_APPROVED: "false",
+      } : {}),
       PUBLIC_ORIGIN: "",
       MEDIA_PUBLISHING_ENABLED: "false",
       ASSETS: { fetch: () => new Response() },
@@ -260,6 +269,20 @@ it("keeps protected staging session resolution off unless explicitly enabled", a
   expect(disabled.queries).toHaveLength(0);
 });
 
+it("accepts non-synthetic production owner identity for setup without authorizing restaurant operation", async () => {
+  const { env, queries } = await protectedAuthEnvironment({
+    enabled: true, production: true, productionAuthorized: true, identity: true,
+  });
+  const response = await worker.request("https://nonna.example/api/v1/auth/session", {
+    headers: { cookie: "nonna_session=protected-session-token" },
+  }, env);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ user: { id: "owner-protected-test", role: "owner" } });
+  expect(queries[0]).toContain("u.is_synthetic = 0");
+  expect(queries[0]).toContain("identity.is_synthetic = 0");
+});
+
 it("rejects a protected session when the verified email no longer matches the account address", async () => {
   const { env } = await protectedAuthEnvironment({ enabled: true, identity: true, verifiedEmailHash: "f".repeat(64) });
   const response = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/session", {
@@ -304,7 +327,7 @@ it("creates a protected owner password session only for an activated non-synthet
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
   } as unknown as Env;
 
@@ -393,6 +416,9 @@ async function protectedActorRequest(options: {
   if (options.csrf !== undefined) headers.set("X-CSRF-Token", options.csrf);
   const env = {
     APP_ENV: options.appEnv ?? "staging",
+    ...(options.appEnv === undefined || options.appEnv === "staging"
+      ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" }
+      : {}),
     DEV_AUTH_ENABLED: options.devAuthEnabled ?? "false",
     PROTECTED_AUTH_ENABLED: options.protectedAuthEnabled ?? "true",
     PROTECTED_TEST_FEATURE_ENABLED: options.featureEnabled ?? "true",

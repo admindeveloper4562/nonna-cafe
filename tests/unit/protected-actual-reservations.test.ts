@@ -51,6 +51,11 @@ function database(withActualPolicy = true) {
     .run("a".repeat(32), "b".repeat(64), emailHash, now, now);
   db.prepare(`INSERT INTO protected_auth_identities (user_id, auth_method, is_synthetic, created_at, activated_at)
     VALUES ('actual-author', 'email_password', 0, ?, ?)`).run(now, now);
+  db.prepare(`INSERT INTO settings_revisions
+    (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+    VALUES ('actual-operational-emergency', 'operational_emergency_suspension', 1,
+      '{"suspendedModules":[],"reasonCode":null}', 'published', 'actual-author', ?, ?)`)
+    .run(now, now);
   db.prepare(`INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at, auth_method)
     VALUES ('actual-reservation-session', 'actual-author', ?, ?, ?, ?, 'email_password')`)
     .run(tokenHash, staffCsrf, now, new Date(Date.now() + 60 * 60_000).toISOString());
@@ -67,6 +72,19 @@ function database(withActualPolicy = true) {
     db.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
       VALUES ('actual-reservation-policy', 'reservation_policy', 1, ?, 'published', 'actual-author', ?, ?)`)
       .run(policy("actual-notice-v7"), now, now);
+    // Actual-shaped data in the disposable database: use the protected CMS route
+    // and a locale-specific publication, not a synthetic notice or an internal public slug.
+    db.prepare(`INSERT INTO pages (id, slug, kind, is_synthetic, created_at, updated_at)
+      VALUES ('actual-privacy-page', 'protected-test-privacy', 'page', 0, ?, ?)`).run(now, now);
+    db.prepare(`INSERT INTO protected_page_routes (page_id, public_slug, created_by, created_at)
+      VALUES ('actual-privacy-page', 'privacy', 'actual-author', ?)`).run(now);
+    db.prepare(`INSERT INTO content_page_revisions
+      (id, slug, page_id, locale, revision, state, title, content_json, author_id, approval_state, is_synthetic, created_at, published_at)
+      VALUES ('actual-privacy-revision', 'protected-test-privacy', 'actual-privacy-page', 'en', 7,
+        'published', 'Test privacy notice', ?, 'actual-author', 'approved', 0, ?, ?)`)
+      .run(JSON.stringify([{ type: "paragraph", text: "Fictional notice for isolated reservation qualification only." }]), now, now);
+    db.prepare(`INSERT INTO page_publications (page_id, locale, revision_id, published_at)
+      VALUES ('actual-privacy-page', 'en', 'actual-privacy-revision', ?)`).run(now);
   }
   for (let weekday = 0; weekday < 7; weekday++) {
     db.prepare(`INSERT INTO reservation_service_windows
@@ -96,7 +114,7 @@ function database(withActualPolicy = true) {
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true", PROTECTED_ACTUAL_ARRIVALS_ENABLED: "true",
     RESERVATION_TOKEN_SECRET: secret, DB,
     PUBLIC_ORIGIN: host, MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() },
@@ -175,6 +193,57 @@ describe("protected actual public reservations", () => {
     expect(config.status).toBe(503);
     expect(response.status).toBe(503);
     expect(actualCount(db)).toBe(0);
+  });
+
+  it("pauses actual intake without the published notice in the requested language", async () => {
+    const { env, db } = database();
+    const missingTranslation = await submit(env, undefined, body("actual-notice-v7", { locale: "th-TH" }));
+    expect(missingTranslation.status).toBe(503);
+    db.prepare("DELETE FROM page_publications WHERE page_id = 'actual-privacy-page' AND locale = 'en'").run();
+    const unpublished = await submit(env);
+    expect(unpublished.status).toBe(503);
+    expect(actualCount(db)).toBe(0);
+    expect(db.prepare("SELECT COUNT(*) AS count FROM reservation_rate_limits WHERE scope = 'create'").get())
+      .toEqual({ count: 0 });
+  });
+
+  it("allows actual reservation journeys only in an authorized disposable test operation", async () => {
+    const { env, db } = database();
+    const isolated = {
+      ...env,
+      APP_ENV: "test",
+      APP_LIFECYCLE: "unconfigured",
+      DATA_PROVENANCE: "actual",
+      RESOURCE_SCOPE: "disposable",
+      TEST_RESOURCE_SCOPE: "disposable",
+      TEST_OPERATION_ENABLED: "true",
+      DEV_AUTH_ENABLED: "false",
+      PROTECTED_AUTH_ENABLED: "true",
+      PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true",
+    } as unknown as Env;
+
+    const configuration = await worker.request(`${host}/api/v1/reservation-config/public/actual`, {}, isolated);
+    expect(configuration.status).toBe(200);
+    expect(await configuration.json()).toMatchObject({ policy: { noticeVersion: "actual-notice-v7" } });
+
+    const created = await submit(isolated);
+    expect(created.status).toBe(201);
+    const receipt = await created.json() as { reference: string; statusToken: string; synthetic: boolean };
+    expect(receipt.synthetic).toBe(false);
+
+    const statusUrl = `${host}/api/v1/reservations/actual/${receipt.statusToken}`;
+    expect((await worker.request(statusUrl, {}, isolated)).status).toBe(200);
+    const cancelled = await worker.request(`${statusUrl}/cancel`, {
+      method: "POST", headers: { Origin: host },
+    }, isolated);
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toMatchObject({ reference: receipt.reference, status: "cancelled", synthetic: false });
+    expect(actualCount(db)).toBe(1);
+
+    const disabled = { ...isolated, TEST_OPERATION_ENABLED: "false" } as Env;
+    expect((await worker.request(`${host}/api/v1/reservation-config/public/actual`, {}, disabled)).status).toBe(404);
+    expect((await submit(disabled, undefined, body("actual-notice-v7", { guestName: "Blocked guest" }))).status).toBe(404);
+    expect(actualCount(db)).toBe(1);
   });
 
   it("uses only the actual privacy notice revision, validates the actual schedule, and returns a private receipt", async () => {

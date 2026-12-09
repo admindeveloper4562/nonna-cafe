@@ -1,8 +1,11 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { join, resolve } from "node:path";
 import { RestaurantSettingsSchema } from "../../packages/contracts/src";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 
 const databases: DatabaseSync[] = [];
 
@@ -54,16 +57,16 @@ async function fixture(options: { appEnv?: "staging" | "production"; cms?: strin
   const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
   const sqlite = new DatabaseSync(":memory:");
   databases.push(sqlite);
-  sqlite.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY, is_synthetic INTEGER NOT NULL, role TEXT NOT NULL);
-    CREATE TABLE settings_revisions (id TEXT PRIMARY KEY, setting_key TEXT NOT NULL, revision INTEGER NOT NULL,
-      value_json TEXT NOT NULL, state TEXT NOT NULL, author_id TEXT, created_at TEXT NOT NULL, published_at TEXT,
-      UNIQUE(setting_key, revision));
-    CREATE TABLE audit_events (id TEXT PRIMARY KEY, actor_id TEXT, action TEXT NOT NULL, entity_type TEXT NOT NULL,
-      entity_id TEXT NOT NULL, request_id TEXT NOT NULL, occurred_at TEXT NOT NULL, details_json TEXT NOT NULL);
-  `);
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  const migrationDirectory = resolve(process.cwd(), "migrations");
+  for (const migration of readdirSync(migrationDirectory).filter((file) => /^\d{4}_.+\.sql$/.test(file)).sort()) {
+    sqlite.exec(readFileSync(join(migrationDirectory, migration), "utf8"));
+  }
   const now = new Date().toISOString();
-  sqlite.prepare("INSERT INTO users VALUES ('owner-1', 0, 'owner'), ('synthetic-owner', 1, 'owner')").run();
+  sqlite.prepare(`INSERT INTO users (id, email, display_name, role, status, auth_provider, created_at, updated_at, is_synthetic)
+    VALUES ('owner-1', 'owner@example.test', 'Owner', 'owner', 'active', 'development', ?, ?, 0),
+      ('synthetic-owner', 'synthetic-owner@example.test', 'Synthetic Owner', 'owner', 'active', 'development', ?, ?, 1)`)
+    .run(now, now, now, now);
   sqlite.prepare(`INSERT INTO settings_revisions (id, setting_key, revision, value_json, state, author_id, created_at)
     VALUES ('synthetic-settings', 'restaurant_profile', 99, ?, 'published', 'synthetic-owner', ?),
       ('actual-settings-5', 'restaurant_profile', 5, ?, 'published', 'owner-1', ?),
@@ -93,6 +96,7 @@ async function fixture(options: { appEnv?: "staging" | "production"; cms?: strin
   const appEnv = options.appEnv ?? "staging";
   const env = {
     APP_ENV: appEnv, DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
     PROTECTED_CMS_ENABLED: options.cms ?? "true", DB,
     MEDIA_PUBLISHING_ENABLED: options.approvedMedia ? "true" : "false",
     ...(options.approvedMedia ? { MEDIA: {} } : {}),
@@ -148,7 +152,7 @@ describe("protected restaurant profile CMS", () => {
       VALUES ('actual-verification', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
         'actual-settings-5', 'request-1', ?, '{}')`).run(now);
 
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(200);
     const body = await response.json() as { displayName: string | null; synthetic: boolean };
     expect(body.displayName).toBe("Actual café");
@@ -178,7 +182,7 @@ describe("protected restaurant profile CMS", () => {
         'actual-settings-5', 'request-2', ?, ?)`)
       .run(now, now, JSON.stringify({ revision: 5, verification: "owner_attested_external_check", verifiedMethods: ["bank_transfer"] }));
 
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       synthetic: false,
@@ -188,7 +192,7 @@ describe("protected restaurant profile CMS", () => {
 
   it("does not expose unverified actual or synthetic profile data publicly", async () => {
     const f = await fixture();
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(404);
     expect(f.queries.some(({ sql }) => sql.includes("COALESCE(author.is_synthetic, 1) = ?"))).toBe(true);
   });
@@ -200,7 +204,7 @@ describe("protected restaurant profile CMS", () => {
     expect(f.queries).toHaveLength(0);
   });
 
-  it("rejects public actual settings in production even with protected CMS enabled", async () => {
+  it("keeps public actual settings closed in production until the release gate is authorized", async () => {
     const f = await fixture({ appEnv: "production" });
     f.sqlite.prepare(`INSERT INTO audit_events VALUES
       ('verify-prod', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
@@ -217,20 +221,23 @@ describe("protected restaurant profile CMS", () => {
     f.sqlite.prepare(`INSERT INTO audit_events VALUES
       ('verify-lang', 'owner-1', 'settings.restaurant_profile.verified', 'setting',
         'actual-settings-5', 'request-1', ?, '{}')`).run(new Date().toISOString());
-    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=en`, {}, f.env);
+    const response = await worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=en`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     expect(response.status).toBe(404);
     expect(await response.text()).not.toContain("Unpublished translation");
   });
 
   it("keeps approved QR and transfer instructions private until the destination is verified", async () => {
     const f = await fixture({ approvedMedia: true });
-    f.sqlite.exec(`
-      CREATE TABLE media_asset_records (asset_id TEXT, archived_at TEXT, rights_state TEXT,
-        local_development_approved INTEGER, owner_publication_status TEXT);
-      CREATE TABLE media_derivatives (media_id TEXT);
-      INSERT INTO media_asset_records VALUES ('approved-qr', NULL, 'approved', 0, 'approved');
-      INSERT INTO media_derivatives VALUES ('approved-qr');
-    `);
+    f.sqlite.prepare(`INSERT INTO media_asset_records
+      (asset_id, source_sha256, source_platform, source_post_url, commercial_status, venue_review,
+       people_review, watermark_review, owner_publication_status, created_at, rights_state, approval_actor,
+       local_development_approved)
+      VALUES ('approved-qr', ?, 'owner_upload', '', 'permitted', 'not_applicable', 'not_applicable',
+        'not_applicable', 'approved', ?, 'approved', 'owner-1', 0)`).run("a".repeat(64), new Date().toISOString());
+    f.sqlite.prepare(`INSERT INTO media_derivatives
+      (id, media_id, variant, object_key, mime, width, height, bytes, checksum, created_at)
+      VALUES ('approved-qr-thumbnail', 'approved-qr', 'thumbnail', 'private/approved-qr.webp',
+        'image/webp', 128, 128, 256, ?, ?)`).run("b".repeat(64), new Date().toISOString());
     const base = profile("Actual café");
     f.sqlite.prepare("UPDATE settings_revisions SET value_json = ? WHERE id = 'actual-settings-5'").run(JSON.stringify({
       ...base, paymentPolicy: {
@@ -243,7 +250,7 @@ describe("protected restaurant profile CMS", () => {
       (?, 'owner-1', ?, 'setting', 'actual-settings-5', ?, ?, ?)`);
     const now = new Date().toISOString();
     insert.run("verify-cash", "settings.restaurant_profile.verified", "request-1", now, "{}");
-    const request = () => worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, f.env);
+    const request = () => worker.request(`${f.host}/api/v1/public/restaurant-settings?locale=th`, {}, isolatedActualTestEnv(f.env as unknown as Record<string, unknown>));
     const cashOnly = await request();
     expect(cashOnly.status).toBe(200);
     expect(await cashOnly.json()).toMatchObject({ payment: {
@@ -269,9 +276,42 @@ describe("protected restaurant profile CMS", () => {
     expect(JSON.stringify(body)).not.toContain("Synthetic café");
   });
 
+  it("recognizes an active actual receptionist through the protected employee PIN identity", async () => {
+    const f = await fixture();
+    const read = () => worker.request(`${f.host}/api/v1/admin/configuration/readiness`, { headers }, f.env);
+    const initial = await read();
+    expect(initial.status).toBe(200);
+    expect(await initial.json()).toMatchObject({ configuration: { categories: { "staff-ordering-roles": { status: "missing" } } } });
+
+    const now = new Date().toISOString();
+    f.sqlite.prepare(`INSERT INTO users (id,email,display_name,role,status,auth_provider,created_at,updated_at,is_synthetic)
+      VALUES ('receptionist-1','receptionist@example.test','Actual receptionist','staff','active','development',?,?,0)`)
+      .run(now, now);
+    f.sqlite.prepare(`INSERT INTO employee_records
+      (id,user_id,employee_id,classification,full_name,email,position,employment_status,revision,created_at,updated_at,is_synthetic)
+      VALUES ('receptionist-record','receptionist-1','R001','R','Actual receptionist','receptionist@example.test',
+        'Receptionist','active',1,?,?,0)`).run(now, now);
+    f.sqlite.prepare(`INSERT INTO employee_auth_credentials
+      (employee_record_id,setup_expires_at,created_at,updated_at)
+      VALUES ('receptionist-record',?,?,?)`).run("2030-01-01T00:00:00.000Z", now, now);
+    const pending = await read();
+    expect(await pending.json()).toMatchObject({ configuration: { categories: { "staff-ordering-roles": { status: "missing" } } } });
+
+    f.sqlite.prepare(`UPDATE employee_auth_credentials SET activated_at=?,pin_salt=?,pin_hash=?,pin_iterations=200000
+      WHERE employee_record_id='receptionist-record'`).run(now, "a".repeat(32), "b".repeat(64));
+    f.sqlite.prepare(`INSERT INTO protected_auth_identities (user_id,auth_method,is_synthetic,created_at,activated_at)
+      VALUES ('receptionist-1','employee_pin',0,?,?)`).run(now, now);
+
+    const active = await read();
+    expect(active.status).toBe(200);
+    expect(await active.json()).toMatchObject({ configuration: { categories: { "staff-ordering-roles": { status: "configured" } } } });
+  });
+
   it("does not count a payment destination check as profile verification", async () => {
     const f = await fixture();
     const at = "2026-12-03T00:00:00.000Z";
+    f.sqlite.prepare(`INSERT INTO audit_events VALUES
+      ('profile-published', 'owner-1', 'settings.restaurant.published', 'setting', '5', 'request-publish', ?, '{}')`).run(at);
     const insert = f.sqlite.prepare(`INSERT INTO audit_events VALUES (?, 'owner-1', ?, 'setting',
       'actual-settings-7', ?, ?, '{}')`);
     insert.run("destination-check", "settings.restaurant_profile.payment_destination.verified", "request-1", at);

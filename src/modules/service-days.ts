@@ -15,7 +15,7 @@ import {
   RmsNotificationServiceDaySummaryPayloadSchema,
   RmsNotificationServiceDaySummaryResultSchema,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, getActor, getProtectedModuleActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
 import { readBoundedJsonBody } from "./request-body";
 
 export const serviceDaysApi = new Hono<RequestEnvironment>();
@@ -880,8 +880,7 @@ async function authorize(context: RequestContext, mutation = false) {
 
 async function authorizeActualServiceDays(context: RequestContext, mutation = false) {
   context.header("Cache-Control", "no-store");
-  const featureEnabled = String((context.env as Env & { PROTECTED_SERVICE_DAYS_ENABLED?: string }).PROTECTED_SERVICE_DAYS_ENABLED) === "true";
-  const actor = await getProtectedActor(context, featureEnabled, "service-days:manage", mutation);
+  const actor = await getProtectedModuleActor(context, "service_day", "service-days:manage", mutation);
   if (actor instanceof Response) return actor;
   if (actor.user.role !== "owner" && actor.user.role !== "manager") {
     return apiFailure(context, "FORBIDDEN", "Only an authorized owner or manager can manage actual service days.", 403);

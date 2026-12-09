@@ -27,9 +27,12 @@ test("feedback stays private, supports aggregate-only marketing access and formu
   try {
     await page.goto("/en/feedback");
     await expect(page.getByRole("heading", { level: 1, name: "How was your experience?" })).toBeVisible();
-    await expect(page.getByText(/does not contact the restaurant/)).toBeVisible();
-    await expect(page.getByRole("status")).toContainText(/submission is unavailable because no privacy notice is published/);
-    await expect(page.getByRole("button", { name: "Send feedback" })).toBeDisabled();
+    await expect(page.getByText(/stays private for the team to review and is not published publicly/)).toBeVisible();
+    await expect(page.getByRole("status")).toContainText(/survey or required policy is not ready/);
+    await expect(page.getByRole("button", { name: "Send feedback" })).toHaveCount(0);
+    const availability = await request.get("/api/v1/feedback/availability?locale=en");
+    expect(availability.status()).toBe(200);
+    expect(await availability.json()).toEqual({ state: "unconfigured" });
     const unavailable = await request.post("/api/v1/feedback", {
       headers: { "Idempotency-Key": crypto.randomUUID() },
       data: { locale: "en", overallRating: 4, foodRating: null, serviceRating: null, atmosphereRating: null,

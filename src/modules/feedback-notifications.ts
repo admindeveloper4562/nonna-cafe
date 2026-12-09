@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
   AdminFeedbackListSchema,
   AdminFeedbackSummarySchema,
+  FeedbackAvailabilitySchema,
   FeedbackModerationInputSchema,
   FeedbackReceiptSchema,
   FeedbackSubmissionSchema,
@@ -12,8 +13,8 @@ import {
   ReservationEmailSubmissionResultSchema,
 } from "../../packages/contracts/src";
 import { createResendAdapter, ProviderAdapterError, type EmailMessage } from "../providers/notification-adapters";
-import { apiFailure, getActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
-import { publishedPrivacyRevision } from "./contact";
+import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type RequestContext, type RequestEnvironment } from "./auth";
+import { actualFeedbackIntakeAuthorized, evaluateRuntimePolicy, protectedFeedbackAuthorized } from "../runtime/environment-policy";
 
 export const feedbackNotificationApi = new Hono<RequestEnvironment>();
 const maxFeedbackBody = 4096;
@@ -24,9 +25,59 @@ type ReservationEmailRuntime = Env & {
   RESEND_REPLY_TO?: string;
 };
 
+type FeedbackPrerequisites = { noticeId: string; noticeRevision: number; policyId: string | null; policyRevision: number | null };
+
+function feedbackIntakeScope(context: RequestContext): 0 | 1 | null {
+  if (!context.env.DB) return null;
+  if (context.env.APP_ENV === "development") {
+    const policy = evaluateRuntimePolicy(context.env);
+    return policy.state === "ready" && policy.provenance === "synthetic" && policy.resourceScope === "local" ? 1 : null;
+  }
+  return actualFeedbackIntakeAuthorized(context.env) ? 0 : null;
+}
+
+// Match the public page projection exactly: actual privacy pages are addressed by protected routes,
+// never by the internal draft slug. The active retention policy is a separate owner approval.
+function feedbackPrerequisiteQuery(synthetic: 0 | 1) {
+  return synthetic ? `SELECT revision.id AS noticeId, revision.revision AS noticeRevision,
+      NULL AS policyId, NULL AS policyRevision
+    FROM pages page JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = ?
+    JOIN content_page_revisions revision ON revision.id = publication.revision_id AND revision.page_id = page.id
+    WHERE page.slug = 'privacy' AND page.kind = 'page' AND page.archived_at IS NULL
+      AND page.is_synthetic = 1 AND revision.is_synthetic = 1 AND revision.locale = publication.locale AND revision.state = 'published'`
+    : `SELECT revision.id AS noticeId, revision.revision AS noticeRevision,
+      policy.id AS policyId, policy.revision AS policyRevision
+    FROM protected_page_routes route JOIN pages page ON page.id = route.page_id
+    JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = ?
+    JOIN content_page_revisions revision ON revision.id = publication.revision_id AND revision.page_id = page.id
+    JOIN retention_policies policy ON policy.record_type = 'feedback' AND policy.is_synthetic = 0
+      AND policy.state = 'active' AND policy.retention_days IS NOT NULL AND policy.approved_by IS NOT NULL AND policy.approved_at IS NOT NULL
+    WHERE route.public_slug = 'privacy' AND page.kind = 'page' AND page.archived_at IS NULL
+      AND page.is_synthetic = 0 AND revision.is_synthetic = 0 AND revision.locale = publication.locale AND revision.state = 'published'`;
+}
+
+async function feedbackPrerequisites(db: D1Database, locale: "th-TH" | "en", synthetic: 0 | 1) {
+  return db.prepare(`${feedbackPrerequisiteQuery(synthetic)} LIMIT 1`).bind(locale === "th-TH" ? "th" : "en").first<FeedbackPrerequisites>();
+}
+
+feedbackNotificationApi.get("/feedback/availability", async (context) => {
+  context.header("Cache-Control", "no-store");
+  const locale = context.req.query("locale") ?? "th-TH";
+  if (locale !== "th-TH" && locale !== "en") return apiFailure(context, "INVALID_REQUEST", "Choose a supported language.", 400);
+  const synthetic = feedbackIntakeScope(context);
+  if (synthetic === null) return context.json(FeedbackAvailabilitySchema.parse({ state: "disabled" }));
+  try {
+    const current = await feedbackPrerequisites(context.env.DB!, locale, synthetic);
+    return current ? context.json(FeedbackAvailabilitySchema.parse({ state: "ready", noticeVersion: String(current.noticeRevision), synthetic: Boolean(synthetic) }))
+      : context.json(FeedbackAvailabilitySchema.parse({ state: "unconfigured" }));
+  } catch { return context.json(FeedbackAvailabilitySchema.parse({ state: "unconfigured" })); }
+});
+
 feedbackNotificationApi.post("/feedback", async (context) => {
-  const db = localDatabase(context);
-  if (db instanceof Response) return db;
+  context.header("Cache-Control", "no-store");
+  const synthetic = feedbackIntakeScope(context);
+  if (synthetic === null) return apiFailure(context, "SERVICE_UNAVAILABLE", "Feedback is not open for submissions.", 503);
+  const db = context.env.DB!;
   if (!context.req.header("content-type")?.toLowerCase().startsWith("application/json")) return apiFailure(context, "UNSUPPORTED_MEDIA_TYPE", "Send feedback as JSON.", 415);
   if (context.req.header("origin") && context.req.header("origin") !== new URL(context.req.url).origin) return apiFailure(context, "CSRF_REJECTED", "The request origin could not be verified.", 403);
   const key = context.req.header("idempotency-key")?.trim() ?? "";
@@ -38,70 +89,104 @@ feedbackNotificationApi.post("/feedback", async (context) => {
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the feedback and privacy notice.", 422,
     Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "feedback", [issue.message]])));
   const input = parsed.data;
-  const keyHash = await hash(key);
-  const payloadHash = await hash(JSON.stringify(input));
-  const prior = await db.prepare(`SELECT idempotency.payload_hash AS payloadHash, feedback.public_reference AS reference,
-      feedback.created_at AS createdAt
-    FROM feedback_idempotency idempotency JOIN customer_feedback feedback ON feedback.id = idempotency.feedback_id
-    WHERE idempotency.idempotency_key_hash = ?`).bind(keyHash).first<{ payloadHash: string; reference: string; createdAt: string }>();
-  if (prior) {
-    if (prior.payloadHash !== payloadHash) return apiFailure(context, "CONFLICT", "This request key was already used for different feedback.", 409);
-    context.header("Cache-Control", "no-store");
-    return context.json(FeedbackReceiptSchema.parse({ reference: prior.reference, createdAt: prior.createdAt, synthetic: true }));
-  }
-
-  const noticeRevision = await publishedPrivacyRevision(db, input.locale, context.env.APP_ENV);
-  if (!noticeRevision) return apiFailure(context, "SERVICE_UNAVAILABLE", "The published privacy notice is unavailable. Feedback is paused.", 503);
-  if (input.noticeVersion !== String(noticeRevision)) return apiFailure(context, "CONFLICT", "Review the current privacy notice before submitting.", 409);
-
-  const now = new Date();
-  const createdAt = now.toISOString();
-  const fingerprint = await hash(`${context.env.RESERVATION_TOKEN_SECRET ?? "local-only"}:${context.req.header("cf-connecting-ip") ?? "local-development"}`);
-  const limit = await db.prepare(`INSERT INTO feedback_rate_limits (identifier_hash, window_started_at, attempts)
-    VALUES (?, ?, 1)
-    ON CONFLICT (identifier_hash) DO UPDATE SET
-      window_started_at = CASE WHEN feedback_rate_limits.window_started_at < ? THEN excluded.window_started_at ELSE feedback_rate_limits.window_started_at END,
-      attempts = CASE WHEN feedback_rate_limits.window_started_at < ? THEN 1 ELSE feedback_rate_limits.attempts + 1 END
-    WHERE feedback_rate_limits.window_started_at < ? OR feedback_rate_limits.attempts < 3`)
-    .bind(fingerprint, createdAt, new Date(now.getTime() - 15 * 60_000).toISOString(), new Date(now.getTime() - 15 * 60_000).toISOString(), new Date(now.getTime() - 15 * 60_000).toISOString()).run();
-  if (limit.meta.changes !== 1) return apiFailure(context, "RATE_LIMITED", "Too many feedback submissions. Try again later.", 429);
-
-  const id = crypto.randomUUID();
-  const reference = `FB-${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
-  const expiresAt = new Date(now.getTime() + 24 * 60 * 60_000).toISOString();
+  const secret = context.env.RESERVATION_TOKEN_SECRET;
+  // Retain existing local retry hashes; actual payload and IP digests are keyed and domain separated.
   try {
-    await db.batch([
-      db.prepare(`INSERT INTO customer_feedback (id, public_reference, locale, overall_rating, food_rating, service_rating,
-        atmosphere_rating, comment, notice_version, moderation_state, revision, is_synthetic, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, 1, ?, ?)`)
-        .bind(id, reference, input.locale, input.overallRating, input.foodRating, input.serviceRating, input.atmosphereRating,
-          input.comment, input.noticeVersion, createdAt, createdAt),
-      db.prepare("INSERT INTO feedback_idempotency (idempotency_key_hash, payload_hash, feedback_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
-        .bind(keyHash, payloadHash, id, createdAt, expiresAt),
-      db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-        VALUES (?, NULL, 'feedback.submitted', 'feedback', ?, ?, ?, '{"synthetic":true}')`)
-        .bind(crypto.randomUUID(), id, context.get("requestId"), createdAt),
-    ]);
-  } catch {
-    return apiFailure(context, "CONFLICT", "Feedback was already submitted. Check the receipt or retry with the same request key.", 409);
-  }
-  context.header("Cache-Control", "no-store");
-  return context.json(FeedbackReceiptSchema.parse({ reference, createdAt, synthetic: true }), 201);
+    const keyHash = await hash(synthetic ? key : `feedback:actual:key:${key}`);
+    const payloadHash = synthetic ? await hash(JSON.stringify(input)) : await keyedFeedbackHash(secret!, "payload", JSON.stringify(input));
+    const priorReceipt = () => db.prepare(`SELECT idempotency.payload_hash AS payloadHash, feedback.public_reference AS reference,
+        feedback.created_at AS createdAt
+      FROM feedback_idempotency idempotency JOIN customer_feedback feedback ON feedback.id = idempotency.feedback_id
+      WHERE idempotency.idempotency_key_hash = ? AND feedback.is_synthetic = ?`)
+      .bind(keyHash, synthetic).first<{ payloadHash: string; reference: string; createdAt: string }>();
+    const prior = await priorReceipt();
+    if (prior) {
+      if (prior.payloadHash !== payloadHash) return apiFailure(context, "CONFLICT", "This request key was already used for different feedback.", 409);
+      return context.json(FeedbackReceiptSchema.parse({ reference: prior.reference, createdAt: prior.createdAt, synthetic: Boolean(synthetic) }));
+    }
+    const current = await feedbackPrerequisites(db, input.locale, synthetic);
+    if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "The published privacy notice or retention policy is unavailable. Feedback is paused.", 503);
+    if (input.noticeVersion !== String(current.noticeRevision)) return apiFailure(context, "CONFLICT", "Review the current privacy notice before submitting.", 409);
+    const now = new Date();
+    const createdAt = now.toISOString();
+    const ip = context.req.header("cf-connecting-ip")?.trim();
+    const fingerprint = synthetic ? await hash(`${secret ?? "local-only"}:${ip || "local-development"}`)
+      : await keyedFeedbackHash(secret!, "rate", ip || "missing-edge-address");
+    const cutoff = new Date(now.getTime() - 15 * 60_000).toISOString();
+    const limit = await db.prepare(`INSERT INTO feedback_rate_limits (identifier_hash, window_started_at, attempts)
+      VALUES (?, ?, 1)
+      ON CONFLICT (identifier_hash) DO UPDATE SET
+        window_started_at = CASE WHEN feedback_rate_limits.window_started_at < ? THEN excluded.window_started_at ELSE feedback_rate_limits.window_started_at END,
+        attempts = CASE WHEN feedback_rate_limits.window_started_at < ? THEN 1 ELSE feedback_rate_limits.attempts + 1 END
+      WHERE feedback_rate_limits.window_started_at < ? OR feedback_rate_limits.attempts < 3`)
+      .bind(fingerprint, createdAt, cutoff, cutoff, cutoff).run();
+    if (limit.meta.changes !== 1) {
+      const raced = await priorReceipt();
+      if (raced?.payloadHash === payloadHash) return context.json(FeedbackReceiptSchema.parse({ reference: raced.reference, createdAt: raced.createdAt, synthetic: Boolean(synthetic) }));
+      return apiFailure(context, "RATE_LIMITED", "Too many feedback submissions. Try again later.", 429);
+    }
+    const id = crypto.randomUUID();
+    const reference = `FB-${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+    const expiresAt = new Date(now.getTime() + 24 * 60 * 60_000).toISOString();
+    try {
+      // The guarded insert, mandatory FK-linked receipt, and audit are one atomic D1 batch.
+      // If the policy/publication changes, no row is inserted and the receipt FK rolls back the batch.
+      const committed = await db.batch([
+        db.prepare(`INSERT INTO customer_feedback (id, public_reference, locale, overall_rating, food_rating, service_rating,
+          atmosphere_rating, comment, notice_version, moderation_state, revision, is_synthetic, created_at, updated_at)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?, ?
+          WHERE EXISTS (SELECT 1 FROM (${feedbackPrerequisiteQuery(synthetic)}) current
+            WHERE current.noticeId = ? AND current.noticeRevision = ? AND current.policyId IS ? AND current.policyRevision IS ?)`)
+          .bind(id, reference, input.locale, input.overallRating, input.foodRating, input.serviceRating, input.atmosphereRating,
+            input.comment, input.noticeVersion, synthetic, createdAt, createdAt, input.locale === "th-TH" ? "th" : "en",
+            current.noticeId, current.noticeRevision, current.policyId, current.policyRevision),
+        db.prepare("INSERT INTO feedback_idempotency (idempotency_key_hash, payload_hash, feedback_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
+          .bind(keyHash, payloadHash, id, createdAt, expiresAt),
+        db.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+          VALUES (?, NULL, 'feedback.submitted', 'feedback', ?, ?, ?, ?)`)
+          .bind(crypto.randomUUID(), id, context.get("requestId"), createdAt, JSON.stringify({ synthetic: Boolean(synthetic), noticeRevision: current.noticeRevision, retentionPolicyId: current.policyId, retentionPolicyRevision: current.policyRevision })),
+      ]);
+      if (committed.length !== 3 || committed.some((result) => result.meta.changes !== 1)) {
+        return apiFailure(context, "SERVICE_UNAVAILABLE", "Feedback could not be safely confirmed. Retry with the same request key.", 503);
+      }
+    } catch {
+      const replay = await priorReceipt();
+      if (replay) {
+        if (replay.payloadHash !== payloadHash) return apiFailure(context, "CONFLICT", "This request key was already used for different feedback.", 409);
+        return context.json(FeedbackReceiptSchema.parse({ reference: replay.reference, createdAt: replay.createdAt, synthetic: Boolean(synthetic) }));
+      }
+      return apiFailure(context, "SERVICE_UNAVAILABLE", "Feedback could not be safely saved. Refresh the privacy notice and retry with the same request key.", 503);
+    }
+    return context.json(FeedbackReceiptSchema.parse({ reference, createdAt, synthetic: Boolean(synthetic) }), 201);
+  } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Feedback is temporarily unavailable.", 503); }
 });
 
+async function keyedFeedbackHash(secret: string, purpose: string, value: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(`nonna:feedback:${purpose}:${value}`));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function authorizeFeedback(context: RequestContext, capability: string, mutation = false) {
+  if (context.env.APP_ENV === "development") return authorize(context, capability, mutation);
+  return getProtectedActor(context, protectedFeedbackAuthorized(context.env), capability, mutation);
+}
+
 feedbackNotificationApi.get("/admin/feedback/summary", async (context) => {
-  const actor = await authorize(context, "feedback:aggregate");
+  const actor = await authorizeFeedback(context, "feedback:aggregate");
   if (actor instanceof Response) return actor;
+  const synthetic = Number(context.env.APP_ENV === "development");
   const filter = dateFilter(context);
   if (filter instanceof Response) return filter;
-  const where = "(? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)";
+  const where = "is_synthetic = ? AND (is_synthetic = 1 OR moderation_state = 'reviewed') AND (? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)";
   const [totals, byRating] = await Promise.all([
     context.env.DB!.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(is_synthetic), 0) AS synthetic,
         AVG(overall_rating) AS averageOverall, AVG(food_rating) AS averageFood,
         AVG(service_rating) AS averageService, AVG(atmosphere_rating) AS averageAtmosphere
-      FROM customer_feedback WHERE ${where}`).bind(filter.start, filter.start, filter.end, filter.end).first<Record<string, number | null>>(),
+      FROM customer_feedback WHERE ${where}`).bind(synthetic, filter.start, filter.start, filter.end, filter.end).first<Record<string, number | null>>(),
     context.env.DB!.prepare(`SELECT overall_rating AS rating, COUNT(*) AS count FROM customer_feedback
-      WHERE ${where} GROUP BY overall_rating ORDER BY overall_rating`).bind(filter.start, filter.start, filter.end, filter.end).all<{ rating: number; count: number }>(),
+      WHERE ${where} GROUP BY overall_rating ORDER BY overall_rating`).bind(synthetic, filter.start, filter.start, filter.end, filter.end).all<{ rating: number; count: number }>(),
   ]);
   const histogram = new Map((byRating.results ?? []).map((item) => [item.rating, item.count]));
   context.header("Cache-Control", "no-store");
@@ -114,21 +199,22 @@ feedbackNotificationApi.get("/admin/feedback/summary", async (context) => {
 });
 
 feedbackNotificationApi.get("/admin/feedback", async (context) => {
-  const actor = await authorize(context, "feedback:read");
+  const actor = await authorizeFeedback(context, "feedback:read");
   if (actor instanceof Response) return actor;
+  const synthetic = Number(context.env.APP_ENV === "development");
   const filter = dateFilter(context);
   if (filter instanceof Response) return filter;
   const state = context.req.query("state") ?? "pending";
   if (!(["pending", "reviewed", "spam", "archived", "all"] as const).includes(state as "pending")) return apiFailure(context, "INVALID_REQUEST", "The feedback state filter is invalid.", 400);
-  const where = `(? = 'all' OR moderation_state = ?) AND (? IS NULL OR substr(created_at, 1, 10) >= ?) AND (? IS NULL OR substr(created_at, 1, 10) <= ?)`;
+  const where = `is_synthetic = ? AND (? = 'all' OR moderation_state = ?) AND (? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)`;
   const [rows, count] = await Promise.all([
     context.env.DB!.prepare(`SELECT id, public_reference AS reference, locale, overall_rating AS overallRating,
         food_rating AS foodRating, service_rating AS serviceRating, atmosphere_rating AS atmosphereRating,
         comment, moderation_state AS moderationState, revision, is_synthetic AS synthetic, created_at AS createdAt
       FROM customer_feedback WHERE ${where} ORDER BY created_at DESC LIMIT 100`)
-      .bind(state, state, filter.start, filter.start, filter.end, filter.end).all<Record<string, unknown>>(),
+      .bind(synthetic, state, state, filter.start, filter.start, filter.end, filter.end).all<Record<string, unknown>>(),
     context.env.DB!.prepare(`SELECT COUNT(*) AS total FROM customer_feedback WHERE ${where}`)
-      .bind(state, state, filter.start, filter.start, filter.end, filter.end).first<{ total: number }>(),
+      .bind(synthetic, state, state, filter.start, filter.start, filter.end, filter.end).first<{ total: number }>(),
   ]);
   context.header("Cache-Control", "no-store");
   return context.json(AdminFeedbackListSchema.parse({ entries: rows.results.map((row) => ({
@@ -139,12 +225,13 @@ feedbackNotificationApi.get("/admin/feedback", async (context) => {
 });
 
 feedbackNotificationApi.post("/admin/feedback/:id/moderation", async (context) => {
-  const actor = await authorize(context, "feedback:moderate", true);
+  const actor = await authorizeFeedback(context, "feedback:moderate", true);
   if (actor instanceof Response) return actor;
   const body = await readLimitedJson(context.req.raw);
   if (body.kind !== "valid") return apiFailure(context, body.kind === "too-large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the moderation request.", body.kind === "too-large" ? 413 : 400);
   const parsed = FeedbackModerationInputSchema.safeParse(body.value);
   if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the moderation state and revision.", 422);
+  const synthetic = Number(context.env.APP_ENV === "development");
   const { expectedRevision, state } = parsed.data;
   const id = context.req.param("id");
   const now = new Date().toISOString();
@@ -152,12 +239,12 @@ feedbackNotificationApi.post("/admin/feedback/:id/moderation", async (context) =
   try {
     const result = await context.env.DB!.batch([
       context.env.DB!.prepare(`UPDATE customer_feedback SET moderation_state = ?, revision = revision + 1, updated_at = ?
-        WHERE id = ? AND revision = ? AND is_synthetic = 1 AND moderation_state IN (?, ?, ?)`)
-        .bind(state, now, id, expectedRevision, allowed[0], allowed[1] ?? allowed[0], allowed[2] ?? allowed[0]),
+        WHERE id = ? AND revision = ? AND is_synthetic = ? AND moderation_state IN (?, ?, ?)`)
+        .bind(state, now, id, expectedRevision, synthetic, allowed[0], allowed[1] ?? allowed[0], allowed[2] ?? allowed[0]),
       context.env.DB!.prepare(`INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-        SELECT ?, ?, 'feedback.moderated', 'feedback', ?, ?, ?, ? WHERE EXISTS
-          (SELECT 1 FROM customer_feedback WHERE id = ? AND revision = ? AND moderation_state = ?)`)
-        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now, JSON.stringify({ state, revision: expectedRevision + 1 }), id, expectedRevision + 1, state),
+        SELECT ?, ?, 'feedback.moderated', 'feedback', ?, ?, ?, ? WHERE changes() = 1 AND EXISTS
+          (SELECT 1 FROM customer_feedback WHERE id = ? AND revision = ? AND moderation_state = ? AND is_synthetic = ?)`)
+        .bind(crypto.randomUUID(), actor.user.id, id, context.get("requestId"), now, JSON.stringify({ state, revision: expectedRevision + 1, synthetic: Boolean(synthetic) }), id, expectedRevision + 1, state, synthetic),
     ]);
     if (result[0]?.meta.changes !== 1) return apiFailure(context, "CONFLICT", "Feedback changed or cannot make that moderation transition.", 409);
   } catch {
@@ -168,14 +255,15 @@ feedbackNotificationApi.post("/admin/feedback/:id/moderation", async (context) =
 });
 
 feedbackNotificationApi.get("/admin/feedback/export", async (context) => {
-  const actor = await authorize(context, "feedback:export");
+  const actor = await authorizeFeedback(context, "feedback:export");
   if (actor instanceof Response) return actor;
+  const synthetic = Number(context.env.APP_ENV === "development");
   const filter = dateFilter(context);
   if (filter instanceof Response) return filter;
   const result = await context.env.DB!.prepare(`SELECT public_reference, created_at, locale, overall_rating,
       food_rating, service_rating, atmosphere_rating, moderation_state, comment, is_synthetic
-    FROM customer_feedback WHERE (? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)
-    ORDER BY created_at DESC LIMIT 500`).bind(filter.start, filter.start, filter.end, filter.end).all<Record<string, string | number | null>>();
+    FROM customer_feedback WHERE is_synthetic = ? AND (? IS NULL OR created_at >= ?) AND (? IS NULL OR created_at <= ?)
+    ORDER BY created_at DESC LIMIT 500`).bind(synthetic, filter.start, filter.start, filter.end, filter.end).all<Record<string, string | number | null>>();
   const rows = [
     ["reference", "created_at_utc", "locale", "overall_rating", "food_rating", "service_rating", "atmosphere_rating", "moderation_state", "comment", "synthetic"],
     ...(result.results ?? []).map((row) => [row.public_reference, row.created_at, row.locale, row.overall_rating,
@@ -506,18 +594,13 @@ export function buildReservationEmail(row: Pick<ReservationEmailRow,
 }
 
 function reservationEmailDeliveryEnabled(runtime: ReservationEmailRuntime) {
-  return runtime.APP_ENV === "development" && runtime.RESERVATION_EMAIL_DELIVERY_ENABLED === "true"
+  return runtime.APP_ENV === "development" && String(runtime.RESERVATION_EMAIL_DELIVERY_ENABLED) === "true"
     && Boolean(runtime.RESEND_API_KEY?.trim()) && Boolean(runtime.RESEND_REPLY_TO?.trim());
 }
 
 function notificationProviderErrorCode(error: ProviderAdapterError) {
   if (error.code === "provider_transport_failed" || error.code === "provider_request_rejected") return error.code;
   return "provider_invalid_message";
-}
-
-function localDatabase(context: RequestContext) {
-  if (context.env.APP_ENV !== "development" || !context.env.DB) return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
-  return context.env.DB;
 }
 
 function dateFilter(context: RequestContext) {
@@ -531,7 +614,11 @@ function dateFilter(context: RequestContext) {
   };
 }
 
-function isDate(value: string) { return /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value; }
+function isDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 function roundAverage(value: number | null | undefined) { return value === null || value === undefined ? null : Math.round(value * 100) / 100; }
 function csvCell(value: string | number | null) {
   let text = String(value ?? "");

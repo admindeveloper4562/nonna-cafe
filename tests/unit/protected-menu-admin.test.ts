@@ -59,6 +59,9 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
         async all<T>() {
           if (sql.includes("FROM role_permissions")) return { results: [{ capability: "*" }] as T[] };
           if (sql.includes("FROM menu_categories category")) return { results: [actualCategory()] as T[] };
+          if (sql.includes("FROM menu_items item") && sql.includes("revision.revision = item.published_revision")) {
+            return { results: [{ id: "actual-item", name: "ก๋วยเตี๋ยว", priceSatang: 12500, orderable: 1 }] as T[] };
+          }
           if (sql.includes("FROM menu_items item")) return { results: [actualItem()] as T[] };
           if (sql.includes("FROM media_asset_records asset")) return { results: [{ id: "approved-photo", alt: "Noodle bowl" }] as T[] };
           return { results: [] as T[] };
@@ -93,7 +96,7 @@ async function setup(options: { cms?: string; auth?: string; role?: "owner" | "m
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: options.auth ?? "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: options.auth ?? "true",
     PROTECTED_CMS_ENABLED: options.cms ?? "true", DB,
     ASSETS: { fetch: () => new Response() }, PUBLIC_ORIGIN: "",
   } as unknown as Env;
@@ -129,8 +132,13 @@ it("returns only actual menu records and marks response provenance", async () =>
     source: "protected_actual",
     categories: [{ id: "actual-category" }],
     items: [{ id: "actual-item", synthetic: false, priceSatang: 12500, preparationStation: "food" }],
+    publishedItems: [{ id: "actual-item", name: "ก๋วยเตี๋ยว", priceSatang: 12500, orderable: true }],
     mediaAssets: [{ id: "approved-photo", alt: "Noodle bowl" }],
   });
+  const publishedItemsQuery = fixture.queries.find(({ sql }) => sql.includes("revision.revision = item.published_revision"));
+  expect(publishedItemsQuery?.sql).toContain("category_revision.revision = category.published_revision");
+  expect(publishedItemsQuery?.sql).toContain("category_revision.state = 'published' AND category_revision.active = 1");
+  expect(publishedItemsQuery?.sql).toContain("item.is_synthetic = 0 AND item.archived_at IS NULL");
   const categoryQuery = fixture.queries.find(({ sql }) => sql.includes("FROM menu_categories category"));
   const itemQuery = fixture.queries.find(({ sql }) => sql.includes("FROM menu_items item"));
   const mediaQuery = fixture.queries.find(({ sql }) => sql.includes("FROM media_asset_records asset"));

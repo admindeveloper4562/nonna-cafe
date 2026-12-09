@@ -2,6 +2,8 @@ import {
   AdminPrivateEventDepositPolicySchema,
   ApiErrorSchema,
   PrivateEventCreateInputSchema,
+  PrivateEventCoordinatorAssignmentInputSchema,
+  PrivateEventCoordinatorsSchema,
   PrivateEventDepositCreateInputSchema,
   PrivateEventDepositListSchema,
   PrivateEventDepositRejectInputSchema,
@@ -48,6 +50,15 @@ export function transitionPrivateEventDepositPolicy(revision: number, action: "a
 
 export function getPrivateEvents() {
   return request(basePath, undefined, PrivateEventListSchema);
+}
+
+export function getPrivateEventCoordinators() {
+  return request("/api/v1/admin/private-event-coordinators", undefined, PrivateEventCoordinatorsSchema);
+}
+
+export function assignPrivateEventCoordinator(id: string, input: unknown, session: AdminSession) {
+  const body = PrivateEventCoordinatorAssignmentInputSchema.parse(input);
+  return mutate(`${basePath}/${encodeURIComponent(id)}/coordinator`, "PUT", body, session, PrivateEventSchema);
 }
 
 export function createPrivateEvent(input: unknown, session: AdminSession): Promise<PrivateEvent> {

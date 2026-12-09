@@ -120,6 +120,7 @@ async function setup(options: FixtureOptions = {}) {
   } as unknown as R2Bucket;
   const env = {
     APP_ENV: appEnv,
+    ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),
     DEV_AUTH_ENABLED: appEnv === "development" ? "true" : "false",
     PROTECTED_AUTH_ENABLED: options.protectedAuth ?? (appEnv === "staging" ? "true" : "false"),
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: options.protectedRoster ?? "false",
@@ -164,12 +165,25 @@ describe("employee roster environment boundary", () => {
     }, fixture.env);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ synthetic: false, photoWriteEnabled: false, employees: [{ id: "actual-record" }] });
+    const payload = await response.json() as { employees: Array<Record<string, unknown>> };
+    expect(payload).toMatchObject({ synthetic: false, photoWriteEnabled: false, employees: [{ id: "actual-record", pinSetupStatus: "not_started", pinSetupExpiresAt: null }] });
+    expect(payload.employees).toHaveLength(1);
     const list = fixture.queries.find(({ sql }) => sql.includes("FROM employee_records e\n"));
-    expect(list?.sql).toContain("e.is_synthetic = ?");
-    expect(list?.sql).not.toContain("employee_auth_credentials");
-    expect(list?.sql).toContain("photo.is_synthetic = e.is_synthetic");
-    expect(list?.values[0]).toBe(0);
+    expect(list).toBeDefined();
+    const sql = list?.sql ?? "";
+    expect(sql).toContain("e.is_synthetic = ?");
+    expect(sql).toContain("LEFT JOIN employee_auth_credentials credential ON credential.employee_record_id = e.id");
+    expect(sql).toContain("credential.setup_expires_at <= ?");
+    expect(sql).toContain("AS pinSetupStatus");
+    expect(sql).toContain("credential.setup_expires_at AS pinSetupExpiresAt");
+    expect(sql).toContain("photo.is_synthetic = e.is_synthetic");
+    expect([...new Set([...sql.matchAll(/\bcredential\.([a-z_]+)/g)].map((match) => match[1]))].sort())
+      .toEqual(["activated_at", "employee_record_id", "setup_expires_at"]);
+    expect(sql).not.toMatch(/\b(?:pin_hash|pin_salt|pin_iterations|setup_token_hash|password_hash|password_salt|verified_email_hash|token_hash)\b/i);
+    expect(list?.values).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/), 0, "owner", "owner-1"]);
+    for (const key of ["pinHash", "pinSalt", "pinIterations", "setupTokenHash", "passwordHash", "passwordSalt", "verifiedEmailHash", "tokenHash", "pin_hash", "pin_salt", "setup_token_hash"]) {
+      expect(payload.employees[0]).not.toHaveProperty(key);
+    }
   });
 
   it("creates actual roster rows without synthetic PIN setup or recycled IDs", async () => {

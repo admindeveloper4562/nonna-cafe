@@ -8,6 +8,7 @@ const specs = readdirSync("tests/e2e").filter((file) => file.endsWith(".spec.ts"
 const isolatedSpecs = new Set([
   "privacy.spec.ts",
   "configuration-infrastructure-readiness.spec.ts",
+  "protected-owner-setup.spec.ts",
   "reservation-operations.spec.ts",
   "reservations.spec.ts",
   "restaurant-day.integration.spec.ts",
@@ -20,6 +21,7 @@ const isolatedGroups = [...isolatedSpecs].map((file) => ({
   name: file === "site.spec.ts" ? "homepage-a11y" : file.replace(".spec.ts", ""),
   specs: [`tests/e2e/${file}`],
   chromiumOnly: true,
+  ownerSetup: file === "protected-owner-setup.spec.ts",
 }));
 const allGroups = [{ name: "core", specs: regularSpecs }, ...isolatedGroups];
 const requestedGroups = process.env.NONNA_E2E_GROUPS?.split(",").map((group) => group.trim()).filter(Boolean);
@@ -30,11 +32,14 @@ if (requestedGroups && (!requestedGroups.length || unknownGroups.length)) {
 const groupsToRun = requestedGroups ? allGroups.filter((group) => requestedGroups.includes(group.name)) : allGroups;
 const timings = [];
 
-function run({ name, specs: group, chromiumOnly = false }) {
+function run({ name, specs: group, chromiumOnly = false, ownerSetup = false }) {
   const args = ["test", ...group, ...(chromiumOnly ? ["--project=chromium"] : []), `--output=test-results/${name}`];
   console.log(`[e2e] ${name}: starting`);
   const started = process.hrtime.bigint();
-  const result = spawnSync(playwright, args, { stdio: "inherit" });
+  const result = spawnSync(playwright, args, {
+    stdio: "inherit",
+    env: { ...process.env, NONNA_E2E_OWNER_SETUP: ownerSetup ? "true" : "false" },
+  });
   const durationSeconds = Number(process.hrtime.bigint() - started) / 1e9;
   const passed = result.status === 0;
   timings.push({ name, passed, durationSeconds });

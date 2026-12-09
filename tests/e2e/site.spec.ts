@@ -320,7 +320,12 @@ test("no-JavaScript fallback retains essential content", async ({ browser }) => 
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "ความสุขกลางทุ่งนา" })).toBeVisible();
-  await expect(page.locator("main.static-fallback")).toContainText("ยังไม่เปิดรับจอง");
+  await expect(page.getByRole("heading", { level: 1, name: "NONNA" })).toBeVisible();
+  const thaiContent = page.getByRole("main");
+  await expect(thaiContent).toContainText("หน้านี้แสดงข้อมูลแบบอ่านอย่างเดียว");
+  await expect(thaiContent.getByRole("link", { name: "เมนู", exact: true })).toHaveAttribute("href", "/browse/menu");
+  await thaiContent.getByRole("link", { name: "English", exact: true }).click();
+  await expect(page).toHaveURL(/\/browse\/en$/);
+  await expect(page.getByRole("main")).toContainText("This read-only view does not submit requests or bookings.");
   await context.close();
 });

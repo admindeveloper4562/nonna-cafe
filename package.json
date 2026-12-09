@@ -16,6 +16,7 @@
     "verify:baseline": "python3 scripts/verify-baseline.py",
     "verify:specifications": "python3 scripts/verify-specifications.py",
     "validate:release-manifest": "node scripts/validate-release-manifest.mjs",
+    "preflight:release": "node scripts/preflight-release.mjs",
     "ops:recovery:verify": "python3 scripts/verify-local-recovery.py",
     "setup:cloud": "bash scripts/codex-cloud-setup.sh",
     "visual:capture": "node scripts/capture-visual-review.mjs",

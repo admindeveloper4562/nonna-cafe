@@ -7,7 +7,8 @@ import {
   AdminSettingsPatchInputSchema,
   QrOrderingSuspensionInputSchema,
   QrOrderingSuspensionSchema,
-  QrOrderingSuspensionValueSchema,
+  OperationalEmergencyStateSchema,
+  OperationalEmergencyInputSchema,
   PrivateEventDepositPolicySchema,
   AdminSettingsPatchResultSchema,
   PublicRestaurantSettingsSchema,
@@ -29,8 +30,10 @@ import {
   type PreparationStationsSettings,
   type RestaurantSettings,
 } from "../../packages/contracts/src";
-import { apiFailure, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
+import { apiFailure, digest, getActor, getProtectedActor, hasCapability, isLocalDevelopment, validCsrf, type Actor, type RequestContext, type RequestEnvironment } from "./auth";
 import { readQrOrderingSuspension } from "./guest-ordering";
+import { evaluateRuntimePolicy, type RuntimeEnvironment } from "../runtime/environment-policy";
+import { OPERATIONAL_EMERGENCY_SETTING_KEY, readOperationalEmergency } from "../runtime/operational-emergency";
 
 export const businessSettingsApi = new Hono<RequestEnvironment>();
 
@@ -70,7 +73,8 @@ export async function effectiveBillingPaymentMethods(db: D1Database, localDevelo
 }
 
 businessSettingsApi.get("/public/restaurant-settings", async (context) => {
-  const protectedActual = context.env.APP_ENV === "staging" && String(context.env.PROTECTED_CMS_ENABLED) === "true";
+  const protectedActual = (String(context.env.APP_ENV) === "production" || String(context.env.APP_ENV) === "test")
+    && evaluateRuntimePolicy(context.env).publicContentAuthorized;
   if ((!protectedActual && context.env.APP_ENV !== "development") || !context.env.DB) {
     return apiFailure(context, "NOT_FOUND", "The requested resource was not found.", 404);
   }
@@ -162,47 +166,12 @@ businessSettingsApi.get("/admin/qr-ordering-suspension", async (context) => {
 
 businessSettingsApi.patch("/admin/qr-ordering-suspension", async (context) => {
   context.header("Cache-Control", "no-store");
-  const actor = await settingsActor(context, "settings:write", true);
-  if (actor instanceof Response) return actor;
-  const body = await readJson(context.req.raw);
-  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the QR ordering safety update.", body.kind === "large" ? 413 : 400);
-  const parsed = QrOrderingSuspensionInputSchema.safeParse(body.value);
-  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the QR ordering safety update.", 422);
-  const db = context.env.DB!;
-  const current = await readQrOrderingSuspension(db);
-  if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
-  if (parsed.data.expectedRevision !== current.revision) return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
-  if (parsed.data.suspended === current.suspended) return context.json(QrOrderingSuspensionSchema.parse(current));
-
-  const id = crypto.randomUUID();
-  const revision = current.revision + 1;
-  const now = new Date().toISOString();
-  try {
-    const results = await db.batch<{ id: string; revision: number }>([
-      db.prepare(`INSERT INTO settings_revisions
-        (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
-        SELECT ?, 'qr_ordering_emergency', ?, ?, 'published', ?, ?, ?
-        WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'), 0) = ?
-        RETURNING id, revision`)
-        .bind(id, revision, JSON.stringify({ suspended: parsed.data.suspended }), actor.user.id, now, now, current.revision),
-      db.prepare(`INSERT INTO audit_events
-        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-        SELECT ?, ?, ?, 'setting', 'qr_ordering_emergency', ?, ?, ?
-        WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = 'qr_ordering_emergency'
-          AND revision = ? AND state = 'published') RETURNING id`)
-        .bind(crypto.randomUUID(), actor.user.id, parsed.data.suspended ? "settings.qr_ordering.suspended" : "settings.qr_ordering.resumed",
-          context.get("requestId"), now, JSON.stringify({ suspended: parsed.data.suspended, revision }), id, revision),
-    ]);
-    if (results[0]?.results[0]?.id !== id || results[1]?.results[0]?.id === undefined) {
-      return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
-    }
-  } catch { return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409); }
-  return context.json(QrOrderingSuspensionSchema.parse({ suspended: parsed.data.suspended, revision }));
+  return updateOperationalEmergency(context, true);
 });
 
 businessSettingsApi.get("/admin/protected/qr-ordering-suspension", async (context) => {
   context.header("Cache-Control", "no-store");
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:read");
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:read", false, "configuration");
   if (actor instanceof Response) return actor;
   const state = await readProtectedQrOrderingSuspension(context.env.DB!);
   if (!state) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
@@ -211,62 +180,35 @@ businessSettingsApi.get("/admin/protected/qr-ordering-suspension", async (contex
 
 businessSettingsApi.patch("/admin/protected/qr-ordering-suspension", async (context) => {
   context.header("Cache-Control", "no-store");
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", "settings:write", true);
-  if (actor instanceof Response) return actor;
-  const body = await readJson(context.req.raw);
-  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST", "Check the QR ordering safety update.", body.kind === "large" ? 413 : 400);
-  const parsed = QrOrderingSuspensionInputSchema.safeParse(body.value);
-  if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the QR ordering safety update.", 422);
+  return updateOperationalEmergency(context, true);
+});
 
-  const db = context.env.DB!;
-  const current = await readProtectedQrOrderingSuspension(db);
-  if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "QR ordering safety status is unavailable.", 503);
-  if (parsed.data.expectedRevision !== current.revision) return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
-  if (!current.configured && actor.user.role !== "owner") {
-    return apiFailure(context, "FORBIDDEN", "Only the owner can initialize QR ordering safety.", 403);
-  }
-  if (current.configured && actor.user.role !== "owner" && !parsed.data.suspended) {
-    return apiFailure(context, "FORBIDDEN", "Only the owner can resume QR ordering.", 403);
-  }
+businessSettingsApi.get("/admin/operational-emergency", async (context) => {
+  context.header("Cache-Control", "no-store, private");
+  const access = await operationalEmergencyActor(context, false);
+  if (access instanceof Response) return access;
+  const state = await readOperationalEmergency(context.env.DB!, access.synthetic);
+  if (!state) return apiFailure(context, "SERVICE_UNAVAILABLE", "Operational safety status is unavailable.", 503);
+  return context.json(OperationalEmergencyStateSchema.parse(state));
+});
 
-  const globalRevision = await db.prepare("SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'")
-    .first<{ revision: number | null }>();
-  const previousGlobalRevision = globalRevision?.revision ?? 0;
-  const revision = previousGlobalRevision + 1;
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
-  const action = !current.configured ? "settings.qr_ordering.initialized"
-    : parsed.data.suspended ? "settings.qr_ordering.suspended" : "settings.qr_ordering.resumed";
-  try {
-    const results = await db.batch<{ id: string; revision: number }>([
-      db.prepare(`INSERT INTO settings_revisions
-        (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
-        SELECT ?, 'qr_ordering_emergency', ?, ?, 'published', ?, ?, ?
-        WHERE COALESCE((SELECT MAX(actual.revision) FROM settings_revisions actual
-          JOIN users author ON author.id = actual.author_id AND author.is_synthetic = 0
-          WHERE actual.setting_key = 'qr_ordering_emergency' AND actual.state = 'published'), 0) = ?
-          AND COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = 'qr_ordering_emergency'), 0) = ?
-        RETURNING id, revision`)
-        .bind(id, revision, JSON.stringify({ suspended: parsed.data.suspended }), actor.user.id, now, now,
-          current.revision, previousGlobalRevision),
-      db.prepare(`INSERT INTO audit_events
-        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
-        SELECT ?, ?, ?, 'setting', 'qr_ordering_emergency', ?, ?, ?
-        WHERE EXISTS (SELECT 1 FROM settings_revisions setting JOIN users author
-          ON author.id = setting.author_id AND author.is_synthetic = 0
-          WHERE setting.id = ? AND setting.setting_key = 'qr_ordering_emergency'
-            AND setting.revision = ? AND setting.state = 'published')
-        RETURNING id`)
-        .bind(crypto.randomUUID(), actor.user.id, action, context.get("requestId"), now,
-          JSON.stringify({ suspended: parsed.data.suspended, revision, initialized: !current.configured }), id, revision),
-    ]);
-    if (results[0]?.results?.[0]?.id !== id || results[1]?.results?.[0]?.id === undefined) {
-      return apiFailure(context, "CONFLICT", "QR ordering safety status changed. Reload it before continuing.", 409);
-    }
-  } catch {
-    return apiFailure(context, "CONFLICT", "QR ordering safety status could not be saved.", 409);
-  }
-  return context.json(ProtectedQrOrderingSuspensionSchema.parse({ configured: true, suspended: parsed.data.suspended, revision }));
+businessSettingsApi.patch("/admin/operational-emergency", async (context) => {
+  context.header("Cache-Control", "no-store, private");
+  return updateOperationalEmergency(context);
+});
+
+businessSettingsApi.get("/admin/protected/operational-emergency", async (context) => {
+  context.header("Cache-Control", "no-store, private");
+  const access = await operationalEmergencyActor(context, false);
+  if (access instanceof Response) return access;
+  const state = await readOperationalEmergency(context.env.DB!, access.synthetic);
+  if (!state) return apiFailure(context, "SERVICE_UNAVAILABLE", "Operational safety status is unavailable.", 503);
+  return context.json(OperationalEmergencyStateSchema.parse(state));
+});
+
+businessSettingsApi.patch("/admin/protected/operational-emergency", async (context) => {
+  context.header("Cache-Control", "no-store, private");
+  return updateOperationalEmergency(context);
 });
 
 businessSettingsApi.patch("/admin/settings", async (context) => {
@@ -883,14 +825,128 @@ businessSettingsApi.post("/admin/preparation-stations/:revision/:action", async 
   return context.json({ revision, state });
 });
 
-async function protectedConfigurationReadiness(context: RequestContext) {
+export async function protectedConfigurationReadiness(context: RequestContext) {
   const db = context.env.DB!;
+  const runtimeEnv = context.env as unknown as RuntimeEnvironment;
+  const now = new Date().toISOString();
+  const ownerEmail = runtimeEnv.PROTECTED_OWNER_EMAIL?.trim().toLowerCase() ?? "";
+  const ownerEmailHash = ownerEmail ? await digest(ownerEmail) : "";
   try {
-    const rows = await db.prepare(`SELECT revision.id, revision.setting_key AS settingKey, revision.revision,
+    const [rows, actualOwnerIdentity, rmsLayout, employeeConfiguration, qrOrderSources,
+      privacyLifecycle, brandWebsite, governanceEvidence, marketingBi] = await Promise.all([
+      db.prepare(`SELECT revision.id, revision.setting_key AS settingKey, revision.revision,
         revision.state, revision.value_json AS valueJson
       FROM settings_revisions revision JOIN users author ON author.id = revision.author_id AND author.is_synthetic = 0
       WHERE revision.setting_key IN ('restaurant_profile', 'preparation_stations', 'reservation_policy', 'private_event_policy')
-      ORDER BY revision.revision DESC`).all<ReadinessRevisionRow>();
+      ORDER BY revision.revision DESC`).all<ReadinessRevisionRow>(),
+      db.prepare(`SELECT 1 AS ready FROM users owner
+        JOIN protected_auth_identities identity ON identity.user_id = owner.id
+        JOIN account_auth_credentials credential ON credential.user_id = owner.id
+        WHERE owner.role = 'owner' AND owner.status = 'active' AND owner.is_synthetic = 0
+          AND lower(owner.email) = lower(?) AND identity.auth_method = 'email_password'
+          AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL
+          AND credential.password_hash IS NOT NULL AND credential.email_verified_at IS NOT NULL
+          AND credential.verified_email_hash = ?
+          AND EXISTS (SELECT 1 FROM role_permissions permission WHERE permission.role = 'owner' AND permission.capability = '*')
+        LIMIT 1`)
+        .bind(ownerEmail, ownerEmailHash).first<{ ready: number }>(),
+      db.prepare(`SELECT EXISTS (SELECT 1 FROM zones zone JOIN dining_tables table_row
+          ON table_row.zone_id = zone.id AND table_row.is_synthetic = 0
+          WHERE zone.is_synthetic = 0 AND zone.active = 1) AS configured,
+        EXISTS (SELECT 1 FROM table_compatibility pair
+          JOIN dining_tables first_table ON first_table.id = pair.first_table_id AND first_table.is_synthetic = 0
+          JOIN dining_tables second_table ON second_table.id = pair.second_table_id AND second_table.is_synthetic = 0
+          JOIN zones first_zone ON first_zone.id = first_table.zone_id AND first_zone.is_synthetic = 0 AND first_zone.active = 1
+          JOIN zones second_zone ON second_zone.id = second_table.zone_id AND second_zone.is_synthetic = 0 AND second_zone.active = 1
+          WHERE pair.is_synthetic = 0 AND pair.active = 1 AND first_table.zone_id = second_table.zone_id) AS hasCombination`)
+        .first<{ configured: number; hasCombination: number }>(),
+      db.prepare(`SELECT
+        EXISTS (SELECT 1 FROM employee_records employee WHERE employee.is_synthetic = 0
+          AND employee.employment_status NOT IN ('resigned', 'suspended')) AS roster,
+        EXISTS (SELECT 1 FROM role_permissions WHERE role = 'owner' AND capability = '*')
+          AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'employees:read')
+          AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'employees:write')
+          AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'dining:write')
+          AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'service-days:manage')
+          AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'privacy:read')
+          AND NOT EXISTS (SELECT 1 FROM role_permissions WHERE role IN ('manager', 'marketing', 'staff')
+            AND capability IN ('*', 'users:write', 'roles:write', 'identity:manage')) AS roleCapabilities,
+        EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 0 AND classification = 'S' AND employment_status NOT IN ('resigned', 'suspended'))
+          AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 0 AND classification = 'R' AND employment_status NOT IN ('resigned', 'suspended'))
+          AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 0 AND classification = 'C' AND employment_status NOT IN ('resigned', 'suspended')) AS fulfillmentRoles,
+        EXISTS (SELECT 1 FROM employee_records employee JOIN users staff ON staff.id = employee.user_id
+          JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+            AND pin.activated_at IS NOT NULL AND pin.pin_salt IS NOT NULL AND pin.pin_hash IS NOT NULL
+            AND pin.pin_iterations IS NOT NULL
+          JOIN protected_auth_identities identity ON identity.user_id = staff.id AND identity.is_synthetic = 0
+            AND identity.auth_method = 'employee_pin' AND identity.activated_at IS NOT NULL
+          WHERE employee.is_synthetic = 0 AND employee.classification = 'R' AND employee.employment_status = 'active'
+            AND staff.is_synthetic = 0 AND staff.role = 'staff' AND staff.status = 'active'
+            AND staff.auth_provider = 'development') AS staffOrderingRoles`)
+        .first<{ roster: number; roleCapabilities: number; fulfillmentRoles: number; staffOrderingRoles: number }>(),
+      db.prepare(`SELECT
+        (SELECT COUNT(DISTINCT item_revision.preparation_station) FROM menu_items item
+          JOIN menu_item_revisions item_revision ON item_revision.item_id = item.id
+            AND item_revision.revision = item.published_revision AND item_revision.state = 'published'
+          JOIN menu_categories category ON category.id = item_revision.category_id
+            AND category.is_synthetic = 0 AND category.active = 1 AND category.state = 'published' AND category.archived_at IS NULL
+          JOIN menu_category_revisions category_revision ON category_revision.category_id = category.id
+            AND category_revision.revision = category.published_revision AND category_revision.state = 'published' AND category_revision.active = 1
+          WHERE item.is_synthetic = 0 AND item.archived_at IS NULL
+            AND item_revision.available = 1 AND item_revision.sold_out = 0
+            AND item_revision.preparation_station IN ('food', 'beverage')
+            AND EXISTS (SELECT 1 FROM menu_translations t WHERE t.item_id = item.id AND t.revision = item_revision.revision AND t.locale = 'th-TH' AND t.state = 'published')
+            AND EXISTS (SELECT 1 FROM menu_translations t WHERE t.item_id = item.id AND t.revision = item_revision.revision AND t.locale = 'en' AND t.state = 'published')
+            AND EXISTS (SELECT 1 FROM menu_category_translations t WHERE t.category_id = category.id AND t.revision = category_revision.revision AND t.locale = 'th-TH' AND t.state = 'published')
+            AND EXISTS (SELECT 1 FROM menu_category_translations t WHERE t.category_id = category.id AND t.revision = category_revision.revision AND t.locale = 'en' AND t.state = 'published')
+        ) AS routedStations,
+        EXISTS (SELECT 1 FROM zones zone JOIN dining_tables table_row ON table_row.zone_id = zone.id
+          WHERE zone.is_synthetic = 0 AND zone.active = 1 AND table_row.is_synthetic = 0
+            AND length(table_row.qr_locator) = 48) AS hasQrTable`)
+        .first<{ routedStations: number; hasQrTable: number }>(),
+      db.prepare(`SELECT
+        EXISTS (SELECT 1 FROM privacy_data_inventory WHERE contains_personal_data = 1)
+        AND NOT EXISTS (SELECT 1 FROM privacy_data_inventory inventory
+          WHERE inventory.contains_personal_data = 1 AND NOT EXISTS (
+            SELECT 1 FROM retention_policies policy JOIN users approving_owner ON approving_owner.id = policy.approved_by
+            WHERE policy.record_type = inventory.record_type AND policy.is_synthetic = 0
+              AND policy.state = 'active' AND policy.retention_days IS NOT NULL
+              AND approving_owner.role = 'owner' AND approving_owner.is_synthetic = 0
+          )) AS configured`)
+        .first<{ configured: number }>(),
+      db.prepare(`SELECT 1 AS configured FROM pages page
+        JOIN page_publications publication ON publication.page_id = page.id AND publication.locale = 'th'
+        JOIN content_page_revisions revision ON revision.id = publication.revision_id AND revision.page_id = page.id
+        WHERE page.is_synthetic = 0 AND page.kind = 'page' AND page.archived_at IS NULL
+          AND revision.is_synthetic = 0 AND revision.state = 'published' AND revision.approval_state = 'approved'
+          AND EXISTS (SELECT 1 FROM placements placement
+            JOIN media_asset_records asset ON asset.asset_id = placement.media_id
+            JOIN users media_owner ON media_owner.id = asset.approval_actor AND media_owner.role = 'owner' AND media_owner.is_synthetic = 0
+            JOIN media_derivatives derivative ON derivative.media_id = asset.asset_id
+            WHERE placement.page_revision_id = revision.id AND asset.archived_at IS NULL
+              AND asset.rights_state = 'approved' AND asset.owner_publication_status = 'approved')
+        LIMIT 1`).first<{ configured: number }>(),
+      db.prepare(`SELECT 1 AS configured FROM settings_revisions revision
+        JOIN users author ON author.id = revision.author_id AND author.is_synthetic = 0
+        WHERE revision.setting_key = 'restaurant_profile' AND revision.state = 'published'
+          AND EXISTS (SELECT 1 FROM audit_events event JOIN users owner ON owner.id = event.actor_id
+            AND owner.role = 'owner' AND owner.is_synthetic = 0
+            WHERE event.entity_type = 'setting' AND event.entity_id = CAST(revision.revision AS TEXT)
+              AND event.action = 'settings.restaurant.published') LIMIT 1`)
+        .first<{ configured: number }>(),
+      db.prepare(`SELECT
+        EXISTS (SELECT 1 FROM campaigns campaign JOIN campaign_revisions revision
+          ON revision.campaign_id = campaign.id AND revision.revision = campaign.revision AND revision.state = 'active'
+          JOIN users approving_owner ON approving_owner.id = campaign.approved_by
+          WHERE campaign.is_synthetic = 0 AND campaign.status = 'active' AND campaign.start_at <= ? AND campaign.end_at > ?
+            AND approving_owner.role = 'owner' AND approving_owner.is_synthetic = 0)
+        AND EXISTS (SELECT 1 FROM analytics_events WHERE is_synthetic = 0)
+        AND EXISTS (SELECT 1 FROM daily_metrics metric JOIN daily_metric_revisions revision
+          ON revision.daily_metric_id = metric.id AND revision.revision = metric.current_revision
+          JOIN users approving_owner ON approving_owner.id = revision.approved_by AND approving_owner.role = 'owner' AND approving_owner.is_synthetic = 0
+          WHERE metric.approved_revision = metric.current_revision AND revision.value_basis = 'actual'
+            AND revision.approval_state = 'approved') AS configured`).bind(now, now).first<{ configured: number }>(),
+    ]);
     const verifications = await db.prepare(`SELECT event.entity_id AS revisionId, MAX(event.occurred_at) AS verifiedAt
       FROM audit_events event JOIN users owner ON owner.id = event.actor_id AND owner.role = 'owner' AND owner.is_synthetic = 0
       WHERE event.entity_type = 'setting' AND event.action IN ('settings.preparation_stations.verified',
@@ -913,17 +969,37 @@ async function protectedConfigurationReadiness(context: RequestContext) {
       if (!destinationEvidence.has(row.revisionId)) destinationEvidence.set(row.revisionId, row);
     }
     const categories = emptyReadinessCategories();
-    categories["identity-security-access"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
-    categories["privacy-lifecycle"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
+    categories["identity-security-access"] = {
+      status: actualOwnerIdentity?.ready && runtimeEnv.PRODUCTION_SECURITY_REVIEW_APPROVED === "true"
+        && runtimeEnv.PRODUCTION_OWNER_ACCESS_APPROVED === "true" && runtimeEnv.PRODUCTION_AUTH_ENABLED === "true"
+        ? "verified" : actualOwnerIdentity?.ready ? "pending_verification" : "externally_blocked",
+      revision: null, lastVerifiedAt: null,
+    };
+    categories["privacy-lifecycle"] = privacyLifecycle?.configured
+      ? { status: runtimeEnv.PRIVACY_POLICY_APPROVED === "true" ? "approved" : "externally_blocked", revision: null, lastVerifiedAt: null }
+      : { status: "missing", revision: null, lastVerifiedAt: null };
     categories["backup-continuity-handover"] = { status: "externally_blocked", revision: null, lastVerifiedAt: null };
-    if (context.env.MEDIA && context.env.PRIVATE_MEDIA) {
+    if (runtimeEnv.MEDIA && runtimeEnv.PRIVATE_MEDIA && runtimeEnv.BACKUPS) {
       categories["infrastructure-integrations"] = { status: "configured", revision: null, lastVerifiedAt: null };
     }
     const profile = latest.get("restaurant_profile");
+    if (governanceEvidence && profile) {
+      categories.governance = readinessCategory(profile, parseSettings(profile.valueJson) !== null, true,
+        verifiedAt.get(profile.id) ?? null);
+    }
+    if (marketingBi?.configured) categories["marketing-bi"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (brandWebsite) categories["brand-media-website"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (rmsLayout?.configured && rmsLayout.hasCombination) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.roster) categories["employee-roster"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.roleCapabilities) categories["role-capabilities"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.staffOrderingRoles) categories["staff-ordering-roles"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.fulfillmentRoles) categories["fulfillment-roles"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.roster && employeeConfiguration.roleCapabilities) {
+      categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    }
     if (profile) {
       const settings = parseSettings(profile.valueJson);
       const profileVerified = verifiedAt.get(profile.id) ?? null;
-      categories.governance = readinessCategory(profile, settings !== null, settings !== null, profileVerified);
       categories["business-identity"] = readinessCategory(profile, settings !== null,
         settings !== null && isRestaurantProfileConfigured(settings), profileVerified);
       categories["billing-settlement-evidence"] = paymentReadiness(profile, settings, profileVerified,
@@ -960,12 +1036,18 @@ async function protectedConfigurationReadiness(context: RequestContext) {
         readinessCategory(event, eventSettings !== null, Boolean(eventSettings && eventSettings.mode !== "unconfigured"), verifiedAt.get(event.id) ?? null),
       );
     }
+    const effectiveProfile = effective.get("restaurant_profile");
+    if (effectiveProfile && !parseSettings(effectiveProfile.valueJson)) {
+      categories["qr-orders-service"] = { status: "invalid", revision: null, lastVerifiedAt: null };
+    } else if (qrOrderSources?.routedStations === 2 && qrOrderSources.hasQrTable) {
+      categories["qr-orders-service"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    }
     context.header("Cache-Control", "no-store");
     return context.json(AdminConfigurationReadinessSchema.parse({
-      configuration: { schemaVersion: "0.2.0", environment: "staging", categories },
+      configuration: { schemaVersion: "0.2.0", environment: runtimeEnv.APP_ENV, categories },
       providers: [
         { provider: "resend", adapterStatus: "installed",
-          status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT"]),
+          status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "AUTH_EMAIL_LIVE_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT", "NONNA_APPLICATION_BASE_URL"]),
           setupUrl: "https://resend.com/domains" },
         { provider: "line", adapterStatus: "installed",
           status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
@@ -994,10 +1076,28 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
       JOIN dining_tables ON dining_tables.zone_id = zones.id
       WHERE zones.is_synthetic = 1 AND zones.active = 1 AND dining_tables.is_synthetic = 1 LIMIT 1`)
       .first<{ configured: number }>(),
-    context.env.DB!.prepare(`SELECT 1 AS configured FROM employee_records
-      WHERE employment_status NOT IN ('resigned', 'suspended')
-      AND (SELECT COUNT(DISTINCT role) FROM role_permissions WHERE role IN ('owner', 'manager', 'marketing', 'staff')) = 4
-      LIMIT 1`).first<{ configured: number }>(),
+    context.env.DB!.prepare(`SELECT
+      EXISTS (SELECT 1 FROM employee_records employee WHERE employee.is_synthetic = 1
+        AND employee.employment_status NOT IN ('resigned', 'suspended')) AS roster,
+      EXISTS (SELECT 1 FROM role_permissions WHERE role = 'owner' AND capability = '*')
+        AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'employees:read')
+        AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'employees:write')
+        AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'dining:write')
+        AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'service-days:manage')
+        AND EXISTS (SELECT 1 FROM role_permissions WHERE role = 'manager' AND capability = 'privacy:read')
+        AND NOT EXISTS (SELECT 1 FROM role_permissions WHERE role IN ('manager', 'marketing', 'staff')
+          AND capability IN ('*', 'users:write', 'roles:write', 'identity:manage')) AS roleCapabilities,
+      EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 1 AND classification = 'S' AND employment_status NOT IN ('resigned', 'suspended'))
+        AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 1 AND classification = 'R' AND employment_status NOT IN ('resigned', 'suspended'))
+        AND EXISTS (SELECT 1 FROM employee_records WHERE is_synthetic = 1 AND classification = 'C' AND employment_status NOT IN ('resigned', 'suspended')) AS fulfillmentRoles,
+      EXISTS (SELECT 1 FROM employee_records employee JOIN users staff ON staff.id = employee.user_id
+        JOIN employee_auth_credentials pin ON pin.employee_record_id = employee.id
+          AND pin.activated_at IS NOT NULL AND pin.pin_salt IS NOT NULL AND pin.pin_hash IS NOT NULL
+          AND pin.pin_iterations IS NOT NULL
+        WHERE employee.is_synthetic = 1 AND employee.classification = 'R' AND employee.employment_status = 'active'
+          AND staff.is_synthetic = 1 AND staff.role = 'staff' AND staff.status = 'active'
+          AND staff.auth_provider = 'development') AS staffOrderingRoles`)
+      .first<{ roster: number; roleCapabilities: number; fulfillmentRoles: number; staffOrderingRoles: number }>(),
     context.env.DB!.prepare(`SELECT
       (SELECT COUNT(DISTINCT item_revision.preparation_station) FROM menu_items item
         JOIN menu_item_revisions item_revision ON item_revision.item_id = item.id
@@ -1086,7 +1186,13 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
   if (brandWebsite) categories["brand-media-website"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (privacyLifecycle?.configured) categories["privacy-lifecycle"] = { status: "configured", revision: null, lastVerifiedAt: null };
   if (rmsLayout) categories["zones-tables-dining"] = { status: "configured", revision: null, lastVerifiedAt: null };
-  if (employeeConfiguration) categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.roster) categories["employee-roster"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.roleCapabilities) categories["role-capabilities"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.staffOrderingRoles) categories["staff-ordering-roles"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.fulfillmentRoles) categories["fulfillment-roles"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    if (employeeConfiguration?.roster && employeeConfiguration.roleCapabilities) {
+      categories["employees-permissions"] = { status: "configured", revision: null, lastVerifiedAt: null };
+    }
   const cmsSettings = [latest.get("restaurant_profile"), latest.get("preparation_stations")].filter((row): row is ReadinessRevisionRow => Boolean(row));
   if (cmsSettings.length) {
     categories["dashboards-ipad-cms"] = combineReadiness(...cmsSettings.map((row) => {
@@ -1152,7 +1258,7 @@ businessSettingsApi.get("/admin/configuration/readiness", async (context) => {
     configuration: { schemaVersion: "0.2.0", environment: "synthetic", categories },
     providers: [
       { provider: "resend", adapterStatus: "installed",
-        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT"]),
+        status: maskedProviderStatus(context.env, ["RESEND_DELIVERY_ENABLED", "RESERVATION_EMAIL_DELIVERY_ENABLED", "AUTH_EMAIL_LIVE_ENABLED", "SYSTEM_NOTIFICATION_DELIVERY_ENABLED"], ["RESEND_API_KEY", "RESEND_REPLY_TO", "SYSTEM_NOTIFICATION_RECIPIENT", "NONNA_APPLICATION_BASE_URL"]),
         setupUrl: "https://resend.com/domains" },
       { provider: "line", adapterStatus: "installed",
         status: maskedProviderStatus(context.env, ["LINE_DELIVERY_ENABLED"], ["LINE_CHANNEL_ACCESS_TOKEN", "LINE_RECIPIENT_ID", "NONNA_APPLICATION_BASE_URL"]),
@@ -1175,15 +1281,114 @@ export function maskedProviderStatus(env: unknown, deliveryFlags: readonly strin
 type RestaurantProfileAccess = { actor: Actor; synthetic: boolean };
 
 async function readProtectedQrOrderingSuspension(db: D1Database) {
-  const row = await db.prepare(`SELECT revision.revision, revision.value_json AS valueJson FROM settings_revisions revision
-    JOIN users author ON author.id = revision.author_id AND author.is_synthetic = 0
-    WHERE revision.setting_key = 'qr_ordering_emergency' AND revision.state = 'published'
-    ORDER BY revision.revision DESC LIMIT 1`).first<{ revision: number; valueJson: string }>();
-  if (!row) return ProtectedQrOrderingSuspensionSchema.parse({ configured: false, suspended: null, revision: 0 });
+  const state = await readOperationalEmergency(db, false);
+  if (!state) return null;
+  return ProtectedQrOrderingSuspensionSchema.parse({ configured: state.configured,
+    suspended: state.configured ? state.suspendedModules.includes("guest_ordering") : null, revision: state.revision });
+}
+
+async function operationalEmergencyActor(context: RequestContext, mutation: boolean) {
+  const capability = mutation ? "settings:write" : "settings:read";
+  if (context.env.APP_ENV === "development") {
+    const actor = await settingsActor(context, capability, mutation);
+    return actor instanceof Response ? actor : { actor, synthetic: true };
+  }
+  const actor = await getProtectedActor(context, true, capability, mutation, "configuration");
+  if (actor instanceof Response) return actor;
+  if (actor.user.role !== "owner" && actor.user.role !== "manager") {
+    return apiFailure(context, "FORBIDDEN", "This account cannot manage operational safety.", 403);
+  }
+  return { actor, synthetic: false };
+}
+
+async function updateOperationalEmergency(context: RequestContext, legacyQrControl = false) {
+  const access = await operationalEmergencyActor(context, true);
+  if (access instanceof Response) return access;
+  const body = await readJson(context.req.raw);
+  if (body.kind !== "valid") return apiFailure(context, body.kind === "large" ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST",
+    "Check the operational safety update.", body.kind === "large" ? 413 : 400);
+  const db = context.env.DB!;
+  const current = await readOperationalEmergency(db, access.synthetic);
+  if (!current) return apiFailure(context, "SERVICE_UNAVAILABLE", "Operational safety status is unavailable.", 503);
+  let input: ReturnType<typeof OperationalEmergencyInputSchema.parse>;
+  if (legacyQrControl) {
+    const parsed = QrOrderingSuspensionInputSchema.safeParse(body.value);
+    if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the QR ordering safety update.", 422);
+    if (parsed.data.expectedRevision !== current.revision) {
+      return apiFailure(context, "CONFLICT", "Operational safety status changed. Reload it before continuing.", 409);
+    }
+    const suspendedModules = new Set(current.suspendedModules);
+    if (parsed.data.suspended) suspendedModules.add("guest_ordering");
+    else suspendedModules.delete("guest_ordering");
+    const modules = [...suspendedModules];
+    input = OperationalEmergencyInputSchema.parse({ expectedRevision: current.revision, suspendedModules: modules,
+      reasonCode: modules.length ? current.reasonCode ?? "other" : null });
+  } else {
+    const parsed = OperationalEmergencyInputSchema.safeParse(body.value);
+    if (!parsed.success) return apiFailure(context, "INVALID_REQUEST", "Check the operational safety update.", 422);
+    input = parsed.data;
+  }
+  if (input.expectedRevision !== current.revision) {
+    return apiFailure(context, "CONFLICT", "Operational safety status changed. Reload it before continuing.", 409);
+  }
+  if (!access.synthetic && !current.configured && access.actor.user.role !== "owner") {
+    return apiFailure(context, "FORBIDDEN", "Only the owner can initialize operational safety controls.", 403);
+  }
+  const previouslySuspended = new Set(current.suspendedModules);
+  const nextSuspended = new Set(input.suspendedModules);
+  const removesSuspension = [...previouslySuspended].some((module) => !nextSuspended.has(module));
+  if (!access.synthetic && access.actor.user.role !== "owner" && removesSuspension) {
+    return apiFailure(context, "FORBIDDEN", "Only the owner can resume a suspended module.", 403);
+  }
+
+  const global = await db.prepare(`SELECT MAX(revision) AS revision FROM settings_revisions WHERE setting_key = ?`)
+    .bind(OPERATIONAL_EMERGENCY_SETTING_KEY).first<{ revision: number | null }>();
+  const globalRevision = global?.revision ?? 0;
+  const revision = globalRevision + 1;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const valueJson = JSON.stringify({ suspendedModules: input.suspendedModules, reasonCode: input.reasonCode });
+  const scopePredicate = access.synthetic
+    ? "COALESCE((SELECT author.is_synthetic FROM users author WHERE author.id = candidate.author_id), 1) = 1"
+    : "EXISTS (SELECT 1 FROM users author WHERE author.id = candidate.author_id AND author.is_synthetic = 0)";
+  const auditAction = !current.configured ? "operational.emergency.initialized"
+    : input.suspendedModules.length === 0 ? "operational.emergency.resumed"
+      : current.suspendedModules.length === 0 ? "operational.emergency.suspended" : "operational.emergency.updated";
   try {
-    const value = QrOrderingSuspensionValueSchema.parse(JSON.parse(row.valueJson));
-    return ProtectedQrOrderingSuspensionSchema.parse({ configured: true, suspended: value.suspended, revision: row.revision });
-  } catch { return null; }
+    const results = await db.batch<{ id: string }>([
+      db.prepare(`INSERT INTO settings_revisions
+        (id, setting_key, revision, value_json, state, author_id, created_at, published_at)
+        SELECT ?, ?, ?, ?, 'published', ?, ?, ?
+        WHERE COALESCE((SELECT MAX(revision) FROM settings_revisions WHERE setting_key = ?), 0) = ?
+          AND COALESCE((SELECT MAX(candidate.revision) FROM settings_revisions candidate
+            WHERE candidate.setting_key = ? AND candidate.state = 'published' AND ${scopePredicate}), 0) = ?
+        RETURNING id`)
+        .bind(id, OPERATIONAL_EMERGENCY_SETTING_KEY, revision, valueJson, access.actor.user.id, now, now,
+          OPERATIONAL_EMERGENCY_SETTING_KEY, globalRevision, OPERATIONAL_EMERGENCY_SETTING_KEY, current.revision),
+      db.prepare(`INSERT INTO audit_events
+        (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)
+        SELECT ?, ?, ?, 'setting', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM settings_revisions WHERE id = ? AND setting_key = ?
+          AND revision = ? AND state = 'published') RETURNING id`)
+        .bind(crypto.randomUUID(), access.actor.user.id, auditAction, OPERATIONAL_EMERGENCY_SETTING_KEY,
+          context.get("requestId"), now,
+          JSON.stringify({ suspendedModules: input.suspendedModules, reasonCode: input.reasonCode, revision }),
+          id, OPERATIONAL_EMERGENCY_SETTING_KEY, revision),
+    ]);
+    if (results[0]?.results?.[0]?.id !== id || results[1]?.results?.[0]?.id === undefined) {
+      return apiFailure(context, "CONFLICT", "Operational safety status changed. Reload it before continuing.", 409);
+    }
+  } catch {
+    return apiFailure(context, "CONFLICT", "Operational safety status could not be saved.", 409);
+  }
+  if (legacyQrControl) {
+    const suspended = input.suspendedModules.includes("guest_ordering");
+    return context.json(access.synthetic
+      ? QrOrderingSuspensionSchema.parse({ suspended, revision })
+      : ProtectedQrOrderingSuspensionSchema.parse({ configured: true, suspended, revision }));
+  }
+  return context.json(OperationalEmergencyStateSchema.parse({ configured: true, revision,
+    suspendedModules: input.suspendedModules, reasonCode: input.reasonCode, updatedAt: now }));
 }
 
 async function restaurantProfileActor(context: RequestContext, capability: "settings:read" | "settings:write", mutation = false): Promise<RestaurantProfileAccess | Response> {
@@ -1191,7 +1396,7 @@ async function restaurantProfileActor(context: RequestContext, capability: "sett
     const actor = await settingsActor(context, capability, mutation);
     return actor instanceof Response ? actor : { actor, synthetic: true };
   }
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation, "configuration");
   return actor instanceof Response ? actor : { actor, synthetic: false };
 }
 
@@ -1225,7 +1430,7 @@ async function websiteNavigationActor(context: RequestContext, capability: "cont
     if (mutation && !validCsrf(context, actor)) return apiFailure(context, "CSRF_REJECTED", "The request could not be verified.", 403);
     return { actor, synthetic: true };
   }
-  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  const actor = await getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation, "configuration");
   if (actor instanceof Response) return actor;
   if (ownerOnly && actor.user.role !== "owner") return apiFailure(context, "FORBIDDEN", "Only the owner can verify and publish website navigation.", 403);
   return { actor, synthetic: false };
@@ -1340,6 +1545,10 @@ function emptyReadinessCategories(): ReadinessCategories {
     "brand-media-website": missing(),
     "identity-security-access": missing(),
     "employees-permissions": missing(),
+    "employee-roster": missing(),
+    "role-capabilities": missing(),
+    "staff-ordering-roles": missing(),
+    "fulfillment-roles": missing(),
     "reservations-events": missing(),
     "zones-tables-dining": missing(),
     "qr-orders-service": missing(),

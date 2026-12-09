@@ -113,4 +113,19 @@ test("configuration readiness uses persisted evidence and exposes external accep
     { provider: "resend", adapterStatus: "installed", status: "missing" },
     { provider: "line", adapterStatus: "installed", status: "missing" },
   ]);
+
+  await page.goto("/admin/");
+  const systemHealthButton = page.getByRole("button", { name: "System Health", exact: true });
+  await expect(systemHealthButton).toBeVisible();
+  await systemHealthButton.click();
+  await expect(page.getByRole("heading", { name: "System Health" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ความพร้อมและการเปิดใช้งานโมดูล" })).toBeVisible();
+  const publicWebsite = page.getByTestId("runtime-module-public_website");
+  await expect(publicWebsite).toContainText("Implementation: source present");
+  await expect(publicWebsite).toContainText("Source evidence: src/modules/public-api.ts, apps/web/src/App.tsx");
+  await expect(publicWebsite).toContainText("Technical qualification: not verified against exact candidate checks");
+  await expect(publicWebsite).toContainText("Activation: requested yes · authorized yes · effective yes");
+  const billing = page.getByTestId("runtime-module-billing");
+  await expect(billing).toContainText("activation_control_not_configured");
+  await expect(billing.getByRole("button")).toHaveCount(0);
 });

@@ -15,9 +15,12 @@ export default function StatusPage({ locale, page, homePath }: { locale: Locale;
     privacy: text.privacyPage, terms: text.termsPage, "not-found": text.notFoundTitle,
   };
   if (page === "not-found") {
-    return <section className="status-page page-width"><p className="eyebrow eyebrow--dark">404 / NONNA</p><h1>{text.notFoundTitle}</h1><p>{text.notFoundBody}</p><Link className="text-link" to={homePath}>{text.backHome}<span aria-hidden="true">↗</span></Link></section>;
+    return <section className="status-page page-width"><p className="eyebrow eyebrow--dark">404 / NONNA</p><h1>{text.notFoundTitle}</h1><p>{import.meta.env.DEV ? text.notFoundBody : text.unavailable}</p><Link className="text-link" to={homePath}>{text.backHome}<span aria-hidden="true">↗</span></Link></section>;
   }
   if (page === "visit") return <VisitPage locale={locale} homePath={homePath} />;
+  if (!import.meta.env.DEV) {
+    return <section className="status-page page-width"><p className="eyebrow eyebrow--dark">NONNA</p><h1>{locale === "th" ? "กำลังจัดเตรียมข้อมูล" : "Information is being prepared"}</h1><p>{locale === "th" ? "ข้อมูลสำหรับหน้านี้ยังไม่พร้อมเผยแพร่" : "Approved information for this page is not available yet."}</p><Link className="text-link" to={homePath}>{text.backHome}<span aria-hidden="true">↗</span></Link></section>;
+  }
   return (
     <section className="status-page page-width">
       <p className="eyebrow eyebrow--dark">{text.development}</p>
@@ -46,10 +49,10 @@ export function VisitPage({ locale, homePath, headingLevel = 1 }: { locale: Loca
   return <section className="status-page visit-page page-width">
     <p className="eyebrow eyebrow--dark">{text.visitKicker}</p>
     <Heading>{text.visitPage}</Heading>
-    <p className="status-page__lead">{text.visitBody}</p>
+    {(!settings || settings.synthetic) && <p className="status-page__lead">{text.visitBody}</p>}
     {!loaded && <p role="status">{text.loading}</p>}
     {settings && <>
-      <p className="feedback-synthetic">{text.settingsSampleNotice}</p>
+      {settings.synthetic && <p className="feedback-synthetic">{text.settingsSampleNotice}</p>}
       <dl className="visit-settings">
         <div><dt>{text.location}</dt><dd>{settings.address ?? text.locationPending}</dd></div>
         <div><dt>{text.hours}</dt><dd><ul>{settings.openingHours.map((day) => <li key={day.weekday}><span>{days[day.weekday]}</span><span>{day.status === "open" ? `${day.opensAt}–${day.closesAt}` : day.status === "closed" ? (locale === "th" ? "ปิด" : "Closed") : text.detailsPending}</span></li>)}</ul></dd></div>
@@ -63,7 +66,7 @@ export function VisitPage({ locale, homePath, headingLevel = 1 }: { locale: Loca
       </dl>
       {settings.payment && <section className="visit-payment" aria-labelledby="visit-payment-heading">
         <h2 id="visit-payment-heading">{locale === "th" ? "ช่องทางชำระที่เจ้าของเผยแพร่" : "Owner-published payment methods"}</h2>
-        <p>{locale === "th" ? "ข้อมูลนี้เป็นคำแนะนำที่เผยแพร่จากการตั้งค่าในเครื่อง ไม่ใช่หน้าชำระเงินหรือการยืนยันรายการ" : "These are published local payment instructions, not a checkout or payment confirmation."}</p>
+        <p>{locale === "th" ? "ข้อมูลนี้เป็นคำแนะนำการชำระที่เผยแพร่โดยเจ้าของร้าน ไม่ใช่หน้าชำระเงินหรือการยืนยันรายการ" : "These are owner-published payment instructions, not a checkout or payment confirmation."}</p>
         <ul>{settings.payment.acceptedMethods.map((method) => <li key={method}>{method === "cash" ? (locale === "th" ? "เงินสด" : "Cash") : method === "promptpay" ? "PromptPay" : (locale === "th" ? "โอนธนาคาร" : "Bank transfer")}</li>)}</ul>
         {(settings.payment.bankName || settings.payment.accountHolderName || settings.payment.bankAccountNumber || settings.payment.promptPayIdentifier) && <dl>
           {settings.payment.bankName && <div><dt>{locale === "th" ? "ธนาคาร" : "Bank"}</dt><dd>{settings.payment.bankName}</dd></div>}

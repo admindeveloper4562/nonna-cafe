@@ -19,7 +19,8 @@ export class ReservationApiError extends Error {
 
 export async function submitReservation(input: ReservationRequestInput, idempotencyKey: string): Promise<ReservationReceipt> {
   const payload = ReservationRequestInputSchema.parse(input);
-  return request("/api/v1/reservations", ReservationReceiptSchema, {
+  const path = import.meta.env.DEV ? "/api/v1/reservations" : "/api/v1/reservations/actual";
+  return request(path, ReservationReceiptSchema, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
     body: JSON.stringify(payload),
@@ -27,15 +28,18 @@ export async function submitReservation(input: ReservationRequestInput, idempote
 }
 
 export async function fetchReservationStatus(token: string): Promise<ReservationStatus> {
-  return request(`/api/v1/reservations/${encodeURIComponent(token)}`, ReservationStatusSchema, { method: "GET" });
+  const scope = import.meta.env.DEV ? "" : "/actual";
+  return request(`/api/v1/reservations${scope}/${encodeURIComponent(token)}`, ReservationStatusSchema, { method: "GET" });
 }
 
 export async function fetchPublicReservationConfiguration(): Promise<ReservationPublicConfiguration> {
-  return request("/api/v1/reservation-config/public", ReservationPublicConfigurationSchema, { method: "GET" });
+  const scope = import.meta.env.DEV ? "" : "/actual";
+  return request(`/api/v1/reservation-config/public${scope}`, ReservationPublicConfigurationSchema, { method: "GET" });
 }
 
 export async function cancelReservation(token: string): Promise<ReservationStatus> {
-  return request(`/api/v1/reservations/${encodeURIComponent(token)}/cancel`, ReservationStatusSchema, { method: "POST" });
+  const scope = import.meta.env.DEV ? "" : "/actual";
+  return request(`/api/v1/reservations${scope}/${encodeURIComponent(token)}/cancel`, ReservationStatusSchema, { method: "POST" });
 }
 
 async function request<S extends { parse: (data: unknown) => unknown }>(path: string, schema: S, init: RequestInit) {

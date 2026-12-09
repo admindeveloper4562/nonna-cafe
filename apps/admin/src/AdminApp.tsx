@@ -188,7 +188,7 @@ export function AdminApp() {
           {section === "Staff Orders" && (can(session, "dining:write") ? <ProtectedStaffOrderManagement session={session} /> : <RestrictedSection name="Staff Orders" />)}
           {section === "Employees" && (can(session, "employees:read") ? <EmployeeManagement session={session} /> : <RestrictedSection name="Employees" />)}
           {section === "Zones and Tables" && (can(session, "zones:read") ? <ZoneManagement session={session} /> : <RestrictedSection name="Zones and Tables" />)}
-          {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} /> : <RestrictedSection name="Customer Feedback" />)}
+          {section === "Customer Feedback" && (can(session, "feedback:aggregate") || can(session, "feedback:read") ? <FeedbackManagement session={session} localDevelopment={localDevelopment} /> : <RestrictedSection name="Customer Feedback" />)}
           {section === "Translations" && (can(session, "content:read") ? <PagesCMS session={session} initialLocale="en" translationMode /> : <RestrictedSection name="Translations" />)}
           {section === "Contact Inbox" && (can(session, "contacts:read") ? <ContactManagement session={session} /> : <RestrictedSection name={section} />)}
           {section === "Settings" && (can(session, "settings:read") ? <><RestaurantSettingsManagement session={session} /><ConfigurationManagement session={session} onNavigate={(target) => setSection(target as Section)} /></> : <RestrictedSection name="Settings" />)}
@@ -522,7 +522,7 @@ function PagesCMS({ session, initialLocale = "th-TH", translationMode = false }:
 
   return (
     <section className="admin-view">
-      <PageHeading eyebrow={translationMode ? "Localization · English translation" : protectedActual ? "Protected staging · actual records" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
+      <PageHeading eyebrow={translationMode ? "Localization · English translation" : protectedActual ? "Protected actual content" : "เนื้อหา · ฉบับสังเคราะห์ในเครื่อง"}
         title={translationMode ? "Translations · EN" : "Pages · ระบบจัดการเนื้อหา"}
         note={protectedActual
           ? "พื้นที่ staging ที่ป้องกันไว้ · การเผยแพร่มีผลเฉพาะ staging และไม่เปลี่ยน production · การแก้ไขสื่อจริงใช้ได้เมื่อ Protected Media CMS พร้อม"
@@ -1115,7 +1115,7 @@ function MediaStudio({ session }: { session: AdminSession }) {
       {selected && <section className="admin-media-detail" aria-labelledby="admin-media-detail-title">
         <header><div><p className="admin-kicker">รายละเอียดภาพ · revision {selected.revision}</p><h2 id="admin-media-detail-title">{selected.id} · {selected.category}</h2></div><span className="admin-state">{selected.archived ? "เก็บเข้าคลัง" : selected.publicationStatus === "approved" ? "อนุมัติร้าน" : "รอเจ้าของร้าน"}</span></header>
         <div className="admin-media-detail__layout">
-          <div className="admin-media-detail__preview">{mediaById.get(selected.id) ? <ResponsivePhoto asset={mediaById.get(selected.id)} locale={locale === "th-TH" ? "th" : "en"} alt={alt || (locale === "th-TH" ? "ยังไม่มีคำบรรยาย" : "No alt text yet")} focalPoint={{ desktop: focal, mobile: mediaById.get(selected.id)?.focalPoint.mobile ?? null }} sizes="(max-width: 800px) 90vw, 40vw" /> : selected.derivativeCount > 0 ? <img src={adminMediaPreviewUrl(selected.id)} alt={alt || selected.sourceFilename || "ภาพที่รอตรวจ"} /> : <p>{selected.sourceFilename ?? selected.id} · กำลังส่งไฟล์</p>}</div>
+          <div className="admin-media-detail__preview">{mediaById.get(selected.id) ? <ResponsivePhoto asset={mediaById.get(selected.id)} locale={locale === "th-TH" ? "th" : "en"} alt={alt || (locale === "th-TH" ? "ยังไม่มีคำบรรยาย" : "No alt text yet")} focalPoint={{ desktop: focal, mobile: mediaById.get(selected.id)?.focalPoint.mobile ?? null }} sizes="(max-width: 800px) 90vw, 40vw" /> : selected.derivativeCount > 0 ? <img src={adminMediaPreviewUrl(selected.id)} alt={alt || selected.sourceFilename || "ภาพที่รอตรวจ"} className={`focal-${Math.round(focal.x * 10) * 10}-${Math.round(focal.y * 10) * 10}`} /> : <p>{selected.sourceFilename ?? selected.id} · กำลังส่งไฟล์</p>}</div>
           <div className="admin-media-detail__body">
             <form className="admin-media-edit" onSubmit={(event) => void saveMetadata(event)}>
               <label><span>ภาษา alt text</span><select value={locale} onChange={(event) => setLocale(event.target.value as "th-TH" | "en")}><option value="th-TH">ไทย · th-TH</option><option value="en">English · en</option></select></label>

@@ -21,7 +21,7 @@ class SqliteStatement {
 
 it("keeps employee PIN setup unavailable outside local synthetic development", async () => {
   const environment = {
-    APP_ENV: "staging",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
     DEV_AUTH_ENABLED: "false",
     PUBLIC_ORIGIN: "",
     MEDIA_PUBLISHING_ENABLED: "false",
@@ -50,12 +50,13 @@ async function protectedEmployeeFixture(options: { classification?: "R" | "M"; v
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
     CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL,display_name TEXT NOT NULL,role TEXT NOT NULL,
-      status TEXT NOT NULL,auth_provider TEXT NOT NULL,revision INTEGER NOT NULL,is_synthetic INTEGER NOT NULL);
+      status TEXT NOT NULL,auth_provider TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,is_synthetic INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE protected_auth_identities(user_id TEXT PRIMARY KEY REFERENCES users(id),auth_method TEXT NOT NULL,
       is_synthetic INTEGER NOT NULL,created_at TEXT NOT NULL,activated_at TEXT NOT NULL);
     CREATE TABLE employee_records(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),employee_id TEXT NOT NULL,
       classification TEXT NOT NULL,employment_status TEXT NOT NULL,email TEXT NOT NULL,full_name TEXT NOT NULL,
-      revision INTEGER NOT NULL,updated_at TEXT NOT NULL);
+      revision INTEGER NOT NULL,updated_at TEXT NOT NULL,is_synthetic INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE employee_auth_credentials(employee_record_id TEXT PRIMARY KEY REFERENCES employee_records(id),
       setup_expires_at TEXT NOT NULL,activated_at TEXT,pin_salt TEXT,pin_hash TEXT,pin_iterations INTEGER,
       failed_attempts INTEGER NOT NULL,locked_until TEXT,updated_at TEXT NOT NULL);
@@ -104,11 +105,32 @@ async function protectedEmployeeFixture(options: { classification?: "R" | "M"; v
     },
   } as unknown as D1Database;
   const env = {
-    APP_ENV: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB: db,
   };
   return { env, sqlite, queries, get batchCalls() { return batchCalls; } };
 }
+
+it("allows a local synthetic employee setup to resume after its expired five-attempt cooldown", async () => {
+  const fixture = await protectedEmployeeFixture();
+  const now = new Date().toISOString();
+  fixture.sqlite.prepare(`INSERT INTO employee_records(id,user_id,employee_id,classification,employment_status,email,full_name,revision,updated_at,is_synthetic)
+    VALUES('synthetic-setup-record',NULL,'R900','R','active','r900@example.invalid','Synthetic setup',1,?,1)`).run(now);
+  fixture.sqlite.prepare(`INSERT INTO employee_auth_credentials(employee_record_id,setup_expires_at,activated_at,pin_salt,pin_hash,
+    pin_iterations,failed_attempts,locked_until,updated_at) VALUES('synthetic-setup-record','2030-01-01T00:00:00.000Z',NULL,NULL,NULL,NULL,5,?,?)`)
+    .run(new Date(Date.now() - 1_000).toISOString(), now);
+  const response = await worker.request("http://localhost/api/v1/auth/employee/setup", {
+    method: "POST", headers: { Origin: "http://localhost", "Content-Type": "application/json" },
+    body: JSON.stringify({ employeeId: "R900", initialPin: "000000", pin: "135790", pinConfirmation: "135790" }),
+  }, { ...fixture.env, APP_ENV: "development", DEV_AUTH_ENABLED: "true" } as never);
+
+  expect(response.status).toBe(201);
+  expect(fixture.sqlite.prepare(`SELECT failed_attempts AS attempts,locked_until AS locked,activated_at AS activated
+    FROM employee_auth_credentials WHERE employee_record_id='synthetic-setup-record'`).get())
+    .toMatchObject({ attempts: 0, locked: null, activated: expect.any(String) });
+  expect(fixture.sqlite.prepare("SELECT is_synthetic AS isSynthetic,role FROM users WHERE email='r900@example.invalid'").get())
+    .toMatchObject({ isSynthetic: 1, role: "staff" });
+});
 
 it("issues a staging employee PIN session only through an active non-synthetic protected identity", async () => {
   const fixture = await protectedEmployeeFixture();
@@ -190,7 +212,7 @@ it("keeps employee PIN sign-in local-only unless the explicit protected staging 
   const body = JSON.stringify({ employeeId: "R001", pin: "246810" });
   const base = { DEV_AUTH_ENABLED: "false", DB: database, ASSETS: { fetch: () => new Response() } };
   for (const env of [
-    { ...base, APP_ENV: "staging", PROTECTED_AUTH_ENABLED: "false" },
+    { ...base, APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", PROTECTED_AUTH_ENABLED: "false" },
     { ...base, APP_ENV: "production", PROTECTED_AUTH_ENABLED: "true" },
   ]) {
     const response = await worker.request("https://nonna.example/api/v1/auth/protected/employee/session", {
@@ -202,13 +224,13 @@ it("keeps employee PIN sign-in local-only unless the explicit protected staging 
     method: "POST",
     headers: { Origin: "https://staging-nonna.admin-developer4562.workers.dev", "Content-Type": "application/json" },
     body,
-  }, { ...base, APP_ENV: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
+  }, { ...base, APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
   expect(localRoute.status).toBe(404);
   const crossOrigin = await worker.request("https://staging-nonna.admin-developer4562.workers.dev/api/v1/auth/protected/employee/session", {
     method: "POST",
     headers: { Origin: "https://attacker.example", "Content-Type": "application/json" },
     body,
-  }, { ...base, APP_ENV: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
+  }, { ...base, APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", PROTECTED_AUTH_ENABLED: "true" } as never);
   expect(crossOrigin.status).toBe(403);
   expect(queries).toBe(0);
 });

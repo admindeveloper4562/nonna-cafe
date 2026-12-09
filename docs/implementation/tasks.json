@@ -1,9 +1,9 @@
 {
-  "registryVersion": "0.2.84",
+  "registryVersion": "0.2.88",
   "applicationVersion": "0.1.0",
-  "targetMilestone": "0.19.0",
+  "targetMilestone": "1.0.0-rc",
   "specificationBaseline": "0.1.0",
-  "updated": "2026-12-03",
+  "updated": "2026-12-08",
   "workPackages": [
     {
       "id": "WP-01",
@@ -105,6 +105,7 @@
         "MKT-005",
         "MKT-006",
         "MKT-007",
+        "MKT-008",
         "BI-001",
         "BI-002",
         "BI-003",
@@ -299,6 +300,44 @@
         "CFG-003",
         "AUTH-EMAIL-001",
         "RESEND-001"
+      ]
+    },
+    {
+      "id": "WP-19",
+      "name": "Production Foundation PF-01 through PF-30",
+      "scope": "Production-capable runtime, policy, auth, persistence, module activation, readiness UI, artifact, deployment controls and iPad handover",
+      "status": "in_progress",
+      "tasks": [
+        "PF-01",
+        "PF-02",
+        "PF-03",
+        "PF-04",
+        "PF-05",
+        "PF-06",
+        "PF-07",
+        "PF-08",
+        "PF-09",
+        "PF-10",
+        "PF-11",
+        "PF-12",
+        "PF-13",
+        "PF-14",
+        "PF-15",
+        "PF-16",
+        "PF-17",
+        "PF-18",
+        "PF-19",
+        "PF-20",
+        "PF-21",
+        "PF-22",
+        "PF-23",
+        "PF-24",
+        "PF-25",
+        "PF-26",
+        "PF-27",
+        "PF-28",
+        "PF-29",
+        "PF-30"
       ]
     }
   ],
@@ -1583,6 +1622,28 @@
         "Staff redemption required server authorization and rejected duplicate/replay and campaign-limit violations using synthetic local records."
       ],
       "scopeAuthority": "Frozen specification mapped to Phase 5 implementation directive"
+    },
+    {
+      "id": "MKT-008",
+      "workPackage": "WP-05",
+      "title": "Printable campaign QR output",
+      "status": "in_progress",
+      "dependsOn": [
+        "MKT-006"
+      ],
+      "requirements": [
+        "NONNA-SPEC-02 PRD-07"
+      ],
+      "acceptance": [
+        "An authorized admin can print the selected campaign QR and its full URL from the browser.",
+        "The print stylesheet isolates the QR sheet from campaign controls and other admin data while retaining PNG download."
+      ],
+      "evidence": [
+        "apps/admin/src/CampaignLinks.tsx and apps/admin/src/campaign-links.css implement print action and isolated print layout.",
+        "tests/e2e/campaign-links.spec.ts authors print invocation and print-media visibility assertions; not executed by Codex.",
+        "Owner browser and physical printer acceptance remain pending."
+      ],
+      "scopeAuthority": "Frozen v0.1.0 PRD-07 requires printable campaign QR codes; not covered by prior MKT-006 downloadable-PNG evidence."
     },
     {
       "id": "BI-001",
@@ -3214,9 +3275,1055 @@
         "Keep unsupported privacy-request and critical-incident messages partial until source-backed recipient/authorization contracts exist; do not send to a record contact by assumption.",
         "Exact remote qualification; supply a monitored reply-to address and separately authorize/test live provider delivery after this milestone."
       ]
+    },
+    {
+      "id": "PF-01",
+      "workPackage": "WP-19",
+      "title": "Validate runtime configuration",
+      "status": "in_progress",
+      "dependsOn": [],
+      "requirements": [
+        "Owner Production Foundation directive PF-01 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Typed development/test/staging/production model; validate values, bindings, flags and environment constraints; reject production development authentication."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-01 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Typed development/test/staging/production model; validate values, bindings, flags and environment constraints; reject production development authentication.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-02",
+      "workPackage": "WP-19",
+      "title": "Centralize environment policy",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-02 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Separate environment identity, provenance, feature activation, provider activation and release authorization in one shared policy."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-02 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Separate environment identity, provenance, feature activation, provider activation and release authorization in one shared policy.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-03",
+      "workPackage": "WP-19",
+      "title": "Validate external D1 bindings",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-03 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Accept approved external D1 configuration without inventing or provisioning production IDs; report missing bindings."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-03 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Accept approved external D1 configuration without inventing or provisioning production IDs; report missing bindings.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-04",
+      "workPackage": "WP-19",
+      "title": "Isolate object storage",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-04 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Validate separate public, private and backup storage; reject cross-environment reuse and public access to private originals."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-04 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Validate separate public, private and backup storage; reject cross-environment reuse and public access to private originals.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-05",
+      "workPackage": "WP-19",
+      "title": "Validate secret inventory",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-05 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Keep secret values out of source, client bundles, CMS fields, logs and reports; expose masked readiness only."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-05 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Keep secret values out of source, client bundles, CMS fields, logs and reports; expose masked readiness only.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-06",
+      "workPackage": "WP-19",
+      "title": "Preflight deployment safely",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02",
+        "PF-03",
+        "PF-04",
+        "PF-05"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-06 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Non-mutating checks for runtime config, artifact, bindings, migrations and activation; return actionable blockers."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-06 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Non-mutating checks for runtime config, artifact, bindings, migrations and activation; return actionable blockers.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-07",
+      "workPackage": "WP-19",
+      "title": "Model application lifecycle",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-07 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Support safe unconfigured, configured, maintenance and operational states before restaurant data exists."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-07 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Support safe unconfigured, configured, maintenance and operational states before restaurant data exists.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-08",
+      "workPackage": "WP-19",
+      "title": "Initialize an empty database",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-03"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-08 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Replay schema without synthetic restaurant, employee, order, finance or credential records; keep fixtures separate."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-08 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Replay schema without synthetic restaurant, employee, order, finance or credential records; keep fixtures separate.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-09",
+      "workPackage": "WP-19",
+      "title": "Validate migration replay and upgrade",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-03",
+        "PF-08"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-09 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Preserve history and validate fresh/upgrade paths, foreign keys, uniqueness and domain invariants without production migration."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-09 recorded by DEC-010; the task remains open pending complete requirement-specific evidence.",
+        "tests/unit/reservation-allocation-migration-upgrade.test.ts replays migrations through the state before 0091_reservation_allocation_provenance.sql, applies 0091 forward, verifies an existing actual allocation is preserved, rejects a cross-provenance allocation, accepts a valid allocation, and checks foreign keys plus integrity.",
+        "The full empty-schema replay continues to be covered by tests/unit/empty-database-initialization.test.ts; no historical migration was rewritten and no production migration was applied."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "The migration-upgrade regression passed in the 447/447 local unit suite across 91 files on source batch 2eca3282a66368c377b415459673404088677931; the selector-only follow-up at current head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394 does not change migration code.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed.",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Preserve history and validate fresh/upgrade paths, foreign keys, uniqueness and domain invariants without production migration.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-10",
+      "workPackage": "WP-19",
+      "title": "Exercise production policy in isolation",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02",
+        "PF-09"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-10 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Test production policies with disposable databases and synthetic fixtures, with no production resource access or dev auth."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-10 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The joined owner browser path is implemented at tests/e2e/protected-owner-setup.spec.ts with a fresh migrated database and a test-only non-network verification sink; hosted exact-head execution is pending. See docs/handover/ISOLATED_FOUNDATION_ACCEPTANCE.md.",
+        "The 447/447 local unit pass, lint and typecheck passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; the local browser startup failure was not retried. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "Unit and static checks passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; the joined browser scenario is not locally executed.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Test production policies with disposable databases and synthetic fixtures, with no production resource access or dev auth.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-11",
+      "workPackage": "WP-19",
+      "title": "Secure initial owner bootstrap",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-05",
+        "PF-12",
+        "PF-13"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-11 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Require explicit bootstrap, one-use expiring proof, identity restrictions and secure credentials; gate live email separately."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-11 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The new UI scenario exercises allowlisted one-use bootstrap, isolated non-network verification, password establishment, session sign-in and persisted owner identity in disposable D1. The message is removed by the harness; the current hosted exact-head rerun is pending. See docs/handover/ISOLATED_FOUNDATION_ACCEPTANCE.md.",
+        "Production email delivery, actual owner provisioning and activation remain gated; no real address or provider was used."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "447/447 unit tests and the focused credential-auth/environment-policy coverage passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; hosted exact-head rerun pending.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Require explicit bootstrap, one-use expiring proof, identity restrictions and secure credentials; gate live email separately.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-12",
+      "workPackage": "WP-19",
+      "title": "Support fail-closed production auth",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02",
+        "PF-05"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-12 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Enable production identity only by validated policy; preserve staging protection and isolated development authentication."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-12 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The protected sign-in UI now participates in the joined isolated owner journey without development auth; the test-only verification adapter requires disposable test policy and no provider/production approvals.",
+        "Local unit/static checks passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; the current hosted exact-head rerun remains pending. Production identity is still separately gated."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "447/447 unit tests, lint and typecheck passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; joined browser flow pending hosted execution.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Enable production identity only by validated policy; preserve staging protection and isolated development authentication.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-13",
+      "workPackage": "WP-19",
+      "title": "Centralize capability authorization",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-12"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-13 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Use reusable identity capabilities with role/object restrictions, CSRF, origin, provenance and audit checks."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-13 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Use reusable identity capabilities with role/object restrictions, CSRF, origin, provenance and audit checks.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-14",
+      "workPackage": "WP-19",
+      "title": "Preserve session security",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-12",
+        "PF-13"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-14 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Enforce expiration, revocation, inactivity, concurrent limits and secure cookies; reject synthetic production credentials."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-14 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Enforce expiration, revocation, inactivity, concurrent limits and secure cookies; reject synthetic production credentials.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-15",
+      "workPackage": "WP-19",
+      "title": "Provide account recovery foundations",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-05",
+        "PF-12",
+        "PF-14"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-15 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Keep recovery token hashing, expiry, replay prevention and auditability; keep live messaging disabled."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-15 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Keep recovery token hashing, expiry, replay prevention and auditability; keep live messaging disabled.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-16",
+      "workPackage": "WP-19",
+      "title": "Maintain typed module registry",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-16 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Register all required public, CMS, identity, RMS, ordering, kitchen, fulfillment, billing, BI, provider, privacy and recovery modules."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-16 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open.",
+        "Initial candidate implementation maps to this batch; focused exact-source tests passed, while full multi-browser, remote CI and independent review remain open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Register all required public, CMS, identity, RMS, ordering, kitchen, fulfillment, billing, BI, provider, privacy and recovery modules.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-17",
+      "workPackage": "WP-19",
+      "title": "Validate module dependencies",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-16"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-17 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Reject missing prerequisites and dependency cycles; block dependents until prerequisites are effectively available."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-17 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open.",
+        "Initial candidate implementation maps to this batch; focused exact-source tests passed, while full multi-browser, remote CI and independent review remain open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Reject missing prerequisites and dependency cycles; block dependents until prerequisites are effectively available.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-18",
+      "workPackage": "WP-19",
+      "title": "Separate activation request and authorization",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-16",
+        "PF-17"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-18 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Validate permission-controlled activation; do not infer permission or qualification from runtime flags."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-18 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open.",
+        "Initial candidate implementation maps to this batch; focused exact-source tests passed, while full multi-browser, remote CI and independent review remain open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Validate permission-controlled activation; do not infer permission or qualification from runtime flags.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-19",
+      "workPackage": "WP-19",
+      "title": "Provide emergency suspension",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-18"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-19 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Suspend high-risk operations without destroying records; preserve workflows and define recovery."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-19 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Suspend high-risk operations without destroying records; preserve workflows and define recovery.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-20",
+      "workPackage": "WP-19",
+      "title": "Serve safe maintenance pages",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-07",
+        "PF-21"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-20 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Show unconfigured/maintenance content without internal errors, synthetic restaurant data, private records or unapproved claims."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-20 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Show unconfigured/maintenance content without internal errors, synthetic restaurant data, private records or unapproved claims.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-21",
+      "workPackage": "WP-19",
+      "title": "Serve approved actual public content",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-02",
+        "PF-05",
+        "PF-18"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-21 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Require production policy, owner approval, localization, rights, provenance and safe caches; never fall back to synthetic content."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-21 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Require production policy, owner approval, localization, rights, provenance and safe caches; never fall back to synthetic content.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-22",
+      "workPackage": "WP-19",
+      "title": "Support authorized production CMS",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-13",
+        "PF-21",
+        "PF-23"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-22 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Reuse page/menu/navigation/profile/station workflows; show accurate unavailable states and block unsupported mutations."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-22 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Reuse page/menu/navigation/profile/station workflows; show accurate unavailable states and block unsupported mutations.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-23",
+      "workPackage": "WP-19",
+      "title": "Provide resumable iPad setup",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-22",
+        "PF-24"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-23 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Use revisioned settings and domain records; avoid routine terminal, SQL, JSON edits or redeployment."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-23 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The new browser acceptance test asserts saving a Thai restaurant name and seven-day schedule as a revisioned draft and resuming it after browser reload. It does not require owner-side terminal or SQL use; hosted execution remains pending.",
+        "Configuration values in the test are synthetic acceptance inputs, not approved current-restaurant facts. Physical iPad acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "Source and regression tests are committed; the browser acceptance flow has not been run locally.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Use revisioned settings and domain records; avoid routine terminal, SQL, JSON edits or redeployment.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-24",
+      "workPackage": "WP-19",
+      "title": "Project configuration readiness",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-03",
+        "PF-04",
+        "PF-05",
+        "PF-16",
+        "PF-18"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-24 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Distinguish missing, invalid, saved, verified, approved, pending and external blockers across dependencies and providers."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-24 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The joined browser test asserts reload of saved revisioned settings, readiness refresh, and a pending-verification state. The source also adds a fail-closed test-only email-sink flag and production preflight rejection.",
+        "447/447 local unit tests, lint and typecheck passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; hosted E2E, exact-head CI and independent review remain open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "Unit/static acceptance passed on source commit 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394; hosted UI resume check pending.",
+        "ci": "Current exact-head engineering qualification pending; frozen-spec run 47462246689 passed on source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394.",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Distinguish missing, invalid, saved, verified, approved, pending and external blockers across dependencies and providers.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-25",
+      "workPackage": "WP-19",
+      "title": "Display module readiness on iPad",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-24"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-25 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Show implementation assessment, exact-candidate qualification, activation, dependencies and blockers; no misleading toggle."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-25 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open.",
+        "Initial candidate implementation maps to this batch; focused exact-source tests passed, while full multi-browser, remote CI and independent review remain open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Show implementation assessment, exact-candidate qualification, activation, dependencies and blockers; no misleading toggle.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-26",
+      "workPackage": "WP-19",
+      "title": "Scope health and readiness checks",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-01",
+        "PF-02",
+        "PF-03",
+        "PF-04",
+        "PF-05"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-26 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Keep public health useful and non-sensitive; require authorization for detailed diagnostics."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-26 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Keep public health useful and non-sensitive; require authorization for detailed diagnostics.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-27",
+      "workPackage": "WP-19",
+      "title": "Audit sensitive operations safely",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-11",
+        "PF-12",
+        "PF-15",
+        "PF-18",
+        "PF-19",
+        "PF-23"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-27 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Record bootstrap, configuration, activation, security and suspension without credentials, tokens, sensitive payments or private records."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-27 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Record bootstrap, configuration, activation, security and suspension without credentials, tokens, sensitive payments or private records.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-28",
+      "workPackage": "WP-19",
+      "title": "Build reproducible candidate artifacts",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-06",
+        "PF-09",
+        "PF-10"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-28 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Build Worker/frontend, validate migrations/dependencies/provenance, emit checksums and a manifest without declaring a release."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-28 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Build Worker/frontend, validate migrations/dependencies/provenance, emit checksums and a manifest without declaring a release.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-29",
+      "workPackage": "WP-19",
+      "title": "Prepare manual deployment and rollback",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-06",
+        "PF-09",
+        "PF-28"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-29 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Document authorized deployment configuration, validation, smoke and rollback; keep deployment manual and staging health-only."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-29 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Document authorized deployment configuration, validation, smoke and rollback; keep deployment manual and staging health-only.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
+    },
+    {
+      "id": "PF-30",
+      "workPackage": "WP-19",
+      "title": "Deliver iPad owner handover",
+      "status": "in_progress",
+      "dependsOn": [
+        "PF-23",
+        "PF-24",
+        "PF-25",
+        "PF-26",
+        "PF-29"
+      ],
+      "requirements": [
+        "Owner Production Foundation directive PF-30 (2026-12-04)",
+        "DEC-010"
+      ],
+      "acceptance": [
+        "Explain access, bootstrap, external configuration, setup, readiness, authorized activation, incident reporting and iPad continuation."
+      ],
+      "affectedModules": "Production Foundation",
+      "targetMilestone": "Production Foundation",
+      "evidence": [
+        "Owner-authorized requirement PF-30 recorded by DEC-010; this record does not mark the requirement complete.",
+        "The preserved checkpoint is a source snapshot, not completion evidence. Full requirement-specific acceptance remains open."
+      ],
+      "verification": {
+        "implementation": "in_progress; not closed",
+        "local": "See docs/handover/PRODUCTION_FOUNDATION_HANDOFF_2026-12-04.md; this PF task remains open unless separately evidenced.",
+        "ci": "pending exact ready-PR head qualification",
+        "staging": "not-run for candidate",
+        "production": "not-qualified"
+      },
+      "remainingAcceptance": [
+        "Explain access, bootstrap, external configuration, setup, readiness, authorized activation, incident reporting and iPad continuation.",
+        "Record exact source paths and requirement-specific tests; preserve independent security review, external acceptance and G13 separately."
+      ]
     }
   ],
-  "candidateStatus": "Canonical develop 73b828c108fc9275fe5fb4972a730f3a8c2bcfcf (tree ead84f433e08112ff9d00906dc8d40e1111a2fa0). PR #56 exact head 0712cfdba3c8472e8be90a34b617dbca429e8db1 is integrated with identical tree; engineering 47015021157 and frozen-spec 47015021148 passed (244 unit + 88 browser). Guarded staging run 47016365454 applied 0079–0081 and retained health-only behavior. Draft PR #57 on feature/v022-protected-employee-roster contains gated actual-provenance employee roster work from implementation commit 0fe4e94688054fb326bf58ee50a54f67c00451a2 and candidate migration 0082. Draft engineering check 47020751547 ran only the draft guard; application jobs were skipped and aggregate qualification failed by design. Frozen-spec run 47020751571 passed on that earlier draft head. The PR must be made ready and exact-head qualification rerun. Protected flags remain false; no 0082 staging or production action.",
+  "candidateStatus": "Live develop remains 999a04306de499eb0dcaf0dc3bf80854baae5440 (tree f382c5b643153fcc35f19f8a643d65a5cb4cdbe6); preserved checkpoint 68675c2257f92c35ea9c9da490a1416fca5ad41a remains unchanged. Existing PR #83 branch codex/production-foundation-20261204 contains current source head 69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394 (tree 172b7edbfcfbbf4f9f8903356ceb415021829626), including the hosted isolated owner setup/resume journey and built-asset Wrangler harness. Local lint, typecheck, diff check and 447/447 unit tests passed; exact hosted owner UI correction qualification is pending. Independent security review, physical iPad acceptance and production D1/R2 remain external; no staging or production action.",
   "milestones": [
     {
       "version": "0.2.0",
@@ -3393,22 +4500,25 @@
   ],
   "checkpoint": {
     "branch": "develop",
-    "commit": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
-    "tree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
+    "commit": "999a04306de499eb0dcaf0dc3bf80854baae5440",
+    "tree": "f382c5b643153fcc35f19f8a643d65a5cb4cdbe6",
     "applicationVersion": "0.1.0",
     "localOnly": false,
     "pushed": true,
     "merged": true,
-    "remoteBase": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
-    "pullRequest": 56,
+    "remoteBase": "999a04306de499eb0dcaf0dc3bf80854baae5440",
+    "pullRequest": 77,
     "workingTreeDirty": false,
-    "workingTreeNote": "Canonical develop is qualified through PR #56. Draft PR #57 contains the protected employee-roster candidate; its prior draft engineering run did not execute application jobs. Exact ready-PR qualification is pending.",
-    "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
-    "integratedDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
-    "sourceTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
-    "pullRequestTree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
+    "workingTreeNote": "Live develop refreshed on 2026-12-04. Dedicated local Production Foundation candidate is separate; no candidate change is integrated.",
+    "sourceCommit": "999a04306de499eb0dcaf0dc3bf80854baae5440",
+    "integratedDevelopSha": "999a04306de499eb0dcaf0dc3bf80854baae5440",
+    "sourceTree": "f382c5b643153fcc35f19f8a643d65a5cb4cdbe6",
+    "pullRequestTree": "f382c5b643153fcc35f19f8a643d65a5cb4cdbe6",
     "openPullRequests": [
-      57
+      79,
+      80,
+      81,
+      82
     ]
   },
   "blockers": [
@@ -3534,11 +4644,18 @@
     },
     {
       "id": "BLK-021",
-      "state": "open",
+      "state": "closed 2026-12-03 — exact engineering and frozen-spec qualification",
       "status": "open",
       "task": "AUTH-G-01 (mapped to existing AUTH-001/AUTH-002)",
-      "summary": "Open protected remote administration engineering gate. PR #56 identity foundation is integrated and qualified, and guarded staging has migrations 0079–0081 while remaining health-only. Employee roster source 0fe4e94688054fb326bf58ee50a54f67c00451a2 on feature/v022-protected-employee-roster adds candidate migration 0082; local focused checks pass, exact remote qualification and integration are pending. Keep protected flags false and actual data unactivated.",
-      "ownerAction": "Qualify the separate 0082 employee-roster slice through exact remote checks and review. Keep both protected flags false, staging health-only and actual data unactivated; independent security review and owner acceptance remain required."
+      "summary": "PR #57 was merged at ad536abeb0ac6bcfc6707823b80440d15a747e66. Exact ready-head engineering run 47021677234 and frozen-spec run 47021677303 passed for head 24ae3107c5d03164f0c5f271d5a4df46d0f2b657. The earlier draft-only check remains historical. Protected flags remain false and no actual identity was activated.",
+      "ownerAction": "Reopen only for exact-head regression; production identity, independent security review, external acceptance and owner activation remain separate gates."
+    },
+    {
+      "id": "BLK-022",
+      "state": "open",
+      "task": "PF-03/PF-04/PF-06",
+      "summary": "Non-mutating preflight is blocked because approved production D1 DB and R2 MEDIA, PRIVATE_MEDIA and BACKUPS bindings have not been supplied. No production resource was created.",
+      "ownerAction": "Supply approved external production configuration only for a future authorized release review; never invent identifiers, provision resources or deploy under this task."
     }
   ],
   "evidence": {
@@ -4016,7 +5133,8 @@
     "0.17.0",
     "0.18.0",
     "0.19.0",
-    "1.0.0"
+    "1.0.0",
+    "1.0.0-rc"
   ],
   "phase5ScopeNotes": [
     {
@@ -4164,47 +5282,53 @@
   },
   "statusSummary": {
     "complete": 92,
-    "inProgress": 9,
+    "inProgress": 39,
     "notStarted": 0
   },
-  "activeTaskClaims": [],
-  "nextDevelopmentTask": "Complete final PR #57 review, mark it ready, verify exact-head engineering and frozen-spec checks, and merge only through repository protections. Keep flags false and staging health-only; stage migration 0082 only through the guarded workflow after merge. Then continue the next dependency-ready v0.20/v0.21 gap.",
+  "activeTaskClaims": [
+    "PF-16",
+    "PF-17",
+    "PF-18",
+    "PF-24",
+    "PF-25"
+  ],
+  "nextDevelopmentTask": "Complete exact-head engineering qualification of the joined owner-setup browser scenario on PR #83; then continue only dependency-ready software-only v1.0.0-rc work within frozen scope. Keep independent security review, physical-device and owner/provider/resource approval, and G13 separate; do not merge, deploy or activate production.",
   "operatingAuthority": {
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
-    "activeImplementationAuthority": "The current owner-managed NONNA-Development Codex Cloud task",
+    "activeImplementationAuthority": "Owner-authorized Production Foundation handoff released on 2026-12-04",
     "cloudEnvironment": "CONNECTED_CURRENT_RESTRICTED_ENFORCED",
-    "ownerDirectionDate": "2026-12-02",
+    "ownerDirectionDate": "2026-12-04",
     "canonicalIntegratedBranch": "develop",
     "handoverDocument": "docs/handover/CURRENT_CHECKPOINT.md",
-    "instruction": "Continue authorized implementation in Cloud from live develop. Use dedicated branches and reviewed PRs, preserve history, keep the health-only staging boundary, and do not deploy production."
+    "instruction": "Use live develop as integration base and preserve checkpoint. Work on dedicated candidate and submit reviewable changes through protections. Keep staging health-only, production untouched, providers disabled and additional expenditure at THB 0."
   },
   "handoff": {
     "prepared": true,
-    "date": "2026-12-03",
+    "date": "2026-12-04",
     "activeEnvironment": "OWNER-MANAGED CODEX CLOUD",
-    "cloudEnvironment": "Runtime is connected with restricted/enforced egress and managed credentials ready by name; publisher-only confirmation remains under CLOUD-001.",
+    "cloudEnvironment": "Connected with restricted/enforced egress; no production bindings used.",
     "canonicalBranch": "develop",
-    "canonicalSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
-    "activeBranch": "feature/v022-protected-employee-roster",
-    "activePullRequest": 57,
-    "activePullRequestState": "Draft PR #57 on feature/v022-protected-employee-roster. Draft guard engineering run 47020751547 skipped application jobs; frozen-spec run 47020751571 passed on the prior head. Ready exact-head qualification pending.",
+    "canonicalSha": "999a04306de499eb0dcaf0dc3bf80854baae5440",
+    "activeBranch": "codex/production-foundation-20261204",
+    "activePullRequest": 83,
+    "activePullRequestState": "Open to develop. Source commit 5656af32749321fb0cb82b95ff239ca6559d2f7c adds the joined hosted isolated owner setup/resume flow; exact-head hosted workflows and this new browser case are pending. No merge, staging deployment or production action.",
     "sourcePullRequestMerge": null,
-    "exactHeadEngineeringRun": 47020751547,
-    "exactHeadEngineeringResult": "Not qualified: draft guard only; application jobs skipped.",
-    "exactHeadFrozenSpecRun": 47020751571,
-    "exactHeadFrozenSpecResult": "Passed on the prior draft head; exact ready-head run pending.",
+    "exactHeadEngineeringRun": 47456652231,
+    "exactHeadEngineeringResult": "In progress on source head 5656af32749321fb0cb82b95ff239ca6559d2f7c; candidate/static-unit passed and hosted E2E jobs were running. The new joined owner E2E was not run locally.",
+    "exactHeadFrozenSpecRun": 47456652241,
+    "exactHeadFrozenSpecResult": "Passed on exact source head 5656af32749321fb0cb82b95ff239ca6559d2f7c. A later evidence commit changes the PR head and requires fresh exact-head checks.",
     "integratedQualificationRun": 47015021157,
     "postMergeStagingRun": 47016365454,
-    "taskRegistryVersion": "0.2.84",
+    "taskRegistryVersion": "0.2.86",
     "taskCounts": {
-      "total": 101,
+      "total": 131,
       "complete": 92,
-      "inProgress": 9,
+      "inProgress": 39,
       "notStarted": 0
     },
-    "nextDevelopmentTask": "Complete final PR #57 review, mark it ready, verify exact-head engineering and frozen-spec checks, and merge only through repository protections. Keep flags false and staging health-only; stage migration 0082 only through the guarded workflow after merge. Then continue the next dependency-ready v0.20/v0.21 gap.",
-    "sourceApplicationCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
-    "branchHeadNote": "Fetch the current live feature branch and run state before proceeding. Candidate docs/tests are separate from the implementation commit; do not treat local checks as exact remote qualification."
+    "nextDevelopmentTask": "Inspect PR #83's exact hosted CI and owner-setup E2E result, address any findings on the same branch, and continue only dependency-ready v1.0.0-rc software acceptance. Keep G13, independent security review, owner/device acceptance and production resources separate.",
+    "sourceApplicationCommit": "5656af32749321fb0cb82b95ff239ca6559d2f7c",
+    "branchHeadNote": "Source commit is recoverable and published on existing PR #83. Documentation identifies this code commit; refresh the live PR head for exact current commit and checks. No production action."
   },
   "currentIntegrationEvidence": {
     "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
@@ -4228,32 +5352,72 @@
     "production": "untouched"
   },
   "activeCandidateEvidence": {
-    "pullRequest": 57,
-    "branch": "feature/v022-protected-employee-roster",
-    "baseSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
-    "status": "Draft PR #57; exact ready-head qualification pending. Provenance-separated employee roster is gated by PROTECTED_AUTH_ENABLED and PROTECTED_EMPLOYEE_ROSTER_ENABLED, both false by default. Candidate migration 0082 only; no production exposure.",
-    "sourceCommits": [
-      "0fe4e94688054fb326bf58ee50a54f67c00451a2"
-    ],
-    "focusedLocal": "tests/unit/employee-roster-api.test.ts 6/6; tests/e2e/employees.spec.ts protected-roster mode 1/1; targeted ESLint, npm run typecheck, npm run build and SQLite replay 0001–0082 with quick_check ok and no foreign-key violations. One first UI attempt timed out without tablet viewport; corrected 820x1180 test passed.",
-    "exactHeadEngineeringRun": 47020751547,
-    "engineering": "Draft guard only: static/unit and all browser jobs skipped; aggregate quality failed because the PR was draft. This is not application test evidence. Re-run on the ready exact head.",
-    "exactHeadFrozenSpecRun": 47020751571,
-    "frozenSpec": "Passed on the earlier draft head; rerun exact candidate verification after marking PR ready.",
-    "migration": "0082 candidate-only; local replay passed.",
-    "staging": "No deployment or migration for this candidate; health-only Preview remains at develop through 0081.",
+    "branch": "codex/production-foundation-20261204",
+    "initialCommit": "b663e3a8f539bd807d22cdda4b086fc80b6b10c8",
+    "initialTree": "2566ef6a220f4f15a7bb296e2045a7de3770a553",
+    "baseSha": "999a04306de499eb0dcaf0dc3bf80854baae5440",
+    "preservedCheckpoint": "68675c2257f92c35ea9c9da490a1416fca5ad41a",
+    "currentHead": "69a980ba17a8ef6ccd59e5f54f0d00b8f5f2a394",
+    "currentTree": "172b7edbfcfbbf4f9f8903356ceb415021829626",
+    "status": "Open PR #83 to develop; latest exact-head hosted engineering qualification pending. No merge, staging or production action.",
+    "scope": "Production Foundation software plus joined isolated owner setup/resume browser acceptance and migration 0091 upgrade coverage.",
+    "focusedLocal": "447/447 unit tests across 91 files, lint, typecheck and diff check passed; production application build passed. The joined browser journey is qualified through hosted CI only; local Playwright startup failure was not retried.",
+    "hosted": "Frozen-spec run 47462246689 passed. Engineering run 47462246639 is pending on the latest exact head. Preceding run reached owner sign-in but failed on a duplicate button locator; the selector is fixed in current source.",
+    "preflight": "Candidate manifest must be regenerated for the final clean source tree; previous preflight was blocked on production D1 DB and R2 MEDIA, PRIVATE_MEDIA, BACKUPS, with releaseQualified=false, productionDeploymentAuthorized=false, deploymentPerformed=false.",
+    "migration": "No new migration; migration 0001–0091 inventory preserved. Migration 0091 forward-upgrade regression now verifies preservation, provenance rejection, valid writes, foreign keys and integrity.",
+    "staging": "Not run; health-only boundary preserved.",
     "production": "untouched",
-    "remaining": "Exact PR qualification and review; integration; protected employee account provisioning and actual identity acceptance remain separate future work. Keep flags false and current Preview health-only.",
-    "applicationSourceCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
-    "applicationTree": null,
-    "branchNote": "The recorded implementation commit identifies the code slice; PR #57 currently includes subsequent tests/docs. Fetch its exact live head before qualification or merge.",
-    "ciRuns": {
-      "draftEngineering": 47020751547,
-      "draftFrozenSpec": 47020751571
-    }
+    "review": "Separate independent security review pending; G13 pending explicit owner approval after G01–G12."
   },
-  "parallelCandidateEvidence": null,
-  "ownerDecisionAddendum": "docs/implementation/decisions/DEC-007-v0.19-owner-confirmation.md",
+  "parallelCandidateEvidence": {
+    "checkedAt": "2026-12-04",
+    "openPullRequests": [
+      {
+        "number": 79,
+        "head": "6ab1593af29c8da5eba05b67bddd5d765d8f5c4b",
+        "title": "Protected actual fulfillment and cleaning",
+        "overlaps": [
+          "wrangler.jsonc",
+          "packages/contracts/src/index.ts",
+          "src/modules/zone-layout.ts"
+        ],
+        "plan": "Reconcile and requalify foundation candidate after protected integration."
+      },
+      {
+        "number": 80,
+        "head": "f113b68c474fd9c9faebb2149471d95ee34f39ea",
+        "title": "Protected actual service-day reports",
+        "overlaps": [
+          "apps/admin/src/ReportsAndExports.tsx",
+          "src/modules/admin-reports.ts",
+          "tests/unit/admin-reports.test.ts"
+        ],
+        "plan": "Sequence before #81."
+      },
+      {
+        "number": 81,
+        "head": "4fe6d5172ebaa1e2632fd0a98ce08b905ece3de0",
+        "title": "BI calendar periods",
+        "overlaps": [
+          "apps/admin/src/ReportsAndExports.tsx",
+          "src/modules/admin-reports.ts",
+          "tests/unit/admin-reports.test.ts"
+        ],
+        "plan": "Divergent from #80; reconcile/rebase and exact-qualify after #80."
+      },
+      {
+        "number": 82,
+        "head": "6299a69fff0d5311bb0adf908e3aeba6205ae0c6",
+        "title": "Private-event coordinator",
+        "overlaps": [
+          "packages/contracts/src/index.ts",
+          "migrations/0092_private_event_coordinator.sql"
+        ],
+        "plan": "Centralize and review migration 0092 after current 0091; use existing protections."
+      }
+    ]
+  },
+  "ownerDecisionAddendum": "docs/implementation/decisions/DEC-010-production-foundation-direction-2026-12-04.md",
   "previousQualifiedIntegrationEvidence": {
     "sourceCommit": "5e26ae97105ab140336f2c40271e68c4a0f301fe",
     "integratedDevelopSha": "34152edb95838988a45d77daac8d5d8f9160ee48",
@@ -4289,17 +5453,49 @@
     }
   },
   "recentQualifiedIntegrationEvidence": {
-    "sourceCommit": "0712cfdba3c8472e8be90a34b617dbca429e8db1",
-    "integratedDevelopSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
-    "pullRequest": 56,
-    "exactHeadEngineeringRun": 47015021157,
-    "exactHeadFrozenSpecRun": 47015021148,
-    "postMergeStagingRun": 47016365454,
-    "tree": "ead84f433e08112ff9d00906dc8d40e1111a2fa0",
-    "engineering": "244 unit and 88 browser tests passed; all exact qualification jobs and aggregation passed.",
-    "frozenSpec": "SUCCESS on exact PR #56 head.",
-    "staging": "Guarded run 47016365454 applied 0079–0081, deployed health-only Preview, /healthz 200 and application routes 404.",
-    "recovery": "81 migrations, 8 R2 objects, 13 hashed files; 29.724 seconds. Production RPO/RTO unmeasured.",
-    "production": "untouched"
+    "date": "2026-12-03",
+    "pullRequest": 57,
+    "sourceCommit": "24ae3107c5d03164f0c5f271d5a4df46d0f2b657",
+    "mergeCommit": "ad536abeb0ac6bcfc6707823b80440d15a747e66",
+    "engineeringRun": 47021677234,
+    "engineering": "SUCCESS; ready-head full qualification passed",
+    "frozenSpecRun": 47021677303,
+    "frozenSpec": "SUCCESS on exact ready head",
+    "production": "untouched; protected flags false; no actual identity activation"
+  },
+  "previousCandidateEvidence": {
+    "pullRequest": 57,
+    "branch": "feature/v022-protected-employee-roster",
+    "baseSha": "73b828c108fc9275fe5fb4972a730f3a8c2bcfcf",
+    "status": "Draft PR #57; exact ready-head qualification pending. Provenance-separated employee roster is gated by PROTECTED_AUTH_ENABLED and PROTECTED_EMPLOYEE_ROSTER_ENABLED, both false by default. Candidate migration 0082 only; no production exposure.",
+    "sourceCommits": [
+      "0fe4e94688054fb326bf58ee50a54f67c00451a2"
+    ],
+    "focusedLocal": "tests/unit/employee-roster-api.test.ts 6/6; tests/e2e/employees.spec.ts protected-roster mode 1/1; targeted ESLint, npm run typecheck, npm run build and SQLite replay 0001–0082 with quick_check ok and no foreign-key violations. One first UI attempt timed out without tablet viewport; corrected 820x1180 test passed.",
+    "exactHeadEngineeringRun": 47020751547,
+    "engineering": "Draft guard only: static/unit and all browser jobs skipped; aggregate quality failed because the PR was draft. This is not application test evidence. Re-run on the ready exact head.",
+    "exactHeadFrozenSpecRun": 47020751571,
+    "frozenSpec": "Passed on the earlier draft head; rerun exact candidate verification after marking PR ready.",
+    "migration": "0082 candidate-only; local replay passed.",
+    "staging": "No deployment or migration for this candidate; health-only Preview remains at develop through 0081.",
+    "production": "untouched",
+    "remaining": "Exact PR qualification and review; integration; protected employee account provisioning and actual identity acceptance remain separate future work. Keep flags false and current Preview health-only.",
+    "applicationSourceCommit": "0fe4e94688054fb326bf58ee50a54f67c00451a2",
+    "applicationTree": null,
+    "branchNote": "The recorded implementation commit identifies the code slice; PR #57 currently includes subsequent tests/docs. Fetch its exact live head before qualification or merge.",
+    "ciRuns": {
+      "draftEngineering": 47020751547,
+      "draftFrozenSpec": 47020751571
+    },
+    "finalState": {
+      "pullRequest": 57,
+      "state": "merged",
+      "sourceHead": "24ae3107c5d03164f0c5f271d5a4df46d0f2b657",
+      "mergeCommit": "ad536abeb0ac6bcfc6707823b80440d15a747e66",
+      "engineeringRun": 47021677234,
+      "engineering": "passed exact ready head",
+      "frozenSpecRun": 47021677303,
+      "frozenSpec": "passed exact ready head"
+    }
   }
 }

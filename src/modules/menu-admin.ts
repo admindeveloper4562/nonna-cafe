@@ -22,7 +22,7 @@ menuAdminApi.get("/protected/menu", async (context) => {
   if (actor instanceof Response) return actor;
   const db = context.env.DB!;
   try {
-    const [categories, items, mediaAssets] = await Promise.all([
+    const [categories, items, publishedItems, mediaAssets] = await Promise.all([
       db.prepare(`SELECT category.id, category.slug, category.revision, category.published_revision AS publishedRevision,
           current.sort_order AS sortOrder, current.active, current.state,
           th.name AS thName, th.description AS thDescription,
@@ -53,6 +53,21 @@ menuAdminApi.get("/protected/menu", async (context) => {
         LEFT JOIN menu_translations en ON en.item_id = item.id AND en.revision = item.revision AND en.locale = 'en'
         WHERE item.is_synthetic = 0
         ORDER BY category.slug, item.sort_order, item.created_at DESC`).all<MenuItemRow>(),
+      db.prepare(`SELECT item.id, COALESCE(th.name, en.name, item.slug) AS name,
+          revision.price_satang AS priceSatang,
+          CASE WHEN revision.preparation_station IN ('food', 'beverage') THEN 1 ELSE 0 END AS orderable
+        FROM menu_items item
+        JOIN menu_item_revisions revision ON revision.item_id = item.id
+          AND revision.revision = item.published_revision AND revision.state = 'published'
+        JOIN menu_categories category ON category.id = revision.category_id
+          AND category.is_synthetic = 0 AND category.archived_at IS NULL
+        JOIN menu_category_revisions category_revision ON category_revision.category_id = category.id
+          AND category_revision.revision = category.published_revision
+          AND category_revision.state = 'published' AND category_revision.active = 1
+        LEFT JOIN menu_translations th ON th.item_id = item.id AND th.revision = revision.revision AND th.locale = 'th'
+        LEFT JOIN menu_translations en ON en.item_id = item.id AND en.revision = revision.revision AND en.locale = 'en'
+        WHERE item.is_synthetic = 0 AND item.archived_at IS NULL
+        ORDER BY category_revision.sort_order, item.sort_order, item.id LIMIT 1050`).all<PublishedMenuItemRow>(),
       db.prepare(`SELECT asset.asset_id AS id,
           (SELECT translation.alt FROM media_translations translation WHERE translation.media_id = asset.asset_id AND translation.locale = 'th-TH' LIMIT 1) AS alt
         FROM media_asset_records asset
@@ -87,6 +102,7 @@ menuAdminApi.get("/protected/menu", async (context) => {
           { locale: "en", name: row.enName, description: row.enDescription, allergenNote: row.enAllergenNote },
         ],
       })),
+      publishedItems: publishedItems.results.map((row) => ({ ...row, orderable: Boolean(row.orderable) })),
     });
     context.header("Cache-Control", "private, no-store");
     return context.json(response);
@@ -502,7 +518,7 @@ menuAdminApi.post("/protected/menu/items/:id/rollback", async (context) => {
 });
 
 async function authorize(context: RequestContext, capability: string, mutation = false): Promise<Actor | Response> {
-  return getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation);
+  return getProtectedActor(context, String(context.env.PROTECTED_CMS_ENABLED) === "true", capability, mutation, "configuration");
 }
 
 async function readInput(context: RequestContext) {
@@ -598,6 +614,7 @@ type MenuItemRow = {
   thName: string; thDescription: string; thAllergenNote: string | null; optionChoicesJson: string;
   enName: string; enDescription: string; enAllergenNote: string | null;
 };
+type PublishedMenuItemRow = { id: string; name: string; priceSatang: number; orderable: number };
 type MenuRevisionRow = {
   revision: number; state: "draft" | "review" | "approved" | "published" | "archived";
   priceSatang: number; preparationStation: "food" | "beverage" | null;

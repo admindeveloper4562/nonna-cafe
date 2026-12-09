@@ -1,0 +1,23 @@
+.public-no-js {
+  box-sizing: border-box;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  color: #263b2a;
+  background: #fff;
+  font-family: system-ui, sans-serif;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.public-no-js-brand { font-size: 1.5rem; font-weight: 700; }
+.public-no-js nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding: 0; list-style: none; }
+.public-no-js nav a { display: inline-block; padding: .35rem 0; margin-inline-end: 1rem; }
+.public-no-js a { color: #245331; text-decoration: underline; }
+.public-no-js a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.public-no-js a[aria-current="page"] { font-weight: 700; }
+.public-no-js img { display: block; max-width: 100%; height: auto; }
+.public-no-js figure { margin: 1rem 0; }
+.public-no-js dt { font-weight: 700; }
+.public-no-js dd { margin: 0 0 .75rem; }
+.public-no-js-menu { list-style: none; padding: 0; }
+.public-no-js-menu > li { border-bottom: 1px solid #c8d0c7; padding: .75rem 0; }
