@@ -2,11 +2,14 @@ import app from "./worker";
 import { stagingMenuSourceResponse } from "./staging-menu-source";
 import { grantStagingWebsiteRead, namedStagingPreviewUrl } from "./runtime/staging-website-preview";
 import smokeWorker from "./staging-smoke-worker";
+import { digest } from "./modules/auth";
+import { grantStagingOwnerMfa, type StagingOwnerMfaBindings } from "./runtime/staging-owner-mfa";
+import { grantStagingOwnerEnrollment, stagingOwnerBootstrapPath, type StagingOwnerEnrollmentBindings } from "./runtime/staging-owner-enrollment";
 import { evaluateRuntimePolicy, type RuntimeEnvironment } from "./runtime/environment-policy";
 
 // This entry point is selected only by the standalone named Preview config.
 // Never export the application's scheduled handler from this wrapper.
-type PreviewBindings = Env & { BACKUPS: R2Bucket; STAGING_PREVIEW_ACCESS_SECRET?: string; STAGING_PREVIEW_WEBSITE_ENABLED?: string };
+type PreviewBindings = Env & StagingOwnerEnrollmentBindings & StagingOwnerMfaBindings & { BACKUPS: R2Bucket; STAGING_PREVIEW_ACCESS_SECRET?: string; STAGING_PREVIEW_WEBSITE_ENABLED?: string };
 type Dispatch = (request: Request, env: Env, context?: ExecutionContext) => Response | Promise<Response>;
 
 const forbiddenFlags = [
@@ -122,6 +125,11 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
         const applicationEnv = { ...env };
         delete applicationEnv.STAGING_PREVIEW_ACCESS_SECRET;
         delete applicationEnv.STAGING_PREVIEW_WEBSITE_ENABLED;
+        // Enrollment approval is wrapper-only, never a general application binding.
+        const approval = (env as PreviewBindings & StagingOwnerEnrollmentBindings).STAGING_OWNER_ENROLLMENT_APPROVAL;
+        delete (applicationEnv as PreviewBindings & StagingOwnerEnrollmentBindings).STAGING_OWNER_ENROLLMENT_APPROVAL;
+        const mfaKey = (env as PreviewBindings & StagingOwnerMfaBindings).STAGING_OWNER_MFA_KEY;
+        delete (applicationEnv as PreviewBindings & StagingOwnerMfaBindings).STAGING_OWNER_MFA_KEY;
         const headers = new Headers(request.headers);
         headers.delete("Authorization");
         headers.delete("Proxy-Authorization");
@@ -146,6 +154,16 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
             return privateResponse(Response.json({ status: "not_found" }, { status: 404 }));
           }
           return privateResponse(await menuReader(env.PRIVATE_MEDIA!));
+        }
+        // The long-lived MFA key is separate from the wall secret and never forwarded.
+        // Missing key does not open a password-only path; existing owner sessions are denied.
+        const wallHash = await digest(secret);
+        const mfa = await grantStagingOwnerMfa(applicationEnv, request, mfaKey, wallHash);
+        // The named staging bootstrap may only use an independently delivered proof.
+        // This is not a general override of the production or test email paths.
+        if (stagingOwnerBootstrapPath(url.pathname)
+          && (!mfa || !grantStagingOwnerEnrollment(applicationEnv, request, approval, wallHash))) {
+          return privateResponse(new Response(null, { status: 404 }));
         }
         applicationEnv.ASSETS = privateAssetBinding(env.ASSETS);
         // Keep ordinary application cookies, Origin, CSRF headers and bodies intact.

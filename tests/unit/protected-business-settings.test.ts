@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { join, resolve } from "node:path";
@@ -93,6 +94,7 @@ async function fixture(options: { appEnv?: "staging" | "production"; cms?: strin
       } catch (error) { sqlite.exec("ROLLBACK"); throw error; }
     },
   } as unknown as D1Database;
+  if (session.role === "owner") assumeAttestedProductOwner(DB, session);
   const appEnv = options.appEnv ?? "staging";
   const env = {
     APP_ENV: appEnv, DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",

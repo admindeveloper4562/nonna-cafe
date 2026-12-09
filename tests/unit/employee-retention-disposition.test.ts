@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -306,6 +307,7 @@ function setup(options: { seedLegacyDisposition?: boolean } = {}) {
       }
     },
   } as unknown as D1Database;
+  assumeAttestedProductOwner(db, { id: "protected-owner", email: protectedOwnerEmail, sessionId: "session-protected-owner" });
   const deletedObjects: string[] = [];
   const photoReadAttempts: string[] = [];
   let photoDeleteFailures = 0;

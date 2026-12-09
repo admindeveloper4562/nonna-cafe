@@ -8,6 +8,13 @@ import { isDeepStrictEqual } from "node:util";
 
 const secret = process.env.STAGING_PREVIEW_ACCESS_SECRET;
 delete process.env.STAGING_PREVIEW_ACCESS_SECRET;
+const ownerMfaRollout = process.env.OWNER_MFA_ROLLOUT || "false";
+const ownerKey = process.env.STAGING_OWNER_MFA_KEY;
+const ownerAddress = process.env.STAGING_OWNER_EMAIL;
+const ownerApproval = process.env.STAGING_OWNER_ENROLLMENT_APPROVAL;
+for (const name of ["OWNER_MFA_ROLLOUT", "STAGING_OWNER_MFA_KEY", "STAGING_OWNER_EMAIL",
+  "STAGING_OWNER_ENROLLMENT_APPROVAL"]) delete process.env[name];
+
 const aliasHost = "staging-nonna.admin-developer4562.workers.dev";
 const appConfig = ".local/staging-preview-app.generated.json";
 const smokeConfig = "wrangler.staging-preview.json";
@@ -172,6 +179,33 @@ try {
     && Boolean(process.env.RUNNER_TEMP) && Boolean(process.env.GITHUB_STEP_SUMMARY));
   const profile = process.env.PREVIEW_PROFILE;
   requireCondition(profile === "gate-only" || profile === "owner-workspace");
+  requireCondition(ownerMfaRollout === "false" || ownerMfaRollout === "true");
+  const ownerBindings = {};
+  if (ownerMfaRollout === "true") {
+    requireCondition(profile === "owner-workspace" && process.env.PREVIEW_WEBSITE_ENABLED === "true");
+    requireCondition(typeof ownerAddress === "string" && ownerAddress === ownerAddress.trim().toLowerCase()
+      && ownerAddress.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(ownerAddress));
+    requireCondition(typeof ownerKey === "string" && /^[a-f0-9]{64}$/.test(ownerKey) && ownerKey !== secret);
+    ownerBindings.PROTECTED_OWNER_EMAIL = ownerAddress;
+    ownerBindings.STAGING_OWNER_MFA_KEY = ownerKey;
+    if (ownerApproval) {
+      requireCondition(ownerApproval.length <= 2048);
+      const proof = JSON.parse(ownerApproval);
+      requireCondition(proof && Object.keys(proof).sort().join(",") ===
+        "deliveryApproved,deliveryConfirmed,email,expiresAt,issuedAt,origin,tokenHash"
+        && proof.deliveryApproved === true && proof.deliveryConfirmed === true
+        && proof.email === ownerAddress && proof.origin === `https://${aliasHost}`
+        && typeof proof.tokenHash === "string" && /^[a-f0-9]{64}$/.test(proof.tokenHash)
+        && proof.tokenHash !== sha256(secret) && proof.tokenHash !== sha256(ownerKey));
+      const issued = Date.parse(proof.issuedAt);
+      const expires = Date.parse(proof.expiresAt);
+      requireCondition(Number.isFinite(issued) && Number.isFinite(expires)
+        && new Date(issued).toISOString() === proof.issuedAt && new Date(expires).toISOString() === proof.expiresAt
+        && issued <= Date.now() && expires > Date.now() && expires - issued <= 900_000 && expires > issued);
+      ownerBindings.STAGING_OWNER_ENROLLMENT_APPROVAL = ownerApproval;
+    }
+  }
+
   temporary = await mkdtemp(join(process.env.RUNNER_TEMP, "nonna-private-preview-"));
   // Wrangler diagnostics are private scratch data, never copied to Actions logs.
   childEnv = { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false",
@@ -205,11 +239,22 @@ try {
   const marker = JSON.stringify({ commit, tree, indexHash, assetPath, assetHash });
   await writeFile(`dist/client${markerPath}`, marker, { flag: "wx", mode: 0o644 });
   const secretsPath = join(temporary, "secrets.json");
-  await writeFile(secretsPath, JSON.stringify({ STAGING_PREVIEW_ACCESS_SECRET: secret }), { flag: "wx", mode: 0o600 });
+  await writeFile(secretsPath, JSON.stringify({ STAGING_PREVIEW_ACCESS_SECRET: secret, ...ownerBindings }), { flag: "wx", mode: 0o600 });
   console.log("Private staging preflight passed; exact source and isolated configuration verified.");
 
   phase = "staging migrations";
   command(wrangler, ["d1", "migrations", "apply", "nonna-db-staging", "--remote", "--force", "--config", migrationConfig]);
+  if (ownerMfaRollout === "true") {
+    phase = "staging owner schema preflight";
+    // No DDL is applied here. Check only the pinned isolated binding, after
+    // normal staging migrations and before changing the named deployment.
+    const schema = JSON.parse(command(wrangler, ["d1", "execute", "nonna-db-staging", "--remote",
+      "--config", migrationConfig, "--json", "--command",
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('staging_owner_mfa','staging_owner_mfa_recovery','staging_owner_mfa_sessions') ORDER BY name"]));
+    requireCondition(Array.isArray(schema) && schema.length === 1 && schema[0]?.success === true
+      && isDeepStrictEqual(schema[0].results?.map((row) => row.name),
+        ["staging_owner_mfa", "staging_owner_mfa_recovery", "staging_owner_mfa_sessions"]));
+  }
   phase = "private Preview deployment";
   previewAttempted = true;
   const urls = await deployPreview(appConfig, ["--secrets-file", secretsPath,

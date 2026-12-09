@@ -13,6 +13,9 @@ import {
   productionOwnerBootstrapEmailAuthorized,
 } from "../runtime/environment-policy";
 import { constantTimeEqual, deriveSecretHash, fromHex, toHex } from "./employee-auth";
+import { stagingOwnerProof, type StagingOwnerProof } from "../runtime/staging-owner-enrollment";
+import { base32, decryptFactor, encryptFactor, generateRecoveryCodes, matchingStep, readFactor, recoveryDigest,
+  reserveFactorAttempt, stagingMfaScope, type Factor } from "../runtime/staging-owner-mfa";
 import { readBoundedJsonBody } from "./request-body";
 import { createResendAdapter, ProviderAdapterError } from "../providers/notification-adapters";
 
@@ -33,7 +36,9 @@ const ownerBootstrapRequestSchema = z.object({}).strict();
 const ownerBootstrapCompletionSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/), password: passwordSchema, passwordConfirmation: passwordSchema,
 }).strict();
+const stagingOwnerCompletionSchema = ownerBootstrapCompletionSchema.extend({ totp: z.string().regex(/^\d{6}$/).optional() });
 const passwordLoginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) }).strict();
+const stagingPasswordLoginSchema = passwordLoginSchema.extend({ mfaCode: z.string().regex(/^(?:[0-9]{6}|[a-f0-9]{32})$/).optional() });
 const passwordRecoverySchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), password: passwordSchema, passwordConfirmation: passwordSchema }).strict();
 const tokenSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const managerPinRecoverySchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), pin: EmployeePinSchema, pinConfirmation: EmployeePinSchema }).strict();
@@ -148,12 +153,23 @@ credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => 
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
   const input = await readInput(context, ownerBootstrapRequestSchema);
   if (input instanceof Response) return input;
-  const configured = emailSchema.safeParse((context.env as AuthEmailBindings).PROTECTED_OWNER_EMAIL);
+  const previewProof = stagingOwnerProof(context.env);
+  if (previewProof && (!stagingMfaScope(context.env) || stagingMfaScope(context.env)?.keyId === previewProof.tokenHash
+    || previewProof.expiresAt <= new Date().toISOString())) return notFound(context);
+  const configured = emailSchema.safeParse(previewProof?.email ?? (context.env as AuthEmailBindings).PROTECTED_OWNER_EMAIL);
   if (!configured.success) return accepted(context);
 
   const db = context.env.DB;
+  if (previewProof) {
+    // An incomplete schema must not leave even a pending owner claim behind.
+    try {
+      await db.prepare(`SELECT 1 FROM staging_owner_mfa factor LEFT JOIN staging_owner_mfa_recovery recovery
+        ON recovery.user_id = factor.user_id LEFT JOIN staging_owner_mfa_sessions session ON session.user_id = factor.user_id LIMIT 1`).first();
+    } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner enrollment is unavailable.", 503); }
+  }
   const email = configured.data;
   const emailHash = await digest(email);
+  const singleOwner = previewProof ? "AND NOT EXISTS (SELECT 1 FROM users other WHERE other.role = 'owner' AND other.id <> user.id)" : "";
   let user = await db.prepare(`SELECT user.id, user.email, user.role, user.revision,
       user.is_synthetic AS isSynthetic, credential.verified_email_hash AS verifiedEmailHash,
       credential.email_verified_at AS emailVerifiedAt
@@ -161,7 +177,7 @@ credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => 
     JOIN account_auth_credentials credential ON credential.user_id = user.id
     WHERE bootstrap.singleton_id = 1 AND bootstrap.email_hash = ? AND bootstrap.completed_at IS NULL
       AND lower(user.email) = ? AND user.role = 'owner' AND user.status = 'active' AND user.is_synthetic = 0
-      AND credential.password_hash IS NULL LIMIT 1`)
+      AND credential.password_hash IS NULL ${singleOwner} LIMIT 1`)
     .bind(emailHash, email).first<AuthUser>();
 
   if (!user) {
@@ -176,7 +192,8 @@ credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => 
             AND NOT EXISTS (SELECT 1 FROM protected_auth_identities identity JOIN users existing ON existing.id = identity.user_id
               WHERE existing.role = 'owner' AND identity.auth_method = 'email_password'
                 AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL)
-            AND NOT EXISTS (SELECT 1 FROM users existing WHERE lower(existing.email) = ?)`)
+            AND NOT EXISTS (SELECT 1 FROM users existing WHERE lower(existing.email) = ?)
+            ${previewProof ? "AND NOT EXISTS (SELECT 1 FROM users existing WHERE existing.role = 'owner')" : ""}`)
           .bind(userId, email, now, now, email),
         db.prepare(`INSERT INTO account_auth_credentials (user_id, updated_at)
           SELECT ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'owner' AND is_synthetic = 0
@@ -203,18 +220,71 @@ credentialAuthApi.post("/protected/owner/bootstrap/request", async (context) => 
         JOIN account_auth_credentials credential ON credential.user_id = user.id
         WHERE bootstrap.singleton_id = 1 AND bootstrap.email_hash = ? AND bootstrap.completed_at IS NULL
           AND lower(user.email) = ? AND user.role = 'owner' AND user.status = 'active' AND user.is_synthetic = 0
-          AND credential.password_hash IS NULL LIMIT 1`)
+          AND credential.password_hash IS NULL ${singleOwner} LIMIT 1`)
         .bind(emailHash, email).first<AuthUser>();
     }
   }
 
-  if (user) await issueToken(context, user, "account_email_verification", undefined, "owner_bootstrap");
+  if (user) {
+    if (previewProof) await registerStagingOwnerProof(context, user, previewProof);
+    else await issueToken(context, user, "account_email_verification", undefined, "owner_bootstrap");
+  }
   return accepted(context);
 });
 
 credentialAuthApi.post("/dev/email/verification/complete", (context) => completeEmailVerification(context, true));
 credentialAuthApi.post("/protected/email/verification/complete", (context) => completeEmailVerification(context, false));
 credentialAuthApi.post("/protected/owner/bootstrap/complete", completeOwnerBootstrap);
+credentialAuthApi.post("/protected/owner/bootstrap/prepare", prepareStagingOwnerFactor);
+
+async function prepareStagingOwnerFactor(context: RequestContext) {
+  const proof = stagingOwnerProof(context.env);
+  const scope = stagingMfaScope(context.env);
+  const db = context.env.DB;
+  if (!proof || !scope || !db || scope.keyId === proof.tokenHash || !await protectedPost(context)) return notFound(context);
+  const input = await readInput(context, tokenSchema);
+  if (input instanceof Response) return input;
+  if (!await reserveStagingOwnerAttempt(context, proof)) return apiFailure(context, "RATE_LIMITED", "Owner enrollment is unavailable or temporarily limited.", 429);
+  if (!constantTimeEqual(await digest(input.token), proof.tokenHash)) return expired(context);
+  const token = await loadToken(context, input.token, "account_email_verification", 0);
+  if (!token || token.role !== "owner" || token.email !== proof.email || token.expiresAt !== proof.expiresAt
+    || !await tokenIsCurrent(token)) return expired(context);
+  const delivered = await db.prepare(`SELECT 1 AS delivered FROM audit_events WHERE action = 'auth.owner.bootstrap.operator_delivery_recorded'
+    AND entity_type = 'auth_email_token' AND entity_id = ?`).bind(token.id).first<{ delivered: number }>();
+  if (!delivered) return expired(context);
+  const secret = crypto.getRandomValues(new Uint8Array(20));
+  const factorId = crypto.randomUUID();
+  const encrypted = await encryptFactor(scope, token.userId, factorId, secret);
+  const now = new Date().toISOString();
+  try {
+    await db.prepare(`INSERT INTO staging_owner_mfa (user_id, factor_id, proof_token_id, key_id, nonce_hex, ciphertext_hex, expires_at)
+      SELECT owner.id, ?, ?, ?, ?, ?, ? FROM users owner
+      JOIN protected_owner_bootstrap bootstrap ON bootstrap.user_id = owner.id AND bootstrap.completed_at IS NULL
+      JOIN account_auth_credentials credential ON credential.user_id = owner.id AND credential.password_hash IS NULL
+      JOIN auth_email_tokens token ON token.user_id = owner.id AND token.id = ? AND token.user_revision = owner.revision
+      WHERE owner.id = ? AND owner.email = ? AND owner.role = 'owner' AND owner.status = 'active' AND owner.is_synthetic = 0
+        AND token.token_hash = ? AND token.purpose = 'account_email_verification' AND token.is_synthetic = 0
+        AND token.delivery_status = 'delivered' AND token.consumed_at IS NULL AND token.revoked_at IS NULL AND token.expires_at > ?
+        AND NOT EXISTS (SELECT 1 FROM users other WHERE other.role = 'owner' AND other.id <> owner.id)
+      ON CONFLICT(user_id) DO UPDATE SET factor_id = excluded.factor_id, proof_token_id = excluded.proof_token_id,
+        key_id = excluded.key_id, nonce_hex = excluded.nonce_hex, ciphertext_hex = excluded.ciphertext_hex, expires_at = excluded.expires_at
+      WHERE staging_owner_mfa.verified_at IS NULL AND staging_owner_mfa.revoked_at IS NULL
+        AND staging_owner_mfa.proof_token_id <> excluded.proof_token_id
+        AND EXISTS (SELECT 1 FROM auth_email_tokens previous WHERE previous.id = staging_owner_mfa.proof_token_id
+          AND (previous.revoked_at IS NOT NULL OR previous.expires_at <= ?))`)
+      .bind(factorId, token.id, scope.keyId, encrypted.nonce, encrypted.ciphertext, proof.expiresAt, token.id, token.userId,
+        proof.email, proof.tokenHash, now, now).run();
+    const factor = await readFactor(db, token.userId);
+    if (!factor || factor.verifiedAt || factor.revokedAt || factor.proofTokenId !== token.id || factor.expiresAt <= new Date().toISOString()) return expired(context);
+    const current = await decryptFactor(scope, factor);
+    if (!current) return expired(context);
+    context.header("Cache-Control", "no-store");
+    // Only the owner who proved possession of the independent challenge sees the seed.
+    // Never put it in a URL, an audit record, storage, or a third-party QR service.
+    return context.json({ secret: base32(current), algorithm: "SHA1", digits: 6, period: 30 });
+  } catch { return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner enrollment is unavailable.", 503); }
+}
+
 
 credentialAuthApi.post("/protected/manager/email-verification/request", async (context) => {
   if (!await protectedPost(context)) return notFound(context);
@@ -445,23 +515,80 @@ async function completeEmailVerification(context: RequestContext, syntheticOnly:
 async function completeOwnerBootstrap(context: RequestContext) {
   if (!await ownerBootstrapPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Owner setup is temporarily unavailable.", 503);
-  const input = await readInput(context, ownerBootstrapCompletionSchema);
+  const input = await readInput<{ token: string; password: string; passwordConfirmation: string; totp?: string }>(context,
+    String(context.env.APP_ENV) === "staging" ? stagingOwnerCompletionSchema : ownerBootstrapCompletionSchema);
   if (input instanceof Response) return input;
   if (input.password !== input.passwordConfirmation) {
     return apiFailure(context, "INVALID_REQUEST", "Password confirmation must match.", 422);
   }
+  const previewProof = stagingOwnerProof(context.env);
+  const mfaScope = stagingMfaScope(context.env);
+  if (String(context.env.APP_ENV) === "staging" && (!previewProof || !mfaScope || !input.totp || mfaScope.keyId === previewProof.tokenHash)) return expired(context);
+  if (!previewProof && input.totp !== undefined) return apiFailure(context, "INVALID_REQUEST", "Check the sign-in fields and try again.", 422);
+  if (previewProof) {
+    if (previewProof.expiresAt <= new Date().toISOString()) return expired(context);
+    const pending = await context.env.DB.prepare(`SELECT 1 AS pending FROM protected_owner_bootstrap bootstrap
+      JOIN users user ON user.id = bootstrap.user_id JOIN account_auth_credentials credential ON credential.user_id = user.id
+      WHERE bootstrap.singleton_id = 1 AND bootstrap.completed_at IS NULL AND user.email = ?
+        AND user.role = 'owner' AND user.is_synthetic = 0 AND credential.password_hash IS NULL`)
+      .bind(previewProof.email).first<{ pending: number }>();
+    if (!pending) return expired(context);
+    // Reserve a persistent attempt before comparing proof or deriving a password.
+    // Failed attempts are limited even if the submitted digest is unknown.
+    if (!await reserveStagingOwnerAttempt(context, previewProof)) {
+      return apiFailure(context, "RATE_LIMITED", "Owner enrollment is unavailable or temporarily limited.", 429);
+    }
+    const submittedHash = await digest(input.token);
+    const passwordDigest = await digest(input.password);
+    if (!constantTimeEqual(submittedHash, previewProof.tokenHash)
+      || constantTimeEqual(passwordDigest, previewProof.wallSecretHash)
+      || constantTimeEqual(passwordDigest, previewProof.tokenHash)
+      || (mfaScope && constantTimeEqual(passwordDigest, mfaScope.keyId))) return expired(context);
+  }
   const token = await loadToken(context, input.token, "account_email_verification", 0);
   if (!token || token.role !== "owner" || !await tokenIsCurrent(token)) return expired(context);
+  // An externally delivered staging token is not redeemable through the
+  // ordinary bootstrap endpoint without the wrapper-only authorization.
+  const operatorDelivery = await context.env.DB.prepare(`SELECT 1 AS recorded FROM audit_events
+    WHERE action = 'auth.owner.bootstrap.operator_delivery_recorded' AND entity_type = 'auth_email_token'
+      AND entity_id = ? LIMIT 1`).bind(token.id).first<{ recorded: number }>();
+  if (Boolean(operatorDelivery) !== Boolean(previewProof)) return expired(context);
+  if (previewProof && (token.email !== previewProof.email || token.expiresAt !== previewProof.expiresAt)) return expired(context);
   const claim = await context.env.DB.prepare(`SELECT email_hash AS emailHash FROM protected_owner_bootstrap
     WHERE singleton_id = 1 AND user_id = ? AND email_hash = ? AND completed_at IS NULL`)
     .bind(token.userId, token.emailHash).first<{ emailHash: string }>();
   if (!claim) return expired(context);
+  let factor: Factor | null = null;
+  let step: number | null = null;
+  let recoveryCodes: string[] = [];
+  let recoveryHashes: string[] = [];
+  if (previewProof) {
+    if (!mfaScope || !input.totp) return expired(context);
+    factor = await readFactor(context.env.DB, token.userId).catch(() => null);
+    if (!factor || factor.verifiedAt || factor.revokedAt || factor.proofTokenId !== token.id || factor.expiresAt <= new Date().toISOString()) return expired(context);
+    const secret = await decryptFactor(mfaScope, factor);
+    if (!secret) return expired(context);
+    step = await matchingStep(secret, input.totp);
+    if (step === null || step <= factor.lastUsedStep) return expired(context);
+    recoveryCodes = generateRecoveryCodes();
+    const factorId = factor.factorId;
+    recoveryHashes = await Promise.all(recoveryCodes.map((code) => recoveryDigest(token.userId, factorId, code)));
+  }
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const saltHex = toHex(salt);
   const passwordHash = await deriveSecretHash(input.password, salt, passwordIterations);
   const now = new Date().toISOString();
   const db = context.env.DB;
+  if (previewProof && previewProof.expiresAt <= now) return expired(context);
+  const singletonGuard = previewProof ? `AND EXISTS (SELECT 1 FROM users owner
+            WHERE owner.id = account_auth_credentials.user_id AND owner.role = 'owner' AND owner.status = 'active'
+              AND owner.is_synthetic = 0 AND owner.auth_provider = 'development' AND owner.email = ? AND owner.revision = ?)
+          AND NOT EXISTS (SELECT 1 FROM users other WHERE other.role = 'owner'
+            AND other.id <> account_auth_credentials.user_id)` : "";
+  const factorGuard = factor ? `AND EXISTS (SELECT 1 FROM staging_owner_mfa factor WHERE factor.user_id = account_auth_credentials.user_id
+          AND factor.factor_id = ? AND factor.proof_token_id = ? AND factor.key_id = ? AND factor.verified_at IS NULL
+          AND factor.revoked_at IS NULL AND factor.expires_at > ? AND factor.last_used_step < ?)` : "";
   let result;
   try {
     result = await db.batch([
@@ -469,14 +596,16 @@ async function completeOwnerBootstrap(context: RequestContext) {
           verified_email_hash = ?, email_verified_at = ?, failed_attempts = 0, locked_until = NULL,
           revision = revision + 1, updated_at = ?
         WHERE user_id = ? AND password_hash IS NULL AND password_salt IS NULL AND email_verified_at IS NULL
-          AND verified_email_hash IS NULL AND EXISTS (
+          AND verified_email_hash IS NULL ${singletonGuard} ${factorGuard} AND EXISTS (
             SELECT 1 FROM auth_email_tokens token JOIN protected_owner_bootstrap bootstrap
               ON bootstrap.user_id = token.user_id AND bootstrap.email_hash = token.email_hash
             WHERE token.id = ? AND token.user_id = ? AND token.is_synthetic = 0
               AND token.purpose = 'account_email_verification' AND token.consumed_at IS NULL
               AND token.revoked_at IS NULL AND token.delivery_status IN ('delivered', 'provider_accepted')
               AND token.expires_at > ? AND bootstrap.completed_at IS NULL)`)
-        .bind(saltHex, passwordHash, passwordIterations, token.emailHash, now, now, token.userId, token.id, token.userId, now),
+        .bind(saltHex, passwordHash, passwordIterations, token.emailHash, now, now, token.userId,
+          ...(previewProof ? [previewProof.email, token.userRevision] : []),
+          ...(factor && step !== null ? [factor.factorId, token.id, factor.keyId, now, step] : []), token.id, token.userId, now),
       db.prepare(`UPDATE auth_email_tokens SET consumed_at = ? WHERE id = ? AND user_id = ?
           AND purpose = 'account_email_verification' AND is_synthetic = 0 AND consumed_at IS NULL
           AND revoked_at IS NULL AND delivery_status IN ('delivered', 'provider_accepted') AND expires_at > ?
@@ -508,16 +637,35 @@ async function completeOwnerBootstrap(context: RequestContext) {
           AND EXISTS (SELECT 1 FROM protected_owner_bootstrap WHERE user_id = ? AND completed_at = ?)`)
         .bind(now, token.userId, token.id, token.userId, now),
       auditStatement(context, token.userId, "auth.owner.bootstrap.completed", token.userId,
-        { authMethod: "email_password" }, now,
+        { authMethod: "email_password", ...(previewProof ? { verificationTransport: "approved_operator_mailbox" } : {}) }, now,
         "SELECT 1 FROM protected_owner_bootstrap WHERE user_id = ? AND completed_at = ?", [token.userId, now]),
+      ...(factor && step !== null ? [
+        db.prepare(`UPDATE staging_owner_mfa SET verified_at = ?, last_used_step = ?, failed_attempts = 0, locked_until = NULL
+          WHERE user_id = ? AND factor_id = ? AND proof_token_id = ? AND key_id = ? AND verified_at IS NULL
+            AND revoked_at IS NULL AND last_used_step < ? AND expires_at > ?
+            AND EXISTS (SELECT 1 FROM protected_owner_bootstrap bootstrap JOIN account_auth_credentials credential ON credential.user_id = bootstrap.user_id
+              JOIN auth_email_tokens token ON token.user_id = bootstrap.user_id
+              WHERE bootstrap.user_id = staging_owner_mfa.user_id AND bootstrap.completed_at = ? AND credential.password_hash = ?
+                AND token.id = staging_owner_mfa.proof_token_id AND token.consumed_at = ?)`)
+          .bind(now, step, token.userId, factor.factorId, token.id, factor.keyId, step, now, now, passwordHash, now),
+        ...recoveryHashes.map((codeHash) => db.prepare(`INSERT INTO staging_owner_mfa_recovery (user_id, factor_id, code_hash)
+          VALUES (?, (SELECT factor_id FROM staging_owner_mfa WHERE user_id = ? AND factor_id = ? AND verified_at = ?), ?)`)
+          .bind(token.userId, token.userId, factor?.factorId ?? "", now, codeHash)),
+        db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM staging_owner_mfa WHERE user_id = ? AND factor_id = ? AND verified_at = ?)`)
+          .bind(now, token.userId, token.userId, factor.factorId, now),
+        auditStatement(context, token.userId, "auth.owner.mfa.enrolled", token.userId, { method: "totp" }, now,
+          "SELECT 1 FROM staging_owner_mfa WHERE user_id = ? AND factor_id = ? AND verified_at = ?", [token.userId, factor.factorId, now]),
+      ] : []),
     ]);
   } catch {
     return expired(context);
   }
   if (result[0]?.meta.changes !== 1 || result[1]?.meta.changes !== 1
     || result[2]?.meta.changes !== 1 || result[3]?.meta.changes !== 1) return expired(context);
+  if (factor && (result[6]?.meta.changes !== 1 || recoveryHashes.some((_, index) => result[7 + index]?.meta.changes !== 1))) return expired(context);
   context.header("Cache-Control", "no-store");
-  return context.json({ verified: true, passwordCreated: true });
+  return context.json({ verified: true, passwordCreated: true, ...(factor ? { recoveryCodes } : {}) });
 }
 
 credentialAuthApi.post("/dev/password/session", (context) => passwordSession(context, false));
@@ -526,7 +674,8 @@ credentialAuthApi.post("/protected/password/session", (context) => passwordSessi
 async function passwordSession(context: RequestContext, protectedIdentity: boolean) {
   if (protectedIdentity ? !await protectedPost(context) : !await localPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Sign-in is temporarily unavailable.", 503);
-  const input = await readInput(context, passwordLoginSchema);
+  const input = await readInput<{ email: string; password: string; mfaCode?: string }>(context,
+    protectedIdentity && String(context.env.APP_ENV) === "staging" ? stagingPasswordLoginSchema : passwordLoginSchema);
   if (input instanceof Response) return input;
   const db = context.env.DB!;
   const identityScope = protectedIdentity
@@ -559,6 +708,17 @@ async function passwordSession(context: RequestContext, protectedIdentity: boole
     }
     return apiFailure(context, "UNAUTHORIZED", "Email or password could not be verified.", 401);
   }
+  if (protectedIdentity && String(context.env.APP_ENV) === "staging" && row.role === "owner") {
+    const scope = stagingMfaScope(context.env);
+    if (!scope || row.email !== scope.email || !input.mfaCode || !row.passwordHash || !emailHash
+      || constantTimeEqual(await digest(input.password), scope.wallHash)
+      || constantTimeEqual(await digest(input.password), scope.keyId)) {
+      return apiFailure(context, "UNAUTHORIZED", "Owner authentication could not be verified.", 401);
+    }
+    return createStagingMfaSession(context, { id: row.id, email: row.email, displayName: row.displayName,
+      revision: row.revision, passwordHash: row.passwordHash, emailHash }, input.mfaCode);
+  }
+  if (input.mfaCode !== undefined) return apiFailure(context, "INVALID_REQUEST", "Check the sign-in fields and try again.", 422);
   const issuedAt = now.toISOString();
   const sessionId = crypto.randomUUID();
   const token = randomToken();
@@ -592,6 +752,117 @@ async function passwordSession(context: RequestContext, protectedIdentity: boole
   return context.json(profile, 201);
 }
 
+async function createStagingMfaSession(context: RequestContext,
+  owner: { id: string; email: string; displayName: string; revision: number; passwordHash: string; emailHash: string }, code: string) {
+  const db = context.env.DB;
+  const scope = stagingMfaScope(context.env);
+  const denied = () => apiFailure(context, "UNAUTHORIZED", "Owner authentication could not be verified.", 401);
+  if (!db || !scope || owner.email !== scope.email) return denied();
+  try {
+    const factor = await readFactor(db, owner.id);
+    if (!factor || !factor.verifiedAt || factor.revokedAt || factor.keyId !== scope.keyId) return denied();
+    const now = new Date();
+    if (!await reserveFactorAttempt(db, factor, now)) return apiFailure(context, "RATE_LIMITED", "Owner authentication is temporarily limited.", 429);
+    const secret = await decryptFactor(scope, factor);
+    if (!secret) return denied();
+    const recovery = /^[a-f0-9]{32}$/.test(code);
+    const step = recovery ? null : await matchingStep(secret, code, now.getTime());
+    if (!recovery && (step === null || step <= factor.lastUsedStep)) return denied();
+    const codeHash = recovery ? await recoveryDigest(owner.id, factor.factorId, code) : null;
+    const issuedAt = now.toISOString();
+    const sessionId = crypto.randomUUID();
+    const token = randomToken();
+    const csrfToken = randomToken();
+    const tokenHash = await digest(token);
+    const ownerGuard = `EXISTS (SELECT 1 FROM users owner JOIN account_auth_credentials credential ON credential.user_id = owner.id
+      JOIN protected_owner_bootstrap bootstrap ON bootstrap.user_id = owner.id AND bootstrap.completed_at IS NOT NULL
+      JOIN protected_auth_identities identity ON identity.user_id = owner.id AND identity.auth_method = 'email_password'
+        AND identity.is_synthetic = 0 AND identity.activated_at IS NOT NULL
+      WHERE owner.id = ? AND owner.email = ? AND owner.role = 'owner' AND owner.status = 'active' AND owner.is_synthetic = 0
+        AND owner.auth_provider = 'development' AND owner.revision = ? AND credential.password_hash = ?
+        AND credential.verified_email_hash = ? AND credential.email_verified_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM users other WHERE other.role = 'owner' AND other.id <> owner.id))`;
+    const ownerValues = [owner.id, owner.email, owner.revision, owner.passwordHash, owner.emailHash] as const;
+    const factorGuard = `user_id = ? AND factor_id = ? AND key_id = ? AND verified_at IS NOT NULL AND revoked_at IS NULL`;
+    const factorValues = [owner.id, factor.factorId, scope.keyId] as const;
+    const consume = recovery ? [db.prepare(`UPDATE staging_owner_mfa_recovery SET used_at = ?, operation_id = ?
+      WHERE user_id = ? AND factor_id = ? AND code_hash = ? AND used_at IS NULL
+        AND EXISTS (SELECT 1 FROM staging_owner_mfa WHERE ${factorGuard}) AND ${ownerGuard}`)
+      .bind(issuedAt, sessionId, owner.id, factor.factorId, codeHash, ...factorValues, ...ownerValues)] : [];
+    const accept = db.prepare(`UPDATE staging_owner_mfa SET last_operation_id = ?, failed_attempts = 0, locked_until = NULL
+      ${recovery ? "" : ", last_used_step = ?"}
+      WHERE ${factorGuard} AND ${ownerGuard} AND ${recovery
+        ? "EXISTS (SELECT 1 FROM staging_owner_mfa_recovery WHERE user_id = ? AND factor_id = ? AND code_hash = ? AND operation_id = ?)"
+        : "last_used_step < ?"}`)
+      .bind(sessionId, ...(recovery ? [] : [step]), ...factorValues, ...ownerValues,
+        ...(recovery ? [owner.id, factor.factorId, codeHash, sessionId] : [step]));
+    const result = await db.batch([
+      ...consume, accept,
+      db.prepare(`INSERT INTO sessions (id, user_id, token_hash, csrf_token, issued_at, expires_at, auth_method)
+        SELECT ?, ?, ?, ?, ?, ?, 'email_password' WHERE ${ownerGuard}
+          AND EXISTS (SELECT 1 FROM staging_owner_mfa WHERE ${factorGuard} AND last_operation_id = ?)`)
+        .bind(sessionId, owner.id, tokenHash, csrfToken, issuedAt, new Date(now.getTime() + sessionSeconds * 1000).toISOString(),
+          ...ownerValues, ...factorValues, sessionId),
+      db.prepare(`INSERT INTO staging_owner_mfa_sessions (session_id, user_id, factor_id, verified_at, method)
+        SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM sessions WHERE id = ? AND user_id = ?)
+          AND EXISTS (SELECT 1 FROM staging_owner_mfa WHERE ${factorGuard} AND last_operation_id = ?)`)
+        .bind(sessionId, owner.id, factor.factorId, issuedAt, recovery ? "recovery" : "totp", sessionId, owner.id, ...factorValues, sessionId),
+      db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL
+        AND EXISTS (SELECT 1 FROM staging_owner_mfa_sessions WHERE session_id = ? AND user_id = ?)`)
+        .bind(issuedAt, owner.id, sessionId, sessionId, owner.id),
+      db.prepare(`UPDATE account_auth_credentials SET failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?
+        AND EXISTS (SELECT 1 FROM staging_owner_mfa_sessions WHERE session_id = ? AND user_id = ?)`)
+        .bind(issuedAt, owner.id, sessionId, owner.id),
+      auditStatement(context, owner.id, "auth.owner.mfa.session.created", owner.id, { method: recovery ? "recovery" : "totp" }, issuedAt,
+        "SELECT 1 FROM staging_owner_mfa_sessions WHERE session_id = ? AND user_id = ?", [sessionId, owner.id]),
+    ]);
+    const offset = consume.length;
+    if (result.slice(0, offset + 3).some((entry) => entry?.meta.changes !== 1) || result.length < offset + 3) return denied();
+    const profile = await sessionProfile(db, { id: owner.id, email: owner.email, displayName: owner.displayName, role: "owner" }, csrfToken);
+    context.header("Set-Cookie", sessionCookie(token, context.req.url, sessionSeconds));
+    context.header("Cache-Control", "no-store");
+    return context.json(profile, 201);
+  } catch { return denied(); }
+}
+
+credentialAuthApi.post("/protected/owner/mfa/revoke", async (context) => {
+  const db = context.env.DB;
+  const scope = stagingMfaScope(context.env);
+  if (!db || !scope || !await protectedPost(context)) return notFound(context);
+  const actor = await getActor(context, { allowProtected: true });
+  if (!actor || actor.user.role !== "owner" || actor.user.email !== scope.email || !validCsrf(context, actor)) return forbidden(context);
+  const input = await readInput(context, z.object({ totp: z.string().regex(/^\d{6}$/) }).strict());
+  if (input instanceof Response) return input;
+  const factor = await readFactor(db, actor.user.id).catch(() => null);
+  if (!factor || !factor.verifiedAt || factor.revokedAt) return expired(context);
+  const now = new Date();
+  if (!await reserveFactorAttempt(db, factor, now)) return apiFailure(context, "RATE_LIMITED", "Owner authentication is temporarily limited.", 429);
+  const secret = await decryptFactor(scope, factor);
+  const step = secret ? await matchingStep(secret, input.totp, now.getTime()) : null;
+  if (step === null || step <= factor.lastUsedStep) return expired(context);
+  const at = now.toISOString();
+  const operation = crypto.randomUUID();
+  try {
+    const result = await db.batch([
+      db.prepare(`UPDATE staging_owner_mfa SET revoked_at = ?, last_used_step = ?, last_operation_id = ?
+        WHERE user_id = ? AND factor_id = ? AND key_id = ? AND verified_at IS NOT NULL AND revoked_at IS NULL AND last_used_step < ?
+          AND EXISTS (SELECT 1 FROM sessions session JOIN staging_owner_mfa_sessions proof ON proof.session_id = session.id
+            WHERE session.id = ? AND session.user_id = staging_owner_mfa.user_id AND session.revoked_at IS NULL AND session.expires_at > ?
+              AND proof.factor_id = staging_owner_mfa.factor_id)`)
+        .bind(at, step, operation, actor.user.id, factor.factorId, scope.keyId, step, actor.sessionId, at),
+      db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
+        AND EXISTS (SELECT 1 FROM staging_owner_mfa WHERE user_id = ? AND last_operation_id = ? AND revoked_at = ?)`)
+        .bind(at, actor.user.id, actor.user.id, operation, at),
+      auditStatement(context, actor.user.id, "auth.owner.mfa.revoked", actor.user.id, {}, at,
+        "SELECT 1 FROM staging_owner_mfa WHERE user_id = ? AND last_operation_id = ? AND revoked_at = ?", [actor.user.id, operation, at]),
+    ]);
+    if (result[0]?.meta.changes !== 1) return expired(context);
+    context.header("Set-Cookie", sessionCookie("", context.req.url, 0));
+    context.header("Cache-Control", "no-store");
+    return context.json({ revoked: true });
+  } catch { return expired(context); }
+});
+
 credentialAuthApi.post("/dev/password/recovery/request", async (context) => {
   return requestPasswordRecovery(context, false);
 });
@@ -615,6 +886,7 @@ async function requestPasswordRecovery(context: RequestContext, protectedIdentit
       .bind(user.id).first<{ active: number }>();
     if (!identity) return accepted(context);
   }
+  if (protectedIdentity && String(context.env.APP_ENV) === "staging" && user?.role === "owner") return accepted(context);
   if (user && await emailMatches(context, user.id, user.email)) await issueToken(context, user, "account_password_recovery");
   return accepted(context);
 }
@@ -633,6 +905,7 @@ async function completePasswordRecovery(context: RequestContext, protectedIdenti
   const isSynthetic = protectedIdentity ? 0 : 1;
   const token = await loadToken(context, input.token, "account_password_recovery", isSynthetic);
   if (!token || !await tokenIsCurrent(token, true)) return expired(context);
+  if (protectedIdentity && String(context.env.APP_ENV) === "staging" && token.role === "owner") return expired(context);
   if (protectedIdentity) {
     const identity = await context.env.DB.prepare(`SELECT 1 AS active FROM protected_auth_identities
       WHERE user_id = ? AND auth_method = 'email_password' AND is_synthetic = 0 AND activated_at IS NOT NULL`)
@@ -815,6 +1088,99 @@ async function completeManagerPinRecovery(context: RequestContext, syntheticOnly
   return context.json({ recovered: true, employeeId: employee.employeeId });
 }
 
+async function reserveEmailIssuance(db: D1Database, userId: string, tokenId: string, now: Date): Promise<boolean> {
+  const createdAt = now.toISOString();
+  return (await db.prepare(`INSERT INTO auth_email_rate_limits
+      (user_id, window_started_at, request_count, last_requested_at, last_request_id)
+    VALUES (?, ?, 1, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      window_started_at = CASE WHEN auth_email_rate_limits.window_started_at <= ? THEN excluded.window_started_at
+        ELSE auth_email_rate_limits.window_started_at END,
+      request_count = CASE WHEN auth_email_rate_limits.window_started_at <= ? THEN 1
+        ELSE auth_email_rate_limits.request_count + 1 END,
+      last_requested_at = excluded.last_requested_at, last_request_id = excluded.last_request_id
+    WHERE auth_email_rate_limits.window_started_at <= ?
+      OR (auth_email_rate_limits.request_count < ? AND auth_email_rate_limits.last_requested_at <= ?)`)
+    .bind(userId, createdAt, createdAt, tokenId,
+      new Date(now.getTime() - issuanceWindowMs).toISOString(), new Date(now.getTime() - issuanceWindowMs).toISOString(),
+      new Date(now.getTime() - issuanceWindowMs).toISOString(), issuanceLimit,
+      new Date(now.getTime() - resendCooldownMs).toISOString()).run()).meta.changes === 1;
+}
+
+// Import a digest only after the wrapper has authenticated the named staging
+// request and validated the operator's independent delivery attestation. No
+// email provider, test sink, raw code, or automatic identity verification.
+async function registerStagingOwnerProof(context: RequestContext, user: AuthUser, proof: StagingOwnerProof) {
+  if (user.email !== proof.email || user.isSynthetic !== 0 || user.role !== "owner") return false;
+  const db = context.env.DB!;
+  const emailHash = await digest(proof.email);
+  const now = new Date();
+  const createdAt = now.toISOString();
+  if (proof.expiresAt <= createdAt) return false;
+  // Same approval cannot be issued twice or resurrect a consumed/revoked token.
+  const previous = await db.prepare(`SELECT user_id AS userId, expires_at AS expiresAt,
+      consumed_at AS consumedAt, revoked_at AS revokedAt, delivery_status AS deliveryStatus
+    FROM auth_email_tokens WHERE token_hash = ?`).bind(proof.tokenHash)
+    .first<{ userId: string; expiresAt: string; consumedAt: string | null; revokedAt: string | null; deliveryStatus: string }>();
+  if (previous) return previous.userId === user.id && previous.expiresAt === proof.expiresAt
+    && !previous.consumedAt && !previous.revokedAt && previous.deliveryStatus === "delivered";
+  const tokenId = crypto.randomUUID();
+  if (!await reserveEmailIssuance(db, user.id, tokenId, now)) return false;
+  try {
+    const writes = await db.batch([
+      // Insert first, so a uniqueness collision rolls back rather than revoking
+      // the winning concurrent issuance. Delivery is an operator attestation,
+      // not a successful provider attempt; provider metadata remains null.
+      db.prepare(`INSERT INTO auth_email_tokens
+        (id, user_id, purpose, token_hash, email_hash, user_revision, request_id, created_at,
+          expires_at, delivery_status, is_synthetic)
+        SELECT ?, user.id, 'account_email_verification', ?, ?, user.revision, ?, ?, ?, 'delivered', 0
+        FROM users user JOIN protected_owner_bootstrap bootstrap ON bootstrap.user_id = user.id
+        JOIN account_auth_credentials credential ON credential.user_id = user.id
+        WHERE user.id = ? AND user.email = ? AND user.role = 'owner' AND user.status = 'active'
+          AND user.is_synthetic = 0 AND user.revision = ? AND bootstrap.email_hash = ?
+          AND bootstrap.completed_at IS NULL AND credential.password_hash IS NULL
+          AND credential.email_verified_at IS NULL AND ? > ?
+          AND NOT EXISTS (SELECT 1 FROM users other WHERE other.role = 'owner' AND other.id <> user.id)`)
+        .bind(tokenId, proof.tokenHash, emailHash, context.get("requestId"), createdAt, proof.expiresAt,
+          user.id, proof.email, user.revision, emailHash, proof.expiresAt, createdAt),
+      db.prepare(`UPDATE auth_email_tokens SET revoked_at = ? WHERE user_id = ? AND id <> ?
+          AND purpose = 'account_email_verification' AND is_synthetic = 0 AND consumed_at IS NULL AND revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM auth_email_tokens WHERE id = ? AND user_id = ?)`)
+        .bind(createdAt, user.id, tokenId, tokenId, user.id),
+      auditStatement(context, null, "auth.owner.bootstrap.operator_delivery_recorded", tokenId,
+        { transport: "approved_operator_mailbox" }, createdAt,
+        "SELECT 1 FROM auth_email_tokens WHERE id = ? AND user_id = ? AND delivery_status = 'delivered'", [tokenId, user.id], "auth_email_token"),
+    ]);
+    return writes[0]?.meta.changes === 1 && writes[2]?.meta.changes === 1;
+  } catch { return false; }
+}
+
+async function reserveStagingOwnerAttempt(context: RequestContext, proof: StagingOwnerProof): Promise<boolean> {
+  const now = new Date();
+  const timestamp = now.toISOString();
+  if (proof.expiresAt <= timestamp) return false;
+  const result = await context.env.DB!.prepare(`UPDATE account_auth_credentials SET
+      failed_attempts = CASE WHEN locked_until IS NOT NULL AND locked_until <= ? THEN 1 ELSE failed_attempts + 1 END,
+      locked_until = CASE WHEN failed_attempts >= 4 AND locked_until IS NULL THEN ? ELSE NULL END,
+      updated_at = ?
+    WHERE password_hash IS NULL AND email_verified_at IS NULL
+      AND (locked_until IS NULL OR locked_until <= ?)
+      AND (failed_attempts < 5 OR (locked_until IS NOT NULL AND locked_until <= ?))
+      AND EXISTS (SELECT 1 FROM protected_owner_bootstrap bootstrap JOIN users user ON user.id = bootstrap.user_id
+        JOIN auth_email_tokens token ON token.user_id = user.id AND token.token_hash = ?
+        WHERE user.id = account_auth_credentials.user_id AND user.email = ? AND user.role = 'owner'
+          AND user.status = 'active' AND user.is_synthetic = 0 AND bootstrap.completed_at IS NULL
+          AND bootstrap.email_hash = token.email_hash AND token.purpose = 'account_email_verification'
+          AND token.is_synthetic = 0 AND token.user_revision = user.revision
+          AND token.delivery_status = 'delivered' AND token.consumed_at IS NULL AND token.revoked_at IS NULL
+          AND token.expires_at = ? AND token.expires_at > ?
+          AND NOT EXISTS (SELECT 1 FROM users other WHERE other.role = 'owner' AND other.id <> user.id))`)
+    .bind(timestamp, new Date(now.getTime() + tokenLifetimeMs).toISOString(), timestamp, timestamp, timestamp,
+      proof.tokenHash, proof.email, proof.expiresAt, timestamp).run();
+  return result.meta.changes === 1;
+}
+
 async function issueToken(context: RequestContext, user: AuthUser, purpose: AuthPurpose, employee?: AuthEmployee,
   emailScope: "authenticated" | "owner_bootstrap" = "authenticated", targetEmail?: string) {
   const db = context.env.DB!;
@@ -827,22 +1193,7 @@ async function issueToken(context: RequestContext, user: AuthUser, purpose: Auth
   const emailHash = await digest(deliveryEmail);
   const isSynthetic = user.isSynthetic ?? 1;
   const expiresAt = new Date(now.getTime() + tokenLifetimeMs).toISOString();
-  const allowed = await db.prepare(`INSERT INTO auth_email_rate_limits
-      (user_id, window_started_at, request_count, last_requested_at, last_request_id)
-    VALUES (?, ?, 1, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET
-      window_started_at = CASE WHEN auth_email_rate_limits.window_started_at <= ? THEN excluded.window_started_at
-        ELSE auth_email_rate_limits.window_started_at END,
-      request_count = CASE WHEN auth_email_rate_limits.window_started_at <= ? THEN 1
-        ELSE auth_email_rate_limits.request_count + 1 END,
-      last_requested_at = excluded.last_requested_at, last_request_id = excluded.last_request_id
-    WHERE auth_email_rate_limits.window_started_at <= ?
-      OR (auth_email_rate_limits.request_count < ? AND auth_email_rate_limits.last_requested_at <= ?)`)
-    .bind(user.id, createdAt, createdAt, tokenId,
-      new Date(now.getTime() - issuanceWindowMs).toISOString(), new Date(now.getTime() - issuanceWindowMs).toISOString(),
-      new Date(now.getTime() - issuanceWindowMs).toISOString(), issuanceLimit,
-      new Date(now.getTime() - resendCooldownMs).toISOString()).run();
-  if (allowed.meta.changes !== 1) return false;
+  if (!await reserveEmailIssuance(db, user.id, tokenId, now)) return false;
   try {
     const inserted = await db.batch([
       db.prepare(`UPDATE auth_email_tokens SET revoked_at = ? WHERE user_id = ? AND purpose = ?
@@ -1053,7 +1404,7 @@ async function audit(context: RequestContext, actorId: string | null, action: st
 }
 
 function auditStatement(context: RequestContext, actorId: string | null, action: string, entityId: string, details: object,
-  now: string, guard?: string, guardValues: Array<string | number> = [], entityType: "user" | "employee_record" = "user") {
+  now: string, guard?: string, guardValues: Array<string | number> = [], entityType: "user" | "employee_record" | "auth_email_token" = "user") {
   const base = `INSERT INTO audit_events (id, actor_id, action, entity_type, entity_id, request_id, occurred_at, details_json)`;
   const values = [crypto.randomUUID(), actorId, action, entityType, entityId, context.get("requestId"), now, JSON.stringify(details)];
   return guard
@@ -1082,6 +1433,7 @@ async function protectedPost(context: RequestContext) {
 }
 
 async function ownerBootstrapRequestPost(context: RequestContext) {
+  if (String(context.env.APP_ENV) === "staging" && (!stagingOwnerProof(context.env) || !stagingMfaScope(context.env))) return false;
   if (context.env.APP_ENV === "production") {
     return productionOwnerBootstrapEmailAuthorized(context.env)
       && sameOrigin(context)

@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -114,6 +115,7 @@ async function setup(options: FixtureOptions = {}) {
       return statements.map(() => ({ meta: { changes: 1 } }));
     },
   } as unknown as D1Database;
+  assumeAttestedProductOwner(DB, { id: "actual-owner", email, sessionId: "protected-session" });
   const env = {
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_CMS_ENABLED: options.feature === false ? "false" : "true",
@@ -191,6 +193,7 @@ async function protectedPageDatabase() {
       }
     },
   } as unknown as D1Database;
+  assumeAttestedProductOwner(DB, { id: "actual-owner", email, sessionId: "protected-session" });
   const env = {
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_CMS_ENABLED: "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", DB,
