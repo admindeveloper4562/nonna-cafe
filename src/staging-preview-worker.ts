@@ -52,7 +52,7 @@ async function authorized(request: Request, secret: string): Promise<boolean> {
   return difference === 0;
 }
 
-function privateResponse(response: Response): Response {
+function privateResponse(response: Response, referrerPolicy: "no-referrer" | "strict-origin" = "no-referrer"): Response {
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "private, no-store, max-age=0");
   headers.set("CDN-Cache-Control", "no-store");
@@ -60,7 +60,7 @@ function privateResponse(response: Response): Response {
   headers.set("Pragma", "no-cache");
   headers.set("Expires", "0");
   headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-  headers.set("Referrer-Policy", "no-referrer");
+  headers.set("Referrer-Policy", referrerPolicy);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Strict-Transport-Security", "max-age=31536000");
   const vary = headers.get("Vary");
@@ -174,7 +174,7 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
         // Missing key does not open a password-only path; existing owner sessions are denied.
         const wallHash = await digest(secret);
         const mfa = await grantStagingOwnerMfa(applicationEnv, request, mfaKey, wallHash);
-        if (mfa) await grantStagingOwnerEmail(applicationEnv, request, emailBindings, emailFetcher);
+        const emailScope = mfa && await grantStagingOwnerEmail(applicationEnv, request, emailBindings, emailFetcher);
         // Never accept the older bootstrap invite while email enrollment is explicitly selected.
         if (emailBindings.STAGING_OWNER_EMAIL_ENABLED === "true" && stagingOwnerBootstrapPath(url.pathname)) {
           return privateResponse(new Response(null, { status: 404 }));
@@ -190,7 +190,13 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
         // Neither the outer credential nor its binding enters the real application.
         if (website === "true") grantStagingWebsiteRead(applicationEnv, url);
         const response = await dispatch(new Request(request, { headers }), applicationEnv, context);
-        return privateResponse(website === "true" ? await markWebsiteDocument(request, response) : response);
+        // WebKit can apply the top-level document policy to a protected POST.
+        // Allow only an origin, never an admin path or query, and only on the
+        // authenticated named staging admin document with email verification active.
+        const adminEmailDocument = emailScope && request.method === "GET" && /^\/admin\/?$/.test(url.pathname)
+          && response.status === 200 && response.headers.get("Content-Type")?.startsWith("text/html");
+        return privateResponse(website === "true" ? await markWebsiteDocument(request, response) : response,
+          adminEmailDocument ? "strict-origin" : "no-referrer");
       } catch {
         // Never log request headers, credentials, bindings, or exception details.
         return unavailable();

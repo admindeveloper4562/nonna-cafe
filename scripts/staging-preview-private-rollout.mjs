@@ -294,17 +294,23 @@ try {
       finally { await response.body?.cancel(); }
     });
     console.log("Staging owner email route reached validation without sending a code.");
+    verificationProbe = "webkit:launch";
     const { webkit } = await import("playwright");
     const browser = await webkit.launch();
     try {
       const page = await browser.newPage({ httpCredentials: { username: "preview", password: secret, origin: urls.alias } });
-      const shell = await page.goto(`${urls.alias}/admin/`, { timeout: 15_000 });
-      requireCondition(shell?.status() === 200 && new URL(page.url()).origin === urls.alias);
+      verificationProbe = "webkit:protected-admin-navigation";
+      const shell = await page.goto(`${urls.alias}/admin/`, { waitUntil: "domcontentloaded", timeout: 15_000 });
+      verificationProbe = `webkit:protected-admin-status-${shell?.status() ?? 0}`;
+      requireCondition(shell?.status() === 200 && new URL(page.url()).origin === urls.alias
+        && (await shell.headerValue("Referrer-Policy")) === "strict-origin");
+      verificationProbe = "webkit:email-validation-request";
       const status = await page.evaluate(async () => (await fetch("/api/v1/auth/protected/owner/email-code/enrollment/request", {
         method: "POST", mode: "same-origin", redirect: "error", credentials: "same-origin", cache: "no-store",
         referrerPolicy: "origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ validationProbe: true }), signal: AbortSignal.timeout(10_000),
       })).status);
+      verificationProbe = `webkit:email-validation-status-${status}`;
       requireCondition(status === 422);
     } finally { await browser.close(); }
     console.log("WebKit verified the real private staging email-code route without sending a code.");
@@ -319,7 +325,9 @@ try {
   console.log("Private staging Preview verified on immutable and named hosts.");
 } catch {
   console.error(`Private staging failed during ${phase}; no private rollout success is asserted.`);
-  if (phase === "private Preview verification") console.error(`Staging verification checkpoint: ${verificationProbe}`);
+  if (phase === "private Preview verification" || phase === "staging owner email route verification") {
+    console.error(`Staging verification checkpoint: ${verificationProbe}`);
+  }
   if (previewAttempted && phase !== "staging owner email route verification") {
     try { await restoreSmoke(); }
     catch { console.error("Smoke restoration could not be verified. Operator containment is required."); }
