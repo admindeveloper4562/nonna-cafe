@@ -16,6 +16,8 @@ import { constantTimeEqual, deriveSecretHash, fromHex, toHex } from "./employee-
 import { stagingOwnerProof, type StagingOwnerProof } from "../runtime/staging-owner-enrollment";
 import { base32, decryptFactor, encryptFactor, generateRecoveryCodes, matchingStep, readFactor, recoveryDigest,
   reserveFactorAttempt, stagingMfaScope, type Factor } from "../runtime/staging-owner-mfa";
+import { completeEmailEnrollment, emailEnrollmentSchema, emailLoginCompletionFields, emailOwnerLogin, emailOwnerRevocation, emailRevocationSchema, requestEmailEnrollment } from "./staging-owner-email-auth";
+import { stagingEmailScope } from "../runtime/staging-owner-email-scope";
 import { readBoundedJsonBody } from "./request-body";
 import { createResendAdapter, ProviderAdapterError } from "../providers/notification-adapters";
 
@@ -670,12 +672,45 @@ async function completeOwnerBootstrap(context: RequestContext) {
 
 credentialAuthApi.post("/dev/password/session", (context) => passwordSession(context, false));
 credentialAuthApi.post("/protected/password/session", (context) => passwordSession(context, true));
+credentialAuthApi.post("/protected/owner/email-code/enrollment/request", async context => {
+  if (!stagingEmailScope(context.env) || !await protectedPost(context)) return notFound(context);
+  const input = await readInput(context, ownerBootstrapRequestSchema);
+  if (input instanceof Response) return input;
+  return requestEmailEnrollment(context);
+});
+credentialAuthApi.post("/protected/owner/email-code/enrollment/complete", async context => {
+  if (!stagingEmailScope(context.env) || !await protectedPost(context)) return notFound(context);
+  const input = await readInput(context, emailEnrollmentSchema);
+  if (input instanceof Response) return input;
+  return completeEmailEnrollment(context, input);
+});
+credentialAuthApi.post("/protected/owner/email-code/login/request", context => passwordSession(context, true, "request"));
+credentialAuthApi.post("/protected/owner/email-code/login/complete", context => passwordSession(context, true, "complete"));
+credentialAuthApi.post("/protected/owner/email-code/revoke/request", async context => {
+  if (!stagingEmailScope(context.env) || !await protectedPost(context)) return notFound(context);
+  const actor = await getActor(context, { allowProtected: true });
+  if (!actor || actor.user.role !== "owner" || !validCsrf(context, actor)) return forbidden(context);
+  const input = await readInput(context, ownerBootstrapRequestSchema);
+  if (input instanceof Response) return input;
+  return emailOwnerRevocation(context, actor);
+});
+credentialAuthApi.post("/protected/owner/email-code/revoke/complete", async context => {
+  if (!stagingEmailScope(context.env) || !await protectedPost(context)) return notFound(context);
+  const actor = await getActor(context, { allowProtected: true });
+  if (!actor || actor.user.role !== "owner" || !validCsrf(context, actor)) return forbidden(context);
+  const input = await readInput(context, emailRevocationSchema);
+  if (input instanceof Response) return input;
+  return emailOwnerRevocation(context, actor, input);
+});
 
-async function passwordSession(context: RequestContext, protectedIdentity: boolean) {
+async function passwordSession(context: RequestContext, protectedIdentity: boolean, emailMode?: "request" | "complete") {
+  const emailOwnerScope = emailMode ? stagingEmailScope(context.env) : undefined;
+  if (emailMode && !emailOwnerScope) return notFound(context);
   if (protectedIdentity ? !await protectedPost(context) : !await localPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Sign-in is temporarily unavailable.", 503);
-  const input = await readInput<{ email: string; password: string; mfaCode?: string }>(context,
-    protectedIdentity && String(context.env.APP_ENV) === "staging" ? stagingPasswordLoginSchema : passwordLoginSchema);
+  const input = await readInput<{ email: string; password: string; mfaCode?: string; challengeId?: string; requestId?: string; code?: string }>(context,
+    emailMode === "complete" ? passwordLoginSchema.extend(emailLoginCompletionFields) : emailMode === "request" ? passwordLoginSchema
+      : protectedIdentity && String(context.env.APP_ENV) === "staging" ? stagingPasswordLoginSchema : passwordLoginSchema);
   if (input instanceof Response) return input;
   const db = context.env.DB!;
   const identityScope = protectedIdentity
@@ -690,8 +725,9 @@ async function passwordSession(context: RequestContext, protectedIdentity: boole
       credential.locked_until AS lockedUntil
     FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
     WHERE lower(user.email) = ? AND user.status = 'active' AND user.auth_provider = 'development'
-      AND user.role IN ('owner', 'marketing') AND ${identityScope} LIMIT 1`)
-    .bind(input.email).first<{
+      AND user.role IN ('owner', 'marketing') AND ${identityScope}
+      ${emailOwnerScope ? "AND user.role = 'owner' AND lower(user.email) = ?" : ""} LIMIT 1`)
+    .bind(input.email, ...(emailOwnerScope ? [emailOwnerScope.email] : [])).first<{
       id: string; email: string; displayName: string; role: "owner" | "marketing"; revision: number;
       passwordSalt: string | null; passwordHash: string | null; passwordIterations: number | null;
       verifiedEmailHash: string | null; emailVerifiedAt: string | null; failedAttempts: number; lockedUntil: string | null;
@@ -707,6 +743,16 @@ async function passwordSession(context: RequestContext, protectedIdentity: boole
       await recordPasswordFailure(context, row.id, row.passwordHash, now);
     }
     return apiFailure(context, "UNAUTHORIZED", "Email or password could not be verified.", 401);
+  }
+  if (emailMode) {
+    if (row.role !== "owner" || !row.passwordHash || !emailHash
+      || (emailMode === "complete" && (!input.challengeId || !input.requestId || !input.code))) {
+      return apiFailure(context, "UNAUTHORIZED", "Owner authentication could not be verified.", 401);
+    }
+    const completion = emailMode === "complete" && input.challengeId && input.requestId && input.code
+      ? { challengeId: input.challengeId, requestId: input.requestId, code: input.code } : undefined;
+    return emailOwnerLogin(context, { id: row.id, email: row.email, displayName: row.displayName,
+      revision: row.revision, passwordHash: row.passwordHash, emailHash }, input.password, completion);
   }
   if (protectedIdentity && String(context.env.APP_ENV) === "staging" && row.role === "owner") {
     const scope = stagingMfaScope(context.env);

@@ -209,6 +209,11 @@ jobs:
           STAGING_OWNER_MFA_KEY: ${{ secrets.STAGING_OWNER_MFA_KEY }}
           STAGING_OWNER_EMAIL: ${{ secrets.STAGING_OWNER_EMAIL }}
           STAGING_OWNER_ENROLLMENT_APPROVAL: ${{ secrets.STAGING_OWNER_ENROLLMENT_APPROVAL }}
+          STAGING_OWNER_EMAIL_ENABLED: ${{ vars.NONNA_STAGING_OWNER_EMAIL_ENABLED }}
+          STAGING_OWNER_EMAIL_DELIVERY_APPROVED: ${{ vars.NONNA_STAGING_OWNER_EMAIL_DELIVERY_APPROVED }}
+          STAGING_OWNER_EMAIL_RESEND_API_KEY: ${{ secrets.STAGING_OWNER_EMAIL_RESEND_API_KEY }}
+          STAGING_OWNER_EMAIL_CODE_KEY: ${{ secrets.STAGING_OWNER_EMAIL_CODE_KEY }}
+          STAGING_OWNER_EMAIL_ENROLLMENT_APPROVAL: ${{ secrets.STAGING_OWNER_EMAIL_ENROLLMENT_APPROVAL }}
         run: node scripts/staging-preview-private-rollout.mjs
       - name: Apply staging migrations and deploy the smoke Preview
         if: steps.preview-mode.outputs.mode == 'smoke'

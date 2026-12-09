@@ -1,4 +1,5 @@
 import app from "./worker";
+import { grantStagingOwnerEmail, stagingEmailBindingNames, type StagingOwnerEmailBindings } from "./runtime/staging-owner-email-scope";
 import { stagingMenuSourceResponse } from "./staging-menu-source";
 import { stagingCuratedContentResponse } from "./staging-curated-content";
 import { grantStagingWebsiteRead, namedStagingPreviewUrl } from "./runtime/staging-website-preview";
@@ -10,7 +11,7 @@ import { evaluateRuntimePolicy, type RuntimeEnvironment } from "./runtime/enviro
 
 // This entry point is selected only by the standalone named Preview config.
 // Never export the application's scheduled handler from this wrapper.
-type PreviewBindings = Env & StagingOwnerEnrollmentBindings & StagingOwnerMfaBindings & { BACKUPS: R2Bucket; STAGING_PREVIEW_ACCESS_SECRET?: string; STAGING_PREVIEW_WEBSITE_ENABLED?: string };
+type PreviewBindings = Env & StagingOwnerEmailBindings & StagingOwnerEnrollmentBindings & StagingOwnerMfaBindings & { BACKUPS: R2Bucket; STAGING_PREVIEW_ACCESS_SECRET?: string; STAGING_PREVIEW_WEBSITE_ENABLED?: string };
 type Dispatch = (request: Request, env: Env, context?: ExecutionContext) => Response | Promise<Response>;
 
 const forbiddenFlags = [
@@ -113,7 +114,7 @@ async function markWebsiteDocument(request: Request, response: Response): Promis
 }
 
 export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, context) => app.fetch(request, env, context),
-  menuReader: typeof stagingMenuSourceResponse = stagingMenuSourceResponse) {
+  menuReader: typeof stagingMenuSourceResponse = stagingMenuSourceResponse, emailFetcher: typeof fetch = fetch) {
   return {
     async fetch(request: Request, env: PreviewBindings, context?: ExecutionContext): Promise<Response> {
       try {
@@ -131,6 +132,11 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
         delete (applicationEnv as PreviewBindings & StagingOwnerEnrollmentBindings).STAGING_OWNER_ENROLLMENT_APPROVAL;
         const mfaKey = (env as PreviewBindings & StagingOwnerMfaBindings).STAGING_OWNER_MFA_KEY;
         delete (applicationEnv as PreviewBindings & StagingOwnerMfaBindings).STAGING_OWNER_MFA_KEY;
+        const emailBindings: StagingOwnerEmailBindings = {};
+        for (const name of stagingEmailBindingNames) {
+          emailBindings[name] = env[name];
+          delete applicationEnv[name];
+        }
         const headers = new Headers(request.headers);
         headers.delete("Authorization");
         headers.delete("Proxy-Authorization");
@@ -168,6 +174,11 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
         // Missing key does not open a password-only path; existing owner sessions are denied.
         const wallHash = await digest(secret);
         const mfa = await grantStagingOwnerMfa(applicationEnv, request, mfaKey, wallHash);
+        if (mfa) await grantStagingOwnerEmail(applicationEnv, request, emailBindings, emailFetcher);
+        // Never accept the older bootstrap invite while email enrollment is explicitly selected.
+        if (emailBindings.STAGING_OWNER_EMAIL_ENABLED === "true" && stagingOwnerBootstrapPath(url.pathname)) {
+          return privateResponse(new Response(null, { status: 404 }));
+        }
         // The named staging bootstrap may only use an independently delivered proof.
         // This is not a general override of the production or test email paths.
         if (stagingOwnerBootstrapPath(url.pathname)
