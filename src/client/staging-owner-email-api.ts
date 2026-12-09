@@ -6,11 +6,12 @@ const prefix = "/api/v1/auth/protected/owner/email-code/";
 const enrollmentChallenge = z.object({ challengeId: z.string().uuid() });
 const loginChallenge = enrollmentChallenge.extend({ requestId: z.string().uuid() });
 export function stagingOwnerEmailRequest(body: object, csrf?: string) {
-  // An empty referrer suppresses Referer without turning the browser Origin
-  // into null. The server still checks the exact staging Origin on every POST.
+  // Override the Preview document's no-referrer policy only for these same-origin
+  // POSTs. In particular, do not pass an explicitly empty referrer on WebKit.
+  // At most the staging origin (never the page path) is sent as Referer.
   return {
     method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
-    referrer: "", referrerPolicy: "strict-origin-when-cross-origin",
+    referrerPolicy: "origin",
     headers: { "Content-Type": "application/json", Accept: "application/json", ...(csrf ? { "X-CSRF-Token": csrf } : {}) },
     body: JSON.stringify(body),
   } satisfies RequestInit;
