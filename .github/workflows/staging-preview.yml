@@ -1,14 +1,9 @@
 name: NONNA staging Preview
 
+# Run directly so the deployment job resolves credentials from the staging environment.
 on:
-  workflow_call:
-    secrets:
-      CLOUDFLARE_API_TOKEN:
-        required: true
-      CLOUDFLARE_ACCOUNT_ID:
-        required: true
-      STAGING_PREVIEW_ACCESS_SECRET:
-        required: false
+  push:
+    branches: [develop]
 
 permissions:
   actions: read
