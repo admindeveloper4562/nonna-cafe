@@ -151,6 +151,9 @@ jobs:
       - name: Use the pinned npm version
         run: if [[ "$(npm --version)" != "11.19.1" ]]; then npm install --global npm@11.19.1; fi
       - run: npm ci
+      - name: Install WebKit for the private owner-code browser check
+        if: vars.NONNA_STAGING_OWNER_EMAIL_ENABLED == 'true'
+        run: npx playwright install --with-deps webkit
       - name: Validate staging bindings
         run: node scripts/staging-preview-config.mjs ".nonna-staging-d1.generated.json"
       - id: preview-mode

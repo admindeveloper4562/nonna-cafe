@@ -33,10 +33,14 @@ describe("isolated email-code rollout inputs", () => {
       expect(() => ownerEmailRolloutBindings(input, c)).toThrow(/preflight/);
     }
   });
-  it("rejects reused keys and invalid, wrong-owner, wrong-origin or expired approval", () => {
+  it("omits an otherwise-valid expired enrollment approval from the deployment", () => {
+    const expired = { ...approval, expiresAt: new Date(now).toISOString() };
+    expect(ownerEmailRolloutBindings({ ...input, STAGING_OWNER_EMAIL_ENROLLMENT_APPROVAL: JSON.stringify(expired) }, context)).toEqual(input);
+  });
+  it("rejects reused keys, invalid windows, wrong owners and wrong origins", () => {
     expect(() => ownerEmailRolloutBindings({ ...input, STAGING_OWNER_EMAIL_CODE_KEY: context.wallKey }, context)).toThrow(/preflight/);
     for (const bad of [{ ...approval, email: "other@example.invalid" }, { ...approval, origin: "https://wrong.example.invalid" },
-      { ...approval, expiresAt: new Date(now).toISOString() }, { ...approval, expiresAt: new Date(now + 901_000).toISOString() }]) {
+      { ...approval, expiresAt: new Date(now - 31_000).toISOString() }, { ...approval, expiresAt: new Date(now + 901_000).toISOString() }]) {
       expect(() => ownerEmailRolloutBindings({ ...input, STAGING_OWNER_EMAIL_ENROLLMENT_APPROVAL: JSON.stringify(bad) }, context)).toThrow(/preflight/);
     }
   });

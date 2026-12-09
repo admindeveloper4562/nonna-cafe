@@ -18,7 +18,7 @@ export default defineConfig({
   projects: [
     { name: "chromium" },
     { name: "firefox", testMatch: "**/cross-browser.spec.ts", use: { browserName: "firefox" } },
-    { name: "webkit", testMatch: "**/cross-browser.spec.ts", use: { browserName: "webkit" } },
+    { name: "webkit", testMatch: ["**/cross-browser.spec.ts", "**/staging-owner-email-origin.spec.ts"], use: { browserName: "webkit" } },
   ],
   webServer: {
     command: "node scripts/e2e-server.mjs",

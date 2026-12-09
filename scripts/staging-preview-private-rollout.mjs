@@ -279,6 +279,36 @@ try {
   await rm(secretsPath, { force: true });
   phase = "private Preview verification";
   await retryVerification(() => checkPrivatePreview(urls, indexHash, assetPath, assetHash, markerPath, sha256(marker)));
+  if (emailBindings.STAGING_OWNER_EMAIL_ENABLED === "true") {
+    // The strict empty-object parser rejects this sentinel before enrollment
+    // runs. Check the real named host without sending a code or using a password.
+    phase = "staging owner email route verification";
+    await retryVerification(async () => {
+      const response = await fetch(`${urls.alias}/api/v1/auth/protected/owner/email-code/enrollment/request`, {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(15_000),
+        headers: { Authorization: `Basic ${Buffer.from(`preview:${secret}`, "utf8").toString("base64")}`,
+          Origin: urls.alias, "Content-Type": "application/json", "Cache-Control": "no-store" },
+        body: JSON.stringify({ validationProbe: true }),
+      });
+      try { requireCondition(response.status === 422); checkPrivate(response); }
+      finally { await response.body?.cancel(); }
+    });
+    console.log("Staging owner email route reached validation without sending a code.");
+    const { webkit } = await import("playwright");
+    const browser = await webkit.launch();
+    try {
+      const page = await browser.newPage({ httpCredentials: { username: "preview", password: secret, origin: urls.alias } });
+      const shell = await page.goto(`${urls.alias}/admin/`, { timeout: 15_000 });
+      requireCondition(shell?.status() === 200 && new URL(page.url()).origin === urls.alias);
+      const status = await page.evaluate(async () => (await fetch("/api/v1/auth/protected/owner/email-code/enrollment/request", {
+        method: "POST", mode: "same-origin", redirect: "error", credentials: "same-origin", cache: "no-store",
+        referrerPolicy: "origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ validationProbe: true }), signal: AbortSignal.timeout(10_000),
+      })).status);
+      requireCondition(status === 422);
+    } finally { await browser.close(); }
+    console.log("WebKit verified the real private staging email-code route without sending a code.");
+  }
   phase = "private Preview evidence";
   await appendFile(process.env.GITHUB_STEP_SUMMARY, [
     "### NONNA private staging Preview verified", `Commit: \`${commit}\``, `Tree: \`${tree}\``,
@@ -290,7 +320,7 @@ try {
 } catch {
   console.error(`Private staging failed during ${phase}; no private rollout success is asserted.`);
   if (phase === "private Preview verification") console.error(`Staging verification checkpoint: ${verificationProbe}`);
-  if (previewAttempted) {
+  if (previewAttempted && phase !== "staging owner email route verification") {
     try { await restoreSmoke(); }
     catch { console.error("Smoke restoration could not be verified. Operator containment is required."); }
   }
