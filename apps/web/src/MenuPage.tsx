@@ -6,11 +6,42 @@ import { publicMediaAssets } from "../../../src/media/publicManifest";
 import { analyticsEnabled } from "../../../src/client/analytics-enabled";
 import { fetchPublicMenu } from "../../../src/client/public-api";
 import { trackPublicEvent } from "../../../src/client/analytics";
+import { stagingWebsiteReadCredentials } from "../../../src/client/staging-website-credentials";
+import { fetchStagingMenuSourceIfEmpty } from "../../../src/client/staging-menu-source";
+import type { StagingMenuSource } from "../../../src/shared/staging-menu-source";
+import { PdfSourceMenu } from "./PdfSourceMenu";
 import "./menu-page.css";
 
 const photos = new Map(publicMediaAssets.map((asset) => [asset.id, asset]));
 
 export function MenuPage({ locale }: { locale: Locale }) {
+  return stagingWebsiteReadCredentials() === "same-origin"
+    ? <PreviewMenuSelection key={locale} locale={locale} />
+    : <PublishedMenuPage locale={locale} />;
+}
+
+function PreviewMenuSelection({ locale }: { locale: Locale }) {
+  const [result, setResult] = useState<{ source: StagingMenuSource | null } | null>(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchStagingMenuSourceIfEmpty(controller.signal).then((source) => {
+      if (!controller.signal.aborted) setResult({ source });
+    }).catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    });
+    return () => controller.abort();
+  }, [attempt]);
+  if (result) return result.source ? <PdfSourceMenu source={result.source} locale={locale} /> : <PublishedMenuPage locale={locale} />;
+  return <div className="menu-page"><header className="menu-intro page-width"><h1>{copy[locale].menuTitle}</h1>
+    {error ? <div className="menu-state menu-state--error" role="alert"><p>{copy[locale].menuLoadError}</p>
+      <button type="button" onClick={() => { setError(false); setAttempt((value) => value + 1); }}>{copy[locale].menuRetry}</button></div>
+      : <p role="status">{copy[locale].menuLoading}</p>}
+  </header></div>;
+}
+
+function PublishedMenuPage({ locale }: { locale: Locale }) {
   const text = copy[locale];
   const apiLocale = locale === "th" ? "th-TH" : "en";
   const [menu, setMenu] = useState<PublicMenuResponse | null>(null);

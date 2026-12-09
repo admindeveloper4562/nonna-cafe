@@ -1,4 +1,5 @@
 import app from "./worker";
+import { stagingMenuSourceResponse } from "./staging-menu-source";
 import { grantStagingWebsiteRead, namedStagingPreviewUrl } from "./runtime/staging-website-preview";
 import smokeWorker from "./staging-smoke-worker";
 import { evaluateRuntimePolicy, type RuntimeEnvironment } from "./runtime/environment-policy";
@@ -91,7 +92,8 @@ async function markWebsiteDocument(request: Request, response: Response): Promis
   return new Response(original.replace(/<\/head>/i, '<meta name="nonna-staging-website" content="read-only"></head>'), { status: response.status, headers });
 }
 
-export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, context) => app.fetch(request, env, context)) {
+export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, context) => app.fetch(request, env, context),
+  menuReader: typeof stagingMenuSourceResponse = stagingMenuSourceResponse) {
   return {
     async fetch(request: Request, env: PreviewBindings, context?: ExecutionContext): Promise<Response> {
       try {
@@ -121,6 +123,13 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
             status: 401,
             headers: { "WWW-Authenticate": 'Basic realm="NONNA staging Preview", charset="UTF-8"' },
           }));
+        }
+        // This private source is never registered on the ordinary application Worker.
+        if (url.pathname === "/api/v1/staging-preview/menu-source") {
+          if (website !== "true" || request.method !== "GET" || url.search) {
+            return privateResponse(Response.json({ status: "not_found" }, { status: 404 }));
+          }
+          return privateResponse(await menuReader(env.PRIVATE_MEDIA!));
         }
         // Keep ordinary application cookies, Origin, CSRF headers and bodies intact.
         // Neither the outer credential nor its binding enters the real application.
