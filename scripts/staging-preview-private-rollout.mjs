@@ -298,7 +298,32 @@ try {
     const { webkit } = await import("playwright");
     const browser = await webkit.launch();
     try {
-      const page = await browser.newPage({ httpCredentials: { username: "preview", password: secret, origin: urls.alias } });
+      // Hosted WebKit did not negotiate the Basic challenge on navigation.
+      // Attach the same approved wall credential preemptively to just the two
+      // exact browser probe requests; never forward it across a redirect.
+      const page = await browser.newPage({ serviceWorkers: "block" });
+      const enrollmentPath = "/api/v1/auth/protected/owner/email-code/enrollment/request";
+      const wallAuthorization = `Basic ${Buffer.from(`preview:${secret}`, "utf8").toString("base64")}`;
+      await page.route("**/*", async (route) => {
+        const request = route.request();
+        const target = new URL(request.url());
+        const admin = request.method() === "GET" && target.pathname === "/admin/";
+        const validation = request.method() === "POST" && target.pathname === enrollmentPath
+          && request.postData() === JSON.stringify({ validationProbe: true });
+        if (target.origin !== urls.alias || target.search || !(admin || validation)) return route.abort();
+        const headers = await request.allHeaders();
+        // Observe the browser's Origin, never synthesize it for this check.
+        if (validation && headers.origin !== urls.alias) {
+          return route.fulfill({ status: 428, body: "Browser origin missing or different" });
+        }
+        try {
+          const response = await route.fetch({ headers: { ...headers, authorization: wallAuthorization }, maxRedirects: 0, timeout: 10_000 });
+          try {
+            if (response.status() >= 300 && response.status() < 400) return route.abort();
+            await route.fulfill({ response });
+          } finally { await response.dispose(); }
+        } catch { await route.abort().catch(() => {}); }
+      });
       verificationProbe = "webkit:protected-admin-navigation";
       const shell = await page.goto(`${urls.alias}/admin/`, { waitUntil: "domcontentloaded", timeout: 15_000 });
       verificationProbe = `webkit:protected-admin-status-${shell?.status() ?? 0}`;
