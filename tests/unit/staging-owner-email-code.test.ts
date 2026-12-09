@@ -88,6 +88,25 @@ async function challenge(response: Response) {
   return await response.json() as { challengeId: string; requestId: string };
 }
 
+it("uses only origin-level referrals on the authenticated named owner email admin document", async () => {
+  const f = fixture();
+  const wrapper = createStagingPreviewWorker(async () => new Response("<!doctype html><title>Owner</title>", {
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  }));
+  const headers = f.request("/session").headers;
+  const get = (route: string) => wrapper.fetch(new Request(stagingOwnerOrigin + route, { headers }), f.env);
+  expect((await get("/admin/")).headers.get("Referrer-Policy")).toBe("no-referrer");
+  f.enable();
+  const admin = await get("/admin/");
+  expect(admin.status).toBe(200);
+  expect(admin.headers.get("Referrer-Policy")).toBe("strict-origin");
+  expect(admin.headers.get("Cache-Control")).toContain("no-store");
+  expect((await get("/staff/")).headers.get("Referrer-Policy")).toBe("no-referrer");
+  const anonymous = await wrapper.fetch(new Request(stagingOwnerOrigin + "/admin/"), f.env);
+  expect(anonymous.status).toBe(401);
+  expect(anonymous.headers.get("Referrer-Policy")).toBe("no-referrer");
+});
+
 it("requires isolated wrapper authorization and explicit delivery/renewed enrollment approval", async () => {
   const f = fixture(); await f.pending();
   const route = path+"enrollment/request";
