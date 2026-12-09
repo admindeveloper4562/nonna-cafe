@@ -36,18 +36,31 @@ function command(executable, args, env = childEnv) {
 
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 
+async function deployPreview(config, options, purpose) {
+  const output = join(temporary, `wrangler-${purpose}.jsonl`);
+  command(wrangler, ["preview", "--name", "staging", "--worker-name", "nonna",
+    "--ignore-base-config", "--config", config, ...options, "--json"],
+    { ...childEnv, WRANGLER_OUTPUT_FILE_PATH: output });
+  const records = (await readFile(output, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+  const previews = records.filter((record) => record?.type === "preview" && record.version === 1);
+  requireCondition(previews.length === 1);
+  return previewUrls(previews[0]);
+}
+
 function previewUrls(result) {
-  const id = result?.deployment?.id;
-  requireCondition(typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(id) && id !== "staging");
-  const alias = new URL(result.preview.urls[0]);
-  const immutable = new URL(result.deployment.urls[0]);
+  const id = result.deployment_id;
+  requireCondition(result.worker_name === "nonna" && result.preview_name === "staging"
+    && typeof id === "string"
+    && /^[a-f0-9]{8}(?:-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})?$/.test(id));
+  const alias = new URL(result.preview_urls[0]);
+  const immutable = new URL(result.deployment_urls[0]);
   for (const url of [alias, immutable]) {
     requireCondition(url.protocol === "https:" && !url.username && !url.password && !url.port
       && url.pathname === "/" && !url.search && !url.hash);
   }
   requireCondition(alias.hostname === aliasHost);
-  // The immutable host must identify this exact deployment of the same Worker.
-  requireCondition(immutable.hostname === `${id}-nonna.admin-developer4562.workers.dev`);
+  // Cloudflare addresses immutable Preview deployments by the first eight ID digits.
+  requireCondition(immutable.hostname === `${id.slice(0, 8)}-nonna.admin-developer4562.workers.dev`);
   return { id, alias: alias.origin, immutable: immutable.origin };
 }
 
@@ -117,9 +130,7 @@ async function retryVerification(operation) {
 }
 
 async function restoreSmoke() {
-  const result = JSON.parse(command(wrangler, ["preview", "--name", "staging", "--worker-name", "nonna",
-    "--ignore-base-config", "--config", smokeConfig, "--json"]));
-  const urls = previewUrls(result);
+  const urls = await deployPreview(smokeConfig, [], "smoke");
   await retryVerification(async () => {
     for (const origin of [urls.immutable, urls.alias]) {
       await checkHealth(origin, false);
@@ -180,11 +191,9 @@ try {
   command(wrangler, ["d1", "migrations", "apply", "nonna-db-staging", "--remote", "--force", "--config", migrationConfig]);
   phase = "private Preview deployment";
   previewAttempted = true;
-  const result = JSON.parse(command(wrangler, ["preview", "--name", "staging", "--worker-name", "nonna",
-    "--ignore-base-config", "--config", appConfig, "--secrets-file", secretsPath,
-    "--message", `NONNA private staging ${commit} tree ${tree}`, "--json"]));
+  const urls = await deployPreview(appConfig, ["--secrets-file", secretsPath,
+    "--message", `NONNA private staging ${commit} tree ${tree}`], "private");
   await rm(secretsPath, { force: true });
-  const urls = previewUrls(result);
   phase = "private Preview verification";
   await retryVerification(() => checkPrivatePreview(urls, indexHash, assetPath, assetHash, markerPath, sha256(marker)));
   phase = "private Preview evidence";
