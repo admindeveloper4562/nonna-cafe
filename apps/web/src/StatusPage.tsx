@@ -1,3 +1,4 @@
+import { stagingWebsiteReadCredentials } from "../../../src/client/staging-website-credentials";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { PublicRestaurantSettingsSchema, type PublicRestaurantSettings } from "../../../packages/contracts/src";
@@ -37,7 +38,7 @@ export function VisitPage({ locale, homePath, headingLevel = 1 }: { locale: Loca
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let active = true;
-    void fetch(`/api/v1/public/restaurant-settings?locale=${locale}`, { credentials: "omit", referrerPolicy: "no-referrer" })
+    void fetch(`/api/v1/public/restaurant-settings?locale=${locale}`, { mode: "same-origin", credentials: stagingWebsiteReadCredentials(), referrerPolicy: "no-referrer" })
       .then(async (response) => response.ok ? PublicRestaurantSettingsSchema.parse(await response.json()) : null)
       .then((value) => { if (active) { setSettings(value); setLoaded(true); } })
       .catch(() => { if (active) { setSettings(null); setLoaded(true); } });
