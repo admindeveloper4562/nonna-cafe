@@ -50,13 +50,26 @@ export async function grantStagingOwnerEmail(env: RuntimeEnvironment, request: R
     || await sha256(apiKey) === mfa.wallHash || await sha256(apiKey) === mfa.keyId) return false;
   const key = await crypto.subtle.importKey("raw", Uint8Array.from(rawKey.match(/../g) ?? [], b => Number.parseInt(b, 16)),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey, replyTo: mfa.email, fetcher });
   const deliver: EmailCodeDelivery = async message => {
     if (message.to !== mfa.email) throw new Error("Owner email scope mismatch");
     // Provider acceptance is not identity verification. Possession of the code is required.
     // No response artifacts are persisted or returned to the browser.
-    await adapter.sendEmail({ idempotencyKey: `staging-owner-email:${message.challengeId}`, to: [mfa.email],
-      subject: "NONNA private staging verification", text: `Your ${message.purpose} code is ${message.code}. It expires in five minutes. Do not share this code.` });
+    const controller = new AbortController();
+    const adapter = createResendAdapter({ deliveryEnabled: "true", apiKey, replyTo: mfa.email,
+      fetcher: (resource, init) => fetcher(resource, { ...init, signal: controller.signal }) });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error("Staging owner email delivery timeout"));
+        controller.abort();
+      }, 8_000);
+    });
+    try {
+      await Promise.race([deadline, adapter.sendEmail({ idempotencyKey: `staging-owner-email:${message.challengeId}`, to: [mfa.email],
+        subject: "NONNA private staging verification", text: `Your ${message.purpose} code is ${message.code}. It expires in five minutes. Do not share this code.` })]);
+    } finally {
+      clearTimeout(timer);
+    }
   };
   scopes.set(env, { email: mfa.email, key, keyId, wallHash: mfa.wallHash, deliver,
     approval: enrollmentApproval(bindings.STAGING_OWNER_EMAIL_ENROLLMENT_APPROVAL, mfa.email) });

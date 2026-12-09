@@ -704,14 +704,14 @@ credentialAuthApi.post("/protected/owner/email-code/revoke/complete", async cont
 });
 
 async function passwordSession(context: RequestContext, protectedIdentity: boolean, emailMode?: "request" | "complete") {
-  if (emailMode && !stagingEmailScope(context.env)) return notFound(context);
+  const emailOwnerScope = emailMode ? stagingEmailScope(context.env) : undefined;
+  if (emailMode && !emailOwnerScope) return notFound(context);
   if (protectedIdentity ? !await protectedPost(context) : !await localPost(context)) return notFound(context);
   if (!context.env.DB) return apiFailure(context, "SERVICE_UNAVAILABLE", "Sign-in is temporarily unavailable.", 503);
   const input = await readInput<{ email: string; password: string; mfaCode?: string; challengeId?: string; requestId?: string; code?: string }>(context,
     emailMode === "complete" ? passwordLoginSchema.extend(emailLoginCompletionFields) : emailMode === "request" ? passwordLoginSchema
       : protectedIdentity && String(context.env.APP_ENV) === "staging" ? stagingPasswordLoginSchema : passwordLoginSchema);
   if (input instanceof Response) return input;
-  if (emailMode && input.email !== stagingEmailScope(context.env)?.email) return apiFailure(context, "UNAUTHORIZED", "Owner authentication could not be verified.", 401);
   const db = context.env.DB!;
   const identityScope = protectedIdentity
     ? `user.is_synthetic = 0 AND EXISTS (SELECT 1 FROM protected_auth_identities identity
@@ -725,8 +725,9 @@ async function passwordSession(context: RequestContext, protectedIdentity: boole
       credential.locked_until AS lockedUntil
     FROM users user JOIN account_auth_credentials credential ON credential.user_id = user.id
     WHERE lower(user.email) = ? AND user.status = 'active' AND user.auth_provider = 'development'
-      AND user.role IN ('owner', 'marketing') AND ${identityScope} LIMIT 1`)
-    .bind(input.email).first<{
+      AND user.role IN ('owner', 'marketing') AND ${identityScope}
+      ${emailOwnerScope ? "AND user.role = 'owner' AND lower(user.email) = ?" : ""} LIMIT 1`)
+    .bind(input.email, ...(emailOwnerScope ? [emailOwnerScope.email] : [])).first<{
       id: string; email: string; displayName: string; role: "owner" | "marketing"; revision: number;
       passwordSalt: string | null; passwordHash: string | null; passwordIterations: number | null;
       verifiedEmailHash: string | null; emailVerifiedAt: string | null; failedAttempts: number; lockedUntil: string | null;

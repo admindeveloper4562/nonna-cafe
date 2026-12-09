@@ -118,6 +118,15 @@ it("enrolls the unfinished owner, requires password plus single-use email proof 
   expect((await f.call(path+"enrollment/complete", input)).status).toBe(200);
   expect((await f.call(path+"enrollment/complete", input)).status).toBe(401);
   expect(f.count("staging_owner_email_factors")).toBe(1);
+  const failedOwner = await f.call(path+"login/request", { email: f.email, password: "wrong-password" });
+  const failedOther = await f.call(path+"login/request", { email: "other@example.test", password: "wrong-password" });
+  expect(failedOwner.status).toBe(401);
+  expect(failedOther.status).toBe(401);
+  const ownerFailure = await failedOwner.json() as { message: string };
+  const otherFailure = await failedOther.json() as { message: string };
+  expect(ownerFailure.message).toBe("Email or password could not be verified.");
+  expect(otherFailure.message).toBe(ownerFailure.message);
+
   expect(f.sqlite.prepare("SELECT factor_id FROM staging_owner_mfa").get()?.factor_id === oldFactor).toBe(true);
   expect(f.count("sessions")).toBe(0);
   expect(f.sqlite.prepare("SELECT count(*) AS n FROM users WHERE role='owner'").get()?.n).toBe(1);

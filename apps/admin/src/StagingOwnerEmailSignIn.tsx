@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { PublicApiError } from "../../../src/client/public-api";
 import type { AdminSession } from "../../../packages/contracts/src";
 import { completeStagingEmailEnrollment, completeStagingEmailLogin, requestStagingEmailEnrollment, requestStagingEmailLogin } from "../../../src/client/staging-owner-email-api";
 
@@ -36,7 +37,12 @@ export function StagingOwnerEmailSignIn({ onAuthenticated, onBack }: { onAuthent
         reset("login");
         onAuthenticated(session);
       }
-    } catch { setCode(""); setError("ไม่สามารถยืนยันบัญชีได้ ตรวจสอบข้อมูล รอให้พ้นข้อจำกัดการส่งรหัส หรือขอรหัสใหม่เมื่อรหัสหมดอายุ"); }
+    } catch (failure) {
+      setCode("");
+      setError(failure instanceof PublicApiError && failure.status === 404
+        ? "การยืนยันผ่านอีเมลยังไม่เปิดใช้งานในพรีวิวนี้ โปรดกลับไปยังหน้าลงชื่อเข้าใช้"
+        : "ไม่สามารถยืนยันบัญชีได้ ตรวจสอบข้อมูล รอให้พ้นข้อจำกัดการส่งรหัส หรือขอรหัสใหม่เมื่อรหัสหมดอายุ");
+    }
     finally { locked.current = false; setBusy(false); }
   }
   return <main className="admin-signin"><section className="admin-signin__card protected-signin" aria-labelledby="staging-email-owner-title">
@@ -49,8 +55,8 @@ export function StagingOwnerEmailSignIn({ onAuthenticated, onBack }: { onAuthent
     </div>
     <form className="protected-signin__form" onSubmit={event => void submit(event)}>
       {mode === "login" && <>
-        <label>อีเมล<input type="email" autoComplete="username" required value={email} readOnly={Boolean(challenge)} onChange={event => setEmail(event.target.value)} /></label>
-        <label>รหัสผ่าน<input type="password" autoComplete="current-password" required value={password} readOnly={Boolean(challenge)} onChange={event => setPassword(event.target.value)} /></label>
+        <label>อีเมล<input type="email" autoComplete="username" required value={email} readOnly={busy || Boolean(challenge)} onChange={event => setEmail(event.target.value)} /></label>
+        <label>รหัสผ่าน<input type="password" autoComplete="current-password" required value={password} readOnly={busy || Boolean(challenge)} onChange={event => setPassword(event.target.value)} /></label>
       </>}
       {mode === "enrollment" && !challenge && <p>ต้องมีการอนุมัติการตั้งค่าครั้งใหม่จากผู้ดูแลระบบ บัญชีที่ตั้งค่าปัจจัยยืนยันแล้วจะไม่ถูกเปลี่ยนวิธีโดยอัตโนมัติ</p>}
       {challenge && <label>รหัสอีเมล 6 หลัก<input type="password" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.trim())} /></label>}

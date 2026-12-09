@@ -149,6 +149,7 @@ export async function emailOwnerLogin(context: RequestContext, owner: LoginOwner
     const now = new Date(), issuedAt = now.toISOString();
     const evidence = operationGuard(), evidenceValues = [completion.challengeId, owner.id, sessionId] as const;
     const consume = await consumeStagingEmailChallenge(db, scope.key, binding(scope, current, "login", completion.requestId), completion.challengeId, completion.code, sessionId, now.getTime());
+    const profile = await sessionProfile(db, { id: owner.id, email: owner.email, displayName: owner.displayName, role: "owner" }, csrfToken);
     const result = await db.batch([
       consume,
       db.prepare(`INSERT INTO sessions (id,user_id,token_hash,csrf_token,issued_at,expires_at,auth_method)
@@ -167,7 +168,6 @@ export async function emailOwnerLogin(context: RequestContext, owner: LoginOwner
         "EXISTS (SELECT 1 FROM staging_owner_email_sessions WHERE session_id=? AND user_id=?)", [sessionId, owner.id]),
     ]);
     if (result.length !== 6 || result.slice(0,3).some(entry => entry?.meta.changes !== 1) || result[5]?.meta.changes !== 1) return denied(context);
-    const profile = await sessionProfile(db, { id: owner.id, email: owner.email, displayName: owner.displayName, role: "owner" }, csrfToken);
     context.header("Set-Cookie", sessionCookie(token, context.req.url, sessionSeconds));
     context.header("Cache-Control", "no-store");
     return context.json(profile, 201);
