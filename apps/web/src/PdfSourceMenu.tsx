@@ -66,10 +66,10 @@ export function PdfSourceMenu({ source, locale }: { source: StagingMenuSource; l
             <div className="menu-grid">{group.map((item) => <article className="menu-card" key={item.id}>
               <div className="menu-card__copy">
                 <h3 className="menu-card__name">{pdfMenuLabel(item, locale)}</h3>
-                <p className="menu-card__price">{pdfMenuPrice(item.priceSatang, item.priceUnderReview, locale)}</p>
+                <p className={item.priceUnderReview || item.priceSatang === null ? "menu-card__price menu-card__price--pending" : "menu-card__price"}>{pdfMenuPrice(item.priceSatang, item.priceUnderReview, locale)}</p>
                 {item.variants.length > 0 && <details><summary>{review.variants} ({item.variants.length})</summary>
                   <ul>{item.variants.map((variant, variantIndex) => <li key={variantIndex}>
-                    <span>{variant.label}</span> · <span>{pdfMenuPrice(variant.priceSatang, false, locale)}</span>
+                    <span>{variant.label}</span> · <span className={variant.priceSatang === null ? undefined : "menu-variant__price"}>{pdfMenuPrice(variant.priceSatang, false, locale)}</span>
                     {variant.labelUnderReview && <small> · {review.labelReview}</small>}
                   </li>)}</ul>
                 </details>}
