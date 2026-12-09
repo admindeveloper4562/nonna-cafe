@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -230,7 +231,8 @@ function request(fixture: Fixture, path: string, options: {
   };
   return worker.request(`${origin}/api/v1${path}`, {
     method, headers, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-  }, env as never);
+  }, appEnv === "staging" && options.flag === "true" && options.staffOrderingEnabled !== false
+    ? isolatedActualTestEnv(env) : env as never);
 }
 
 afterEach(() => { for (const db of databases.splice(0)) db.close(); });

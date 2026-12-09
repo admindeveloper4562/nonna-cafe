@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -49,9 +50,11 @@ function database() {
 }
 
 function env(overrides: Record<string, unknown> = {}) {
+  const DB = database();
+  assumeAttestedProductOwner(DB, { id: "owner-1", email: "owner@example.test", sessionId: "session-1" });
   return {
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_PRIVACY_ENABLED: "true",
-    PUBLIC_ORIGIN: "https://staging.nonna.example", DB: database(),
+    PUBLIC_ORIGIN: "https://staging.nonna.example", DB,
     ASSETS: { fetch: async () => new Response() }, ...overrides,
   } as never;
 }

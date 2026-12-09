@@ -37,7 +37,10 @@ import { PublicApiError } from "./public-api";
 const accountListSchema = z.object({ accounts: z.array(DevelopmentAccountSchema) });
 const authAcceptedSchema = z.object({ accepted: z.literal(true) });
 const emailVerifiedSchema = z.object({ verified: z.literal(true) });
-const protectedOwnerSetupSchema = z.object({ verified: z.literal(true), passwordCreated: z.literal(true) });
+const protectedOwnerSetupSchema = z.object({ verified: z.literal(true), passwordCreated: z.literal(true),
+  recoveryCodes: z.array(z.string().regex(/^[a-f0-9]{32}$/)).length(8).optional() });
+const stagingOwnerFactorSchema = z.object({ secret: z.string().regex(/^[A-Z2-7]{32}$/),
+  algorithm: z.literal("SHA1"), digits: z.literal(6), period: z.literal(30) });
 const credentialRecoveredSchema = z.object({ recovered: z.literal(true) });
 const developmentMailboxSchema = z.object({ messages: z.array(z.object({
   idempotencyKey: z.string(), to: z.array(z.string()), subject: z.string(), text: z.string(), createdAt: z.string(),
@@ -62,17 +65,21 @@ export function isLocalDevelopmentBrowser() {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
 }
 
-export function createProtectedPasswordSession(email: string, password: string): Promise<AdminSession> {
-  return request("/api/v1/auth/protected/password/session", AdminSessionSchema, { method: "POST", body: { email, password } });
+export function createProtectedPasswordSession(email: string, password: string, mfaCode?: string): Promise<AdminSession> {
+  return request("/api/v1/auth/protected/password/session", AdminSessionSchema, { method: "POST", body: { email, password, ...(mfaCode === undefined ? {} : { mfaCode }) } });
 }
 
 export function requestProtectedOwnerBootstrap() {
   return request("/api/v1/auth/protected/owner/bootstrap/request", authAcceptedSchema, { method: "POST", body: {} });
 }
 
-export function completeProtectedOwnerBootstrap(token: string, password: string, passwordConfirmation: string) {
+export function prepareStagingOwnerFactor(token: string) {
+  return request("/api/v1/auth/protected/owner/bootstrap/prepare", stagingOwnerFactorSchema, { method: "POST", body: { token } });
+}
+
+export function completeProtectedOwnerBootstrap(token: string, password: string, passwordConfirmation: string, totp?: string) {
   return request("/api/v1/auth/protected/owner/bootstrap/complete", protectedOwnerSetupSchema,
-    { method: "POST", body: { token, password, passwordConfirmation } });
+    { method: "POST", body: { token, password, passwordConfirmation, ...(totp === undefined ? {} : { totp }) } });
 }
 
 export function requestProtectedPasswordRecovery(email: string) {

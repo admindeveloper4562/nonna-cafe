@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -113,6 +114,7 @@ function database(withActualPolicy = true) {
       }
     },
   } as unknown as D1Database;
+  assumeAttestedProductOwner(DB, { id: "actual-author", email: "owner@example.test", sessionId: "actual-reservation-session" });
   const env = {
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_ACTUAL_RESERVATIONS_ENABLED: "true", PROTECTED_ACTUAL_ARRIVALS_ENABLED: "true",

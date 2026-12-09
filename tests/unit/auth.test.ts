@@ -205,15 +205,15 @@ async function protectedAuthEnvironment(options: {
   };
 }
 
-it("resolves only an activated non-synthetic identity in explicitly enabled staging", async () => {
+it("checks activated non-synthetic staging identity before denying an owner session without MFA evidence", async () => {
   const { env, queries } = await protectedAuthEnvironment({ enabled: true, identity: true });
   const host = "https://staging-nonna.admin-developer4562.workers.dev";
   const response = await worker.request(`${host}/api/v1/auth/session`, {
     headers: { cookie: "nonna_session=opaque-protected-session" },
   }, env);
 
-  expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ user: { id: "owner-protected-test", role: "owner" } });
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED" });
   expect(queries[0]).toContain("identity.is_synthetic = 0");
   expect(queries[0]).toContain("u.is_synthetic = 0");
   expect(queries[0]).toContain("identity.activated_at IS NOT NULL");
@@ -292,7 +292,7 @@ it("rejects a protected session when the verified email no longer matches the ac
   expect(response.status).toBe(401);
 });
 
-it("creates a protected owner password session only for an activated non-synthetic staging identity", async () => {
+it("never writes a protected staging owner session from a valid password alone", async () => {
   const email = "owner@example.invalid";
   const password = "synthetic-test-password";
   const salt = new Uint8Array(16).fill(7);
@@ -340,15 +340,12 @@ it("creates a protected owner password session only for an activated non-synthet
     body: JSON.stringify({ email, password }),
   }, env);
 
-  expect(response.status).toBe(201);
-  expect(await response.json()).toMatchObject({ user: { id: account.id, role: "owner" }, capabilities: ["*"] });
-  expect(response.headers.get("set-cookie")).toContain("HttpOnly; SameSite=Strict");
-  expect(response.headers.get("set-cookie")).toContain("Secure");
+  expect(response.status).toBe(401);
+  expect(response.headers.get("set-cookie")).toBeNull();
   expect(queries[0]).toContain("user.is_synthetic = 0");
   expect(queries[0]).toContain("identity.auth_method = 'email_password'");
   expect(queries[0]).toContain("identity.activated_at IS NOT NULL");
-  expect(statements[0]).toContain("protected_auth_identities");
-  expect(statements[0]).toContain("user.is_synthetic = 0");
+  expect(statements).toEqual([]);
 });
 
 it("keeps protected password sign-in unavailable when disabled or in production", async () => {
@@ -446,14 +443,14 @@ it("fails protected actor access closed for non-staging, local-auth, disabled-fe
 });
 
 it("returns an explicitly protected_actual actor only after protected session and capability checks", async () => {
-  const email = "owner@example.invalid";
+  const email = "manager@example.invalid";
   const actor = {
-    sessionId: "protected-session", csrfToken: "protected-csrf-token", authMethod: "email_password",
-    verifiedEmailHash: await digest(email), id: "actual-owner", email, displayName: "Owner", role: "owner",
+    sessionId: "protected-session", csrfToken: "protected-csrf-token", authMethod: "employee_pin",
+    verifiedEmailHash: await digest(email), id: "actual-manager", email, displayName: "Manager", role: "manager",
   };
   const { response } = await protectedActorRequest({ actor });
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ executionScope: "protected_actual", userId: "actual-owner" });
+  expect(await response.json()).toEqual({ executionScope: "protected_actual", userId: "actual-manager" });
 
   const unauthorized = await protectedActorRequest({ actor: null });
   expect(unauthorized.response.status).toBe(401);
@@ -462,10 +459,10 @@ it("returns an explicitly protected_actual actor only after protected session an
 });
 
 it("requires valid same-origin CSRF for protected mutations", async () => {
-  const email = "owner@example.invalid";
+  const email = "manager@example.invalid";
   const actor = {
-    sessionId: "protected-session", csrfToken: "protected-csrf-token", authMethod: "email_password",
-    verifiedEmailHash: await digest(email), id: "actual-owner", email, displayName: "Owner", role: "owner",
+    sessionId: "protected-session", csrfToken: "protected-csrf-token", authMethod: "employee_pin",
+    verifiedEmailHash: await digest(email), id: "actual-manager", email, displayName: "Manager", role: "manager",
   };
   const rejected = await protectedActorRequest({ actor, method: "POST", csrf: "wrong-token" });
   expect(rejected.response.status).toBe(403);

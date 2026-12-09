@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
 
@@ -118,6 +119,7 @@ async function setup(options: FixtureOptions = {}) {
     put: async (key: string) => { photoPuts.push(key); },
     delete: async (key: string) => { photoDeletes.push(key); },
   } as unknown as R2Bucket;
+  if (role === "owner") assumeAttestedProductOwner(DB, session);
   const env = {
     APP_ENV: appEnv,
     ...(appEnv === "staging" ? { APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging" } : {}),

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { assumeAttestedProductOwner } from "./helpers/assume-attested-product-owner";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -61,6 +62,7 @@ async function makeFixture(classification: "R" | "M" = "R") {
       } catch (error) { sqlite.exec("ROLLBACK"); throw error; }
     },
   } as unknown as D1Database;
+  assumeAttestedProductOwner(db, { id: "owner", email: ownerEmail, sessionId: "owner-session" });
   const env = { APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging",
     DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
     PROTECTED_EMPLOYEE_ROSTER_ENABLED: "true", PROTECTED_EMPLOYEE_PIN_SETUP_ENABLED: "true",

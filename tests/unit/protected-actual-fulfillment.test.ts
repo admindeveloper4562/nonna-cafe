@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
 
@@ -68,7 +69,8 @@ async function setup(options: { fulfillment?: boolean; tables?: boolean; service
     PROTECTED_ACTUAL_TABLE_OPERATIONS_ENABLED: options.tables === false ? "false" : "true",
     PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() }, DB,
   } as unknown as Env;
-  return { env, queries, batches };
+  return { env: options.fulfillment === false || options.serviceDay === false ? env
+    : isolatedActualTestEnv({ ...env, PUBLIC_ORIGIN: host }), queries, batches };
 }
 
 function headers(mutation = false, origin = host) {

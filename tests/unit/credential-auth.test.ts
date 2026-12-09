@@ -271,7 +271,7 @@ it("keeps email-password routes unavailable outside local development", async ()
   expect(response.status).toBe(404);
 });
 
-it("verifies a protected owner email once before granting a non-synthetic password session", async () => {
+it("verifies a protected email once without granting a password-only staging owner session", async () => {
   const { sqlite, messages, request } = setup({
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
   }, false, true);
@@ -299,21 +299,27 @@ it("verifies a protected owner email once before granting a non-synthetic passwo
   const login = await request("/protected/password/session", {
     email: "protected-owner@nonna.test", password: "protected-owner-password",
   });
-  expect(login.status).toBe(201);
-  expect(login.headers.get("set-cookie")).toContain("Secure");
+  expect(login.status).toBe(401);
+  expect(login.headers.get("set-cookie")).toBeNull();
   expect(sqlite.prepare(`SELECT auth_method AS method FROM sessions
-    WHERE user_id='protected-owner' AND auth_method='email_password'`).get()).toMatchObject({ method: "email_password" });
+    WHERE user_id='protected-owner' AND auth_method='email_password'`).get()).toBeUndefined();
 });
 
-it("creates the single allowlisted owner only after email possession and password setup", async () => {
+it("creates the isolated test owner only after email possession and password setup", async () => {
   const email = "first-owner@nonna.test";
   const { sqlite, messages, request } = setup({
-    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: email,
+    APP_ENV: "test", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "disposable",
+    TEST_RESOURCE_SCOPE: "disposable", TEST_AUTH_EMAIL_SINK_ENABLED: "true", TEST_OPERATION_ENABLED: "false",
+    TEST_PUBLIC_CONTENT_ENABLED: "false", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: "true", PROTECTED_OWNER_EMAIL: email, AUTH_EMAIL_SINK: undefined,
   });
 
   expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
-  expect(messages).toHaveLength(1);
-  expect(messages[0]).toMatchObject({ to: [email], idempotencyKey: expect.stringMatching(/^auth-account_email_verification:/) });
+  expect(messages).toHaveLength(0);
+  const queued = sqlite.prepare("SELECT message_json AS message FROM e2e_auth_email_sink").all() as { message: string }[];
+  expect(queued).toHaveLength(1);
+  const message = JSON.parse(queued[0]!.message) as MailMessage;
+  expect(message).toMatchObject({ to: [email], idempotencyKey: expect.stringMatching(/^auth-account_email_verification:/) });
   const pending = sqlite.prepare(`SELECT user.id, user.is_synthetic AS isSynthetic, credential.password_hash AS passwordHash
     FROM protected_owner_bootstrap bootstrap JOIN users user ON user.id = bootstrap.user_id
     JOIN account_auth_credentials credential ON credential.user_id = user.id WHERE bootstrap.singleton_id = 1`).get() as {
@@ -321,7 +327,7 @@ it("creates the single allowlisted owner only after email possession and passwor
     };
   expect(pending).toMatchObject({ isSynthetic: 0, passwordHash: null });
 
-  const token = rawToken(messages[0]!);
+  const token = rawToken(message);
   expect((await request("/protected/email/verification/complete", { token })).status).toBe(410);
   expect(sqlite.prepare("SELECT consumed_at AS consumed FROM auth_email_tokens").get()).toMatchObject({ consumed: null });
   expect((await request("/protected/owner/bootstrap/complete", {
@@ -380,32 +386,38 @@ it("stores isolated owner bootstrap mail in a non-network sink while keeping the
   expect((await request("/protected/password/session", { email, password: "isolated-owner-password" })).status).toBe(201);
 });
 
-it("keeps first-owner bootstrap allowlisted, cooldown-bound, one-time and staging-only", async () => {
+it("keeps disposable bootstrap allowlisted and idempotent while denying unguarded staging", async () => {
   const { sqlite, messages, request } = setup({
-    APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
+    APP_ENV: "test", APP_LIFECYCLE: "unconfigured", DATA_PROVENANCE: "actual", RESOURCE_SCOPE: "disposable",
+    TEST_RESOURCE_SCOPE: "disposable", TEST_AUTH_EMAIL_SINK_ENABLED: "true", TEST_OPERATION_ENABLED: "false",
+    TEST_PUBLIC_CONTENT_ENABLED: "false", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
+    PROTECTED_CMS_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test", AUTH_EMAIL_SINK: undefined,
   });
   expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
   expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
-  expect(messages).toHaveLength(1);
+  expect(messages).toHaveLength(0);
+  expect(sqlite.prepare("SELECT count(*) AS count FROM e2e_auth_email_sink").get()).toEqual({ count: 1 });
   expect(sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 1 });
 
-  const token = rawToken(messages[0]!);
+  const queued = sqlite.prepare("SELECT message_json AS message FROM e2e_auth_email_sink").get() as { message: string };
+  const token = rawToken(JSON.parse(queued.message) as MailMessage);
   expect((await request("/protected/owner/bootstrap/complete", {
     token, password: "first-owner-password", passwordConfirmation: "first-owner-password",
   })).status).toBe(200);
   expect((await request("/protected/owner/bootstrap/request", {})).status).toBe(202);
-  expect(messages).toHaveLength(1);
+  expect(messages).toHaveLength(0);
+  expect(sqlite.prepare("SELECT count(*) AS count FROM e2e_auth_email_sink").get()).toEqual({ count: 1 });
   expect(sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 1 });
 
   const noAllowlist = setup({ APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true" });
-  expect((await noAllowlist.request("/protected/owner/bootstrap/request", {})).status).toBe(202);
+  expect((await noAllowlist.request("/protected/owner/bootstrap/request", {})).status).toBe(404);
   expect(noAllowlist.messages).toHaveLength(0);
   expect(noAllowlist.sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 0 });
 
   const fixedAllowlist = setup({
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true", PROTECTED_OWNER_EMAIL: "first-owner@nonna.test",
   });
-  expect((await fixedAllowlist.request("/protected/owner/bootstrap/request", { email: "attacker@nonna.test" })).status).toBe(422);
+  expect((await fixedAllowlist.request("/protected/owner/bootstrap/request", { email: "unapproved@nonna.test" })).status).toBe(404);
   expect(fixedAllowlist.messages).toHaveLength(0);
   expect(fixedAllowlist.sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 0 });
 
@@ -462,7 +474,7 @@ it("runs production owner bootstrap only with explicit email approvals and an is
   expect(blocked.sqlite.prepare("SELECT count(*) AS count FROM users WHERE is_synthetic = 0").get()).toEqual({ count: 0 });
 });
 
-it("allows protected password recovery only through the verified email and revokes prior sessions", async () => {
+it("keeps email-only password recovery disabled for a verified staging owner", async () => {
   const { sqlite, messages, request } = setup({
     APP_ENV: "staging", APP_LIFECYCLE: "maintenance", DATA_PROVENANCE: "isolated", RESOURCE_SCOPE: "staging", DEV_AUTH_ENABLED: "false", PROTECTED_AUTH_ENABLED: "true",
   }, false, true);
@@ -473,22 +485,17 @@ it("allows protected password recovery only through the verified email and revok
     WHERE user_id='protected-owner'`).run(salt, passwordHash);
   expect((await request("/protected/email/verification/request", { email: "protected-owner@nonna.test" })).status).toBe(202);
   expect((await request("/protected/email/verification/complete", { token: rawToken(messages[0]!) })).status).toBe(200);
-  expect((await request("/protected/password/session", { email: "protected-owner@nonna.test", password: originalPassword })).status).toBe(201);
-
+  expect((await request("/protected/password/session", { email: "protected-owner@nonna.test", password: originalPassword })).status).toBe(401);
   sqlite.prepare("UPDATE auth_email_rate_limits SET last_requested_at='2000-01-01T00:00:00.000Z' WHERE user_id='protected-owner'").run();
   expect((await request("/protected/password/recovery/request", { email: "protected-owner@nonna.test" })).status).toBe(202);
-  const recoveryToken = rawToken(messages.at(-1)!);
+  expect(messages).toHaveLength(1);
+  expect(sqlite.prepare("SELECT count(*) AS count FROM auth_email_tokens WHERE purpose='account_password_recovery'").get())
+    .toEqual({ count: 0 });
   expect((await request("/protected/password/recovery/complete", {
-    token: recoveryToken, password: "protected-owner-password-new", passwordConfirmation: "protected-owner-password-new",
-  })).status).toBe(200);
-  expect(sqlite.prepare("SELECT revoked_at AS revoked FROM sessions WHERE user_id='protected-owner' AND revoked_at IS NULL").get()).toBeUndefined();
-  expect((await request("/protected/password/recovery/complete", {
-    token: recoveryToken, password: "protected-owner-password-new", passwordConfirmation: "protected-owner-password-new",
+    token: "a".repeat(64), password: "protected-owner-password-new", passwordConfirmation: "protected-owner-password-new",
   })).status).toBe(410);
-  expect((await request("/protected/password/session", { email: "protected-owner@nonna.test", password: originalPassword })).status).toBe(401);
-  expect((await request("/protected/password/session", {
-    email: "protected-owner@nonna.test", password: "protected-owner-password-new",
-  })).status).toBe(201);
+  expect(sqlite.prepare("SELECT password_hash AS hash FROM account_auth_credentials WHERE user_id='protected-owner'").get())
+    .toEqual({ hash: passwordHash });
 });
 
 it("preserves existing token delivery state and the role-scope insert guard in migration 0072", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isolatedActualTestEnv } from "./helpers/isolated-actual-test-env";
 import { digest } from "../../src/modules/auth";
 import worker from "../../src/worker";
 
@@ -70,7 +71,7 @@ async function setup(options: { enabled?: boolean; appEnv?: "staging" | "product
     PROTECTED_ACTUAL_RESERVATIONS_ENABLED: options.enabled === false ? "false" : "true",
     DB, PUBLIC_ORIGIN: "", MEDIA_PUBLISHING_ENABLED: "false", ASSETS: { fetch: () => new Response() },
   } as unknown as Env;
-  return { env, queries, batches };
+  return { env: appEnv === "staging" && options.enabled !== false ? isolatedActualTestEnv({ ...env }) : env, queries, batches };
 }
 
 function headers(mutation = false) {
