@@ -67,6 +67,22 @@ function privateResponse(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+// The versioned, internal static asset store caches immutable app bytes independently.
+// Its hop-local cache status is not the status of this authenticated HTTP response.
+// Keep upstream telemetry out of the application response only at this binding boundary;
+// the rollout still rejects cache hits reported by the outer Cloudflare edge.
+function privateAssetBinding(binding: Fetcher): Fetcher {
+  return {
+    async fetch(input: RequestInfo | URL, init?: RequestInit) {
+      const asset = await binding.fetch(input, init);
+      const headers = new Headers(asset.headers);
+      headers.delete("CF-Cache-Status");
+      headers.delete("Age");
+      return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+    },
+  } as Fetcher;
+}
+
 function unavailable(): Response {
   return privateResponse(Response.json({ status: "unavailable" }, { status: 503 }));
 }
@@ -131,6 +147,7 @@ export function createStagingPreviewWorker(dispatch: Dispatch = (request, env, c
           }
           return privateResponse(await menuReader(env.PRIVATE_MEDIA!));
         }
+        applicationEnv.ASSETS = privateAssetBinding(env.ASSETS);
         // Keep ordinary application cookies, Origin, CSRF headers and bodies intact.
         // Neither the outer credential nor its binding enters the real application.
         if (website === "true") grantStagingWebsiteRead(applicationEnv, url);
