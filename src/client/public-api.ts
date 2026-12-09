@@ -1,3 +1,4 @@
+import { stagingWebsiteReadCredentials } from "./staging-website-credentials";
 import {
   ApiErrorSchema,
   PublicExperiencesResponseSchema,
@@ -50,7 +51,7 @@ export async function fetchPublicExperiences(locale: ApiLocale, signal?: AbortSi
 
 async function request<S extends { parse: (data: unknown) => unknown }>(path: string, schema: S, signal?: AbortSignal) {
   const response = await fetch(path, {
-    credentials: "omit",
+    mode: "same-origin", credentials: stagingWebsiteReadCredentials(),
     headers: { Accept: "application/json" },
     signal,
   });

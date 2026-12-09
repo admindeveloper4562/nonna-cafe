@@ -183,7 +183,7 @@ function SiteExperience() {
           {page === "home" && (import.meta.env.DEV
             ? <HomePage locale={locale} onPhotoOpen={openPhoto} />
             : <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}>
-                <PublishedPageRoute locale={locale} slug="home" homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />
+                <PublishedPageRoute locale={locale} slug="home" unpublishedPage={websitePreview ? "home" : undefined} homePath={localizedPath(locale, "/")} onPhotoOpen={openPhoto} />
               </Suspense>)}
           {page === "story" && import.meta.env.DEV && <StoryPage locale={locale} onPhotoOpen={openPhoto} />}
           {page === "menu" && <Suspense fallback={<section className="status-page page-width"><p role="status">{text.loading}</p></section>}><MenuPage locale={locale} /></Suspense>}
@@ -250,7 +250,7 @@ function SiteHeader({ locale, page, path, navigation, websitePreview = false }: 
   const activePath = page === "not-found" ? normalizePath(locale === "en" ? path.slice(3) || "/" : path) : pagePaths[page as Exclude<Page, "not-found">];
 
   return (
-    <header className={`site-header${page === "home" ? "" : " site-header--light"}`}>
+    <header className={`site-header${page === "home" && !websitePreview ? "" : " site-header--light"}`}>
       <Link className="wordmark" to={localizedPath(locale, "/")}>
         <span className="wordmark__thai">นอนนา</span>
         <span className="wordmark__latin">{import.meta.env.DEV ? "NONNA · ISAN COUNTRYSIDE" : "NONNA"}</span>
