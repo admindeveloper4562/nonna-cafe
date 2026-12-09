@@ -394,8 +394,10 @@ describe("protected actual public reservations", () => {
     const actualResponses = await Promise.all(Array.from({ length: 9 }, (_, index) => submit(
       env, undefined, body(), `3d9ab74b-5969-41ea-9c97-76edca99999${index}`, { "CF-Connecting-IP": ip },
     )));
-    expect(actualResponses.slice(0, 8).every((response) => response.status === 201)).toBe(true);
-    expect(actualResponses[8]?.status).toBe(429);
+    // Concurrent requests need not reach the shared limiter in array order.
+    expect(actualResponses.map((response) => response.status).sort((a, b) => a - b)).toEqual([
+      201, 201, 201, 201, 201, 201, 201, 201, 429,
+    ]);
     expect(Number((db.prepare("SELECT COUNT(*) AS count FROM reservation_requests WHERE is_synthetic = 0").get() as { count: number }).count)).toBe(8);
     expect((await submitSynthetic(env, body(), "5d9ab74b-5969-41ea-9c97-76edca999998", ip)).status).toBe(201);
   });
